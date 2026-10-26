@@ -1,13 +1,15 @@
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AgentRun } from '@/components/site/agent-run';
 import { AuditConsole } from '@/components/site/audit-console';
 import { Faq } from '@/components/site/faq';
+import { HeroVisual } from '@/components/site/hero-visual';
 import { LiveOpsPlan } from '@/components/site/liveops-plan';
-import { LiveShowcase, StudioStrip } from '@/components/site/live-showcase';
+import { LiveShowcase } from '@/components/site/live-showcase';
 import { OpsPreview } from '@/components/site/ops-preview';
 import { ReleaseBoard } from '@/components/site/release-board';
+import { StatsBar } from '@/components/site/stats-bar';
 import { ScriptCheckDemo } from '@/components/site/script-check-demo';
 import { PluginDock } from '@/components/site/showcase';
 import { Button } from '@/components/ui/button';
@@ -134,7 +136,7 @@ function Story({
               {label}
               {status ? <AvailabilityTag status={status} /> : null}
             </p>
-            <h2 className="t-h2 mt-2">{title}</h2>
+            <h2 className="t-hero-2 mt-2">{title}</h2>
           </div>
           <div className="max-w-xl text-[15px] leading-7 text-fg-2">{body}</div>
         </div>
@@ -162,34 +164,58 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="mx-auto max-w-[1200px] px-4 pt-16 sm:px-6 md:pt-24">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-16">
+      <section className="relative overflow-hidden">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-12 px-4 pt-16 pb-12 sm:px-6 md:pt-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10 lg:pb-20">
           <div>
-            <p className="text-[13px] text-fg-3">The Roblox studio operations platform</p>
-            <h1 className="t-display mt-4 max-w-[13ch]">
-              Your entire Roblox studio. One workspace.
-            </h1>
-          </div>
-          <div className="lg:pb-1.5">
-            <p className="t-lead max-w-[46ch]">
+            <Link
+              href="/#status"
+              className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-xs text-fg-2 hairline transition-colors hover:text-fg"
+            >
+              <span aria-hidden className="size-1.5 rounded-full bg-ok" />
+              Early access, free for studios
+            </Link>
+            <h1 className="t-hero mt-6 max-w-[12ch]">Your entire Roblox studio. One workspace.</h1>
+            <p className="t-lead mt-6 max-w-[48ch]">
               Plan updates, coordinate your team, watch how your games perform and let AI handle the
               operational work, with every change waiting for your approval.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button asChild variant="primary" size="lg">
                 <Link href="/signup">
-                  Start free
+                  Start an audit free
                   <ArrowRight />
                 </Link>
               </Button>
               <Button asChild variant="outline" size="lg">
-                <Link href="/contact">Talk to us</Link>
+                <Link href="/#ai-operations">
+                  <Play />
+                  See how it works
+                </Link>
               </Button>
             </div>
           </div>
+          <HeroVisual game={showcase?.games[0] ?? null} report={report} />
         </div>
+      </section>
 
-        <div id="product" className="mt-12 scroll-mt-20 md:mt-16">
+      <StatsBar showcase={showcase} ruleCount={ruleCount} />
+
+      {/* Games and the Guardian promise */}
+      {showcase ? <LiveShowcase data={showcase} /> : null}
+
+      {/* Command center */}
+      <section id="product" className="scroll-mt-14 border-t border-line">
+        <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
+          <div className="mb-10 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16">
+            <div>
+              <p className="t-eyebrow">Studio command center</p>
+              <h2 className="t-hero-2 mt-2">Open LuaFlow, know what needs you today.</h2>
+            </div>
+            <p className="max-w-xl text-[15px] leading-7 text-fg-2">
+              One overview for performance, releases, team activity and what the agents found,
+              ordered by what needs a decision.
+            </p>
+          </div>
           <OpsPreview />
           <p className="mt-3 text-xs text-fg-3">
             A sample workspace. North Pier Studio and Harbor Tycoon are fictional.
@@ -197,17 +223,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Studios and experiences: live, authorised entries only */}
-      {showcase ? (
-        <div className="mt-16 md:mt-24">
-          <StudioStrip studios={showcase.studios} />
-          <LiveShowcase data={showcase} />
-        </div>
-      ) : null}
-
       <Story
         id="ai-operations"
-        className={showcase ? undefined : 'mt-16 md:mt-24'}
         label="AI operations"
         status="building"
         title="Agents that investigate before they suggest."
@@ -263,7 +280,7 @@ export default async function HomePage() {
                 Guardian
                 <AvailabilityTag status="available" />
               </p>
-              <h2 className="t-h2 mt-2">Audits for the code your players depend on.</h2>
+              <h2 className="t-hero-2 mt-2">Audits for the code your players depend on.</h2>
             </div>
             <p className="max-w-xl text-[15px] leading-7 text-fg-2">
               {ruleCount} versioned rules for purchases, remotes, data saves, performance and code
@@ -311,7 +328,7 @@ export default async function HomePage() {
         <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
           <div className="mb-10 max-w-2xl">
             <p className="t-eyebrow">Try Guardian</p>
-            <h2 className="t-h2 mt-2">Check a script without signing up.</h2>
+            <h2 className="t-hero-2 mt-2">Check a script without signing up.</h2>
             <p className="t-lead mt-4 max-w-xl">
               Paste any Luau script. The same rules run on our servers, answer in milliseconds and
               keep nothing.
@@ -326,7 +343,7 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-12 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
           <div>
             <p className="t-eyebrow">Permissions</p>
-            <h2 className="t-h2 mt-2">People decide. Agents propose.</h2>
+            <h2 className="t-hero-2 mt-2">People decide. Agents propose.</h2>
             <ul className="mt-6 space-y-4 text-sm leading-6 text-fg-2">
               <li>
                 <span className="text-fg">Read-only Roblox access.</span> Official OAuth 2.0 and
@@ -406,7 +423,7 @@ export default async function HomePage() {
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="t-eyebrow">Status</p>
-              <h2 className="t-h2 mt-2">What works today.</h2>
+              <h2 className="t-hero-2 mt-2">What works today.</h2>
             </div>
             <p className="flex flex-wrap gap-x-5 gap-y-1">
               {(Object.keys(AVAILABILITY) as Availability[]).map((key) => (
@@ -448,31 +465,31 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
           <div>
             <p className="t-eyebrow">FAQ</p>
-            <h2 className="t-h2 mt-2">Questions studios ask first.</h2>
+            <h2 className="t-hero-2 mt-2">Questions studios ask first.</h2>
           </div>
           <Faq items={FAQ} />
         </div>
       </section>
 
       {/* CTA */}
-      <section className="border-t border-line bg-bg-subtle">
-        <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-[-0.025em]">
-              Bring your studio into one workspace.
-            </h2>
-            <p className="mt-1.5 text-sm text-fg-2">
-              Free during early access. No card, no Roblox password.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button asChild variant="outline" size="lg">
-              <Link href="/pricing">Pricing</Link>
-            </Button>
+      <section className="px-4 py-20 sm:px-6 md:py-28">
+        <div className="relative isolate mx-auto max-w-[1100px] overflow-hidden rounded-3xl bg-surface px-6 py-16 text-center hairline sm:px-12 md:py-20">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_50%_0%,rgb(255_255_255/0.07),transparent_70%)]"
+          />
+          <h2 className="t-hero-2 mx-auto max-w-[18ch]">Bring your studio into one workspace.</h2>
+          <p className="t-lead mx-auto mt-4 max-w-[46ch]">
+            Free during early access. No card, no Roblox password.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Button asChild variant="primary" size="lg">
               <Link href="/signup">
                 Create a workspace <ArrowRight />
               </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <Link href="/contact">Talk to us</Link>
             </Button>
           </div>
         </div>

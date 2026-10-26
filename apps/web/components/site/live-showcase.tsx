@@ -1,5 +1,12 @@
 import type { ShowcaseGameDto, ShowcaseResponse } from '@luaflow/contracts';
-import { ArrowUpRight } from 'lucide-react';
+import {
+  Activity,
+  ArrowUpRight,
+  Database,
+  Receipt,
+  ShieldAlert,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { DemoDataBadge } from '@/components/states';
 import { cn } from '@/lib/cn';
@@ -15,7 +22,8 @@ const FEATURE_MAX = 2;
  * is rendered twice for a seamless loop, the copy hidden from assistive tech), otherwise a row.
  */
 export function StudioStrip({ studios }: { studios: string[] }) {
-  if (studios.length === 0) {
+  // A strip with one name reads as padding, so it waits until there are at least two studios.
+  if (studios.length < 2) {
     return null;
   }
   const marquee = studios.length >= MARQUEE_MIN;
@@ -32,7 +40,7 @@ export function StudioStrip({ studios }: { studios: string[] }) {
       {studios.map((studio) => (
         <li
           key={studio}
-          className="text-[15px] font-semibold tracking-[-0.02em] whitespace-nowrap text-fg-2"
+          className="[font-family:var(--font-hero)] text-xl font-bold tracking-[-0.03em] whitespace-nowrap text-fg"
         >
           {studio}
         </li>
@@ -92,81 +100,53 @@ function Artwork({ game, className }: { game: ShowcaseGameDto; className?: strin
   );
 }
 
-/** One game given the full width: artwork on the left, live numbers on the right. */
-function FeaturedGame({ game }: { game: ShowcaseGameDto }) {
+/** Game art fills the card; name, studio and live numbers sit over the bottom of the image. */
+function ArtCard({ game, large = false }: { game: ShowcaseGameDto; large?: boolean }) {
   return (
     <li>
       <a
         href={game.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="group grid grid-cols-1 overflow-hidden rounded-xl bg-surface transition-colors hairline hover:bg-surface-2 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
-      >
-        <Artwork game={game} className="aspect-video" />
-        <div className="flex flex-col justify-between gap-8 p-5 sm:p-7">
-          <div>
-            <p className="text-xs text-fg-3">{game.studio}</p>
-            <p className="mt-1 flex items-center gap-1.5 text-2xl font-semibold tracking-[-0.03em] text-fg">
-              {game.name}
-              <ArrowUpRight
-                className="size-4 text-fg-4 transition-colors group-hover:text-fg-2"
-                aria-hidden
-              />
-            </p>
-            <p className="mt-1 text-xs text-fg-3">Opens on roblox.com</p>
-          </div>
-          <dl className="grid grid-cols-2 gap-6 border-t border-line pt-5">
-            <div>
-              <dt className="text-xs text-fg-3">Playing now</dt>
-              <dd className="mt-1 text-[1.75rem] leading-none font-semibold tracking-[-0.03em] text-fg">
-                <Playing value={game.playing} />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-fg-3">Visits</dt>
-              <dd className="mt-1 text-[1.75rem] leading-none font-semibold tracking-[-0.03em] text-fg">
-                {game.visits !== null ? formatCompact(game.visits) : '—'}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </a>
-    </li>
-  );
-}
-
-function GameTile({ game }: { game: ShowcaseGameDto }) {
-  return (
-    <li>
-      <a
-        href={game.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="group flex h-full flex-col overflow-hidden rounded-xl bg-surface transition-colors hairline hover:bg-surface-2"
+        className="group relative block overflow-hidden rounded-2xl bg-surface-2 shadow-[0_0_0_1px_rgb(255_255_255/0.06)] transition-shadow hover:shadow-[0_0_0_1px_rgb(255_255_255/0.22),0_24px_60px_-24px_rgb(0_0_0/0.9)]"
       >
         <Artwork game={game} className="aspect-video w-full" />
-        <div className="flex flex-1 flex-col gap-3 p-4">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.85),rgb(0_0_0/0.15)_45%,transparent_70%)]"
+        />
+        <div
+          className={cn(
+            'absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-x-6 gap-y-2',
+            large ? 'p-6 sm:p-8' : 'p-4',
+          )}
+        >
           <div className="min-w-0">
-            <p className="flex items-center gap-1 truncate text-[15px] font-medium text-fg">
+            <p className="text-xs text-white/70">{game.studio}</p>
+            <p
+              className={cn(
+                'flex items-center gap-1.5 font-semibold tracking-[-0.03em] text-white',
+                large ? 't-hero-2' : 'text-lg',
+              )}
+            >
               <span className="truncate">{game.name}</span>
               <ArrowUpRight
-                className="size-3.5 shrink-0 text-fg-4 transition-colors group-hover:text-fg-2"
+                className="size-4 shrink-0 text-white/60 transition-colors group-hover:text-white"
                 aria-hidden
               />
             </p>
-            <p className="truncate text-xs text-fg-3">{game.studio}</p>
           </div>
-          <dl className="mt-auto grid grid-cols-2 gap-2 text-xs">
+          <dl className={cn('flex gap-5 text-white', large ? 'text-base' : 'text-xs')}>
             <div>
-              <dt className="text-fg-4">Playing</dt>
-              <dd className="mt-0.5 text-fg">
+              <dt className="sr-only">Playing now</dt>
+              <dd>
                 <Playing value={game.playing} />
               </dd>
             </div>
             <div>
-              <dt className="text-fg-4">Visits</dt>
-              <dd className="mt-0.5 text-fg">
-                {game.visits !== null ? formatCompact(game.visits) : '—'}
+              <dt className="sr-only">Visits</dt>
+              <dd className="text-white/80">
+                {game.visits !== null ? `${formatCompact(game.visits)} visits` : '—'}
               </dd>
             </div>
           </dl>
@@ -176,49 +156,59 @@ function GameTile({ game }: { game: ShowcaseGameDto }) {
   );
 }
 
-/** The live games list: featured cards for a short list, a grid with totals for a long one. */
-export function ShowcaseGames({ data }: { data: ShowcaseResponse }) {
+/** The live games list: one large art card for a short list, a grid of art cards for a long one. */
+export function ShowcaseGames({
+  data,
+  align = 'center',
+}: {
+  data: ShowcaseResponse;
+  align?: 'center' | 'start';
+}) {
   const featured = data.games.length <= FEATURE_MAX;
-  const { totals } = data;
+  const centered = featured && align === 'center';
   return (
     <div>
-      {!featured ? (
-        <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-line hairline lg:grid-cols-4">
-          {[
-            ['Playing right now', totals.playing !== null ? formatNumber(totals.playing) : '—'],
-            ['Total visits', totals.visits !== null ? formatCompact(totals.visits) : '—'],
-            ['Experiences', formatNumber(data.games.length)],
-            ['Studios', formatNumber(data.studios.length)],
-          ].map(([label, value]) => (
-            <div key={label} className="bg-bg px-5 py-6 sm:px-6">
-              <dt className="text-xs text-fg-3">{label}</dt>
-              <dd className="mt-2 text-[2rem] leading-none font-semibold tracking-[-0.04em] text-fg">
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
       <ul
         className={cn(
-          'grid gap-3',
-          featured ? 'max-w-[1040px] grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+          'grid gap-4',
+          featured
+            ? cn('grid-cols-1', centered && 'mx-auto max-w-[960px]')
+            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
         )}
       >
-        {data.games.map((game) =>
-          featured ? (
-            <FeaturedGame key={game.universeId} game={game} />
-          ) : (
-            <GameTile key={game.universeId} game={game} />
-          ),
-        )}
+        {data.games.map((game) => (
+          <ArtCard key={game.universeId} game={game} large={featured} />
+        ))}
       </ul>
-      <p className="mt-3 text-xs text-fg-3">
+      <p className={cn('mt-4 text-xs text-fg-3', centered && 'text-center')}>
         Live from Roblox, refreshed every minute. Shown with each studio&rsquo;s permission.
       </p>
     </div>
   );
 }
+
+const PROMISES: { icon: LucideIcon; title: string; body: string }[] = [
+  {
+    icon: ShieldAlert,
+    title: 'Exploitable remotes',
+    body: 'Handlers that trust an amount, price or target sent by the client.',
+  },
+  {
+    icon: Receipt,
+    title: 'Lost purchases',
+    body: 'Products sold without a receipt handler, or granted twice.',
+  },
+  {
+    icon: Database,
+    title: 'Rollbacks and lost saves',
+    body: 'DataStore calls without retries, session locks or a save on shutdown.',
+  },
+  {
+    icon: Activity,
+    title: 'Crashes and memory leaks',
+    body: 'Crash rate by version and memory by server age from Roblox analytics.',
+  },
+];
 
 /** Homepage section: the experiences studios run on LuaFlow, from authorised entries only. */
 export function LiveShowcase({ data }: { data: ShowcaseResponse }) {
@@ -227,26 +217,44 @@ export function LiveShowcase({ data }: { data: ShowcaseResponse }) {
   }
   return (
     <section id="experiences" className="scroll-mt-14">
-      <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
-        <div className="mb-10 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16">
-          <div>
-            <p className="t-eyebrow flex items-center gap-3">
-              Experiences
-              {data.isDemo ? <DemoDataBadge /> : null}
-            </p>
-            <h2 className="t-h2 mt-2">Games run on LuaFlow.</h2>
-          </div>
-          <p className="max-w-xl text-[15px] leading-7 text-fg-2">
-            Experiences from studios that use LuaFlow, with player numbers straight from Roblox.{' '}
+      <StudioStrip studios={data.studios} />
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-12 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-16">
+        <div>
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="t-eyebrow flex items-center gap-3">
+                Experiences
+                {data.isDemo ? <DemoDataBadge /> : null}
+              </p>
+              <h2 className="t-hero-2 mt-2">Games running on LuaFlow</h2>
+            </div>
             <Link
               href="/experiences"
-              className="text-fg underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-fg-3"
+              className="inline-flex items-center gap-1 text-sm text-fg-2 transition-colors hover:text-fg"
             >
-              See all experiences
+              All experiences <ArrowUpRight className="size-3.5" aria-hidden />
             </Link>
-          </p>
+          </div>
+          <ShowcaseGames data={data} align="start" />
         </div>
-        <ShowcaseGames data={data} />
+        <div className="lg:pt-14">
+          <h3 className="text-xl font-semibold tracking-[-0.02em]">
+            Catch issues before they reach your players.
+          </h3>
+          <ul className="mt-6 space-y-5">
+            {PROMISES.map((item) => (
+              <li key={item.title} className="flex gap-4">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-fg-2 hairline">
+                  <item.icon className="size-4" aria-hidden />
+                </span>
+                <div>
+                  <p className="text-sm font-medium text-fg">{item.title}</p>
+                  <p className="mt-0.5 text-sm leading-6 text-fg-2">{item.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );
