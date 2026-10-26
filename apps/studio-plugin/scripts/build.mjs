@@ -19,7 +19,9 @@ function item(className, name, source, referent, children = '') {
 
 export function buildTemplate() {
   const read = (file) =>
-    readFileSync(join(src, file), 'utf8').replaceAll('__LUAFLOW_VERSION__', pkg.version);
+    readFileSync(join(src, file), 'utf8')
+      .replaceAll('\r\n', '\n')
+      .replaceAll('__LUAFLOW_VERSION__', pkg.version);
   const children = MODULES.map((name, index) =>
     item('ModuleScript', name, read(`${name}.luau`), index + 1),
   ).join('');
