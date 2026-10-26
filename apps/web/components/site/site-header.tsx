@@ -100,6 +100,8 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
+              // In-page links (/#section) keep the pathname, so close the menu on the tap itself.
+              onClick={() => setOpen(false)}
               className="block rounded-md px-2 py-2.5 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
             >
               {item.label}
