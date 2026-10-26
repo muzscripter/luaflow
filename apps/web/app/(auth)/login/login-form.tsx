@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { oauthErrorMessage, SocialSignIn } from '@/components/auth/social-sign-in';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
@@ -19,8 +20,17 @@ export function LoginForm() {
   const params = useSearchParams();
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => oauthErrorMessage(params.get('error')));
   const [challenge, setChallenge] = useState<string | null>(null);
+
+  // Signing in with Roblox or Google on an account with two-step sign-in comes back here with
+  // the challenge in the fragment, which no server or log sees. Read it once, then drop it.
+  useEffect(() => {
+    const match = /^#mfa=([\w-]{20,200})$/.exec(window.location.hash);
+    if (!match?.[1]) return;
+    setChallenge(match[1]);
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  }, []);
 
   function finish(auth: AuthResponse) {
     queryClient.setQueryData(keys.me, auth);
@@ -70,9 +80,10 @@ export function LoginForm() {
     <div className="animate-fade-up">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Log in to LuaFlow</h1>
       <p className="mt-2 text-sm text-fg-2">Welcome back.</p>
+      <SocialSignIn next={safeNext(params.get('next'))} />
       <form
         onSubmit={(event) => void onSubmit(event)}
-        className="mt-8 space-y-4"
+        className="mt-6 space-y-4"
         noValidate={false}
       >
         <FormError message={error} />

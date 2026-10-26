@@ -4,13 +4,14 @@ import type { OrgDto, SessionSummary } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Monitor } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { Suspense, useState, type FormEvent } from 'react';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
 import { StudioPluginPanel } from '@/components/app/studio-plugin';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
+import { SignInMethodsPanel } from '@/components/app/sign-in-methods';
 import { TwoStepSignIn } from '@/components/app/two-step';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,9 @@ export default function SettingsPage() {
           <AssistantSettingsPanel />
           <StudioPluginPanel />
           <Account />
+          <Suspense>
+            <SignInMethodsPanel />
+          </Suspense>
           <TwoStepSignIn />
           <Sessions />
         </div>

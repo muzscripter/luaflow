@@ -5,15 +5,9 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@luaflow/contracts', '@luaflow/policy'],
-  // When the API has no public hostname of its own (Railway's private network), the web server
-  // forwards /v1 to it. Browser requests then stay same-origin, so the SameSite=Lax session cookie
-  // is sent, and NEXT_PUBLIC_API_ORIGIN is set to the web's own public URL.
-  async rewrites() {
-    const value = process.env.API_INTERNAL_URL;
-    // Render hands over host:port without a scheme; Railway docs give a full URL.
-    const internal = value && !/^https?:\/\//.test(value) ? `http://${value}` : value;
-    return internal ? [{ source: '/v1/:path*', destination: `${internal}/v1/:path*` }] : [];
-  },
+  // Place uploads (up to 50 MB) pass through proxy.ts on their way to the API.
+  experimental: { proxyClientMaxBodySize: '51mb' },
+  // /v1 is forwarded to the API at request time in proxy.ts.
   async headers() {
     return [
       {

@@ -10,12 +10,12 @@ import type {
 import { ArrowRight, Check } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody } from '@/components/app/page-header';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
-import { Panel } from '@/components/ui/misc';
-import { SEVERITIES, SeverityBadge } from '@/components/ui/severity';
+import { GameCards } from '@/components/app/game-cards';
 import { Avatar, StatusIcon } from '@/components/work/icons';
 import { NewReleaseDialog, ReleaseBar, TargetDate } from '@/components/work/release-parts';
 import { NewTaskDialog } from '@/components/work/new-task-dialog';
@@ -72,7 +72,7 @@ function headline(data: CommandCenterDto): string {
 }
 
 function Briefing({ data, projects }: { data: CommandCenterDto; projects: ProjectDto[] }) {
-  const { org } = useOrg();
+  const { org, href } = useOrg();
   const me = useMe();
   const tasks = useTasks(org.id);
   const firstName = me.data?.user.displayName.split(' ')[0];
@@ -81,42 +81,47 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
 
   return (
     <>
-      <header className="border-b border-line">
-        <div className="mx-auto max-w-6xl px-4 pt-7 pb-6 sm:px-6 lg:px-8 lg:pt-10">
-          <p className="text-sm text-fg-3">
-            {formatLongDay(data.today)}
-            {firstName ? `, ${firstName}` : ''}
-          </p>
-          <h1 className="mt-2 max-w-3xl text-2xl leading-tight font-semibold tracking-[-0.025em] text-balance sm:text-[28px]">
-            {empty ? `${org.name} is set up. Plan the first piece of work.` : headline(data)}
-          </h1>
-          <dl className="mt-6 grid grid-cols-3 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-8 sm:gap-y-3">
-            <Count label="Open tasks" value={data.counts.open} />
-            <Count label="In progress" value={data.counts.inProgress} />
-            <Count
-              label="Overdue"
-              value={data.counts.overdue}
-              tone={data.counts.overdue > 0 ? 'danger' : undefined}
-            />
-            <Count label="Due this week" value={data.counts.dueThisWeek} />
-            <Count label="Done in 7 days" value={data.counts.doneLast7Days} />
-          </dl>
-        </div>
+      <header className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:px-8 lg:pt-12">
+        <p className="text-sm text-fg-3">
+          {formatLongDay(data.today)}
+          {firstName ? `, ${firstName}` : ''}
+        </p>
+        <h1 className="mt-3 max-w-4xl text-[28px] leading-[1.1] font-semibold tracking-[-0.035em] text-balance sm:text-[40px] lg:text-[46px]">
+          {empty ? `${org.name} is set up. Plan the first piece of work.` : headline(data)}
+        </h1>
+        <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-5">
+          <Count label="Open tasks" value={data.counts.open} />
+          <Count label="In progress" value={data.counts.inProgress} />
+          <Count
+            label="Overdue"
+            value={data.counts.overdue}
+            tone={data.counts.overdue > 0 ? 'danger' : undefined}
+          />
+          <Count label="Due this week" value={data.counts.dueThisWeek} />
+          <Count label="Done in 7 days" value={data.counts.doneLast7Days} wide />
+        </dl>
       </header>
-      <PageBody>
+      <PageBody className="space-y-10 lg:space-y-12">
+        {active.length > 0 ? (
+          <Section
+            title="Your games"
+            action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
+          >
+            <GameCards projects={active} limit={6} />
+          </Section>
+        ) : null}
         {empty ? (
           <FirstSteps hasExperiences={active.length > 0} />
         ) : (
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="min-w-0 space-y-6">
+          <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
+            <div className="min-w-0 space-y-10 lg:space-y-12">
               <Attention items={data.attention} />
               <Releases data={data} tasks={tasks.data ?? []} />
               <ActivityFeed items={data.activity} />
             </div>
-            <div className="min-w-0 space-y-6">
+            <div className="min-w-0 space-y-10">
               <MyWork tasks={data.myTasks} />
               <Workload rows={data.workload} />
-              <Experiences projects={active} />
             </div>
           </div>
         )}
@@ -125,21 +130,56 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
   );
 }
 
+/** A titled block on the briefing: a heading on a rule, no box, so the page reads as one sheet. */
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section>
+      <header className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 className="text-[15px] font-semibold tracking-tight text-fg">{title}</h2>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function SectionLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center gap-1 text-xs text-fg-3 hover:text-fg focus-visible:text-fg"
+    >
+      {children}
+      <ArrowRight className="size-3" aria-hidden />
+    </Link>
+  );
+}
+
 function Count({
   label,
   value,
   tone,
+  wide,
 }: {
   label: string;
   value: number;
   tone?: 'danger' | undefined;
+  wide?: boolean;
 }) {
   return (
-    <div>
+    <div className={cn('bg-bg px-4 py-3.5', wide && 'col-span-2 sm:col-span-1')}>
       <dt className="text-xs text-fg-3">{label}</dt>
       <dd
         className={cn(
-          'mt-0.5 text-xl font-semibold tracking-[-0.02em] tabular-nums',
+          'mt-1 text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums',
           tone === 'danger' && 'text-danger',
         )}
       >
@@ -171,30 +211,30 @@ const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
 function Attention({ items }: { items: AttentionItemDto[] }) {
   const { href } = useOrg();
   return (
-    <Panel title="Needs attention" bodyClassName="p-0">
+    <Section title="Needs attention">
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 px-4 py-5 text-sm text-fg-2">
+        <p className="flex items-center gap-2 border-t border-line py-4 text-sm text-fg-2">
           <Check aria-hidden className="size-4 text-ok" />
           Nothing is overdue, blocked or at risk.
         </p>
       ) : (
-        <ul>
+        <ul className="border-t border-line">
           {items.map((item) => (
             <li
               key={`${item.kind}:${JSON.stringify(item.target)}`}
-              className="relative border-b border-line last:border-b-0 hover:bg-surface-2"
+              className="border-b border-line"
             >
-              <span
-                aria-hidden
-                className={cn(
-                  'absolute top-3 bottom-3 left-0 w-[3px] rounded-r-sm',
-                  item.level === 'critical' ? 'bg-danger' : 'bg-warn',
-                )}
-              />
               <Link
                 href={targetHref(item, href)}
-                className="flex items-start gap-3 px-4 py-3 outline-none focus-visible:bg-surface-2"
+                className="-mx-2 flex items-start gap-3 rounded-md px-2 py-3 outline-none hover:bg-surface focus-visible:bg-surface"
               >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'mt-1.5 size-2 shrink-0 rounded-full',
+                    item.level === 'critical' ? 'bg-danger' : 'bg-warn',
+                  )}
+                />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block text-sm text-fg sm:line-clamp-1">
                     {item.title}
@@ -212,7 +252,7 @@ function Attention({ items }: { items: AttentionItemDto[] }) {
           ))}
         </ul>
       )}
-    </Panel>
+    </Section>
   );
 }
 
@@ -220,17 +260,12 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
   const { href } = useOrg();
   const router = useRouter();
   return (
-    <Panel
+    <Section
       title="Upcoming releases"
-      bodyClassName="p-0"
-      actions={
-        <Button asChild variant="ghost" size="sm">
-          <Link href={href('/releases')}>All releases</Link>
-        </Button>
-      }
+      action={<SectionLink href={href('/releases')}>All releases</SectionLink>}
     >
       {data.releases.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 px-4 py-5 text-sm text-fg-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col items-start gap-3 border-t border-line py-4 text-sm text-fg-2 sm:flex-row sm:items-center sm:justify-between">
           No release is planned. Give the next update a date to track how ready it is.
           <NewReleaseDialog
             onCreated={(id) => router.push(href(`/releases/${id}`))}
@@ -238,21 +273,26 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
           />
         </div>
       ) : (
-        <ul>
+        <ul className="grid gap-3 sm:grid-cols-2">
           {data.releases.map((release) => {
             const r = release.readiness;
             return (
-              <li key={release.id} className="border-b border-line last:border-b-0">
+              <li key={release.id}>
                 <Link
                   href={href(`/releases/${release.id}`)}
-                  className="block px-4 py-4 hover:bg-surface-2"
+                  className="block h-full rounded-lg bg-surface p-4 hairline hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <span className="text-sm font-medium text-fg">{release.name}</span>
-                    <span className="text-xs text-fg-3">
-                      <TargetDate release={release} />
+                  <span className="block text-xs text-fg-3">
+                    <TargetDate release={release} />
+                  </span>
+                  <span className="mt-1 flex items-baseline justify-between gap-4">
+                    <span className="truncate text-base font-semibold tracking-tight text-fg">
+                      {release.name}
                     </span>
-                  </div>
+                    <span className="text-2xl font-semibold tracking-[-0.03em] text-fg tabular-nums">
+                      {r.percent}%
+                    </span>
+                  </span>
                   <ReleaseBar
                     tasks={tasks.filter((task) => task.releaseId === release.id)}
                     className="mt-3"
@@ -260,7 +300,7 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
                   <p className="mt-2 text-xs text-fg-3 tabular-nums">
                     {r.total === 0
                       ? 'No tasks yet'
-                      : `${r.percent}% done, ${r.open} open${r.blocked ? `, ${r.blocked} blocked` : ''}${r.unassigned ? `, ${r.unassigned} unassigned` : ''}`}
+                      : `${r.open} open${r.blocked ? `, ${r.blocked} blocked` : ''}${r.unassigned ? `, ${r.unassigned} unassigned` : ''}`}
                   </p>
                 </Link>
               </li>
@@ -268,7 +308,7 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
           })}
         </ul>
       )}
-    </Panel>
+    </Section>
   );
 }
 
@@ -320,19 +360,16 @@ function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
   const groups = groupActivity(items).slice(0, ACTIVITY_ROWS);
   const prefix = taskPrefix(org.slug);
   return (
-    <Panel
+    <Section
       title="Team activity"
-      bodyClassName="p-0"
-      actions={
-        <Button asChild variant="ghost" size="sm">
-          <Link href={href('/activity')}>All activity</Link>
-        </Button>
-      }
+      action={<SectionLink href={href('/activity')}>All activity</SectionLink>}
     >
       {groups.length === 0 ? (
-        <p className="px-4 py-5 text-sm text-fg-3">Task changes and comments show up here.</p>
+        <p className="border-t border-line py-4 text-sm text-fg-3">
+          Task changes and comments show up here.
+        </p>
       ) : (
-        <ol>
+        <ol className="border-t border-line">
           {groups.map((group) => {
             const [first] = group.items;
             if (!first) return null;
@@ -342,7 +379,7 @@ function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
             return (
               <li
                 key={first.id}
-                className="flex items-start gap-3 border-b border-line px-4 py-2.5 text-sm last:border-b-0"
+                className="flex items-start gap-3 border-b border-line py-2.5 text-sm"
               >
                 <Avatar name={first.actor.displayName} className="mt-0.5" />
                 <p className="min-w-0 flex-1 text-fg-3">
@@ -380,31 +417,26 @@ function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
           })}
         </ol>
       )}
-    </Panel>
+    </Section>
   );
 }
 
 function MyWork({ tasks }: { tasks: TaskSummaryDto[] }) {
   const { href } = useOrg();
   return (
-    <Panel
+    <Section
       title="My work"
-      bodyClassName="p-0"
-      actions={
-        <Button asChild variant="ghost" size="sm">
-          <Link href={href('/tasks?assignee=me')}>All</Link>
-        </Button>
-      }
+      action={<SectionLink href={href('/tasks?assignee=me')}>All</SectionLink>}
     >
       {tasks.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-fg-3">Nothing assigned to you.</p>
+        <p className="border-t border-line py-4 text-sm text-fg-3">Nothing assigned to you.</p>
       ) : (
-        <ul>
+        <ul className="border-t border-line">
           {tasks.map((task) => (
-            <li key={task.id} className="border-b border-line last:border-b-0">
+            <li key={task.id} className="border-b border-line">
               <Link
                 href={href(`/tasks?task=${task.number}`)}
-                className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-surface-2"
+                className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-2.5 hover:bg-surface"
               >
                 <StatusIcon status={task.status} title />
                 <span className="min-w-0 flex-1">
@@ -417,7 +449,7 @@ function MyWork({ tasks }: { tasks: TaskSummaryDto[] }) {
           ))}
         </ul>
       )}
-    </Panel>
+    </Section>
   );
 }
 
@@ -426,78 +458,36 @@ function Workload({ rows }: { rows: CommandCenterDto['workload'] }) {
   if (rows.length === 0) return null;
   const max = Math.max(...rows.map((row) => row.open), 1);
   return (
-    <Panel title="Team workload" bodyClassName="space-y-3">
-      {rows.map((row) => (
-        <Link
-          key={row.userId}
-          href={href(`/tasks?assignee=${row.userId}`)}
-          className="block rounded-sm hover:opacity-90"
-        >
-          <div className="flex items-center gap-2 text-sm">
-            <Avatar name={row.displayName} />
-            <span className="min-w-0 flex-1 truncate text-fg-2">{row.displayName}</span>
-            <span className="text-xs text-fg-3 tabular-nums">
-              {row.open} open
-              {row.overdue ? <span className="text-danger">, {row.overdue} overdue</span> : null}
-            </span>
-          </div>
-          <div className="mt-1.5 flex h-1 gap-[2px] pl-7" aria-hidden>
-            <span
-              className="rounded-[1px] bg-accent/70"
-              style={{ width: `${(row.inProgress / max) * 100}%` }}
-            />
-            <span
-              className="rounded-[1px] bg-surface-3"
-              style={{ width: `${((row.open - row.inProgress) / max) * 100}%` }}
-            />
-          </div>
-        </Link>
-      ))}
-    </Panel>
-  );
-}
-
-function Experiences({ projects }: { projects: ProjectDto[] }) {
-  const { href } = useOrg();
-  if (projects.length === 0) return null;
-  return (
-    <Panel
-      title="Experiences"
-      bodyClassName="p-0"
-      actions={
-        <Button asChild variant="ghost" size="sm">
-          <Link href={href('/experiences')}>All</Link>
-        </Button>
-      }
-    >
-      <ul>
-        {projects.slice(0, 6).map((project) => {
-          const worst = SEVERITIES.find((s) => project.openFindings[s] > 0);
-          return (
-            <li key={project.id} className="border-b border-line last:border-b-0">
-              <Link
-                href={href(`/experiences/${project.id}`)}
-                className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-fg">{project.name}</span>
-                  <span className="block text-xs text-fg-3">
-                    {project.lastAudit?.finishedAt
-                      ? `Audited ${timeAgo(project.lastAudit.finishedAt)}`
-                      : 'Not audited yet'}
-                  </span>
-                </span>
-                {worst ? (
-                  <SeverityBadge severity={worst} />
-                ) : project.lastAudit ? (
-                  <span className="text-xs text-ok">All clear</span>
-                ) : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </Panel>
+    <Section title="Team workload">
+      <div className="space-y-3 border-t border-line pt-3">
+        {rows.map((row) => (
+          <Link
+            key={row.userId}
+            href={href(`/tasks?assignee=${row.userId}`)}
+            className="block rounded-sm hover:opacity-90"
+          >
+            <div className="flex items-center gap-2 text-sm">
+              <Avatar name={row.displayName} />
+              <span className="min-w-0 flex-1 truncate text-fg-2">{row.displayName}</span>
+              <span className="text-xs text-fg-3 tabular-nums">
+                {row.open} open
+                {row.overdue ? <span className="text-danger">, {row.overdue} overdue</span> : null}
+              </span>
+            </div>
+            <div className="mt-1.5 flex h-1 gap-[2px] pl-7" aria-hidden>
+              <span
+                className="rounded-[1px] bg-accent/70"
+                style={{ width: `${(row.inProgress / max) * 100}%` }}
+              />
+              <span
+                className="rounded-[1px] bg-surface-3"
+                style={{ width: `${((row.open - row.inProgress) / max) * 100}%` }}
+              />
+            </div>
+          </Link>
+        ))}
+      </div>
+    </Section>
   );
 }
 

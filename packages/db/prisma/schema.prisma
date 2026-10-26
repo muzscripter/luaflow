@@ -36,6 +36,7 @@ model User {
   recoveryCodes MfaRecoveryCode[]
   mfaChallenges MfaChallenge[]
   studioTokens  StudioToken[]
+  identities    ExternalIdentity[]
 
   @@unique([email])
   @@map("users")
@@ -125,6 +126,48 @@ model MfaRecoveryCode {
 }
 
 // Short-lived proof that the password step succeeded; exchanged for a session with a code.
+enum IdentityProvider {
+  ROBLOX
+  GOOGLE
+}
+
+/// A Roblox or Google account that can sign in as this user. Only the provider's stable user id
+/// is kept: no access or refresh tokens, so nothing here needs a key service.
+model ExternalIdentity {
+  id         String           @id @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  provider   IdentityProvider
+  subject    String           @db.VarChar(255)
+  /// Roblox username or Google email, shown in settings. Not used to sign in.
+  label      String?          @db.VarChar(320)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime?        @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
+  @@index([userId])
+  @@map("external_identities")
+}
+
+/// A verified Roblox sign-in waiting for an email before the account is created (Roblox does not
+/// share email addresses). The token lives in an HttpOnly cookie; only its hash is stored.
+model SignupTicket {
+  id         String           @id @db.Uuid
+  tokenHash  Bytes            @map("token_hash")
+  provider   IdentityProvider
+  subject    String           @db.VarChar(255)
+  label      String?          @db.VarChar(320)
+  expiresAt  DateTime         @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime?        @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([tokenHash])
+  @@index([expiresAt])
+  @@map("signup_tickets")
+}
+
 model MfaChallenge {
   id         String    @id @db.Uuid
   userId     String    @map("user_id") @db.Uuid

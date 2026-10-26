@@ -57,3 +57,22 @@ export const ProjectDtoSchema = z.object({
     .nullable(),
 });
 export type ProjectDto = z.infer<typeof ProjectDtoSchema>;
+
+/** Public Roblox numbers for one linked experience. Null when Roblox did not answer. */
+export const ProjectLiveStatsSchema = z.object({
+  projectId: IdSchema,
+  playing: z.number().int().nullable(),
+  visits: z.number().int().nullable(),
+  thumbnailUrl: z.url().nullable(),
+  iconUrl: z.url().nullable(),
+  url: z.url(),
+});
+export type ProjectLiveStats = z.infer<typeof ProjectLiveStatsSchema>;
+
+export const ProjectsLiveResponseSchema = z.object({
+  items: z.array(ProjectLiveStatsSchema),
+  /** True only in local development, where numbers are fixed samples. */
+  isDemo: z.boolean(),
+  fetchedAt: z.iso.datetime(),
+});
+export type ProjectsLiveResponse = z.infer<typeof ProjectsLiveResponseSchema>;
