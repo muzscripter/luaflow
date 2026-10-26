@@ -12,28 +12,36 @@ function AgentCard({
   name,
   caption,
   surface,
+  tone = 'light',
   children,
 }: {
   logo: string;
   name: string;
   caption: string;
   surface: string;
+  /** Text colour over the surface: light on dark or saturated surfaces, dark on pale ones. */
+  tone?: 'light' | 'dark';
   children: ReactNode;
 }) {
   return (
-    <figure className="flex flex-col">
-      <div
-        className="relative flex aspect-[7/8] items-center justify-center overflow-hidden rounded-2xl p-6 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]"
-        style={{ background: surface }}
-      >
-        {children}
-      </div>
-      <figcaption className="mt-4 flex items-start gap-3">
-        {/* Brand marks from svgl; decorative next to the written name. */}
-        <img src={logo} alt="" className="mt-0.5 size-5 shrink-0" />
-        <span>
-          <span className="block text-[15px] font-semibold tracking-[-0.01em] text-fg">{name}</span>
-          <span className="mt-0.5 block text-sm leading-6 text-fg-3">{caption}</span>
+    <figure
+      className="relative flex aspect-[7/10] flex-col overflow-hidden rounded-2xl p-7 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]"
+      style={{ background: surface }}
+    >
+      <div className="flex flex-1 items-center justify-center">{children}</div>
+      <figcaption className={cn(tone === 'light' ? 'text-white' : 'text-[#111113]')}>
+        <span className="flex items-center gap-2.5">
+          {/* Brand marks from svgl; decorative next to the written name. */}
+          <img src={logo} alt="" className="size-6" />
+          <span className="text-lg font-semibold tracking-[-0.02em]">{name}</span>
+        </span>
+        <span
+          className={cn(
+            'mt-2 block text-[15px] leading-6',
+            tone === 'light' ? 'text-white/80' : 'text-[#111113]/70',
+          )}
+        >
+          {caption}
         </span>
       </figcaption>
     </figure>
