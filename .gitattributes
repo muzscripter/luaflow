@@ -1,0 +1,8 @@
+# Keep LF everywhere, including Windows checkouts: Prettier and the plugin copy check expect it.
+* text=auto eol=lf
+*.rbxl binary
+*.rbxm binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
