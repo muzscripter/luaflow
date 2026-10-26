@@ -1,0 +1,24 @@
+{
+  "name": "@luaflow/identity",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Users, credentials and sessions",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
+    "test:int": "vitest run --config vitest.int.config.mts"
+  },
+  "dependencies": {
+    "@luaflow/db": "workspace:*",
+    "@luaflow/security": "workspace:*",
+    "@luaflow/contracts": "workspace:*",
+    "@luaflow/audit-log": "workspace:*"
+  }
+}

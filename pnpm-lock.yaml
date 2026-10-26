@@ -36,6 +36,18 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@22.20.5)(vite@8.3.5(@types/node@22.20.5)(jiti@2.7.0))
 
+  packages/audit-log:
+    dependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+
   packages/config:
     dependencies:
       zod:
@@ -67,6 +79,21 @@ importers:
         specifier: 7.10.1
         version: 7.10.1(@types/node@22.20.5)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
 
+  packages/identity:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+
   packages/observability:
     dependencies:
       '@luaflow/security':
@@ -75,6 +102,24 @@ importers:
       pino:
         specifier: 10.4.0
         version: 10.4.0
+
+  packages/orgs:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
 
   packages/policy: {}
 

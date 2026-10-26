@@ -1,0 +1,112 @@
+import { AppError, type AuditLogEntry, type AuditLogQuery } from '@luaflow/contracts';
+import { Prisma, type DatabaseClient, type TransactionClient } from '@luaflow/db';
+import { redactDeep, uuidv7 } from '@luaflow/security';
+
+export const AUDIT_ACTIONS = [
+  'auth.signup',
+  'auth.login.succeeded',
+  'auth.login.failed',
+  'auth.login.locked',
+  'auth.logout',
+  'auth.session.revoked',
+  'org.created',
+  'org.updated',
+  'org.member.role_changed',
+  'org.member.removed',
+  'org.member.left',
+  'org.invitation.created',
+  'org.invitation.revoked',
+  'org.invitation.accepted',
+  'authz.denied',
+] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export type AuditActor = { type: 'USER'; userId: string } | { type: 'SYSTEM' } | { type: 'ANONYMOUS' };
+
+export interface RequestMeta {
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  requestId?: string | null;
+}
+
+export interface AuditEvent {
+  orgId?: string | null;
+  actor: AuditActor;
+  action: AuditAction;
+  outcome?: 'success' | 'denied' | 'failure';
+  targetType?: string;
+  targetId?: string;
+  /** Small, non-secret context. Redacted defensively before storage. */
+  metadata?: Record<string, string | number | boolean | null>;
+  request?: RequestMeta;
+}
+
+const MAX_USER_AGENT = 512;
+
+/** Writes and reads the append-only security audit log. */
+export class AuditLogService {
+  constructor(private readonly db: DatabaseClient) {}
+
+  /**
+   * Records an event. Pass the transaction client when the event describes a change made in
+   * that transaction, so the change and its audit entry commit or roll back together.
+   */
+  async record(event: AuditEvent, tx: TransactionClient = this.db): Promise<void> {
+    const metadata = event.metadata
+      ? (redactDeep(event.metadata) as Prisma.InputJsonObject)
+      : Prisma.DbNull;
+    await tx.auditLog.create({
+      data: {
+        id: uuidv7(),
+        orgId: event.orgId ?? null,
+        // Anonymous events (e.g. failed login for an unknown email) are recorded as SYSTEM-observed.
+        actorType: event.actor.type === 'USER' ? 'USER' : 'SYSTEM',
+        actorUserId: event.actor.type === 'USER' ? event.actor.userId : null,
+        action: event.action,
+        outcome: event.outcome ?? 'success',
+        targetType: event.targetType ?? null,
+        targetId: event.targetId ?? null,
+        ipAddress: event.request?.ipAddress ?? null,
+        userAgent: event.request?.userAgent?.slice(0, MAX_USER_AGENT) ?? null,
+        requestId: event.request?.requestId ?? null,
+        metadata,
+      },
+    });
+  }
+
+  /** Org audit log, newest first, cursor = id of the last item returned (UUIDv7 is time ordered). */
+  async listForOrg(
+    orgId: string,
+    query: AuditLogQuery,
+  ): Promise<{ items: AuditLogEntry[]; nextCursor: string | null }> {
+    if (query.cursor !== undefined && !/^[0-9a-f-]{36}$/.test(query.cursor)) {
+      throw new AppError('validation_failed', 'Invalid cursor.');
+    }
+    const rows = await this.db.auditLog.findMany({
+      where: {
+        orgId,
+        ...(query.action ? { action: query.action } : {}),
+        ...(query.cursor ? { id: { lt: query.cursor } } : {}),
+      },
+      orderBy: { id: 'desc' },
+      take: query.limit + 1,
+    });
+    const page = rows.slice(0, query.limit);
+    return {
+      items: page.map((row) => ({
+        id: row.id,
+        action: row.action,
+        outcome: row.outcome,
+        actorType: row.actorType,
+        actorUserId: row.actorUserId,
+        targetType: row.targetType,
+        targetId: row.targetId,
+        ipAddress: row.ipAddress,
+        metadata: (row.metadata as Record<string, unknown> | null) ?? null,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
+    };
+  }
+}

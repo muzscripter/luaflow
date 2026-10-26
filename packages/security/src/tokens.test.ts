@@ -16,7 +16,7 @@ describe('tokens', () => {
   it('hashes deterministically to 32 bytes', () => {
     expect(hashToken('abc')).toEqual(hashToken('abc'));
     expect(hashToken('abc')).toHaveLength(32);
-    expect(hashToken('abc').equals(hashToken('abd'))).toBe(false);
+    expect(Buffer.from(hashToken('abc')).equals(Buffer.from(hashToken('abd')))).toBe(false);
   });
 
   it('compares safely', () => {

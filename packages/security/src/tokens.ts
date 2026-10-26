@@ -9,11 +9,12 @@ export function generateToken(bytes = 32): string {
 }
 
 /** SHA-256 of a high-entropy token. Suitable for lookup; not for passwords. */
-export function hashToken(token: string): Buffer {
-  return createHash('sha256').update(token, 'utf8').digest();
+export function hashToken(token: string): Uint8Array<ArrayBuffer> {
+  // Plain Uint8Array (not Buffer) so it can be stored directly in Prisma `Bytes` columns.
+  return new Uint8Array(createHash('sha256').update(token, 'utf8').digest());
 }
 
-export function timingSafeEqualBuffers(a: Buffer, b: Buffer): boolean {
+export function timingSafeEqualBuffers(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) {
     return false;
   }
