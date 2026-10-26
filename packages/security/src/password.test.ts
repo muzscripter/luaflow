@@ -32,9 +32,9 @@ describe('validatePasswordStrength', () => {
   });
 
   it('rejects passwords containing the email local part', () => {
-    expect(validatePasswordStrength('muzdeveloper2026!', { email: 'muzdeveloper@example.com' }).ok).toBe(
-      false,
-    );
+    expect(
+      validatePasswordStrength('muzdeveloper2026!', { email: 'muzdeveloper@example.com' }).ok,
+    ).toBe(false);
   });
 
   it('rejects repetitive passwords', () => {

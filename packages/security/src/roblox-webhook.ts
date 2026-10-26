@@ -3,7 +3,10 @@ import { timingSafeEqualBuffers } from './tokens.js';
 
 export type WebhookVerificationResult =
   | { ok: true; timestamp: number }
-  | { ok: false; reason: 'missing_header' | 'malformed_header' | 'stale' | 'bad_signature' | 'no_secret' };
+  | {
+      ok: false;
+      reason: 'missing_header' | 'malformed_header' | 'stale' | 'bad_signature' | 'no_secret';
+    };
 
 /**
  * Verifies a Roblox webhook `roblox-signature` header (`t=<unix seconds>,v1=<base64 sig>`).

@@ -1,7 +1,7 @@
 # 02 — Repository structure
 
 pnpm workspaces + Turborepo. TypeScript everywhere except the companion's Rust core.
-Items marked *(P1)* exist after Phase 1; the rest are planned and created in their phase.
+Items marked _(P1)_ exist after Phase 1; the rest are planned and created in their phase.
 
 ```
 luaflow/
@@ -98,19 +98,19 @@ luaflow/
 
 ## Version choices (checked on npm 2026-10-26)
 
-| Tool | Version | Note |
-|---|---|---|
-| Node.js | 22 LTS | `engines` ≥ 22 |
-| pnpm | 10.28 | via `packageManager` |
-| Turborepo | 2.11 | |
-| TypeScript | **6.0.3** | 7.0 is out, but `typescript-eslint` 8.72 supports `<6.1`. Move to 7 when lint tooling supports it. |
-| NestJS | 12.2 | with `@nestjs/platform-fastify` 12.2, Fastify 5.12 |
-| Prisma | **7.10.1** | npm `latest` currently points at `8.0.0-rc.27`, a release candidate; stay on the 7.x stable line. Prisma 7 uses `prisma.config.ts` and the `@prisma/adapter-pg` driver adapter. |
-| Next.js | 16.4 | React 19.3 |
-| Tailwind CSS | 4.3 | |
-| zod | 4.6 | |
-| Vitest | 5.0 | |
-| Playwright | 1.64 | |
-| BullMQ | 6.4 | ioredis 6 |
-| `@anthropic-ai/sdk` | 1.3 | |
-| Password hashing | `@node-rs/argon2` 2.2 | Argon2id, prebuilt binaries, no node-gyp |
+| Tool                | Version               | Note                                                                                                                                                                            |
+| ------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js             | 22 LTS                | `engines` ≥ 22                                                                                                                                                                  |
+| pnpm                | 10.28                 | via `packageManager`                                                                                                                                                            |
+| Turborepo           | 2.11                  |                                                                                                                                                                                 |
+| TypeScript          | **6.0.3**             | 7.0 is out, but `typescript-eslint` 8.72 supports `<6.1`. Move to 7 when lint tooling supports it.                                                                              |
+| NestJS              | 12.2                  | with `@nestjs/platform-fastify` 12.2, Fastify 5.12                                                                                                                              |
+| Prisma              | **7.10.1**            | npm `latest` currently points at `8.0.0-rc.27`, a release candidate; stay on the 7.x stable line. Prisma 7 uses `prisma.config.ts` and the `@prisma/adapter-pg` driver adapter. |
+| Next.js             | 16.4                  | React 19.3                                                                                                                                                                      |
+| Tailwind CSS        | 4.3                   |                                                                                                                                                                                 |
+| zod                 | 4.6                   |                                                                                                                                                                                 |
+| Vitest              | 5.0                   |                                                                                                                                                                                 |
+| Playwright          | 1.64                  |                                                                                                                                                                                 |
+| BullMQ              | 6.4                   | ioredis 6                                                                                                                                                                       |
+| `@anthropic-ai/sdk` | 1.3                   |                                                                                                                                                                                 |
+| Password hashing    | `@node-rs/argon2` 2.2 | Argon2id, prebuilt binaries, no node-gyp                                                                                                                                        |

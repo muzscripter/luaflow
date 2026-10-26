@@ -37,13 +37,19 @@ async function makeUser(): Promise<User> {
 
 async function makeOrg(owner?: User) {
   const user = owner ?? (await makeUser());
-  const result = await service.createOrg(user, { name: 'Studio', slug: `s-${randomUUID().slice(0, 12)}` }, request);
+  const result = await service.createOrg(
+    user,
+    { name: 'Studio', slug: `s-${randomUUID().slice(0, 12)}` },
+    request,
+  );
   return { owner: user, orgId: result.org.id };
 }
 
 async function addMember(orgId: string, role: OrgRoleDto) {
   const user = await makeUser();
-  const membership = await db.membership.create({ data: { id: uuidv7(), orgId, userId: user.id, role } });
+  const membership = await db.membership.create({
+    data: { id: uuidv7(), orgId, userId: user.id, role },
+  });
   return { user, membership };
 }
 
@@ -92,11 +98,23 @@ describe('organizations', () => {
     const { orgId } = await makeOrg();
     const admin = await addMember(orgId, 'ADMIN');
     const dev = await addMember(orgId, 'DEVELOPER');
-    const updated = await service.updateOrg(await ctxFor(orgId, admin.user), { name: 'Renamed' }, request);
+    const updated = await service.updateOrg(
+      await ctxFor(orgId, admin.user),
+      { name: 'Renamed' },
+      request,
+    );
     expect(updated.name).toBe('Renamed');
-    await expectCode(service.updateOrg(await ctxFor(orgId, dev.user), { name: 'Nope' }, request), 'forbidden');
-    const denial = await db.auditLog.findFirst({ where: { orgId, action: 'authz.denied', actorUserId: dev.user.id } });
-    expect(denial?.metadata).toMatchObject({ attemptedAction: 'org.update', reason: 'role_insufficient' });
+    await expectCode(
+      service.updateOrg(await ctxFor(orgId, dev.user), { name: 'Nope' }, request),
+      'forbidden',
+    );
+    const denial = await db.auditLog.findFirst({
+      where: { orgId, action: 'authz.denied', actorUserId: dev.user.id },
+    });
+    expect(denial?.metadata).toMatchObject({
+      attemptedAction: 'org.update',
+      reason: 'role_insufficient',
+    });
   });
 });
 
@@ -109,7 +127,10 @@ describe('roles and membership', () => {
     await service.changeRole(ctx, second.membership.id, 'ADMIN', request);
     // Now only one owner left; the ADMIN cannot remove or demote them, and the owner cannot leave.
     const adminCtx = await ctxFor(orgId, second.user);
-    await expectCode(service.changeRole(adminCtx, ctx.membership.id, 'VIEWER', request), 'forbidden');
+    await expectCode(
+      service.changeRole(adminCtx, ctx.membership.id, 'VIEWER', request),
+      'forbidden',
+    );
     await expectCode(service.removeMember(adminCtx, ctx.membership.id, request), 'forbidden');
     await expectCode(service.removeMember(ctx, ctx.membership.id, request), 'forbidden');
   });
@@ -123,7 +144,9 @@ describe('roles and membership', () => {
     await expectCode(service.changeRole(ctx, admin.membership.id, 'VIEWER', request), 'forbidden');
     const member = await service.changeRole(ctx, viewer.membership.id, 'DEVELOPER', request);
     expect(member.role).toBe('DEVELOPER');
-    const log = await db.auditLog.findFirst({ where: { orgId, action: 'org.member.role_changed' } });
+    const log = await db.auditLog.findFirst({
+      where: { orgId, action: 'org.member.role_changed' },
+    });
     expect(log?.metadata).toMatchObject({ fromRole: 'VIEWER', toRole: 'DEVELOPER' });
   });
 
@@ -164,7 +187,12 @@ describe('invitations', () => {
   it('delivers the token through the notifier and stores only its hash', async () => {
     const { owner, orgId } = await makeOrg();
     const invitee = await makeUser();
-    const invitation = await service.createInvitation(await ctxFor(orgId, owner), owner, { email: invitee.email, role: 'DEVELOPER' }, request);
+    const invitation = await service.createInvitation(
+      await ctxFor(orgId, owner),
+      owner,
+      { email: invitee.email, role: 'DEVELOPER' },
+      request,
+    );
     const notice = notifier.sent.at(-1)!;
     expect(notice.email).toBe(invitee.email);
     const row = await db.invitation.findUniqueOrThrow({ where: { id: invitation.id } });
@@ -179,7 +207,12 @@ describe('invitations', () => {
 
   it('requires the invited email', async () => {
     const { owner, orgId } = await makeOrg();
-    await service.createInvitation(await ctxFor(orgId, owner), owner, { email: `x-${randomUUID()}@example.com`, role: 'VIEWER' }, request);
+    await service.createInvitation(
+      await ctxFor(orgId, owner),
+      owner,
+      { email: `x-${randomUUID()}@example.com`, role: 'VIEWER' },
+      request,
+    );
     const notice = notifier.sent.at(-1)!;
     const someoneElse = await makeUser();
     await expectCode(service.acceptInvitation(someoneElse, notice.token, request), 'forbidden');
@@ -189,7 +222,11 @@ describe('invitations', () => {
     let now = new Date();
     const timed = new OrgsService(db, audit, notifier, { clock: () => now, invitationTtlHours: 1 });
     const owner = await makeUser();
-    const { org } = await timed.createOrg(owner, { name: 'T', slug: `t-${randomUUID().slice(0, 8)}` }, request);
+    const { org } = await timed.createOrg(
+      owner,
+      { name: 'T', slug: `t-${randomUUID().slice(0, 8)}` },
+      request,
+    );
     const ctx = await timed.getMembershipContext(org.id, owner.id);
     const invitee = await makeUser();
     await timed.createInvitation(ctx, owner, { email: invitee.email, role: 'VIEWER' }, request);
@@ -198,7 +235,12 @@ describe('invitations', () => {
     await expectCode(timed.acceptInvitation(invitee, expiredToken, request), 'not_found');
 
     // A new invitation can replace the expired one; revoking it makes it unusable.
-    const fresh = await timed.createInvitation(ctx, owner, { email: invitee.email, role: 'VIEWER' }, request);
+    const fresh = await timed.createInvitation(
+      ctx,
+      owner,
+      { email: invitee.email, role: 'VIEWER' },
+      request,
+    );
     const freshToken = notifier.sent.at(-1)!.token;
     await timed.revokeInvitation(ctx, fresh.id, request);
     await expectCode(timed.acceptInvitation(invitee, freshToken, request), 'not_found');
@@ -209,11 +251,21 @@ describe('invitations', () => {
     const admin = await addMember(orgId, 'ADMIN');
     const viewer = await addMember(orgId, 'VIEWER');
     await expectCode(
-      service.createInvitation(await ctxFor(orgId, admin.user), admin.user, { email: 'a@example.com', role: 'OWNER' }, request),
+      service.createInvitation(
+        await ctxFor(orgId, admin.user),
+        admin.user,
+        { email: 'a@example.com', role: 'OWNER' },
+        request,
+      ),
       'forbidden',
     );
     await expectCode(
-      service.createInvitation(await ctxFor(orgId, viewer.user), viewer.user, { email: 'b@example.com', role: 'VIEWER' }, request),
+      service.createInvitation(
+        await ctxFor(orgId, viewer.user),
+        viewer.user,
+        { email: 'b@example.com', role: 'VIEWER' },
+        request,
+      ),
       'forbidden',
     );
   });
@@ -223,7 +275,13 @@ describe('invitations', () => {
     const ctx = await ctxFor(orgId, owner);
     const address = `dup-${randomUUID()}@example.com`;
     await service.createInvitation(ctx, owner, { email: address, role: 'VIEWER' }, request);
-    await expectCode(service.createInvitation(ctx, owner, { email: address, role: 'VIEWER' }, request), 'conflict');
-    await expectCode(service.createInvitation(ctx, owner, { email: owner.email, role: 'VIEWER' }, request), 'conflict');
+    await expectCode(
+      service.createInvitation(ctx, owner, { email: address, role: 'VIEWER' }, request),
+      'conflict',
+    );
+    await expectCode(
+      service.createInvitation(ctx, owner, { email: owner.email, role: 'VIEWER' }, request),
+      'conflict',
+    );
   });
 });

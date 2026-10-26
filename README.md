@@ -1,0 +1,28 @@
+# LuaFlow
+
+Operations platform for Roblox studios: continuous audits, analytics, monetization insight and supervised development agents, built on read-only, scoped access.
+
+- Design: [docs/README.md](docs/README.md)
+- Conventions, security rules and verified limits: [CLAUDE.md](CLAUDE.md)
+
+## Quick start
+
+Requirements: Node 22, pnpm 10, Docker (or local PostgreSQL 16 and Redis 7).
+
+```bash
+docker compose up -d
+cp .env.example .env
+pnpm install
+pnpm db:generate
+DATABASE_URL=postgresql://luaflow:luaflow@localhost:5432/luaflow_dev pnpm db:deploy
+pnpm --filter @luaflow/api dev   # http://localhost:4000/v1/health/live
+pnpm --filter @luaflow/web dev   # http://localhost:3000
+```
+
+## Checks
+
+```bash
+pnpm format:check && pnpm typecheck && pnpm lint && pnpm test
+DATABASE_URL=postgresql://luaflow:luaflow@localhost:5432/luaflow_test pnpm db:deploy
+DATABASE_URL=postgresql://luaflow:luaflow@localhost:5432/luaflow_test pnpm test:int
+```

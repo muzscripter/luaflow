@@ -5,7 +5,12 @@ import {
   type SessionSummary,
   type SignupRequest,
 } from '@luaflow/contracts';
-import { isUniqueViolation, type DatabaseClient, type TransactionClient, type User } from '@luaflow/db';
+import {
+  isUniqueViolation,
+  type DatabaseClient,
+  type TransactionClient,
+  type User,
+} from '@luaflow/db';
 import {
   deriveCsrfToken,
   generateToken,
@@ -85,7 +90,13 @@ export class IdentityService {
         });
         const issued = await this.createSession(tx, user, request);
         await this.audit.record(
-          { actor: { type: 'USER', userId: user.id }, action: 'auth.signup', targetType: 'user', targetId: user.id, request },
+          {
+            actor: { type: 'USER', userId: user.id },
+            action: 'auth.signup',
+            targetType: 'user',
+            targetId: user.id,
+            request,
+          },
           tx,
         );
         return issued;
@@ -106,7 +117,8 @@ export class IdentityService {
       include: { password: true },
     });
     const usable = user !== null && user.deletedAt === null && user.status === 'ACTIVE';
-    const locked = user?.lockedUntil != null && user.lockedUntil > now;
+    const locked =
+      user?.lockedUntil !== null && user?.lockedUntil !== undefined && user.lockedUntil > now;
 
     // Always run one password verification so all paths take similar time.
     const passwordOk = await verifyPasswordOrDummy(
@@ -206,7 +218,13 @@ export class IdentityService {
 
   /** Revokes one of the caller's own sessions. Another user's session id is "not found". */
   async revokeSession(userId: string, sessionId: string, request: RequestMeta): Promise<void> {
-    const revoked = await this.revoke(userId, sessionId, 'user_revoked', 'auth.session.revoked', request);
+    const revoked = await this.revoke(
+      userId,
+      sessionId,
+      'user_revoked',
+      'auth.session.revoked',
+      request,
+    );
     if (!revoked) {
       throw new AppError('not_found', 'Session not found.');
     }
@@ -228,7 +246,13 @@ export class IdentityService {
         return false;
       }
       await this.audit.record(
-        { actor: { type: 'USER', userId }, action, targetType: 'session', targetId: sessionId, request },
+        {
+          actor: { type: 'USER', userId },
+          action,
+          targetType: 'session',
+          targetId: sessionId,
+          request,
+        },
         tx,
       );
       return true;

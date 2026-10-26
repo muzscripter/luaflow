@@ -107,7 +107,10 @@ export class OrgsService {
   async createOrg(user: User, input: CreateOrgRequest, request: RequestMeta): Promise<OrgWithRole> {
     const memberships = await this.db.membership.count({ where: { userId: user.id } });
     if (memberships >= this.maxMemberships) {
-      throw new AppError('conflict', `You can belong to at most ${this.maxMemberships} organizations.`);
+      throw new AppError(
+        'conflict',
+        `You can belong to at most ${this.maxMemberships} organizations.`,
+      );
     }
     try {
       return await this.db.$transaction(async (tx) => {
@@ -147,7 +150,10 @@ export class OrgsService {
       include: { org: true },
       orderBy: { createdAt: 'asc' },
     });
-    return memberships.map((membership) => ({ org: toOrgDto(membership.org), role: membership.role }));
+    return memberships.map((membership) => ({
+      org: toOrgDto(membership.org),
+      role: membership.role,
+    }));
   }
 
   async getOrg(ctx: MembershipContext): Promise<OrgWithRole> {
@@ -155,7 +161,11 @@ export class OrgsService {
     return { org: toOrgDto(ctx.org), role: ctx.membership.role };
   }
 
-  async updateOrg(ctx: MembershipContext, input: UpdateOrgRequest, request: RequestMeta): Promise<OrgDto> {
+  async updateOrg(
+    ctx: MembershipContext,
+    input: UpdateOrgRequest,
+    request: RequestMeta,
+  ): Promise<OrgDto> {
     await this.assertAllowed(ctx, 'org.update', {}, request);
     try {
       return await this.db.$transaction(async (tx) => {
@@ -242,7 +252,11 @@ export class OrgsService {
   }
 
   /** Removes a member. Removing your own membership is "leaving" and needs no admin role. */
-  async removeMember(ctx: MembershipContext, membershipId: string, request: RequestMeta): Promise<void> {
+  async removeMember(
+    ctx: MembershipContext,
+    membershipId: string,
+    request: RequestMeta,
+  ): Promise<void> {
     await this.db.$transaction(async (tx) => {
       const ownerCount = await lockOwners(tx, ctx.org.id);
       const target = await findMemberOrThrow(tx, ctx.org.id, membershipId);
@@ -292,7 +306,13 @@ export class OrgsService {
       invitation = await this.db.$transaction(async (tx) => {
         // Expired open invitations would block the partial unique index; close them first.
         await tx.invitation.updateMany({
-          where: { orgId: ctx.org.id, email: input.email, acceptedAt: null, revokedAt: null, expiresAt: { lte: now } },
+          where: {
+            orgId: ctx.org.id,
+            email: input.email,
+            acceptedAt: null,
+            revokedAt: null,
+            expiresAt: { lte: now },
+          },
           data: { revokedAt: now },
         });
         const created = await tx.invitation.create({
@@ -341,13 +361,22 @@ export class OrgsService {
   async listInvitations(ctx: MembershipContext): Promise<InvitationDto[]> {
     await this.assertAllowed(ctx, 'member.invite', { grantedRole: 'VIEWER' });
     const invitations = await this.db.invitation.findMany({
-      where: { orgId: ctx.org.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: this.clock() } },
+      where: {
+        orgId: ctx.org.id,
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: this.clock() },
+      },
       orderBy: { createdAt: 'desc' },
     });
     return invitations.map(toInvitationDto);
   }
 
-  async revokeInvitation(ctx: MembershipContext, invitationId: string, request: RequestMeta): Promise<void> {
+  async revokeInvitation(
+    ctx: MembershipContext,
+    invitationId: string,
+    request: RequestMeta,
+  ): Promise<void> {
     const invitation = await this.db.invitation.findFirst({
       where: { id: invitationId, orgId: ctx.org.id, acceptedAt: null, revokedAt: null },
     });
@@ -356,7 +385,10 @@ export class OrgsService {
     }
     await this.assertAllowed(ctx, 'member.invite', { grantedRole: invitation.role }, request);
     await this.db.$transaction(async (tx) => {
-      await tx.invitation.update({ where: { id: invitation.id }, data: { revokedAt: this.clock() } });
+      await tx.invitation.update({
+        where: { id: invitation.id },
+        data: { revokedAt: this.clock() },
+      });
       await this.audit.record(
         {
           orgId: ctx.org.id,

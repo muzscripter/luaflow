@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CreateOrgRequestSchema, LoginRequestSchema, OrgSlugSchema, SignupRequestSchema } from './index.js';
+import {
+  CreateOrgRequestSchema,
+  LoginRequestSchema,
+  OrgSlugSchema,
+  SignupRequestSchema,
+} from './index.js';
 
 describe('contracts', () => {
   it('normalizes emails', () => {
@@ -26,6 +31,8 @@ describe('contracts', () => {
   });
 
   it('rejects control characters in names', () => {
-    expect(CreateOrgRequestSchema.safeParse({ name: 'Bad\u0000Name', slug: 'good-slug' }).success).toBe(false);
+    expect(
+      CreateOrgRequestSchema.safeParse({ name: 'Bad\u0000Name', slug: 'good-slug' }).success,
+    ).toBe(false);
   });
 });

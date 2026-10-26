@@ -48,7 +48,10 @@ export class SessionGuard implements CanActivate {
     if (!SAFE_METHODS.has(request.method)) {
       const header = request.headers['x-csrf-token'];
       if (typeof header !== 'string' || !timingSafeEqualStrings(header, session.csrfToken)) {
-        throw new AppError('csrf_failed', 'Missing or invalid CSRF token. Reload the page and try again.');
+        throw new AppError(
+          'csrf_failed',
+          'Missing or invalid CSRF token. Reload the page and try again.',
+        );
       }
     }
     return true;

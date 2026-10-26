@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { deriveCsrfToken, generateToken, hashToken, timingSafeEqualBuffers, timingSafeEqualStrings } from './tokens.js';
+import {
+  deriveCsrfToken,
+  generateToken,
+  hashToken,
+  timingSafeEqualBuffers,
+  timingSafeEqualStrings,
+} from './tokens.js';
 
 describe('tokens', () => {
   it('generates unique url-safe tokens with at least 256 bits by default', () => {

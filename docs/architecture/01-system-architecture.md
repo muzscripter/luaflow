@@ -39,12 +39,12 @@ Supporting services: a KMS (AWS KMS in production, a labeled local key in develo
 
 ## 2. Deployable units
 
-| Unit | Responsibility | Never does |
-|---|---|---|
-| `apps/web` | Renders the dashboard and marketing pages. Server components may call the API server-side with the forwarded session cookie. | Hold secrets other than its own config; talk to Postgres or Roblox directly. |
-| `apps/api` | Authentication, authorization, request validation, CRUD, enqueuing work, OAuth callback handling, webhook intake. | Run long jobs, call Claude, or call Roblox analytics inline in a request. |
-| `apps/worker` | Executes BullMQ jobs: Roblox ingestion, audits, scheduled audit fan-out, agent steps, retention sweeps. | Accept inbound connections. |
-| `apps/companion` (Tauri, post-MVP) | Local bridge to Roblox Studio MCP; isolated working copies; local enforcement of approved tool requests. | Act on anything without a backend-signed, policy-approved request. |
+| Unit                               | Responsibility                                                                                                               | Never does                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `apps/web`                         | Renders the dashboard and marketing pages. Server components may call the API server-side with the forwarded session cookie. | Hold secrets other than its own config; talk to Postgres or Roblox directly. |
+| `apps/api`                         | Authentication, authorization, request validation, CRUD, enqueuing work, OAuth callback handling, webhook intake.            | Run long jobs, call Claude, or call Roblox analytics inline in a request.    |
+| `apps/worker`                      | Executes BullMQ jobs: Roblox ingestion, audits, scheduled audit fan-out, agent steps, retention sweeps.                      | Accept inbound connections.                                                  |
+| `apps/companion` (Tauri, post-MVP) | Local bridge to Roblox Studio MCP; isolated working copies; local enforcement of approved tool requests.                     | Act on anything without a backend-signed, policy-approved request.           |
 
 API and worker are built from the same domain packages, so business rules exist once. They scale independently.
 
@@ -104,7 +104,7 @@ A durable state machine, not a chat loop. Each `AgentRun` has ordered `AgentStep
 
 ```
 queued → planning → waiting_for_approval → running ⇄ testing → completed
-            │               │                  │  ↘ retrying ↗      
+            │               │                  │  ↘ retrying ↗
             │               │                  └→ waiting_for_device → running
             └──────── any non-terminal state ──→ failed | cancelled
 ```
@@ -131,20 +131,20 @@ Full contracts are in [04 — domain boundaries and API contracts](./04-domain-b
 
 ## 9. Environments
 
-| Environment | Roblox | Claude | Data |
-|---|---|---|---|
-| local | Labeled mock adapter by default (`ROBLOX_ADAPTER=mock`), real with your own test experience | mock or real with a dev key | docker-compose Postgres + Redis + MinIO |
-| staging | real, LuaFlow-owned test experiences only | real, low budget | seeded, labeled demo data |
-| production | real | real | customer data; demo data never mixed in |
+| Environment | Roblox                                                                                      | Claude                      | Data                                    |
+| ----------- | ------------------------------------------------------------------------------------------- | --------------------------- | --------------------------------------- |
+| local       | Labeled mock adapter by default (`ROBLOX_ADAPTER=mock`), real with your own test experience | mock or real with a dev key | docker-compose Postgres + Redis + MinIO |
+| staging     | real, LuaFlow-owned test experiences only                                                   | real, low budget            | seeded, labeled demo data               |
+| production  | real                                                                                        | real                        | customer data; demo data never mixed in |
 
 Mock adapters return data flagged `source: "mock"`; the UI shows a "Demo data" badge wherever it appears and the production build refuses to start with a mock adapter enabled.
 
 ## 10. Key quality attributes
 
-| Attribute | Approach |
-|---|---|
-| Tenant isolation | org-scoped routes, membership check, repository-level `orgId` filters, composite FKs, isolation tests that try cross-tenant access on every endpoint |
-| Correctness of analytics | store raw provider values and data-point status; never fill gaps; label projections; show "insufficient data" |
-| Reliability | idempotent jobs, Postgres-backed job state, backoff, circuit breaker per provider |
-| Evolvability | ports and adapters, versioned contracts, Prisma migrations, ADRs |
-| Cost control | per-plan usage limits enforced before enqueuing, token budgets on agent runs |
+| Attribute                | Approach                                                                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenant isolation         | org-scoped routes, membership check, repository-level `orgId` filters, composite FKs, isolation tests that try cross-tenant access on every endpoint |
+| Correctness of analytics | store raw provider values and data-point status; never fill gaps; label projections; show "insufficient data"                                        |
+| Reliability              | idempotent jobs, Postgres-backed job state, backoff, circuit breaker per provider                                                                    |
+| Evolvability             | ports and adapters, versioned contracts, Prisma migrations, ADRs                                                                                     |
+| Cost control             | per-plan usage limits enforced before enqueuing, token budgets on agent runs                                                                         |

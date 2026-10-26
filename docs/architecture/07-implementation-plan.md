@@ -9,6 +9,7 @@ MVP = Phases 1–6. Phases 7–8 are the agent and Studio companion.
 Scope: monorepo, tooling, CI, database, authentication, organizations, security foundations.
 
 Deliverables:
+
 - pnpm + Turborepo workspace; strict TypeScript; ESLint (with boundary rules) + Prettier; Vitest; GitHub Actions CI (typecheck, lint, test with Postgres service, `prisma validate` for live and target schemas, `pnpm audit`, gitleaks); Dependabot.
 - `packages/config`, `contracts`, `security`, `observability`, `db`, `policy`, `identity`, `orgs`, `audit-log`.
 - `apps/api`: NestJS on Fastify with helmet, strict CORS, cookies, rate limiting, request ids, redacted logging, error filter, health checks, auth and org endpoints from doc 04.
@@ -17,6 +18,7 @@ Deliverables:
 - docker-compose for Postgres and Redis.
 
 Acceptance tests:
+
 1. `signup` creates a user with an Argon2id hash, sets an `HttpOnly; Secure; SameSite=Lax` session cookie, writes `auth.signup` to the audit log.
 2. `login` with a wrong password and with an unknown email return the same 401 body; 5 failures lock the account for 15 minutes; lockout is audit-logged.
 3. A session token is stored only as a SHA-256 hash; logout revokes it; a revoked or expired token returns 401.
@@ -90,11 +92,11 @@ Tauri app, device pairing, signed tool requests, curated Studio MCP tool subset,
 
 ## Non-engineering blockers (owner: muz)
 
-| Item | Needed by |
-|---|---|
-| Create the GitHub repository and connect GitHub to Claude | now (to push Phase 1) |
-| Register a Roblox OAuth app (ID-verified account), pick the category, collect client id/secret | Phase 2 |
-| Submit the OAuth app for review (demo video) to lift the 10-user cap | before beta |
-| AWS account (KMS, RDS, S3) or chosen hosting provider | Phase 2 (KMS), Phase 6 (prod) |
-| Stripe account and products | Phase 6 |
-| Anthropic API key with spend limits | Phase 5/7 |
+| Item                                                                                           | Needed by                     |
+| ---------------------------------------------------------------------------------------------- | ----------------------------- |
+| Create the GitHub repository and connect GitHub to Claude                                      | now (to push Phase 1)         |
+| Register a Roblox OAuth app (ID-verified account), pick the category, collect client id/secret | Phase 2                       |
+| Submit the OAuth app for review (demo video) to lift the 10-user cap                           | before beta                   |
+| AWS account (KMS, RDS, S3) or chosen hosting provider                                          | Phase 2 (KMS), Phase 6 (prod) |
+| Stripe account and products                                                                    | Phase 6                       |
+| Anthropic API key with spend limits                                                            | Phase 5/7                     |

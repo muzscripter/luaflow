@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: luaflow
+          POSTGRES_PASSWORD: luaflow
+          POSTGRES_DB: luaflow_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U luaflow" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_test
+      SHADOW_DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_shadow
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create shadow database
+        run: PGPASSWORD=luaflow psql -h localhost -U luaflow -d luaflow_test -c 'CREATE DATABASE luaflow_shadow'
+      - run: pnpm db:validate
+      - run: pnpm db:generate
+      - name: Migrations match schema (drift check)
+        run: pnpm --filter @luaflow/db migrate:diff-check
+      - run: pnpm db:deploy
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm test:int
+      - run: pnpm build
+      - name: Dependency audit
+        run: pnpm audit --audit-level=high
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

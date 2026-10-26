@@ -1,6 +1,17 @@
-import { AppError, HTTP_STATUS_BY_CODE, type ErrorCode, type ErrorResponse } from '@luaflow/contracts';
+import {
+  AppError,
+  HTTP_STATUS_BY_CODE,
+  type ErrorCode,
+  type ErrorResponse,
+} from '@luaflow/contracts';
 import type { Logger } from '@luaflow/observability';
-import { Catch, HttpException, Inject, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
+import {
+  Catch,
+  HttpException,
+  Inject,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { LOGGER } from './tokens.js';
 
@@ -31,7 +42,10 @@ export class ErrorFilter implements ExceptionFilter {
     void reply.status(status).header('cache-control', 'no-store').send(body);
   }
 
-  private toResponse(exception: unknown, requestId: string): { status: number; body: ErrorResponse } {
+  private toResponse(
+    exception: unknown,
+    requestId: string,
+  ): { status: number; body: ErrorResponse } {
     if (exception instanceof AppError) {
       return {
         status: HTTP_STATUS_BY_CODE[exception.code],
@@ -60,6 +74,9 @@ export class ErrorFilter implements ExceptionFilter {
           : code === 'rate_limited'
             ? 'Too many requests. Please wait and try again.'
             : 'The request could not be processed.';
-    return { status: code === 'internal' ? 500 : status, body: { error: { code, message, requestId } } };
+    return {
+      status: code === 'internal' ? 500 : status,
+      body: { error: { code, message, requestId } },
+    };
   }
 }

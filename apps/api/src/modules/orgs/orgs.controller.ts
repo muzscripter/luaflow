@@ -19,7 +19,17 @@ import {
   type UpdateOrgRequest,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { Auth, Meta } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ORGS } from '../../common/tokens.js';
@@ -46,7 +56,10 @@ export class OrgsController {
   }
 
   @Get('orgs/:orgId')
-  async get(@Auth() auth: RequestAuth, @Param(orgParams) params: { orgId: string }): Promise<OrgWithRole> {
+  async get(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<OrgWithRole> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.orgs.getOrg(ctx);
   }
@@ -63,7 +76,10 @@ export class OrgsController {
   }
 
   @Get('orgs/:orgId/members')
-  async members(@Auth() auth: RequestAuth, @Param(orgParams) params: { orgId: string }): Promise<{ items: MemberDto[] }> {
+  async members(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<{ items: MemberDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.orgs.listMembers(ctx) };
   }
@@ -71,7 +87,8 @@ export class OrgsController {
   @Patch('orgs/:orgId/members/:membershipId')
   async changeRole(
     @Auth() auth: RequestAuth,
-    @Param(new ZodValidationPipe(MemberParamsSchema)) params: { orgId: string; membershipId: string },
+    @Param(new ZodValidationPipe(MemberParamsSchema))
+    params: { orgId: string; membershipId: string },
     @Body(new ZodValidationPipe(ChangeRoleRequestSchema)) body: ChangeRoleRequest,
     @Meta() meta: RequestMeta,
   ): Promise<{ member: MemberDto }> {
@@ -83,7 +100,8 @@ export class OrgsController {
   @HttpCode(204)
   async removeMember(
     @Auth() auth: RequestAuth,
-    @Param(new ZodValidationPipe(MemberParamsSchema)) params: { orgId: string; membershipId: string },
+    @Param(new ZodValidationPipe(MemberParamsSchema))
+    params: { orgId: string; membershipId: string },
     @Meta() meta: RequestMeta,
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
@@ -114,7 +132,8 @@ export class OrgsController {
   @HttpCode(204)
   async revokeInvitation(
     @Auth() auth: RequestAuth,
-    @Param(new ZodValidationPipe(InvitationParamsSchema)) params: { orgId: string; invitationId: string },
+    @Param(new ZodValidationPipe(InvitationParamsSchema))
+    params: { orgId: string; invitationId: string },
     @Meta() meta: RequestMeta,
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);

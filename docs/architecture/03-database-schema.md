@@ -50,27 +50,27 @@ oauth_flows, webhook_events (system tables)
 
 ## 3. Keys and constraints (highlights)
 
-| Table | Primary key | Important unique constraints |
-|---|---|---|
-| users | id | email (normalized lowercase) |
-| sessions | id | token_hash |
-| organizations | id | slug |
-| memberships | id | (org_id, user_id) |
-| invitations | id | token_hash |
-| projects | id | (org_id, id), (org_id, roblox_universe_id) |
-| places | id | (project_id, roblox_place_id) |
-| connection_scopes | id | (connection_id, scope, roblox_universe_id) |
-| capability_statuses | id | (project_id, connection_id, capability) |
-| job_runs | id | (org_id, type, idempotency_key) |
-| findings | id | (project_id, fingerprint) |
-| analytics_series | id | (project_id, metric, granularity, breakdown_signature) |
-| analytics_data_points | (series_id, bucket_start) | |
-| products | id | (project_id, kind, roblox_id) |
-| agent_steps | id | (agent_run_id, sequence) |
-| tool_invocations | id | (agent_run_id, idempotency_key) |
-| usage_records | id | (org_id, idempotency_key) |
-| webhook_events | id | (provider, event_id) |
-| subscriptions | id | org_id, stripe_subscription_id |
+| Table                 | Primary key               | Important unique constraints                           |
+| --------------------- | ------------------------- | ------------------------------------------------------ |
+| users                 | id                        | email (normalized lowercase)                           |
+| sessions              | id                        | token_hash                                             |
+| organizations         | id                        | slug                                                   |
+| memberships           | id                        | (org_id, user_id)                                      |
+| invitations           | id                        | token_hash                                             |
+| projects              | id                        | (org_id, id), (org_id, roblox_universe_id)             |
+| places                | id                        | (project_id, roblox_place_id)                          |
+| connection_scopes     | id                        | (connection_id, scope, roblox_universe_id)             |
+| capability_statuses   | id                        | (project_id, connection_id, capability)                |
+| job_runs              | id                        | (org_id, type, idempotency_key)                        |
+| findings              | id                        | (project_id, fingerprint)                              |
+| analytics_series      | id                        | (project_id, metric, granularity, breakdown_signature) |
+| analytics_data_points | (series_id, bucket_start) |                                                        |
+| products              | id                        | (project_id, kind, roblox_id)                          |
+| agent_steps           | id                        | (agent_run_id, sequence)                               |
+| tool_invocations      | id                        | (agent_run_id, idempotency_key)                        |
+| usage_records         | id                        | (org_id, idempotency_key)                              |
+| webhook_events        | id                        | (provider, event_id)                                   |
+| subscriptions         | id                        | org_id, stripe_subscription_id                         |
 
 Optional composite relations (e.g. `audit_runs.source_snapshot_id`) cannot use Prisma's `SetNull`, because it would null `org_id` too. Prisma declares them `NoAction`, and the migration rewrites the constraint to PostgreSQL 15+ `ON DELETE SET NULL (source_snapshot_id)`, which nulls only the child column.
 
@@ -78,17 +78,17 @@ Partial unique indexes Prisma cannot express are added in SQL inside the migrati
 
 ## 4. Indexes for common queries
 
-| Query | Index |
-|---|---|
-| Resolve session from cookie | `sessions(token_hash)` unique |
-| List my orgs | `memberships(user_id)` |
-| Org audit log, newest first | `audit_logs(org_id, created_at desc)` |
-| Open findings by severity for a project | `findings(org_id, project_id, status, severity)` |
-| Audit history for a project | `audit_runs(project_id, created_at desc)` |
-| Due schedules | `audit_schedules(enabled, next_run_at)` |
-| Time series for a chart | PK `analytics_data_points(series_id, bucket_start)` |
-| Job dashboard | `job_runs(org_id, status, queued_at)` |
-| Session cleanup | `sessions(expires_at)` |
+| Query                                   | Index                                               |
+| --------------------------------------- | --------------------------------------------------- |
+| Resolve session from cookie             | `sessions(token_hash)` unique                       |
+| List my orgs                            | `memberships(user_id)`                              |
+| Org audit log, newest first             | `audit_logs(org_id, created_at desc)`               |
+| Open findings by severity for a project | `findings(org_id, project_id, status, severity)`    |
+| Audit history for a project             | `audit_runs(project_id, created_at desc)`           |
+| Due schedules                           | `audit_schedules(enabled, next_run_at)`             |
+| Time series for a chart                 | PK `analytics_data_points(series_id, bucket_start)` |
+| Job dashboard                           | `job_runs(org_id, status, queued_at)`               |
+| Session cleanup                         | `sessions(expires_at)`                              |
 
 ## 5. Why some things are and are not JSON
 
@@ -96,31 +96,31 @@ The spec forbids JSON blobs as a substitute for relational modeling. The schema 
 
 ## 6. Soft deletion
 
-| Entity | Strategy | Why |
-|---|---|---|
-| users | `deleted_at`, then anonymize after 30 days | account recovery window; audit log must still resolve actor ids |
-| organizations | `deleted_at`, hard purge after 30 days | undo window; billing reconciliation |
-| projects | `deleted_at` + status `ARCHIVED` | users archive experiences but keep history |
-| memberships, invitations | hard delete / revoke timestamp | audit log records the change |
-| encrypted_secrets | `destroyed_at` + ciphertext wiped | crypto-shredding on revoke |
-| products | `removed_at` | product disappeared from Roblox; keep history |
-| findings, runs, analytics | never deleted individually; retention sweeps by age | history is the product |
+| Entity                    | Strategy                                            | Why                                                             |
+| ------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| users                     | `deleted_at`, then anonymize after 30 days          | account recovery window; audit log must still resolve actor ids |
+| organizations             | `deleted_at`, hard purge after 30 days              | undo window; billing reconciliation                             |
+| projects                  | `deleted_at` + status `ARCHIVED`                    | users archive experiences but keep history                      |
+| memberships, invitations  | hard delete / revoke timestamp                      | audit log records the change                                    |
+| encrypted_secrets         | `destroyed_at` + ciphertext wiped                   | crypto-shredding on revoke                                      |
+| products                  | `removed_at`                                        | product disappeared from Roblox; keep history                   |
+| findings, runs, analytics | never deleted individually; retention sweeps by age | history is the product                                          |
 
 Every query in a soft-delete table filters `deleted_at IS NULL` through the repository helper, not ad hoc.
 
 ## 7. Retention
 
-| Data | Retention | Mechanism |
-|---|---|---|
-| sessions | delete 30 days after expiry/revocation | maintenance job |
-| user_tokens, oauth_flows | delete 7 days after expiry | maintenance job |
-| audit_logs | 400 days (≥1 year for customer security reviews), then delete | monthly partition drop (partitioning added when volume requires) |
-| job_runs | 90 days | maintenance job |
-| analytics_data_points | as long as the subscription is active; 30 days after org deletion | org purge |
-| source_snapshots (uploads) | 90 days by default, configurable per org, deleted from object storage too | maintenance job + storage lifecycle rule |
-| agent transcripts | 90 days | storage lifecycle rule |
-| webhook_events | 30 days | maintenance job |
-| deleted orgs | purge all tenant rows 30 days after `deleted_at` | purge job, writes a system audit log entry |
+| Data                       | Retention                                                                 | Mechanism                                                        |
+| -------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| sessions                   | delete 30 days after expiry/revocation                                    | maintenance job                                                  |
+| user_tokens, oauth_flows   | delete 7 days after expiry                                                | maintenance job                                                  |
+| audit_logs                 | 400 days (≥1 year for customer security reviews), then delete             | monthly partition drop (partitioning added when volume requires) |
+| job_runs                   | 90 days                                                                   | maintenance job                                                  |
+| analytics_data_points      | as long as the subscription is active; 30 days after org deletion         | org purge                                                        |
+| source_snapshots (uploads) | 90 days by default, configurable per org, deleted from object storage too | maintenance job + storage lifecycle rule                         |
+| agent transcripts          | 90 days                                                                   | storage lifecycle rule                                           |
+| webhook_events             | 30 days                                                                   | maintenance job                                                  |
+| deleted orgs               | purge all tenant rows 30 days after `deleted_at`                          | purge job, writes a system audit log entry                       |
 
 Roblox right-to-erasure webhooks (Phase 3+) trigger deletion of any stored data keyed to that Roblox user id. LuaFlow stores aggregated analytics only, so normally there is none, but the handler must exist and be logged.
 

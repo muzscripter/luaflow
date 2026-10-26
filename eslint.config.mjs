@@ -24,7 +24,10 @@ export default tseslint.config(
       },
     },
     rules: {
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
       '@typescript-eslint/consistent-type-imports': 'off',
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/only-throw-error': 'error',
@@ -36,8 +39,14 @@ export default tseslint.config(
         'error',
         {
           patterns: [
-            { group: ['@luaflow/*/src', '@luaflow/*/src/*', '@luaflow/*/dist/*'], message: 'Import packages through their public entry point.' },
-            { group: ['**/apps/*', '@luaflow/api', '@luaflow/web', '@luaflow/worker'], message: 'Packages and apps must not import from apps.' },
+            {
+              group: ['@luaflow/*/src', '@luaflow/*/src/*', '@luaflow/*/dist/*'],
+              message: 'Import packages through their public entry point.',
+            },
+            {
+              group: ['**/apps/*', '@luaflow/api', '@luaflow/web', '@luaflow/worker'],
+              message: 'Packages and apps must not import from apps.',
+            },
           ],
         },
       ],

@@ -39,7 +39,9 @@ describe('database constraints', () => {
 
   it('enforces slug format and uniqueness', async () => {
     const org = await createOrg();
-    await expect(createOrg(org.slug)).rejects.toSatisfy((error) => isUniqueViolation(error, 'slug'));
+    await expect(createOrg(org.slug)).rejects.toSatisfy((error) =>
+      isUniqueViolation(error, 'slug'),
+    );
     await expect(createOrg('Bad--Slug')).rejects.toThrow();
   });
 
@@ -52,9 +54,13 @@ describe('database constraints', () => {
       invitedById: randomUUID(),
       expiresAt: new Date(Date.now() + 86_400_000),
     };
-    await db.invitation.create({ data: { ...base, id: randomUUID(), tokenHash: Buffer.from(randomUUID()) } });
+    await db.invitation.create({
+      data: { ...base, id: randomUUID(), tokenHash: Buffer.from(randomUUID()) },
+    });
     await expect(
-      db.invitation.create({ data: { ...base, id: randomUUID(), tokenHash: Buffer.from(randomUUID()) } }),
+      db.invitation.create({
+        data: { ...base, id: randomUUID(), tokenHash: Buffer.from(randomUUID()) },
+      }),
     ).rejects.toSatisfy((error) => isUniqueViolation(error));
   });
 
@@ -63,9 +69,13 @@ describe('database constraints', () => {
     const user = await db.user.create({
       data: { id: randomUUID(), email: `${randomUUID()}@example.com`, displayName: 'u' },
     });
-    await db.membership.create({ data: { id: randomUUID(), orgId: org.id, userId: user.id, role: 'OWNER' } });
+    await db.membership.create({
+      data: { id: randomUUID(), orgId: org.id, userId: user.id, role: 'OWNER' },
+    });
     await expect(
-      db.membership.create({ data: { id: randomUUID(), orgId: org.id, userId: user.id, role: 'VIEWER' } }),
+      db.membership.create({
+        data: { id: randomUUID(), orgId: org.id, userId: user.id, role: 'VIEWER' },
+      }),
     ).rejects.toSatisfy((error) => isUniqueViolation(error));
   });
 });

@@ -1,5 +1,10 @@
 import type { AuditLogService } from '@luaflow/audit-log';
-import { AuditLogQuerySchema, OrgParamsSchema, type AuditLogEntry, type AuditLogQuery } from '@luaflow/contracts';
+import {
+  AuditLogQuerySchema,
+  OrgParamsSchema,
+  type AuditLogEntry,
+  type AuditLogQuery,
+} from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { Auth, Meta } from '../../common/decorators.js';

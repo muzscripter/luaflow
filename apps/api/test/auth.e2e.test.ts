@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PASSWORD, WEB_ORIGIN, call, sessionCookieFrom, signup, startTestApp, uniqueEmail, type TestApp } from './helpers.js';
+import {
+  PASSWORD,
+  WEB_ORIGIN,
+  call,
+  sessionCookieFrom,
+  signup,
+  startTestApp,
+  uniqueEmail,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 
@@ -46,8 +55,14 @@ describe('signup and login', () => {
 
   it('returns the same 401 for unknown email and wrong password', async () => {
     const client = await signup(t);
-    const wrong = await call(t, null, 'POST', '/v1/auth/login', { email: client.email, password: 'wrong password here' });
-    const unknown = await call(t, null, 'POST', '/v1/auth/login', { email: uniqueEmail(), password: PASSWORD });
+    const wrong = await call(t, null, 'POST', '/v1/auth/login', {
+      email: client.email,
+      password: 'wrong password here',
+    });
+    const unknown = await call(t, null, 'POST', '/v1/auth/login', {
+      email: uniqueEmail(),
+      password: PASSWORD,
+    });
     expect(wrong.statusCode).toBe(401);
     expect(unknown.statusCode).toBe(401);
     expect(wrong.json<{ error: { message: string } }>().error.message).toBe(
@@ -57,9 +72,16 @@ describe('signup and login', () => {
 
   it('logs in, reads /me, and logs out (revoking the session)', async () => {
     const created = await signup(t);
-    const login = await call(t, null, 'POST', '/v1/auth/login', { email: created.email, password: PASSWORD });
+    const login = await call(t, null, 'POST', '/v1/auth/login', {
+      email: created.email,
+      password: PASSWORD,
+    });
     expect(login.statusCode).toBe(200);
-    const client = { ...created, cookie: sessionCookieFrom(login), csrfToken: login.json<{ csrfToken: string }>().csrfToken };
+    const client = {
+      ...created,
+      cookie: sessionCookieFrom(login),
+      csrfToken: login.json<{ csrfToken: string }>().csrfToken,
+    };
 
     const me = await call(t, client, 'GET', '/v1/auth/me');
     expect(me.statusCode).toBe(200);
@@ -89,7 +111,11 @@ describe('signup and login', () => {
 describe('CSRF and origin protection', () => {
   it('rejects unsafe requests without an allowed Origin', async () => {
     const client = await signup(t);
-    for (const headers of [{}, { origin: 'https://evil.example' }, { referer: 'https://evil.example/page' }]) {
+    for (const headers of [
+      {},
+      { origin: 'https://evil.example' },
+      { referer: 'https://evil.example/page' },
+    ]) {
       const response = await t.http.inject({
         method: 'POST',
         url: '/v1/auth/logout',
@@ -125,13 +151,21 @@ describe('CSRF and origin protection', () => {
     const response = await t.http.inject({
       method: 'POST',
       url: '/v1/auth/logout',
-      headers: { referer: `${WEB_ORIGIN}/settings`, cookie: client.cookie, 'x-csrf-token': client.csrfToken },
+      headers: {
+        referer: `${WEB_ORIGIN}/settings`,
+        cookie: client.cookie,
+        'x-csrf-token': client.csrfToken,
+      },
     });
     expect(response.statusCode).toBe(204);
   });
 
   it('refuses non-JSON bodies (form posts and text/plain)', async () => {
-    for (const contentType of ['application/x-www-form-urlencoded', 'text/plain', 'multipart/form-data; boundary=x']) {
+    for (const contentType of [
+      'application/x-www-form-urlencoded',
+      'text/plain',
+      'multipart/form-data; boundary=x',
+    ]) {
       const response = await t.http.inject({
         method: 'POST',
         url: '/v1/auth/login',
@@ -161,7 +195,11 @@ describe('security headers and CORS', () => {
       t.http.inject({
         method: 'OPTIONS',
         url: '/v1/orgs',
-        headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type,x-csrf-token' },
+        headers: {
+          origin,
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'content-type,x-csrf-token',
+        },
       });
     const allowed = await preflight(WEB_ORIGIN);
     expect(allowed.headers['access-control-allow-origin']).toBe(WEB_ORIGIN);
@@ -171,7 +209,11 @@ describe('security headers and CORS', () => {
   });
 
   it('ignores client-supplied request ids', async () => {
-    const response = await t.http.inject({ method: 'GET', url: '/v1/health/live', headers: { 'x-request-id': 'attacker-controlled' } });
+    const response = await t.http.inject({
+      method: 'GET',
+      url: '/v1/health/live',
+      headers: { 'x-request-id': 'attacker-controlled' },
+    });
     expect(response.headers['x-request-id']).not.toBe('attacker-controlled');
   });
 

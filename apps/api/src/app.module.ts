@@ -48,7 +48,12 @@ class CoreModule {
           provide: ORGS,
           inject: [AUDIT_LOG],
           useFactory: (audit: AuditLogService) =>
-            new OrgsService(deps.db, audit, deps.invitationNotifier, deps.clock ? { clock: deps.clock } : {}),
+            new OrgsService(
+              deps.db,
+              audit,
+              deps.invitationNotifier,
+              deps.clock ? { clock: deps.clock } : {},
+            ),
         },
       ],
       exports: [CONFIG, DATABASE, LOGGER, AUDIT_LOG, IDENTITY, ORGS],

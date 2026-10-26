@@ -15,7 +15,10 @@ describe('rate limiting', () => {
   it('limits login attempts per IP and answers in the public error shape', async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 5; i += 1) {
-      const response = await call(t, null, 'POST', '/v1/auth/login', { email: uniqueEmail(), password: 'whatever it is' });
+      const response = await call(t, null, 'POST', '/v1/auth/login', {
+        email: uniqueEmail(),
+        password: 'whatever it is',
+      });
       statuses.push(response.statusCode);
       if (response.statusCode === 429) {
         expect(response.json()).toMatchObject({ error: { code: 'rate_limited' } });

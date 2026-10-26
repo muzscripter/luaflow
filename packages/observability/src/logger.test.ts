@@ -19,7 +19,13 @@ describe('createLogger', () => {
     const logger = createLogger({ level: 'info', name: 'test', destination });
     logger.info(
       {
-        req: { headers: { cookie: 'lf_session=abc', authorization: 'Bearer xyz', 'x-csrf-token': 'csrf1' } },
+        req: {
+          headers: {
+            cookie: 'lf_session=abc',
+            authorization: 'Bearer xyz',
+            'x-csrf-token': 'csrf1',
+          },
+        },
         body: { email: 'a@example.com', password: 'hunter2hunter2' },
         refreshToken: 'rt-123',
         connection: { apiKey: 'key-123' },
@@ -28,7 +34,14 @@ describe('createLogger', () => {
     );
     const output = lines.join('');
     expect(output).toContain('a@example.com');
-    for (const secret of ['lf_session=abc', 'Bearer xyz', 'csrf1', 'hunter2hunter2', 'rt-123', 'key-123']) {
+    for (const secret of [
+      'lf_session=abc',
+      'Bearer xyz',
+      'csrf1',
+      'hunter2hunter2',
+      'rt-123',
+      'key-123',
+    ]) {
       expect(output).not.toContain(secret);
     }
     expect(output).toContain('[redacted]');

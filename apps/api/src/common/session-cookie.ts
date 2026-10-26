@@ -19,8 +19,16 @@ function baseOptions(config: AppConfig): CookieSerializeOptions {
   };
 }
 
-export function setSessionCookie(reply: FastifyReply, config: AppConfig, token: string, expiresAt: Date) {
-  void reply.setCookie(sessionCookieName(config), token, { ...baseOptions(config), expires: expiresAt });
+export function setSessionCookie(
+  reply: FastifyReply,
+  config: AppConfig,
+  token: string,
+  expiresAt: Date,
+) {
+  void reply.setCookie(sessionCookieName(config), token, {
+    ...baseOptions(config),
+    expires: expiresAt,
+  });
 }
 
 export function clearSessionCookie(reply: FastifyReply, config: AppConfig) {

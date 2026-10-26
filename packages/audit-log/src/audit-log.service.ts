@@ -22,7 +22,8 @@ export const AUDIT_ACTIONS = [
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditActor = { type: 'USER'; userId: string } | { type: 'SYSTEM' } | { type: 'ANONYMOUS' };
+export type AuditActor =
+  { type: 'USER'; userId: string } | { type: 'SYSTEM' } | { type: 'ANONYMOUS' };
 
 export interface RequestMeta {
   ipAddress?: string | null;

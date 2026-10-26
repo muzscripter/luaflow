@@ -11,7 +11,10 @@ const target = (role: OrgRole, ownerCount = 2, userId = 'bob') => ({ userId, rol
 describe('authorize: role matrix', () => {
   it('denies non-members for every action', () => {
     for (const action of ACTIONS) {
-      expect(authorize({ actor: alice, role: null, action })).toEqual({ allow: false, reason: 'not_member' });
+      expect(authorize({ actor: alice, role: null, action })).toEqual({
+        allow: false,
+        reason: 'not_member',
+      });
     }
   });
 
@@ -49,22 +52,46 @@ describe('authorize: role matrix', () => {
 describe('authorize: role changes', () => {
   it('lets an owner promote to owner', () => {
     expect(
-      authorize({ actor: alice, role: 'OWNER', action: 'member.change_role', target: target('ADMIN'), grantedRole: 'OWNER' }),
+      authorize({
+        actor: alice,
+        role: 'OWNER',
+        action: 'member.change_role',
+        target: target('ADMIN'),
+        grantedRole: 'OWNER',
+      }),
     ).toEqual({ allow: true });
   });
 
   it('prevents admins from granting or touching OWNER', () => {
     expect(
-      authorize({ actor: alice, role: 'ADMIN', action: 'member.change_role', target: target('VIEWER'), grantedRole: 'OWNER' }),
+      authorize({
+        actor: alice,
+        role: 'ADMIN',
+        action: 'member.change_role',
+        target: target('VIEWER'),
+        grantedRole: 'OWNER',
+      }),
     ).toEqual({ allow: false, reason: 'owner_target_requires_owner' });
     expect(
-      authorize({ actor: alice, role: 'ADMIN', action: 'member.change_role', target: target('OWNER'), grantedRole: 'VIEWER' }),
+      authorize({
+        actor: alice,
+        role: 'ADMIN',
+        action: 'member.change_role',
+        target: target('OWNER'),
+        grantedRole: 'VIEWER',
+      }),
     ).toEqual({ allow: false, reason: 'owner_target_requires_owner' });
   });
 
   it('lets an admin change non-owner roles up to admin', () => {
     expect(
-      authorize({ actor: alice, role: 'ADMIN', action: 'member.change_role', target: target('VIEWER'), grantedRole: 'ADMIN' }),
+      authorize({
+        actor: alice,
+        role: 'ADMIN',
+        action: 'member.change_role',
+        target: target('VIEWER'),
+        grantedRole: 'ADMIN',
+      }),
     ).toEqual({ allow: true });
   });
 
@@ -82,7 +109,13 @@ describe('authorize: role changes', () => {
 
   it('protects the last owner', () => {
     expect(
-      authorize({ actor: alice, role: 'OWNER', action: 'member.change_role', target: target('OWNER', 1), grantedRole: 'ADMIN' }),
+      authorize({
+        actor: alice,
+        role: 'OWNER',
+        action: 'member.change_role',
+        target: target('OWNER', 1),
+        grantedRole: 'ADMIN',
+      }),
     ).toEqual({ allow: false, reason: 'last_owner' });
   });
 
@@ -96,14 +129,33 @@ describe('authorize: role changes', () => {
 
 describe('authorize: removal and leaving', () => {
   it('protects the last owner from removal and leaving', () => {
-    expect(authorize({ actor: alice, role: 'OWNER', action: 'member.remove', target: target('OWNER', 1) }).allow).toBe(false);
     expect(
-      authorize({ actor: alice, role: 'OWNER', action: 'member.leave', target: target('OWNER', 1, 'alice') }),
+      authorize({
+        actor: alice,
+        role: 'OWNER',
+        action: 'member.remove',
+        target: target('OWNER', 1),
+      }).allow,
+    ).toBe(false);
+    expect(
+      authorize({
+        actor: alice,
+        role: 'OWNER',
+        action: 'member.leave',
+        target: target('OWNER', 1, 'alice'),
+      }),
     ).toEqual({ allow: false, reason: 'last_owner' });
   });
 
   it('prevents admins removing owners', () => {
-    expect(authorize({ actor: alice, role: 'ADMIN', action: 'member.remove', target: target('OWNER', 3) })).toEqual({
+    expect(
+      authorize({
+        actor: alice,
+        role: 'ADMIN',
+        action: 'member.remove',
+        target: target('OWNER', 3),
+      }),
+    ).toEqual({
       allow: false,
       reason: 'owner_target_requires_owner',
     });
@@ -112,7 +164,8 @@ describe('authorize: removal and leaving', () => {
   it('lets anyone leave unless last owner', () => {
     for (const role of ORG_ROLES) {
       expect(
-        authorize({ actor: alice, role, action: 'member.leave', target: target(role, 2, 'alice') }).allow,
+        authorize({ actor: alice, role, action: 'member.leave', target: target(role, 2, 'alice') })
+          .allow,
       ).toBe(true);
     }
   });
@@ -120,8 +173,14 @@ describe('authorize: removal and leaving', () => {
 
 describe('authorize: invitations', () => {
   it('blocks admins inviting owners', () => {
-    expect(authorize({ actor: alice, role: 'ADMIN', action: 'member.invite', grantedRole: 'OWNER' }).allow).toBe(false);
-    expect(authorize({ actor: alice, role: 'OWNER', action: 'member.invite', grantedRole: 'OWNER' }).allow).toBe(true);
+    expect(
+      authorize({ actor: alice, role: 'ADMIN', action: 'member.invite', grantedRole: 'OWNER' })
+        .allow,
+    ).toBe(false);
+    expect(
+      authorize({ actor: alice, role: 'OWNER', action: 'member.invite', grantedRole: 'OWNER' })
+        .allow,
+    ).toBe(true);
   });
 });
 
@@ -134,7 +193,15 @@ describe('authorize: non-human actors', () => {
       'member.invite',
       'connection.create',
     ] as const) {
-      expect(authorize({ actor: agent, role: 'OWNER', action, grantedRole: 'VIEWER', target: target('VIEWER') })).toEqual({
+      expect(
+        authorize({
+          actor: agent,
+          role: 'OWNER',
+          action,
+          grantedRole: 'VIEWER',
+          target: target('VIEWER'),
+        }),
+      ).toEqual({
         allow: false,
         reason: 'actor_not_human',
       });
@@ -143,10 +210,20 @@ describe('authorize: non-human actors', () => {
 
   it('forbids self-approval of production actions', () => {
     expect(
-      authorize({ actor: alice, role: 'OWNER', action: 'agent.approval.decide.production', requestedByUserId: 'alice' }),
+      authorize({
+        actor: alice,
+        role: 'OWNER',
+        action: 'agent.approval.decide.production',
+        requestedByUserId: 'alice',
+      }),
     ).toEqual({ allow: false, reason: 'self_approval' });
     expect(
-      authorize({ actor: alice, role: 'OWNER', action: 'agent.approval.decide.production', requestedByUserId: 'bob' }),
+      authorize({
+        actor: alice,
+        role: 'OWNER',
+        action: 'agent.approval.decide.production',
+        requestedByUserId: 'bob',
+      }),
     ).toEqual({ allow: true });
   });
 });

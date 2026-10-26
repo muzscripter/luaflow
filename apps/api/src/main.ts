@@ -11,7 +11,11 @@ async function main() {
   const webOrigin = config.webOrigins[0] ?? 'http://localhost:3000';
   const invitationNotifier = config.isProduction
     ? new UnconfiguredInvitationNotifier()
-    : new DevLogInvitationNotifier(`${webOrigin}/invitations/accept`, (line) => logger.warn(line), config.nodeEnv);
+    : new DevLogInvitationNotifier(
+        `${webOrigin}/invitations/accept`,
+        (line) => logger.warn(line),
+        config.nodeEnv,
+      );
 
   const app = await createApp({ config, db, logger, invitationNotifier });
   await app.listen({ host: config.api.host, port: config.api.port });

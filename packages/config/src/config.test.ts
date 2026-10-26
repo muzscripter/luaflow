@@ -16,7 +16,10 @@ describe('loadConfig', () => {
   });
 
   it('normalizes origins and splits lists', () => {
-    const config = loadConfig({ ...base, WEB_ORIGINS: 'https://app.example.com/, https://b.example.com' });
+    const config = loadConfig({
+      ...base,
+      WEB_ORIGINS: 'https://app.example.com/, https://b.example.com',
+    });
     expect(config.webOrigins).toEqual(['https://app.example.com', 'https://b.example.com']);
   });
 

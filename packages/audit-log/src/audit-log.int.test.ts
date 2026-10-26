@@ -16,7 +16,9 @@ afterAll(async () => {
 });
 
 async function makeOrg() {
-  return db.organization.create({ data: { id: uuidv7(), slug: `a-${randomUUID().slice(0, 12)}`, name: 'A' } });
+  return db.organization.create({
+    data: { id: uuidv7(), slug: `a-${randomUUID().slice(0, 12)}`, name: 'A' },
+  });
 }
 
 describe('AuditLogService', () => {
@@ -56,6 +58,8 @@ describe('AuditLogService', () => {
   });
 
   it('rejects malformed cursors', async () => {
-    await expect(audit.listForOrg(uuidv7(), { limit: 1, cursor: "1' OR 1=1" })).rejects.toThrow(/cursor/i);
+    await expect(audit.listForOrg(uuidv7(), { limit: 1, cursor: "1' OR 1=1" })).rejects.toThrow(
+      /cursor/i,
+    );
   });
 });

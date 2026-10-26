@@ -13,7 +13,9 @@ function sign(t: number, payload = body): string {
 
 describe('verifyRobloxWebhookSignature', () => {
   it('accepts a valid, fresh signature', () => {
-    expect(verifyRobloxWebhookSignature({ header: sign(now), rawBody: body, secret, nowSeconds: now })).toEqual({
+    expect(
+      verifyRobloxWebhookSignature({ header: sign(now), rawBody: body, secret, nowSeconds: now }),
+    ).toEqual({
       ok: true,
       timestamp: now,
     });
@@ -30,17 +32,30 @@ describe('verifyRobloxWebhookSignature', () => {
   });
 
   it('rejects stale timestamps (replay window)', () => {
-    const result = verifyRobloxWebhookSignature({ header: sign(now - 301), rawBody: body, secret, nowSeconds: now });
+    const result = verifyRobloxWebhookSignature({
+      header: sign(now - 301),
+      rawBody: body,
+      secret,
+      nowSeconds: now,
+    });
     expect(result).toEqual({ ok: false, reason: 'stale' });
   });
 
   it('rejects missing or malformed headers and unsigned webhooks', () => {
-    expect(verifyRobloxWebhookSignature({ header: undefined, rawBody: body, secret }).ok).toBe(false);
-    expect(verifyRobloxWebhookSignature({ header: 'garbage', rawBody: body, secret }).ok).toBe(false);
-    expect(verifyRobloxWebhookSignature({ header: `t=${now}`, rawBody: body, secret, nowSeconds: now })).toEqual({
+    expect(verifyRobloxWebhookSignature({ header: undefined, rawBody: body, secret }).ok).toBe(
+      false,
+    );
+    expect(verifyRobloxWebhookSignature({ header: 'garbage', rawBody: body, secret }).ok).toBe(
+      false,
+    );
+    expect(
+      verifyRobloxWebhookSignature({ header: `t=${now}`, rawBody: body, secret, nowSeconds: now }),
+    ).toEqual({
       ok: false,
       reason: 'malformed_header',
     });
-    expect(verifyRobloxWebhookSignature({ header: sign(now), rawBody: body, secret: '' }).ok).toBe(false);
+    expect(verifyRobloxWebhookSignature({ header: sign(now), rawBody: body, secret: '' }).ok).toBe(
+      false,
+    );
   });
 });

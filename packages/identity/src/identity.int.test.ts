@@ -49,13 +49,17 @@ async function expectAppError(promise: Promise<unknown>, code: string) {
 describe('signup', () => {
   it('creates a user with an argon2id hash and a hashed session token', async () => {
     const issued = await signup();
-    const credential = await db.passwordCredential.findUniqueOrThrow({ where: { userId: issued.user.id } });
+    const credential = await db.passwordCredential.findUniqueOrThrow({
+      where: { userId: issued.user.id },
+    });
     expect(credential.hash.startsWith('$argon2id$')).toBe(true);
     const session = await db.session.findUniqueOrThrow({ where: { id: issued.sessionId } });
     expect(Buffer.from(session.tokenHash).equals(Buffer.from(hashToken(issued.token)))).toBe(true);
     expect(Buffer.from(session.tokenHash).toString('utf8')).not.toContain(issued.token);
     expect(session.expiresAt.getTime() - now.getTime()).toBe(30 * 86_400_000);
-    const log = await db.auditLog.findFirst({ where: { action: 'auth.signup', actorUserId: issued.user.id } });
+    const log = await db.auditLog.findFirst({
+      where: { action: 'auth.signup', actorUserId: issued.user.id },
+    });
     expect(log?.ipAddress).toBe('203.0.113.7');
   });
 
@@ -77,7 +81,10 @@ describe('login', () => {
   it('returns identical errors for unknown email and wrong password', async () => {
     const address = email();
     await signup(address);
-    const unknown = await expectAppError(service.login({ email: email(), password }, request), 'unauthenticated');
+    const unknown = await expectAppError(
+      service.login({ email: email(), password }, request),
+      'unauthenticated',
+    );
     const wrong = await expectAppError(
       service.login({ email: address, password: 'wrong passphrase here' }, request),
       'unauthenticated',
@@ -89,13 +96,18 @@ describe('login', () => {
     const address = email();
     const { user } = await signup(address);
     for (let i = 0; i < 3; i += 1) {
-      await expectAppError(service.login({ email: address, password: 'wrong passphrase here' }, request), 'unauthenticated');
+      await expectAppError(
+        service.login({ email: address, password: 'wrong passphrase here' }, request),
+        'unauthenticated',
+      );
     }
     const locked = await db.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(locked.lockedUntil?.getTime()).toBe(now.getTime() + 15 * 60_000);
     // Correct password is refused while locked.
     await expectAppError(service.login({ email: address, password }, request), 'unauthenticated');
-    expect(await db.auditLog.count({ where: { actorUserId: user.id, action: 'auth.login.locked' } })).toBe(1);
+    expect(
+      await db.auditLog.count({ where: { actorUserId: user.id, action: 'auth.login.locked' } }),
+    ).toBe(1);
     // After the lockout window it works again and resets the counter.
     now = new Date(now.getTime() + 16 * 60_000);
     const issued = await service.login({ email: address, password }, request);
@@ -165,7 +177,10 @@ describe('session management', () => {
     expect(sessions.find((s) => s.id === first.sessionId)?.current).toBe(true);
 
     const other = await signup();
-    await expectAppError(service.revokeSession(other.user.id, first.sessionId, request), 'not_found');
+    await expectAppError(
+      service.revokeSession(other.user.id, first.sessionId, request),
+      'not_found',
+    );
     await service.revokeSession(first.user.id, second.sessionId, request);
     expect(await service.authenticate(second.token)).toBeNull();
     expect(await service.authenticate(first.token)).not.toBeNull();

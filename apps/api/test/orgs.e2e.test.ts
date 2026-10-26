@@ -13,7 +13,10 @@ afterAll(async () => {
 });
 
 async function invite(owner: Client, orgId: string, invitee: Client, role: string) {
-  const response = await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, { email: invitee.email, role });
+  const response = await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, {
+    email: invitee.email,
+    role,
+  });
   expect(response.statusCode, response.body).toBe(201);
   const token = t.notifier.sent.at(-1)!.token;
   const accepted = await call(t, invitee, 'POST', '/v1/invitations/accept', { token });
@@ -22,8 +25,9 @@ async function invite(owner: Client, orgId: string, invitee: Client, role: strin
 
 async function membershipIdOf(client: Client, orgId: string, userId: string) {
   const response = await call(t, client, 'GET', `/v1/orgs/${orgId}/members`);
-  return response.json<{ items: { userId: string; membershipId: string }[] }>().items.find((m) => m.userId === userId)!
-    .membershipId;
+  return response
+    .json<{ items: { userId: string; membershipId: string }[] }>()
+    .items.find((m) => m.userId === userId)!.membershipId;
 }
 
 describe('organization lifecycle', () => {
@@ -41,7 +45,9 @@ describe('organization lifecycle', () => {
     const slug = `taken-${randomUUID().slice(0, 8)}`;
     expect((await call(t, owner, 'POST', '/v1/orgs', { name: 'A', slug })).statusCode).toBe(201);
     expect((await call(t, owner, 'POST', '/v1/orgs', { name: 'B', slug })).statusCode).toBe(409);
-    expect((await call(t, owner, 'POST', '/v1/orgs', { name: 'C', slug: 'admin' })).statusCode).toBe(400);
+    expect(
+      (await call(t, owner, 'POST', '/v1/orgs', { name: 'C', slug: 'admin' })).statusCode,
+    ).toBe(400);
   });
 
   it('requires authentication', async () => {
@@ -95,24 +101,55 @@ describe('roles over HTTP', () => {
 
     // Viewer can read but not invite, update or read the audit log.
     expect((await call(t, viewer, 'GET', `/v1/orgs/${orgId}/members`)).statusCode).toBe(200);
-    expect((await call(t, viewer, 'POST', `/v1/orgs/${orgId}/invitations`, { email: 'x@example.com', role: 'VIEWER' })).statusCode).toBe(403);
-    expect((await call(t, viewer, 'PATCH', `/v1/orgs/${orgId}`, { name: 'No' })).statusCode).toBe(403);
+    expect(
+      (
+        await call(t, viewer, 'POST', `/v1/orgs/${orgId}/invitations`, {
+          email: 'x@example.com',
+          role: 'VIEWER',
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect((await call(t, viewer, 'PATCH', `/v1/orgs/${orgId}`, { name: 'No' })).statusCode).toBe(
+      403,
+    );
     expect((await call(t, viewer, 'GET', `/v1/orgs/${orgId}/audit-log`)).statusCode).toBe(403);
 
     // Admin cannot promote to OWNER or demote the last owner.
     const viewerMembership = await membershipIdOf(owner, orgId, viewer.userId);
     const ownerMembership = await membershipIdOf(owner, orgId, owner.userId);
-    expect((await call(t, admin, 'PATCH', `/v1/orgs/${orgId}/members/${viewerMembership}`, { role: 'OWNER' })).statusCode).toBe(403);
-    expect((await call(t, admin, 'PATCH', `/v1/orgs/${orgId}/members/${ownerMembership}`, { role: 'VIEWER' })).statusCode).toBe(403);
-    expect((await call(t, admin, 'PATCH', `/v1/orgs/${orgId}/members/${viewerMembership}`, { role: 'DEVELOPER' })).statusCode).toBe(200);
+    expect(
+      (
+        await call(t, admin, 'PATCH', `/v1/orgs/${orgId}/members/${viewerMembership}`, {
+          role: 'OWNER',
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await call(t, admin, 'PATCH', `/v1/orgs/${orgId}/members/${ownerMembership}`, {
+          role: 'VIEWER',
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await call(t, admin, 'PATCH', `/v1/orgs/${orgId}/members/${viewerMembership}`, {
+          role: 'DEVELOPER',
+        })
+      ).statusCode,
+    ).toBe(200);
 
     // The owner cannot leave as the last owner.
-    expect((await call(t, owner, 'DELETE', `/v1/orgs/${orgId}/members/${ownerMembership}`)).statusCode).toBe(403);
+    expect(
+      (await call(t, owner, 'DELETE', `/v1/orgs/${orgId}/members/${ownerMembership}`)).statusCode,
+    ).toBe(403);
 
     // The audit log shows the trail, including denials, to admins.
     const log = await call(t, admin, 'GET', `/v1/orgs/${orgId}/audit-log?limit=100`);
     expect(log.statusCode).toBe(200);
-    const actions = log.json<{ items: { action: string; outcome: string }[] }>().items.map((i) => `${i.action}:${i.outcome}`);
+    const actions = log
+      .json<{ items: { action: string; outcome: string }[] }>()
+      .items.map((i) => `${i.action}:${i.outcome}`);
     expect(actions).toContain('org.created:success');
     expect(actions).toContain('org.invitation.accepted:success');
     expect(actions).toContain('org.member.role_changed:success');
@@ -139,11 +176,20 @@ describe('invitations over HTTP', () => {
     const orgId = await createOrg(t, owner);
     const invitee = await signup(t);
     const stranger = await signup(t);
-    await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, { email: invitee.email, role: 'DEVELOPER' });
+    await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, {
+      email: invitee.email,
+      role: 'DEVELOPER',
+    });
     const token = t.notifier.sent.at(-1)!.token;
-    expect((await call(t, stranger, 'POST', '/v1/invitations/accept', { token })).statusCode).toBe(403);
-    expect((await call(t, invitee, 'POST', '/v1/invitations/accept', { token })).statusCode).toBe(200);
-    expect((await call(t, invitee, 'POST', '/v1/invitations/accept', { token })).statusCode).toBe(404);
+    expect((await call(t, stranger, 'POST', '/v1/invitations/accept', { token })).statusCode).toBe(
+      403,
+    );
+    expect((await call(t, invitee, 'POST', '/v1/invitations/accept', { token })).statusCode).toBe(
+      200,
+    );
+    expect((await call(t, invitee, 'POST', '/v1/invitations/accept', { token })).statusCode).toBe(
+      404,
+    );
     const org = await call(t, invitee, 'GET', `/v1/orgs/${orgId}`);
     expect(org.json<{ role: string }>().role).toBe('DEVELOPER');
   });

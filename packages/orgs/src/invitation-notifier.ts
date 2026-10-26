@@ -32,7 +32,9 @@ export class DevLogInvitationNotifier implements InvitationNotifier {
 
   send(notice: InvitationNotice): Promise<void> {
     const url = `${this.acceptUrlBase}?token=${encodeURIComponent(notice.token)}`;
-    this.sink(`[DEV MAILER - not delivered] Invitation for ${notice.email} (${notice.role}) to ${notice.orgName}: ${url}`);
+    this.sink(
+      `[DEV MAILER - not delivered] Invitation for ${notice.email} (${notice.role}) to ${notice.orgName}: ${url}`,
+    );
     return Promise.resolve();
   }
 }
@@ -41,7 +43,10 @@ export class DevLogInvitationNotifier implements InvitationNotifier {
 export class UnconfiguredInvitationNotifier implements InvitationNotifier {
   send(): Promise<void> {
     return Promise.reject(
-      new AppError('provider_unavailable', 'Email delivery is not configured, so invitations cannot be sent yet.'),
+      new AppError(
+        'provider_unavailable',
+        'Email delivery is not configured, so invitations cannot be sent yet.',
+      ),
     );
   }
 }

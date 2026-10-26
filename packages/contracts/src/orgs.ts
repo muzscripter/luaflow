@@ -2,8 +2,24 @@ import { z } from 'zod';
 import { DisplayNameSchema, EmailSchema, IdSchema, OrgRoleSchema } from './common.js';
 
 const RESERVED_SLUGS = new Set([
-  'admin', 'api', 'app', 'auth', 'billing', 'dashboard', 'docs', 'help', 'login', 'logout',
-  'new', 'settings', 'signup', 'support', 'www', 'luaflow', 'status', 'invitations',
+  'admin',
+  'api',
+  'app',
+  'auth',
+  'billing',
+  'dashboard',
+  'docs',
+  'help',
+  'login',
+  'logout',
+  'new',
+  'settings',
+  'signup',
+  'support',
+  'www',
+  'luaflow',
+  'status',
+  'invitations',
 ]);
 
 export const OrgSlugSchema = z
@@ -18,7 +34,9 @@ export const OrgSlugSchema = z
 
 export const OrgNameSchema = DisplayNameSchema;
 
-export const CreateOrgRequestSchema = z.object({ name: OrgNameSchema, slug: OrgSlugSchema }).strict();
+export const CreateOrgRequestSchema = z
+  .object({ name: OrgNameSchema, slug: OrgSlugSchema })
+  .strict();
 export type CreateOrgRequest = z.infer<typeof CreateOrgRequestSchema>;
 
 export const UpdateOrgRequestSchema = z
@@ -53,7 +71,9 @@ export const MemberParamsSchema = z.object({ orgId: IdSchema, membershipId: IdSc
 export const ChangeRoleRequestSchema = z.object({ role: OrgRoleSchema }).strict();
 export type ChangeRoleRequest = z.infer<typeof ChangeRoleRequestSchema>;
 
-export const CreateInvitationRequestSchema = z.object({ email: EmailSchema, role: OrgRoleSchema }).strict();
+export const CreateInvitationRequestSchema = z
+  .object({ email: EmailSchema, role: OrgRoleSchema })
+  .strict();
 export type CreateInvitationRequest = z.infer<typeof CreateInvitationRequestSchema>;
 
 export const InvitationDtoSchema = z.object({
@@ -65,7 +85,11 @@ export const InvitationDtoSchema = z.object({
 });
 export type InvitationDto = z.infer<typeof InvitationDtoSchema>;
 
-export const InvitationParamsSchema = z.object({ orgId: IdSchema, invitationId: IdSchema }).strict();
+export const InvitationParamsSchema = z
+  .object({ orgId: IdSchema, invitationId: IdSchema })
+  .strict();
 
-export const AcceptInvitationRequestSchema = z.object({ token: z.string().min(20).max(200) }).strict();
+export const AcceptInvitationRequestSchema = z
+  .object({ token: z.string().min(20).max(200) })
+  .strict();
 export type AcceptInvitationRequest = z.infer<typeof AcceptInvitationRequestSchema>;

@@ -10,8 +10,8 @@
     "lint": "eslint src test",
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
-    "test": "vitest run --passWithNoTests --exclude '**/*.e2e.test.ts' --exclude '**/node_modules/**'",
-    "test:int": "vitest run --config vitest.e2e.config.mts"
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.e2e.test.ts' --exclude '**/node_modules/**'",
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.e2e.config.mts"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.3",

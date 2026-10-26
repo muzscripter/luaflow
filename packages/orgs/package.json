@@ -13,8 +13,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
-    "test:int": "vitest run --config vitest.int.config.mts"
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
   },
   "dependencies": {
     "@luaflow/db": "workspace:*",

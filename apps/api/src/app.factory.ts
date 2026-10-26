@@ -6,7 +6,7 @@ import rateLimit from '@fastify/rate-limit';
 import type { ErrorCode, ErrorResponse } from '@luaflow/contracts';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Redis } from 'ioredis';
 import { AppModule, type AppDependencies } from './app.module.js';
 import { uuidv7 } from '@luaflow/security';
@@ -39,7 +39,7 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   app.setGlobalPrefix('v1');
   app.enableShutdownHooks();
 
-  const fastify = app.getHttpAdapter().getInstance() as unknown as FastifyInstance;
+  const fastify = app.getHttpAdapter().getInstance();
   // Only JSON request bodies. Form and text/plain bodies are the content types a cross-site
   // page can send without a CORS preflight, so refusing them is part of CSRF defense.
   fastify.removeContentTypeParser('text/plain');
@@ -47,11 +47,18 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   await fastify.register(helmet, {
     contentSecurityPolicy: {
       useDefaults: false,
-      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"] },
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
+      },
     },
     crossOriginResourcePolicy: { policy: 'same-site' },
     referrerPolicy: { policy: 'no-referrer' },
-    hsts: config.isProduction ? { maxAge: 63_072_000, includeSubDomains: true, preload: true } : false,
+    hsts: config.isProduction
+      ? { maxAge: 63_072_000, includeSubDomains: true, preload: true }
+      : false,
   });
 
   await fastify.register(cors, {
@@ -72,11 +79,19 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     global: true,
     max: config.rateLimits.globalPerMinute,
     timeWindow: '1 minute',
-    ...(config.redisUrl ? { redis: new Redis(config.redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false }) } : {}),
+    ...(config.redisUrl
+      ? {
+          redis: new Redis(config.redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false }),
+        }
+      : {}),
     keyGenerator: (request: FastifyRequest) => request.ip,
     errorResponseBuilder: (request, context) => {
       const body: ErrorResponse = {
-        error: { code: 'rate_limited', message: 'Too many requests. Please wait and try again.', requestId: request.id },
+        error: {
+          code: 'rate_limited',
+          message: 'Too many requests. Please wait and try again.',
+          requestId: request.id,
+        },
       };
       return Object.assign(body, { statusCode: context.statusCode });
     },
@@ -123,7 +138,13 @@ function isAllowedOrigin(request: FastifyRequest, allowed: readonly string[]): b
   return false;
 }
 
-function sendError(reply: FastifyReply, request: FastifyRequest, status: number, code: ErrorCode, message: string) {
+function sendError(
+  reply: FastifyReply,
+  request: FastifyRequest,
+  status: number,
+  code: ErrorCode,
+  message: string,
+) {
   const body: ErrorResponse = { error: { code, message, requestId: request.id } };
   return reply.status(status).send(body);
 }

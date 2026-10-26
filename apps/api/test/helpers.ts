@@ -53,7 +53,7 @@ export async function startTestApp(env: Record<string, string> = {}): Promise<Te
   const db = createPrismaClient({ databaseUrl });
   const notifier = new CapturingNotifier();
   const app = await createApp({ config, db, logger, invitationNotifier: notifier });
-  const http = app.getHttpAdapter().getInstance() as unknown as FastifyInstance;
+  const http = app.getHttpAdapter().getInstance();
   return {
     app,
     http,
@@ -99,7 +99,12 @@ export async function signup(t: TestApp, email = uniqueEmail()): Promise<Client>
     throw new Error(`signup failed: ${response.statusCode} ${response.body}`);
   }
   const body = response.json<{ user: { id: string }; csrfToken: string }>();
-  return { cookie: sessionCookieFrom(response), csrfToken: body.csrfToken, userId: body.user.id, email };
+  return {
+    cookie: sessionCookieFrom(response),
+    csrfToken: body.csrfToken,
+    userId: body.user.id,
+    email,
+  };
 }
 
 /** Authenticated request with Origin and CSRF header, like the web app sends. */
