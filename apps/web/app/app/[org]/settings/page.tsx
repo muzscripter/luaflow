@@ -9,6 +9,7 @@ import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
+import { TwoStepSignIn } from '@/components/app/two-step';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
@@ -26,6 +27,7 @@ export default function SettingsPage() {
       <PageBody className="max-w-3xl space-y-6">
         {can('org.update') ? <WorkspaceSettings /> : null}
         <Account />
+        <TwoStepSignIn />
         <Sessions />
       </PageBody>
     </>
@@ -124,8 +126,6 @@ function Account() {
         </dd>
         <dt className="text-fg-3">Member since</dt>
         <dd className="text-fg">{formatDateTime(user.createdAt)}</dd>
-        <dt className="text-fg-3">Two-factor</dt>
-        <dd className="text-fg-2">Authenticator app support is in development.</dd>
       </dl>
     </Panel>
   );

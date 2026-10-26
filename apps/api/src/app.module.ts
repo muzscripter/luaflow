@@ -1,11 +1,12 @@
 import { AuditLogService } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import type { DatabaseClient } from '@luaflow/db';
-import { AccountEmailService, IdentityService } from '@luaflow/identity';
+import { AccountEmailService, IdentityService, MfaService } from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
 import type { Mailer } from '@luaflow/mailer';
 import { OrgsService } from '@luaflow/orgs';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
+import { EnvelopeEncryptor, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
@@ -19,6 +20,7 @@ import {
   DATABASE,
   IDENTITY,
   LOGGER,
+  MFA,
   ORGS,
   PROJECTS,
 } from './common/tokens.js';
@@ -35,6 +37,8 @@ export interface AppDependencies {
   logger: Logger;
   /** Outbound email: SMTP in production, a labeled local outbox in development. */
   mailer: Mailer;
+  /** Wraps data keys for encrypted secrets. Null when none is configured (features say so). */
+  kms: KmsPort | null;
   /** Injected in tests to control time. */
   clock?: () => Date;
 }
@@ -51,12 +55,24 @@ class CoreModule {
         { provide: LOGGER, useValue: deps.logger },
         { provide: AUDIT_LOG, useFactory: () => new AuditLogService(deps.db) },
         {
-          provide: IDENTITY,
+          provide: MFA,
           inject: [AUDIT_LOG],
           useFactory: (audit: AuditLogService) =>
+            new MfaService(
+              deps.db,
+              audit,
+              deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
+              deps.clock ? { clock: deps.clock } : {},
+            ),
+        },
+        {
+          provide: IDENTITY,
+          inject: [AUDIT_LOG, MFA],
+          useFactory: (audit: AuditLogService, mfa: MfaService) =>
             new IdentityService(deps.db, audit, {
               sessionTtlDays: deps.config.session.ttlDays,
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
+              secondFactor: mfa,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -111,6 +127,7 @@ class CoreModule {
         LOGGER,
         AUDIT_LOG,
         IDENTITY,
+        MFA,
         ACCOUNT_EMAIL,
         ORGS,
         PROJECTS,

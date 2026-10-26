@@ -1,0 +1,112 @@
+import { base32Decode, totpCode, totpStep } from '@luaflow/security';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  call,
+  PASSWORD,
+  signup,
+  startTestApp,
+  WEB_ORIGIN,
+  type Client,
+  type TestApp,
+} from './helpers.js';
+
+let t: TestApp;
+beforeAll(async () => {
+  t = await startTestApp();
+});
+afterAll(async () => {
+  await t.close();
+});
+
+function post(url: string, payload: unknown) {
+  return t.http.inject({
+    method: 'POST',
+    url,
+    headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
+    payload: payload as Record<string, unknown>,
+  });
+}
+
+/** The code for the next time step: still accepted (drift window) and not yet used. */
+const nextCode = (secret: Buffer) => totpCode(secret, totpStep(new Date()) + 1);
+
+async function enroll(client: Client) {
+  const setup = await call(t, client, 'POST', '/v1/auth/mfa/setup');
+  expect(setup.statusCode).toBe(201);
+  const { secret, uri } = setup.json<{ secret: string; uri: string }>();
+  expect(uri).toMatch(/^otpauth:\/\/totp\//);
+  const key = base32Decode(secret);
+  const confirm = await call(t, client, 'POST', '/v1/auth/mfa/confirm', {
+    code: totpCode(key, totpStep(new Date())),
+  });
+  expect(confirm.statusCode).toBe(200);
+  return { key, codes: confirm.json<{ recoveryCodes: string[] }>().recoveryCodes };
+}
+
+describe('two-step sign-in API', () => {
+  it('enrolls, then requires a code at login', async () => {
+    const client = await signup(t);
+    expect((await call(t, client, 'GET', '/v1/auth/mfa')).json()).toMatchObject({
+      enabled: false,
+      available: true,
+    });
+    const { codes } = await enroll(client);
+    expect(codes).toHaveLength(10);
+    expect((await call(t, client, 'GET', '/v1/auth/mfa')).json()).toMatchObject({
+      enabled: true,
+      recoveryCodesRemaining: 10,
+    });
+
+    const login = await post('/v1/auth/login', { email: client.email, password: PASSWORD });
+    expect(login.statusCode).toBe(200);
+    expect(login.headers['set-cookie']).toBeUndefined();
+    const challenge = login.json<{ mfaRequired: boolean; challengeToken: string }>();
+    expect(challenge.mfaRequired).toBe(true);
+
+    const wrong = await post('/v1/auth/mfa/login', {
+      challengeToken: challenge.challengeToken,
+      code: '000000',
+    });
+    expect(wrong.statusCode).toBe(400);
+    const ok = await post('/v1/auth/mfa/login', {
+      challengeToken: challenge.challengeToken,
+      code: codes[1],
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(String(ok.headers['set-cookie'])).toContain('lf_session=');
+  });
+
+  it('turns off with password and code, and needs a session for management', async () => {
+    const client = await signup(t);
+    const { key } = await enroll(client);
+    const bad = await call(t, client, 'POST', '/v1/auth/mfa/disable', {
+      password: 'not the password',
+      code: nextCode(key),
+    });
+    expect(bad.statusCode).toBe(400);
+    const regenerated = await call(t, client, 'POST', '/v1/auth/mfa/recovery-codes', {
+      code: nextCode(key),
+    });
+    expect(regenerated.json<{ recoveryCodes: string[] }>().recoveryCodes).toHaveLength(10);
+    // That step is now used, so turn it off with one of the new recovery codes.
+    const fresh = regenerated.json<{ recoveryCodes: string[] }>().recoveryCodes;
+    const off = await call(t, client, 'POST', '/v1/auth/mfa/disable', {
+      password: PASSWORD,
+      code: fresh[0],
+    });
+    expect(off.statusCode).toBe(204);
+    const login = await post('/v1/auth/login', { email: client.email, password: PASSWORD });
+    expect(login.json()).not.toHaveProperty('mfaRequired');
+
+    expect((await call(t, null, 'GET', '/v1/auth/mfa')).statusCode).toBe(401);
+    expect((await call(t, null, 'POST', '/v1/auth/mfa/setup')).statusCode).toBe(401);
+  });
+
+  it('never logs secrets or codes', async () => {
+    const client = await signup(t);
+    const { codes } = await enroll(client);
+    const logs = t.logs.join('\n');
+    expect(logs).not.toContain(codes[0]);
+    expect(logs).not.toMatch(/otpauth:/);
+  });
+});

@@ -22,6 +22,7 @@ import {
 } from '@luaflow/security';
 import { systemClock, type Clock } from './clock.js';
 import { toSessionSummary } from './mappers.js';
+import type { SecondFactor } from './mfa.service.js';
 
 export interface IdentityServiceOptions {
   sessionTtlDays: number;
@@ -29,7 +30,17 @@ export interface IdentityServiceOptions {
   /** Consecutive failed logins before the account is locked. */
   maxFailedLogins?: number;
   lockoutMinutes?: number;
+  /** When set, accounts with a confirmed factor get a challenge instead of a session. */
+  secondFactor?: SecondFactor;
+  mfaChallengeTtlMs?: number;
   clock?: Clock;
+}
+
+/** Password step passed but a second factor is required before a session is issued. */
+export interface PendingMfa {
+  mfaRequired: true;
+  challengeToken: string;
+  expiresAt: Date;
 }
 
 /** Returned once at login/signup. `token` goes into the cookie and is never stored. */
@@ -50,6 +61,8 @@ export interface AuthenticatedSession {
 const LAST_SEEN_WRITE_INTERVAL_MS = 60_000;
 const MAX_ACTIVE_SESSIONS_PER_USER = 50;
 const INVALID_CREDENTIALS = 'Email or password is incorrect.';
+const MAX_MFA_ATTEMPTS = 5;
+const MFA_EXPIRED = 'This sign-in attempt expired. Enter your email and password again.';
 
 export class IdentityService {
   private readonly clock: Clock;
@@ -110,7 +123,7 @@ export class IdentityService {
     }
   }
 
-  async login(input: LoginRequest, request: RequestMeta): Promise<IssuedSession> {
+  async login(input: LoginRequest, request: RequestMeta): Promise<IssuedSession | PendingMfa> {
     const now = this.clock();
     const user = await this.db.user.findUnique({
       where: { email: input.email },
@@ -152,18 +165,111 @@ export class IdentityService {
       throw new AppError('unauthenticated', INVALID_CREDENTIALS);
     }
 
-    return this.db.$transaction(async (tx) => {
-      const fresh = await tx.user.update({
+    const factor = this.options.secondFactor;
+    if (factor && (await factor.isEnabled(user.id))) {
+      return this.issueMfaChallenge(user, request);
+    }
+    return this.completeLogin(user.id, request, null);
+  }
+
+  /** Exchanges a login challenge plus an authenticator or recovery code for a session. */
+  async completeMfaLogin(
+    challengeToken: string,
+    code: string,
+    request: RequestMeta,
+  ): Promise<IssuedSession> {
+    const factor = this.options.secondFactor;
+    const now = this.clock();
+    const challenge = await this.db.mfaChallenge.findUnique({
+      where: { tokenHash: hashToken(challengeToken) },
+    });
+    if (!factor || !challenge || challenge.consumedAt !== null || challenge.expiresAt <= now) {
+      throw new AppError('unauthenticated', MFA_EXPIRED);
+    }
+    // Count the attempt before checking the code, so parallel guesses share the budget.
+    const counted = await this.db.mfaChallenge.updateMany({
+      where: { id: challenge.id, consumedAt: null, attempts: { lt: MAX_MFA_ATTEMPTS } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (counted.count !== 1) {
+      throw new AppError('unauthenticated', MFA_EXPIRED);
+    }
+    const method = await factor.verify(challenge.userId, code);
+    if (method === null) {
+      await this.audit.record({
+        actor: { type: 'USER', userId: challenge.userId },
+        action: 'auth.mfa.failed',
+        outcome: 'failure',
+        metadata: { during: 'login', attempt: challenge.attempts + 1 },
+        request,
+      });
+      throw new AppError('validation_failed', 'That code is not valid.', [
+        { path: 'code', message: 'That code is not valid.' },
+      ]);
+    }
+    const consumed = await this.db.mfaChallenge.updateMany({
+      where: { id: challenge.id, consumedAt: null },
+      data: { consumedAt: now },
+    });
+    if (consumed.count !== 1) {
+      throw new AppError('unauthenticated', MFA_EXPIRED);
+    }
+    return this.completeLogin(challenge.userId, request, method);
+  }
+
+  private async issueMfaChallenge(user: User, request: RequestMeta): Promise<PendingMfa> {
+    const now = this.clock();
+    const token = generateToken(32);
+    const expiresAt = new Date(now.getTime() + (this.options.mfaChallengeTtlMs ?? 5 * 60_000));
+    await this.db.$transaction(async (tx) => {
+      // The password was right, so the failure counter resets here as for a full login.
+      await tx.user.update({
         where: { id: user.id },
         data: { failedLoginCount: 0, lockedUntil: null },
       });
-      const issued = await this.createSession(tx, fresh, request);
+      // One live challenge per user; older ones stop working.
+      await tx.mfaChallenge.updateMany({
+        where: { userId: user.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      await tx.mfaChallenge.create({
+        data: { id: uuidv7(), userId: user.id, tokenHash: hashToken(token), expiresAt },
+      });
       await this.audit.record(
         {
           actor: { type: 'USER', userId: user.id },
+          action: 'auth.mfa.challenge_issued',
+          targetType: 'user',
+          targetId: user.id,
+          request,
+        },
+        tx,
+      );
+    });
+    return { mfaRequired: true, challengeToken: token, expiresAt };
+  }
+
+  private async completeLogin(
+    userId: string,
+    request: RequestMeta,
+    mfaMethod: string | null,
+  ): Promise<IssuedSession> {
+    return this.db.$transaction(async (tx) => {
+      const fresh = await tx.user.update({
+        where: { id: userId },
+        data: { failedLoginCount: 0, lockedUntil: null },
+      });
+      if (fresh.deletedAt !== null || fresh.status !== 'ACTIVE') {
+        throw new AppError('unauthenticated', INVALID_CREDENTIALS);
+      }
+      const issued = await this.createSession(tx, fresh, request, mfaMethod !== null);
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId },
           action: 'auth.login.succeeded',
           targetType: 'session',
           targetId: issued.sessionId,
+          ...(mfaMethod ? { metadata: { mfa: mfaMethod } } : {}),
           request,
         },
         tx,
@@ -285,6 +391,7 @@ export class IdentityService {
     tx: TransactionClient,
     user: User,
     request: RequestMeta,
+    mfaVerified = false,
   ): Promise<IssuedSession> {
     const now = this.clock();
     const token = generateToken(32);
@@ -299,6 +406,7 @@ export class IdentityService {
         expiresAt,
         ipAddress: request.ipAddress ?? null,
         userAgent: request.userAgent?.slice(0, 512) ?? null,
+        mfaVerifiedAt: mfaVerified ? now : null,
       },
     });
     return { user, sessionId: session.id, token, csrfToken: deriveCsrfToken(token), expiresAt };

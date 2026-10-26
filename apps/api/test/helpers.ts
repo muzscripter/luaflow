@@ -1,9 +1,10 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { loadConfig } from '@luaflow/config';
 import { createPrismaClient } from '@luaflow/db';
 import { createLogger } from '@luaflow/observability';
 import { MemoryMailer, type MailKind } from '@luaflow/mailer';
+import { LocalDevKms } from '@luaflow/security';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { createApp } from '../src/app.factory.js';
@@ -56,7 +57,8 @@ export async function startTestApp(env: Record<string, string> = {}): Promise<Te
   const logger = createLogger({ name: 'api-test', level: 'info', destination });
   const db = createPrismaClient({ databaseUrl });
   const mailer = new MemoryMailer();
-  const app = await createApp({ config, db, logger, mailer });
+  const kms = new LocalDevKms(randomBytes(32).toString('base64'), 'test');
+  const app = await createApp({ config, db, logger, mailer, kms });
   const http = app.getHttpAdapter().getInstance();
   return {
     app,

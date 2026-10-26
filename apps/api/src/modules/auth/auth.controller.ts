@@ -3,6 +3,9 @@ import type { AppConfig } from '@luaflow/config';
 import {
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
+  MfaCodeRequestSchema,
+  MfaDisableRequestSchema,
+  MfaLoginRequestSchema,
   ResetPasswordRequestSchema,
   SessionParamsSchema,
   SignupRequestSchema,
@@ -10,12 +13,24 @@ import {
   type AuthResponse,
   type ForgotPasswordRequest,
   type LoginRequest,
+  type LoginResponse,
+  type MfaCodeRequest,
+  type MfaDisableRequest,
+  type MfaEnrollment,
+  type MfaLoginRequest,
+  type MfaStatus,
+  type RecoveryCodes,
   type ResetPasswordRequest,
   type SessionSummary,
   type SignupRequest,
   type VerifyEmailRequest,
 } from '@luaflow/contracts';
-import { toUserDto, type AccountEmailService, type IdentityService } from '@luaflow/identity';
+import {
+  toUserDto,
+  type AccountEmailService,
+  type IdentityService,
+  type MfaService,
+} from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
@@ -23,7 +38,7 @@ import type { FastifyReply } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { clearSessionCookie, setSessionCookie } from '../../common/session-cookie.js';
-import { ACCOUNT_EMAIL, CONFIG, IDENTITY, LOGGER } from '../../common/tokens.js';
+import { ACCOUNT_EMAIL, CONFIG, IDENTITY, LOGGER, MFA } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { authRateLimit } from './auth-rate-limit.js';
 
@@ -34,6 +49,7 @@ export class AuthController {
     @Inject(CONFIG) private readonly config: AppConfig,
     @Inject(ACCOUNT_EMAIL) private readonly accountEmail: AccountEmailService,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(MFA) private readonly mfa: MfaService,
   ) {}
 
   @Public()
@@ -62,10 +78,83 @@ export class AuthController {
     @Body(new ZodValidationPipe(LoginRequestSchema)) body: LoginRequest,
     @Meta() meta: RequestMeta,
     @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<LoginResponse> {
+    const result = await this.identity.login(body, meta);
+    if ('mfaRequired' in result) {
+      // No cookie yet: the challenge token only buys a chance to enter a code.
+      return {
+        mfaRequired: true,
+        challengeToken: result.challengeToken,
+        expiresAt: result.expiresAt.toISOString(),
+      };
+    }
+    setSessionCookie(reply, this.config, result.token, result.expiresAt);
+    return { user: toUserDto(result.user), csrfToken: result.csrfToken };
+  }
+
+  @Public()
+  @Post('mfa/login')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async mfaLogin(
+    @Body(new ZodValidationPipe(MfaLoginRequestSchema)) body: MfaLoginRequest,
+    @Meta() meta: RequestMeta,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<AuthResponse> {
-    const issued = await this.identity.login(body, meta);
+    const issued = await this.identity.completeMfaLogin(body.challengeToken, body.code, meta);
     setSessionCookie(reply, this.config, issued.token, issued.expiresAt);
     return { user: toUserDto(issued.user), csrfToken: issued.csrfToken };
+  }
+
+  @Get('mfa')
+  async mfaStatus(@Auth() auth: RequestAuth): Promise<MfaStatus> {
+    return this.mfa.status(auth.user.id);
+  }
+
+  @Post('mfa/setup')
+  @HttpCode(201)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async mfaSetup(@Auth() auth: RequestAuth): Promise<MfaEnrollment> {
+    return this.mfa.beginEnrollment(auth.user.id, auth.user.email);
+  }
+
+  @Post('mfa/confirm')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async mfaConfirm(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(MfaCodeRequestSchema)) body: MfaCodeRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<RecoveryCodes> {
+    const recoveryCodes = await this.mfa.confirmEnrollment(
+      auth.user.id,
+      auth.sessionId,
+      body.code,
+      meta,
+    );
+    return { recoveryCodes };
+  }
+
+  @Post('mfa/disable')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async mfaDisable(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(MfaDisableRequestSchema)) body: MfaDisableRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    await this.mfa.disable(auth.user.id, body.password, body.code, meta);
+  }
+
+  @Post('mfa/recovery-codes')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async mfaRecoveryCodes(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(MfaCodeRequestSchema)) body: MfaCodeRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<RecoveryCodes> {
+    return { recoveryCodes: await this.mfa.regenerateRecoveryCodes(auth.user.id, body.code, meta) };
   }
 
   @Post('logout')

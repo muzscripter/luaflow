@@ -37,6 +37,12 @@ const EnvSchema = z.object({
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
   MAIL_FROM: z.string().min(3).max(200).optional(),
   DEV_MAIL_DIR: z.string().min(1).default('.dev-mail'),
+  // DEVELOPMENT ONLY: 32 random bytes, base64, wrapping data keys for encrypted secrets
+  // (authenticator apps, provider credentials). Production uses a managed KMS instead.
+  LOCAL_DEV_KMS_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -53,6 +59,7 @@ export interface AppConfig {
   logLevel: Env['LOG_LEVEL'];
   appUrl: string;
   mail: { smtpUrl: string | undefined; from: string | undefined; devOutboxDir: string };
+  kms: { localDevKey: string | undefined };
 }
 
 export class ConfigError extends Error {
@@ -90,6 +97,15 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (isProduction && !appUrl.startsWith('https://')) {
     problems.push('APP_URL: must use https in production');
   }
+  if (isProduction && env.LOCAL_DEV_KMS_KEY) {
+    problems.push('LOCAL_DEV_KMS_KEY: must not be set in production');
+  }
+  if (
+    env.LOCAL_DEV_KMS_KEY !== undefined &&
+    Buffer.from(env.LOCAL_DEV_KMS_KEY, 'base64').length !== 32
+  ) {
+    problems.push('LOCAL_DEV_KMS_KEY: must be 32 bytes, base64 encoded');
+  }
   if (problems.length > 0) {
     throw new ConfigError(problems);
   }
@@ -113,5 +129,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     logLevel: env.LOG_LEVEL,
     appUrl,
     mail: { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, devOutboxDir: env.DEV_MAIL_DIR },
+    kms: { localDevKey: env.LOCAL_DEV_KMS_KEY },
   };
 }

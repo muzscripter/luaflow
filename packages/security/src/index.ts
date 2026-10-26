@@ -30,3 +30,16 @@ export {
 } from './redaction.js';
 export { verifyRobloxWebhookSignature, type WebhookVerificationResult } from './roblox-webhook.js';
 export { uuidv7 } from './uuid.js';
+export {
+  TOTP_DIGITS,
+  TOTP_PERIOD_SECONDS,
+  base32Decode,
+  base32Encode,
+  generateRecoveryCodes,
+  generateTotpSecret,
+  normalizeRecoveryCode,
+  totpCode,
+  totpStep,
+  totpUri,
+  verifyTotp,
+} from './totp.js';

@@ -74,4 +74,21 @@ describe('loadConfig', () => {
       expect((error as Error).message).not.toContain('hunter2');
     }
   });
+
+  it('accepts a local KMS key only outside production and only at full length', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    expect(loadConfig({ ...base, LOCAL_DEV_KMS_KEY: key }).kms.localDevKey).toBe(key);
+    expect(() => loadConfig({ ...base, LOCAL_DEV_KMS_KEY: 'c2hvcnQ=' })).toThrow(/32 bytes/);
+    expect(loadConfig({ ...base, LOCAL_DEV_KMS_KEY: '' }).kms.localDevKey).toBeUndefined();
+    expect(() =>
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        SESSION_COOKIE_SECURE: 'true',
+        WEB_ORIGINS: 'https://app.example.com',
+        REDIS_URL: 'redis://localhost:6379',
+        LOCAL_DEV_KMS_KEY: key,
+      }),
+    ).toThrow(/must not be set in production/);
+  });
 });

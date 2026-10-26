@@ -33,7 +33,7 @@ const CONTROLS: { area: string; items: [string, string, 'live' | 'building'][] }
       ],
       [
         'Two-factor authentication',
-        'Authenticator-app (TOTP) codes and recovery codes.',
+        'Authenticator-app (TOTP) codes with one-time recovery codes, the secret encrypted at rest. Turns on once the managed key service is connected.',
         'building',
       ],
     ],

@@ -32,6 +32,9 @@ model User {
   sessions           Session[]
   tokens             UserToken[]
   memberships        Membership[]
+  totpFactor         TotpFactor?
+  recoveryCodes      MfaRecoveryCode[]
+  mfaChallenges      MfaChallenge[]
 
   @@unique([email])
   @@map("users")
@@ -58,6 +61,8 @@ model Session {
   revokedReason String?   @map("revoked_reason") @db.VarChar(64)
   ipAddress     String?   @map("ip_address") @db.VarChar(64)
   userAgent     String?   @map("user_agent") @db.VarChar(512)
+  // Set when the session was created after a second-factor check.
+  mfaVerifiedAt DateTime? @map("mfa_verified_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -86,6 +91,53 @@ model UserToken {
   @@unique([tokenHash])
   @@index([userId, purpose])
   @@map("user_tokens")
+}
+
+// Authenticator-app secret, envelope encrypted (AAD binds it to the user). One per user.
+model TotpFactor {
+  userId           String    @id @map("user_id") @db.Uuid
+  ciphertext       Bytes
+  iv               Bytes
+  authTag          Bytes     @map("auth_tag")
+  encryptedDataKey Bytes     @map("encrypted_data_key")
+  kmsKeyId         String    @map("kms_key_id") @db.VarChar(256)
+  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamptz(3) // null while enrolling
+  lastUsedStep     BigInt?   @map("last_used_step") // replay protection
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("totp_factors")
+}
+
+model MfaRecoveryCode {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  Bytes     @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("mfa_recovery_codes")
+}
+
+// Short-lived proof that the password step succeeded; exchanged for a session with a code.
+model MfaChallenge {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  Bytes     @map("token_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([userId])
+  @@map("mfa_challenges")
 }
 
 enum OrgRole {

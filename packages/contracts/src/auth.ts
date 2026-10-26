@@ -62,3 +62,43 @@ export const ResetPasswordRequestSchema = z
   .object({ token: EmailTokenSchema, password: PasswordInputSchema })
   .strict();
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
+
+/** Login answer when the account has two-step sign-in: no session yet, only a challenge. */
+export const MfaChallengeResponseSchema = z.object({
+  mfaRequired: z.literal(true),
+  challengeToken: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+export type MfaChallengeResponse = z.infer<typeof MfaChallengeResponseSchema>;
+export type LoginResponse = AuthResponse | MfaChallengeResponse;
+
+/** A 6-digit authenticator code, or a recovery code like `abcde-fghjk`. */
+const SecondFactorCodeSchema = z.string().trim().min(6).max(16);
+
+export const MfaLoginRequestSchema = z
+  .object({ challengeToken: z.string().min(20).max(200), code: SecondFactorCodeSchema })
+  .strict();
+export type MfaLoginRequest = z.infer<typeof MfaLoginRequestSchema>;
+
+export const MfaCodeRequestSchema = z.object({ code: SecondFactorCodeSchema }).strict();
+export type MfaCodeRequest = z.infer<typeof MfaCodeRequestSchema>;
+
+export const MfaDisableRequestSchema = z
+  .object({ password: PasswordInputSchema, code: SecondFactorCodeSchema })
+  .strict();
+export type MfaDisableRequest = z.infer<typeof MfaDisableRequestSchema>;
+
+export const MfaStatusSchema = z.object({
+  enabled: z.boolean(),
+  enabledAt: z.iso.datetime().nullable(),
+  recoveryCodesRemaining: z.number().int(),
+  /** False when the server has no key service to protect authenticator secrets. */
+  available: z.boolean(),
+});
+export type MfaStatus = z.infer<typeof MfaStatusSchema>;
+
+export const MfaEnrollmentSchema = z.object({ secret: z.string(), uri: z.string() });
+export type MfaEnrollment = z.infer<typeof MfaEnrollmentSchema>;
+
+export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
+export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;

@@ -1,6 +1,6 @@
 'use client';
 
-import type { AuthResponse } from '@luaflow/contracts';
+import type { AuthResponse, LoginResponse } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -20,6 +20,17 @@ export function LoginForm() {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<string | null>(null);
+
+  function finish(auth: AuthResponse) {
+    queryClient.setQueryData(keys.me, auth);
+    router.replace(safeNext(params.get('next')));
+  }
+
+  function fail(caught: unknown) {
+    setError(caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.');
+    setPending(false);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,18 +38,32 @@ export function LoginForm() {
     setPending(true);
     setError(null);
     try {
-      const auth = await apiFetch<AuthResponse>('/auth/login', {
+      const result = await apiFetch<LoginResponse>('/auth/login', {
         method: 'POST',
         body: { email: formText(form, 'email'), password: formText(form, 'password') },
       });
-      queryClient.setQueryData(keys.me, auth);
-      router.replace(safeNext(params.get('next')));
+      if ('mfaRequired' in result) {
+        setChallenge(result.challengeToken);
+        setPending(false);
+        return;
+      }
+      finish(result);
     } catch (caught) {
-      setError(
-        caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.',
-      );
-      setPending(false);
+      fail(caught);
     }
+  }
+
+  if (challenge) {
+    return (
+      <SecondFactorStep
+        challengeToken={challenge}
+        onDone={finish}
+        onRestart={(message) => {
+          setChallenge(null);
+          setError(message ?? null);
+        }}
+      />
+    );
   }
 
   return (
@@ -85,6 +110,92 @@ export function LoginForm() {
           Create an account
         </Link>
       </p>
+    </div>
+  );
+}
+
+function SecondFactorStep({
+  challengeToken,
+  onDone,
+  onRestart,
+}: {
+  challengeToken: string;
+  onDone: (auth: AuthResponse) => void;
+  onRestart: (message?: string) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [useRecovery, setUseRecovery] = useState(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError(null);
+    try {
+      onDone(
+        await apiFetch<AuthResponse>('/auth/mfa/login', {
+          method: 'POST',
+          body: { challengeToken, code: formText(form, 'code').replace(/\s/g, '') },
+        }),
+      );
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) {
+        onRestart(caught.body.message);
+        return;
+      }
+      setError(
+        caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.',
+      );
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="animate-fade-up">
+      <h1 className="font-display text-2xl font-semibold tracking-tight">Two-step sign-in</h1>
+      <p className="mt-2 text-sm text-fg-2">
+        {useRecovery
+          ? 'Enter one of the recovery codes you saved. Each code works once.'
+          : 'Enter the 6-digit code from your authenticator app.'}
+      </p>
+      <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
+        <FormError message={error} />
+        <Field label={useRecovery ? 'Recovery code' : 'Code'} htmlFor="code">
+          <Input
+            key={useRecovery ? 'recovery' : 'totp'}
+            id="code"
+            name="code"
+            required
+            autoFocus
+            autoComplete="one-time-code"
+            spellCheck={false}
+            className="font-mono tracking-widest"
+            {...(useRecovery
+              ? { placeholder: 'xxxxx-xxxxx', maxLength: 16 }
+              : { inputMode: 'numeric' as const, pattern: '[0-9 ]{6,7}', maxLength: 7 })}
+          />
+        </Field>
+        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
+          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          {pending ? 'Checking…' : 'Continue'}
+        </Button>
+      </form>
+      <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm text-fg-3">
+        <button
+          type="button"
+          className="hover:text-fg"
+          onClick={() => {
+            setUseRecovery((value) => !value);
+            setError(null);
+          }}
+        >
+          {useRecovery ? 'Use your authenticator app' : 'Use a recovery code'}
+        </button>
+        <button type="button" className="hover:text-fg" onClick={() => onRestart()}>
+          Start over
+        </button>
+      </div>
     </div>
   );
 }

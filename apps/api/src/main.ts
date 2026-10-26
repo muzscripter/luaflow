@@ -2,6 +2,7 @@ import { loadConfig } from '@luaflow/config';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import { createLogger } from '@luaflow/observability';
 import { DevOutboxMailer, SmtpMailer, UnconfiguredMailer, type Mailer } from '@luaflow/mailer';
+import { LocalDevKms, type KmsPort } from '@luaflow/security';
 import { createApp } from './app.factory.js';
 
 async function main() {
@@ -25,7 +26,16 @@ async function main() {
     );
   }
 
-  const app = await createApp({ config, db, logger, mailer });
+  let kms: KmsPort | null = null;
+  if (config.kms.localDevKey) {
+    kms = new LocalDevKms(config.kms.localDevKey, config.nodeEnv);
+    logger.warn('Using the local development KMS key. Never use it for real customer data.');
+  } else {
+    // The managed KMS adapter is not built yet; features that need encryption report so.
+    logger.warn('No KMS configured: two-step sign-in and stored provider secrets are disabled');
+  }
+
+  const app = await createApp({ config, db, logger, mailer, kms });
   await app.listen({ host: config.api.host, port: config.api.port });
   logger.info({ port: config.api.port }, 'api listening');
 

@@ -25,6 +25,13 @@ const request = { ipAddress: '203.0.113.7', userAgent: 'vitest', requestId: 'req
 const password = 'a perfectly fine passphrase';
 
 const email = () => `user-${randomUUID()}@example.com`;
+async function loginSession(input: { email: string; password: string }, meta: typeof request) {
+  const result = await service.login(input, meta);
+  if ('mfaRequired' in result) {
+    throw new Error('unexpected MFA challenge');
+  }
+  return result;
+}
 const signup = (address = email()) =>
   service.signup({ email: address, password, displayName: 'Test User' }, request);
 
@@ -110,14 +117,14 @@ describe('login', () => {
     ).toBe(1);
     // After the lockout window it works again and resets the counter.
     now = new Date(now.getTime() + 16 * 60_000);
-    const issued = await service.login({ email: address, password }, request);
+    const issued = await loginSession({ email: address, password }, request);
     expect(issued.user.failedLoginCount).toBe(0);
   });
 
   it('issues a fresh token on every login (no fixation)', async () => {
     const address = email();
     const first = await signup(address);
-    const second = await service.login({ email: address, password }, request);
+    const second = await loginSession({ email: address, password }, request);
     expect(second.token).not.toBe(first.token);
     expect(second.sessionId).not.toBe(first.sessionId);
   });
@@ -171,7 +178,7 @@ describe('session management', () => {
   it('lists own sessions and revokes only own sessions', async () => {
     const address = email();
     const first = await signup(address);
-    const second = await service.login({ email: address, password }, request);
+    const second = await loginSession({ email: address, password }, request);
     const sessions = await service.listSessions(first.user.id, first.sessionId);
     expect(sessions.map((s) => s.id).sort()).toEqual([first.sessionId, second.sessionId].sort());
     expect(sessions.find((s) => s.id === first.sessionId)?.current).toBe(true);
