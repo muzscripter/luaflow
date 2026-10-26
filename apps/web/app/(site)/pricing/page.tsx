@@ -72,10 +72,9 @@ function Plan({
     <section
       aria-label={name}
       className={cn(
-        'site-reveal flex flex-col rounded-3xl p-7 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]',
-        highlight
-          ? 'bg-[linear-gradient(to_bottom,rgb(47_91_255/0.12),rgb(255_255_255/0.02)_45%)] shadow-[inset_0_0_0_1px_rgb(47_91_255/0.35)]'
-          : 'bg-white/[0.02]',
+        'site-reveal site-glass flex flex-col p-7',
+        highlight &&
+          'bg-[linear-gradient(to_bottom,rgb(47_91_255/0.14),rgb(255_255_255/0.02)_45%)] shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),inset_0_0_0_1px_rgb(76_112_255/0.4),0_30px_80px_-30px_rgb(47_91_255/0.45)]',
       )}
     >
       <div className="flex items-center justify-between gap-3">
@@ -119,9 +118,6 @@ function Plan({
 export default function PricingPage() {
   return (
     <div className="relative isolate overflow-hidden">
-      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
-        <div className="site-smoke top-[-200px] left-1/2 h-[520px] w-[900px] -translate-x-1/2 opacity-80" />
-      </div>
       <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-28">
         <div className="mx-auto max-w-3xl text-center motion-safe:animate-fade-up">
           <h1 className="t-hero">Free while we build it with you.</h1>

@@ -165,11 +165,6 @@ export default async function HomePage() {
     <>
       {/* Hero */}
       <section className="relative isolate overflow-hidden">
-        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
-          <div className="site-smoke top-[-180px] left-[-10%] h-[520px] w-[760px] motion-safe:animate-drift" />
-          <div className="site-smoke top-[260px] right-[-15%] h-[480px] w-[820px] opacity-70 motion-safe:animate-drift [animation-delay:-8s]" />
-        </div>
-
         <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-28">
           <h1 className="t-hero max-w-[21ch] motion-safe:animate-fade-up">
             Built for how Roblox studios ship.{' '}
@@ -488,7 +483,7 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STATUS.map((group) => (
-              <div key={group.area} className="site-bezel p-5">
+              <div key={group.area} className="site-glass p-6">
                 <h3 className="border-b border-line pb-3 text-sm font-medium text-fg">
                   {group.area}
                 </h3>
@@ -524,26 +519,27 @@ export default async function HomePage() {
       </section>
 
       {/* CTA */}
-      <section className="px-4 py-20 sm:px-6 md:py-28">
-        <div className="relative isolate mx-auto max-w-[1100px] overflow-hidden rounded-3xl bg-surface px-6 py-16 text-center hairline sm:px-12 md:py-20">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_50%_0%,rgb(255_255_255/0.07),transparent_70%)]"
-          />
-          <h2 className="t-hero-2 mx-auto max-w-[18ch]">Bring your studio into one workspace.</h2>
-          <p className="t-lead mx-auto mt-4 max-w-[46ch]">
-            Free during early access. No card, no Roblox password.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild variant="primary" size="lg">
+      <section className="site-reveal px-4 pt-8 pb-28 sm:px-6 md:pb-36">
+        <div className="site-glass relative isolate mx-auto max-w-[1100px] overflow-hidden px-6 py-20 text-center sm:px-12 md:py-28">
+          <div aria-hidden className="absolute inset-0 -z-10">
+            <div className="site-aurora" />
+            <div className="site-grain" />
+          </div>
+          <h2 className="t-hero-2 mx-auto max-w-[16ch]">
+            Ship your next update with ShipLua.{' '}
+            <span className="text-fg-3">Free during early access.</span>
+          </h2>
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+            <Button asChild size="lg" className={BRAND_BUTTON}>
               <Link href="/signup">
                 Create a workspace <ArrowRight />
               </Link>
             </Button>
-            <Button asChild variant="outline" size="lg">
+            <Button asChild variant="secondary" size="lg" className="rounded-lg">
               <Link href="/contact">Talk to us</Link>
             </Button>
           </div>
+          <p className="mt-6 text-xs text-fg-3">No card, no Roblox password.</p>
         </div>
       </section>
     </>

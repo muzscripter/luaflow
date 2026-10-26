@@ -27,7 +27,13 @@ function Card({
   className?: string;
 }) {
   return (
-    <Link href={href} className={cn('group site-bezel flex flex-col', className)}>
+    <Link
+      href={href}
+      className={cn(
+        'group site-bezel flex flex-col transition-transform duration-300 ease-out hover:-translate-y-1',
+        className,
+      )}
+    >
       <div className="site-bezel-inner relative min-h-[200px] flex-1 p-5">{children}</div>
       <div className="flex items-end justify-between gap-4 px-4 pt-4 pb-3">
         <div>
@@ -300,7 +306,7 @@ function ToolCard({
 /** Where ShipLua shows up while you work. */
 export function ToolsRow() {
   return (
-    <div className="grid grid-cols-1 divide-y divide-white/[0.06] overflow-hidden rounded-3xl bg-white/[0.02] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+    <div className="site-glass grid grid-cols-1 divide-y divide-white/[0.06] overflow-hidden sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
       <ToolCard
         title="AI review"
         body="A second pass over your riskiest scripts, powered by Claude. Opt in per upload."
