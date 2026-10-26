@@ -25,6 +25,8 @@ export type {
   AssistantSettings,
   FeedbackItem,
   AssistantRun,
+  StudioPairing,
+  StudioToken,
   Project,
   SourceSnapshot,
   AuditRun,
@@ -53,6 +55,7 @@ export {
   UpdateCadence,
   FeedbackSource,
   AssistantTask,
+  StudioPairingStatus,
 } from './generated/prisma/enums.js';
 export {
   assertRestrictedDatabaseRole,

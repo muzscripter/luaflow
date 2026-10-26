@@ -17,24 +17,25 @@ enum UserStatus {
 }
 
 model User {
-  id              String     @id @db.Uuid
-  email           String     @db.VarChar(320) // normalized: trimmed + lowercased
-  displayName     String     @map("display_name") @db.VarChar(100)
-  status          UserStatus @default(ACTIVE)
-  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
-  failedLoginCount Int       @default(0) @map("failed_login_count")
-  lockedUntil     DateTime?  @map("locked_until") @db.Timestamptz(3)
-  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  id               String     @id @db.Uuid
+  email            String     @db.VarChar(320) // normalized: trimmed + lowercased
+  displayName      String     @map("display_name") @db.VarChar(100)
+  status           UserStatus @default(ACTIVE)
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  failedLoginCount Int        @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?  @map("locked_until") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  password           PasswordCredential?
-  sessions           Session[]
-  tokens             UserToken[]
-  memberships        Membership[]
-  totpFactor         TotpFactor?
-  recoveryCodes      MfaRecoveryCode[]
-  mfaChallenges      MfaChallenge[]
+  password      PasswordCredential?
+  sessions      Session[]
+  tokens        UserToken[]
+  memberships   Membership[]
+  totpFactor    TotpFactor?
+  recoveryCodes MfaRecoveryCode[]
+  mfaChallenges MfaChallenge[]
+  studioTokens  StudioToken[]
 
   @@unique([email])
   @@map("users")
@@ -156,13 +157,14 @@ model Organization {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  memberships  Membership[]
-  invitations  Invitation[]
-  auditLogs    AuditLog[]
-  projects     Project[]
-  jobRuns      JobRun[]
-  connections  Connection[]
+  memberships       Membership[]
+  invitations       Invitation[]
+  auditLogs         AuditLog[]
+  projects          Project[]
+  jobRuns           JobRun[]
+  connections       Connection[]
   assistantSettings AssistantSettings?
+  studioTokens      StudioToken[]
 
   @@unique([slug])
   @@map("organizations")
@@ -236,7 +238,6 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-
 // ───────────────────────────── Projects and Guardian audits ─────────────────────────────
 // Tenant tables below have row-level security: every query must run inside a transaction that
 // has set app.org_id (see src/tenant.ts `withTenant`).
@@ -259,7 +260,7 @@ model Project {
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  org             Organization     @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  org             Organization        @relation(fields: [orgId], references: [id], onDelete: Restrict)
   sourceSnapshots SourceSnapshot[]
   auditRuns       AuditRun[]
   findings        Finding[]
@@ -269,6 +270,7 @@ model Project {
   gameProfile     GameProfile?
   feedback        FeedbackItem[]
   assistantRuns   AssistantRun[]
+  studioTokens    StudioToken[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -280,6 +282,7 @@ enum SourceKind {
   RBXLX_UPLOAD
   RBXMX_UPLOAD
   ROJO_UPLOAD
+  STUDIO_PLUGIN
 }
 
 // Metadata about an uploaded export. The raw upload is analyzed in memory and not retained
@@ -598,18 +601,18 @@ model EncryptedSecret {
 // Short-lived OAuth authorization request, bound to the user and session that started it.
 // Looked up by state before the workspace is known, so it sits outside row-level security.
 model OAuthFlow {
-  id             String    @id @db.Uuid
-  stateHash      Bytes     @map("state_hash")
-  nonceHash      Bytes     @map("nonce_hash")
-  codeVerifier   Bytes     @map("code_verifier") // sealed envelope (see @luaflow/security)
-  userId         String    @map("user_id") @db.Uuid
-  sessionId      String    @map("session_id") @db.Uuid
-  orgId          String    @map("org_id") @db.Uuid
-  projectId      String?   @map("project_id") @db.Uuid
-  redirectAfter  String    @map("redirect_after") @db.VarChar(256) // relative path only
-  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
-  consumedAt     DateTime? @map("consumed_at") @db.Timestamptz(3)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String    @id @db.Uuid
+  stateHash     Bytes     @map("state_hash")
+  nonceHash     Bytes     @map("nonce_hash")
+  codeVerifier  Bytes     @map("code_verifier") // sealed envelope (see @luaflow/security)
+  userId        String    @map("user_id") @db.Uuid
+  sessionId     String    @map("session_id") @db.Uuid
+  orgId         String    @map("org_id") @db.Uuid
+  projectId     String?   @map("project_id") @db.Uuid
+  redirectAfter String    @map("redirect_after") @db.VarChar(256) // relative path only
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt    DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([stateHash])
   @@index([expiresAt])
@@ -662,7 +665,9 @@ enum UpdateCadence {
   IRREGULAR
 }
 
-/** What the studio tells LuaFlow about one game, so suggestions fit it. */
+/**
+ * What the studio tells LuaFlow about one game, so suggestions fit it.
+ */
 model GameProfile {
   projectId         String         @id @map("project_id") @db.Uuid
   orgId             String         @map("org_id") @db.Uuid
@@ -682,7 +687,9 @@ model GameProfile {
   @@map("game_profiles")
 }
 
-/** Workspace-wide assistant preferences. A missing row means the defaults. */
+/**
+ * Workspace-wide assistant preferences. A missing row means the defaults.
+ */
 model AssistantSettings {
   orgId           String   @id @map("org_id") @db.Uuid
   enabled         Boolean  @default(true)
@@ -709,7 +716,9 @@ enum FeedbackSource {
   OTHER
 }
 
-/** One piece of player feedback, pasted or uploaded by a member. Never fetched by scraping. */
+/**
+ * One piece of player feedback, pasted or uploaded by a member. Never fetched by scraping.
+ */
 model FeedbackItem {
   id          String         @id @db.Uuid
   orgId       String         @map("org_id") @db.Uuid
@@ -739,7 +748,9 @@ enum AssistantTask {
   QUESTION
 }
 
-/** One request to the assistant and its structured answer. */
+/**
+ * One request to the assistant and its structured answer.
+ */
 model AssistantRun {
   id            String        @id @db.Uuid
   orgId         String        @map("org_id") @db.Uuid
@@ -766,4 +777,60 @@ model AssistantRun {
   @@index([orgId, createdAt(sort: Desc)])
   @@index([projectId, task, createdAt(sort: Desc)])
   @@map("assistant_runs")
+}
+
+// ───────────── Studio plugin link ─────────────
+// Like sessions, these are credentials looked up by hash before the workspace is known, so they
+// live outside row-level security. Every request re-checks the member's current role.
+
+enum StudioPairingStatus {
+  PENDING
+  APPROVED
+  DENIED
+  CLAIMED
+}
+
+// A sign-in started from Studio and approved on the website (device-code flow).
+model StudioPairing {
+  id             String              @id @db.Uuid
+  userCode       String              @map("user_code") @db.VarChar(9)
+  deviceCodeHash Bytes               @map("device_code_hash")
+  status         StudioPairingStatus @default(PENDING)
+  placeName      String?             @map("place_name") @db.VarChar(100)
+  placeId        BigInt?             @map("place_id")
+  orgId          String?             @map("org_id") @db.Uuid
+  projectId      String?             @map("project_id") @db.Uuid
+  approvedById   String?             @map("approved_by_id") @db.Uuid
+  ipAddress      String?             @map("ip_address") @db.VarChar(64)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  approvedAt     DateTime?           @map("approved_at") @db.Timestamptz(3)
+  expiresAt      DateTime            @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([userCode])
+  @@unique([deviceCodeHash])
+  @@index([expiresAt])
+  @@map("studio_pairings")
+}
+
+model StudioToken {
+  id         String    @id @db.Uuid
+  orgId      String    @map("org_id") @db.Uuid
+  projectId  String    @map("project_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  Bytes     @map("token_hash")
+  label      String    @db.VarChar(100)
+  placeId    BigInt?   @map("place_id")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([orgId, revokedAt])
+  @@index([userId])
+  @@map("studio_tokens")
 }

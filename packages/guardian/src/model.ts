@@ -1,6 +1,6 @@
 /** Normalized view of an uploaded Roblox project, independent of the export format. */
 
-export type ProjectFormat = 'rbxlx' | 'rbxmx' | 'luau-files';
+export type ProjectFormat = 'rbxlx' | 'rbxmx' | 'luau-files' | 'studio';
 
 export type ScriptClass = 'Script' | 'LocalScript' | 'ModuleScript';
 

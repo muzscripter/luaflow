@@ -6,6 +6,7 @@ import { Loader2, Monitor } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
+import { StudioPluginPanel } from '@/components/app/studio-plugin';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -28,6 +29,7 @@ export default function SettingsPage() {
       <PageBody className="max-w-3xl space-y-6">
         {can('org.update') ? <WorkspaceSettings /> : null}
         <AssistantSettingsPanel />
+        <StudioPluginPanel />
         <Account />
         <TwoStepSignIn />
         <Sessions />

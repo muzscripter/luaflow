@@ -16,6 +16,12 @@ const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const BODY_LIMIT_BYTES = 1_048_576;
 // Raw uploads are accepted on exactly one route, checked before the body is read.
 const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:\?|$)/;
+/**
+ * Studio plugin routes authenticate with a bearer token, never the session cookie, so a forged
+ * cross-site request has nothing to ride on; Studio sends no Origin header.
+ */
+const STUDIO_ROUTE = /^\/v1\/studio\//;
+const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/audits(\?|$)/;
 
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
   const { config, logger } = deps;
@@ -107,11 +113,15 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   fastify.addHook('onRequest', async (request, reply) => {
     void reply.header('x-request-id', request.id);
     void reply.header('cache-control', 'no-store');
-    if (UNSAFE_METHODS.has(request.method) && !isAllowedOrigin(request, config.webOrigins)) {
+    if (
+      UNSAFE_METHODS.has(request.method) &&
+      !STUDIO_ROUTE.test(request.url) &&
+      !isAllowedOrigin(request, config.webOrigins)
+    ) {
       return sendError(reply, request, 403, 'csrf_failed', 'Request origin is not allowed.');
     }
     const contentType = (request.headers['content-type'] ?? '').toLowerCase();
-    if (contentType.startsWith('application/octet-stream') && !UPLOAD_ROUTE.test(request.url)) {
+    if (contentType.startsWith('application/octet-stream') && !isUploadRoute(request.url)) {
       return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
     }
   });
@@ -124,7 +134,7 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     const hasBody = length !== undefined && length !== '0';
     const contentType = request.headers['content-type'] ?? '';
     const isUpload =
-      UPLOAD_ROUTE.test(request.url) &&
+      isUploadRoute(request.url) &&
       contentType.toLowerCase().startsWith('application/octet-stream');
     if (hasBody && !isUpload && !contentType.toLowerCase().startsWith('application/json')) {
       return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
@@ -133,6 +143,10 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
 
   await app.init();
   return app;
+}
+
+function isUploadRoute(url: string): boolean {
+  return UPLOAD_ROUTE.test(url) || STUDIO_UPLOAD_ROUTE.test(url);
 }
 
 /** Unsafe requests must come from an allow-listed web origin (Origin, else Referer). */

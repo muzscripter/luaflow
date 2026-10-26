@@ -7,3 +7,4 @@ export * from './projects.js';
 export * from './audits.js';
 export * from './connections.js';
 export * from './assistant.js';
+export * from './studio.js';

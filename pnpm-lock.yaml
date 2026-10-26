@@ -96,6 +96,9 @@ importers:
       '@luaflow/security':
         specifier: workspace:*
         version: link:../../packages/security
+      '@luaflow/studio':
+        specifier: workspace:*
+        version: link:../../packages/studio
       '@nestjs/common':
         specifier: 12.2.0
         version: 12.2.0(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -124,6 +127,12 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+
+  apps/studio-plugin:
+    devDependencies:
+      '@luaflow/guardian':
+        specifier: workspace:*
+        version: link:../../packages/guardian
 
   apps/web:
     dependencies:
@@ -442,6 +451,27 @@ importers:
       '@node-rs/argon2':
         specifier: 2.2.2
         version: 2.2.2
+
+  packages/studio:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
 
 packages:
 

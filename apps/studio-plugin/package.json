@@ -1,0 +1,14 @@
+{
+  "name": "@luaflow/studio-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Roblox Studio plugin: check the open place and ask the assistant from inside Studio",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run --fsModuleCachePath .vitest-cache"
+  },
+  "devDependencies": {
+    "@luaflow/guardian": "workspace:*"
+  }
+}

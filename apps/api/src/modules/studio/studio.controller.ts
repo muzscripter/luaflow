@@ -1,0 +1,213 @@
+import { gunzipSync } from 'node:zlib';
+import type { AssistantService } from '@luaflow/assistant';
+import type { RequestMeta } from '@luaflow/audit-log';
+import {
+  AppError,
+  ApproveStudioPairingSchema,
+  AssistantRunParamsSchema,
+  ClaimStudioPairingSchema,
+  MAX_UPLOAD_BYTES,
+  OrgParamsSchema,
+  StartAssistantRunSchema,
+  StartStudioPairingSchema,
+  StudioCodeParamsSchema,
+  StudioTokenParamsSchema,
+  type ApproveStudioPairing,
+  type AssistantRunDto,
+  type AuditReportDto,
+  type FindingDto,
+  type StartAssistantRun,
+  type StartStudioPairing,
+  type StudioLinkDto,
+  type StudioPairingClaim,
+  type StudioPairingInfo,
+  type StudioPairingStarted,
+  type StudioTokenDto,
+} from '@luaflow/contracts';
+import type { OrgsService } from '@luaflow/orgs';
+import type { AuditsService } from '@luaflow/projects';
+import type { StudioLinkService, StudioPrincipal } from '@luaflow/studio';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
+import type { FastifyRequest } from 'fastify';
+import { Auth, Meta, Public } from '../../common/decorators.js';
+import type { RequestAuth } from '../../common/request-context.js';
+import { ASSISTANT, AUDITS, ORGS, STUDIO } from '../../common/tokens.js';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+import { auditUploadRateLimit } from '../projects/projects.controller.js';
+
+const codeParams = new ZodValidationPipe(StudioCodeParamsSchema);
+const runIdParams = new ZodValidationPipe(AssistantRunParamsSchema.pick({ runId: true }));
+
+/**
+ * Routes for the Studio plugin (bearer token, no cookie, so no CSRF) and the website routes that
+ * approve its sign-in codes and list connected Studios (session, as everywhere else).
+ */
+@Controller()
+export class StudioController {
+  constructor(
+    @Inject(ORGS) private readonly orgs: OrgsService,
+    @Inject(STUDIO) private readonly studio: StudioLinkService,
+    @Inject(AUDITS) private readonly audits: AuditsService,
+    @Inject(ASSISTANT) private readonly assistant: AssistantService,
+  ) {}
+
+  private principal(request: FastifyRequest): Promise<StudioPrincipal> {
+    const header = request.headers.authorization;
+    const token =
+      typeof header === 'string' && header.startsWith('Bearer ')
+        ? header.slice(7).trim()
+        : undefined;
+    return this.studio.authenticate(token);
+  }
+
+  // ───────────── Plugin: sign-in ─────────────
+
+  @Public()
+  @Post('studio/pairings')
+  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  start(
+    @Body(new ZodValidationPipe(StartStudioPairingSchema)) body: StartStudioPairing,
+    @Meta() meta: RequestMeta,
+  ): Promise<StudioPairingStarted> {
+    return this.studio.startPairing(body, meta);
+  }
+
+  @Public()
+  @Post('studio/pairings/claim')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute' } })
+  claim(
+    @Body(new ZodValidationPipe(ClaimStudioPairingSchema)) body: { deviceCode: string },
+  ): Promise<StudioPairingClaim> {
+    return this.studio.claimPairing(body.deviceCode);
+  }
+
+  @Public()
+  @Get('studio/me')
+  async me(@Req() request: FastifyRequest): Promise<{ link: StudioLinkDto }> {
+    return { link: this.studio.link(await this.principal(request)) };
+  }
+
+  @Public()
+  @Delete('studio/me')
+  @HttpCode(204)
+  async signOut(@Req() request: FastifyRequest, @Meta() meta: RequestMeta): Promise<void> {
+    await this.studio.signOut(await this.principal(request), meta);
+  }
+
+  // ───────────── Plugin: work ─────────────
+
+  /** Body: the snapshot JSON as `application/octet-stream`, optionally gzip-encoded. */
+  @Public()
+  @Post('studio/audits')
+  @HttpCode(201)
+  @RouteConfig({ rateLimit: auditUploadRateLimit })
+  async audit(@Req() request: FastifyRequest, @Meta() meta: RequestMeta): Promise<AuditReportDto> {
+    const { ctx, project } = await this.principal(request);
+    const raw = request.body;
+    if (!Buffer.isBuffer(raw) || raw.length === 0) {
+      throw new AppError('validation_failed', 'Send the place snapshot as the request body.');
+    }
+    let body: Buffer = raw;
+    if (request.headers['content-encoding'] === 'gzip') {
+      try {
+        body = gunzipSync(body, { maxOutputLength: MAX_UPLOAD_BYTES });
+      } catch {
+        throw new AppError('payload_too_large', 'The snapshot is larger than 50 MB or damaged.');
+      }
+    }
+    return this.audits.runUpload(
+      ctx,
+      project.id,
+      { format: 'studio', fileName: 'Roblox Studio', body },
+      meta,
+    );
+  }
+
+  @Public()
+  @Get('studio/findings')
+  async findings(@Req() request: FastifyRequest): Promise<{ items: FindingDto[] }> {
+    const { ctx, project } = await this.principal(request);
+    return { items: await this.audits.listFindings(ctx, project.id, { status: 'active' }) };
+  }
+
+  @Public()
+  @Post('studio/assistant/runs')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  async ask(
+    @Req() request: FastifyRequest,
+    @Body(new ZodValidationPipe(StartAssistantRunSchema)) body: StartAssistantRun,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ run: AssistantRunDto }> {
+    const { ctx, project } = await this.principal(request);
+    return { run: await this.assistant.startRun(ctx, project.id, body, meta) };
+  }
+
+  @Public()
+  @Get('studio/assistant/runs/:runId')
+  async answer(
+    @Req() request: FastifyRequest,
+    @Param(runIdParams) params: { runId: string },
+  ): Promise<{ run: AssistantRunDto }> {
+    const { ctx, project } = await this.principal(request);
+    return { run: await this.assistant.getRun(ctx, project.id, params.runId) };
+  }
+
+  // ───────────── Website ─────────────
+
+  @Get('orgs/:orgId/studio/pairings/:userCode')
+  async pairing(
+    @Auth() auth: RequestAuth,
+    @Param(codeParams) params: { orgId: string; userCode: string },
+  ): Promise<{ pairing: StudioPairingInfo }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { pairing: await this.studio.getPairing(ctx, params.userCode) };
+  }
+
+  @Post('orgs/:orgId/studio/pairings/approve')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: { max: 20, timeWindow: '1 minute' } })
+  async approve(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+    @Body(new ZodValidationPipe(ApproveStudioPairingSchema)) body: ApproveStudioPairing,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.studio.approvePairing(ctx, body, meta);
+  }
+
+  @Post('orgs/:orgId/studio/pairings/:userCode/deny')
+  @HttpCode(204)
+  async deny(
+    @Auth() auth: RequestAuth,
+    @Param(codeParams) params: { orgId: string; userCode: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.studio.denyPairing(ctx, params.userCode, meta);
+  }
+
+  @Get('orgs/:orgId/studio/tokens')
+  async tokens(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<{ items: StudioTokenDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.studio.listTokens(ctx) };
+  }
+
+  @Delete('orgs/:orgId/studio/tokens/:tokenId')
+  @HttpCode(204)
+  async revoke(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(StudioTokenParamsSchema))
+    params: { orgId: string; tokenId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.studio.revokeToken(ctx, params.tokenId, meta);
+  }
+}

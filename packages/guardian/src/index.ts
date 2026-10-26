@@ -10,6 +10,11 @@ export {
   type SourceScript,
 } from './model.js';
 export { parseRobloxXml, looksLikeBinaryRoblox } from './parse/rbxlx.js';
+export {
+  parseStudioSnapshot,
+  type StudioScript,
+  type StudioSnapshotInput,
+} from './parse/studio.js';
 export { parseLuauFiles, normalizeUploadPath, type UploadedFile } from './parse/luau-files.js';
 export {
   SEVERITY_ORDER,

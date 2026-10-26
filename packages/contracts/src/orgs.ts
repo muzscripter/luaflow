@@ -19,6 +19,7 @@ const RESERVED_SLUGS = new Set([
   'www',
   'luaflow',
   'status',
+  'studio',
   'invitations',
 ]);
 

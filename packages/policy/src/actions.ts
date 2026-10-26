@@ -37,6 +37,9 @@ const ACTION_ROLES = {
   'assistant.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'assistant.run': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
   'assistant.configure': ['OWNER', 'ADMIN'],
+  'studio.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'studio.connect': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
+  'studio.manage': ['OWNER', 'ADMIN'],
 } as const satisfies Record<string, readonly OrgRole[]>;
 
 export type Action = keyof typeof ACTION_ROLES;

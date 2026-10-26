@@ -19,6 +19,7 @@ import type { Logger } from '@luaflow/observability';
 import type { Mailer } from '@luaflow/mailer';
 import { OrgsService } from '@luaflow/orgs';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
+import { StudioLinkService } from '@luaflow/studio';
 import { EnvelopeEncryptor, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -31,6 +32,7 @@ import {
   AUDITS,
   CONFIG,
   ASSISTANT,
+  STUDIO,
   CONNECTIONS,
   DATABASE,
   IDENTITY,
@@ -40,6 +42,7 @@ import {
   PROJECTS,
 } from './common/tokens.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
+import { StudioModule } from './modules/studio/studio.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
@@ -206,6 +209,15 @@ class CoreModule {
           },
         },
         {
+          provide: STUDIO,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new StudioLinkService(deps.db, audit, orgs, {
+              webBaseUrl: deps.config.appUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
           provide: PROJECTS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -235,6 +247,7 @@ class CoreModule {
         ORGS,
         CONNECTIONS,
         ASSISTANT,
+        STUDIO,
         PROJECTS,
         AUDITS,
       ],
@@ -256,6 +269,7 @@ export class AppModule {
         ProjectsModule,
         ConnectionsModule,
         AssistantModule,
+        StudioModule,
         PublicModule,
       ],
       providers: [

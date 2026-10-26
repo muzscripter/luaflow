@@ -126,7 +126,7 @@ export const AuditRunDtoSchema = z.object({
   finishedAt: z.iso.datetime().nullable(),
   source: z
     .object({
-      kind: z.enum(['RBXLX_UPLOAD', 'RBXMX_UPLOAD', 'ROJO_UPLOAD']),
+      kind: z.enum(['RBXLX_UPLOAD', 'RBXMX_UPLOAD', 'ROJO_UPLOAD', 'STUDIO_PLUGIN']),
       fileName: z.string(),
       sha256: z.string(),
       sizeBytes: z.number().int(),

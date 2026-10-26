@@ -14,7 +14,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (me.data === null) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      // Keep the query too, so links such as /app/studio?code=… survive signing in.
+      router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
     }
   }, [me.data, pathname, router]);
 

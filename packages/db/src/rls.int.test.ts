@@ -20,9 +20,16 @@ async function org() {
 }
 
 // Org-scoped tables that are deliberately outside RLS: they are read before a tenant is known
-// (membership resolution, invitation acceptance, OAuth callbacks) or hold system-wide events
-// (audit log).
-const RLS_EXEMPT = new Set(['audit_logs', 'invitations', 'memberships', 'oauth_flows']);
+// (membership resolution, invitation acceptance, OAuth callbacks, Studio plugin bearer tokens and
+// their sign-in codes) or hold system-wide events (audit log).
+const RLS_EXEMPT = new Set([
+  'audit_logs',
+  'invitations',
+  'memberships',
+  'oauth_flows',
+  'studio_pairings',
+  'studio_tokens',
+]);
 
 describe('row-level security on tenant tables', () => {
   it('is forced on every table with an org_id column, except the documented exemptions', async () => {

@@ -1,0 +1,33 @@
+{
+  "name": "@luaflow/studio",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Studio plugin link: code sign-in approved on the website, and scoped bearer tokens for the plugin",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
+  },
+  "dependencies": {
+    "@luaflow/audit-log": "workspace:*",
+    "@luaflow/contracts": "workspace:*",
+    "@luaflow/db": "workspace:*",
+    "@luaflow/orgs": "workspace:*",
+    "@luaflow/policy": "workspace:*",
+    "@luaflow/security": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

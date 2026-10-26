@@ -3,6 +3,7 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   LuauBundleSchema,
+  StudioSnapshotSchema,
   type AuditReportDto,
   type AuditRunDto,
   type FindingDto,
@@ -24,6 +25,7 @@ import {
   RULES,
   parseLuauFiles,
   parseRobloxXml,
+  parseStudioSnapshot,
   runAudit,
   UnsupportedProjectError,
   type AuditReport,
@@ -37,7 +39,8 @@ import { toAuditRunDto, toFindingDto } from './mappers.js';
 import type { ProjectsService } from './projects.service.js';
 
 export interface AuditUpload {
-  format: UploadFormat;
+  /** `studio` is the JSON snapshot sent by the Studio plugin. */
+  format: UploadFormat | 'studio';
   fileName: string;
   body: Buffer;
 }
@@ -46,7 +49,8 @@ export interface AuditsServiceOptions {
   clock?: () => Date;
 }
 
-const SOURCE_KIND: Record<UploadFormat, SourceKind> = {
+const SOURCE_KIND: Record<AuditUpload['format'], SourceKind> = {
+  studio: 'STUDIO_PLUGIN',
   rbxlx: 'RBXLX_UPLOAD',
   rbxmx: 'RBXMX_UPLOAD',
   'luau-bundle': 'ROJO_UPLOAD',
@@ -60,7 +64,25 @@ const toSeverity = (s: EngineFinding['severity']) => s.toUpperCase() as FindingS
 const toConfidence = (c: EngineFinding['confidence']) =>
   c.toUpperCase() as 'HIGH' | 'MEDIUM' | 'LOW';
 
+function readJson(upload: AuditUpload, what: string): unknown {
+  try {
+    return JSON.parse(upload.body.toString('utf8'));
+  } catch {
+    throw new UnsupportedProjectError('malformed', `The ${what} could not be read.`);
+  }
+}
+
 function parseUpload(upload: AuditUpload): ProjectSnapshot {
+  if (upload.format === 'studio') {
+    const parsed = StudioSnapshotSchema.safeParse(readJson(upload, 'snapshot from Studio'));
+    if (!parsed.success) {
+      throw new UnsupportedProjectError(
+        'malformed',
+        'The snapshot from Studio is not in the expected format. Update the LuaFlow plugin.',
+      );
+    }
+    return parseStudioSnapshot(parsed.data);
+  }
   if (upload.format === 'luau-bundle') {
     let json: unknown;
     try {
