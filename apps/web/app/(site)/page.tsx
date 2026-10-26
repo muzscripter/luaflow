@@ -80,11 +80,11 @@ const PERMISSIONS: { action: string; allowed: (typeof ROLES)[number][] }[] = [
 
 const FAQ = [
   {
-    q: 'What does LuaFlow connect to?',
+    q: 'What does ShipLua connect to?',
     a: (
       <>
         Roblox through official Open Cloud APIs with read-only scopes you approve, your place files
-        or Rojo folders, and the LuaFlow Studio plugin. Discord, GitHub and calendar links are
+        or Rojo folders, and the ShipLua Studio plugin. Discord, GitHub and calendar links are
         planned.{' '}
         <Link className="text-fg underline underline-offset-4" href="/docs/exporting-your-place">
           Exporting guide
@@ -94,7 +94,7 @@ const FAQ = [
   },
   {
     q: 'Can the AI change my game?',
-    a: 'No. Agents read, investigate and propose. Anything that changes work or data needs approval from an owner or admin, and LuaFlow has no way to edit a live place, product or price.',
+    a: 'No. Agents read, investigate and propose. Anything that changes work or data needs approval from an owner or admin, and ShipLua has no way to edit a live place, product or price.',
   },
   {
     q: 'Where do the numbers come from?',
@@ -102,11 +102,11 @@ const FAQ = [
   },
   {
     q: 'Do you keep my source code?',
-    a: 'No. Uploads are analyzed in memory and discarded. LuaFlow keeps the findings with a few lines around each issue, credentials masked.',
+    a: 'No. Uploads are analyzed in memory and discarded. ShipLua keeps the findings with a few lines around each issue, credentials masked.',
   },
   {
     q: 'Do you need my Roblox password or cookie?',
-    a: 'Never. LuaFlow uses Roblox OAuth 2.0 and scoped API keys only. Treat any tool that asks for your .ROBLOSECURITY cookie as compromised.',
+    a: 'Never. ShipLua uses Roblox OAuth 2.0 and scoped API keys only. Treat any tool that asks for your .ROBLOSECURITY cookie as compromised.',
   },
 ];
 
@@ -220,7 +220,7 @@ export default async function HomePage() {
             <span className="underline decoration-brand decoration-2 underline-offset-8">
               {formatNumber(showcase.totals.playing)}
             </span>{' '}
-            people are playing games run on LuaFlow right now.{' '}
+            people are playing games run on ShipLua right now.{' '}
             <span className="text-fg-3">From solo developers to full studios.</span>
           </p>
           <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
@@ -264,7 +264,7 @@ export default async function HomePage() {
               </p>
             </div>
             <Button asChild variant="secondary" size="lg" className="rounded-lg">
-              <Link href="/experiences">See games on LuaFlow</Link>
+              <Link href="/experiences">See games on ShipLua</Link>
             </Button>
           </div>
           <ModuleBento game={showcase && !showcase.isDemo ? (showcase.games[0] ?? null) : null} />
@@ -284,7 +284,7 @@ export default async function HomePage() {
         title="Agents that investigate before they suggest."
         body={
           <p>
-            LuaFlow agents know your experiences, releases, team and goals. Each run is a record:
+            ShipLua agents know your experiences, releases, team and goals. Each run is a record:
             what triggered it, what data it read, what it concluded and what it wants to do. Work
             only moves after a person approves it, and the agent checks whether it helped.
           </p>
@@ -300,7 +300,7 @@ export default async function HomePage() {
         title="Every update, owner and deadline in one place."
         body={
           <p>
-            Projects, tasks, dependencies and releases built around how Roblox teams ship. LuaFlow
+            Projects, tasks, dependencies and releases built around how Roblox teams ship. ShipLua
             follows the critical path and tells you on Tuesday, not Friday, when a release is at
             risk.
           </p>
@@ -318,7 +318,7 @@ export default async function HomePage() {
           <p>
             A calendar for events, releases and shop rotations, with AI-drafted event plans you can
             turn into tasks. Planning comes first; starting an event inside your game will need the
-            LuaFlow in-game module, which is planned.
+            ShipLua in-game module, which is planned.
           </p>
         }
       >
@@ -354,7 +354,7 @@ export default async function HomePage() {
             <div className="max-w-xl">
               <h3 className="t-h3">Run it inside Studio.</h3>
               <p className="mt-2 text-[15px] leading-7 text-fg-2">
-                The LuaFlow plugin reads the open place, sends it for a check and opens each finding
+                The ShipLua plugin reads the open place, sends it for a check and opens each finding
                 at the right line. Nothing to export, nothing changed in your place.
               </p>
               <ol className="mt-6 space-y-3 text-sm">
@@ -421,7 +421,7 @@ export default async function HomePage() {
           </div>
           <div className="scrollbar-thin relative overflow-x-auto rounded-xl bg-surface hairline">
             <table className="w-full min-w-[620px] text-left text-xs">
-              <caption className="sr-only">Who can do what in a LuaFlow studio</caption>
+              <caption className="sr-only">Who can do what in a ShipLua studio</caption>
               <thead>
                 <tr className="border-b border-line text-fg-3">
                   <th scope="col" className="px-4 py-3 font-normal">

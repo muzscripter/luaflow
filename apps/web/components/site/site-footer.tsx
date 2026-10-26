@@ -62,11 +62,11 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="mx-auto max-w-[1200px] overflow-hidden px-4 pt-4 sm:px-6">
-        <DotWordmark className="w-full translate-y-[18%]" />
+        <DotWordmark className="w-full pb-6" />
       </div>
       <div className="relative border-t border-line bg-bg">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-2xs text-fg-3 sm:px-6">
-          <span>© {new Date().getFullYear()} LuaFlow</span>
+          <span>© {new Date().getFullYear()} ShipLua</span>
           <span>Early access</span>
         </div>
       </div>

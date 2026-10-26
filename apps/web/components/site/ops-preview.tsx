@@ -17,7 +17,7 @@ import { DemoDataBadge } from '@/components/states';
 import { cn } from '@/lib/cn';
 
 /*
- * The homepage hero: a sample LuaFlow workspace on the Overview screen. Everything here is
+ * The homepage hero: a sample ShipLua workspace on the Overview screen. Everything here is
  * illustrative and labelled as sample data; the studio and experience are fictional.
  */
 
@@ -120,7 +120,7 @@ function Panel({
 export function OpsPreview() {
   return (
     <figure
-      aria-label="Sample LuaFlow workspace showing a studio overview"
+      aria-label="Sample ShipLua workspace showing a studio overview"
       className="overflow-hidden rounded-xl bg-surface shadow-pop"
     >
       {/* Top bar */}

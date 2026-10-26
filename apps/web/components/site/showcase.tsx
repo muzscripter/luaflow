@@ -206,7 +206,7 @@ export function PluginDock() {
   return (
     <div className="overflow-hidden rounded-xl bg-[#1e1e21] text-[13px] shadow-pop">
       <div className="flex h-8 items-center justify-between bg-[#2a2a2e] px-3 text-xs text-fg-2">
-        <span>LuaFlow</span>
+        <span>ShipLua</span>
         <span aria-hidden className="text-fg-4">
           ×
         </span>

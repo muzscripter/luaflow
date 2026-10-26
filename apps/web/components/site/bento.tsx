@@ -297,7 +297,7 @@ function ToolCard({
   );
 }
 
-/** Where LuaFlow shows up while you work. */
+/** Where ShipLua shows up while you work. */
 export function ToolsRow() {
   return (
     <div className="grid grid-cols-1 divide-y divide-white/[0.06] overflow-hidden rounded-3xl bg-white/[0.02] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
@@ -337,7 +337,7 @@ export function ToolsRow() {
         status="Available"
       >
         <div className="w-44 rounded-lg bg-surface p-2.5 text-2xs shadow-pop">
-          <p className="text-fg">LuaFlow</p>
+          <p className="text-fg">ShipLua</p>
           <p className="mt-2 rounded-md bg-fg px-2 py-1 text-center font-medium text-bg">
             Check this place
           </p>
@@ -346,15 +346,15 @@ export function ToolsRow() {
       </ToolCard>
       <ToolCard
         title="Your AI agent"
-        body="Use LuaFlow from the coding agent you already work in, through an MCP server."
+        body="Use ShipLua from the coding agent you already work in, through an MCP server."
         status="Planned"
       >
         <pre className="w-48 rounded-lg bg-surface p-3 font-mono text-[10px] leading-4 text-fg-2 shadow-pop">
-          <span className="text-fg-3">agent</span> &gt; luaflow audit
+          <span className="text-fg-3">agent</span> &gt; shiplua audit
           {'\n'}
           <span className="text-ok">✓</span> 14 findings
           {'\n'}
-          <span className="text-fg-3">agent</span> &gt; luaflow tasks
+          <span className="text-fg-3">agent</span> &gt; shiplua tasks
           {'\n'}
           <span className="text-ok">✓</span> 3 due this week
         </pre>

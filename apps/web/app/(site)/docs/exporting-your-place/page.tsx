@@ -21,7 +21,7 @@ export default function ExportingPage() {
           <li>
             In the file type list choose the XML place format, <code>.rbxlx</code>.
           </li>
-          <li>Upload the saved file to your experience in LuaFlow.</li>
+          <li>Upload the saved file to your experience in ShipLua.</li>
         </ol>
         <Callout title="Binary .rbxl files are not supported yet" tone="warn">
           The binary format is detected and rejected with a clear message. Save a copy as{' '}
@@ -34,7 +34,7 @@ export default function ExportingPage() {
 
         <h2>From a Rojo project</h2>
         <p>
-          Choose <strong>Upload folder</strong> and select the project root. LuaFlow reads{' '}
+          Choose <strong>Upload folder</strong> and select the project root. ShipLua reads{' '}
           <code>default.project.json</code> to map folders to services, and reads files ending in{' '}
           <code>.lua</code> or <code>.luau</code>. The usual suffixes set the script type:{' '}
           <code>.server.luau</code> is a Script, <code>.client.luau</code> a LocalScript, and

@@ -1,18 +1,19 @@
 /**
- * "LUAFLOW" set in a 5 x 7 dot matrix, used large at the foot of the marketing site.
+ * "SHIPLUA" set in a 5 x 7 dot matrix, used large at the foot of the marketing site.
  * Decorative: the footer already names the product in text.
  */
 
 const GLYPHS: Record<string, string[]> = {
+  S: ['.1111', '1....', '1....', '.111.', '....1', '....1', '1111.'],
+  H: ['1...1', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
+  I: ['11111', '..1..', '..1..', '..1..', '..1..', '..1..', '11111'],
+  P: ['1111.', '1...1', '1...1', '1111.', '1....', '1....', '1....'],
   L: ['1....', '1....', '1....', '1....', '1....', '1....', '11111'],
   U: ['1...1', '1...1', '1...1', '1...1', '1...1', '1...1', '.111.'],
   A: ['.111.', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
-  F: ['11111', '1....', '1....', '1111.', '1....', '1....', '1....'],
-  O: ['.111.', '1...1', '1...1', '1...1', '1...1', '1...1', '.111.'],
-  W: ['1...1', '1...1', '1...1', '1.1.1', '1.1.1', '11.11', '1...1'],
 };
 
-const WORD = 'LUAFLOW';
+const WORD = 'SHIPLUA';
 const COLUMNS = WORD.length * 6 - 1;
 
 const DOTS: { x: number; y: number }[] = [...WORD].flatMap((letter, index) =>

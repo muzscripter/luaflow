@@ -8,7 +8,7 @@ import { getShowcase } from '@/lib/showcase';
 
 export const metadata: Metadata = {
   title: 'Experiences',
-  description: 'Roblox experiences from studios that use LuaFlow, with live numbers from Roblox.',
+  description: 'Roblox experiences from studios that use ShipLua, with live numbers from Roblox.',
 };
 
 export default async function ExperiencesPage() {
@@ -23,10 +23,10 @@ export default async function ExperiencesPage() {
               Experiences
               {showcase?.isDemo ? <DemoDataBadge /> : null}
             </p>
-            <h1 className="t-h2 mt-2 md:text-[2.75rem]">Games run on LuaFlow.</h1>
+            <h1 className="t-h2 mt-2 md:text-[2.75rem]">Games run on ShipLua.</h1>
           </div>
           <p className="t-lead max-w-xl">
-            Roblox experiences from studios that use LuaFlow and agreed to be listed. Player counts
+            Roblox experiences from studios that use ShipLua and agreed to be listed. Player counts
             and visits come from Roblox, never from us.
           </p>
         </div>
@@ -54,7 +54,7 @@ export default async function ExperiencesPage() {
         <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">
           <div>
             <h2 className="text-xl font-semibold tracking-[-0.02em]">
-              Run your studio on LuaFlow?
+              Run your studio on ShipLua?
             </h2>
             <p className="mt-1.5 text-sm text-fg-2">
               Tell us about your game and we&rsquo;ll add it once you approve the listing.

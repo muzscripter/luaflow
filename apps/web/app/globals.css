@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * LuaFlow design tokens.
+ * ShipLua design tokens.
  * Zinc neutrals carry the interface. One cool accent marks focus, links and the single data
  * series in charts; it never decorates. Green, amber and red are reserved for real states, and
  * severity has its own muted scale so a finding level never reads as brand colour.

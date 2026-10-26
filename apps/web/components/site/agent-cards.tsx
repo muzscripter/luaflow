@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 /*
- * "Built for how you ship games": LuaFlow inside Claude Code, Codex and Cursor through the LuaFlow
+ * "Built for how you ship games": ShipLua inside Claude Code, Codex and Cursor through the ShipLua
  * MCP server. Not mounted on any page until that server ships, because before then it would be
  * a claim about something that does not exist yet.
  */
@@ -54,7 +54,7 @@ function ClaudeTerminal() {
       <p className="text-white/50">$ claude</p>
       <p className="mt-2">&gt; what&rsquo;s blocking the Combat Update?</p>
       <p className="mt-2 text-white/60">
-        luaflow · get_release <span className="text-[#7fdca4]">✓</span>
+        shiplua · get_release <span className="text-[#7fdca4]">✓</span>
       </p>
       <p className="mt-2">2 blocked: YUG-5 waits on YUG-2,</p>
       <p>YUG-9 waits on QA sign-off.</p>
@@ -76,7 +76,7 @@ function CodexDraft() {
         <p className="text-[#13795b]">+ if saved then grant(player) end</p>
       </div>
       <div className="mt-3 flex items-center justify-between">
-        <span className="text-[11px] text-[#6b6b73]">Sent to LuaFlow for approval</span>
+        <span className="text-[11px] text-[#6b6b73]">Sent to ShipLua for approval</span>
         <span className="rounded-md bg-[#111113] px-2 py-1 text-[10px] font-medium text-white">
           Awaiting
         </span>
@@ -99,7 +99,7 @@ function CursorPanel() {
       </div>
       <div className="space-y-2 p-3">
         <p className="font-mono text-white/60">
-          luaflow · list_findings <span className="text-[#7fdca4]">✓</span>
+          shiplua · list_findings <span className="text-[#7fdca4]">✓</span>
         </p>
         <ul className="space-y-1.5">
           {findings.map(([dot, title]) => (
@@ -120,7 +120,7 @@ export function AgentCards() {
       <h2 className="t-hero-2">Built for how you ship games</h2>
       <p className="t-lead mt-3 max-w-[48ch]">
         Your studio&rsquo;s tasks, releases and Guardian findings, available inside the coding agent
-        you already use. Anything that changes work still waits for a person in LuaFlow.
+        you already use. Anything that changes work still waits for a person in ShipLua.
       </p>
       <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
         <AgentCard

@@ -3,7 +3,7 @@ import { DemoDataBadge } from '@/components/states';
 import { cn } from '@/lib/cn';
 
 /*
- * One sample agent run, stopped at the approval step. It shows the lifecycle LuaFlow agents
+ * One sample agent run, stopped at the approval step. It shows the lifecycle ShipLua agents
  * follow and makes clear that nothing after "Approve" has happened yet.
  */
 

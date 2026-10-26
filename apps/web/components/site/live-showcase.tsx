@@ -9,7 +9,7 @@ const MARQUEE_MIN = 6;
 const FEATURE_MAX = 2;
 
 /**
- * Studios that build with LuaFlow. A slow strip when there are enough names to fill it (the list
+ * Studios that build with ShipLua. A slow strip when there are enough names to fill it (the list
  * is rendered twice for a seamless loop, the copy hidden from assistive tech), otherwise a row.
  */
 export function StudioStrip({ studios }: { studios: string[] }) {
@@ -39,9 +39,9 @@ export function StudioStrip({ studios }: { studios: string[] }) {
     </ul>
   );
   return (
-    <section aria-label="Studios building with LuaFlow" className="border-y border-line py-8">
+    <section aria-label="Studios building with ShipLua" className="border-y border-line py-8">
       <div className="mx-auto flex max-w-[1200px] flex-col items-center gap-4 px-4 sm:flex-row sm:justify-center sm:gap-10 sm:px-6">
-        <p className="shrink-0 text-xs text-fg-3">Studios building with LuaFlow</p>
+        <p className="shrink-0 text-xs text-fg-3">Studios building with ShipLua</p>
         {marquee ? (
           <div className="group w-full overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]">
             <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused] motion-reduce:w-full motion-reduce:animate-none">

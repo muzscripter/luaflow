@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 
 export const metadata: Metadata = {
   title: 'Pricing',
-  description: 'LuaFlow is free during early access.',
+  description: 'ShipLua is free during early access.',
 };
 
 const INCLUDED = [
