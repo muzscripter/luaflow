@@ -20,8 +20,8 @@ import {
 } from '@luaflow/db';
 import { authorize, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { generateToken, hashToken, uuidv7 } from '@luaflow/security';
-import type { InvitationNotifier } from './invitation-notifier';
-import { toInvitationDto, toMemberDto, toOrgDto } from './mappers';
+import type { InvitationNotifier } from './invitation-notifier.js';
+import { toInvitationDto, toMemberDto, toOrgDto } from './mappers.js';
 
 export interface OrgsServiceOptions {
   invitationTtlHours?: number;

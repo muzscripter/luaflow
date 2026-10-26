@@ -1,0 +1,71 @@
+import { AuditLogService } from '@luaflow/audit-log';
+import type { AppConfig } from '@luaflow/config';
+import type { DatabaseClient } from '@luaflow/db';
+import { IdentityService } from '@luaflow/identity';
+import type { Logger } from '@luaflow/observability';
+import { OrgsService, type InvitationNotifier } from '@luaflow/orgs';
+import { Global, Module, type DynamicModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ErrorFilter } from './common/error.filter.js';
+import { SessionGuard } from './common/session.guard.js';
+import { AUDIT_LOG, CONFIG, DATABASE, IDENTITY, LOGGER, ORGS } from './common/tokens.js';
+import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+import { OrgsModule } from './modules/orgs/orgs.module.js';
+
+export interface AppDependencies {
+  config: AppConfig;
+  db: DatabaseClient;
+  logger: Logger;
+  invitationNotifier: InvitationNotifier;
+  /** Injected in tests to control time. */
+  clock?: () => Date;
+}
+
+@Global()
+@Module({})
+class CoreModule {
+  static register(deps: AppDependencies): DynamicModule {
+    return {
+      module: CoreModule,
+      providers: [
+        { provide: CONFIG, useValue: deps.config },
+        { provide: DATABASE, useValue: deps.db },
+        { provide: LOGGER, useValue: deps.logger },
+        { provide: AUDIT_LOG, useFactory: () => new AuditLogService(deps.db) },
+        {
+          provide: IDENTITY,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new IdentityService(deps.db, audit, {
+              sessionTtlDays: deps.config.session.ttlDays,
+              sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: ORGS,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new OrgsService(deps.db, audit, deps.invitationNotifier, deps.clock ? { clock: deps.clock } : {}),
+        },
+      ],
+      exports: [CONFIG, DATABASE, LOGGER, AUDIT_LOG, IDENTITY, ORGS],
+    };
+  }
+}
+
+@Module({})
+export class AppModule {
+  static forRoot(deps: AppDependencies): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [CoreModule.register(deps), HealthModule, AuthModule, OrgsModule, AuditLogModule],
+      providers: [
+        { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_FILTER, useClass: ErrorFilter },
+      ],
+    };
+  }
+}

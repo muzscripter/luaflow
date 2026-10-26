@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './config';
+import { ConfigError, loadConfig } from './config.js';
 
 const base = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/luaflow',

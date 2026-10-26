@@ -1,5 +1,5 @@
-import { isAction, rolesFor, type Action } from './actions';
-import { isRole, outranksOrEquals, type OrgRole } from './roles';
+import { isAction, rolesFor, type Action } from './actions.js';
+import { isRole, outranksOrEquals, type OrgRole } from './roles.js';
 
 export type Actor =
   | { type: 'user'; userId: string }

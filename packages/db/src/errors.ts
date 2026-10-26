@@ -1,4 +1,4 @@
-import { Prisma } from './generated/prisma/client';
+import { Prisma } from './generated/prisma/client.js';
 
 function targetIncludes(error: Prisma.PrismaClientKnownRequestError, field: string): boolean {
   const meta = error.meta as Record<string, unknown> | undefined;

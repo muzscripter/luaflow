@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Append-only security audit log",
+  "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -19,5 +20,11 @@
     "@luaflow/db": "workspace:*",
     "@luaflow/security": "workspace:*",
     "@luaflow/contracts": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   }
 }

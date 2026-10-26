@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { verifyRobloxWebhookSignature } from './roblox-webhook';
+import { verifyRobloxWebhookSignature } from './roblox-webhook.js';
 
 const secret = 'webhook-secret';
 const body = '{"NotificationId":"abc","EventType":"SampleNotification"}';

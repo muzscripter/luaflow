@@ -4,8 +4,8 @@ import { AppError, type OrgRoleDto } from '@luaflow/contracts';
 import { createPrismaClient, type User } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { InvitationNotice, InvitationNotifier } from './invitation-notifier';
-import { OrgsService } from './orgs.service';
+import type { InvitationNotice, InvitationNotifier } from './invitation-notifier.js';
+import { OrgsService } from './orgs.service.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {

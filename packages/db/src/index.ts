@@ -1,7 +1,7 @@
-export { createPrismaClient, type DatabaseClient } from './client';
-export { isUniqueViolation, isForeignKeyViolation } from './errors';
-export type { TenantContext, TransactionClient } from './tenant';
-export { Prisma } from './generated/prisma/client';
+export { createPrismaClient, type DatabaseClient } from './client.js';
+export { isUniqueViolation, isForeignKeyViolation } from './errors.js';
+export type { TenantContext, TransactionClient } from './tenant.js';
+export { Prisma } from './generated/prisma/client.js';
 export type {
   User,
   Session,
@@ -11,5 +11,5 @@ export type {
   AuditLog,
   PasswordCredential,
   UserToken,
-} from './generated/prisma/client';
-export { OrgRole, ActorType, UserStatus, UserTokenPurpose } from './generated/prisma/enums';
+} from './generated/prisma/client.js';
+export { OrgRole, ActorType, UserStatus, UserTokenPurpose } from './generated/prisma/enums.js';

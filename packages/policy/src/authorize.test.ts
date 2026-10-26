@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, type Action } from './actions';
-import { authorize, type Actor } from './authorize';
-import { ORG_ROLES, type OrgRole } from './roles';
+import { ACTIONS, type Action } from './actions.js';
+import { authorize, type Actor } from './authorize.js';
+import { ORG_ROLES, type OrgRole } from './roles.js';
 
 const alice: Actor = { type: 'user', userId: 'alice' };
 const agent: Actor = { type: 'agent', agentRunId: 'run-1', onBehalfOfUserId: 'alice' };

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createPrismaClient } from './client';
-import { isUniqueViolation } from './errors';
+import { createPrismaClient } from './client.js';
+import { isUniqueViolation } from './errors.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {

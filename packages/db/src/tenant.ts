@@ -1,4 +1,4 @@
-import type { PrismaClient } from './generated/prisma/client';
+import type { PrismaClient } from './generated/prisma/client.js';
 
 /**
  * Passed to every tenant-scoped service and repository call. Built by the API from the

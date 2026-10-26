@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Logger factory with secret redaction",
+  "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -17,5 +18,11 @@
   "dependencies": {
     "pino": "10.4.0",
     "@luaflow/security": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   }
 }

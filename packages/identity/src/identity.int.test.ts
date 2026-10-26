@@ -4,7 +4,7 @@ import { AppError } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import { hashToken } from '@luaflow/security';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { IdentityService } from './identity.service';
+import { IdentityService } from './identity.service.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {

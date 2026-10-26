@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { EnvelopeEncryptor, LocalDevKms, buildSecretAad } from './envelope';
+import { EnvelopeEncryptor, LocalDevKms, buildSecretAad } from './envelope.js';
 
 const key = randomBytes(32).toString('base64');
 

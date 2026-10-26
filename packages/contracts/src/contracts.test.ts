@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CreateOrgRequestSchema, LoginRequestSchema, OrgSlugSchema, SignupRequestSchema } from './index';
+import { CreateOrgRequestSchema, LoginRequestSchema, OrgSlugSchema, SignupRequestSchema } from './index.js';
 
 describe('contracts', () => {
   it('normalizes emails', () => {

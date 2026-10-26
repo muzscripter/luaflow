@@ -15,8 +15,8 @@ import {
   validatePasswordStrength,
   verifyPasswordOrDummy,
 } from '@luaflow/security';
-import { systemClock, type Clock } from './clock';
-import { toSessionSummary } from './mappers';
+import { systemClock, type Clock } from './clock.js';
+import { toSessionSummary } from './mappers.js';
 
 export interface IdentityServiceOptions {
   sessionTtlDays: number;

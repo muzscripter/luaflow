@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { uuidv7 } from './uuid';
+import { uuidv7 } from './uuid.js';
 
 describe('uuidv7', () => {
   it('produces RFC 9562 v7 uuids', () => {

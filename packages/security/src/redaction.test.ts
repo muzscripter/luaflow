@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REDACTED, redactDeep, scrubString } from './redaction';
+import { REDACTED, redactDeep, scrubString } from './redaction.js';
 
 describe('redactDeep', () => {
   it('redacts sensitive keys at any depth', () => {

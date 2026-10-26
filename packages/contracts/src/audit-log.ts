@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IdSchema } from './common';
+import { IdSchema } from './common.js';
 
 export const AuditLogQuerySchema = z
   .object({

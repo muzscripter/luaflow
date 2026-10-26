@@ -1,4 +1,4 @@
-import type { OrgRole } from './roles';
+import type { OrgRole } from './roles.js';
 
 /**
  * Closed set of authorizable actions with the roles that may perform them.

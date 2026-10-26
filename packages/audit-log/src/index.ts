@@ -5,4 +5,4 @@ export {
   type AuditActor,
   type AuditEvent,
   type RequestMeta,
-} from './audit-log.service';
+} from './audit-log.service.js';

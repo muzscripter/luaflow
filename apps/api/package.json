@@ -1,0 +1,41 @@
+{
+  "name": "@luaflow/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "LuaFlow HTTP API (NestJS on Fastify)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "test": "vitest run --passWithNoTests --exclude '**/*.e2e.test.ts' --exclude '**/node_modules/**'",
+    "test:int": "vitest run --config vitest.e2e.config.mts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.3",
+    "@fastify/cors": "11.3.1",
+    "@fastify/helmet": "13.2.0",
+    "@fastify/rate-limit": "11.2.1",
+    "@luaflow/audit-log": "workspace:*",
+    "@luaflow/config": "workspace:*",
+    "@luaflow/contracts": "workspace:*",
+    "@luaflow/db": "workspace:*",
+    "@luaflow/identity": "workspace:*",
+    "@luaflow/observability": "workspace:*",
+    "@luaflow/orgs": "workspace:*",
+    "@luaflow/security": "workspace:*",
+    "@nestjs/common": "12.2.0",
+    "@nestjs/core": "12.2.0",
+    "@nestjs/platform-fastify": "12.2.0",
+    "fastify": "5.12.7",
+    "ioredis": "6.0.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}

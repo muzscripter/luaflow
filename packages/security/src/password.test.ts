@@ -4,7 +4,7 @@ import {
   validatePasswordStrength,
   verifyPassword,
   verifyPasswordOrDummy,
-} from './password';
+} from './password.js';
 
 describe('password hashing', () => {
   it('uses argon2id and verifies', async () => {

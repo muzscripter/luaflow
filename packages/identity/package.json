@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Users, credentials and sessions",
+  "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -20,5 +21,11 @@
     "@luaflow/security": "workspace:*",
     "@luaflow/contracts": "workspace:*",
     "@luaflow/audit-log": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DisplayNameSchema, EmailSchema, IdSchema, OrgRoleSchema } from './common';
+import { DisplayNameSchema, EmailSchema, IdSchema, OrgRoleSchema } from './common.js';
 
 const RESERVED_SLUGS = new Set([
   'admin', 'api', 'app', 'auth', 'billing', 'dashboard', 'docs', 'help', 'login', 'logout',

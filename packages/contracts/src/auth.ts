@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DisplayNameSchema, EmailSchema, IdSchema } from './common';
+import { DisplayNameSchema, EmailSchema, IdSchema } from './common.js';
 
 // Length bounds only; strength rules are enforced server-side by @luaflow/security.
 const PasswordInputSchema = z.string().min(1).max(128);

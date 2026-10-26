@@ -1,0 +1,129 @@
+import 'reflect-metadata';
+import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import type { ErrorCode, ErrorResponse } from '@luaflow/contracts';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { Redis } from 'ioredis';
+import { AppModule, type AppDependencies } from './app.module.js';
+import { uuidv7 } from '@luaflow/security';
+import { configureAuthRateLimit } from './modules/auth/auth-rate-limit.js';
+
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const BODY_LIMIT_BYTES = 1_048_576;
+
+export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
+  const { config, logger } = deps;
+  configureAuthRateLimit(config.rateLimits.loginPerMinute);
+
+  const adapter = new FastifyAdapter({
+    loggerInstance: logger,
+    // Trust exactly N proxy hops for X-Forwarded-For; 0 means use the socket address.
+    trustProxy: (_address: string, hop: number) => hop < config.api.trustProxyHops,
+    bodyLimit: BODY_LIMIT_BYTES,
+    requestIdHeader: false, // never trust client-supplied request ids
+    genReqId: () => uuidv7(),
+    return503OnClosing: true,
+    connectionTimeout: 30_000,
+    requestTimeout: 30_000,
+  });
+
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(deps), adapter, {
+    bodyParser: false, // keep Fastify's strict JSON parser only; no urlencoded bodies
+    logger: false,
+    abortOnError: false,
+  });
+  app.setGlobalPrefix('v1');
+  app.enableShutdownHooks();
+
+  const fastify = app.getHttpAdapter().getInstance() as unknown as FastifyInstance;
+  // Only JSON request bodies. Form and text/plain bodies are the content types a cross-site
+  // page can send without a CORS preflight, so refusing them is part of CSRF defense.
+  fastify.removeContentTypeParser('text/plain');
+
+  await fastify.register(helmet, {
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"] },
+    },
+    crossOriginResourcePolicy: { policy: 'same-site' },
+    referrerPolicy: { policy: 'no-referrer' },
+    hsts: config.isProduction ? { maxAge: 63_072_000, includeSubDomains: true, preload: true } : false,
+  });
+
+  await fastify.register(cors, {
+    origin: (origin, callback) => {
+      // Non-browser clients send no Origin; unsafe methods are blocked below without one.
+      callback(null, origin === undefined || config.webOrigins.includes(origin));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+    allowedHeaders: ['content-type', 'x-csrf-token', 'idempotency-key'],
+    exposedHeaders: ['x-request-id'],
+    maxAge: 600,
+  });
+
+  await fastify.register(cookie, { hook: 'onRequest' });
+
+  await fastify.register(rateLimit, {
+    global: true,
+    max: config.rateLimits.globalPerMinute,
+    timeWindow: '1 minute',
+    ...(config.redisUrl ? { redis: new Redis(config.redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false }) } : {}),
+    keyGenerator: (request: FastifyRequest) => request.ip,
+    errorResponseBuilder: (request, context) => {
+      const body: ErrorResponse = {
+        error: { code: 'rate_limited', message: 'Too many requests. Please wait and try again.', requestId: request.id },
+      };
+      return Object.assign(body, { statusCode: context.statusCode });
+    },
+  });
+
+  fastify.addHook('onRequest', async (request, reply) => {
+    void reply.header('x-request-id', request.id);
+    void reply.header('cache-control', 'no-store');
+    if (UNSAFE_METHODS.has(request.method) && !isAllowedOrigin(request, config.webOrigins)) {
+      return sendError(reply, request, 403, 'csrf_failed', 'Request origin is not allowed.');
+    }
+  });
+
+  fastify.addHook('preValidation', async (request, reply) => {
+    if (!UNSAFE_METHODS.has(request.method)) {
+      return;
+    }
+    const length = request.headers['content-length'];
+    const hasBody = length !== undefined && length !== '0';
+    const contentType = request.headers['content-type'] ?? '';
+    if (hasBody && !contentType.toLowerCase().startsWith('application/json')) {
+      return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
+    }
+  });
+
+  await app.init();
+  return app;
+}
+
+/** Unsafe requests must come from an allow-listed web origin (Origin, else Referer). */
+function isAllowedOrigin(request: FastifyRequest, allowed: readonly string[]): boolean {
+  const origin = request.headers.origin;
+  if (typeof origin === 'string') {
+    return allowed.includes(origin);
+  }
+  const referer = request.headers.referer;
+  if (typeof referer === 'string') {
+    try {
+      return allowed.includes(new URL(referer).origin);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function sendError(reply: FastifyReply, request: FastifyRequest, status: number, code: ErrorCode, message: string) {
+  const body: ErrorResponse = { error: { code, message, requestId: request.id } };
+  return reply.status(status).send(body);
+}

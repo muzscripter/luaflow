@@ -3,6 +3,6 @@ export {
   type IdentityServiceOptions,
   type AuthenticatedSession,
   type IssuedSession,
-} from './identity.service';
-export { toUserDto } from './mappers';
-export type { Clock } from './clock';
+} from './identity.service.js';
+export { toUserDto } from './mappers.js';
+export type { Clock } from './clock.js';

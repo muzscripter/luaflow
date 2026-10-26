@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { timingSafeEqualBuffers } from './tokens';
+import { timingSafeEqualBuffers } from './tokens.js';
 
 export type WebhookVerificationResult =
   | { ok: true; timestamp: number }

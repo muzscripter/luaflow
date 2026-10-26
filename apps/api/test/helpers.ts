@@ -1,0 +1,134 @@
+import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
+import { loadConfig } from '@luaflow/config';
+import { createPrismaClient } from '@luaflow/db';
+import { createLogger } from '@luaflow/observability';
+import type { InvitationNotice, InvitationNotifier } from '@luaflow/orgs';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import { createApp } from '../src/app.factory.js';
+
+export const WEB_ORIGIN = 'http://localhost:3000';
+
+export class CapturingNotifier implements InvitationNotifier {
+  readonly sent: InvitationNotice[] = [];
+  send(notice: InvitationNotice) {
+    this.sent.push(notice);
+    return Promise.resolve();
+  }
+}
+
+export interface TestApp {
+  app: NestFastifyApplication;
+  http: FastifyInstance;
+  logs: string[];
+  notifier: CapturingNotifier;
+  db: ReturnType<typeof createPrismaClient>;
+  close: () => Promise<void>;
+}
+
+export async function startTestApp(env: Record<string, string> = {}): Promise<TestApp> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL is required for e2e tests');
+  }
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    DATABASE_URL: databaseUrl,
+    WEB_ORIGINS: WEB_ORIGIN,
+    SESSION_COOKIE_SECURE: 'true',
+    LOGIN_RATE_LIMIT_PER_MINUTE: '1000',
+    GLOBAL_RATE_LIMIT_PER_MINUTE: '10000',
+    LOG_LEVEL: 'info',
+    ...env,
+  });
+  const logs: string[] = [];
+  const destination = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      logs.push(chunk.toString('utf8'));
+      callback();
+    },
+  });
+  const logger = createLogger({ name: 'api-test', level: 'info', destination });
+  const db = createPrismaClient({ databaseUrl });
+  const notifier = new CapturingNotifier();
+  const app = await createApp({ config, db, logger, invitationNotifier: notifier });
+  const http = app.getHttpAdapter().getInstance() as unknown as FastifyInstance;
+  return {
+    app,
+    http,
+    logs,
+    notifier,
+    db,
+    close: async () => {
+      await app.close();
+      await db.$disconnect();
+    },
+  };
+}
+
+export interface Client {
+  cookie: string;
+  csrfToken: string;
+  userId: string;
+  email: string;
+}
+
+export const PASSWORD = 'correct horse battery staple';
+
+export function uniqueEmail(): string {
+  return `e2e-${randomUUID()}@example.com`;
+}
+
+export function sessionCookieFrom(response: LightMyRequestResponse): string {
+  const cookie = response.cookies.find((c) => c.name === '__Host-lf_session');
+  if (!cookie) {
+    throw new Error(`no session cookie in response (status ${response.statusCode})`);
+  }
+  return `${cookie.name}=${cookie.value}`;
+}
+
+export async function signup(t: TestApp, email = uniqueEmail()): Promise<Client> {
+  const response = await t.http.inject({
+    method: 'POST',
+    url: '/v1/auth/signup',
+    headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
+    payload: { email, password: PASSWORD, displayName: 'E2E User' },
+  });
+  if (response.statusCode !== 201) {
+    throw new Error(`signup failed: ${response.statusCode} ${response.body}`);
+  }
+  const body = response.json<{ user: { id: string }; csrfToken: string }>();
+  return { cookie: sessionCookieFrom(response), csrfToken: body.csrfToken, userId: body.user.id, email };
+}
+
+/** Authenticated request with Origin and CSRF header, like the web app sends. */
+export function call(
+  t: TestApp,
+  client: Client | null,
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  url: string,
+  payload?: unknown,
+) {
+  return t.http.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB_ORIGIN,
+      ...(payload !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(client ? { cookie: client.cookie, 'x-csrf-token': client.csrfToken } : {}),
+    },
+    ...(payload !== undefined ? { payload: payload as Record<string, unknown> } : {}),
+  });
+}
+
+export async function createOrg(t: TestApp, client: Client): Promise<string> {
+  const response = await call(t, client, 'POST', '/v1/orgs', {
+    name: 'E2E Studio',
+    slug: `e2e-${randomUUID().slice(0, 12)}`,
+  });
+  if (response.statusCode !== 201) {
+    throw new Error(`create org failed: ${response.statusCode} ${response.body}`);
+  }
+  return response.json<{ org: { id: string } }>().org.id;
+}
