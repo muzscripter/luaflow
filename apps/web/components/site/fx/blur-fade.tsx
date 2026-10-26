@@ -1,10 +1,12 @@
 'use client';
 
 // Adapted from Magic UI's Blur Fade (https://magicui.design/docs/components/blur-fade, MIT).
-// Changes: honours reduced motion and drops the AnimatePresence wrapper, which never exits here.
+// Changes: reduced motion is handled in CSS (no server/client mismatch) and the AnimatePresence
+// wrapper is dropped, since nothing here exits.
 
-import { motion, useInView, useReducedMotion, type MotionProps, type Variants } from 'motion/react';
+import { motion, useInView, type MotionProps, type Variants } from 'motion/react';
 import { useRef, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -34,15 +36,12 @@ export function BlurFade({
 }: BlurFadeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: true, margin: '-50px' });
-  const still = useReducedMotion();
   const axis = direction === 'left' || direction === 'right' ? 'x' : 'y';
   const start = direction === 'right' || direction === 'down' ? -offset : offset;
   const variants: Variants = {
     hidden: { [axis]: start, opacity: 0, filter: `blur(${blur})` },
     visible: { [axis]: 0, opacity: 1, filter: 'blur(0px)' },
   };
-
-  if (still) return <div className={className}>{children}</div>;
 
   return (
     <motion.div
@@ -51,7 +50,10 @@ export function BlurFade({
       animate={!inView || seen ? 'visible' : 'hidden'}
       variants={variants}
       transition={{ delay: 0.04 + delay, duration, ease: 'easeOut' }}
-      className={className}
+      className={cn(
+        'motion-reduce:!opacity-100 motion-reduce:![filter:none] motion-reduce:![transform:none]',
+        className,
+      )}
       {...props}
     >
       {children}

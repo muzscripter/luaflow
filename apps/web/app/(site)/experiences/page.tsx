@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { GameGallery } from '@/components/site/game-gallery';
+import { ExperienceSphere } from '@/components/site/experience-sphere';
 import { ShowcaseGames, StudioStrip } from '@/components/site/live-showcase';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -36,17 +36,16 @@ export default async function ExperiencesPage() {
       {showcase && showcase.games.length > 0 ? (
         <>
           <StudioStrip studios={showcase.studios} />
+          <section className="site-reveal pt-4">
+            <p className="mx-auto max-w-[1200px] px-4 text-sm text-fg-3 sm:px-6">
+              Screenshots from each game&rsquo;s Roblox page. Drag to look around, open a tile to
+              play.
+            </p>
+            <ExperienceSphere data={showcase} />
+          </section>
           <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 md:py-16">
             <ShowcaseGames data={showcase} />
           </div>
-          {showcase.games[0] && showcase.games[0].media.length > 1 ? (
-            <section className="site-reveal overflow-hidden pb-12 md:pb-16">
-              <p className="mx-auto max-w-[1200px] px-4 text-sm text-fg-3 sm:px-6">
-                Inside {showcase.games[0].name}, from its Roblox page. Drag to look around.
-              </p>
-              <GameGallery game={showcase.games[0]} />
-            </section>
-          ) : null}
         </>
       ) : (
         <div className="mx-auto max-w-[1200px] px-4 pb-12 sm:px-6">

@@ -9,8 +9,7 @@ import { cn } from '@/lib/cn';
 
 /*
  * "Built for how you ship games": ShipLua inside Claude Code, Codex and Cursor through the ShipLua
- * MCP server (/v1/mcp). The setup lines match the snippets Settings > AI tools generates; there the
- * URL and token are filled in for the workspace.
+ * MCP server (/v1/mcp). The exact setup lines live in Settings > AI tools, filled in per workspace.
  */
 
 function AgentCard({
@@ -139,29 +138,11 @@ function CursorPanel() {
   );
 }
 
-const SETUP: { name: string; where: string; code: string }[] = [
-  {
-    name: 'Claude Code',
-    where: 'In your terminal',
-    code: 'claude mcp add --transport http shiplua <mcp-url> \\\n  --header "Authorization: Bearer <token>"',
-  },
-  {
-    name: 'Codex',
-    where: '~/.codex/config.toml',
-    code: '[mcp_servers.shiplua]\nurl = "<mcp-url>"\nbearer_token_env_var = "SHIPLUA_TOKEN"',
-  },
-  {
-    name: 'Cursor',
-    where: '.cursor/mcp.json',
-    code: '{ "mcpServers": { "shiplua": {\n  "url": "<mcp-url>",\n  "headers": { "Authorization": "Bearer <token>" }\n} } }',
-  },
-];
-
 export function AgentCards() {
   return (
     <section
       id="agents"
-      className="relative isolate mx-auto max-w-[1200px] scroll-mt-24 px-4 py-24 sm:px-6 md:py-32"
+      className="relative isolate mx-auto max-w-[1200px] scroll-mt-24 px-4 py-20 sm:px-6 md:py-24"
     >
       <div
         aria-hidden
@@ -204,19 +185,6 @@ export function AgentCards() {
           <CursorPanel />
         </AgentCard>
       </div>
-      <div className="site-reveal site-glass mt-6 grid grid-cols-1 divide-y divide-white/[0.06] overflow-hidden lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-        {SETUP.map((tool) => (
-          <div key={tool.name} className="min-w-0 p-5">
-            <p className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="font-medium text-fg">{tool.name}</span>
-              <span className="truncate font-mono text-2xs text-fg-3">{tool.where}</span>
-            </p>
-            <pre className="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 font-mono text-[11px] leading-5 text-fg-2 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]">
-              {tool.code}
-            </pre>
-          </div>
-        ))}
-      </div>
       <div className="site-reveal mt-8 flex flex-col items-center gap-3 text-center">
         <Button asChild size="lg" className={BRAND_BUTTON}>
           <Link href="/app">
@@ -224,8 +192,8 @@ export function AgentCards() {
           </Link>
         </Button>
         <p className="text-xs text-fg-3">
-          Settings &rsaquo; AI tools creates a token and fills in your URL. Tokens can be revoked at
-          any time.
+          Works through the ShipLua MCP server. Settings &rsaquo; AI tools gives you the one-line
+          setup for each agent, and tokens can be revoked at any time.
         </p>
       </div>
     </section>

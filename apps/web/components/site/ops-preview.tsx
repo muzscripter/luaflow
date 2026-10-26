@@ -54,12 +54,6 @@ const ATTENTION: { tone: 'danger' | 'warn' | 'idle'; title: string; detail: stri
 
 const TONE_DOT = { danger: 'bg-danger', warn: 'bg-warn', idle: 'bg-fg-3' };
 
-const ACTIVITY = [
-  { who: 'MK', text: 'moved Optimize combat VFX to Review', when: '12m' },
-  { who: 'JR', text: 'closed Inventory replication bug', when: '1h' },
-  { who: 'AS', text: 'commented on Yuta animations', when: '2h' },
-];
-
 /** Day 1 retention, last 14 days, in percent. v1.8 shipped on day 7. */
 const RETENTION = [
   31.4, 31.0, 31.6, 31.2, 30.9, 31.5, 31.2, 29.6, 28.4, 27.9, 27.5, 27.3, 27.0, 27.1,
@@ -90,7 +84,7 @@ function Sparkline() {
         strokeWidth="1.5"
         vectorEffect="non-scaling-stroke"
       />
-      <circle cx={x(RETENTION.length - 1)} cy={y(27.1)} r="2.5" className="fill-warn" />
+      <circle cx={x(RETENTION.length - 1)} cy={y(27.1)} r="2.5" className="fill-brand" />
     </svg>
   );
 }
@@ -107,9 +101,14 @@ function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn('min-w-0 rounded-lg bg-bg hairline', className)}>
-      <header className="flex h-9 items-center justify-between gap-2 border-b border-line px-3">
-        <h3 className="truncate text-xs font-medium text-fg-2">{title}</h3>
+    <section
+      className={cn(
+        'min-w-0 rounded-xl bg-white/[0.025] p-4 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)]',
+        className,
+      )}
+    >
+      <header className="flex items-center justify-between gap-2">
+        <h3 className="truncate text-xs font-medium text-fg-3">{title}</h3>
         {aside}
       </header>
       {children}
@@ -189,9 +188,9 @@ export function OpsPreview() {
               title="Needs attention"
               aside={<span className="font-mono text-2xs text-fg-3">3</span>}
             >
-              <ul className="divide-y divide-line">
+              <ul className="mt-3 space-y-3">
                 {ATTENTION.map((item) => (
-                  <li key={item.title} className="flex gap-2.5 px-3 py-2.5">
+                  <li key={item.title} className="flex gap-2.5">
                     <span
                       aria-hidden
                       className={cn('mt-[7px] size-1.5 shrink-0 rounded-full', TONE_DOT[item.tone])}
@@ -209,29 +208,20 @@ export function OpsPreview() {
               title="Combat Update"
               aside={<span className="text-2xs text-fg-3">Due Fri 30 Oct</span>}
             >
-              <div className="space-y-3 px-3 py-3">
+              <div className="mt-3 space-y-3">
                 <div>
                   <div className="flex items-baseline justify-between text-xs">
                     <span className="text-fg-2">Readiness</span>
                     <span className="font-mono text-fg">14 / 18 tasks</span>
                   </div>
-                  <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-surface-3">
-                    <span className="w-[77.8%] bg-fg-2" />
+                  <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                    <span className="w-[77.8%] rounded-full bg-brand" />
                   </div>
+                  <p className="mt-2 text-2xs text-fg-3">
+                    2 blocked, 3 of 5 tests passed, notes in draft
+                  </p>
                 </div>
-                <dl className="grid grid-cols-3 gap-2 text-xs">
-                  {[
-                    ['Blocked', '2', 'text-warn'],
-                    ['Testing', '3 / 5', 'text-fg'],
-                    ['Notes', 'Draft', 'text-fg'],
-                  ].map(([label, value, tone]) => (
-                    <div key={label} className="rounded-md bg-surface px-2 py-1.5">
-                      <dt className="text-2xs text-fg-3">{label}</dt>
-                      <dd className={cn('mt-0.5 font-medium', tone)}>{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <ul className="space-y-1.5 border-t border-line pt-2.5 text-xs">
+                <ul className="space-y-1.5 text-xs">
                   {[
                     ['Complete UI integration', 'JR', 'Wed'],
                     ['Finish Yuta animations', 'AS', 'Wed'],
@@ -252,7 +242,7 @@ export function OpsPreview() {
               title="Insight"
               aside={<span className="text-2xs text-fg-3">Medium confidence</span>}
             >
-              <div className="px-3 pt-3 pb-2">
+              <div className="mt-3">
                 <p className="text-[13px] leading-5 text-fg">
                   Day 1 retention fell from 31.2% to 27.1% after v1.8.
                 </p>
@@ -274,13 +264,13 @@ export function OpsPreview() {
             <Panel
               title="Proposed action"
               aside={
-                <span className="inline-flex items-center gap-1.5 text-2xs text-warn">
-                  <span aria-hidden className="size-1.5 rounded-full bg-warn" />
+                <span className="inline-flex items-center gap-1.5 text-2xs text-[#9db4ff]">
+                  <span aria-hidden className="size-1.5 rounded-full bg-brand" />
                   Awaiting approval
                 </span>
               }
             >
-              <div className="px-3 py-3">
+              <div className="mt-3">
                 <p className="text-[13px] leading-5 text-fg">
                   Shorten tutorial step 3 and test a skip option on 20% of new players.
                 </p>
@@ -299,23 +289,6 @@ export function OpsPreview() {
               </div>
             </Panel>
           </div>
-
-          <Panel title="Team activity" className="mt-3 hidden sm:block">
-            <ul className="grid grid-cols-1 divide-y divide-line lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-              {ACTIVITY.map((item) => (
-                <li key={item.text} className="flex min-w-0 items-center gap-2.5 px-3 py-2.5">
-                  <span
-                    aria-hidden
-                    className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-2xs font-medium text-fg-2"
-                  >
-                    {item.who}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-fg-2">{item.text}</span>
-                  <span className="shrink-0 font-mono text-2xs text-fg-4">{item.when}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
         </div>
       </div>
     </figure>
