@@ -49,6 +49,9 @@ export const AUDIT_ACTIONS = [
   'audit.run.failed',
   'audit.ai_review_requested',
   'finding.status_changed',
+  'task.deleted',
+  'release.created',
+  'release.updated',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

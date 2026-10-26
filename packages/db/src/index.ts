@@ -35,6 +35,11 @@ export type {
   Finding,
   FindingEvidence,
   FindingStatusChange,
+  Release,
+  Task,
+  TaskComment,
+  TaskDependency,
+  TaskEvent,
 } from './generated/prisma/client.js';
 export {
   OrgRole,

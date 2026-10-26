@@ -27,6 +27,7 @@ import {
 } from '@luaflow/site';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { StudioLinkService } from '@luaflow/studio';
+import { WorkService } from '@luaflow/work';
 import { HealthService, type HealthScheduler } from '@luaflow/health';
 import {
   ReviewService,
@@ -58,6 +59,7 @@ import {
   MFA,
   ORGS,
   PROJECTS,
+  WORK,
 } from './common/tokens.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
@@ -69,6 +71,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { PublicModule } from './modules/public/public.module.js';
+import { WorkModule } from './modules/work/work.module.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -316,6 +319,12 @@ class CoreModule {
             new ProjectsService(deps.db, audit, orgs),
         },
         {
+          provide: WORK,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new WorkService(deps.db, audit, orgs, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
           provide: REVIEWS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) => {
@@ -388,6 +397,7 @@ class CoreModule {
         REVIEWS,
         PROJECTS,
         AUDITS,
+        WORK,
         SHOWCASE,
         CONTACT,
       ],
@@ -412,6 +422,7 @@ export class AppModule {
         StudioModule,
         GameHealthModule,
         PublicModule,
+        WorkModule,
       ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },
