@@ -1,12 +1,24 @@
+import { AlertTriangle, Lock, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 /** Standard page states. Every data view renders exactly one of these or its content. */
 
-export function LoadingState({ label = 'Loading…' }: { label?: string }) {
+export function LoadingState({
+  label = 'Loading…',
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
   return (
-    <div role="status" aria-live="polite" className="flex items-center gap-3 p-6 text-text-muted">
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn('flex items-center gap-3 p-6 text-sm text-fg-3', className)}
+    >
       <span
-        className="size-4 animate-spin rounded-full border-2 border-border border-t-accent"
+        className="size-3.5 animate-spin rounded-full border-2 border-line-strong border-t-signal"
         aria-hidden
       />
       {label}
@@ -14,48 +26,89 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  icon: Icon,
+  children,
+  action,
+  className,
+}: {
+  title: string;
+  icon?: LucideIcon;
+  children?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="rounded-lg border border-dashed border-border p-8 text-center">
-      <h2 className="font-medium">{title}</h2>
-      {children ? <div className="mt-2 text-sm text-text-muted">{children}</div> : null}
+    <div
+      className={cn(
+        'flex flex-col items-center rounded-lg border border-dashed border-line-strong px-6 py-12 text-center',
+        className,
+      )}
+    >
+      {Icon ? (
+        <div className="mb-4 flex size-10 items-center justify-center rounded-lg bg-surface-2 hairline">
+          <Icon className="size-4.5 text-fg-2" aria-hidden />
+        </div>
+      ) : null}
+      <h2 className="text-sm font-medium text-fg">{title}</h2>
+      {children ? (
+        <div className="mt-1.5 max-w-sm text-sm leading-6 text-fg-3">{children}</div>
+      ) : null}
+      {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
 }
 
 export function ErrorState({
   title = 'Something went wrong',
+  children,
   requestId,
+  action,
 }: {
   title?: string;
+  children?: ReactNode;
   requestId?: string;
+  action?: ReactNode;
 }) {
   return (
-    <div role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-6">
-      <h2 className="font-medium text-danger">{title}</h2>
-      {requestId ? (
-        <p className="mt-2 font-mono text-xs text-text-muted">Reference: {requestId}</p>
-      ) : null}
+    <div
+      role="alert"
+      className="flex gap-3 rounded-lg border border-danger/30 bg-danger/[0.06] p-5"
+    >
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+      <div className="min-w-0">
+        <h2 className="text-sm font-medium text-fg">{title}</h2>
+        {children ? <div className="mt-1 text-sm text-fg-2">{children}</div> : null}
+        {requestId ? (
+          <p className="mt-2 font-mono text-2xs text-fg-3">Reference {requestId}</p>
+        ) : null}
+        {action ? <div className="mt-3">{action}</div> : null}
+      </div>
     </div>
   );
 }
 
 export function PermissionDeniedState({ action }: { action: string }) {
   return (
-    <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-6">
-      <h2 className="font-medium text-warning">You don’t have access</h2>
-      <p className="mt-2 text-sm text-text-muted">
-        Your role doesn’t allow you to {action}. Ask an owner or admin.
-      </p>
+    <div role="alert" className="flex gap-3 rounded-lg bg-surface p-5 hairline">
+      <Lock className="mt-0.5 size-4 shrink-0 text-fg-3" aria-hidden />
+      <div>
+        <h2 className="text-sm font-medium">You don’t have access</h2>
+        <p className="mt-1 text-sm text-fg-2">
+          Your role doesn’t allow you to {action}. Ask an owner or admin.
+        </p>
+      </div>
     </div>
   );
 }
 
-/** Shown wherever data comes from a mock adapter or seed, never live Roblox data. */
-export function DemoDataBadge() {
+/** Shown wherever data comes from a mock adapter or sample, never live Roblox data. */
+export function DemoDataBadge({ label = 'Sample data' }: { label?: string }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-warning/50 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
-      Demo data
+    <span className="inline-flex items-center gap-1.5 rounded-sm border border-warn/40 bg-warn/10 px-1.5 py-0.5 font-mono text-2xs font-medium text-warn">
+      <span className="size-1 rounded-full bg-warn" aria-hidden />
+      {label}
     </span>
   );
 }
