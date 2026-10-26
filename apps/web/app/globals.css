@@ -1,38 +1,149 @@
 @import 'tailwindcss';
 
-/* LuaFlow design tokens: dark identity, restrained blue accent. */
+/*
+ * LuaFlow design tokens.
+ * Near-black neutral surfaces, one restrained chartreuse accent ("signal"), and a separate
+ * severity scale so brand color never reads as a finding level.
+ */
 @theme {
-  --color-bg: #0b0f17;
-  --color-surface: #111827;
-  --color-surface-raised: #172033;
-  --color-border: #1f2a3d;
-  --color-text: #e6ebf3;
-  --color-text-muted: #94a3b8;
-  --color-accent: #3b82f6;
-  --color-accent-strong: #2563eb;
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --color-bg: #08090a;
+  --color-bg-subtle: #0c0d0f;
+  --color-surface: #101113;
+  --color-surface-2: #15171a;
+  --color-surface-3: #1b1d21;
+  --color-line: #1e2125;
+  --color-line-strong: #2a2e34;
+  --color-fg: #ecedef;
+  --color-fg-2: #a3a8b0;
+  --color-fg-3: #6c717a;
+  --color-signal: #c8f04b;
+  --color-signal-strong: #d9ff5c;
+  --color-signal-ink: #0b0d04;
+  --color-ok: #3dd68c;
+  --color-warn: #f2c14e;
+  --color-danger: #ff5a5f;
+
+  --color-sev-critical: #ff5a5f;
+  --color-sev-high: #ff8a3d;
+  --color-sev-medium: #f2c14e;
+  --color-sev-low: #6ca6ff;
+  --color-sev-info: #8a9099;
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', ui-sans-serif, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-scan: scan 2.4s linear infinite;
+  --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes scan {
+    from {
+      transform: translateY(-100%);
+    }
+    to {
+      transform: translateY(400%);
+    }
+  }
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
 }
 
-html {
-  color-scheme: dark;
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: rgb(200 240 75 / 0.25);
+    color: var(--color-fg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
 }
 
-body {
-  background-color: var(--color-bg);
-  /* Subtle grid pattern. */
-  background-image:
-    linear-gradient(to right, rgb(59 130 246 / 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(59 130 246 / 0.04) 1px, transparent 1px);
-  background-size: 32px 32px;
-  color: var(--color-text);
-  font-family: var(--font-sans);
+@layer components {
+  /* Fine engineering grid used behind hero areas; fades out toward the edges. */
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, black 40%, transparent 100%);
+  }
+  .text-gradient {
+    background: linear-gradient(180deg, #ffffff 0%, #b8bcc4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hairline {
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

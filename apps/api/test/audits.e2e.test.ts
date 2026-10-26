@@ -193,3 +193,39 @@ describe('Guardian audit API', () => {
     ).toEqual(['security.loadstring']);
   });
 });
+
+describe('public script check', () => {
+  it('checks a pasted script anonymously and stores nothing', async () => {
+    const before = await t.db.auditLog.count();
+    const response = await t.http.inject({
+      method: 'POST',
+      url: '/v1/public/script-check',
+      headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
+      payload: { source: 'local m = require(5551234)\nwhile true do end', scriptClass: 'Script' },
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json<{ findings: { ruleId: string; line: number }[] }>();
+    expect(body.findings.map((f) => f.ruleId).sort()).toEqual([
+      'performance.loop-without-yield',
+      'security.require-by-asset-id',
+    ]);
+    expect(await t.db.auditLog.count()).toBe(before);
+  });
+
+  it('requires an allowed origin and bounds the input size', async () => {
+    const noOrigin = await t.http.inject({
+      method: 'POST',
+      url: '/v1/public/script-check',
+      headers: { 'content-type': 'application/json' },
+      payload: { source: 'print(1)' },
+    });
+    expect(noOrigin.statusCode).toBe(403);
+    const big = await t.http.inject({
+      method: 'POST',
+      url: '/v1/public/script-check',
+      headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
+      payload: { source: 'x'.repeat(70_000) },
+    });
+    expect(big.statusCode).toBe(400);
+  });
+});

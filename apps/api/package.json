@@ -22,6 +22,7 @@
     "@luaflow/config": "workspace:*",
     "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
+    "@luaflow/guardian": "workspace:*",
     "@luaflow/identity": "workspace:*",
     "@luaflow/observability": "workspace:*",
     "@luaflow/orgs": "workspace:*",
@@ -37,7 +38,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "tsx": "4.23.15",
-    "@luaflow/guardian": "workspace:*"
+    "tsx": "4.23.15"
   }
 }

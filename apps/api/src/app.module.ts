@@ -24,6 +24,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
+import { PublicModule } from './modules/public/public.module.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -102,6 +103,7 @@ export class AppModule {
         OrgsModule,
         AuditLogModule,
         ProjectsModule,
+        PublicModule,
       ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },

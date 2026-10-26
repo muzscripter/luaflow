@@ -179,3 +179,32 @@ export const FindingTransitionRequestSchema = z
   })
   .strict();
 export type FindingTransitionRequest = z.infer<typeof FindingTransitionRequestSchema>;
+
+/** Public, stateless single-script check used by the website demo. Nothing is stored. */
+export const ScriptCheckRequestSchema = z
+  .object({
+    source: z.string().max(64 * 1024),
+    scriptClass: z.enum(['Script', 'LocalScript', 'ModuleScript']).default('Script'),
+  })
+  .strict();
+export type ScriptCheckRequest = z.infer<typeof ScriptCheckRequestSchema>;
+
+export const ScriptCheckFindingSchema = z.object({
+  ruleId: z.string(),
+  severity: SeveritySchema,
+  confidence: z.enum(['HIGH', 'MEDIUM', 'LOW']),
+  category: z.string(),
+  title: z.string(),
+  description: z.string(),
+  impact: z.string(),
+  line: z.number().int().nullable(),
+  recommendation: RecommendationSchema,
+});
+export type ScriptCheckFinding = z.infer<typeof ScriptCheckFindingSchema>;
+
+export const ScriptCheckResponseSchema = z.object({
+  engineVersion: z.string(),
+  durationMs: z.number(),
+  findings: z.array(ScriptCheckFindingSchema),
+});
+export type ScriptCheckResponse = z.infer<typeof ScriptCheckResponseSchema>;

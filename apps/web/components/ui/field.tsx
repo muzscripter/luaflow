@@ -1,0 +1,45 @@
+import type { InputHTMLAttributes, LabelHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import { cn } from '@/lib/cn';
+
+const control =
+  'w-full rounded-md bg-bg-subtle px-3 text-sm text-fg hairline placeholder:text-fg-3 transition-shadow focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-signal),0_0_0_3px_rgb(200_240_75/0.12)] aria-[invalid=true]:shadow-[inset_0_0_0_1px_var(--color-danger)] disabled:opacity-60';
+
+export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={cn(control, 'h-9', className)} {...props} />;
+}
+
+export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={cn(control, 'min-h-24 py-2 font-mono text-xs leading-5', className)} {...props} />;
+}
+
+export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
+  return <label className={cn('text-xs font-medium text-fg-2', className)} {...props} />;
+}
+
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  hint?: ReactNode;
+  error?: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+      {error ? (
+        <p id={`${htmlFor}-error`} className="text-xs text-danger">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="text-xs text-fg-3">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
