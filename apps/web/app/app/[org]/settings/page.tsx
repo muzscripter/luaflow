@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Monitor } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -26,6 +27,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" />
       <PageBody className="max-w-3xl space-y-6">
         {can('org.update') ? <WorkspaceSettings /> : null}
+        <AssistantSettingsPanel />
         <Account />
         <TwoStepSignIn />
         <Sessions />

@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
+import { FeedbackInbox } from '@/components/app/feedback-inbox';
+import { StudioAssistant } from '@/components/app/studio-assistant';
 import { ExperienceSettings } from '@/components/app/experience-settings';
 import { FindingsExplorer } from '@/components/app/findings-explorer';
 import { useOrg } from '@/components/app/org-context';
@@ -33,7 +35,15 @@ import {
   useRuns,
 } from '@/lib/queries';
 
-const TABS = ['overview', 'findings', 'audits', 'integrations', 'settings'] as const;
+const TABS = [
+  'overview',
+  'assistant',
+  'feedback',
+  'findings',
+  'audits',
+  'integrations',
+  'settings',
+] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ExperiencePage() {
@@ -118,7 +128,7 @@ function ExperienceView({ project }: { project: ProjectDto }) {
         </nav>
       </div>
       <PageBody className="space-y-6">
-        {uploadOpen || !project.lastAudit ? (
+        {uploadOpen || (!project.lastAudit && (tab === 'overview' || tab === 'audits')) ? (
           <section aria-label="Run an audit">
             {!project.lastAudit ? (
               <div className="mb-4">
@@ -138,6 +148,8 @@ function ExperienceView({ project }: { project: ProjectDto }) {
           </section>
         ) : null}
         {tab === 'overview' ? <Overview project={project} /> : null}
+        {tab === 'assistant' ? <StudioAssistant project={project} /> : null}
+        {tab === 'feedback' ? <FeedbackInbox project={project} /> : null}
         {tab === 'findings' ? <Findings project={project} /> : null}
         {tab === 'audits' ? <AuditHistory project={project} /> : null}
         {tab === 'integrations' ? <Integrations project={project} /> : null}

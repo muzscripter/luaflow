@@ -3,6 +3,7 @@
 import type { ProjectDto } from '@luaflow/contracts';
 import { ArrowRight, Check } from 'lucide-react';
 import Link from 'next/link';
+import { NextSteps } from '@/components/app/next-steps';
 import { NoExperiences } from '@/components/app/no-experiences';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -97,6 +98,7 @@ function Dashboard({ projects }: { projects: ProjectDto[] }) {
 
   return (
     <div className="space-y-6">
+      <NextSteps projects={projects} />
       <section
         aria-label="Summary"
         className="grid gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-2 lg:grid-cols-4"

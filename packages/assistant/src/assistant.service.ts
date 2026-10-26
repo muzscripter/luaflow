@@ -280,7 +280,10 @@ export class AssistantService {
       await this.assertProject(tx, ctx.org.id, projectId);
       const unique = new Map<string, (typeof input.items)[number]>();
       for (const item of input.items) {
-        unique.set(feedbackHash(item.body), item);
+        const hash = feedbackHash(item.body);
+        if (!unique.has(hash)) {
+          unique.set(hash, item);
+        }
       }
       const result = await tx.feedbackItem.createMany({
         data: [...unique].map(([bodyHash, item]) => ({

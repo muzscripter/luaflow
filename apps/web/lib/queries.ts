@@ -3,12 +3,16 @@
 import type {
   AuditLogEntry,
   AuditReportDto,
+  AssistantRunDto,
+  AssistantSettingsDto,
   AuditRunDto,
   AuthResponse,
   CapabilityStatusDto,
   ConnectionDto,
   ConnectionOptionsDto,
+  FeedbackItemDto,
   FindingDto,
+  GameProfileDto,
   InvitationDto,
   MemberDto,
   OrgWithRole,
@@ -35,6 +39,14 @@ export const keys = {
   invitations: (orgId: string) => ['orgs', orgId, 'invitations'] as const,
   activity: (orgId: string) => ['orgs', orgId, 'activity'] as const,
   sessions: ['sessions'] as const,
+  profile: (orgId: string, projectId: string) =>
+    ['orgs', orgId, 'projects', projectId, 'profile'] as const,
+  feedback: (orgId: string, projectId: string) =>
+    ['orgs', orgId, 'projects', projectId, 'feedback'] as const,
+  assistantRuns: (orgId: string, projectId: string) =>
+    ['orgs', orgId, 'projects', projectId, 'assistant'] as const,
+  recentAnswers: (orgId: string) => ['orgs', orgId, 'assistant', 'recent'] as const,
+  assistantSettings: (orgId: string) => ['orgs', orgId, 'assistant', 'settings'] as const,
   connections: (orgId: string) => ['orgs', orgId, 'connections'] as const,
   capabilities: (orgId: string, projectId: string) =>
     ['orgs', orgId, 'projects', projectId, 'capabilities'] as const,
@@ -178,5 +190,58 @@ export function useCapabilities(orgId: string, projectId: string, waiting: boole
         )
       ).items,
     refetchInterval: (query) => (waiting && !query.state.data?.length ? 3000 : false),
+  });
+}
+
+export function useGameProfile(orgId: string, projectId: string) {
+  return useQuery({
+    queryKey: keys.profile(orgId, projectId),
+    queryFn: async () =>
+      (await apiFetch<{ profile: GameProfileDto }>(`/orgs/${orgId}/projects/${projectId}/profile`))
+        .profile,
+  });
+}
+
+export function useFeedback(orgId: string, projectId: string) {
+  return useQuery({
+    queryKey: keys.feedback(orgId, projectId),
+    queryFn: () =>
+      apiFetch<{ items: FeedbackItemDto[]; total: number }>(
+        `/orgs/${orgId}/projects/${projectId}/feedback`,
+      ),
+  });
+}
+
+const pending = (runs: AssistantRunDto[] | undefined) =>
+  runs?.some((run) => run.status === 'QUEUED' || run.status === 'RUNNING') ?? false;
+
+/** Polls while an answer is being written, then stops. */
+export function useAssistantRuns(orgId: string, projectId: string) {
+  return useQuery({
+    queryKey: keys.assistantRuns(orgId, projectId),
+    queryFn: async () =>
+      (
+        await apiFetch<{ items: AssistantRunDto[] }>(
+          `/orgs/${orgId}/projects/${projectId}/assistant/runs`,
+        )
+      ).items,
+    refetchInterval: (query) => (pending(query.state.data) ? 2500 : false),
+  });
+}
+
+export function useRecentAnswers(orgId: string) {
+  return useQuery({
+    queryKey: keys.recentAnswers(orgId),
+    queryFn: async () =>
+      (await apiFetch<{ items: AssistantRunDto[] }>(`/orgs/${orgId}/assistant/runs`)).items,
+  });
+}
+
+export function useAssistantSettings(orgId: string) {
+  return useQuery({
+    queryKey: keys.assistantSettings(orgId),
+    queryFn: async () =>
+      (await apiFetch<{ settings: AssistantSettingsDto }>(`/orgs/${orgId}/assistant/settings`))
+        .settings,
   });
 }
