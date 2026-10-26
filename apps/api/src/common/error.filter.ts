@@ -21,7 +21,7 @@ const CODE_BY_STATUS: Readonly<Record<number, ErrorCode>> = {
   403: 'forbidden',
   404: 'not_found',
   409: 'conflict',
-  413: 'validation_failed',
+  413: 'payload_too_large',
   415: 'validation_failed',
   429: 'rate_limited',
 };

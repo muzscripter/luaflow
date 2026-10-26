@@ -14,3 +14,34 @@ export type TransactionClient = Omit<
   PrismaClient,
   '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'
 >;
+
+interface TransactionCapable {
+  $transaction<R>(
+    fn: (tx: TransactionClient) => Promise<R>,
+    options?: { timeout?: number },
+  ): Promise<R>;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Runs `fn` in a transaction scoped to one organization. Row-level security policies on tenant
+ * tables only return and accept rows whose org_id matches. Always use this for tenant tables.
+ */
+export async function withTenant<R>(
+  db: TransactionCapable,
+  orgId: string,
+  fn: (tx: TransactionClient) => Promise<R>,
+  options: { timeoutMs?: number } = {},
+): Promise<R> {
+  if (!UUID.test(orgId)) {
+    throw new Error('withTenant requires a UUID organization id');
+  }
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.org_id', ${orgId}, true)`;
+      return fn(tx);
+    },
+    { timeout: options.timeoutMs ?? 15_000 },
+  );
+}

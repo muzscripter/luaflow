@@ -18,6 +18,11 @@ export const AUDIT_ACTIONS = [
   'org.invitation.revoked',
   'org.invitation.accepted',
   'authz.denied',
+  'project.created',
+  'project.updated',
+  'audit.run.completed',
+  'audit.run.failed',
+  'finding.status_changed',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -107,6 +107,7 @@ model Organization {
   memberships  Membership[]
   invitations  Invitation[]
   auditLogs    AuditLog[]
+  projects     Project[]
 
   @@unique([slug])
   @@map("organizations")
@@ -180,3 +181,225 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+
+// ───────────────────────────── Projects and Guardian audits ─────────────────────────────
+// Tenant tables below have row-level security: every query must run inside a transaction that
+// has set app.org_id (see src/tenant.ts `withTenant`).
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+// A Roblox experience managed in LuaFlow ("Connected Experience" in the UI). The universe id is
+// optional so a project can start from an uploaded export before any Roblox connection exists.
+model Project {
+  id               String        @id @db.Uuid
+  orgId            String        @map("org_id") @db.Uuid
+  name             String        @db.VarChar(100)
+  robloxUniverseId BigInt?       @map("roblox_universe_id")
+  status           ProjectStatus @default(ACTIVE)
+  createdById      String        @map("created_by_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  org             Organization     @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  sourceSnapshots SourceSnapshot[]
+  auditRuns       AuditRun[]
+  findings        Finding[]
+
+  @@unique([orgId, id]) // target for composite FKs
+  @@unique([orgId, robloxUniverseId])
+  @@index([orgId, status])
+  @@map("projects")
+}
+
+enum SourceKind {
+  RBXLX_UPLOAD
+  RBXMX_UPLOAD
+  ROJO_UPLOAD
+}
+
+// Metadata about an uploaded export. The raw upload is analyzed in memory and not retained
+// (storage_key stays null until object storage and a retention policy exist).
+model SourceSnapshot {
+  id            String     @id @db.Uuid
+  orgId         String     @map("org_id") @db.Uuid
+  projectId     String     @map("project_id") @db.Uuid
+  kind          SourceKind
+  fileName      String     @map("file_name") @db.VarChar(255)
+  storageKey    String?    @map("storage_key") @db.VarChar(512)
+  sha256        String     @db.Char(64)
+  sizeBytes     BigInt     @map("size_bytes")
+  scriptCount   Int        @map("script_count")
+  instanceCount Int        @map("instance_count")
+  createdById   String     @map("created_by_id") @db.Uuid
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project   Project    @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  auditRuns AuditRun[]
+
+  @@unique([orgId, id])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@map("source_snapshots")
+}
+
+enum AuditTrigger {
+  MANUAL
+  SCHEDULED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model AuditRun {
+  id               String       @id @db.Uuid
+  orgId            String       @map("org_id") @db.Uuid
+  projectId        String       @map("project_id") @db.Uuid
+  trigger          AuditTrigger
+  status           JobStatus
+  ruleSetVersion   String       @map("rule_set_version") @db.VarChar(32)
+  sourceSnapshotId String?      @map("source_snapshot_id") @db.Uuid
+  findingsTotal    Int          @default(0) @map("findings_total")
+  findingsOpened   Int          @default(0) @map("findings_opened")
+  findingsResolved Int          @default(0) @map("findings_resolved")
+  // Report-level data from the engine: severity counts, inventory, warnings, rule errors.
+  summary          Json?
+  inventory        Json?
+  warnings         Json?
+  errorCode        String?      @map("error_code") @db.VarChar(64)
+  errorMessage     String?      @map("error_message") @db.VarChar(1000)
+  durationMs       Int?         @map("duration_ms")
+  requestedById    String?      @map("requested_by_id") @db.Uuid
+  startedAt        DateTime?    @map("started_at") @db.Timestamptz(3)
+  finishedAt       DateTime?    @map("finished_at") @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project        Project             @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  sourceSnapshot SourceSnapshot?     @relation(fields: [orgId, sourceSnapshotId], references: [orgId, id], onDelete: NoAction)
+  occurrences    FindingOccurrence[]
+  evidence       FindingEvidence[]
+
+  @@unique([orgId, id])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@map("audit_runs")
+}
+
+enum FindingSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum Confidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum FindingStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+  FALSE_POSITIVE
+  ACCEPTED_RISK
+}
+
+// One row per distinct issue in a project, deduplicated across runs by fingerprint.
+model Finding {
+  id             String          @id @db.Uuid
+  orgId          String          @map("org_id") @db.Uuid
+  projectId      String          @map("project_id") @db.Uuid
+  fingerprint    String          @db.VarChar(64)
+  ruleId         String          @map("rule_id") @db.VarChar(96)
+  ruleVersion    Int             @map("rule_version")
+  category       String          @db.VarChar(32)
+  severity       FindingSeverity
+  confidence     Confidence
+  title          String          @db.VarChar(200)
+  description    String          @db.Text // what was observed (latest run)
+  impact         String          @db.Text
+  recommendation Json // { summary, steps[], example? }
+  scriptPath     String?         @map("script_path") @db.VarChar(500)
+  line           Int?
+  status         FindingStatus   @default(OPEN)
+  firstSeenAt    DateTime        @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime        @map("last_seen_at") @db.Timestamptz(3)
+  resolvedAt     DateTime?       @map("resolved_at") @db.Timestamptz(3)
+
+  project       Project               @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  occurrences   FindingOccurrence[]
+  evidence      FindingEvidence[]
+  statusChanges FindingStatusChange[]
+
+  @@unique([orgId, id])
+  @@unique([projectId, fingerprint])
+  @@index([orgId, projectId, status, severity])
+  @@map("findings")
+}
+
+model FindingOccurrence {
+  orgId      String @map("org_id") @db.Uuid
+  findingId  String @map("finding_id") @db.Uuid
+  auditRunId String @map("audit_run_id") @db.Uuid
+
+  finding  Finding  @relation(fields: [orgId, findingId], references: [orgId, id], onDelete: Cascade)
+  auditRun AuditRun @relation(fields: [orgId, auditRunId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([findingId, auditRunId])
+  @@index([auditRunId])
+  @@map("finding_occurrences")
+}
+
+enum EvidenceKind {
+  CONFIG_FIELD
+  SOURCE_LOCATION
+  METRIC
+  ABSENCE
+}
+
+model FindingEvidence {
+  id         String       @id @db.Uuid
+  orgId      String       @map("org_id") @db.Uuid
+  findingId  String       @map("finding_id") @db.Uuid
+  auditRunId String       @map("audit_run_id") @db.Uuid
+  kind       EvidenceKind
+  subject    String       @db.VarChar(500)
+  lineStart  Int?         @map("line_start")
+  lineEnd    Int?         @map("line_end")
+  excerpt    String?      @db.Text // masked, bounded; untrusted content rendered as text only
+  observed   String?      @db.VarChar(500)
+  expected   String?      @db.VarChar(500)
+
+  finding  Finding  @relation(fields: [orgId, findingId], references: [orgId, id], onDelete: Cascade)
+  auditRun AuditRun @relation(fields: [orgId, auditRunId], references: [orgId, id], onDelete: Cascade)
+
+  @@index([findingId, auditRunId])
+  @@index([auditRunId])
+  @@map("finding_evidence")
+}
+
+model FindingStatusChange {
+  id          String        @id @db.Uuid
+  orgId       String        @map("org_id") @db.Uuid
+  findingId   String        @map("finding_id") @db.Uuid
+  fromStatus  FindingStatus @map("from_status")
+  toStatus    FindingStatus @map("to_status")
+  actorType   ActorType     @map("actor_type")
+  actorUserId String?       @map("actor_user_id") @db.Uuid
+  note        String?       @db.VarChar(1000)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  finding Finding @relation(fields: [orgId, findingId], references: [orgId, id], onDelete: Cascade)
+
+  @@index([findingId, createdAt])
+  @@map("finding_status_changes")
+}

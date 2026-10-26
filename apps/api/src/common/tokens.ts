@@ -5,3 +5,5 @@ export const LOGGER = Symbol('LOGGER');
 export const AUDIT_LOG = Symbol('AUDIT_LOG');
 export const IDENTITY = Symbol('IDENTITY');
 export const ORGS = Symbol('ORGS');
+export const PROJECTS = Symbol('PROJECTS');
+export const AUDITS = Symbol('AUDITS');

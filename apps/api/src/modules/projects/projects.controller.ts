@@ -1,0 +1,159 @@
+import type { RequestMeta } from '@luaflow/audit-log';
+import {
+  AppError,
+  AuditRunParamsSchema,
+  AuditUploadQuerySchema,
+  CreateProjectRequestSchema,
+  FindingListQuerySchema,
+  FindingParamsSchema,
+  FindingTransitionRequestSchema,
+  OrgParamsSchema,
+  ProjectParamsSchema,
+  UpdateProjectRequestSchema,
+  type AuditReportDto,
+  type AuditRunDto,
+  type AuditUploadQuery,
+  type CreateProjectRequest,
+  type FindingDto,
+  type FindingListQuery,
+  type FindingTransitionRequest,
+  type ProjectDto,
+  type UpdateProjectRequest,
+} from '@luaflow/contracts';
+import type { OrgsService } from '@luaflow/orgs';
+import type { AuditsService, ProjectsService } from '@luaflow/projects';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
+import type { FastifyRequest } from 'fastify';
+import { Auth, Meta } from '../../common/decorators.js';
+import type { RequestAuth } from '../../common/request-context.js';
+import { AUDITS, ORGS, PROJECTS } from '../../common/tokens.js';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+
+const projectParams = new ZodValidationPipe(ProjectParamsSchema);
+
+/** Upload route rate limit: audits are CPU work, so keep bursts small. */
+export const auditUploadRateLimit = { max: 20, timeWindow: '1 minute' };
+
+@Controller('orgs/:orgId')
+export class ProjectsController {
+  constructor(
+    @Inject(ORGS) private readonly orgs: OrgsService,
+    @Inject(PROJECTS) private readonly projects: ProjectsService,
+    @Inject(AUDITS) private readonly audits: AuditsService,
+  ) {}
+
+  @Get('projects')
+  async list(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<{ items: ProjectDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.projects.list(ctx) };
+  }
+
+  @Post('projects')
+  async create(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+    @Body(new ZodValidationPipe(CreateProjectRequestSchema)) body: CreateProjectRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ project: ProjectDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { project: await this.projects.create(ctx, body, meta) };
+  }
+
+  @Get('projects/:projectId')
+  async get(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+  ): Promise<{ project: ProjectDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { project: await this.projects.get(ctx, params.projectId) };
+  }
+
+  @Patch('projects/:projectId')
+  async update(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Body(new ZodValidationPipe(UpdateProjectRequestSchema)) body: UpdateProjectRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ project: ProjectDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { project: await this.projects.update(ctx, params.projectId, body, meta) };
+  }
+
+  /**
+   * Upload body is the raw file (`application/octet-stream`). For `luau-bundle` the raw body is
+   * the JSON produced by the web app from a selected folder.
+   */
+  @Post('projects/:projectId/audit-runs/upload')
+  @HttpCode(201)
+  @RouteConfig({ rateLimit: auditUploadRateLimit })
+  async upload(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Query(new ZodValidationPipe(AuditUploadQuerySchema)) query: AuditUploadQuery,
+    @Req() request: FastifyRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<AuditReportDto> {
+    const body = request.body;
+    if (!Buffer.isBuffer(body) || body.length === 0) {
+      throw new AppError('validation_failed', 'Upload the file as the request body.');
+    }
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.audits.runUpload(ctx, params.projectId, { ...query, body }, meta);
+  }
+
+  @Get('projects/:projectId/audit-runs')
+  async runs(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+  ): Promise<{ items: AuditRunDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.audits.listRuns(ctx, params.projectId) };
+  }
+
+  @Get('projects/:projectId/audit-runs/:auditRunId')
+  async report(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(AuditRunParamsSchema))
+    params: { orgId: string; projectId: string; auditRunId: string },
+  ): Promise<AuditReportDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.audits.getReport(ctx, params.projectId, params.auditRunId);
+  }
+
+  @Get('projects/:projectId/findings')
+  async findings(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Query(new ZodValidationPipe(FindingListQuerySchema)) query: FindingListQuery,
+  ): Promise<{ items: FindingDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.audits.listFindings(ctx, params.projectId, query) };
+  }
+
+  @Post('findings/:findingId/transitions')
+  @HttpCode(200)
+  async transition(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(FindingParamsSchema)) params: { orgId: string; findingId: string },
+    @Body(new ZodValidationPipe(FindingTransitionRequestSchema)) body: FindingTransitionRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ finding: FindingDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { finding: await this.audits.transitionFinding(ctx, params.findingId, body, meta) };
+  }
+}

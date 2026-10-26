@@ -1,0 +1,190 @@
+import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
+import {
+  AppError,
+  type CreateProjectRequest,
+  type ProjectDto,
+  type SeverityCounts,
+  type UpdateProjectRequest,
+} from '@luaflow/contracts';
+import {
+  isUniqueViolation,
+  withTenant,
+  type DatabaseClient,
+  type Project,
+  type TransactionClient,
+} from '@luaflow/db';
+import type { MembershipContext } from '@luaflow/orgs';
+import { uuidv7 } from '@luaflow/security';
+import type { Authorizer } from './authorizer.js';
+import { emptySeverityCounts, toProjectDto } from './mappers.js';
+
+export interface ProjectsServiceOptions {
+  maxProjectsPerOrg?: number;
+}
+
+const NOT_FOUND = 'Project not found.';
+const ACTIVE_FINDING_STATUSES = ['OPEN', 'ACKNOWLEDGED'] as const;
+
+export class ProjectsService {
+  private readonly maxProjects: number;
+
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly audit: AuditLogService,
+    private readonly authorizer: Authorizer,
+    options: ProjectsServiceOptions = {},
+  ) {
+    this.maxProjects = options.maxProjectsPerOrg ?? 50;
+  }
+
+  async create(
+    ctx: MembershipContext,
+    input: CreateProjectRequest,
+    request: RequestMeta,
+  ): Promise<ProjectDto> {
+    await this.authorizer.assertAllowed(ctx, 'project.create', {}, request);
+    const orgId = ctx.org.id;
+    try {
+      return await withTenant(this.db, orgId, async (tx) => {
+        const count = await tx.project.count({ where: { orgId, deletedAt: null } });
+        if (count >= this.maxProjects) {
+          throw new AppError(
+            'plan_limit_reached',
+            `Your plan allows up to ${this.maxProjects} experiences.`,
+          );
+        }
+        const project = await tx.project.create({
+          data: {
+            id: uuidv7(),
+            orgId,
+            name: input.name,
+            robloxUniverseId: input.robloxUniverseId ? BigInt(input.robloxUniverseId) : null,
+            createdById: ctx.membership.userId,
+          },
+        });
+        await this.audit.record(
+          {
+            orgId,
+            actor: { type: 'USER', userId: ctx.membership.userId },
+            action: 'project.created',
+            targetType: 'project',
+            targetId: project.id,
+            request,
+          },
+          tx,
+        );
+        return toProjectDto(project, emptySeverityCounts(), null);
+      });
+    } catch (error) {
+      if (
+        isUniqueViolation(error, 'roblox_universe_id') ||
+        isUniqueViolation(error, 'robloxUniverseId')
+      ) {
+        throw new AppError('conflict', 'This experience is already in your workspace.', [
+          { path: 'robloxUniverseId', message: 'Already added' },
+        ]);
+      }
+      throw error;
+    }
+  }
+
+  async list(ctx: MembershipContext): Promise<ProjectDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'project.read');
+    return withTenant(this.db, ctx.org.id, async (tx) => {
+      const projects = await tx.project.findMany({
+        where: { orgId: ctx.org.id, deletedAt: null },
+        orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+        take: 200,
+      });
+      return Promise.all(projects.map((project) => this.describe(tx, project)));
+    });
+  }
+
+  async get(ctx: MembershipContext, projectId: string): Promise<ProjectDto> {
+    await this.authorizer.assertAllowed(ctx, 'project.read');
+    return withTenant(this.db, ctx.org.id, async (tx) => {
+      const project = await this.find(tx, ctx.org.id, projectId);
+      return this.describe(tx, project);
+    });
+  }
+
+  async update(
+    ctx: MembershipContext,
+    projectId: string,
+    input: UpdateProjectRequest,
+    request: RequestMeta,
+  ): Promise<ProjectDto> {
+    await this.authorizer.assertAllowed(
+      ctx,
+      input.status === 'ARCHIVED' ? 'project.archive' : 'project.create',
+      {},
+      request,
+    );
+    try {
+      return await withTenant(this.db, ctx.org.id, async (tx) => {
+        const existing = await this.find(tx, ctx.org.id, projectId);
+        const project = await tx.project.update({
+          where: { id: existing.id },
+          data: {
+            ...(input.name !== undefined ? { name: input.name } : {}),
+            ...(input.status !== undefined ? { status: input.status } : {}),
+            ...(input.robloxUniverseId !== undefined
+              ? {
+                  robloxUniverseId:
+                    input.robloxUniverseId === null ? null : BigInt(input.robloxUniverseId),
+                }
+              : {}),
+          },
+        });
+        await this.audit.record(
+          {
+            orgId: ctx.org.id,
+            actor: { type: 'USER', userId: ctx.membership.userId },
+            action: 'project.updated',
+            targetType: 'project',
+            targetId: project.id,
+            metadata: { fields: Object.keys(input).join(',') },
+            request,
+          },
+          tx,
+        );
+        return this.describe(tx, project);
+      });
+    } catch (error) {
+      if (
+        isUniqueViolation(error, 'roblox_universe_id') ||
+        isUniqueViolation(error, 'robloxUniverseId')
+      ) {
+        throw new AppError('conflict', 'This experience is already in your workspace.');
+      }
+      throw error;
+    }
+  }
+
+  /** Loads a live project of this org inside a tenant transaction, or throws not_found. */
+  async find(tx: TransactionClient, orgId: string, projectId: string): Promise<Project> {
+    const project = await tx.project.findFirst({
+      where: { id: projectId, orgId, deletedAt: null },
+    });
+    if (!project) {
+      throw new AppError('not_found', NOT_FOUND);
+    }
+    return project;
+  }
+
+  private async describe(tx: TransactionClient, project: Project): Promise<ProjectDto> {
+    const [groups, lastAudit] = await Promise.all([
+      tx.finding.groupBy({
+        by: ['severity'],
+        where: { projectId: project.id, status: { in: [...ACTIVE_FINDING_STATUSES] } },
+        _count: { _all: true },
+      }),
+      tx.auditRun.findFirst({ where: { projectId: project.id }, orderBy: { createdAt: 'desc' } }),
+    ]);
+    const counts: SeverityCounts = emptySeverityCounts();
+    for (const group of groups) {
+      counts[group.severity] = group._count._all;
+    }
+    return toProjectDto(project, counts, lastAudit);
+  }
+}

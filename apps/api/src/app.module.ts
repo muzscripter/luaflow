@@ -4,15 +4,26 @@ import type { DatabaseClient } from '@luaflow/db';
 import { IdentityService } from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
 import { OrgsService, type InvitationNotifier } from '@luaflow/orgs';
+import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ErrorFilter } from './common/error.filter.js';
 import { SessionGuard } from './common/session.guard.js';
-import { AUDIT_LOG, CONFIG, DATABASE, IDENTITY, LOGGER, ORGS } from './common/tokens.js';
+import {
+  AUDIT_LOG,
+  AUDITS,
+  CONFIG,
+  DATABASE,
+  IDENTITY,
+  LOGGER,
+  ORGS,
+  PROJECTS,
+} from './common/tokens.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
+import { ProjectsModule } from './modules/projects/projects.module.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -55,8 +66,26 @@ class CoreModule {
               deps.clock ? { clock: deps.clock } : {},
             ),
         },
+        {
+          provide: PROJECTS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new ProjectsService(deps.db, audit, orgs),
+        },
+        {
+          provide: AUDITS,
+          inject: [AUDIT_LOG, ORGS, PROJECTS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, projects: ProjectsService) =>
+            new AuditsService(
+              deps.db,
+              audit,
+              orgs,
+              projects,
+              deps.clock ? { clock: deps.clock } : {},
+            ),
+        },
       ],
-      exports: [CONFIG, DATABASE, LOGGER, AUDIT_LOG, IDENTITY, ORGS],
+      exports: [CONFIG, DATABASE, LOGGER, AUDIT_LOG, IDENTITY, ORGS, PROJECTS, AUDITS],
     };
   }
 }
@@ -66,7 +95,14 @@ export class AppModule {
   static forRoot(deps: AppDependencies): DynamicModule {
     return {
       module: AppModule,
-      imports: [CoreModule.register(deps), HealthModule, AuthModule, OrgsModule, AuditLogModule],
+      imports: [
+        CoreModule.register(deps),
+        HealthModule,
+        AuthModule,
+        OrgsModule,
+        AuditLogModule,
+        ProjectsModule,
+      ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },

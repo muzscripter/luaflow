@@ -1,0 +1,59 @@
+import { z } from 'zod';
+import { IdSchema } from './common.js';
+
+export const ProjectNameSchema = z.string().trim().min(1).max(100);
+
+/** Roblox universe ids are positive 64-bit integers; sent as strings to avoid precision loss. */
+export const UniverseIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[1-9]\d{0,18}$/, 'Enter the numeric universe id')
+  .refine((value) => BigInt(value) <= 9_223_372_036_854_775_807n, 'Universe id is too large');
+
+export const CreateProjectRequestSchema = z
+  .object({ name: ProjectNameSchema, robloxUniverseId: UniverseIdSchema.optional() })
+  .strict();
+export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
+
+export const UpdateProjectRequestSchema = z
+  .object({
+    name: ProjectNameSchema.optional(),
+    robloxUniverseId: UniverseIdSchema.nullable().optional(),
+    status: z.enum(['ACTIVE', 'ARCHIVED']).optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
+export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequestSchema>;
+
+export const ProjectParamsSchema = z.object({ orgId: IdSchema, projectId: IdSchema }).strict();
+
+export const SeveritySchema = z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']);
+export type SeverityDto = z.infer<typeof SeveritySchema>;
+
+export const SeverityCountsSchema = z.object({
+  CRITICAL: z.number().int(),
+  HIGH: z.number().int(),
+  MEDIUM: z.number().int(),
+  LOW: z.number().int(),
+  INFO: z.number().int(),
+});
+export type SeverityCounts = z.infer<typeof SeverityCountsSchema>;
+
+export const ProjectDtoSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  robloxUniverseId: z.string().nullable(),
+  status: z.enum(['ACTIVE', 'ARCHIVED']),
+  createdAt: z.iso.datetime(),
+  /** Open findings by severity (excludes resolved, false positive and accepted risk). */
+  openFindings: SeverityCountsSchema,
+  lastAudit: z
+    .object({
+      id: IdSchema,
+      status: z.string(),
+      finishedAt: z.iso.datetime().nullable(),
+      findingsTotal: z.number().int(),
+    })
+    .nullable(),
+});
+export type ProjectDto = z.infer<typeof ProjectDtoSchema>;

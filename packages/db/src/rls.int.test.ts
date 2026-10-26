@@ -1,0 +1,80 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createPrismaClient } from './client.js';
+import { withTenant } from './tenant.js';
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  throw new Error('DATABASE_URL is required for integration tests');
+}
+const db = createPrismaClient({ databaseUrl });
+
+afterAll(async () => {
+  await db.$disconnect();
+});
+
+async function org() {
+  return db.organization.create({
+    data: { id: randomUUID(), slug: `rls-${randomUUID().slice(0, 8)}`, name: 'RLS' },
+  });
+}
+
+describe('row-level security on tenant tables', () => {
+  it('blocks reads and writes without app.org_id', async () => {
+    const a = await org();
+    await expect(
+      db.project.create({
+        data: { id: randomUUID(), orgId: a.id, name: 'No tenant', createdById: randomUUID() },
+      }),
+    ).rejects.toThrow(/row-level security/);
+    await withTenant(db, a.id, (tx) =>
+      tx.project.create({
+        data: { id: randomUUID(), orgId: a.id, name: 'Scoped', createdById: randomUUID() },
+      }),
+    );
+    expect(await db.project.count({ where: { orgId: a.id } })).toBe(0);
+  });
+
+  it('only shows the current tenant’s rows and rejects writes for another tenant', async () => {
+    const a = await org();
+    const b = await org();
+    const projectB = await withTenant(db, b.id, (tx) =>
+      tx.project.create({
+        data: { id: randomUUID(), orgId: b.id, name: 'B', createdById: randomUUID() },
+      }),
+    );
+    const seenFromA = await withTenant(db, a.id, (tx) =>
+      tx.project.findUnique({ where: { id: projectB.id } }),
+    );
+    expect(seenFromA).toBeNull();
+    await expect(
+      withTenant(db, a.id, (tx) =>
+        tx.project.create({
+          data: { id: randomUUID(), orgId: b.id, name: 'Smuggled', createdById: randomUUID() },
+        }),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    const updated = await withTenant(db, a.id, (tx) =>
+      tx.project.updateMany({ where: { id: projectB.id }, data: { name: 'hijacked' } }),
+    );
+    expect(updated.count).toBe(0);
+  });
+
+  it('does not leak the tenant setting to later transactions on the same connection', async () => {
+    const a = await org();
+    await withTenant(db, a.id, (tx) =>
+      tx.project.create({
+        data: { id: randomUUID(), orgId: a.id, name: 'A', createdById: randomUUID() },
+      }),
+    );
+    const rows = await db.$queryRaw<{ setting: string | null }[]>`
+      SELECT current_setting('app.org_id', true) AS setting`;
+    expect(rows[0]?.setting ?? '').toBe('');
+  });
+
+  it('rejects non-UUID tenant ids before touching the database', async () => {
+    await expect(
+      withTenant(db, "x'; DROP TABLE projects; --", () => Promise.resolve(1)),
+    ).rejects.toThrow(/UUID/);
+  });
+});

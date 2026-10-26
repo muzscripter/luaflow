@@ -1,0 +1,34 @@
+{
+  "name": "@luaflow/projects",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Projects (connected experiences), Guardian audit runs and findings",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
+  },
+  "dependencies": {
+    "@luaflow/audit-log": "workspace:*",
+    "@luaflow/contracts": "workspace:*",
+    "@luaflow/db": "workspace:*",
+    "@luaflow/guardian": "workspace:*",
+    "@luaflow/orgs": "workspace:*",
+    "@luaflow/policy": "workspace:*",
+    "@luaflow/security": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

@@ -3,7 +3,7 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import type { ErrorCode, ErrorResponse } from '@luaflow/contracts';
+import { MAX_UPLOAD_BYTES, type ErrorCode, type ErrorResponse } from '@luaflow/contracts';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -14,6 +14,8 @@ import { configureAuthRateLimit } from './modules/auth/auth-rate-limit.js';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const BODY_LIMIT_BYTES = 1_048_576;
+// Raw uploads are accepted on exactly one route, checked before the body is read.
+const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:\?|$)/;
 
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
   const { config, logger } = deps;
@@ -43,6 +45,11 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   // Only JSON request bodies. Form and text/plain bodies are the content types a cross-site
   // page can send without a CORS preflight, so refusing them is part of CSRF defense.
   fastify.removeContentTypeParser('text/plain');
+  fastify.addContentTypeParser(
+    'application/octet-stream',
+    { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES },
+    (_request, body, done) => done(null, body),
+  );
 
   await fastify.register(helmet, {
     contentSecurityPolicy: {
@@ -103,6 +110,10 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     if (UNSAFE_METHODS.has(request.method) && !isAllowedOrigin(request, config.webOrigins)) {
       return sendError(reply, request, 403, 'csrf_failed', 'Request origin is not allowed.');
     }
+    const contentType = (request.headers['content-type'] ?? '').toLowerCase();
+    if (contentType.startsWith('application/octet-stream') && !UPLOAD_ROUTE.test(request.url)) {
+      return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
+    }
   });
 
   fastify.addHook('preValidation', async (request, reply) => {
@@ -112,7 +123,10 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     const length = request.headers['content-length'];
     const hasBody = length !== undefined && length !== '0';
     const contentType = request.headers['content-type'] ?? '';
-    if (hasBody && !contentType.toLowerCase().startsWith('application/json')) {
+    const isUpload =
+      UPLOAD_ROUTE.test(request.url) &&
+      contentType.toLowerCase().startsWith('application/octet-stream');
+    if (hasBody && !isUpload && !contentType.toLowerCase().startsWith('application/json')) {
       return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
     }
   });

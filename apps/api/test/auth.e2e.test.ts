@@ -261,6 +261,6 @@ describe('malformed requests', () => {
       payload: JSON.stringify({ email: 'a@example.com', password: 'x'.repeat(2_000_000) }),
     });
     expect(huge.statusCode).toBe(413);
-    expect(huge.json()).toMatchObject({ error: { code: 'validation_failed' } });
+    expect(huge.json()).toMatchObject({ error: { code: 'payload_too_large' } });
   });
 });
