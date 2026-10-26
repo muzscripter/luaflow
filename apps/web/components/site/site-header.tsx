@@ -50,7 +50,11 @@ export function SiteHeader() {
               href={item.href}
               className={cn(
                 'rounded-md px-2.5 py-1.5 text-[13px] text-fg-2 transition-colors hover:text-fg',
-                pathname === item.href && 'text-fg',
+                (pathname === item.href ||
+                  (item.href !== '/' &&
+                    !item.href.includes('#') &&
+                    pathname.startsWith(item.href + '/'))) &&
+                  'text-fg',
               )}
             >
               {item.label}
