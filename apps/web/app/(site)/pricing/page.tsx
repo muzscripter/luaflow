@@ -72,7 +72,7 @@ function Plan({
     <section
       aria-label={name}
       className={cn(
-        'site-reveal site-glass flex flex-col p-7',
+        'site-reveal site-glass site-spotlight flex flex-col p-7',
         highlight &&
           'bg-[linear-gradient(to_bottom,rgb(47_91_255/0.14),rgb(255_255_255/0.02)_45%)] shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),inset_0_0_0_1px_rgb(76_112_255/0.4),0_30px_80px_-30px_rgb(47_91_255/0.45)]',
       )}

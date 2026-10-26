@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site/site-footer';
+import { PointerTracker } from '@/components/site/fx/pointer-tracker';
 import { SiteHeader } from '@/components/site/site-header';
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
@@ -16,6 +17,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
+      <PointerTracker />
       <SiteHeader />
       <main id="main" className="flex-1">
         {children}

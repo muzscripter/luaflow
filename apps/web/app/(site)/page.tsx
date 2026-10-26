@@ -6,6 +6,7 @@ import { ModuleBento, ToolsRow } from '@/components/site/bento';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { AuditConsole } from '@/components/site/audit-console';
 import { Faq } from '@/components/site/faq';
+import { GlassFold } from '@/components/site/fx/glass-fold';
 import { LiveOpsPlan } from '@/components/site/liveops-plan';
 import { OpsPreview } from '@/components/site/ops-preview';
 import { ReleaseBoard } from '@/components/site/release-board';
@@ -164,7 +165,14 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative isolate overflow-hidden">
+      <section className="relative isolate">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 top-[-56px] -z-10 h-[820px] opacity-50 [mask-image:linear-gradient(to_bottom,#000_30%,transparent_95%)]"
+        >
+          <GlassFold color1="#1d3fd6" color2="#05060f" color3="#8fb4ff" speed={0.35} noise={0.14} />
+          <div className="absolute inset-0 bg-[radial-gradient(55%_55%_at_30%_42%,rgb(9_9_11/0.78),rgb(9_9_11/0.25)_70%,transparent)]" />
+        </div>
         <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-28">
           <h1 className="t-hero max-w-[21ch] motion-safe:animate-fade-up">
             Built for how Roblox studios ship.{' '}
@@ -190,7 +198,7 @@ export default async function HomePage() {
           id="product"
           className="mx-auto mt-16 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-20"
         >
-          <div className="site-bezel motion-safe:animate-fade-up motion-safe:[animation-delay:240ms]">
+          <div className="site-bezel site-rim motion-safe:animate-fade-up motion-safe:[animation-delay:240ms]">
             <div className="site-bezel-inner">
               <OpsPreview />
             </div>
@@ -483,7 +491,7 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STATUS.map((group) => (
-              <div key={group.area} className="site-glass p-6">
+              <div key={group.area} className="site-glass site-spotlight p-6">
                 <h3 className="border-b border-line pb-3 text-sm font-medium text-fg">
                   {group.area}
                 </h3>

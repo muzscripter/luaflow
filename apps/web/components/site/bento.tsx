@@ -30,7 +30,7 @@ function Card({
     <Link
       href={href}
       className={cn(
-        'group site-bezel flex flex-col transition-transform duration-300 ease-out hover:-translate-y-1',
+        'group site-bezel site-spotlight flex flex-col transition-transform duration-300 ease-out hover:-translate-y-1',
         className,
       )}
     >
@@ -283,7 +283,7 @@ function ToolCard({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col p-5">
+    <div className="site-spotlight flex flex-col p-5">
       <div className="flex h-32 items-center justify-center rounded-xl bg-white/[0.02] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)]">
         {children}
       </div>
