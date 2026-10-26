@@ -1,6 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { EnvelopeEncryptor, LocalDevKms, buildSecretAad } from './envelope.js';
+import {
+  EnvelopeEncryptor,
+  LocalDevKms,
+  buildSecretAad,
+  openSealedEnvelope,
+  sealEnvelope,
+} from './envelope.js';
 
 const key = randomBytes(32).toString('base64');
 
@@ -28,6 +34,13 @@ describe('EnvelopeEncryptor with LocalDevKms', () => {
     const envelope = await encryptor.encrypt(Buffer.from('value'), aad);
     envelope.ciphertext[0] = envelope.ciphertext[0]! ^ 0xff;
     await expect(encryptor.decrypt(envelope, aad)).rejects.toThrow();
+  });
+
+  it('seals an envelope into one buffer and opens it again', async () => {
+    const envelope = await encryptor.encrypt(Buffer.from('pkce-verifier'), aad);
+    const opened = openSealedEnvelope(sealEnvelope(envelope));
+    expect(opened.kmsKeyId).toBe(envelope.kmsKeyId);
+    expect((await encryptor.decrypt(opened, aad)).toString()).toBe('pkce-verifier');
   });
 
   it('uses a fresh data key per secret', async () => {

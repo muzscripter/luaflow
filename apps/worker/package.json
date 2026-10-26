@@ -1,0 +1,26 @@
+{
+  "name": "@luaflow/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "LuaFlow background worker (BullMQ processors)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
+  },
+  "dependencies": {
+    "@luaflow/config": "workspace:*",
+    "@luaflow/db": "workspace:*",
+    "@luaflow/jobs": "workspace:*",
+    "@luaflow/observability": "workspace:*",
+    "bullmq": "6.3.12"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}

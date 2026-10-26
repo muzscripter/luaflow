@@ -100,3 +100,46 @@ export class LocalDevKms implements KmsPort {
     return Promise.resolve(Buffer.concat([decipher.update(wrapped), decipher.final()]));
   }
 }
+
+const SEALED_VERSION = 1;
+
+/**
+ * Packs an envelope into one buffer for single-column storage:
+ * version | iv(12) | tag(16) | key length (u16) | encrypted key | key id (utf8) length (u16) | key id | ciphertext
+ */
+export function sealEnvelope(envelope: EncryptedEnvelope): Buffer {
+  const keyId = Buffer.from(envelope.kmsKeyId, 'utf8');
+  const header = Buffer.alloc(1 + 2);
+  header.writeUInt8(SEALED_VERSION, 0);
+  header.writeUInt16BE(envelope.encryptedDataKey.length, 1);
+  const keyIdLength = Buffer.alloc(2);
+  keyIdLength.writeUInt16BE(keyId.length, 0);
+  return Buffer.concat([
+    header.subarray(0, 1),
+    envelope.iv,
+    envelope.authTag,
+    header.subarray(1),
+    envelope.encryptedDataKey,
+    keyIdLength,
+    keyId,
+    envelope.ciphertext,
+  ]);
+}
+
+export function openSealedEnvelope(sealed: Uint8Array): EncryptedEnvelope {
+  const buffer = Buffer.from(sealed);
+  if (buffer.readUInt8(0) !== SEALED_VERSION) {
+    throw new Error('Unknown sealed envelope version');
+  }
+  let offset = 1;
+  const iv = buffer.subarray(offset, (offset += IV_BYTES));
+  const authTag = buffer.subarray(offset, (offset += 16));
+  const keyLength = buffer.readUInt16BE(offset);
+  offset += 2;
+  const encryptedDataKey = buffer.subarray(offset, (offset += keyLength));
+  const keyIdLength = buffer.readUInt16BE(offset);
+  offset += 2;
+  const kmsKeyId = buffer.subarray(offset, (offset += keyIdLength)).toString('utf8');
+  const ciphertext = buffer.subarray(offset);
+  return { iv, authTag, encryptedDataKey, kmsKeyId, ciphertext };
+}

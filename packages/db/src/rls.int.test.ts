@@ -19,7 +19,25 @@ async function org() {
   });
 }
 
+// Org-scoped tables that are deliberately outside RLS: they are read before a tenant is known
+// (membership resolution, invitation acceptance, OAuth callbacks) or hold system-wide events
+// (audit log).
+const RLS_EXEMPT = new Set(['audit_logs', 'invitations', 'memberships', 'oauth_flows']);
+
 describe('row-level security on tenant tables', () => {
+  it('is forced on every table with an org_id column, except the documented exemptions', async () => {
+    const rows = await db.$queryRaw<{ table: string; enabled: boolean; forced: boolean }[]>`
+      SELECT c.relname AS "table", c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced
+      FROM pg_class c
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'org_id' AND NOT a.attisdropped
+      WHERE c.relkind = 'r' AND c.relnamespace = current_schema()::regnamespace`;
+    const unprotected = rows
+      .filter((row) => !RLS_EXEMPT.has(row.table) && !(row.enabled && row.forced))
+      .map((row) => row.table);
+    expect(unprotected).toEqual([]);
+    expect(rows.map((row) => row.table)).toContain('job_runs');
+  });
+
   it('blocks reads and writes without app.org_id', async () => {
     const a = await org();
     await expect(

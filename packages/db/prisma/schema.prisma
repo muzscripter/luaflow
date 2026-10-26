@@ -160,6 +160,8 @@ model Organization {
   invitations  Invitation[]
   auditLogs    AuditLog[]
   projects     Project[]
+  jobRuns      JobRun[]
+  connections  Connection[]
 
   @@unique([slug])
   @@map("organizations")
@@ -260,6 +262,9 @@ model Project {
   sourceSnapshots SourceSnapshot[]
   auditRuns       AuditRun[]
   findings        Finding[]
+  jobRuns         JobRun[]
+  connectionLinks ProjectConnection[]
+  capabilities    CapabilityStatus[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -454,4 +459,190 @@ model FindingStatusChange {
 
   @@index([findingId, createdAt])
   @@map("finding_status_changes")
+}
+
+// ───────────────────────────── Jobs ─────────────────────────────
+// Postgres is the source of truth for background work; BullMQ only delivers it (ADR-0004).
+model JobRun {
+  id             String    @id @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  projectId      String?   @map("project_id") @db.Uuid
+  type           String    @db.VarChar(64) // e.g. "connections.discover"
+  idempotencyKey String    @map("idempotency_key") @db.VarChar(128)
+  payload        Json // validated job contract; never secrets
+  status         JobStatus @default(QUEUED)
+  attempts       Int       @default(0)
+  maxAttempts    Int       @map("max_attempts")
+  requestedById  String?   @map("requested_by_id") @db.Uuid
+  errorCode      String?   @map("error_code") @db.VarChar(64)
+  errorMessage   String?   @map("error_message") @db.VarChar(1000)
+  queuedAt       DateTime  @default(now()) @map("queued_at") @db.Timestamptz(3)
+  startedAt      DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  project Project?     @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, id])
+  @@unique([orgId, type, idempotencyKey])
+  @@index([orgId, status, queuedAt])
+  @@map("job_runs")
+}
+
+// ───────────────────────────── Roblox connections ─────────────────────────────
+// Official access only: OAuth 2.0 or user-created API keys. Never passwords or cookies.
+
+enum ConnectionMethod {
+  ROBLOX_OAUTH
+  ROBLOX_API_KEY
+}
+
+enum ConnectionStatus {
+  ACTIVE
+  DEGRADED // some capabilities failing (e.g. scope removed)
+  EXPIRED // refresh token or API key expired
+  REVOKED // revoked by the user in Roblox or in LuaFlow
+  ERROR
+}
+
+model Connection {
+  id                String           @id @db.Uuid
+  orgId             String           @map("org_id") @db.Uuid
+  method            ConnectionMethod
+  status            ConnectionStatus @default(ACTIVE)
+  label             String           @db.VarChar(100)
+  // Local development adapter: its data is invented and must be labeled as such everywhere.
+  isMock            Boolean          @default(false) @map("is_mock")
+  robloxOwnerUserId BigInt?          @map("roblox_owner_user_id") // OIDC sub of the granting user
+  robloxOwnerName   String?          @map("roblox_owner_name") @db.VarChar(100)
+  createdById       String           @map("created_by_id") @db.Uuid
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastVerifiedAt    DateTime?        @map("last_verified_at") @db.Timestamptz(3)
+  lastError         String?          @map("last_error") @db.VarChar(500)
+  expiresAt         DateTime?        @map("expires_at") @db.Timestamptz(3)
+  revokedAt         DateTime?        @map("revoked_at") @db.Timestamptz(3)
+
+  org          Organization        @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  secrets      EncryptedSecret[]
+  scopes       ConnectionScope[]
+  projectLinks ProjectConnection[]
+  capabilities CapabilityStatus[]
+
+  @@unique([orgId, id])
+  @@index([orgId, status])
+  @@map("connections")
+}
+
+model ConnectionScope {
+  id               String  @id @db.Uuid
+  orgId            String  @map("org_id") @db.Uuid
+  connectionId     String  @map("connection_id") @db.Uuid
+  scope            String  @db.VarChar(96) // exact Roblox scope, e.g. "developer-product:read"
+  // Universe the grant is limited to. Null = every resource the grant covers.
+  robloxUniverseId BigInt? @map("roblox_universe_id")
+
+  connection Connection @relation(fields: [orgId, connectionId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([connectionId, scope, robloxUniverseId])
+  @@index([orgId])
+  @@map("connection_scopes")
+}
+
+model ProjectConnection {
+  orgId        String   @map("org_id") @db.Uuid
+  projectId    String   @map("project_id") @db.Uuid
+  connectionId String   @map("connection_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project    Project    @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  connection Connection @relation(fields: [orgId, connectionId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([projectId, connectionId])
+  @@index([orgId, connectionId])
+  @@map("project_connections")
+}
+
+enum SecretKind {
+  ROBLOX_REFRESH_TOKEN
+  ROBLOX_ACCESS_TOKEN
+  ROBLOX_API_KEY
+}
+
+// Envelope-encrypted secret. AAD = "lf:v1:{orgId}:{secretId}:{kind}".
+model EncryptedSecret {
+  id               String     @id @db.Uuid
+  orgId            String     @map("org_id") @db.Uuid
+  connectionId     String     @map("connection_id") @db.Uuid
+  kind             SecretKind
+  ciphertext       Bytes
+  iv               Bytes
+  authTag          Bytes      @map("auth_tag")
+  encryptedDataKey Bytes      @map("encrypted_data_key")
+  kmsKeyId         String     @map("kms_key_id") @db.VarChar(256)
+  version          Int        @default(1)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt        DateTime?  @map("expires_at") @db.Timestamptz(3)
+  destroyedAt      DateTime?  @map("destroyed_at") @db.Timestamptz(3) // crypto-shredded
+
+  connection Connection @relation(fields: [orgId, connectionId], references: [orgId, id], onDelete: Cascade)
+
+  @@index([connectionId, kind, destroyedAt])
+  @@index([orgId])
+  @@map("encrypted_secrets")
+}
+
+// Short-lived OAuth authorization request, bound to the user and session that started it.
+// Looked up by state before the workspace is known, so it sits outside row-level security.
+model OAuthFlow {
+  id             String    @id @db.Uuid
+  stateHash      Bytes     @map("state_hash")
+  nonceHash      Bytes     @map("nonce_hash")
+  codeVerifier   Bytes     @map("code_verifier") // sealed envelope (see @luaflow/security)
+  userId         String    @map("user_id") @db.Uuid
+  sessionId      String    @map("session_id") @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  projectId      String?   @map("project_id") @db.Uuid
+  redirectAfter  String    @map("redirect_after") @db.VarChar(256) // relative path only
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt     DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([stateHash])
+  @@index([expiresAt])
+  @@map("oauth_flows")
+}
+
+enum Capability {
+  UNIVERSE_READ
+  DEVELOPER_PRODUCT_READ
+  GAME_PASS_READ
+  ANALYTICS_READ
+  INSTANCE_READ
+}
+
+enum CapabilityState {
+  AVAILABLE
+  MISSING_SCOPE
+  UNSUPPORTED // no supported Roblox API for this connection method
+  ERROR
+  UNKNOWN
+}
+
+// Latest capability discovery result per project, connection and capability.
+model CapabilityStatus {
+  id           String          @id @db.Uuid
+  orgId        String          @map("org_id") @db.Uuid
+  projectId    String          @map("project_id") @db.Uuid
+  connectionId String          @map("connection_id") @db.Uuid
+  capability   Capability
+  state        CapabilityState
+  detail       String?         @db.VarChar(500)
+  checkedAt    DateTime        @map("checked_at") @db.Timestamptz(3)
+
+  project    Project    @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  connection Connection @relation(fields: [orgId, connectionId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([projectId, connectionId, capability])
+  @@index([orgId])
+  @@map("capability_statuses")
 }

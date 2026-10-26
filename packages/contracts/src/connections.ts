@@ -1,0 +1,96 @@
+import { z } from 'zod';
+import { IdSchema } from './common.js';
+
+export const ConnectionMethodSchema = z.enum(['ROBLOX_OAUTH', 'ROBLOX_API_KEY']);
+export const ConnectionStatusSchema = z.enum(['ACTIVE', 'DEGRADED', 'EXPIRED', 'REVOKED', 'ERROR']);
+export const CapabilitySchema = z.enum([
+  'UNIVERSE_READ',
+  'DEVELOPER_PRODUCT_READ',
+  'GAME_PASS_READ',
+  'ANALYTICS_READ',
+  'INSTANCE_READ',
+]);
+export const CapabilityStateSchema = z.enum([
+  'AVAILABLE',
+  'MISSING_SCOPE',
+  'UNSUPPORTED',
+  'ERROR',
+  'UNKNOWN',
+]);
+export type CapabilityDto = z.infer<typeof CapabilitySchema>;
+export type CapabilityStateDto = z.infer<typeof CapabilityStateSchema>;
+
+export const CapabilityStatusDtoSchema = z.object({
+  projectId: IdSchema,
+  connectionId: IdSchema,
+  capability: CapabilitySchema,
+  state: CapabilityStateSchema,
+  detail: z.string().nullable(),
+  checkedAt: z.iso.datetime(),
+});
+export type CapabilityStatusDto = z.infer<typeof CapabilityStatusDtoSchema>;
+
+/** A Roblox connection as the API shows it. Secrets never appear here. */
+export const ConnectionDtoSchema = z.object({
+  id: IdSchema,
+  method: ConnectionMethodSchema,
+  status: ConnectionStatusSchema,
+  label: z.string(),
+  isMock: z.boolean(),
+  robloxOwner: z.object({ userId: z.string(), name: z.string().nullable() }).nullable(),
+  scopes: z.array(z.object({ scope: z.string(), universeId: z.string().nullable() })),
+  projectIds: z.array(IdSchema),
+  createdAt: z.iso.datetime(),
+  lastVerifiedAt: z.iso.datetime().nullable(),
+  expiresAt: z.iso.datetime().nullable(),
+  lastError: z.string().nullable(),
+});
+export type ConnectionDto = z.infer<typeof ConnectionDtoSchema>;
+
+/** What this server can offer, so the UI only shows working options. */
+export const ConnectionOptionsDtoSchema = z.object({
+  oauth: z.boolean(),
+  apiKey: z.boolean(),
+  mock: z.boolean(),
+  /** False without a key service: secrets cannot be stored. */
+  secretsAvailable: z.boolean(),
+  scopes: z.array(z.string()),
+});
+export type ConnectionOptionsDto = z.infer<typeof ConnectionOptionsDtoSchema>;
+
+/** Relative in-app path to return to after Roblox: `/app/<workspace>/...`. */
+const ReturnToSchema = z
+  .string()
+  .max(256)
+  .regex(/^\/app\/[a-z0-9-]{1,48}(\/[A-Za-z0-9._~-]{1,64}){0,6}$/, 'Invalid return path');
+
+export const StartOAuthRequestSchema = z
+  .object({ projectId: IdSchema.optional(), returnTo: ReturnToSchema })
+  .strict();
+export type StartOAuthRequest = z.infer<typeof StartOAuthRequestSchema>;
+
+export const StartOAuthResponseSchema = z.object({ authorizationUrl: z.string() });
+export type StartOAuthResponse = z.infer<typeof StartOAuthResponseSchema>;
+
+export const OAuthCallbackQuerySchema = z.object({
+  code: z.string().min(1).max(2048).optional(),
+  state: z.string().min(1).max(256).optional(),
+  error: z.string().max(100).optional(),
+});
+export type OAuthCallbackQuery = z.infer<typeof OAuthCallbackQuerySchema>;
+
+export const AddApiKeyRequestSchema = z
+  .object({
+    label: z.string().trim().min(1).max(100),
+    apiKey: z.string().trim().min(20).max(4096),
+    projectId: IdSchema.optional(),
+  })
+  .strict();
+export type AddApiKeyRequest = z.infer<typeof AddApiKeyRequestSchema>;
+
+export const ConnectionParamsSchema = z
+  .object({ orgId: IdSchema, connectionId: IdSchema })
+  .strict();
+export const ConnectionProjectParamsSchema = z
+  .object({ orgId: IdSchema, connectionId: IdSchema, projectId: IdSchema })
+  .strict();

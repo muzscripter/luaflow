@@ -1,0 +1,85 @@
+/**
+ * Everything LuaFlow asks of Roblox, behind one port so the HTTP adapter, the labeled mock and
+ * test fakes are interchangeable. Only official Open Cloud and OAuth 2.0 endpoints.
+ */
+
+export interface OAuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  /** Seconds until the access token expires (Roblox: 15 minutes). */
+  expiresIn: number;
+  /** Space-separated scopes actually granted. */
+  scope: string;
+  idToken: string | null;
+}
+
+export interface RobloxIdentity {
+  /** Stable Roblox user id (OIDC `sub`). */
+  userId: string;
+  /** Display or user name at grant time; can change later. */
+  name: string | null;
+  /** The `nonce` claim, compared by the caller with the one it stored (hashed). */
+  nonce: string | null;
+}
+
+export interface GrantedScope {
+  scope: string;
+  /** Universe the grant is limited to; null when it covers every granted resource. */
+  universeId: string | null;
+}
+
+export interface ApiKeyInfo {
+  name: string;
+  enabled: boolean;
+  expired: boolean;
+  expiresAt: Date | null;
+  scopes: GrantedScope[];
+}
+
+export interface UniverseInfo {
+  id: string;
+  displayName: string;
+}
+
+/** A credential for one Open Cloud call. Never logged, never returned by the API. */
+export type RobloxCredential =
+  { kind: 'oauth'; accessToken: string } | { kind: 'api_key'; apiKey: string };
+
+export class RobloxApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'RobloxApiError';
+  }
+
+  /** The grant itself is gone (revoked, expired, or a reused refresh token). */
+  get isInvalidGrant() {
+    return this.code === 'invalid_grant' || this.status === 401;
+  }
+}
+
+export interface AuthorizationRequest {
+  state: string;
+  nonce: string;
+  codeChallenge: string;
+  scopes: readonly string[];
+}
+
+export interface RobloxPort {
+  /** Shown in the UI; the mock says plainly that its data is invented. */
+  readonly label: string;
+  readonly isMock: boolean;
+  authorizationUrl(request: AuthorizationRequest): string;
+  exchangeCode(code: string, codeVerifier: string): Promise<OAuthTokens>;
+  refresh(refreshToken: string): Promise<OAuthTokens>;
+  revoke(refreshToken: string): Promise<void>;
+  /** Validates signature, issuer, audience and expiry. The caller checks the nonce. */
+  verifyIdToken(idToken: string): Promise<RobloxIdentity>;
+  /** Universes the OAuth grant covers (POST /oauth/v1/token/resources). */
+  grantedUniverses(accessToken: string): Promise<string[] | 'all'>;
+  introspectApiKey(apiKey: string): Promise<ApiKeyInfo>;
+  getUniverse(credential: RobloxCredential, universeId: string): Promise<UniverseInfo>;
+}

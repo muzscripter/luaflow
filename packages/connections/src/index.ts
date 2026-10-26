@@ -1,0 +1,21 @@
+export {
+  RobloxApiError,
+  type ApiKeyInfo,
+  type AuthorizationRequest,
+  type GrantedScope,
+  type OAuthTokens,
+  type RobloxCredential,
+  type RobloxIdentity,
+  type RobloxPort,
+  type UniverseInfo,
+} from './roblox-port.js';
+export { RobloxHttpAdapter, parseIntrospection, type RobloxHttpOptions } from './roblox-http.js';
+export { MockRobloxAdapter } from './roblox-mock.js';
+export {
+  CAPABILITY_RULES,
+  OAUTH_SCOPES,
+  evaluateCapabilities,
+  parseScopeString,
+  type CapabilityResult,
+  type DiscoveryInput,
+} from './capabilities.js';

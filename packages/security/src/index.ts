@@ -18,6 +18,8 @@ export {
   EnvelopeEncryptor,
   LocalDevKms,
   buildSecretAad,
+  openSealedEnvelope,
+  sealEnvelope,
   type KmsPort,
   type EncryptedEnvelope,
 } from './envelope.js';

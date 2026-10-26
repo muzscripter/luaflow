@@ -1,0 +1,106 @@
+import type { Capability, CapabilityState, ConnectionMethod } from '@luaflow/db';
+import type { GrantedScope } from './roblox-port.js';
+
+/** Scopes LuaFlow's OAuth app requests (registered with Roblox; read-only). */
+export const OAUTH_SCOPES = [
+  'openid',
+  'profile',
+  'developer-product:read',
+  'game-pass:read',
+  'universe.analytics:read',
+] as const;
+
+interface CapabilityRule {
+  capability: Capability;
+  label: string;
+  /** Scope the capability needs; null when no scope is listed (universe info). */
+  scope: string | null;
+  /** Methods with no supported Roblox API for this capability. */
+  unsupported?: readonly ConnectionMethod[];
+}
+
+export const CAPABILITY_RULES: readonly CapabilityRule[] = [
+  { capability: 'UNIVERSE_READ', label: 'Experience details', scope: null },
+  {
+    capability: 'DEVELOPER_PRODUCT_READ',
+    label: 'Developer products',
+    scope: 'developer-product:read',
+  },
+  { capability: 'GAME_PASS_READ', label: 'Game passes', scope: 'game-pass:read' },
+  { capability: 'ANALYTICS_READ', label: 'Analytics', scope: 'universe.analytics:read' },
+  {
+    capability: 'INSTANCE_READ',
+    label: 'Place instances',
+    scope: 'universe.place.instance:read',
+    // Roblox documents the instance API for API keys only.
+    unsupported: ['ROBLOX_OAUTH'],
+  },
+];
+
+export interface CapabilityResult {
+  capability: Capability;
+  state: CapabilityState;
+  detail: string | null;
+}
+
+export interface DiscoveryInput {
+  method: ConnectionMethod;
+  universeId: string;
+  scopes: readonly GrantedScope[];
+  /** OAuth only: universes the grant covers. */
+  grantedUniverses: readonly string[] | 'all' | null;
+  /** Result of reading the universe with this connection. */
+  universe: { ok: true; displayName: string } | { ok: false; detail: string };
+}
+
+function scopeCovers(scopes: readonly GrantedScope[], scope: string, universeId: string) {
+  return scopes.some(
+    (granted) =>
+      granted.scope === scope && (granted.universeId === null || granted.universeId === universeId),
+  );
+}
+
+/** Pure: decides each capability's state for one experience and one connection. */
+export function evaluateCapabilities(input: DiscoveryInput): CapabilityResult[] {
+  const coversUniverse =
+    input.method !== 'ROBLOX_OAUTH' ||
+    input.grantedUniverses === 'all' ||
+    (input.grantedUniverses ?? []).includes(input.universeId);
+
+  return CAPABILITY_RULES.map((rule): CapabilityResult => {
+    if (rule.unsupported?.includes(input.method)) {
+      return {
+        capability: rule.capability,
+        state: 'UNSUPPORTED',
+        detail: 'Roblox only offers this through API keys.',
+      };
+    }
+    if (!coversUniverse) {
+      return {
+        capability: rule.capability,
+        state: 'MISSING_SCOPE',
+        detail: 'This experience was not selected when the connection was authorized.',
+      };
+    }
+    if (rule.scope === null) {
+      return input.universe.ok
+        ? { capability: rule.capability, state: 'AVAILABLE', detail: input.universe.displayName }
+        : { capability: rule.capability, state: 'ERROR', detail: input.universe.detail };
+    }
+    if (!scopeCovers(input.scopes, rule.scope, input.universeId)) {
+      return {
+        capability: rule.capability,
+        state: 'MISSING_SCOPE',
+        detail: `Needs the ${rule.scope} scope for this experience.`,
+      };
+    }
+    return { capability: rule.capability, state: 'AVAILABLE', detail: null };
+  });
+}
+
+/** Splits an OAuth `scope` string into grants (OAuth grants are not universe-limited here). */
+export function parseScopeString(scope: string): GrantedScope[] {
+  return [...new Set(scope.split(/\s+/).filter((s) => /^[a-z][a-z0-9.:-]{0,95}$/.test(s)))].map(
+    (value) => ({ scope: value, universeId: null }),
+  );
+}
