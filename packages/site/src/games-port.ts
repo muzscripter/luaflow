@@ -9,7 +9,11 @@ export interface LiveGame {
   iconUrl: string | null;
   /** Wide 16:9 game picture, when Roblox has one. */
   thumbnailUrl: string | null;
+  /** Every wide picture Roblox has for the game, in its order, up to MAX_MEDIA. */
+  media: string[];
 }
+
+const MAX_MEDIA = 10;
 
 /** Reads public numbers for a set of experiences. */
 export interface GamesPort {
@@ -84,7 +88,7 @@ export class RobloxPublicGames implements GamesPort {
         IconsResponse,
       ).catch(() => ({ data: [] })),
       this.get(
-        `https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${query}&countPerUniverse=1&defaults=true&size=768x432&format=Png&isCircular=false`,
+        `https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${query}&countPerUniverse=${MAX_MEDIA}&defaults=true&size=768x432&format=Png&isCircular=false`,
         ThumbnailsResponse,
       ).catch(() => ({ data: [] })),
     ]);
@@ -93,12 +97,13 @@ export class RobloxPublicGames implements GamesPort {
         .filter((i) => i.state === 'Completed' && i.imageUrl && ICON_HOST.test(i.imageUrl))
         .map((i) => [String(i.targetId), i.imageUrl ?? null]),
     );
-    const thumbnailFor = new Map<string, string>();
+    const mediaFor = new Map<string, string[]>();
     for (const entry of thumbnails.data) {
-      const first = entry.thumbnails.find(
-        (t) => t.state === 'Completed' && t.imageUrl && ICON_HOST.test(t.imageUrl),
-      );
-      if (first?.imageUrl) thumbnailFor.set(String(entry.universeId), first.imageUrl);
+      const urls = entry.thumbnails
+        .filter((t) => t.state === 'Completed' && t.imageUrl && ICON_HOST.test(t.imageUrl))
+        .map((t) => t.imageUrl ?? '')
+        .slice(0, MAX_MEDIA);
+      if (urls.length > 0) mediaFor.set(String(entry.universeId), urls);
     }
     for (const game of games.data) {
       const id = String(game.id);
@@ -109,7 +114,8 @@ export class RobloxPublicGames implements GamesPort {
         playing: game.playing,
         visits: game.visits,
         iconUrl: iconFor.get(id) ?? null,
-        thumbnailUrl: thumbnailFor.get(id) ?? null,
+        thumbnailUrl: mediaFor.get(id)?.[0] ?? null,
+        media: mediaFor.get(id) ?? [],
       });
     }
     return result;
@@ -151,6 +157,7 @@ export class DemoGames implements GamesPort {
         visits: 3_400_000 * (index + 1),
         iconUrl: null,
         thumbnailUrl: null,
+        media: [],
       });
     });
     return Promise.resolve(result);

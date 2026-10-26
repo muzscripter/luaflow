@@ -26,6 +26,7 @@ const live = (id: string, playing: number): LiveGame => ({
   visits: playing * 1000,
   iconUrl: null,
   thumbnailUrl: null,
+  media: [],
 });
 
 describe('ShowcaseService', () => {
@@ -123,6 +124,8 @@ describe('RobloxPublicGames', () => {
     expect(result.get('2')?.iconUrl).toBeNull();
     expect(result.get('1')?.thumbnailUrl).toBe('https://tr.rbxcdn.com/wide/768/432/Image/Png');
     expect(result.get('2')?.thumbnailUrl).toBeNull();
+    expect(result.get('1')?.media).toEqual(['https://tr.rbxcdn.com/wide/768/432/Image/Png']);
+    expect(result.get('2')?.media).toEqual([]);
     expect(result.get('2')?.playing).toBe(7);
   });
 

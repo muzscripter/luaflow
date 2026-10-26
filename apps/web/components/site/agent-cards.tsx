@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { GlassFold } from '@/components/site/fx/glass-fold';
+import TiltedCard, { TiltedCardLayer } from '@/components/site/reactbits/TiltedCard';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
@@ -29,12 +30,31 @@ function AgentCard({
   children: ReactNode;
 }) {
   return (
-    <figure
-      className="relative flex aspect-[7/10] flex-col overflow-hidden rounded-2xl p-7 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]"
-      style={{ background: surface }}
+    <TiltedCard
+      className="aspect-[7/10] w-full"
+      containerWidth="100%"
+      containerHeight="auto"
+      imageWidth="100%"
+      imageHeight="100%"
+      radius={16}
+      rotateAmplitude={8}
+      scaleOnHover={1.03}
+      glare={0.35}
+      shadow={0.6}
+      showTooltip={false}
+      gyroscope={false}
+      altText={name}
     >
-      <div className="flex flex-1 items-center justify-center">{children}</div>
-      <figcaption className={cn(tone === 'light' ? 'text-white' : 'text-[#111113]')}>
+      <div className="absolute inset-0" style={{ background: surface }} />
+      <TiltedCardLayer depth={18} className="flex items-center justify-center px-7 pb-28">
+        {children}
+      </TiltedCardLayer>
+      <div
+        className={cn(
+          'absolute inset-x-7 bottom-7',
+          tone === 'light' ? 'text-white' : 'text-[#111113]',
+        )}
+      >
         <span className="flex items-center gap-2.5">
           {/* Brand marks from svgl; decorative next to the written name. */}
           <img src={logo} alt="" className="size-6" />
@@ -48,8 +68,8 @@ function AgentCard({
         >
           {caption}
         </span>
-      </figcaption>
-    </figure>
+      </div>
+    </TiltedCard>
   );
 }
 

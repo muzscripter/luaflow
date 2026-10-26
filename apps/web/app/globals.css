@@ -471,3 +471,33 @@
     --logo-spot: 85%;
   }
 }
+
+/* Integrations hub: a short light that travels from each tool into ShipLua. */
+.site-hub-pulse {
+  stroke-dasharray: 0.18 1;
+  stroke-dashoffset: 1.18;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-hub-pulse {
+    animation: hub-pulse 4.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+}
+@keyframes hub-pulse {
+  0% {
+    stroke-dashoffset: 1.18;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  45% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  50%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}

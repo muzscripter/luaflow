@@ -9,10 +9,12 @@ import { BRAND_BUTTON } from '@/components/site/cta';
 import { AuditConsole } from '@/components/site/audit-console';
 import { Faq } from '@/components/site/faq';
 import { GlassFold } from '@/components/site/fx/glass-fold';
+import { IntegrationsHub } from '@/components/site/integrations-hub';
 import { LiveOpsPlan } from '@/components/site/liveops-plan';
 import { LogoCloud } from '@/components/site/logo-cloud';
 import { OpsPreview } from '@/components/site/ops-preview';
 import { ReleaseBoard } from '@/components/site/release-board';
+import SpecularButton from '@/components/site/reactbits/SpecularButton';
 import { ScriptCheckDemo } from '@/components/site/script-check-demo';
 import { PluginDock } from '@/components/site/showcase';
 import { Button } from '@/components/ui/button';
@@ -274,8 +276,8 @@ export default async function HomePage() {
 
       {/* Tools */}
       <section className="mx-auto max-w-[1200px] px-4 pb-24 sm:px-6 md:pb-32">
-        <h2 className="site-reveal t-hero-2 mb-10">Works where you build</h2>
-        <div className="site-reveal">
+        <IntegrationsHub />
+        <div className="site-reveal mt-20">
           <ToolsRow />
         </div>
       </section>
@@ -561,9 +563,15 @@ export default async function HomePage() {
                 Create a workspace <ArrowRight />
               </Link>
             </Button>
-            <Button asChild variant="secondary" size="lg" className="rounded-lg">
-              <Link href="/contact">Talk to us</Link>
-            </Button>
+            <SpecularButton
+              href="/contact"
+              size="sm"
+              radius={8}
+              baseColor="#3a3d4a"
+              lineColor="#b9caff"
+            >
+              Talk to us
+            </SpecularButton>
           </div>
           <p className="mt-6 text-xs text-fg-3">No card, no Roblox password.</p>
         </div>
