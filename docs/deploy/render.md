@@ -11,12 +11,13 @@ Basic Postgres at $6; Key Value is on the free plan).
 
 1. Sign in to Render with GitHub and allow access to `muzscripter/luaflow`.
 2. New → **Blueprint** → pick the repo. Render reads `render.yaml` and lists the five resources.
-3. It asks for the values marked `sync: false`. For now enter a placeholder such as
-   `https://luaflow-web.onrender.com` in each (`WEB_ORIGINS`, `APP_URL`, `API_PUBLIC_URL`,
-   `NEXT_PUBLIC_API_ORIGIN`), then **Apply**.
-4. When `luaflow-web` is up, copy its real URL from its page and set it as the value of all four
-   variables (the first three live in the `luaflow-shared` environment group). Redeploy
-   `luaflow-web` (the URL is read at build time) and `luaflow-api`.
+3. It asks only for `NEXT_PUBLIC_API_ORIGIN` (Render does not prompt for `sync: false` values in an
+   environment group). Enter a placeholder such as `https://luaflow-web.onrender.com`, then
+   **Apply**. The API fails on this first deploy because the group is incomplete; that is expected.
+4. Open Environment Groups → `luaflow-shared` → Edit and add `WEB_ORIGINS`, `APP_URL` and
+   `API_PUBLIC_URL` with the same placeholder. Save, then **Manual sync** the Blueprint.
+5. When `luaflow-web` is up, copy its real URL from its page and set it as the value of all four
+   variables. Redeploy `luaflow-web` (the URL is read at build time) and `luaflow-api`.
 
 ## 2. What happens on each API deploy
 
