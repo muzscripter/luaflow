@@ -58,8 +58,13 @@ export function AuditConsole({ report }: { report: SampleReport }) {
 
       <div className="grid md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)_minmax(0,1.1fr)]">
         {/* Explorer */}
-        <nav aria-label="Scripts in the sample place" className="hidden border-r border-line py-2 md:block">
-          <p className="px-3 pb-1.5 font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">Explorer</p>
+        <nav
+          aria-label="Scripts in the sample place"
+          className="hidden border-r border-line py-2 md:block"
+        >
+          <p className="px-3 pb-1.5 font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">
+            Explorer
+          </p>
           <button
             type="button"
             onClick={() => setScriptFilter(null)}
@@ -94,7 +99,10 @@ export function AuditConsole({ report }: { report: SampleReport }) {
                     <span className="min-w-0 flex-1 truncate">{name}</span>
                     {script.worst ? (
                       <span className="flex items-center gap-1 font-mono text-2xs text-fg-3">
-                        <span className={cn('size-1.5 rounded-full', severityBar(script.worst))} aria-hidden />
+                        <span
+                          className={cn('size-1.5 rounded-full', severityBar(script.worst))}
+                          aria-hidden
+                        />
                         {script.findings}
                       </span>
                     ) : null}
@@ -108,7 +116,10 @@ export function AuditConsole({ report }: { report: SampleReport }) {
         {/* Findings */}
         <div className="relative border-line lg:border-r">
           {!reduceMotion ? (
-            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/4 animate-scan bg-gradient-to-b from-transparent via-signal/[0.04] to-transparent" />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-1/4 animate-scan bg-gradient-to-b from-transparent via-signal/[0.04] to-transparent"
+            />
           ) : null}
           <ul className="scrollbar-thin max-h-[420px] overflow-y-auto py-1" aria-label="Findings">
             {visible.map((finding, index) => (
@@ -130,7 +141,9 @@ export function AuditConsole({ report }: { report: SampleReport }) {
                   <span className="flex items-center gap-2">
                     <SeverityBadge severity={finding.severity} />
                     <span className="truncate font-mono text-2xs text-fg-3">
-                      {finding.scriptPath ? `${finding.scriptPath.split('.').at(-1)}:${finding.line}` : 'project'}
+                      {finding.scriptPath
+                        ? `${finding.scriptPath.split('.').at(-1)}:${finding.line}`
+                        : 'project'}
                     </span>
                   </span>
                   <span className="text-[13px] leading-snug text-fg">{finding.title}</span>
@@ -157,7 +170,9 @@ export function AuditConsole({ report }: { report: SampleReport }) {
               />
             ) : null}
             <div className="rounded-md bg-signal/[0.06] p-3 shadow-[inset_0_0_0_1px_rgb(200_240_75/0.18)]">
-              <p className="font-mono text-2xs tracking-[0.12em] text-signal uppercase">Proposed fix</p>
+              <p className="font-mono text-2xs tracking-[0.12em] text-signal uppercase">
+                Proposed fix
+              </p>
               <p className="mt-1 text-xs leading-5 text-fg">{selected.fix}</p>
             </div>
           </div>

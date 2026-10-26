@@ -44,7 +44,10 @@ export function SiteFooter() {
             <ul className="mt-3 space-y-2">
               {column.links.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="text-xs text-fg-3 transition-colors hover:text-fg">
+                  <Link
+                    href={link.href}
+                    className="text-xs text-fg-3 transition-colors hover:text-fg"
+                  >
                     {link.label}
                   </Link>
                 </li>

@@ -34,7 +34,9 @@ export function SiteHeader() {
     <header
       className={cn(
         'sticky top-0 z-40 transition-[background-color,border-color] duration-200',
-        scrolled || open ? 'border-b border-line bg-bg/85 backdrop-blur-md' : 'border-b border-transparent',
+        scrolled || open
+          ? 'border-b border-line bg-bg/85 backdrop-blur-md'
+          : 'border-b border-transparent',
       )}
     >
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4 sm:px-6">
@@ -76,9 +78,17 @@ export function SiteHeader() {
         </Button>
       </div>
       {open ? (
-        <nav id="mobile-nav" aria-label="Main" className="border-t border-line px-4 pt-2 pb-4 md:hidden">
+        <nav
+          id="mobile-nav"
+          aria-label="Main"
+          className="border-t border-line px-4 pt-2 pb-4 md:hidden"
+        >
           {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="block rounded-md px-2 py-2.5 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg">
+            <Link
+              key={item.href}
+              href={item.href}
+              className="block rounded-md px-2 py-2.5 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
+            >
               {item.label}
             </Link>
           ))}

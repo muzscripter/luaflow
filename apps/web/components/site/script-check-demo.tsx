@@ -57,7 +57,11 @@ export function ScriptCheckDemo() {
   return (
     <div className="grid overflow-hidden rounded-xl bg-surface hairline lg:grid-cols-2">
       <div className="flex min-w-0 flex-col border-b border-line lg:border-r lg:border-b-0">
-        <div className="flex items-center gap-1 border-b border-line px-2 py-1.5" role="radiogroup" aria-label="Script type">
+        <div
+          className="flex items-center gap-1 border-b border-line px-2 py-1.5"
+          role="radiogroup"
+          aria-label="Script type"
+        >
           {CLASSES.map((value) => (
             <button
               key={value}
@@ -73,7 +77,9 @@ export function ScriptCheckDemo() {
               {value}
             </button>
           ))}
-          <span className="ml-auto pr-1 font-mono text-2xs text-fg-3">{source.length.toLocaleString()} / 65,536</span>
+          <span className="ml-auto pr-1 font-mono text-2xs text-fg-3">
+            {source.length.toLocaleString()} / 65,536
+          </span>
         </div>
         <label htmlFor="script-check-source" className="sr-only">
           Luau source to check
@@ -87,7 +93,11 @@ export function ScriptCheckDemo() {
         />
         <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2.5">
           <p className="text-2xs text-fg-3">Checked in memory, never stored.</p>
-          <Button variant="primary" onClick={() => void run()} disabled={state.kind === 'running' || !source.trim()}>
+          <Button
+            variant="primary"
+            onClick={() => void run()}
+            disabled={state.kind === 'running' || !source.trim()}
+          >
             {state.kind === 'running' ? <Loader2 className="animate-spin" /> : <Play />}
             Run checks
           </Button>
@@ -111,7 +121,10 @@ export function ScriptCheckDemo() {
           </div>
         ) : null}
         {state.kind === 'error' ? (
-          <div role="alert" className="m-4 rounded-md bg-danger/10 p-4 text-sm text-danger hairline">
+          <div
+            role="alert"
+            className="m-4 rounded-md bg-danger/10 p-4 text-sm text-danger hairline"
+          >
             {state.message}
           </div>
         ) : null}
@@ -131,7 +144,9 @@ export function ScriptCheckDemo() {
                 <li key={`${finding.ruleId}-${index}`} className="space-y-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <SeverityBadge severity={finding.severity} />
-                    {finding.line ? <span className="font-mono text-2xs text-fg-3">line {finding.line}</span> : null}
+                    {finding.line ? (
+                      <span className="font-mono text-2xs text-fg-3">line {finding.line}</span>
+                    ) : null}
                     <span className="font-mono text-2xs text-fg-3">{finding.ruleId}</span>
                   </div>
                   <p className="text-sm font-medium">{finding.title}</p>

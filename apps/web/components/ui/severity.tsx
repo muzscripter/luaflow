@@ -31,7 +31,13 @@ export const severityBar = (s: SeverityDto) => BAR[s];
 export const severityLabel = (s: SeverityDto) => LABEL[s];
 
 /** Severity is shown with shape (bars) and text, never by color alone. */
-export function SeverityBadge({ severity, className }: { severity: SeverityDto; className?: string }) {
+export function SeverityBadge({
+  severity,
+  className,
+}: {
+  severity: SeverityDto;
+  className?: string;
+}) {
   const level = 5 - SEVERITIES.indexOf(severity);
   return (
     <span
@@ -65,11 +71,18 @@ export function SeverityMeter({
 }) {
   const total = SEVERITIES.reduce((sum, s) => sum + (counts[s] ?? 0), 0);
   return (
-    <div className={cn('flex h-1.5 w-full overflow-hidden rounded-full bg-surface-3', className)} aria-hidden>
+    <div
+      className={cn('flex h-1.5 w-full overflow-hidden rounded-full bg-surface-3', className)}
+      aria-hidden
+    >
       {total > 0
         ? SEVERITIES.map((s) =>
             counts[s] ? (
-              <span key={s} className={BAR[s]} style={{ width: `${((counts[s] ?? 0) / total) * 100}%` }} />
+              <span
+                key={s}
+                className={BAR[s]}
+                style={{ width: `${((counts[s] ?? 0) / total) * 100}%` }}
+              />
             ) : null,
           )
         : null}

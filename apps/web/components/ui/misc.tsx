@@ -21,7 +21,13 @@ export function Tag({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
   );
 }
 
-export function StatusDot({ tone, pulse }: { tone: 'ok' | 'warn' | 'danger' | 'idle' | 'signal'; pulse?: boolean }) {
+export function StatusDot({
+  tone,
+  pulse,
+}: {
+  tone: 'ok' | 'warn' | 'danger' | 'idle' | 'signal';
+  pulse?: boolean;
+}) {
   const color = {
     ok: 'bg-ok',
     warn: 'bg-warn',
@@ -29,7 +35,12 @@ export function StatusDot({ tone, pulse }: { tone: 'ok' | 'warn' | 'danger' | 'i
     idle: 'bg-fg-3',
     signal: 'bg-signal',
   }[tone];
-  return <span aria-hidden className={cn('inline-block size-1.5 rounded-full', color, pulse && 'animate-pulse-dot')} />;
+  return (
+    <span
+      aria-hidden
+      className={cn('inline-block size-1.5 rounded-full', color, pulse && 'animate-pulse-dot')}
+    />
+  );
 }
 
 /**
@@ -73,7 +84,12 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={cn('font-mono text-2xs font-medium tracking-[0.14em] text-fg-3 uppercase', className)}>
+    <p
+      className={cn(
+        'font-mono text-2xs font-medium tracking-[0.14em] text-fg-3 uppercase',
+        className,
+      )}
+    >
       {children}
     </p>
   );

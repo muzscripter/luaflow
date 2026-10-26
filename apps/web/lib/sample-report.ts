@@ -48,7 +48,9 @@ export function getSampleReport(): SampleReport {
   if (cached) {
     return cached;
   }
-  const xml = buildPlaceXml(brokenShop, [{ className: 'RemoteEvent', path: 'ReplicatedStorage.Remotes.AddCoins' }]);
+  const xml = buildPlaceXml(brokenShop, [
+    { className: 'RemoteEvent', path: 'ReplicatedStorage.Remotes.AddCoins' },
+  ]);
   const project = parseRobloxXml(Buffer.from(xml), 'rbxlx');
   const report = runAudit(project);
   const findings: SampleFinding[] = report.findings.map((f) => ({
@@ -74,10 +76,9 @@ export function getSampleReport(): SampleReport {
       worst: ORDER.find((sev) => own.some((f) => f.severity === sev)) ?? null,
     };
   });
-  const bySeverity = Object.fromEntries(ORDER.map((s) => [s, findings.filter((f) => f.severity === s).length])) as Record<
-    SeverityDto,
-    number
-  >;
+  const bySeverity = Object.fromEntries(
+    ORDER.map((s) => [s, findings.filter((f) => f.severity === s).length]),
+  ) as Record<SeverityDto, number>;
   cached = {
     fileName: 'sample-shop.rbxlx',
     durationMs: Math.max(1, report.durationMs),
@@ -90,5 +91,11 @@ export function getSampleReport(): SampleReport {
 }
 
 export function getRuleCatalog() {
-  return RULES.map(({ id, title, category, description, version }) => ({ id, title, category, description, version }));
+  return RULES.map(({ id, title, category, description, version }) => ({
+    id,
+    title,
+    category,
+    description,
+    version,
+  }));
 }

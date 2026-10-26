@@ -7,14 +7,27 @@ import { cn } from '@/lib/cn';
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className={cn('size-5', className)}>
-      <rect x="0.5" y="0.5" width="23" height="23" rx="6" className="fill-surface-3 stroke-line-strong" />
+      <rect
+        x="0.5"
+        y="0.5"
+        width="23"
+        height="23"
+        rx="6"
+        className="fill-surface-3 stroke-line-strong"
+      />
       <path
         d="M17.66 8.5A6.5 6.5 0 1 0 18.5 12"
         className="stroke-fg"
         strokeWidth="1.75"
         strokeLinecap="round"
       />
-      <path d="M12 12h6.5" className="stroke-fg-3" strokeWidth="1.25" strokeLinecap="round" strokeDasharray="1.5 2" />
+      <path
+        d="M12 12h6.5"
+        className="stroke-fg-3"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeDasharray="1.5 2"
+      />
       <circle cx="18.5" cy="8.6" r="1.9" className="fill-signal" />
     </svg>
   );
