@@ -128,19 +128,19 @@ function Story({
   className?: string;
 }) {
   return (
-    <section id={id} className={cn('scroll-mt-14 border-t border-line', className)}>
-      <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16">
-          <div>
-            <p className="t-eyebrow flex items-center gap-3">
-              {label}
-              {status ? <AvailabilityTag status={status} /> : null}
-            </p>
-            <h2 className="t-hero-2 mt-2">{title}</h2>
-          </div>
-          <div className="max-w-xl text-[15px] leading-7 text-fg-2">{body}</div>
+    <section id={id} className={cn('scroll-mt-14', className)}>
+      <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-32">
+        <div className="site-reveal mx-auto max-w-3xl text-center">
+          <p className="t-eyebrow flex items-center justify-center gap-3">
+            {label}
+            {status ? <AvailabilityTag status={status} /> : null}
+          </p>
+          <h2 className="t-hero-2 mt-3">{title}</h2>
+          <div className="mx-auto mt-5 max-w-2xl text-[17px] leading-8 text-fg-3">{body}</div>
         </div>
-        <div className="mt-10 md:mt-12">{children}</div>
+        <div className="site-reveal site-bezel mt-12 md:mt-16">
+          <div className="site-bezel-inner">{children}</div>
+        </div>
       </div>
     </section>
   );
@@ -171,18 +171,11 @@ export default async function HomePage() {
         </div>
 
         <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-28">
-          <Link
-            href="/#status"
-            className="inline-flex items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1 text-xs text-fg-2 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-colors hover:text-fg"
-          >
-            <span aria-hidden className="size-1.5 rounded-full bg-ok" />
-            Early access, free for studios
-          </Link>
-          <h1 className="t-hero mt-6 max-w-[21ch]">
+          <h1 className="t-hero max-w-[21ch] motion-safe:animate-fade-up">
             Built for how Roblox studios ship.{' '}
             <span className="text-fg-3">Audits, releases and AI operations in one place.</span>
           </h1>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
+          <div className="mt-9 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
             <Button asChild size="lg" className={BRAND_BUTTON}>
               <Link href="/signup">
                 Start free
@@ -202,7 +195,7 @@ export default async function HomePage() {
           id="product"
           className="mx-auto mt-16 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-20"
         >
-          <div className="site-bezel">
+          <div className="site-bezel motion-safe:animate-fade-up motion-safe:[animation-delay:240ms]">
             <div className="site-bezel-inner">
               <OpsPreview />
             </div>
@@ -215,12 +208,12 @@ export default async function HomePage() {
 
       {/* Live sentence */}
       {showcase && !showcase.isDemo && showcase.totals.playing !== null ? (
-        <section className="mx-auto max-w-[1200px] px-4 pt-24 sm:px-6 md:pt-32">
+        <section className="site-reveal mx-auto max-w-[1200px] px-4 pt-24 sm:px-6 md:pt-32">
           <p className="t-hero-2 max-w-[24ch]">
             <span className="underline decoration-brand decoration-2 underline-offset-8">
               {formatNumber(showcase.totals.playing)}
             </span>{' '}
-            people are playing games run on ShipLua right now.{' '}
+            people are playing games that run on ShipLua right now.{' '}
             <span className="text-fg-3">From solo developers to full studios.</span>
           </p>
           <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
@@ -255,7 +248,7 @@ export default async function HomePage() {
           <div className="site-smoke top-[30%] left-[30%] h-[420px] w-[720px] opacity-50" />
         </div>
         <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-32">
-          <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
+          <div className="site-reveal mb-12 flex flex-wrap items-end justify-between gap-6">
             <div>
               <h2 className="t-hero-2">More than audits</h2>
               <p className="t-lead mt-3 max-w-[44ch]">
@@ -267,14 +260,18 @@ export default async function HomePage() {
               <Link href="/experiences">See games on ShipLua</Link>
             </Button>
           </div>
-          <ModuleBento game={showcase && !showcase.isDemo ? (showcase.games[0] ?? null) : null} />
+          <div className="site-reveal">
+            <ModuleBento game={showcase && !showcase.isDemo ? (showcase.games[0] ?? null) : null} />
+          </div>
         </div>
       </section>
 
       {/* Tools */}
       <section className="mx-auto max-w-[1200px] px-4 pb-24 sm:px-6 md:pb-32">
-        <h2 className="t-hero-2 mb-10">Works where you build</h2>
-        <ToolsRow />
+        <h2 className="site-reveal t-hero-2 mb-10">Works where you build</h2>
+        <div className="site-reveal">
+          <ToolsRow />
+        </div>
       </section>
 
       <Story
@@ -326,31 +323,33 @@ export default async function HomePage() {
       </Story>
 
       {/* Guardian */}
-      <section id="guardian" className="scroll-mt-14 border-t border-line">
-        <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16">
+      <section id="guardian" className="scroll-mt-14">
+        <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-32">
+          <div className="site-reveal mx-auto max-w-3xl text-center">
             <div>
-              <p className="t-eyebrow flex items-center gap-3">
+              <p className="t-eyebrow flex items-center justify-center gap-3">
                 Guardian
                 <AvailabilityTag status="available" />
               </p>
-              <h2 className="t-hero-2 mt-2">Audits for the code your players depend on.</h2>
+              <h2 className="t-hero-2 mt-3">Audits for the code your players depend on.</h2>
             </div>
-            <p className="max-w-xl text-[15px] leading-7 text-fg-2">
+            <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-8 text-fg-3">
               {ruleCount} versioned rules for purchases, remotes, data saves, performance and code
               quality, with the exact line and a fix you can paste. Critical findings surface on the
               studio overview.
             </p>
           </div>
-          <div className="mt-10 md:mt-12">
-            <AuditConsole report={report} />
-            <p className="mt-3 text-xs text-fg-3">
+          <div className="site-reveal mt-12 md:mt-16">
+            <div className="site-bezel">
+              <AuditConsole report={report} />
+            </div>
+            <p className="mt-3 text-center text-xs text-fg-3">
               Real output from Guardian on a sample shop place. Pick a finding, a script or a
               severity.
             </p>
           </div>
 
-          <div className="mt-16 grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-20">
+          <div className="site-reveal mt-20 grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-20">
             <div className="max-w-xl">
               <h3 className="t-h3">Run it inside Studio.</h3>
               <p className="mt-2 text-[15px] leading-7 text-fg-2">
@@ -378,23 +377,25 @@ export default async function HomePage() {
       </section>
 
       {/* Try it */}
-      <section id="try" className="scroll-mt-14 border-t border-line bg-bg-subtle">
+      <section id="try" className="scroll-mt-14">
         <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
-          <div className="mb-10 max-w-2xl">
+          <div className="site-reveal mx-auto mb-12 max-w-3xl text-center">
             <p className="t-eyebrow">Try Guardian</p>
-            <h2 className="t-hero-2 mt-2">Check a script without signing up.</h2>
-            <p className="t-lead mt-4 max-w-xl">
+            <h2 className="t-hero-2 mt-3">Check a script without signing up.</h2>
+            <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-8 text-fg-3">
               Paste any Luau script. The same rules run on our servers, answer in milliseconds and
               keep nothing.
             </p>
           </div>
-          <ScriptCheckDemo />
+          <div className="site-reveal site-bezel">
+            <ScriptCheckDemo />
+          </div>
         </div>
       </section>
 
       {/* Permissions */}
-      <section id="permissions" className="scroll-mt-14 border-t border-line">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-12 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
+      <section id="permissions" className="scroll-mt-14">
+        <div className="site-reveal mx-auto grid max-w-[1200px] grid-cols-1 gap-12 px-4 py-24 sm:px-6 md:py-32 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
           <div>
             <p className="t-eyebrow">Permissions</p>
             <h2 className="t-hero-2 mt-2">People decide. Agents propose.</h2>
@@ -472,22 +473,22 @@ export default async function HomePage() {
       </section>
 
       {/* Status */}
-      <section id="status" className="scroll-mt-14 border-t border-line">
-        <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <section id="status" className="scroll-mt-14">
+        <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-32">
+          <div className="site-reveal mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
             <div>
               <p className="t-eyebrow">Status</p>
-              <h2 className="t-hero-2 mt-2">What works today.</h2>
+              <h2 className="t-hero-2 mt-3">What works today.</h2>
             </div>
-            <p className="flex flex-wrap gap-x-5 gap-y-1">
+            <p className="flex flex-wrap justify-center gap-x-5 gap-y-1">
               {(Object.keys(AVAILABILITY) as Availability[]).map((key) => (
                 <AvailabilityTag key={key} status={key} />
               ))}
             </p>
           </div>
-          <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="site-reveal mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STATUS.map((group) => (
-              <div key={group.area}>
+              <div key={group.area} className="site-bezel p-5">
                 <h3 className="border-b border-line pb-3 text-sm font-medium text-fg">
                   {group.area}
                 </h3>
@@ -515,12 +516,9 @@ export default async function HomePage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="scroll-mt-14 border-t border-line">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
-          <div>
-            <p className="t-eyebrow">FAQ</p>
-            <h2 className="t-hero-2 mt-2">Questions before you join</h2>
-          </div>
+      <section id="faq" className="scroll-mt-14">
+        <div className="site-reveal mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-4 py-24 sm:px-6 md:py-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+          <h2 className="t-hero-2 max-w-[11ch]">Questions before you join</h2>
           <Faq items={FAQ} />
         </div>
       </section>

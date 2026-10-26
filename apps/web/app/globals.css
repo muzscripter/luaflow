@@ -238,3 +238,26 @@
     transform: rotateZ(4deg);
   }
 }
+
+/* Marketing site: sections rise into place as they scroll in (no JavaScript, Chromium-based
+   browsers; elsewhere they simply appear). */
+@keyframes site-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(32px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .site-reveal {
+      animation: site-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 22%;
+    }
+  }
+}
