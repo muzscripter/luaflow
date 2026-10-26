@@ -1,5 +1,5 @@
 import { loadConfig } from '@luaflow/config';
-import { createPrismaClient } from '@luaflow/db';
+import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import { createLogger } from '@luaflow/observability';
 import { DevLogInvitationNotifier, UnconfiguredInvitationNotifier } from '@luaflow/orgs';
 import { createApp } from './app.factory.js';
@@ -8,6 +8,9 @@ async function main() {
   const config = loadConfig();
   const logger = createLogger({ name: 'luaflow-api', level: config.logLevel });
   const db = createPrismaClient({ databaseUrl: config.databaseUrl });
+  if (config.isProduction) {
+    await assertRestrictedDatabaseRole(db);
+  }
   const webOrigin = config.webOrigins[0] ?? 'http://localhost:3000';
   const invitationNotifier = config.isProduction
     ? new UnconfiguredInvitationNotifier()

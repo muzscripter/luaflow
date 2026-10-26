@@ -27,7 +27,8 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U luaflow" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_test
+      DATABASE_URL: postgresql://luaflow_app:luaflow_app@localhost:5432/luaflow_test
+      MIGRATION_DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_test
       SHADOW_DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_shadow
     steps:
       - uses: actions/checkout@v5
@@ -37,8 +38,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Create shadow database
-        run: PGPASSWORD=luaflow psql -h localhost -U luaflow -d luaflow_test -c 'CREATE DATABASE luaflow_shadow'
+      - name: Provision roles and shadow database
+        run: |
+          PGPASSWORD=luaflow psql -h localhost -U luaflow -d luaflow_test -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE luaflow_app LOGIN PASSWORD 'luaflow_app' NOSUPERUSER NOBYPASSRLS" \
+            -c 'CREATE DATABASE luaflow_shadow'
       - run: pnpm db:validate
       - run: pnpm db:generate
       - name: Migrations match schema (drift check)

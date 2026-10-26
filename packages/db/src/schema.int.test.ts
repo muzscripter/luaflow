@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createPrismaClient } from './client.js';
 import { isUniqueViolation } from './errors.js';
+import { inspectDatabaseRole } from './role-check.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -17,6 +18,9 @@ async function createOrg(slug = `org-${randomUUID().slice(0, 8)}`) {
   return db.organization.create({ data: { id: randomUUID(), slug, name: 'Test org' } });
 }
 
+// The app role lacks the privilege outright; the schema owner is stopped by the trigger.
+const REJECTED = /append-only|permission denied/;
+
 describe('database constraints', () => {
   it('rejects UPDATE, DELETE and TRUNCATE on audit_logs', async () => {
     const entry = await db.auditLog.create({
@@ -24,9 +28,9 @@ describe('database constraints', () => {
     });
     await expect(
       db.auditLog.update({ where: { id: entry.id }, data: { action: 'tampered' } }),
-    ).rejects.toThrow(/append-only/);
-    await expect(db.auditLog.delete({ where: { id: entry.id } })).rejects.toThrow(/append-only/);
-    await expect(db.$executeRawUnsafe('TRUNCATE audit_logs')).rejects.toThrow(/append-only/);
+    ).rejects.toThrow(REJECTED);
+    await expect(db.auditLog.delete({ where: { id: entry.id } })).rejects.toThrow(REJECTED);
+    await expect(db.$executeRawUnsafe('TRUNCATE audit_logs')).rejects.toThrow(REJECTED);
     const stillThere = await db.auditLog.findUnique({ where: { id: entry.id } });
     expect(stillThere?.action).toBe('test.append_only');
   });
@@ -77,5 +81,13 @@ describe('database constraints', () => {
         data: { id: randomUUID(), orgId: org.id, userId: user.id, role: 'VIEWER' },
       }),
     ).rejects.toSatisfy((error) => isUniqueViolation(error));
+  });
+});
+
+describe('application role', () => {
+  it('connects as a role that cannot bypass row-level security', async () => {
+    const info = await inspectDatabaseRole(db);
+    expect(info.superuser).toBe(false);
+    expect(info.bypassRls).toBe(false);
   });
 });

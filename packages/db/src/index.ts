@@ -13,3 +13,8 @@ export type {
   UserToken,
 } from './generated/prisma/client.js';
 export { OrgRole, ActorType, UserStatus, UserTokenPurpose } from './generated/prisma/enums.js';
+export {
+  assertRestrictedDatabaseRole,
+  inspectDatabaseRole,
+  type DatabaseRoleInfo,
+} from './role-check.js';
