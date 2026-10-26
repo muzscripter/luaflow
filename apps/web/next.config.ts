@@ -9,7 +9,9 @@ const config: NextConfig = {
   // forwards /v1 to it. Browser requests then stay same-origin, so the SameSite=Lax session cookie
   // is sent, and NEXT_PUBLIC_API_ORIGIN is set to the web's own public URL.
   async rewrites() {
-    const internal = process.env.API_INTERNAL_URL;
+    const value = process.env.API_INTERNAL_URL;
+    // Render hands over host:port without a scheme; Railway docs give a full URL.
+    const internal = value && !/^https?:\/\//.test(value) ? `http://${value}` : value;
     return internal ? [{ source: '/v1/:path*', destination: `${internal}/v1/:path*` }] : [];
   },
   async headers() {

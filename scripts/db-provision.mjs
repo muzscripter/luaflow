@@ -38,13 +38,29 @@ const client = new Client({ connectionString: ownerUrl });
 await client.connect();
 try {
   const { rows } = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
-  const verb = rows.length === 0 ? 'CREATE' : 'ALTER';
+  // Only a superuser may set SUPERUSER/BYPASSRLS, so an existing role just gets its password;
+  // the attribute check below then refuses a role that could bypass row-level security.
+  const template =
+    rows.length === 0
+      ? 'CREATE ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE'
+      : 'ALTER ROLE %I WITH LOGIN PASSWORD %L';
   // format() quotes the identifier and the password literal on the server side.
-  const { rows: sql } = await client.query(
-    `SELECT format('${verb} ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE', $1::text, $2::text) AS stmt`,
-    [role, password],
-  );
+  const { rows: sql } = await client.query('SELECT format($1, $2::text, $3::text) AS stmt', [
+    template,
+    role,
+    password,
+  ]);
   await client.query(sql[0].stmt);
+  const { rows: attrs } = await client.query(
+    'SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1',
+    [role],
+  );
+  if (attrs[0]?.rolsuper || attrs[0]?.rolbypassrls) {
+    console.error(
+      'db-provision: the application role can bypass row-level security. Fix it first.',
+    );
+    process.exit(1);
+  }
   const { rows: grant } = await client.query(
     `SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), $1::text) AS stmt`,
     [role],
@@ -55,7 +71,7 @@ try {
     [role],
   );
   await client.query(usage[0].stmt);
-  console.log(`db-provision: application role ${verb === 'CREATE' ? 'created' : 'verified'}.`);
+  console.log(`db-provision: application role ${rows.length === 0 ? 'created' : 'verified'}.`);
 } finally {
   await client.end();
 }

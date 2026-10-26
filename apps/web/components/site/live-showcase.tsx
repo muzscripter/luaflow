@@ -12,6 +12,24 @@ export function StudioStrip({ studios }: { studios: string[] }) {
   if (studios.length === 0) {
     return null;
   }
+  // A short list reads better standing still than looping.
+  if (studios.length < 5) {
+    return (
+      <section aria-label="Studios building with LuaFlow" className="border-y border-line py-8">
+        <p className="mb-6 text-center text-xs text-fg-3">Studios building with LuaFlow</p>
+        <ul className="flex flex-wrap items-center justify-center gap-x-12 gap-y-4 px-4">
+          {studios.map((studio) => (
+            <li
+              key={studio}
+              className="text-[15px] font-semibold tracking-[-0.02em] whitespace-nowrap text-fg-2"
+            >
+              {studio}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
   const row = (hidden: boolean) => (
     <ul
       aria-hidden={hidden || undefined}
