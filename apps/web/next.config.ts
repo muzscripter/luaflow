@@ -5,6 +5,13 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@luaflow/contracts', '@luaflow/policy'],
+  // When the API has no public hostname of its own (Railway's private network), the web server
+  // forwards /v1 to it. Browser requests then stay same-origin, so the SameSite=Lax session cookie
+  // is sent, and NEXT_PUBLIC_API_ORIGIN is set to the web's own public URL.
+  async rewrites() {
+    const internal = process.env.API_INTERNAL_URL;
+    return internal ? [{ source: '/v1/:path*', destination: `${internal}/v1/:path*` }] : [];
+  },
   async headers() {
     return [
       {
