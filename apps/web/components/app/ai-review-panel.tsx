@@ -59,8 +59,8 @@ function Item({ finding }: { finding: AiReviewFindingDto }) {
             label={`${finding.scriptPath}:${finding.line}`}
           />
           <p className="text-sm text-fg-2">{finding.explanation}</p>
-          <div className="rounded-md border border-signal/20 bg-signal/[0.04] p-3">
-            <p className="text-2xs font-medium tracking-wide text-fg-3 uppercase">Suggested fix</p>
+          <div className="rounded-md bg-bg-subtle hairline p-3">
+            <p className="text-2xs font-medium text-fg-3">Suggested fix</p>
             <p className="mt-1 text-sm whitespace-pre-wrap text-fg">{finding.fix}</p>
           </div>
         </div>
@@ -83,7 +83,7 @@ export function AiReviewPanel({ projectId, runId }: { projectId: string; runId: 
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-sm font-medium text-fg">
-            <Sparkles className="size-4 text-signal" aria-hidden />
+            <Sparkles className="size-4 text-fg-2" aria-hidden />
             AI review
           </h2>
           <p className="mt-0.5 text-xs text-fg-3">

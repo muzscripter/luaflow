@@ -123,7 +123,7 @@ function Report({
             >
               <div className="bg-surface p-4">
                 <p className="text-xs text-fg-3">Findings</p>
-                <p className="mt-1 font-display text-3xl font-semibold tabular-nums">
+                <p className="mt-1 text-3xl font-semibold tracking-[-0.03em]">
                   {report.findings.length}
                 </p>
                 <SeverityMeter counts={counts} className="mt-3" />
@@ -140,14 +140,17 @@ function Report({
                 </p>
               </div>
               {SEVERITIES.map((s) => (
-                <div key={s} className="flex items-end justify-between bg-surface p-4 sm:block">
+                <div
+                  key={s}
+                  className="flex items-center justify-between bg-surface px-4 py-2.5 sm:block sm:p-4"
+                >
                   <p className="flex items-center gap-1.5 text-xs text-fg-3">
                     <span aria-hidden className={cn('size-1.5 rounded-full', severityBar(s))} />
                     {severityLabel(s)}
                   </p>
                   <p
                     className={cn(
-                      'font-display text-2xl font-semibold tabular-nums sm:mt-1',
+                      'text-lg font-semibold tracking-[-0.02em] sm:mt-1 sm:text-2xl',
                       counts[s] === 0 && 'text-fg-3',
                     )}
                   >
@@ -194,7 +197,7 @@ function Report({
                   className={cn(
                     '-mb-px border-b-2 px-3 py-2 text-sm capitalize transition-colors',
                     tab === value
-                      ? 'border-signal text-fg'
+                      ? 'border-fg text-fg'
                       : 'border-transparent text-fg-3 hover:text-fg',
                   )}
                 >

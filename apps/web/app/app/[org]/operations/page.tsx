@@ -24,7 +24,7 @@ export default function OperationsPage() {
       <div className="mx-auto -mt-2 max-w-6xl px-4 pb-10 sm:px-6 lg:px-8">
         <ol
           aria-label="Operation lifecycle"
-          className="flex flex-wrap items-center gap-2 font-mono text-2xs text-fg-3 uppercase"
+          className="flex flex-wrap items-center gap-2 text-2xs text-fg-3"
         >
           {STAGES.map((stage, index) => (
             <li key={stage} className="flex items-center gap-2">

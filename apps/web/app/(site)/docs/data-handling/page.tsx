@@ -34,7 +34,7 @@ export default function DataHandlingPage() {
       />
       <div className="mt-10 overflow-x-auto rounded-lg hairline">
         <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="bg-surface text-2xs tracking-[0.1em] text-fg-3 uppercase">
+          <thead className="bg-surface text-2xs font-medium text-fg-3">
             <tr>
               <th className="px-4 py-2.5 font-mono font-medium">Data</th>
               <th className="px-4 py-2.5 font-mono font-medium">What we keep</th>

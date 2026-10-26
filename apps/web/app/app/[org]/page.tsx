@@ -51,7 +51,7 @@ function GettingStarted() {
     { title: 'Invite your team', done: false },
   ];
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
       <NoExperiences />
       <Panel title="Getting started">
         <ol className="space-y-3">
@@ -60,7 +60,7 @@ function GettingStarted() {
               <span
                 className={cn(
                   'flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-2xs',
-                  step.done ? 'bg-signal text-signal-ink' : 'text-fg-3 hairline',
+                  step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
                 )}
               >
                 {step.done ? <Check className="size-3" aria-hidden /> : index + 1}
@@ -122,7 +122,7 @@ function Dashboard({ projects }: { projects: ProjectDto[] }) {
         />
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Panel
           title="Needs attention"
           bodyClassName="p-0"
@@ -201,7 +201,7 @@ function Stat({
       <p className="text-xs text-fg-3">{label}</p>
       <p
         className={cn(
-          'mt-1 font-display text-3xl font-semibold tabular-nums',
+          'mt-1 text-3xl font-semibold tracking-[-0.03em]',
           tone === 'danger' && 'text-danger',
         )}
       >

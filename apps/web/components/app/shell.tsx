@@ -25,7 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh">
       <a
         href="#main"
-        className="sr-only z-50 rounded-md bg-signal px-3 py-2 text-signal-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 rounded-md bg-fg px-3 py-2 text-bg focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
@@ -79,9 +79,7 @@ function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
         {NAV_GROUPS.map((group, index) => (
           <div key={group.label ?? index} className={cn(index > 0 && 'mt-5')}>
             {group.label ? (
-              <p className="mb-1 px-2 font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">
-                {group.label}
-              </p>
+              <p className="mb-1 px-2 text-2xs font-medium text-fg-3">{group.label}</p>
             ) : null}
             <ul className="space-y-px">
               {group.items.map((item) => {
@@ -95,7 +93,7 @@ function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
                       aria-current={active ? 'page' : undefined}
                       className={cn(
                         'group flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg',
-                        active && 'bg-surface-2 text-fg shadow-[inset_2px_0_0_var(--color-signal)]',
+                        active && 'bg-surface-2 text-fg shadow-[inset_2px_0_0_var(--color-fg)]',
                       )}
                     >
                       <item.icon
@@ -106,11 +104,7 @@ function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
                         aria-hidden
                       />
                       <span className="flex-1 truncate">{item.label}</span>
-                      {item.soon ? (
-                        <span className="font-mono text-[10px] tracking-wide text-fg-3 uppercase">
-                          Soon
-                        </span>
-                      ) : null}
+                      {item.soon ? <span className="text-2xs text-fg-4">Soon</span> : null}
                     </Link>
                   </li>
                 );
@@ -143,7 +137,7 @@ function WorkspaceSwitcher() {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="start" sideOffset={6} className={menuContent}>
-          <DropdownMenu.Label className="px-2 py-1.5 font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">
+          <DropdownMenu.Label className="px-2 py-1.5 text-2xs font-medium text-fg-3">
             Workspaces
           </DropdownMenu.Label>
           {(orgs.data ?? []).map((item) => (
@@ -151,7 +145,7 @@ function WorkspaceSwitcher() {
               <Link href={`/app/${item.org.slug}`}>
                 <span className="flex-1 truncate">{item.org.name}</span>
                 {item.org.id === org.id ? (
-                  <Check className="size-3.5 text-signal" aria-hidden />
+                  <Check className="size-3.5 text-fg-2" aria-hidden />
                 ) : null}
               </Link>
             </DropdownMenu.Item>

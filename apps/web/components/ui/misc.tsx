@@ -25,7 +25,7 @@ export function StatusDot({
   tone,
   pulse,
 }: {
-  tone: 'ok' | 'warn' | 'danger' | 'idle' | 'signal';
+  tone: 'ok' | 'warn' | 'danger' | 'idle' | 'accent';
   pulse?: boolean;
 }) {
   const color = {
@@ -33,7 +33,7 @@ export function StatusDot({
     warn: 'bg-warn',
     danger: 'bg-danger',
     idle: 'bg-fg-3',
-    signal: 'bg-signal',
+    accent: 'bg-accent',
   }[tone];
   return (
     <span
@@ -83,14 +83,5 @@ export function Skeleton({ className }: { className?: string }) {
 }
 
 export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <p
-      className={cn(
-        'font-mono text-2xs font-medium tracking-[0.14em] text-fg-3 uppercase',
-        className,
-      )}
-    >
-      {children}
-    </p>
-  );
+  return <p className={cn('text-xs font-medium text-fg-3', className)}>{children}</p>;
 }

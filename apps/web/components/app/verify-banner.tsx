@@ -30,7 +30,7 @@ export function VerifyEmailBanner() {
           type="button"
           onClick={() => resend.mutate()}
           disabled={resend.isPending}
-          className="text-fg underline underline-offset-4 hover:text-signal disabled:opacity-60"
+          className="text-fg underline underline-offset-4 hover:text-fg-2 disabled:opacity-60"
         >
           Send a new link
         </button>

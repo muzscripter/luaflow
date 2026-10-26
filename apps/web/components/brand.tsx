@@ -1,34 +1,28 @@
 import { cn } from '@/lib/cn';
 
 /**
- * LuaFlow mark: an orbit with a gap and a signal point, read as "a system under watch".
- * Drawn on a 24px grid so it stays crisp at 16–32px.
+ * LuaFlow mark: two nested channels that run down and turn into the same output, each ending
+ * at a node. Reads as code flowing into a checked result. Drawn on a 24px grid for 16–32px.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className={cn('size-5', className)}>
-      <rect
-        x="0.5"
-        y="0.5"
-        width="23"
-        height="23"
-        rx="6"
-        className="fill-surface-3 stroke-line-strong"
-      />
+      <rect width="24" height="24" rx="6" className="fill-fg" />
       <path
-        d="M17.66 8.5A6.5 6.5 0 1 0 18.5 12"
-        className="stroke-fg"
-        strokeWidth="1.75"
+        d="M7 5.5V12a5.5 5.5 0 0 0 5.5 5.5h2.75"
+        className="stroke-bg"
+        strokeWidth="2"
         strokeLinecap="round"
       />
       <path
-        d="M12 12h6.5"
-        className="stroke-fg-3"
-        strokeWidth="1.25"
+        d="M11.25 5.5V9.5a3.25 3.25 0 0 0 3.25 3.25h.75"
+        className="stroke-bg"
+        strokeWidth="2"
         strokeLinecap="round"
-        strokeDasharray="1.5 2"
+        opacity="0.55"
       />
-      <circle cx="18.5" cy="8.6" r="1.9" className="fill-signal" />
+      <circle cx="18" cy="17.5" r="1.75" className="fill-bg" />
+      <circle cx="18" cy="12.75" r="1.75" className="fill-bg" opacity="0.55" />
     </svg>
   );
 }
@@ -37,7 +31,7 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
       <LogoMark />
-      <span className="font-display text-[15px] font-semibold tracking-[-0.02em]">LuaFlow</span>
+      <span className="text-[15px] font-semibold tracking-[-0.025em]">LuaFlow</span>
     </span>
   );
 }

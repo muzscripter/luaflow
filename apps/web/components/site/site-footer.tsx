@@ -5,8 +5,9 @@ const COLUMNS = [
   {
     title: 'Product',
     links: [
-      { href: '/#product', label: 'Guardian audits' },
-      { href: '/#roadmap', label: 'What’s available' },
+      { href: '/#product', label: 'Script audits' },
+      { href: '/#studio', label: 'Studio plugin' },
+      { href: '/#status', label: 'What’s available' },
       { href: '/pricing', label: 'Pricing' },
     ],
   },
@@ -30,11 +31,11 @@ const COLUMNS = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="space-y-3">
           <Wordmark />
           <p className="max-w-xs text-xs leading-5 text-fg-3">
-            Operations platform for Roblox studios. Not affiliated with or endorsed by Roblox
+            Roblox development, under control. Not affiliated with or endorsed by Roblox
             Corporation.
           </p>
         </div>
@@ -57,9 +58,9 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-2xs text-fg-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-2xs text-fg-3 sm:px-6">
           <span>© {new Date().getFullYear()} LuaFlow</span>
-          <span className="font-mono">Early access · Guardian engine v1</span>
+          <span>Early access</span>
         </div>
       </div>
     </footer>

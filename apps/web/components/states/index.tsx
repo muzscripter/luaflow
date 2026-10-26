@@ -18,7 +18,7 @@ export function LoadingState({
       className={cn('flex items-center gap-3 p-6 text-sm text-fg-3', className)}
     >
       <span
-        className="size-3.5 animate-spin rounded-full border-2 border-line-strong border-t-signal"
+        className="size-3.5 animate-spin rounded-full border-2 border-line-strong border-t-fg"
         aria-hidden
       />
       {label}
@@ -42,7 +42,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center rounded-lg border border-dashed border-line-strong px-6 py-12 text-center',
+        'flex flex-col items-center rounded-lg bg-bg-subtle px-6 py-12 hairline text-center',
         className,
       )}
     >
@@ -106,7 +106,7 @@ export function PermissionDeniedState({ action }: { action: string }) {
 /** Shown wherever data comes from a mock adapter or sample, never live Roblox data. */
 export function DemoDataBadge({ label = 'Sample data' }: { label?: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-warn/40 whitespace-nowrap bg-warn/10 px-1.5 py-0.5 font-mono text-2xs font-medium text-warn">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-warn/[0.08] px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-warn shadow-[inset_0_0_0_1px_rgb(217_164_65/0.3)]">
       <span className="size-1 rounded-full bg-warn" aria-hidden />
       {label}
     </span>

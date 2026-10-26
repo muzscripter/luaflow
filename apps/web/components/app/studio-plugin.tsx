@@ -96,7 +96,7 @@ export function StudioPluginPanel() {
                 <ul className="divide-y divide-line rounded-md hairline">
                   {items.map((item) => (
                     <li key={item.id} className="flex items-center gap-3 px-3 py-2">
-                      <MonitorSmartphone className="size-4 shrink-0 text-signal" aria-hidden />
+                      <MonitorSmartphone className="size-4 shrink-0 text-fg-2" aria-hidden />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-fg">
                           {item.label} <span className="text-fg-3">→ {item.project.name}</span>

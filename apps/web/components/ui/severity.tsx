@@ -11,12 +11,13 @@ const LABEL: Record<SeverityDto, string> = {
   INFO: 'Info',
 };
 
+// Neutral chip, coloured text and bars: the level is readable without a wall of colour.
 const TONE: Record<SeverityDto, string> = {
-  CRITICAL: 'text-sev-critical bg-sev-critical/10 shadow-[inset_0_0_0_1px_rgb(255_90_95/0.25)]',
-  HIGH: 'text-sev-high bg-sev-high/10 shadow-[inset_0_0_0_1px_rgb(255_138_61/0.25)]',
-  MEDIUM: 'text-sev-medium bg-sev-medium/10 shadow-[inset_0_0_0_1px_rgb(242_193_78/0.22)]',
-  LOW: 'text-sev-low bg-sev-low/10 shadow-[inset_0_0_0_1px_rgb(108_166_255/0.22)]',
-  INFO: 'text-sev-info bg-sev-info/10 shadow-[inset_0_0_0_1px_rgb(138_144_153/0.22)]',
+  CRITICAL: 'text-sev-critical',
+  HIGH: 'text-sev-high',
+  MEDIUM: 'text-sev-medium',
+  LOW: 'text-sev-low',
+  INFO: 'text-sev-info',
 };
 
 const BAR: Record<SeverityDto, string> = {
@@ -42,7 +43,7 @@ export function SeverityBadge({
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center gap-1.5 rounded-sm px-1.5 font-mono text-2xs font-medium tracking-wide uppercase',
+        'inline-flex h-5 items-center gap-1.5 rounded-sm bg-surface-2 px-1.5 text-2xs font-medium hairline',
         TONE[severity],
         className,
       )}

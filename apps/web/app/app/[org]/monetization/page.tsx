@@ -137,7 +137,7 @@ function Cell({ label, value, ids }: { label: string; value: number; ids: string
   return (
     <div className="bg-surface p-4">
       <p className="text-xs text-fg-3">{label}</p>
-      <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-[-0.03em]">{value}</p>
       {ids.length > 0 ? (
         <p className="mt-1 truncate font-mono text-2xs text-fg-3" title={ids.join(', ')}>
           {ids.slice(0, 4).join(' · ')}

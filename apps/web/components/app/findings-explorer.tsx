@@ -123,7 +123,7 @@ export function FindingsExplorer({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search title, script or rule"
-              className="h-7 w-full rounded-md bg-bg-subtle pr-2 pl-7 text-xs text-fg hairline placeholder:text-fg-3 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-signal)]"
+              className="h-7 w-full rounded-md bg-bg-subtle pr-2 pl-7 text-xs text-fg hairline placeholder:text-fg-3 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-accent)]"
             />
           </label>
         </div>
@@ -152,7 +152,7 @@ export function FindingsExplorer({
                   aria-current={active ? 'true' : undefined}
                   className={cn(
                     'block w-full px-4 py-3 text-left transition-colors hover:bg-surface-2',
-                    active && 'bg-surface-2 shadow-[inset_2px_0_0_var(--color-signal)]',
+                    active && 'bg-surface-2 shadow-[inset_2px_0_0_var(--color-fg)]',
                     (finding.status === 'FALSE_POSITIVE' || finding.status === 'ACCEPTED_RISK') &&
                       'opacity-60',
                   )}

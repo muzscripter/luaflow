@@ -119,9 +119,7 @@ function ExperienceView({ project }: { project: ProjectDto }) {
               aria-current={tab === value ? 'page' : undefined}
               className={cn(
                 '-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm capitalize transition-colors',
-                tab === value
-                  ? 'border-signal text-fg'
-                  : 'border-transparent text-fg-3 hover:text-fg',
+                tab === value ? 'border-fg text-fg' : 'border-transparent text-fg-3 hover:text-fg',
               )}
             >
               {value}
@@ -334,7 +332,7 @@ function AuditHistory({ project }: { project: ProjectDto }) {
                       {run.source?.fileName ?? 'Upload'}
                     </Link>
                     {index === 0 ? (
-                      <span className="rounded-sm bg-signal/10 px-1.5 font-mono text-2xs text-signal">
+                      <span className="rounded-sm bg-surface-3 px-1.5 font-mono text-2xs text-fg-2">
                         latest
                       </span>
                     ) : null}

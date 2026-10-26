@@ -62,7 +62,7 @@ function Toggle({
         type="checkbox"
         name={name}
         defaultChecked={defaultChecked}
-        className="mt-0.5 size-4 shrink-0 accent-[var(--color-signal)]"
+        className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
       />
       <span>
         <span className="block text-sm text-fg">{label}</span>

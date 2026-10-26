@@ -131,12 +131,12 @@ export function UploadAudit({
         className={cn(
           'relative flex flex-col items-center justify-center rounded-lg border border-dashed border-line-strong bg-bg-subtle text-center transition-colors',
           compact ? 'px-4 py-6' : 'px-6 py-12',
-          dragging && 'border-signal bg-signal/[0.04]',
+          dragging && 'border-fg-3 bg-surface',
         )}
       >
         {working ? (
           <div role="status" aria-live="polite" className="flex flex-col items-center gap-3">
-            <Loader2 className="size-5 animate-spin text-signal" aria-hidden />
+            <Loader2 className="size-5 animate-spin text-fg-2" aria-hidden />
             <p className="text-sm text-fg">{state.label}</p>
             <p className="text-xs text-fg-3">Large places can take a few seconds.</p>
           </div>
@@ -201,7 +201,7 @@ export function UploadAudit({
             checked={aiReview}
             disabled={working}
             onChange={(event) => chooseReview(event.target.checked)}
-            className="mt-0.5 size-4 accent-[var(--color-signal)]"
+            className="mt-0.5 size-4 accent-[var(--color-accent)]"
           />
           <span className="min-w-0">
             <span className="block text-sm text-fg">Also have AI review the riskiest scripts</span>

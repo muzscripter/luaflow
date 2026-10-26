@@ -38,7 +38,7 @@ function ExperienceTable({ projects }: { projects: ProjectDto[] }) {
     <div className="overflow-hidden rounded-lg bg-surface hairline">
       <table className="w-full text-sm">
         <thead className="border-b border-line text-left">
-          <tr className="font-mono text-2xs tracking-[0.1em] text-fg-3 uppercase">
+          <tr className="text-2xs font-medium text-fg-3">
             <th className="px-4 py-2.5 font-medium">Experience</th>
             <th className="hidden px-4 py-2.5 font-medium md:table-cell">Open findings</th>
             <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Last audit</th>

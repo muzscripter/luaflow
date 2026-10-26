@@ -98,7 +98,7 @@ export function NextSteps({ projects }: { projects: ProjectDto[] }) {
                   href={to}
                   className="group flex items-center gap-3 px-4 py-3 hover:bg-surface-2"
                 >
-                  <Icon className="size-4 shrink-0 text-signal" aria-hidden />
+                  <Icon className="size-4 shrink-0 text-fg-2" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-fg">{title}</span>
                     <span className="block text-xs text-fg-3">{detail}</span>

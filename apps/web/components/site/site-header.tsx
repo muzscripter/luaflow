@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 
 const NAV = [
   { href: '/#product', label: 'Product' },
-  { href: '/#how-it-works', label: 'How it works' },
+  { href: '/#studio', label: 'Studio plugin' },
   { href: '/security', label: 'Security' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
@@ -35,11 +35,11 @@ export function SiteHeader() {
       className={cn(
         'sticky top-0 z-40 transition-[background-color,border-color] duration-200',
         scrolled || open
-          ? 'border-b border-line bg-bg/85 backdrop-blur-md'
+          ? 'border-b border-line bg-bg/90 backdrop-blur-md'
           : 'border-b border-transparent',
       )}
     >
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-8 px-4 sm:px-6">
         <Link href="/" className="shrink-0 rounded-sm" aria-label="LuaFlow home">
           <Wordmark />
         </Link>
@@ -66,7 +66,7 @@ export function SiteHeader() {
             <Link href="/login">Log in</Link>
           </Button>
           <Button asChild variant="primary" size="md">
-            <Link href="/signup">Start an audit</Link>
+            <Link href="/signup">Get started</Link>
           </Button>
         </div>
         <Button
@@ -101,7 +101,7 @@ export function SiteHeader() {
               <Link href="/login">Log in</Link>
             </Button>
             <Button asChild variant="primary" size="lg">
-              <Link href="/signup">Start an audit</Link>
+              <Link href="/signup">Get started</Link>
             </Button>
           </div>
         </nav>

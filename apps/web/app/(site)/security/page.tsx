@@ -97,10 +97,7 @@ export default function SecurityPage() {
       <div className="mt-14 space-y-12">
         {CONTROLS.map((group) => (
           <section key={group.area} aria-labelledby={`sec-${group.area}`}>
-            <h2
-              id={`sec-${group.area}`}
-              className="font-mono text-2xs tracking-[0.14em] text-fg-3 uppercase"
-            >
+            <h2 id={`sec-${group.area}`} className="text-2xs font-medium text-fg-3">
               {group.area}
             </h2>
             <dl className="mt-4 divide-y divide-line border-y border-line">

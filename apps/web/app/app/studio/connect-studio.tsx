@@ -97,7 +97,6 @@ export function ConnectStudio() {
 
   return (
     <div className="relative flex min-h-dvh flex-col">
-      <div aria-hidden className="bg-grid absolute inset-0 opacity-60" />
       <header className="relative mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
         <Wordmark />
         <Button asChild variant="ghost" size="sm">
@@ -122,9 +121,7 @@ export function ConnectStudio() {
             </div>
           ) : (
             <>
-              <p className="font-mono text-2xs tracking-[0.14em] text-signal uppercase">
-                Roblox Studio
-              </p>
+              <p className="text-2xs font-medium text-fg-3">Roblox Studio</p>
               <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight">
                 Connect the LuaFlow plugin
               </h1>
@@ -159,7 +156,7 @@ export function ConnectStudio() {
                   </Field>
                   {pairing.data ? (
                     <p className="flex items-center gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm hairline">
-                      <MonitorSmartphone className="size-4 shrink-0 text-signal" aria-hidden />
+                      <MonitorSmartphone className="size-4 shrink-0 text-fg-2" aria-hidden />
                       <span className="min-w-0 truncate">
                         {pairing.data.placeName
                           ? `Studio with “${pairing.data.placeName}” open`
@@ -191,7 +188,7 @@ export function ConnectStudio() {
                     <p className="text-sm text-fg-2">
                       This workspace has no experiences yet.{' '}
                       <Link
-                        className="text-signal underline"
+                        className="text-fg underline"
                         href={`/app/${org?.org.slug}/experiences`}
                       >
                         Add one

@@ -23,12 +23,7 @@ export function ComingSoon({
 }) {
   return (
     <>
-      <PageHeader
-        title={title}
-        meta={
-          <span className="font-mono tracking-wide text-fg-3 uppercase">Not available yet</span>
-        }
-      />
+      <PageHeader title={title} meta={<span className="text-fg-3">Not available yet</span>} />
       <PageBody>
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
           <section className="rounded-lg bg-surface p-6 hairline">
@@ -48,17 +43,13 @@ export function ComingSoon({
           <div className="space-y-4">
             {dependsOn ? (
               <section className="rounded-lg p-5 hairline">
-                <h2 className="font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">
-                  Depends on
-                </h2>
+                <h2 className="text-2xs font-medium text-fg-3">Depends on</h2>
                 <div className="mt-2 text-sm leading-6 text-fg-2">{dependsOn}</div>
               </section>
             ) : null}
             {today ? (
-              <section className="rounded-lg border border-signal/20 bg-signal/[0.03] p-5">
-                <h2 className="font-mono text-2xs tracking-[0.12em] text-signal uppercase">
-                  Works today
-                </h2>
+              <section className="rounded-lg bg-bg-subtle p-5 hairline">
+                <h2 className="text-2xs font-medium text-fg-3">Works today</h2>
                 <div className="mt-2 text-sm leading-6 text-fg-2">{today}</div>
               </section>
             ) : null}

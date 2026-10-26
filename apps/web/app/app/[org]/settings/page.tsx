@@ -26,13 +26,15 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      <PageBody className="max-w-3xl space-y-6">
-        {can('org.update') ? <WorkspaceSettings /> : null}
-        <AssistantSettingsPanel />
-        <StudioPluginPanel />
-        <Account />
-        <TwoStepSignIn />
-        <Sessions />
+      <PageBody>
+        <div className="max-w-3xl space-y-6">
+          {can('org.update') ? <WorkspaceSettings /> : null}
+          <AssistantSettingsPanel />
+          <StudioPluginPanel />
+          <Account />
+          <TwoStepSignIn />
+          <Sessions />
+        </div>
       </PageBody>
     </>
   );
@@ -185,7 +187,7 @@ function SessionRow({
         <p className="truncate text-sm text-fg">
           {describeAgent(session.userAgent)}
           {session.current ? (
-            <span className="ml-2 font-mono text-2xs text-signal">THIS DEVICE</span>
+            <span className="ml-2 font-mono text-2xs text-fg-2">THIS DEVICE</span>
           ) : null}
         </p>
         <p className="truncate text-xs text-fg-3">

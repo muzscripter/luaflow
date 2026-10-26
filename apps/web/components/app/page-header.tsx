@@ -35,9 +35,7 @@ export function PageHeader({
         ) : null}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <h1 className="truncate font-display text-2xl font-semibold tracking-[-0.025em]">
-              {title}
-            </h1>
+            <h1 className="truncate text-xl font-semibold tracking-[-0.02em]">{title}</h1>
             {description ? (
               <p className="mt-1.5 max-w-2xl text-sm text-fg-2">{description}</p>
             ) : null}

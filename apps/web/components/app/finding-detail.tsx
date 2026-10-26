@@ -102,7 +102,7 @@ export function FindingDetail({
       ) : null}
 
       <Section title="Proposed fix">
-        <div className="rounded-md border border-signal/20 bg-signal/[0.04] p-4">
+        <div className="rounded-md bg-bg-subtle hairline p-4">
           <p className="text-sm text-fg">{finding.recommendation.summary}</p>
           {finding.recommendation.steps.length > 0 ? (
             <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-fg-2 marker:text-fg-3">
@@ -127,7 +127,7 @@ export function FindingDetail({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-6">
-      <h3 className="mb-2 font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">{title}</h3>
+      <h3 className="mb-2 text-2xs font-medium text-fg-3">{title}</h3>
       <div className="text-sm leading-6 text-fg-2">{children}</div>
     </section>
   );
@@ -191,7 +191,7 @@ function TriageMenu({
               >
                 <Check
                   className={cn(
-                    'mt-0.5 size-3.5 shrink-0 text-signal',
+                    'mt-0.5 size-3.5 shrink-0 text-fg-2',
                     status !== finding.status && 'invisible',
                   )}
                   aria-hidden

@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
   if (sentTo) {
     return (
       <div className="space-y-4">
-        <MailCheck className="size-6 text-signal" aria-hidden />
+        <MailCheck className="size-6 text-fg-2" aria-hidden />
         <h1 className="font-display text-2xl font-semibold tracking-tight">Check your email</h1>
         <p className="text-sm text-fg-2">
           If an account exists for <span className="text-fg">{sentTo}</span>, a reset link is on its

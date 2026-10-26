@@ -152,7 +152,7 @@ export function ScriptCheckDemo() {
                   <p className="text-sm font-medium">{finding.title}</p>
                   <p className="text-xs leading-5 text-fg-2">{finding.impact}</p>
                   <p className="text-xs leading-5 text-fg">
-                    <span className="text-signal">Fix · </span>
+                    <span className="text-fg-2">Fix · </span>
                     {finding.recommendation.summary}
                   </p>
                 </li>

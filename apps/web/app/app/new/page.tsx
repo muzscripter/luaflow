@@ -57,7 +57,6 @@ export default function NewWorkspacePage() {
 
   return (
     <div className="relative flex min-h-dvh flex-col">
-      <div aria-hidden className="bg-grid absolute inset-0 opacity-60" />
       <header className="relative mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
         <Wordmark />
         {hasOrgs ? (
@@ -68,7 +67,7 @@ export default function NewWorkspacePage() {
       </header>
       <main id="main" className="relative flex flex-1 justify-center px-4 pt-8 pb-16 sm:pt-16">
         <div className="w-full max-w-sm animate-fade-up">
-          <p className="font-mono text-2xs tracking-[0.14em] text-signal uppercase">
+          <p className="text-2xs font-medium text-fg-3">
             {hasOrgs ? 'New workspace' : 'Step 1 of 2'}
           </p>
           <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight">

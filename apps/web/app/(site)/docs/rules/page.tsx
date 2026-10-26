@@ -30,10 +30,7 @@ export default function RulesPage() {
           }
           return (
             <section key={category} aria-labelledby={`cat-${category}`}>
-              <h2
-                id={`cat-${category}`}
-                className="font-mono text-2xs tracking-[0.14em] text-fg-3 uppercase"
-              >
+              <h2 id={`cat-${category}`} className="text-2xs font-medium text-fg-3">
                 {CATEGORY_LABEL[category] ?? category} · {inCategory.length}
               </h2>
               <ul className="mt-4 divide-y divide-line border-y border-line">

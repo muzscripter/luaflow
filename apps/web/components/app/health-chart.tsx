@@ -8,7 +8,7 @@ const HEIGHT = 160;
 const PAD = { top: 10, right: 8, bottom: 22, left: 40 };
 
 /**
- * One series, one axis. Bars or a 2px line in the signal colour, recessive grid, a hover
+ * One series, one axis. Bars or a 2px line in the accent colour, recessive grid, a hover
  * tooltip per point and a table view for screen readers and exact values.
  */
 export function HealthChart({ chart }: { chart: HealthChartDto }) {
@@ -115,7 +115,7 @@ export function HealthChart({ chart }: { chart: HealthChartDto }) {
                     <path
                       key={p.label}
                       d={`M${left},${base} V${base - h + r} Q${left},${base - h} ${left + r},${base - h} H${left + w - r} Q${left + w},${base - h} ${left + w},${base - h + r} V${base} Z`}
-                      fill="var(--color-signal)"
+                      fill="var(--color-accent)"
                       opacity={hover === null || hover === i ? 1 : 0.45}
                     />
                   );
@@ -124,7 +124,7 @@ export function HealthChart({ chart }: { chart: HealthChartDto }) {
                 <>
                   <polyline
                     fill="none"
-                    stroke="var(--color-signal)"
+                    stroke="var(--color-accent)"
                     strokeWidth={2}
                     strokeLinejoin="round"
                     strokeLinecap="round"
@@ -145,7 +145,7 @@ export function HealthChart({ chart }: { chart: HealthChartDto }) {
                         cx={x(hover)}
                         cy={y(active.value)}
                         r={4}
-                        fill="var(--color-signal)"
+                        fill="var(--color-accent)"
                         stroke="var(--color-surface-2)"
                         strokeWidth={2}
                       />

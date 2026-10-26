@@ -223,7 +223,7 @@ function AskPanel({
             onClick={() => start.mutate({ task })}
             className="flex gap-3 rounded-md bg-bg-subtle p-3 text-left hairline transition-colors hover:bg-surface-2 disabled:opacity-60"
           >
-            <Icon className="mt-0.5 size-4 shrink-0 text-signal" aria-hidden />
+            <Icon className="mt-0.5 size-4 shrink-0 text-fg-2" aria-hidden />
             <span className="min-w-0">
               <span className="block text-sm text-fg">{label}</span>
               <span className="block text-xs text-fg-3">{description}</span>
@@ -336,9 +336,7 @@ function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto })
       <div className="space-y-5 p-4">
         {output.sections.map((section, sectionIndex) => (
           <section key={sectionIndex}>
-            <h3 className="mb-2 font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">
-              {section.heading}
-            </h3>
+            <h3 className="mb-2 text-2xs font-medium text-fg-3">{section.heading}</h3>
             <ol className="space-y-3">
               {section.items.map((item, itemIndex) => (
                 <li key={itemIndex} className="rounded-md bg-bg-subtle p-3 hairline">
@@ -368,9 +366,7 @@ function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto })
         {output.playerMessage ? (
           <section>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">
-                For players
-              </h3>
+              <h3 className="text-2xs font-medium text-fg-3">For players</h3>
               <Button
                 size="sm"
                 variant="ghost"
@@ -392,9 +388,7 @@ function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto })
         ) : null}
         {output.dataGaps.length > 0 ? (
           <section>
-            <h3 className="mb-1 font-mono text-2xs tracking-[0.12em] text-fg-3 uppercase">
-              Would answer better with
-            </h3>
+            <h3 className="mb-1 text-2xs font-medium text-fg-3">Would answer better with</h3>
             <ul className="list-disc space-y-0.5 pl-5 text-xs text-fg-3">
               {output.dataGaps.map((gap, index) => (
                 <li key={index}>{gap}</li>
