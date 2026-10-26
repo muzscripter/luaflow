@@ -111,7 +111,7 @@ export function HeroVisual({
       {/* Collage */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -top-4 -right-6 left-6 h-[380px] sm:-right-16 sm:left-16 lg:-top-8 lg:-right-40 lg:left-24 lg:h-[460px] [mask-image:radial-gradient(75%_75%_at_50%_45%,#000_55%,transparent_92%)]"
+        className="pointer-events-none absolute -top-4 -right-6 left-6 h-[380px] sm:-right-16 sm:left-16 lg:-top-16 lg:-right-56 lg:left-4 lg:h-[600px] [mask-image:radial-gradient(75%_75%_at_50%_45%,#000_55%,transparent_92%)]"
       >
         <div className="site-collage grid grid-cols-3 gap-4 opacity-90">{tiles}</div>
       </div>

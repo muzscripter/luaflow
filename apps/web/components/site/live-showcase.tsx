@@ -3,8 +3,10 @@ import {
   Activity,
   ArrowUpRight,
   Database,
+  Play,
   Receipt,
   ShieldAlert,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -136,18 +138,30 @@ function ArtCard({ game, large = false }: { game: ShowcaseGameDto; large?: boole
               />
             </p>
           </div>
-          <dl className={cn('flex gap-5 text-white', large ? 'text-base' : 'text-xs')}>
-            <div>
-              <dt className="sr-only">Playing now</dt>
-              <dd>
-                <Playing value={game.playing} />
-              </dd>
+          <dl className={cn('flex gap-6 text-white', large ? 'text-base' : 'text-xs')}>
+            <div className="flex items-center gap-2">
+              <Users
+                className={cn('shrink-0 text-white/70', large ? 'size-5' : 'size-4')}
+                aria-hidden
+              />
+              <div className="flex flex-col-reverse">
+                <dt className="text-[11px] leading-tight text-white/60">playing now</dt>
+                <dd className="font-semibold leading-tight">
+                  <Playing value={game.playing} />
+                </dd>
+              </div>
             </div>
-            <div>
-              <dt className="sr-only">Visits</dt>
-              <dd className="text-white/80">
-                {game.visits !== null ? `${formatCompact(game.visits)} visits` : '—'}
-              </dd>
+            <div className="flex items-center gap-2">
+              <Play
+                className={cn('shrink-0 text-white/70', large ? 'size-5' : 'size-4')}
+                aria-hidden
+              />
+              <div className="flex flex-col-reverse">
+                <dt className="text-[11px] leading-tight text-white/60">total visits</dt>
+                <dd className="font-semibold leading-tight">
+                  {game.visits !== null ? formatCompact(game.visits) : '—'}
+                </dd>
+              </div>
             </div>
           </dl>
         </div>

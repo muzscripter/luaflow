@@ -53,8 +53,8 @@ export function StatsBar({
   }
 
   return (
-    <section aria-label="LuaFlow in numbers" className="border-y border-line bg-bg-subtle">
-      <dl className="mx-auto grid max-w-[1200px] grid-cols-2 lg:grid-cols-4">
+    <section aria-label="LuaFlow in numbers" className="mx-auto max-w-[1240px] px-4 sm:px-6">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-2xl bg-surface/80 shadow-[0_0_0_1px_rgb(255_255_255/0.08)] backdrop-blur-sm lg:grid-cols-4">
         {cells.map((cell, index) => (
           <div
             key={cell.label}

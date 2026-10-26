@@ -198,7 +198,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <StatsBar showcase={showcase} ruleCount={ruleCount} />
+      <div className="relative z-10 -mt-4 lg:-mt-10">
+        <StatsBar showcase={showcase} ruleCount={ruleCount} />
+      </div>
 
       {/* Games and the Guardian promise */}
       {showcase ? <LiveShowcase data={showcase} /> : null}
