@@ -51,7 +51,9 @@ local store = DataStoreService:GetDataStore("PlayerData")
 
 local function save(player)
 \tlocal ok, err = pcall(function()
-\t\tstore:SetAsync(tostring(player.UserId), player.leaderstats.Coins.Value)
+\t\tstore:UpdateAsync(tostring(player.UserId), function()
+\t\t\treturn player.leaderstats.Coins.Value
+\t\tend)
 \tend)
 \tif not ok then
 \t\twarn(err)
@@ -180,4 +182,6 @@ export const BROKEN_SHOP_EXPECTED_RULES = [
   'security.function-environment',
   'security.hardcoded-secret',
   'performance.loop-without-yield',
+  'reliability.datastore-setasync-player-data',
+  'reliability.no-session-locking',
 ];

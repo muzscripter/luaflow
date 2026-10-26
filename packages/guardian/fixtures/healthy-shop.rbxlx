@@ -78,7 +78,9 @@ local store = DataStoreService:GetDataStore("PlayerData")
 
 local function save(player)
 	local ok, err = pcall(function()
-		store:SetAsync(tostring(player.UserId), player.leaderstats.Coins.Value)
+		store:UpdateAsync(tostring(player.UserId), function()
+			return player.leaderstats.Coins.Value
+		end)
 	end)
 	if not ok then
 		warn(err)

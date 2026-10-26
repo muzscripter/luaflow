@@ -10,17 +10,19 @@ import {
 import { buildInventory, type ProjectInventory } from './inventory.js';
 import { lex } from './luau/lexer.js';
 import type { ProjectSnapshot } from './model.js';
+import { DATA_AND_NETWORK_RULES } from './rules/data-and-network.js';
 import { MONETIZATION_RULES } from './rules/monetization.js';
 import { RELIABILITY_RULES } from './rules/reliability.js';
 import { SECURITY_RULES } from './rules/security.js';
 
 /** Bumped whenever rule logic changes in a way that can change results. */
-export const ENGINE_VERSION = '1.0.0';
+export const ENGINE_VERSION = '1.1.0';
 
 export const RULES: readonly Rule[] = [
   ...MONETIZATION_RULES,
   ...SECURITY_RULES,
   ...RELIABILITY_RULES,
+  ...DATA_AND_NETWORK_RULES,
 ];
 
 export interface AuditSummary {
