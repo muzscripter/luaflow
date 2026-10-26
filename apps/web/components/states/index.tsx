@@ -106,7 +106,7 @@ export function PermissionDeniedState({ action }: { action: string }) {
 /** Shown wherever data comes from a mock adapter or sample, never live Roblox data. */
 export function DemoDataBadge({ label = 'Sample data' }: { label?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-sm border border-warn/40 bg-warn/10 px-1.5 py-0.5 font-mono text-2xs font-medium text-warn">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-warn/40 whitespace-nowrap bg-warn/10 px-1.5 py-0.5 font-mono text-2xs font-medium text-warn">
       <span className="size-1 rounded-full bg-warn" aria-hidden />
       {label}
     </span>

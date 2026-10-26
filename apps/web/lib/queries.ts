@@ -5,6 +5,9 @@ import type {
   AuditReportDto,
   AuditRunDto,
   AuthResponse,
+  CapabilityStatusDto,
+  ConnectionDto,
+  ConnectionOptionsDto,
   FindingDto,
   InvitationDto,
   MemberDto,
@@ -32,6 +35,9 @@ export const keys = {
   invitations: (orgId: string) => ['orgs', orgId, 'invitations'] as const,
   activity: (orgId: string) => ['orgs', orgId, 'activity'] as const,
   sessions: ['sessions'] as const,
+  connections: (orgId: string) => ['orgs', orgId, 'connections'] as const,
+  capabilities: (orgId: string, projectId: string) =>
+    ['orgs', orgId, 'projects', projectId, 'capabilities'] as const,
 };
 
 export const isApiError = (error: unknown, status?: number): error is ApiError =>
@@ -147,5 +153,30 @@ export function useSessions() {
   return useQuery({
     queryKey: keys.sessions,
     queryFn: async () => (await apiFetch<{ items: SessionSummary[] }>('/auth/sessions')).items,
+  });
+}
+
+export function useConnections(orgId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.connections(orgId),
+    queryFn: () =>
+      apiFetch<{ items: ConnectionDto[]; options: ConnectionOptionsDto }>(
+        `/orgs/${orgId}/connections`,
+      ),
+    enabled,
+  });
+}
+
+/** Polls while a linked connection has not been checked yet, then stops. */
+export function useCapabilities(orgId: string, projectId: string, waiting: boolean) {
+  return useQuery({
+    queryKey: keys.capabilities(orgId, projectId),
+    queryFn: async () =>
+      (
+        await apiFetch<{ items: CapabilityStatusDto[] }>(
+          `/orgs/${orgId}/projects/${projectId}/capabilities`,
+        )
+      ).items,
+    refetchInterval: (query) => (waiting && !query.state.data?.length ? 3000 : false),
   });
 }

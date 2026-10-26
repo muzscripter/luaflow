@@ -6,19 +6,32 @@ import { Cable, CheckCircle2, ShieldCheck, Upload, XCircle } from 'lucide-react'
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
 import { ExperienceSettings } from '@/components/app/experience-settings';
 import { FindingsExplorer } from '@/components/app/findings-explorer';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { UploadAudit } from '@/components/app/upload-audit';
-import { EmptyState, LoadingState } from '@/components/states';
+import {
+  DemoDataBadge,
+  EmptyState,
+  LoadingState,
+  PermissionDeniedState,
+} from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/misc';
 import { SEVERITIES, SeverityMeter, severityBar, severityLabel } from '@/components/ui/severity';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatDateTime, plural, timeAgo } from '@/lib/format';
-import { keys, useFindings, useProject, useRuns } from '@/lib/queries';
+import {
+  keys,
+  useCapabilities,
+  useConnections,
+  useFindings,
+  useProject,
+  useRuns,
+} from '@/lib/queries';
 
 const TABS = ['overview', 'findings', 'audits', 'integrations', 'settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -127,7 +140,7 @@ function ExperienceView({ project }: { project: ProjectDto }) {
         {tab === 'overview' ? <Overview project={project} /> : null}
         {tab === 'findings' ? <Findings project={project} /> : null}
         {tab === 'audits' ? <AuditHistory project={project} /> : null}
-        {tab === 'integrations' ? <Integrations /> : null}
+        {tab === 'integrations' ? <Integrations project={project} /> : null}
         {tab === 'settings' ? <ExperienceSettings project={project} /> : null}
       </PageBody>
     </>
@@ -339,35 +352,68 @@ function AuditHistory({ project }: { project: ProjectDto }) {
   );
 }
 
-function Integrations() {
+function Integrations({ project }: { project: ProjectDto }) {
+  const { org, href, can } = useOrg();
+  const allowed = can('connection.read');
+  const connections = useConnections(org.id, allowed);
+  const linked = (connections.data?.items ?? []).filter(
+    (c) => c.status !== 'REVOKED' && c.projectIds.includes(project.id),
+  );
+  const waiting = linked.some((c) => !c.lastVerifiedAt);
+  const capabilities = useCapabilities(org.id, project.id, waiting);
+  if (!allowed) {
+    return <PermissionDeniedState action="view Roblox connections" />;
+  }
+  if (connections.isPending) {
+    return <LoadingState />;
+  }
+  const manage = (
+    <Button asChild variant="ghost" size="sm">
+      <Link href={href('/integrations')}>Manage</Link>
+    </Button>
+  );
+  if (linked.length === 0) {
+    return (
+      <EmptyState
+        icon={Cable}
+        title="No Roblox connection for this experience"
+        action={
+          <Button asChild size="sm">
+            <Link href={href('/integrations')}>Go to Integrations</Link>
+          </Button>
+        }
+      >
+        Connect Roblox and link it to {project.name} to read its developer products, game passes and
+        analytics. Audits work without a connection.
+      </EmptyState>
+    );
+  }
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-3">
       <Panel
-        title="Roblox Open Cloud"
-        actions={<span className="font-mono text-2xs text-fg-3">IN DEVELOPMENT</span>}
+        title="What Roblox allows"
+        className="lg:col-span-2"
+        description={
+          waiting && !capabilities.data?.length
+            ? 'Checking with Roblox…'
+            : 'Read-only permissions this experience’s connections grant. Features that use them are rolling out; audits still use uploads.'
+        }
+        bodyClassName="py-1"
       >
-        <div className="flex gap-3">
-          <Cable className="mt-0.5 size-4 shrink-0 text-fg-3" aria-hidden />
-          <div className="space-y-2 text-sm text-fg-2">
-            <p>
-              Connecting through Roblox’s official OAuth 2.0 will let LuaFlow read your developer
-              products, game passes and analytics for this experience, read-only.
-            </p>
-            <p className="text-xs text-fg-3">
-              Roblox OAuth apps are limited to 10 users until Roblox reviews the app, so this will
-              open gradually. LuaFlow will never ask for your password or cookie.
-            </p>
-          </div>
-        </div>
+        <CapabilityList statuses={capabilities.data ?? []} />
       </Panel>
-      <Panel
-        title="Rojo and GitHub"
-        actions={<span className="font-mono text-2xs text-fg-3">PLANNED</span>}
-      >
-        <p className="text-sm text-fg-2">
-          Audit every push to your repository automatically. Today you can upload a Rojo project
-          folder from the overview.
-        </p>
+      <Panel title="Connections" actions={manage}>
+        <ul className="space-y-3">
+          {linked.map((connection) => (
+            <li key={connection.id} className="space-y-1">
+              <p className="flex flex-wrap items-center gap-2 text-sm text-fg">
+                {connection.label}
+                {connection.isMock ? <DemoDataBadge label="Demo data" /> : null}
+              </p>
+              <ConnectionStatus status={connection.status} />
+            </li>
+          ))}
+        </ul>
       </Panel>
     </div>
   );

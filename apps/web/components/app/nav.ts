@@ -2,6 +2,7 @@ import {
   Activity,
   BarChart3,
   Boxes,
+  Cable,
   Coins,
   CreditCard,
   LayoutGrid,
@@ -43,6 +44,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: 'Workspace',
     items: [
       { path: '/activity', label: 'Activity', icon: Activity },
+      { path: '/integrations', label: 'Integrations', icon: Cable },
       { path: '/team', label: 'Team', icon: Users },
       { path: '/billing', label: 'Billing', icon: CreditCard },
       { path: '/settings', label: 'Settings', icon: Settings },
