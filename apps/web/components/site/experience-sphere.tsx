@@ -36,17 +36,20 @@ export function ExperienceSphere({ data }: { data: ShowcaseResponse }) {
     <div className="relative h-[520px] w-full sm:h-[600px]">
       <InfiniteMenu
         items={items}
-        count={120}
-        tileSize={0.6}
+        count={160}
+        tileSize={0.63}
         roundness={0.2}
-        zoom={1.6}
-        autoplay={4}
-        dim={0.45}
+        zoom={1.65}
+        pullBack={1}
+        stretch={0.6}
+        inertia={0.6}
+        autoplay={3}
+        grayscale
+        dim={0.5}
         intro
         showInfo
         theme="dark"
-        accentColor="#2f5bff"
-        backgroundColor="#09090b"
+        accentColor="#ffffff"
       />
     </div>
   );
