@@ -1,16 +1,5 @@
 import type { ShowcaseGameDto, ShowcaseResponse } from '@luaflow/contracts';
-import {
-  Activity,
-  ArrowUpRight,
-  Database,
-  Play,
-  Receipt,
-  ShieldAlert,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
-import Link from 'next/link';
-import { DemoDataBadge } from '@/components/states';
+import { ArrowUpRight, Play, Users } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { formatCompact, formatNumber } from '@/lib/format';
 
@@ -198,78 +187,5 @@ export function ShowcaseGames({
         Live from Roblox, refreshed every minute. Shown with each studio&rsquo;s permission.
       </p>
     </div>
-  );
-}
-
-const PROMISES: { icon: LucideIcon; title: string; body: string }[] = [
-  {
-    icon: ShieldAlert,
-    title: 'Exploitable remotes',
-    body: 'Handlers that trust an amount, price or target sent by the client.',
-  },
-  {
-    icon: Receipt,
-    title: 'Lost purchases',
-    body: 'Products sold without a receipt handler, or granted twice.',
-  },
-  {
-    icon: Database,
-    title: 'Rollbacks and lost saves',
-    body: 'DataStore calls without retries, session locks or a save on shutdown.',
-  },
-  {
-    icon: Activity,
-    title: 'Crashes and memory leaks',
-    body: 'Crash rate by version and memory by server age from Roblox analytics.',
-  },
-];
-
-/** Homepage section: the experiences studios run on LuaFlow, from authorised entries only. */
-export function LiveShowcase({ data }: { data: ShowcaseResponse }) {
-  if (data.games.length === 0) {
-    return null;
-  }
-  return (
-    <section id="experiences" className="scroll-mt-14">
-      <StudioStrip studios={data.studios} />
-      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-12 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-16">
-        <div>
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="t-eyebrow flex items-center gap-3">
-                Experiences
-                {data.isDemo ? <DemoDataBadge /> : null}
-              </p>
-              <h2 className="t-hero-2 mt-2">Games running on LuaFlow</h2>
-            </div>
-            <Link
-              href="/experiences"
-              className="inline-flex items-center gap-1 text-sm text-fg-2 transition-colors hover:text-fg"
-            >
-              All experiences <ArrowUpRight className="size-3.5" aria-hidden />
-            </Link>
-          </div>
-          <ShowcaseGames data={data} align="start" />
-        </div>
-        <div className="lg:pt-14">
-          <h3 className="text-xl font-semibold tracking-[-0.02em]">
-            Catch issues before they reach your players.
-          </h3>
-          <ul className="mt-6 space-y-5">
-            {PROMISES.map((item) => (
-              <li key={item.title} className="flex gap-4">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-fg-2 hairline">
-                  <item.icon className="size-4" aria-hidden />
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-fg">{item.title}</p>
-                  <p className="mt-0.5 text-sm leading-6 text-fg-2">{item.body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
   );
 }

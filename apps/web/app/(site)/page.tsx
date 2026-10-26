@@ -2,19 +2,19 @@ import { ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AgentRun } from '@/components/site/agent-run';
+import { ModuleBento, ToolsRow } from '@/components/site/bento';
+import { BRAND_BUTTON } from '@/components/site/cta';
 import { AuditConsole } from '@/components/site/audit-console';
 import { Faq } from '@/components/site/faq';
-import { HeroVisual } from '@/components/site/hero-visual';
 import { LiveOpsPlan } from '@/components/site/liveops-plan';
-import { LiveShowcase } from '@/components/site/live-showcase';
 import { OpsPreview } from '@/components/site/ops-preview';
 import { ReleaseBoard } from '@/components/site/release-board';
-import { StatsBar } from '@/components/site/stats-bar';
 import { ScriptCheckDemo } from '@/components/site/script-check-demo';
 import { PluginDock } from '@/components/site/showcase';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { getRuleCatalog, getSampleReport } from '@/lib/sample-report';
+import { formatNumber } from '@/lib/format';
 import { getShowcase } from '@/lib/showcase';
 
 type Availability = 'available' | 'building' | 'planned';
@@ -164,65 +164,117 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-12 px-4 pt-16 pb-12 sm:px-6 md:pt-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10 lg:pb-20">
-          <div>
-            <Link
-              href="/#status"
-              className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-xs text-fg-2 hairline transition-colors hover:text-fg"
-            >
-              <span aria-hidden className="size-1.5 rounded-full bg-ok" />
-              Early access, free for studios
-            </Link>
-            <h1 className="t-hero mt-6 max-w-[12ch]">Your entire Roblox studio. One workspace.</h1>
-            <p className="t-lead mt-6 max-w-[48ch]">
-              Plan updates, coordinate your team, watch how your games perform and let AI handle the
-              operational work, with every change waiting for your approval.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button asChild variant="primary" size="lg">
-                <Link href="/signup">
-                  Start an audit free
-                  <ArrowRight />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="lg">
-                <Link href="/#ai-operations">
-                  <Play />
-                  See how it works
-                </Link>
-              </Button>
-            </div>
-          </div>
-          <HeroVisual game={showcase?.games[0] ?? null} report={report} />
+      <section className="relative isolate overflow-hidden">
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+          <div className="site-smoke top-[-180px] left-[-10%] h-[520px] w-[760px] motion-safe:animate-drift" />
+          <div className="site-smoke top-[260px] right-[-15%] h-[480px] w-[820px] opacity-70 motion-safe:animate-drift [animation-delay:-8s]" />
         </div>
-      </section>
 
-      <div className="relative z-10 -mt-4 lg:-mt-10">
-        <StatsBar showcase={showcase} ruleCount={ruleCount} />
-      </div>
-
-      {/* Games and the Guardian promise */}
-      {showcase ? <LiveShowcase data={showcase} /> : null}
-
-      {/* Command center */}
-      <section id="product" className="scroll-mt-14 border-t border-line">
-        <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
-          <div className="mb-10 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16">
-            <div>
-              <p className="t-eyebrow">Studio command center</p>
-              <h2 className="t-hero-2 mt-2">Open LuaFlow, know what needs you today.</h2>
-            </div>
-            <p className="max-w-xl text-[15px] leading-7 text-fg-2">
-              One overview for performance, releases, team activity and what the agents found,
-              ordered by what needs a decision.
-            </p>
+        <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-28">
+          <Link
+            href="/#status"
+            className="inline-flex items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1 text-xs text-fg-2 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-colors hover:text-fg"
+          >
+            <span aria-hidden className="size-1.5 rounded-full bg-ok" />
+            Early access, free for studios
+          </Link>
+          <h1 className="t-hero mt-6 max-w-[21ch]">
+            Built for how Roblox studios ship.{' '}
+            <span className="text-fg-3">Audits, releases and AI operations in one place.</span>
+          </h1>
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <Button asChild size="lg" className={BRAND_BUTTON}>
+              <Link href="/signup">
+                Start free
+                <ArrowRight />
+              </Link>
+            </Button>
+            <Button asChild variant="secondary" size="lg" className="rounded-lg">
+              <Link href="/#product">
+                <Play />
+                See how it works
+              </Link>
+            </Button>
           </div>
-          <OpsPreview />
-          <p className="mt-3 text-xs text-fg-3">
+        </div>
+
+        <div
+          id="product"
+          className="mx-auto mt-16 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-20"
+        >
+          <div className="site-bezel">
+            <div className="site-bezel-inner">
+              <OpsPreview />
+            </div>
+          </div>
+          <p className="mt-3 text-center text-xs text-fg-3">
             A sample workspace. North Pier Studio and Harbor Tycoon are fictional.
           </p>
         </div>
+      </section>
+
+      {/* Live sentence */}
+      {showcase && !showcase.isDemo && showcase.totals.playing !== null ? (
+        <section className="mx-auto max-w-[1200px] px-4 pt-24 sm:px-6 md:pt-32">
+          <p className="t-hero-2 max-w-[24ch]">
+            <span className="underline decoration-brand decoration-2 underline-offset-8">
+              {formatNumber(showcase.totals.playing)}
+            </span>{' '}
+            people are playing games run on LuaFlow right now.{' '}
+            <span className="text-fg-3">From solo developers to full studios.</span>
+          </p>
+          <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
+            {showcase.games.map((game) => (
+              <li key={game.universeId}>
+                <a
+                  href={game.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center gap-3"
+                >
+                  {game.iconUrl ? (
+                    // Roblox serves icons from its CDN; next/image would proxy them for no gain.
+                    <img src={game.iconUrl} alt="" className="size-9 rounded-lg object-cover" />
+                  ) : null}
+                  <span>
+                    <span className="block text-[15px] font-semibold text-fg-2 transition-colors group-hover:text-fg">
+                      {game.name}
+                    </span>
+                    <span className="block text-xs text-fg-3">{game.studio}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* Modules */}
+      <section className="relative isolate">
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+          <div className="site-smoke top-[30%] left-[30%] h-[420px] w-[720px] opacity-50" />
+        </div>
+        <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-32">
+          <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
+            <div>
+              <h2 className="t-hero-2">More than audits</h2>
+              <p className="t-lead mt-3 max-w-[44ch]">
+                Releases, LiveOps and agents that know your games, around the audit engine you can
+                already use today.
+              </p>
+            </div>
+            <Button asChild variant="secondary" size="lg" className="rounded-lg">
+              <Link href="/experiences">See games on LuaFlow</Link>
+            </Button>
+          </div>
+          <ModuleBento game={showcase && !showcase.isDemo ? (showcase.games[0] ?? null) : null} />
+        </div>
+      </section>
+
+      {/* Tools */}
+      <section className="mx-auto max-w-[1200px] px-4 pb-24 sm:px-6 md:pb-32">
+        <h2 className="t-hero-2 mb-10">Works where you build</h2>
+        <ToolsRow />
       </section>
 
       <Story
@@ -467,7 +519,7 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
           <div>
             <p className="t-eyebrow">FAQ</p>
-            <h2 className="t-hero-2 mt-2">Questions studios ask first.</h2>
+            <h2 className="t-hero-2 mt-2">Questions before you join</h2>
           </div>
           <Faq items={FAQ} />
         </div>

@@ -173,21 +173,59 @@
   }
 }
 
-/* Marketing site: hero type and the tilted collage behind the product window. */
+/* Marketing site: glossy look (blue light, layered bezels, two-tone headlines). */
+@theme {
+  --color-brand: #2f5bff;
+  --color-brand-hover: #4a70ff;
+  --animate-drift: drift 22s ease-in-out infinite alternate;
+
+  @keyframes drift {
+    from {
+      transform: translate3d(-4%, 0, 0) scale(1);
+    }
+    to {
+      transform: translate3d(4%, 3%, 0) scale(1.08);
+    }
+  }
+}
+
 @layer components {
   .t-hero {
     font-family: var(--font-display);
-    font-size: clamp(2.6rem, 5.6vw, 4.5rem);
+    font-size: clamp(2.5rem, 5.2vw, 4.25rem);
     line-height: 1;
     font-weight: 700;
-    letter-spacing: -0.045em;
+    letter-spacing: -0.05em;
   }
   .t-hero-2 {
     font-family: var(--font-display);
-    font-size: clamp(1.9rem, 3.4vw, 2.75rem);
-    line-height: 1.06;
+    font-size: clamp(1.9rem, 3.8vw, 3.25rem);
+    line-height: 1.05;
     font-weight: 700;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.045em;
+  }
+  /* Blurred blue light behind a section. Purely decorative. */
+  .site-smoke {
+    pointer-events: none;
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(80px);
+    background: radial-gradient(closest-side, rgb(47 91 255 / 0.55), rgb(47 91 255 / 0) 70%);
+  }
+  /* A layered frame: a thin outer shell with an inner panel, like a device bezel. */
+  .site-bezel {
+    border-radius: 1.5rem;
+    padding: 0.5rem;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.015));
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.08),
+      0 40px 80px -40px rgb(0 0 0 / 0.9);
+  }
+  .site-bezel-inner {
+    border-radius: 1.1rem;
+    background: var(--color-bg);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    overflow: hidden;
   }
   .site-collage {
     transform: perspective(1800px) rotateX(18deg) rotateY(-14deg) rotateZ(6deg);

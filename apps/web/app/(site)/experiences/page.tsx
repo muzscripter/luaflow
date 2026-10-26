@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ShowcaseGames, StudioStrip } from '@/components/site/live-showcase';
+import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { getShowcase } from '@/lib/showcase';
 
@@ -18,7 +19,10 @@ export default async function ExperiencesPage() {
       <div className="mx-auto max-w-[1200px] px-4 pt-16 pb-12 sm:px-6 md:pt-24">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16">
           <div>
-            <p className="t-eyebrow">Experiences</p>
+            <p className="t-eyebrow flex items-center gap-3">
+              Experiences
+              {showcase?.isDemo ? <DemoDataBadge /> : null}
+            </p>
             <h1 className="t-h2 mt-2 md:text-[2.75rem]">Games run on LuaFlow.</h1>
           </div>
           <p className="t-lead max-w-xl">
