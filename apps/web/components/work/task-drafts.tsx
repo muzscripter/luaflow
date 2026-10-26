@@ -4,6 +4,7 @@ import type { TaskDetailDto, TaskDraftDto, TaskDraftListDto } from '@luaflow/con
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { Confirmation } from '@/components/ai/confirmation';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
@@ -86,52 +87,55 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
           : 'Someone who can create tasks decides on these.'}
       </p>
       <FormError message={error} />
-      <ul className="mt-3 divide-y divide-line border-t border-line">
+      <ul className="mt-3 space-y-2">
         {items.map((draft) => {
           const busy = accept.isPending && accept.variables === draft.id;
           return (
-            <li
-              key={draft.id}
-              className="flex flex-col gap-2 py-3 last:pb-0 sm:flex-row sm:items-start"
-            >
-              <PriorityIcon
-                priority={draft.priority}
-                title
-                className="mt-0.5 hidden shrink-0 sm:block"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm text-fg">{draft.title}</p>
+            <li key={draft.id}>
+              <Confirmation
+                requester={`${draft.source} wants to add a task for ${draft.proposedBy.displayName}, ${timeAgo(draft.createdAt)}`}
+                title={
+                  <span className="flex items-start gap-2">
+                    <PriorityIcon priority={draft.priority} title className="mt-0.5 shrink-0" />
+                    <span className="min-w-0">{draft.title}</span>
+                  </span>
+                }
+                actions={
+                  canDecide ? (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => accept.mutate(draft.id)}
+                      >
+                        {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                        Accept
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => dismiss(draft)}
+                      >
+                        Dismiss
+                      </Button>
+                    </>
+                  ) : null
+                }
+              >
                 {draft.description ? (
-                  <p className="mt-0.5 line-clamp-2 text-xs whitespace-pre-line text-fg-2">
+                  <p className="line-clamp-2 text-xs whitespace-pre-line text-fg-2">
                     {draft.description}
                   </p>
                 ) : null}
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-3">
-                  <span>
-                    From {draft.source} ({draft.proposedBy.displayName}), {timeAgo(draft.createdAt)}
-                  </span>
-                  {draft.project ? <Tag>{draft.project.name}</Tag> : null}
-                  {draft.release ? <Tag>{draft.release.name}</Tag> : null}
-                </p>
-              </div>
-              {canDecide ? (
-                <div className="flex shrink-0 gap-2">
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => dismiss(draft)}>
-                    Dismiss
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => accept.mutate(draft.id)}
-                  >
-                    {accept.isPending && accept.variables === draft.id ? (
-                      <Loader2 className="animate-spin" aria-hidden />
-                    ) : null}
-                    Accept
-                  </Button>
-                </div>
-              ) : null}
+                {draft.project || draft.release ? (
+                  <p className="mt-1.5 flex flex-wrap gap-1">
+                    {draft.project ? <Tag>{draft.project.name}</Tag> : null}
+                    {draft.release ? <Tag>{draft.release.name}</Tag> : null}
+                  </p>
+                ) : null}
+              </Confirmation>
             </li>
           );
         })}
