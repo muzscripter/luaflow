@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn';
 import { useMe, useOrgs } from '@/lib/queries';
 import { NAV_GROUPS } from './nav';
 import { useOrg } from './org-context';
+import { VerifyEmailBanner } from './verify-banner';
 
 const menuItem =
   'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-fg-2 outline-none data-[highlighted]:bg-surface-3 data-[highlighted]:text-fg';
@@ -56,6 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <LogoMark />
         </div>
+        <VerifyEmailBanner />
         <main id="main" className="min-w-0 flex-1">
           {children}
         </main>

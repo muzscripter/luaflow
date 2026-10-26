@@ -54,7 +54,15 @@ export function LoginForm() {
         <Field label="Email" htmlFor="email">
           <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />
         </Field>
-        <Field label="Password" htmlFor="password">
+        <Field
+          label="Password"
+          htmlFor="password"
+          hint={
+            <Link href="/forgot-password" className="hover:text-fg">
+              Forgot your password?
+            </Link>
+          }
+        >
           <Input
             id="password"
             name="password"
@@ -76,10 +84,6 @@ export function LoginForm() {
         >
           Create an account
         </Link>
-      </p>
-      <p className="mt-2 text-xs text-fg-3">
-        Forgot your password? Self-service reset is coming soon. Contact support from your
-        early-access invitation in the meantime.
       </p>
     </div>
   );

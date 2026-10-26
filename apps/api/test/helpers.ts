@@ -3,26 +3,30 @@ import { Writable } from 'node:stream';
 import { loadConfig } from '@luaflow/config';
 import { createPrismaClient } from '@luaflow/db';
 import { createLogger } from '@luaflow/observability';
-import type { InvitationNotice, InvitationNotifier } from '@luaflow/orgs';
+import { MemoryMailer, type MailKind } from '@luaflow/mailer';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { createApp } from '../src/app.factory.js';
 
 export const WEB_ORIGIN = 'http://localhost:3000';
 
-export class CapturingNotifier implements InvitationNotifier {
-  readonly sent: InvitationNotice[] = [];
-  send(notice: InvitationNotice) {
-    this.sent.push(notice);
-    return Promise.resolve();
+/** The one-time token from the most recent email of a kind (links carry it in the fragment). */
+export function lastMailToken(t: TestApp, kind: MailKind, to?: string): string {
+  const message = t.mailer.sent.findLast(
+    (m) => m.kind === kind && (to === undefined || m.to === to),
+  );
+  const match = message?.text.match(/#token=([A-Za-z0-9_%-]+)/);
+  if (!match?.[1]) {
+    throw new Error(`No ${kind} email${to ? ` to ${to}` : ''} was sent`);
   }
+  return decodeURIComponent(match[1]);
 }
 
 export interface TestApp {
   app: NestFastifyApplication;
   http: FastifyInstance;
   logs: string[];
-  notifier: CapturingNotifier;
+  mailer: MemoryMailer;
   db: ReturnType<typeof createPrismaClient>;
   close: () => Promise<void>;
 }
@@ -51,14 +55,14 @@ export async function startTestApp(env: Record<string, string> = {}): Promise<Te
   });
   const logger = createLogger({ name: 'api-test', level: 'info', destination });
   const db = createPrismaClient({ databaseUrl });
-  const notifier = new CapturingNotifier();
-  const app = await createApp({ config, db, logger, invitationNotifier: notifier });
+  const mailer = new MemoryMailer();
+  const app = await createApp({ config, db, logger, mailer });
   const http = app.getHttpAdapter().getInstance();
   return {
     app,
     http,
     logs,
-    notifier,
+    mailer,
     db,
     close: async () => {
       await app.close();

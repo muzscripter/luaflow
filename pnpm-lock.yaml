@@ -72,6 +72,9 @@ importers:
       '@luaflow/identity':
         specifier: workspace:*
         version: link:../../packages/identity
+      '@luaflow/mailer':
+        specifier: workspace:*
+        version: link:../../packages/mailer
       '@luaflow/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -250,6 +253,15 @@ importers:
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security
+
+  packages/mailer:
+    dependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      nodemailer:
+        specifier: 10.0.16
+        version: 10.0.16
 
   packages/observability:
     dependencies:
@@ -2990,6 +3002,10 @@ packages:
         optional: true
       sass:
         optional: true
+
+  nodemailer@10.0.16:
+    resolution: {integrity: sha512-VL9xKErxN+el77o8eBOuYKUPMyEx7F9hfnDCuiUKJRp9v3wnWMOudYgP/SWbwSHy8rUL4cylobuXtki1LpQS7A==}
+    engines: {node: '>=20.0.0'}
 
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
@@ -6137,6 +6153,8 @@ snapshots:
       - '@babel/core'
       - '@types/node'
       - babel-plugin-macros
+
+  nodemailer@10.0.16: {}
 
   obug@3.0.0: {}
 

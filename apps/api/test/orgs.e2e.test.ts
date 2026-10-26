@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
+import {
+  call,
+  createOrg,
+  lastMailToken,
+  signup,
+  startTestApp,
+  type Client,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 
@@ -18,7 +26,7 @@ async function invite(owner: Client, orgId: string, invitee: Client, role: strin
     role,
   });
   expect(response.statusCode, response.body).toBe(201);
-  const token = t.notifier.sent.at(-1)!.token;
+  const token = lastMailToken(t, 'invitation');
   const accepted = await call(t, invitee, 'POST', '/v1/invitations/accept', { token });
   expect(accepted.statusCode, accepted.body).toBe(200);
 }
@@ -165,7 +173,7 @@ describe('invitations over HTTP', () => {
       email: `p-${randomUUID()}@example.com`,
       role: 'ANALYST',
     });
-    const token = t.notifier.sent.at(-1)!.token;
+    const token = lastMailToken(t, 'invitation');
     expect(response.body).not.toContain(token);
     const list = await call(t, owner, 'GET', `/v1/orgs/${orgId}/invitations`);
     expect(list.body).not.toContain(token);
@@ -180,7 +188,7 @@ describe('invitations over HTTP', () => {
       email: invitee.email,
       role: 'DEVELOPER',
     });
-    const token = t.notifier.sent.at(-1)!.token;
+    const token = lastMailToken(t, 'invitation');
     expect((await call(t, stranger, 'POST', '/v1/invitations/accept', { token })).statusCode).toBe(
       403,
     );

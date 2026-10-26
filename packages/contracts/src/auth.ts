@@ -48,3 +48,17 @@ export const SessionSummarySchema = z.object({
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;
 
 export const SessionParamsSchema = z.object({ sessionId: IdSchema }).strict();
+
+/** One-time tokens from email links (verification, password reset). */
+const EmailTokenSchema = z.string().min(20).max(200);
+
+export const VerifyEmailRequestSchema = z.object({ token: EmailTokenSchema }).strict();
+export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequestSchema>;
+
+export const ForgotPasswordRequestSchema = z.object({ email: EmailSchema }).strict();
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
+
+export const ResetPasswordRequestSchema = z
+  .object({ token: EmailTokenSchema, password: PasswordInputSchema })
+  .strict();
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;

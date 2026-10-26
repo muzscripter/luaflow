@@ -1,15 +1,18 @@
 import { AuditLogService } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import type { DatabaseClient } from '@luaflow/db';
-import { IdentityService } from '@luaflow/identity';
+import { AccountEmailService, IdentityService } from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
-import { OrgsService, type InvitationNotifier } from '@luaflow/orgs';
+import type { Mailer } from '@luaflow/mailer';
+import { OrgsService } from '@luaflow/orgs';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
+  ACCOUNT_EMAIL,
   AUDIT_LOG,
   AUDITS,
   CONFIG,
@@ -30,7 +33,8 @@ export interface AppDependencies {
   config: AppConfig;
   db: DatabaseClient;
   logger: Logger;
-  invitationNotifier: InvitationNotifier;
+  /** Outbound email: SMTP in production, a labeled local outbox in development. */
+  mailer: Mailer;
   /** Injected in tests to control time. */
   clock?: () => Date;
 }
@@ -57,13 +61,28 @@ class CoreModule {
             }),
         },
         {
+          provide: ACCOUNT_EMAIL,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new AccountEmailService(
+              deps.db,
+              audit,
+              new MailAccountNotifier(deps.mailer, deps.config.appUrl),
+              {
+                ...(deps.clock ? { clock: deps.clock } : {}),
+                onDeliveryError: (error, purpose) =>
+                  deps.logger.error({ err: error, purpose }, 'account email delivery failed'),
+              },
+            ),
+        },
+        {
           provide: ORGS,
           inject: [AUDIT_LOG],
           useFactory: (audit: AuditLogService) =>
             new OrgsService(
               deps.db,
               audit,
-              deps.invitationNotifier,
+              new MailInvitationNotifier(deps.mailer, deps.config.appUrl),
               deps.clock ? { clock: deps.clock } : {},
             ),
         },
@@ -86,7 +105,17 @@ class CoreModule {
             ),
         },
       ],
-      exports: [CONFIG, DATABASE, LOGGER, AUDIT_LOG, IDENTITY, ORGS, PROJECTS, AUDITS],
+      exports: [
+        CONFIG,
+        DATABASE,
+        LOGGER,
+        AUDIT_LOG,
+        IDENTITY,
+        ACCOUNT_EMAIL,
+        ORGS,
+        PROJECTS,
+        AUDITS,
+      ],
     };
   }
 }

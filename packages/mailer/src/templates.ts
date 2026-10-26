@@ -1,0 +1,108 @@
+import type { MailMessage } from './mailer.js';
+
+const escape = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/** Plain, accessible HTML: one column, one button, the link repeated as text. */
+function layout(heading: string, paragraphs: string[], action: { label: string; url: string }) {
+  const body = paragraphs
+    .map(
+      (p) =>
+        `<p style="margin:0 0 16px;color:#33363b;font-size:15px;line-height:24px">${escape(p)}</p>`,
+    )
+    .join('');
+  return `<!doctype html><html lang="en"><body style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px">
+<tr><td>
+<p style="margin:0 0 24px;font-weight:600;font-size:14px;color:#08090a">LuaFlow</p>
+<h1 style="margin:0 0 16px;font-size:20px;line-height:28px;color:#08090a">${escape(heading)}</h1>
+${body}
+<p style="margin:24px 0"><a href="${escape(action.url)}" style="display:inline-block;background:#08090a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:6px;font-size:14px">${escape(action.label)}</a></p>
+<p style="margin:0;color:#6c717a;font-size:12px;line-height:18px">Or paste this link into your browser:<br>${escape(action.url)}</p>
+</td></tr></table></body></html>`;
+}
+
+function message(
+  kind: MailMessage['kind'],
+  to: string,
+  subject: string,
+  heading: string,
+  paragraphs: string[],
+  action: { label: string; url: string },
+): MailMessage {
+  return {
+    kind,
+    to,
+    subject,
+    text: `${heading}\n\n${paragraphs.join('\n\n')}\n\n${action.label}: ${action.url}\n`,
+    html: layout(heading, paragraphs, action),
+  };
+}
+
+const hours = (ms: number) => Math.round(ms / 3_600_000);
+
+export function verificationEmail(input: {
+  to: string;
+  name: string;
+  url: string;
+  validForMs: number;
+}) {
+  return message(
+    'email_verification',
+    input.to,
+    'Confirm your email for LuaFlow',
+    `Confirm your email, ${input.name}`,
+    [
+      'Confirm this address so we can send you security notices and invitations.',
+      `The link works once and expires in ${hours(input.validForMs)} hours. If you did not create a LuaFlow account, ignore this email.`,
+    ],
+    { label: 'Confirm email', url: input.url },
+  );
+}
+
+export function passwordResetEmail(input: {
+  to: string;
+  name: string;
+  url: string;
+  validForMs: number;
+}) {
+  const minutes = Math.round(input.validForMs / 60_000);
+  return message(
+    'password_reset',
+    input.to,
+    'Reset your LuaFlow password',
+    'Reset your password',
+    [
+      `Someone asked to reset the password for ${input.to}. If it was you, use the link below. It works once and expires in ${minutes} minutes.`,
+      'Resetting signs you out of every device. If you did not ask for this, ignore this email; your password stays the same.',
+    ],
+    { label: 'Choose a new password', url: input.url },
+  );
+}
+
+export function invitationEmail(input: {
+  to: string;
+  orgName: string;
+  inviterName: string;
+  role: string;
+  url: string;
+  expiresAt: Date;
+}) {
+  const role = input.role.toLowerCase();
+  return message(
+    'invitation',
+    input.to,
+    `${input.inviterName} invited you to ${input.orgName} on LuaFlow`,
+    `Join ${input.orgName} on LuaFlow`,
+    [
+      `${input.inviterName} invited you to join ${input.orgName} as ${/^[aeiou]/.test(role) ? 'an' : 'a'} ${role}.`,
+      `Sign in or create an account with this email address to accept. The invitation expires on ${input.expiresAt.toUTCString()}.`,
+    ],
+    { label: 'Accept invitation', url: input.url },
+  );
+}

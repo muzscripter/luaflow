@@ -30,6 +30,13 @@ const EnvSchema = z.object({
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Base URL of the web app, used in emailed links. Defaults to the first WEB_ORIGINS entry.
+  APP_URL: z.url().optional(),
+  // Outbound email. Without SMTP_URL, production cannot send mail and development writes
+  // messages to DEV_MAIL_DIR instead of delivering them.
+  SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+  MAIL_FROM: z.string().min(3).max(200).optional(),
+  DEV_MAIL_DIR: z.string().min(1).default('.dev-mail'),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -44,6 +51,8 @@ export interface AppConfig {
   session: { cookieSecure: boolean; ttlDays: number; idleTimeoutHours: number };
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
   logLevel: Env['LOG_LEVEL'];
+  appUrl: string;
+  mail: { smtpUrl: string | undefined; from: string | undefined; devOutboxDir: string };
 }
 
 export class ConfigError extends Error {
@@ -74,6 +83,13 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (isProduction && !env.REDIS_URL) {
     problems.push('REDIS_URL: required in production for shared rate limiting');
   }
+  if (env.SMTP_URL && !env.MAIL_FROM) {
+    problems.push('MAIL_FROM: required when SMTP_URL is set');
+  }
+  const appUrl = new URL(env.APP_URL ?? env.WEB_ORIGINS[0] ?? 'http://localhost:3000').origin;
+  if (isProduction && !appUrl.startsWith('https://')) {
+    problems.push('APP_URL: must use https in production');
+  }
   if (problems.length > 0) {
     throw new ConfigError(problems);
   }
@@ -95,5 +111,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       globalPerMinute: env.GLOBAL_RATE_LIMIT_PER_MINUTE,
     },
     logLevel: env.LOG_LEVEL,
+    appUrl,
+    mail: { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, devOutboxDir: env.DEV_MAIL_DIR },
   };
 }

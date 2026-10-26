@@ -1,7 +1,7 @@
 import { loadConfig } from '@luaflow/config';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import { createLogger } from '@luaflow/observability';
-import { DevLogInvitationNotifier, UnconfiguredInvitationNotifier } from '@luaflow/orgs';
+import { DevOutboxMailer, SmtpMailer, UnconfiguredMailer, type Mailer } from '@luaflow/mailer';
 import { createApp } from './app.factory.js';
 
 async function main() {
@@ -11,16 +11,21 @@ async function main() {
   if (config.isProduction) {
     await assertRestrictedDatabaseRole(db);
   }
-  const webOrigin = config.webOrigins[0] ?? 'http://localhost:3000';
-  const invitationNotifier = config.isProduction
-    ? new UnconfiguredInvitationNotifier()
-    : new DevLogInvitationNotifier(
-        `${webOrigin}/invitations/accept`,
-        (line) => logger.warn(line),
-        config.nodeEnv,
-      );
+  let mailer: Mailer;
+  if (config.mail.smtpUrl && config.mail.from) {
+    mailer = new SmtpMailer(config.mail.smtpUrl, config.mail.from);
+  } else if (config.isProduction) {
+    logger.warn('SMTP_URL is not set: invitations and account emails cannot be sent');
+    mailer = new UnconfiguredMailer();
+  } else {
+    mailer = new DevOutboxMailer(
+      config.mail.devOutboxDir,
+      (line) => logger.warn(line),
+      config.nodeEnv,
+    );
+  }
 
-  const app = await createApp({ config, db, logger, invitationNotifier });
+  const app = await createApp({ config, db, logger, mailer });
   await app.listen({ host: config.api.host, port: config.api.port });
   logger.info({ port: config.api.port }, 'api listening');
 

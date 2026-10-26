@@ -5,11 +5,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useFragmentToken } from '@/lib/fragment-token';
 import { keys, useMe } from '@/lib/queries';
 
 /**
@@ -20,16 +21,13 @@ export function AcceptInvitation() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const me = useMe();
-  const [token, setToken] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const value = new URLSearchParams(window.location.hash.slice(1)).get('token');
-    setToken(value);
-  }, []);
+  const fragmentToken = useFragmentToken();
+  const token = usePendingInvite(fragmentToken);
 
-  if (me.isPending) {
+  if (me.isPending || token === undefined) {
     return <LoadingState />;
   }
 
@@ -47,7 +45,9 @@ export function AcceptInvitation() {
     );
   }
 
-  const next = `/invite#token=${encodeURIComponent(token)}`;
+  // The token waits in this tab's session storage while the user logs in, so it never
+  // appears in a URL query string.
+  const next = '/invite';
   if (!me.data) {
     return (
       <div>
@@ -76,6 +76,7 @@ export function AcceptInvitation() {
         body: { token },
         csrfToken: me.data?.csrfToken,
       });
+      forgetPendingInvite();
       await queryClient.invalidateQueries({ queryKey: keys.orgs });
       router.replace(`/app/${joined.org.slug}`);
     } catch (caught) {
@@ -105,4 +106,29 @@ export function AcceptInvitation() {
       </div>
     </div>
   );
+}
+
+const PENDING_KEY = 'lf:pending-invite';
+
+function usePendingInvite(fromFragment: string | null | undefined): string | null | undefined {
+  if (fromFragment === undefined) {
+    return undefined;
+  }
+  try {
+    if (fromFragment) {
+      window.sessionStorage.setItem(PENDING_KEY, fromFragment);
+      return fromFragment;
+    }
+    return window.sessionStorage.getItem(PENDING_KEY);
+  } catch {
+    return fromFragment;
+  }
+}
+
+function forgetPendingInvite() {
+  try {
+    window.sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // storage unavailable; nothing to clear
+  }
 }

@@ -58,4 +58,20 @@ describe('loadConfig', () => {
       loadConfig({ ...base, NODE_ENV: 'production', WEB_ORIGINS: 'https://app.example.com' }),
     ).toThrow(/REDIS_URL/);
   });
+
+  it('derives the app url and validates mail settings', () => {
+    expect(loadConfig(base).appUrl).toBe('http://localhost:3000');
+    expect(loadConfig({ ...base, APP_URL: 'http://localhost:3000/app/' }).appUrl).toBe(
+      'http://localhost:3000',
+    );
+    expect(() => loadConfig({ ...base, SMTP_URL: 'smtps://u:p@mail.example.com:465' })).toThrow(
+      /MAIL_FROM/,
+    );
+    expect(() => loadConfig({ ...base, SMTP_URL: 'https://mail.example.com' })).toThrow(/SMTP_URL/);
+    try {
+      loadConfig({ ...base, SMTP_URL: 'smtps://user:hunter2@mail.example.com:465' });
+    } catch (error) {
+      expect((error as Error).message).not.toContain('hunter2');
+    }
+  });
 });
