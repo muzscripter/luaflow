@@ -21,6 +21,12 @@ import { OrgsService } from '@luaflow/orgs';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { StudioLinkService } from '@luaflow/studio';
 import { HealthService, type HealthScheduler } from '@luaflow/health';
+import {
+  ReviewService,
+  createReviewModel,
+  type ReviewModel,
+  type ReviewScheduler,
+} from '@luaflow/review';
 import { EnvelopeEncryptor, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -35,6 +41,7 @@ import {
   ASSISTANT,
   STUDIO,
   HEALTH,
+  REVIEWS,
   CONNECTIONS,
   DATABASE,
   IDENTITY,
@@ -68,6 +75,8 @@ export interface AppDependencies {
   roblox?: RobloxPort | null;
   /** Overrides the assistant model chosen from config (tests). */
   assistantModel?: AssistantModel | null;
+  /** Overrides the AI review model chosen from config (tests). */
+  reviewModel?: ReviewModel | null;
   /** Injected in tests to control time. */
   clock?: () => Date;
 }
@@ -266,16 +275,60 @@ class CoreModule {
             new ProjectsService(deps.db, audit, orgs),
         },
         {
+          provide: REVIEWS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) => {
+            const model =
+              deps.reviewModel !== undefined
+                ? deps.reviewModel
+                : createReviewModel(
+                    { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                    deps.config.nodeEnv,
+                  );
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: ReviewService | null = null;
+            const scheduler: ReviewScheduler = {
+              scheduleReview: async (orgId, projectId, reviewId, requestedById) => {
+                if (jobRuns) {
+                  await jobRuns.enqueue(
+                    orgId,
+                    'review.run',
+                    { reviewId },
+                    { idempotencyKey: reviewId, projectId, requestedById },
+                  );
+                  return;
+                }
+                setImmediate(() => {
+                  service
+                    ?.execute(orgId, reviewId, { lastAttempt: true })
+                    .catch((error: unknown) => {
+                      deps.logger.warn({ err: error, reviewId }, 'inline AI review failed');
+                    });
+                });
+              },
+            };
+            service = new ReviewService(deps.db, audit, orgs, {
+              model,
+              encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
+              scheduler,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            return service;
+          },
+        },
+        {
           provide: AUDITS,
-          inject: [AUDIT_LOG, ORGS, PROJECTS],
-          useFactory: (audit: AuditLogService, orgs: OrgsService, projects: ProjectsService) =>
-            new AuditsService(
-              deps.db,
-              audit,
-              orgs,
-              projects,
-              deps.clock ? { clock: deps.clock } : {},
-            ),
+          inject: [AUDIT_LOG, ORGS, PROJECTS, REVIEWS],
+          useFactory: (
+            audit: AuditLogService,
+            orgs: OrgsService,
+            projects: ProjectsService,
+            reviews: ReviewService,
+          ) =>
+            new AuditsService(deps.db, audit, orgs, projects, {
+              reviewer: reviews,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
         },
       ],
       exports: [
@@ -291,6 +344,7 @@ class CoreModule {
         ASSISTANT,
         STUDIO,
         HEALTH,
+        REVIEWS,
         PROJECTS,
         AUDITS,
       ],

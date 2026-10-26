@@ -92,5 +92,10 @@ export async function prepareFolder(files: File[]): Promise<PreparedUpload> {
   };
 }
 
-export const uploadPath = (orgId: string, projectId: string, upload: PreparedUpload) =>
-  `/orgs/${orgId}/projects/${projectId}/audit-runs/upload?format=${upload.format}&fileName=${encodeURIComponent(upload.fileName)}`;
+export const uploadPath = (
+  orgId: string,
+  projectId: string,
+  upload: PreparedUpload,
+  { aiReview = false }: { aiReview?: boolean } = {},
+) =>
+  `/orgs/${orgId}/projects/${projectId}/audit-runs/upload?format=${upload.format}&fileName=${encodeURIComponent(upload.fileName)}${aiReview ? '&aiReview=1' : ''}`;

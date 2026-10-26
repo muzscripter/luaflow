@@ -41,7 +41,7 @@ describe('maintenance sweep', () => {
         expiresAt: old,
       },
     });
-    const result = await sweep(db, new JobRunsService(db, new MemoryTransport(), JOBS), now);
+    const result = await sweep(db, new JobRunsService(db, new MemoryTransport(), JOBS), null, now);
     expect(result.sessions).toBeGreaterThanOrEqual(1);
     expect(result.userTokens).toBeGreaterThanOrEqual(1);
     expect(await db.session.count({ where: { userId: user.id } })).toBe(1);

@@ -13,3 +13,4 @@ export const CONNECTIONS = Symbol('CONNECTIONS');
 export const ASSISTANT = Symbol('ASSISTANT');
 export const STUDIO = Symbol('STUDIO');
 export const HEALTH = Symbol('HEALTH');
+export const REVIEWS = Symbol('REVIEWS');

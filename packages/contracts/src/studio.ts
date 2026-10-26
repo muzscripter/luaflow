@@ -50,6 +50,8 @@ export const StudioLinkSchema = z.object({
   role: OrgRoleSchema,
   canAudit: z.boolean(),
   canAsk: z.boolean(),
+  /** Role may ask for an AI review; the server may still say AI review is not set up. */
+  canReview: z.boolean(),
   /** The experience's page on the website. */
   dashboardUrl: z.string(),
 });
@@ -121,3 +123,13 @@ export const StudioSnapshotSchema = z
   })
   .strict();
 export type StudioSnapshot = z.infer<typeof StudioSnapshotSchema>;
+
+export const StudioAuditQuerySchema = z
+  .object({
+    /** "1" also queues an AI review of the riskiest scripts. */
+    aiReview: z.enum(['0', '1']).optional(),
+  })
+  .strict();
+export type StudioAuditQuery = z.infer<typeof StudioAuditQuerySchema>;
+
+export const StudioAuditRunParamsSchema = z.object({ auditRunId: IdSchema }).strict();

@@ -244,4 +244,40 @@ describe('public script check', () => {
     });
     expect(big.statusCode).toBe(400);
   });
+
+  it('queues an AI review with the check when asked, and only for roles allowed to', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const projectId = await project(owner, orgId);
+    const usage = await call(t, owner, 'GET', `/v1/orgs/${orgId}/ai-review`);
+    expect(usage.json()).toMatchObject({ available: true, used: 0 });
+
+    const response = await upload(
+      owner,
+      orgId,
+      projectId,
+      fixture('broken-shop.rbxlx'),
+      'format=rbxlx&fileName=shop.rbxlx&aiReview=1',
+    );
+    expect(response.statusCode).toBe(201);
+    const runId = response.json<{ run: { id: string } }>().run.id;
+    const review = await call(
+      t,
+      owner,
+      'GET',
+      `/v1/orgs/${orgId}/projects/${projectId}/audit-runs/${runId}/ai-review`,
+    );
+    expect(review.json()).toMatchObject({ available: true, review: { status: 'QUEUED' } });
+    expect(t.jobs.sent.some((job) => job.type === 'review.run')).toBe(true);
+    expect(JSON.stringify(review.json())).not.toContain('ProcessReceipt');
+
+    const bad = await upload(
+      owner,
+      orgId,
+      projectId,
+      fixture('broken-shop.rbxlx'),
+      'format=rbxlx&fileName=shop.rbxlx&aiReview=yes',
+    );
+    expect(bad.statusCode).toBe(400);
+  });
 });

@@ -43,10 +43,28 @@ export interface AuditUpload {
   format: UploadFormat | 'studio';
   fileName: string;
   body: Buffer;
+  /** "1" also queues an AI review of the riskiest scripts. */
+  aiReview?: '0' | '1' | undefined;
+}
+
+/** Queues AI reviews; implemented by @luaflow/review. */
+export interface AuditReviewer {
+  assertCanRequest(ctx: MembershipContext, request: RequestMeta): Promise<void>;
+  request(
+    ctx: MembershipContext,
+    input: {
+      projectId: string;
+      auditRunId: string;
+      scripts: ProjectSnapshot['scripts'];
+      findings: AuditReport['findings'];
+    },
+    request: RequestMeta,
+  ): Promise<unknown>;
 }
 
 export interface AuditsServiceOptions {
   clock?: () => Date;
+  reviewer?: AuditReviewer | null;
 }
 
 const SOURCE_KIND: Record<AuditUpload['format'], SourceKind> = {
@@ -104,6 +122,7 @@ function parseUpload(upload: AuditUpload): ProjectSnapshot {
 
 export class AuditsService {
   private readonly clock: () => Date;
+  private readonly reviewer: AuditReviewer | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -113,6 +132,7 @@ export class AuditsService {
     options: AuditsServiceOptions = {},
   ) {
     this.clock = options.clock ?? (() => new Date());
+    this.reviewer = options.reviewer ?? null;
   }
 
   /**
@@ -129,6 +149,14 @@ export class AuditsService {
     const orgId = ctx.org.id;
     const userId = ctx.membership.userId;
     await withTenant(this.db, orgId, (tx) => this.projects.find(tx, orgId, projectId));
+    const wantsReview = upload.aiReview === '1';
+    if (wantsReview) {
+      if (!this.reviewer) {
+        throw new AppError('conflict', 'AI review is not set up on this server.');
+      }
+      // Refuse before the work so the person sees why, instead of a check without its review.
+      await this.reviewer.assertCanRequest(ctx, request);
+    }
 
     const startedAt = this.clock();
     let snapshot: ProjectSnapshot;
@@ -223,6 +251,13 @@ export class AuditsService {
       },
       { timeoutMs: 60_000 },
     );
+    if (wantsReview && this.reviewer) {
+      await this.reviewer.request(
+        ctx,
+        { projectId, auditRunId: runId, scripts: snapshot.scripts, findings: report.findings },
+        request,
+      );
+    }
     return this.getReport(ctx, projectId, runId);
   }
 

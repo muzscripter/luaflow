@@ -47,6 +47,7 @@ export const AUDIT_ACTIONS = [
   'studio.token_revoked',
   'audit.run.completed',
   'audit.run.failed',
+  'audit.ai_review_requested',
   'finding.status_changed',
 ] as const;
 

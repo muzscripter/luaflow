@@ -272,6 +272,7 @@ model Project {
   assistantRuns   AssistantRun[]
   studioTokens    StudioToken[]
   healthReports   HealthReport[]
+  aiReviews       AiReview[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -350,6 +351,7 @@ model AuditRun {
   sourceSnapshot SourceSnapshot?     @relation(fields: [orgId, sourceSnapshotId], references: [orgId, id], onDelete: NoAction)
   occurrences    FindingOccurrence[]
   evidence       FindingEvidence[]
+  aiReview       AiReview?
 
   @@unique([orgId, id])
   @@index([projectId, createdAt(sort: Desc)])
@@ -860,4 +862,39 @@ model HealthReport {
   @@unique([orgId, id])
   @@index([projectId, createdAt(sort: Desc)])
   @@map("health_reports")
+}
+
+// AI script review of one audit run. The selected scripts are kept only as an envelope-encrypted
+// blob until the review finishes or expires, then erased; the findings are what remains.
+model AiReview {
+  id             String    @id @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
+  auditRunId     String    @map("audit_run_id") @db.Uuid
+  status         JobStatus @default(QUEUED)
+  isMock         Boolean   @default(false) @map("is_mock")
+  model          String?   @db.VarChar(64)
+  scriptCount    Int       @map("script_count")
+  scriptsSkipped Int       @default(0) @map("scripts_skipped")
+  sealedSource   Bytes?    @map("sealed_source")
+  kmsKeyId       String?   @map("kms_key_id") @db.VarChar(255)
+  sourceErasedAt DateTime? @map("source_erased_at") @db.Timestamptz(3)
+  summary        String?   @db.Text
+  findings       Json?
+  droppedCount   Int       @default(0) @map("dropped_count")
+  inputTokens    Int?      @map("input_tokens")
+  outputTokens   Int?      @map("output_tokens")
+  errorMessage   String?   @map("error_message") @db.VarChar(500)
+  requestedById  String?   @map("requested_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  project  Project  @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  auditRun AuditRun @relation(fields: [orgId, auditRunId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, id])
+  @@unique([orgId, auditRunId])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([orgId, createdAt])
+  @@map("ai_reviews")
 }

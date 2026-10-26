@@ -89,6 +89,7 @@ type Link = {
 	role: string,
 	canAudit: boolean,
 	canAsk: boolean,
+	canReview: boolean?,
 	dashboardUrl: string,
 }
 
@@ -104,6 +105,11 @@ local pairingSerial = 0
 local report: any = nil
 local scriptsByPath: { [string]: LuaSourceContainer } = {}
 local answer: any = nil
+local review: any = nil
+local reviewSerial = 0
+-- Sending scripts to the AI is opt-in and remembered per Studio install.
+local SETTING_AI_REVIEW = "LuaFlowAiReview"
+local aiReview = plugin:GetSetting(SETTING_AI_REVIEW) == true
 
 local render: () -> ()
 
@@ -198,12 +204,45 @@ local function signOut()
 	saveToken(nil)
 	link = nil
 	report = nil
+	review = nil
+	reviewSerial += 1
 	answer = nil
 	view = "signedOut"
 	render()
 end
 
 -- ───────────── Check scripts ─────────────
+
+-- Polls the AI review of one check until it ends; a newer check stops the old poll.
+local function watchReview(runId: string)
+	reviewSerial += 1
+	local serial = reviewSerial
+	review = { status = "QUEUED" }
+	render()
+	for _ = 1, 72 do
+		task.wait(5)
+		if serial ~= reviewSerial then
+			return
+		end
+		local response = api:request("GET", "/studio/audits/" .. runId .. "/ai-review")
+		if serial ~= reviewSerial then
+			return
+		end
+		if response.ok and response.body and response.body.review then
+			review = response.body.review
+			render()
+			if review.status ~= "QUEUED" and review.status ~= "RUNNING" then
+				return
+			end
+		elseif not response.ok and response.status ~= 0 then
+			review = { status = "FAILED", errorMessage = response.message }
+			render()
+			return
+		end
+	end
+	review = { status = "FAILED", errorMessage = "The AI review is taking long. See it on the dashboard later." }
+	render()
+end
 
 local function runAudit()
 	if busy then
@@ -222,8 +261,12 @@ local function runAudit()
 	end
 	scriptsByPath = snapshot.byPath
 	status = "Checking " .. snapshot.scriptCount .. " scripts…"
+	review = nil
+	reviewSerial += 1
 	render()
-	local response = api:request("POST", "/studio/audits", snapshot.json, true)
+	local wantsReview = aiReview and link ~= nil and link.canReview == true
+	local path = if wantsReview then "/studio/audits?aiReview=1" else "/studio/audits"
+	local response = api:request("POST", path, snapshot.json, true)
 	busy = false
 	status = nil
 	if response.status == 401 then
@@ -238,6 +281,9 @@ local function runAudit()
 	end
 	report = response.body
 	render()
+	if wantsReview and report and report.run then
+		task.spawn(watchReview, report.run.id)
+	end
 end
 
 local function openFinding(finding: any)
@@ -393,6 +439,40 @@ local function renderReport(parent: Instance)
 			end)
 		end
 	end
+
+	if review then
+		local head = Ui.card(parent, Ui.ACCENT)
+		Ui.text(head, "AI review", { bold = true })
+		if review.status == "QUEUED" or review.status == "RUNNING" then
+			Ui.text(head, "Reading the riskiest scripts. This usually takes a minute or two.", { size = 13, dim = true })
+		elseif review.status == "FAILED" then
+			Ui.text(head, review.errorMessage or "The AI review failed.", { size = 13 })
+		else
+			if review.summary then
+				Ui.text(head, review.summary, { size = 13 })
+			end
+			if review.isMock then
+				Ui.text(head, "Demo review: no AI provider is connected on the server.", { size = 12, dim = true })
+			end
+			Ui.text(head, "Suggestions to check, not proof.", { size = 12, dim = true })
+			for _, item in review.findings or {} do
+				local severity = string.upper(item.severity)
+				local card = Ui.card(parent, Ui.SEVERITY_COLORS[severity])
+				local tag = Ui.text(card, severity .. (if item.confidence == "low" then " · UNSURE" else ""), {
+					size = 11,
+					bold = true,
+					color = Ui.SEVERITY_COLORS[severity],
+				})
+				tag.TextXAlignment = Enum.TextXAlignment.Left
+				Ui.text(card, item.title, { bold = true })
+				Ui.text(card, item.explanation, { size = 13 })
+				Ui.text(card, "Fix: " .. item.fix, { size = 13, dim = true })
+				Ui.button(card, "Open " .. item.scriptPath .. ":" .. item.line, function()
+					openFinding(item)
+				end)
+			end
+		end
+	end
 end
 
 local function renderAnswer(parent: Instance)
@@ -449,6 +529,14 @@ local function renderHome()
 		else
 			Ui.button(body, if busy then "Working…" else "Check this place", runAudit, { primary = true })
 			Ui.text(body, "Reads scripts and remotes from the open place. Nothing is changed, and the source is not kept after the check.", { size = 12, dim = true })
+			if current.canReview then
+				Ui.button(body, if aiReview then "AI review: on" else "AI review: off", function()
+					aiReview = not aiReview
+					plugin:SetSetting(SETTING_AI_REVIEW, aiReview)
+					render()
+				end, { primary = aiReview })
+				Ui.text(body, "When on, the riskiest server scripts are also sent to Claude with secrets masked, kept encrypted until the review ends, then erased.", { size = 12, dim = true })
+			end
 		end
 		if status then
 			Ui.text(body, status, { dim = true })

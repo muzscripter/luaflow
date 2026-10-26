@@ -218,6 +218,7 @@ export class StudioLinkService {
       role,
       canAudit: roleCan(role, 'audit.run'),
       canAsk: roleCan(role, 'assistant.run'),
+      canReview: roleCan(role, 'audit.ai_review'),
       dashboardUrl: `${this.webBase}/app/${principal.ctx.org.slug}/experiences/${principal.project.id}`,
     };
   }

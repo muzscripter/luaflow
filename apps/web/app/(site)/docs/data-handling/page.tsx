@@ -16,6 +16,11 @@ const STORED: [string, string, string][] = [
     'Rule, location, message, a short excerpt with credentials masked, triage history',
     'With the experience',
   ],
+  [
+    'AI reviews',
+    'The AI’s findings with a short excerpt copied from your code, model name, token counts',
+    'With the experience',
+  ],
   ['Activity log', 'Who did what and when, with IP address and user agent', 'Append-only'],
 ];
 
@@ -70,9 +75,23 @@ export default function DataHandlingPage() {
         </p>
         <h2>AI processing</h2>
         <p>
-          Guardian audits use deterministic rules and do not send your code to an AI model. If
-          AI-assisted features are added, this page will say exactly what is sent and when, and they
-          will be opt-in per workspace.
+          Guardian audits use deterministic rules and do not send your code to an AI model. AI
+          review is a separate, opt-in step: you tick it for an upload, or turn it on in the Studio
+          plugin. Owners, admins and developers can ask for it; analysts and viewers cannot.
+        </p>
+        <p>
+          When you ask for one, LuaFlow picks the server scripts most likely to matter (ones that
+          handle remotes, data stores, purchases or per-frame work, plus any Guardian flagged),
+          masks credentials, and seals them with the workspace’s envelope key. The worker sends them
+          to Anthropic’s API, and the sealed copy is erased as soon as the review ends, whether it
+          succeeds or fails. If it never runs, it is erased after 24 hours. Scripts with none of
+          those signals, such as plain UI code, are not sent.
+        </p>
+        <p>
+          The AI can only answer; it has no tools and cannot change anything. Each of its findings
+          must name a check from a fixed list and a line that exists in the code sent, or it is
+          dropped. The excerpt you see is copied from your code by LuaFlow, not written by the
+          model. AI findings are shown apart from Guardian’s and are suggestions to verify.
         </p>
       </Prose>
     </>

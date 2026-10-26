@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowLeft, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
+import { AiReviewPanel } from '@/components/app/ai-review-panel';
 import { FindingsExplorer } from '@/components/app/findings-explorer';
 import { InventoryPanel } from '@/components/app/inventory-panel';
 import { useOrg } from '@/components/app/org-context';
@@ -175,6 +176,8 @@ function Report({
                 </ul>
               </div>
             ) : null}
+
+            <AiReviewPanel projectId={run.projectId} runId={run.id} />
 
             <div
               role="tablist"

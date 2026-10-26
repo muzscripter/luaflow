@@ -10,6 +10,7 @@ import {
   OrgParamsSchema,
   ProjectParamsSchema,
   UpdateProjectRequestSchema,
+  type AiReviewOverviewDto,
   type AuditReportDto,
   type AuditRunDto,
   type AuditUploadQuery,
@@ -22,6 +23,7 @@ import {
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ProjectsService } from '@luaflow/projects';
+import type { ReviewService } from '@luaflow/review';
 import {
   Body,
   Controller,
@@ -38,7 +40,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { AUDITS, ORGS, PROJECTS } from '../../common/tokens.js';
+import { AUDITS, ORGS, PROJECTS, REVIEWS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const projectParams = new ZodValidationPipe(ProjectParamsSchema);
@@ -52,6 +54,7 @@ export class ProjectsController {
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(PROJECTS) private readonly projects: ProjectsService,
     @Inject(AUDITS) private readonly audits: AuditsService,
+    @Inject(REVIEWS) private readonly reviews: ReviewService,
   ) {}
 
   @Get('projects')
@@ -142,6 +145,26 @@ export class ProjectsController {
   ): Promise<AuditReportDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.audits.getReport(ctx, params.projectId, params.auditRunId);
+  }
+
+  @Get('projects/:projectId/audit-runs/:auditRunId/ai-review')
+  async aiReview(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(AuditRunParamsSchema))
+    params: { orgId: string; projectId: string; auditRunId: string },
+  ): Promise<AiReviewOverviewDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.reviews.overview(ctx, params.projectId, params.auditRunId);
+  }
+
+  /** Whether AI review can be asked for, and how many this month. */
+  @Get('ai-review')
+  async aiReviewUsage(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<{ available: boolean; used: number; limit: number }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.reviews.usage(ctx);
   }
 
   @Get('projects/:projectId/findings')

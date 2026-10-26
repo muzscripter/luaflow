@@ -17,6 +17,8 @@ export const AuditUploadQuerySchema = z
       .min(1)
       .max(255)
       .regex(/^[^/\\\0<>]+$/, 'Invalid file name'),
+    /** "1" also asks the AI to review the riskiest scripts after the check. */
+    aiReview: z.enum(['0', '1']).optional(),
   })
   .strict();
 export type AuditUploadQuery = z.infer<typeof AuditUploadQuerySchema>;

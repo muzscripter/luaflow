@@ -1,0 +1,371 @@
+import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
+import {
+  AppError,
+  type AiReviewDto,
+  type AiReviewFindingDto,
+  type AiReviewOverviewDto,
+} from '@luaflow/contracts';
+import { withTenant, type AiReview, type DatabaseClient } from '@luaflow/db';
+import { ModelUnavailableError } from '@luaflow/assistant';
+import type { Finding, SourceScript } from '@luaflow/guardian';
+import type { MembershipContext } from '@luaflow/orgs';
+import type { Action, AuthorizationRequest } from '@luaflow/policy';
+import {
+  buildSecretAad,
+  openSealedEnvelope,
+  sealEnvelope,
+  uuidv7,
+  type EnvelopeEncryptor,
+} from '@luaflow/security';
+import type { ReviewModel } from './model.js';
+import { buildReviewPrompt } from './prompt.js';
+import { selectScripts, type ReviewScript } from './select.js';
+import { validateFindings } from './validate.js';
+
+export interface ReviewAuthorizer {
+  assertAllowed(
+    ctx: MembershipContext,
+    action: Action,
+    extra?: Omit<AuthorizationRequest, 'actor' | 'role' | 'action'>,
+    request?: RequestMeta,
+  ): Promise<void>;
+}
+
+export interface ReviewScheduler {
+  scheduleReview(
+    orgId: string,
+    projectId: string,
+    reviewId: string,
+    requestedById: string | null,
+  ): Promise<void>;
+}
+
+export interface ReviewServiceOptions {
+  model: ReviewModel | null;
+  encryptor: EnvelopeEncryptor | null;
+  scheduler: ReviewScheduler;
+  /** Reviews per workspace per calendar month (UTC). */
+  monthlyLimit?: number;
+  clock?: () => Date;
+}
+
+export interface ReviewInput {
+  projectId: string;
+  auditRunId: string;
+  scripts: SourceScript[];
+  findings: Finding[];
+}
+
+/** How long sent scripts may wait for the model before they are erased unread. */
+export const SOURCE_TTL_MS = 24 * 3_600_000;
+export const DEFAULT_MONTHLY_REVIEWS = 60;
+const SOURCE_KIND = 'ai_review_source';
+
+/**
+ * AI script review. The scripts picked for review are sealed with the workspace's envelope
+ * key until the worker reads them, and erased as soon as the review ends either way.
+ */
+export class ReviewService {
+  private readonly clock: () => Date;
+  private readonly monthlyLimit: number;
+
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly audit: AuditLogService,
+    private readonly authorizer: ReviewAuthorizer,
+    private readonly options: ReviewServiceOptions,
+  ) {
+    this.clock = options.clock ?? (() => new Date());
+    this.monthlyLimit = options.monthlyLimit ?? DEFAULT_MONTHLY_REVIEWS;
+  }
+
+  get available(): boolean {
+    return this.options.model !== null && this.options.encryptor !== null;
+  }
+
+  /** Called before an upload is analyzed, so a refusal stops the upload with a clear reason. */
+  async assertCanRequest(ctx: MembershipContext, request: RequestMeta): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'audit.ai_review', {}, request);
+    if (!this.available) {
+      throw new AppError('conflict', 'AI review is not set up on this server.');
+    }
+    const used = await withTenant(this.db, ctx.org.id, (tx) =>
+      tx.aiReview.count({ where: { orgId: ctx.org.id, createdAt: { gte: this.monthStart() } } }),
+    );
+    if (used >= this.monthlyLimit) {
+      throw new AppError(
+        'plan_limit_reached',
+        `This workspace has used its ${this.monthlyLimit} AI reviews for this month. The check still runs without one.`,
+      );
+    }
+  }
+
+  async usage(
+    ctx: MembershipContext,
+  ): Promise<{ available: boolean; used: number; limit: number }> {
+    await this.authorizer.assertAllowed(ctx, 'finding.read');
+    const used = await withTenant(this.db, ctx.org.id, (tx) =>
+      tx.aiReview.count({ where: { orgId: ctx.org.id, createdAt: { gte: this.monthStart() } } }),
+    );
+    return { available: this.available, used, limit: this.monthlyLimit };
+  }
+
+  /** Seals the selected scripts and queues the review. Call after `assertCanRequest`. */
+  async request(
+    ctx: MembershipContext,
+    input: ReviewInput,
+    request: RequestMeta,
+  ): Promise<AiReviewDto> {
+    await this.authorizer.assertAllowed(ctx, 'audit.ai_review', {}, request);
+    const { encryptor } = this.options;
+    if (!encryptor || !this.options.model) {
+      throw new AppError('conflict', 'AI review is not set up on this server.');
+    }
+    const orgId = ctx.org.id;
+    const selection = selectScripts(input.scripts, input.findings);
+    const id = uuidv7();
+    const now = this.clock();
+    let sealed: Buffer | null = null;
+    let kmsKeyId: string | null = null;
+    if (selection.scripts.length > 0) {
+      const plaintext = Buffer.from(
+        JSON.stringify({ scripts: selection.scripts, known: input.findings }),
+        'utf8',
+      );
+      try {
+        const envelope = await encryptor.encrypt(plaintext, buildSecretAad(orgId, id, SOURCE_KIND));
+        sealed = sealEnvelope(envelope);
+        kmsKeyId = envelope.kmsKeyId;
+      } finally {
+        plaintext.fill(0);
+      }
+    }
+    const nothingToReview = sealed === null;
+    const row = await withTenant(this.db, orgId, async (tx) => {
+      const created = await tx.aiReview.create({
+        data: {
+          id,
+          orgId,
+          projectId: input.projectId,
+          auditRunId: input.auditRunId,
+          status: nothingToReview ? 'SUCCEEDED' : 'QUEUED',
+          isMock: this.options.model?.isMock ?? false,
+          scriptCount: selection.scripts.length,
+          scriptsSkipped: selection.skipped,
+          sealedSource: sealed ? new Uint8Array(sealed) : null,
+          kmsKeyId,
+          summary: nothingToReview
+            ? 'Nothing to send: no script handles remotes, saves, purchases or per-frame work.'
+            : null,
+          findings: [],
+          requestedById: ctx.membership.userId,
+          createdAt: now,
+          finishedAt: nothingToReview ? now : null,
+        },
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'audit.ai_review_requested',
+          targetType: 'audit_run',
+          targetId: input.auditRunId,
+          metadata: {
+            projectId: input.projectId,
+            scripts: selection.scripts.length,
+            skipped: selection.skipped,
+          },
+          request,
+        },
+        tx,
+      );
+      return created;
+    });
+    if (!nothingToReview) {
+      await this.options.scheduler.scheduleReview(
+        orgId,
+        input.projectId,
+        id,
+        ctx.membership.userId,
+      );
+    }
+    return toDto(row);
+  }
+
+  async overview(
+    ctx: MembershipContext,
+    projectId: string,
+    auditRunId: string,
+  ): Promise<AiReviewOverviewDto> {
+    await this.authorizer.assertAllowed(ctx, 'finding.read');
+    const orgId = ctx.org.id;
+    const row = await withTenant(this.db, orgId, (tx) =>
+      tx.aiReview.findFirst({ where: { orgId, projectId, auditRunId } }),
+    );
+    return { available: this.available, review: row ? toDto(row) : null };
+  }
+
+  /** Worker entry point. */
+  async execute(orgId: string, reviewId: string, { lastAttempt }: { lastAttempt: boolean }) {
+    const { model, encryptor } = this.options;
+    const row = await withTenant(this.db, orgId, async (tx) => {
+      const found = await tx.aiReview.findFirst({ where: { orgId, id: reviewId } });
+      if (!found || (found.status !== 'QUEUED' && found.status !== 'RUNNING')) {
+        return null;
+      }
+      await tx.aiReview.update({ where: { id: reviewId }, data: { status: 'RUNNING' } });
+      return found;
+    });
+    if (!row) {
+      return;
+    }
+    if (!row.sealedSource || !row.kmsKeyId) {
+      await this.finish(orgId, reviewId, {
+        errorMessage: 'The scripts for this review are no longer available. Run the check again.',
+      });
+      return;
+    }
+    if (this.clock().getTime() - row.createdAt.getTime() > SOURCE_TTL_MS) {
+      await this.finish(orgId, reviewId, {
+        errorMessage:
+          'This review waited too long and its scripts were erased. Run the check again.',
+      });
+      return;
+    }
+    if (!model || !encryptor) {
+      await this.finish(orgId, reviewId, {
+        errorMessage: 'AI review is not set up on this server.',
+      });
+      return;
+    }
+    let scripts: ReviewScript[];
+    let known: Finding[];
+    const plaintext = await encryptor.decrypt(
+      openSealedEnvelope(row.sealedSource),
+      buildSecretAad(orgId, reviewId, SOURCE_KIND),
+    );
+    try {
+      ({ scripts, known } = JSON.parse(plaintext.toString('utf8')) as {
+        scripts: ReviewScript[];
+        known: Finding[];
+      });
+    } finally {
+      plaintext.fill(0);
+    }
+    const prompt = buildReviewPrompt(scripts, known);
+    let result;
+    try {
+      result = await model.review({ ...prompt, scripts });
+    } catch (error) {
+      if (error instanceof ModelUnavailableError && !lastAttempt) {
+        await withTenant(this.db, orgId, (tx) =>
+          tx.aiReview.update({ where: { id: reviewId }, data: { status: 'QUEUED' } }),
+        );
+        throw error;
+      }
+      await this.finish(orgId, reviewId, {
+        errorMessage: error instanceof Error ? error.message : 'The AI review failed.',
+      });
+      return;
+    }
+    const checked = validateFindings(result.output, scripts);
+    await this.finish(orgId, reviewId, {
+      result: {
+        summary: checked.summary,
+        findings: checked.findings,
+        dropped: checked.dropped,
+        model: result.model,
+        isMock: model.isMock,
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+      },
+    });
+  }
+
+  /** Erases scripts of reviews that never ran. The worker sweep calls this per workspace. */
+  async eraseExpired(orgId: string, now: Date = this.clock()): Promise<number> {
+    const { count } = await withTenant(this.db, orgId, (tx) =>
+      tx.aiReview.updateMany({
+        where: {
+          orgId,
+          sourceErasedAt: null,
+          status: { in: ['QUEUED', 'RUNNING'] },
+          createdAt: { lt: new Date(now.getTime() - SOURCE_TTL_MS) },
+        },
+        data: {
+          status: 'FAILED',
+          errorMessage:
+            'This review waited too long and its scripts were erased. Run the check again.',
+          sealedSource: null,
+          kmsKeyId: null,
+          sourceErasedAt: now,
+          finishedAt: now,
+        },
+      }),
+    );
+    return count;
+  }
+
+  private async finish(
+    orgId: string,
+    reviewId: string,
+    outcome:
+      | { errorMessage: string; result?: undefined }
+      | {
+          errorMessage?: undefined;
+          result: {
+            summary: string;
+            findings: AiReviewFindingDto[];
+            dropped: number;
+            model: string;
+            isMock: boolean;
+            inputTokens: number | null;
+            outputTokens: number | null;
+          };
+        },
+  ) {
+    const now = this.clock();
+    const erase = { sealedSource: null, kmsKeyId: null, sourceErasedAt: now, finishedAt: now };
+    await withTenant(this.db, orgId, (tx) =>
+      tx.aiReview.update({
+        where: { id: reviewId },
+        data: outcome.result
+          ? {
+              ...erase,
+              status: 'SUCCEEDED',
+              summary: outcome.result.summary,
+              findings: outcome.result.findings,
+              droppedCount: outcome.result.dropped,
+              model: outcome.result.model.slice(0, 64),
+              isMock: outcome.result.isMock,
+              inputTokens: outcome.result.inputTokens,
+              outputTokens: outcome.result.outputTokens,
+            }
+          : { ...erase, status: 'FAILED', errorMessage: outcome.errorMessage.slice(0, 500) },
+      }),
+    );
+  }
+
+  private monthStart(): Date {
+    const now = this.clock();
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  }
+}
+
+function toDto(row: AiReview): AiReviewDto {
+  return {
+    id: row.id,
+    auditRunId: row.auditRunId,
+    status: row.status,
+    isMock: row.isMock,
+    model: row.model,
+    scriptCount: row.scriptCount,
+    scriptsSkipped: row.scriptsSkipped,
+    summary: row.summary,
+    findings: (row.findings as AiReviewFindingDto[] | null) ?? [],
+    droppedCount: row.droppedCount,
+    errorMessage: row.errorMessage,
+    createdAt: row.createdAt.toISOString(),
+    finishedAt: row.finishedAt?.toISOString() ?? null,
+  };
+}

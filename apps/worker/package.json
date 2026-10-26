@@ -23,6 +23,7 @@
     "@luaflow/health": "workspace:*",
     "@luaflow/jobs": "workspace:*",
     "@luaflow/observability": "workspace:*",
+    "@luaflow/review": "workspace:*",
     "@luaflow/security": "workspace:*",
     "bullmq": "6.3.12"
   },

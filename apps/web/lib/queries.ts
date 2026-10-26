@@ -19,6 +19,7 @@ import type {
   ProjectDto,
   SessionSummary,
   HealthOverviewDto,
+  AiReviewOverviewDto,
 } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiFetch } from './api';
@@ -34,6 +35,9 @@ export const keys = {
   recentRuns: (orgId: string) => ['orgs', orgId, 'runs'] as const,
   report: (orgId: string, projectId: string, runId: string) =>
     ['orgs', orgId, 'projects', projectId, 'runs', runId] as const,
+  aiReview: (orgId: string, projectId: string, runId: string) =>
+    ['orgs', orgId, 'projects', projectId, 'runs', runId, 'ai-review'] as const,
+  aiReviewUsage: (orgId: string) => ['orgs', orgId, 'ai-review'] as const,
   findings: (orgId: string, projectId: string, status: string) =>
     ['orgs', orgId, 'projects', projectId, 'findings', status] as const,
   members: (orgId: string) => ['orgs', orgId, 'members'] as const,
@@ -257,5 +261,28 @@ export function useHealth(orgId: string, projectId: string) {
       const status = query.state.data?.report?.status;
       return status === 'QUEUED' || status === 'RUNNING' ? 2500 : false;
     },
+  });
+}
+
+export function useAiReview(orgId: string, projectId: string, runId: string) {
+  return useQuery({
+    queryKey: keys.aiReview(orgId, projectId, runId),
+    queryFn: () =>
+      apiFetch<AiReviewOverviewDto>(
+        `/orgs/${orgId}/projects/${projectId}/audit-runs/${runId}/ai-review`,
+      ),
+    refetchInterval: (query) => {
+      const status = query.state.data?.review?.status;
+      return status === 'QUEUED' || status === 'RUNNING' ? 3000 : false;
+    },
+  });
+}
+
+export function useAiReviewUsage(orgId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.aiReviewUsage(orgId),
+    queryFn: () =>
+      apiFetch<{ available: boolean; used: number; limit: number }>(`/orgs/${orgId}/ai-review`),
+    enabled,
   });
 }

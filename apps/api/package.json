@@ -32,6 +32,7 @@
     "@luaflow/observability": "workspace:*",
     "@luaflow/orgs": "workspace:*",
     "@luaflow/projects": "workspace:*",
+    "@luaflow/review": "workspace:*",
     "@luaflow/security": "workspace:*",
     "@luaflow/studio": "workspace:*",
     "@nestjs/common": "12.2.0",

@@ -4,12 +4,12 @@ import type { AuditReportDto } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileUp, FolderUp, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ErrorState, PermissionDeniedState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiUpload } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { keys } from '@/lib/queries';
+import { keys, useAiReviewUsage } from '@/lib/queries';
 import {
   prepareFile,
   prepareFolder,
@@ -38,6 +38,27 @@ export function UploadAudit({
   const folderInput = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [dragging, setDragging] = useState(false);
+  const canReview = can('audit.ai_review');
+  const usage = useAiReviewUsage(org.id, canReview);
+  const left = usage.data ? Math.max(0, usage.data.limit - usage.data.used) : 0;
+  const offerReview = canReview && usage.data?.available === true && left > 0;
+  const [aiReview, setAiReview] = useState(false);
+  // Sending code to the AI provider is opt-in; the choice is remembered on this browser.
+  useEffect(() => {
+    try {
+      setAiReview(localStorage.getItem('luaflow.aiReview') === '1');
+    } catch {
+      // Storage blocked: stay off.
+    }
+  }, []);
+  function chooseReview(value: boolean) {
+    setAiReview(value);
+    try {
+      localStorage.setItem('luaflow.aiReview', value ? '1' : '0');
+    } catch {
+      // Storage blocked: the choice lasts for this page only.
+    }
+  }
 
   if (!can('audit.run')) {
     return <PermissionDeniedState action="run audits" />;
@@ -60,7 +81,7 @@ export function UploadAudit({
     setState({ kind: 'working', label: `Auditing ${upload.summary}…` });
     try {
       const report = await apiUpload<AuditReportDto>(
-        uploadPath(org.id, projectId, upload),
+        uploadPath(org.id, projectId, upload, { aiReview: offerReview && aiReview }),
         upload.body,
         csrfToken,
       );
@@ -173,6 +194,25 @@ export function UploadAudit({
           }}
         />
       </div>
+      {offerReview ? (
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-surface px-4 py-3 hairline">
+          <input
+            type="checkbox"
+            checked={aiReview}
+            disabled={working}
+            onChange={(event) => chooseReview(event.target.checked)}
+            className="mt-0.5 size-4 accent-[var(--color-signal)]"
+          />
+          <span className="min-w-0">
+            <span className="block text-sm text-fg">Also have AI review the riskiest scripts</span>
+            <span className="mt-0.5 block text-xs text-fg-3">
+              Server scripts that handle remotes, saves, purchases or per-frame work are sent to
+              Claude with secrets masked, kept encrypted until the review ends, then erased. {left}{' '}
+              of {usage.data?.limit} left this month.
+            </span>
+          </span>
+        </label>
+      ) : null}
       {state.kind === 'error' ? (
         <ErrorState title={state.title} requestId={state.requestId}>
           {state.message}

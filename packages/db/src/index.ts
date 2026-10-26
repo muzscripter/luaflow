@@ -28,6 +28,7 @@ export type {
   StudioPairing,
   StudioToken,
   HealthReport,
+  AiReview,
   Project,
   SourceSnapshot,
   AuditRun,

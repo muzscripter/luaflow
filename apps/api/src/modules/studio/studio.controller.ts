@@ -1,7 +1,10 @@
 import { gunzipSync } from 'node:zlib';
 import type { AssistantService } from '@luaflow/assistant';
+import type { ReviewService } from '@luaflow/review';
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
+  StudioAuditQuerySchema,
+  type StudioAuditQuery,
   AppError,
   ApproveStudioPairingSchema,
   AssistantRunParamsSchema,
@@ -14,6 +17,8 @@ import {
   StudioTokenParamsSchema,
   type ApproveStudioPairing,
   type AssistantRunDto,
+  StudioAuditRunParamsSchema,
+  type AiReviewOverviewDto,
   type AuditReportDto,
   type FindingDto,
   type StartAssistantRun,
@@ -27,12 +32,23 @@ import {
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService } from '@luaflow/projects';
 import type { StudioLinkService, StudioPrincipal } from '@luaflow/studio';
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { ASSISTANT, AUDITS, ORGS, STUDIO } from '../../common/tokens.js';
+import { ASSISTANT, AUDITS, ORGS, REVIEWS, STUDIO } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { auditUploadRateLimit } from '../projects/projects.controller.js';
 
@@ -50,6 +66,7 @@ export class StudioController {
     @Inject(STUDIO) private readonly studio: StudioLinkService,
     @Inject(AUDITS) private readonly audits: AuditsService,
     @Inject(ASSISTANT) private readonly assistant: AssistantService,
+    @Inject(REVIEWS) private readonly reviews: ReviewService,
   ) {}
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
@@ -103,7 +120,11 @@ export class StudioController {
   @Post('studio/audits')
   @HttpCode(201)
   @RouteConfig({ rateLimit: auditUploadRateLimit })
-  async audit(@Req() request: FastifyRequest, @Meta() meta: RequestMeta): Promise<AuditReportDto> {
+  async audit(
+    @Req() request: FastifyRequest,
+    @Query(new ZodValidationPipe(StudioAuditQuerySchema)) query: StudioAuditQuery,
+    @Meta() meta: RequestMeta,
+  ): Promise<AuditReportDto> {
     const { ctx, project } = await this.principal(request);
     const raw = request.body;
     if (!Buffer.isBuffer(raw) || raw.length === 0) {
@@ -120,9 +141,19 @@ export class StudioController {
     return this.audits.runUpload(
       ctx,
       project.id,
-      { format: 'studio', fileName: 'Roblox Studio', body },
+      { format: 'studio', fileName: 'Roblox Studio', body, aiReview: query.aiReview },
       meta,
     );
+  }
+
+  @Public()
+  @Get('studio/audits/:auditRunId/ai-review')
+  async aiReview(
+    @Req() request: FastifyRequest,
+    @Param(new ZodValidationPipe(StudioAuditRunParamsSchema)) params: { auditRunId: string },
+  ): Promise<AiReviewOverviewDto> {
+    const { ctx, project } = await this.principal(request);
+    return this.reviews.overview(ctx, project.id, params.auditRunId);
   }
 
   @Public()

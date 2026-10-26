@@ -3,6 +3,7 @@ import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
 import { HealthService } from '@luaflow/health';
+import { ReviewService, createReviewModel } from '@luaflow/review';
 import { AppError } from '@luaflow/contracts';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import {
@@ -67,7 +68,20 @@ async function main() {
     credentials: connections,
     scheduler: { scheduleRefresh: () => Promise.resolve() },
   });
-  const runner = new JobRunner(db, JOBS, handlers({ connections, assistant, health }), logger);
+  const review = new ReviewService(db, new AuditLogService(db), workerCannotActForUsers, {
+    model: createReviewModel(
+      { ...config.assistant, apiKey: config.assistant.apiKey ?? null },
+      config.nodeEnv,
+    ),
+    encryptor: kms ? new EnvelopeEncryptor(kms) : null,
+    scheduler: { scheduleReview: () => Promise.resolve() },
+  });
+  const runner = new JobRunner(
+    db,
+    JOBS,
+    handlers({ connections, assistant, health, review }),
+    logger,
+  );
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
 
   // Housekeeping runs on one schedule shared by every worker replica.
@@ -76,7 +90,7 @@ async function main() {
   const systemWorker = new Worker(
     SYSTEM_QUEUE,
     async () => {
-      const result = await sweep(db, jobRuns);
+      const result = await sweep(db, jobRuns, review);
       logger.info(result, 'maintenance sweep finished');
     },
     { connection, prefix: 'lf', concurrency: 1 },

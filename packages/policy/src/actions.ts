@@ -25,6 +25,8 @@ const ACTION_ROLES = {
   'finding.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'finding.transition': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'audit.run': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  /** Sends selected scripts to the AI provider; costs money, so not for analysts. */
+  'audit.ai_review': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'audit.schedule': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'recommendation.decide': ['OWNER', 'ADMIN', 'ANALYST'],
   'agent.run.create': ['OWNER', 'ADMIN', 'DEVELOPER'],

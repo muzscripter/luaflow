@@ -21,6 +21,12 @@ export const JOBS = defineJobs({
     maxAttempts: 4,
     payload: z.object({ reportId: z.uuid() }).strict(),
   },
+  /** Reviews the scripts sealed for one audit run with the configured model. */
+  'review.run': {
+    queue: 'assistant',
+    maxAttempts: 4,
+    payload: z.object({ reviewId: z.uuid() }).strict(),
+  },
 });
 
 export type Jobs = typeof JOBS;
