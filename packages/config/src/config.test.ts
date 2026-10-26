@@ -92,6 +92,19 @@ describe('loadConfig', () => {
     ).toThrow(/must not be set in production/);
   });
 
+  it('picks the assistant provider and needs a key for Claude', () => {
+    expect(loadConfig(base).assistant).toMatchObject({
+      provider: 'mock',
+      model: 'claude-opus-5-5',
+    });
+    expect(loadConfig({ ...base, ANTHROPIC_API_KEY: 'sk-test' }).assistant.provider).toBe(
+      'anthropic',
+    );
+    expect(() => loadConfig({ ...base, ASSISTANT_PROVIDER: 'anthropic' })).toThrow(
+      /ANTHROPIC_API_KEY/,
+    );
+  });
+
   it('picks the Roblox adapter and never echoes the client secret', () => {
     expect(loadConfig(base).roblox).toMatchObject({
       adapter: 'mock',

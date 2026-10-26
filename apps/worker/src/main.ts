@@ -1,3 +1,4 @@
+import { AssistantService, createAssistantModel } from '@luaflow/assistant';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
@@ -50,7 +51,16 @@ async function main() {
     // Discovery runs here; the worker never schedules more of it.
     scheduler: { scheduleDiscovery: () => Promise.resolve() },
   });
-  const runner = new JobRunner(db, JOBS, handlers({ connections }), logger);
+  const assistantModel = createAssistantModel(
+    { ...config.assistant, apiKey: config.assistant.apiKey ?? null },
+    config.nodeEnv,
+  );
+  const assistant = new AssistantService(db, new AuditLogService(db), workerCannotActForUsers, {
+    model: assistantModel,
+    scheduler: { scheduleRun: () => Promise.resolve() },
+  });
+  logger.info({ assistant: assistantModel?.provider ?? 'off' }, 'assistant provider');
+  const runner = new JobRunner(db, JOBS, handlers({ connections, assistant }), logger);
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
 
   // Housekeeping runs on one schedule shared by every worker replica.

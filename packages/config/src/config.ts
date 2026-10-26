@@ -57,6 +57,14 @@ const EnvSchema = z.object({
   // Must match a redirect URL registered on the Roblox OAuth app exactly.
   ROBLOX_OAUTH_REDIRECT_URI: z.url().optional(),
   ROBLOX_API_BASE_URL: z.url().default('https://apis.roblox.com'),
+  // Studio assistant. "anthropic" calls Claude; "mock" returns labelled demo answers for
+  // development; "off" hides it. Defaults to anthropic with a key, else mock outside production.
+  ASSISTANT_PROVIDER: z.enum(['anthropic', 'mock', 'off']).optional(),
+  ANTHROPIC_API_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  ASSISTANT_MODEL: z.string().min(1).max(64).default('claude-opus-5-5'),
   // Public origin of this API, used to build the default OAuth redirect URL.
   API_PUBLIC_URL: z.url().optional(),
 });
@@ -82,6 +90,11 @@ export interface AppConfig {
     clientSecret: string | undefined;
     redirectUri: string;
     apiBaseUrl: string;
+  };
+  assistant: {
+    provider: 'anthropic' | 'mock' | 'off';
+    apiKey: string | undefined;
+    model: string;
   };
 }
 
@@ -141,6 +154,14 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     );
   }
   const apiPublicUrl = new URL(env.API_PUBLIC_URL ?? `http://localhost:${env.API_PORT}`).origin;
+  const assistantProvider =
+    env.ASSISTANT_PROVIDER ?? (env.ANTHROPIC_API_KEY ? 'anthropic' : isProduction ? 'off' : 'mock');
+  if (assistantProvider === 'mock' && isProduction) {
+    problems.push('ASSISTANT_PROVIDER: the demo assistant is not allowed in production');
+  }
+  if (assistantProvider === 'anthropic' && !env.ANTHROPIC_API_KEY) {
+    problems.push('ANTHROPIC_API_KEY: required for ASSISTANT_PROVIDER=anthropic');
+  }
   const redirectUri =
     env.ROBLOX_OAUTH_REDIRECT_URI ?? `${apiPublicUrl}/v1/connections/roblox/oauth/callback`;
   if (isProduction && robloxAdapter === 'http' && !redirectUri.startsWith('https://')) {
@@ -176,6 +197,11 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       clientSecret: env.ROBLOX_OAUTH_CLIENT_SECRET,
       redirectUri,
       apiBaseUrl: env.ROBLOX_API_BASE_URL,
+    },
+    assistant: {
+      provider: assistantProvider,
+      apiKey: env.ANTHROPIC_API_KEY,
+      model: env.ASSISTANT_MODEL,
     },
   };
 }

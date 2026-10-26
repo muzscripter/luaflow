@@ -10,3 +10,4 @@ export const AUDITS = Symbol('AUDITS');
 export const ACCOUNT_EMAIL = Symbol('ACCOUNT_EMAIL');
 export const MFA = Symbol('MFA');
 export const CONNECTIONS = Symbol('CONNECTIONS');
+export const ASSISTANT = Symbol('ASSISTANT');

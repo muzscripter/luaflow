@@ -162,6 +162,7 @@ model Organization {
   projects     Project[]
   jobRuns      JobRun[]
   connections  Connection[]
+  assistantSettings AssistantSettings?
 
   @@unique([slug])
   @@map("organizations")
@@ -265,6 +266,9 @@ model Project {
   jobRuns         JobRun[]
   connectionLinks ProjectConnection[]
   capabilities    CapabilityStatus[]
+  gameProfile     GameProfile?
+  feedback        FeedbackItem[]
+  assistantRuns   AssistantRun[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -645,4 +649,121 @@ model CapabilityStatus {
   @@unique([projectId, connectionId, capability])
   @@index([orgId])
   @@map("capability_statuses")
+}
+
+// ───────────────────────────── Studio assistant ─────────────────────────────
+// Plans and suggestions written by a model from stored data. Player feedback is data from
+// outside the studio: it is never treated as instructions and never shown as LuaFlow's words.
+
+enum UpdateCadence {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  IRREGULAR
+}
+
+/** What the studio tells LuaFlow about one game, so suggestions fit it. */
+model GameProfile {
+  projectId         String         @id @map("project_id") @db.Uuid
+  orgId             String         @map("org_id") @db.Uuid
+  genre             String?        @db.VarChar(100)
+  audience          String?        @db.VarChar(300)
+  coreLoop          String?        @map("core_loop") @db.VarChar(1000)
+  goals             String?        @db.VarChar(1000)
+  monetizationNotes String?        @map("monetization_notes") @db.VarChar(1000)
+  updateCadence     UpdateCadence? @map("update_cadence")
+  nextUpdateAt      DateTime?      @map("next_update_at") @db.Date
+  updatedById       String         @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, projectId])
+  @@map("game_profiles")
+}
+
+/** Workspace-wide assistant preferences. A missing row means the defaults. */
+model AssistantSettings {
+  orgId           String   @id @map("org_id") @db.Uuid
+  enabled         Boolean  @default(true)
+  /// Player feedback text may be sent to the model provider.
+  shareFeedback   Boolean  @default(true) @map("share_feedback")
+  /// Audit facts (script counts, product ids, open findings) may be sent to the model provider.
+  shareAuditFacts Boolean  @default(true) @map("share_audit_facts")
+  monthlyRunLimit Int      @default(60) @map("monthly_run_limit")
+  playerNoteStyle String?  @map("player_note_style") @db.VarChar(300)
+  updatedById     String   @map("updated_by_id") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("assistant_settings")
+}
+
+enum FeedbackSource {
+  DISCORD
+  ROBLOX
+  SURVEY
+  SOCIAL
+  PLAYTEST
+  OTHER
+}
+
+/** One piece of player feedback, pasted or uploaded by a member. Never fetched by scraping. */
+model FeedbackItem {
+  id          String         @id @db.Uuid
+  orgId       String         @map("org_id") @db.Uuid
+  projectId   String         @map("project_id") @db.Uuid
+  source      FeedbackSource
+  body        String         @db.VarChar(2000)
+  /// SHA-256 of the normalized body, so re-importing the same export adds nothing.
+  bodyHash    String         @map("body_hash") @db.VarChar(64)
+  receivedOn  DateTime?      @map("received_on") @db.Date
+  createdById String         @map("created_by_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, id])
+  @@unique([projectId, bodyHash])
+  @@index([orgId, projectId, createdAt(sort: Desc)])
+  @@map("feedback_items")
+}
+
+enum AssistantTask {
+  UPDATE_PLAN
+  FEEDBACK_THEMES
+  MONETIZATION_REVIEW
+  RETENTION_IDEAS
+  PLAYER_NOTES
+  QUESTION
+}
+
+/** One request to the assistant and its structured answer. */
+model AssistantRun {
+  id            String        @id @db.Uuid
+  orgId         String        @map("org_id") @db.Uuid
+  projectId     String        @map("project_id") @db.Uuid
+  task          AssistantTask
+  question      String?       @db.VarChar(1000)
+  status        JobStatus     @default(QUEUED)
+  /// What was sent, as counts and ids only (never the text itself).
+  inputSummary  Json?         @map("input_summary")
+  output        Json?
+  model         String?       @db.VarChar(64)
+  isMock        Boolean       @default(false) @map("is_mock")
+  inputTokens   Int?          @map("input_tokens")
+  outputTokens  Int?          @map("output_tokens")
+  rating        Int? // 1 useful, -1 not useful
+  errorMessage  String?       @map("error_message") @db.VarChar(500)
+  requestedById String        @map("requested_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt    DateTime?     @map("finished_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, id])
+  @@index([orgId, createdAt(sort: Desc)])
+  @@index([projectId, task, createdAt(sort: Desc)])
+  @@map("assistant_runs")
 }

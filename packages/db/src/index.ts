@@ -21,6 +21,10 @@ export type {
   EncryptedSecret,
   OAuthFlow,
   CapabilityStatus,
+  GameProfile,
+  AssistantSettings,
+  FeedbackItem,
+  AssistantRun,
   Project,
   SourceSnapshot,
   AuditRun,
@@ -46,6 +50,9 @@ export {
   SecretKind,
   Capability,
   CapabilityState,
+  UpdateCadence,
+  FeedbackSource,
+  AssistantTask,
 } from './generated/prisma/enums.js';
 export {
   assertRestrictedDatabaseRole,

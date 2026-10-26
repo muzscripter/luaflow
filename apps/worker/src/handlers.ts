@@ -1,9 +1,11 @@
+import { ModelUnavailableError, type AssistantService } from '@luaflow/assistant';
 import type { ConnectionsService } from '@luaflow/connections';
 import { AppError } from '@luaflow/contracts';
-import { PermanentJobError, type JobHandlers, type Jobs } from '@luaflow/jobs';
+import { PermanentJobError, RetryableJobError, type JobHandlers, type Jobs } from '@luaflow/jobs';
 
 export interface HandlerDependencies {
   connections: ConnectionsService;
+  assistant: AssistantService;
 }
 
 /** Errors that another attempt cannot fix. Everything else is retried with backoff. */
@@ -24,6 +26,18 @@ export function handlers(deps: HandlerDependencies): JobHandlers<Jobs> {
   return {
     'connections.discover': async ({ orgId, payload }) => {
       await deps.connections.discover(orgId, payload.connectionId).catch(permanent);
+    },
+    'assistant.run': async ({ orgId, payload, attempt, jobRun }) => {
+      try {
+        await deps.assistant.executeRun(orgId, payload.runId, {
+          lastAttempt: attempt >= jobRun.maxAttempts,
+        });
+      } catch (error) {
+        if (error instanceof ModelUnavailableError) {
+          throw new RetryableJobError(error.message, { cause: error });
+        }
+        throw error;
+      }
     },
   };
 }

@@ -22,7 +22,8 @@
     "@luaflow/jobs": "workspace:*",
     "@luaflow/observability": "workspace:*",
     "@luaflow/security": "workspace:*",
-    "bullmq": "6.3.12"
+    "bullmq": "6.3.12",
+    "@luaflow/assistant": "workspace:*"
   },
   "devDependencies": {
     "tsx": "4.23.15"

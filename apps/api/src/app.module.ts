@@ -1,3 +1,9 @@
+import {
+  AssistantService,
+  createAssistantModel,
+  type AssistantModel,
+  type AssistantScheduler,
+} from '@luaflow/assistant';
 import { AuditLogService } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import {
@@ -24,6 +30,7 @@ import {
   AUDIT_LOG,
   AUDITS,
   CONFIG,
+  ASSISTANT,
   CONNECTIONS,
   DATABASE,
   IDENTITY,
@@ -32,6 +39,7 @@ import {
   ORGS,
   PROJECTS,
 } from './common/tokens.js';
+import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
@@ -52,6 +60,8 @@ export interface AppDependencies {
   jobs: JobTransport | null;
   /** Overrides the Roblox adapter chosen from config (tests). */
   roblox?: RobloxPort | null;
+  /** Overrides the assistant model chosen from config (tests). */
+  assistantModel?: AssistantModel | null;
   /** Injected in tests to control time. */
   clock?: () => Date;
 }
@@ -155,6 +165,47 @@ class CoreModule {
           },
         },
         {
+          provide: ASSISTANT,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) => {
+            const model =
+              deps.assistantModel !== undefined
+                ? deps.assistantModel
+                : createAssistantModel(
+                    { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                    deps.config.nodeEnv,
+                  );
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: AssistantService | null = null;
+            const scheduler: AssistantScheduler = {
+              scheduleRun: async (orgId, projectId, runId, requestedById) => {
+                if (jobRuns) {
+                  await jobRuns.enqueue(
+                    orgId,
+                    'assistant.run',
+                    { runId },
+                    { idempotencyKey: runId, projectId, requestedById },
+                  );
+                  return;
+                }
+                setImmediate(() => {
+                  service
+                    ?.executeRun(orgId, runId, { lastAttempt: true })
+                    .catch((error: unknown) => {
+                      deps.logger.warn({ err: error, runId }, 'inline assistant run failed');
+                    });
+                });
+              },
+            };
+            service = new AssistantService(deps.db, audit, orgs, {
+              model,
+              scheduler,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            return service;
+          },
+        },
+        {
           provide: PROJECTS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -183,6 +234,7 @@ class CoreModule {
         ACCOUNT_EMAIL,
         ORGS,
         CONNECTIONS,
+        ASSISTANT,
         PROJECTS,
         AUDITS,
       ],
@@ -203,6 +255,7 @@ export class AppModule {
         AuditLogModule,
         ProjectsModule,
         ConnectionsModule,
+        AssistantModule,
         PublicModule,
       ],
       providers: [

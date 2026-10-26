@@ -31,6 +31,12 @@ const ACTION_ROLES = {
   'agent.approval.decide.development': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'agent.approval.decide.production': ['OWNER', 'ADMIN'],
   'billing.manage': ['OWNER'],
+  'game_profile.update': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'feedback.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'feedback.write': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
+  'assistant.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'assistant.run': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
+  'assistant.configure': ['OWNER', 'ADMIN'],
 } as const satisfies Record<string, readonly OrgRole[]>;
 
 export type Action = keyof typeof ACTION_ROLES;

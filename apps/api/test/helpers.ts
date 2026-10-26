@@ -122,7 +122,7 @@ export async function signup(t: TestApp, email = uniqueEmail()): Promise<Client>
 export function call(
   t: TestApp,
   client: Client | null,
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   url: string,
   payload?: unknown,
 ) {

@@ -9,6 +9,12 @@ export const JOBS = defineJobs({
     maxAttempts: 4,
     payload: z.object({ connectionId: z.uuid() }).strict(),
   },
+  /** Writes one assistant answer from stored data with the configured model. */
+  'assistant.run': {
+    queue: 'assistant',
+    maxAttempts: 4,
+    payload: z.object({ runId: z.uuid() }).strict(),
+  },
 });
 
 export type Jobs = typeof JOBS;

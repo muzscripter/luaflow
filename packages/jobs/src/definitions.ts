@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-export const QUEUE_NAMES = ['connections', 'maintenance'] as const;
+export const QUEUE_NAMES = ['connections', 'assistant', 'maintenance'] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 /** One kind of background work: where it runs, how often it may be tried, what it carries. */

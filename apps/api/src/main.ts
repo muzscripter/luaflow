@@ -44,6 +44,7 @@ async function main() {
     logger.warn('REDIS_URL is not set: background jobs run inside the API process');
   }
   logger.info({ roblox: config.roblox.adapter }, 'roblox adapter');
+  logger.info({ assistant: config.assistant.provider }, 'assistant provider');
 
   const app = await createApp({ config, db, logger, mailer, kms, jobs });
   await app.listen({ host: config.api.host, port: config.api.port });
