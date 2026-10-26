@@ -8,9 +8,19 @@ export {
 export {
   MCP_PROTOCOL_VERSIONS,
   McpServer,
-  type McpFindings,
   type McpHttpResult,
-  type McpProjects,
   type McpServerOptions,
-  type McpWork,
 } from './mcp-server.js';
+export {
+  UNTRUSTED,
+  buildTools,
+  toolInputSchema,
+  type DraftOrigin,
+  type McpFindings,
+  type McpProjects,
+  type McpWork,
+  type Tool,
+  type ToolCaller,
+  type ToolDependencies,
+  type ToolOptions,
+} from './tools.js';

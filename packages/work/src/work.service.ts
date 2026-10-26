@@ -476,13 +476,13 @@ export class WorkService {
   // ───────────── Drafts from AI tools ─────────────
 
   /**
-   * Saves a task an AI tool proposed through the MCP server. It stays off the board until a person
-   * accepts it, and accepting runs as that person.
+   * Saves a task an AI tool proposed, through the MCP server or a ShipLua agent run. It stays off
+   * the board until a person accepts it, and accepting runs as that person.
    */
   async createDraft(
     ctx: MembershipContext,
     input: CreateTaskDraft,
-    origin: { source: string; tokenId: string },
+    origin: { source: string; tokenId?: string | null; agentRunId?: string | null },
   ): Promise<TaskDraftDto> {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
@@ -525,7 +525,8 @@ export class WorkService {
           findingId: input.findingId ?? null,
           source: origin.source,
           proposedById: ctx.membership.userId,
-          tokenId: origin.tokenId,
+          tokenId: origin.tokenId ?? null,
+          agentRunId: origin.agentRunId ?? null,
         },
       });
       await this.audit.record(
@@ -535,7 +536,9 @@ export class WorkService {
           action: 'task_draft.created',
           targetType: 'task_draft',
           targetId: id,
-          metadata: { via: 'mcp', tokenId: origin.tokenId },
+          metadata: origin.agentRunId
+            ? { via: 'agent', agentRunId: origin.agentRunId }
+            : { via: 'mcp', tokenId: origin.tokenId ?? null },
         },
         tx,
       );
@@ -554,6 +557,20 @@ export class WorkService {
         where: { orgId, status: 'PENDING' },
         orderBy: { createdAt: 'desc' },
         take: MAX_PENDING_DRAFTS,
+      });
+      return this.draftDtos(tx, orgId, rows);
+    });
+  }
+
+  /** Every proposal one agent run made, whatever happened to it since. */
+  async listDraftsByRun(ctx: MembershipContext, agentRunId: string): Promise<TaskDraftDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'task.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const rows = await tx.taskDraft.findMany({
+        where: { orgId, agentRunId },
+        orderBy: { createdAt: 'asc' },
+        take: 50,
       });
       return this.draftDtos(tx, orgId, rows);
     });
@@ -1023,6 +1040,7 @@ export class WorkService {
       release: row.releaseId ? (rel.get(row.releaseId) ?? null) : null,
       findingId: row.findingId,
       source: row.source,
+      agentRunId: row.agentRunId,
       status: row.status,
       proposedBy: u.get(row.proposedById) ?? { id: row.proposedById, displayName: 'Former member' },
       taskNumber: row.taskId ? (t.get(row.taskId)?.number ?? null) : null,

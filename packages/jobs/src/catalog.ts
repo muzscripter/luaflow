@@ -21,6 +21,12 @@ export const JOBS = defineJobs({
     maxAttempts: 4,
     payload: z.object({ reportId: z.uuid() }).strict(),
   },
+  /** Runs one agent run: the step loop with gated tools, on the configured model. */
+  'agent.run': {
+    queue: 'assistant',
+    maxAttempts: 3,
+    payload: z.object({ runId: z.uuid() }).strict(),
+  },
   /** Reviews the scripts sealed for one audit run with the configured model. */
   'review.run': {
     queue: 'assistant',

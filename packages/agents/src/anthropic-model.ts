@@ -1,0 +1,117 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { ModelRejectedError, ModelUnavailableError } from '@luaflow/assistant';
+import type { AgentModel, ContentBlock, StepRequest, StepResult } from './model-port.js';
+
+export interface AnthropicAgentModelOptions {
+  apiKey: string;
+  model: string;
+  maxTokens?: number;
+  /** For tests against a local stand-in. */
+  baseURL?: string;
+}
+
+/**
+ * Claude through the Messages API with tools. The model must answer every turn with a tool call
+ * (`tool_choice: any`), so a run is a sequence of reads ended by `finish_run`; it never emits a
+ * free-text answer the loop would have to trust.
+ */
+export class AnthropicAgentModel implements AgentModel {
+  readonly provider = 'anthropic' as const;
+  readonly isMock = false;
+  readonly model: string;
+  private readonly client: Anthropic;
+  private readonly maxTokens: number;
+
+  constructor(options: AnthropicAgentModelOptions) {
+    this.model = options.model;
+    this.maxTokens = options.maxTokens ?? 4000;
+    this.client = new Anthropic({
+      apiKey: options.apiKey,
+      maxRetries: 2,
+      timeout: 60_000,
+      ...(options.baseURL ? { baseURL: options.baseURL } : {}),
+    });
+  }
+
+  async step(request: StepRequest): Promise<StepResult> {
+    let response: Anthropic.Message;
+    try {
+      response = await this.client.messages.create({
+        model: this.model,
+        max_tokens: this.maxTokens,
+        system: request.system,
+        messages: request.messages.map(toMessageParam),
+        tools: request.tools.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          input_schema: tool.input_schema as Anthropic.Tool.InputSchema,
+        })),
+        tool_choice: { type: 'any' },
+      });
+    } catch (error) {
+      throw classify(error);
+    }
+    if (response.stop_reason === 'refusal') {
+      throw new ModelRejectedError('The AI declined to continue this run.');
+    }
+    const content: ContentBlock[] = [];
+    for (const block of response.content) {
+      if (block.type === 'text') {
+        content.push({ type: 'text', text: block.text });
+      } else if (block.type === 'tool_use') {
+        content.push({ type: 'tool_use', id: block.id, name: block.name, input: block.input });
+      }
+    }
+    return {
+      content,
+      stopReason: response.stop_reason,
+      model: response.model,
+      inputTokens: response.usage.input_tokens,
+      outputTokens: response.usage.output_tokens,
+    };
+  }
+}
+
+function toMessageParam(message: { role: 'user' | 'assistant'; content: ContentBlock[] }) {
+  return {
+    role: message.role,
+    content: message.content.map((block): Anthropic.ContentBlockParam => {
+      switch (block.type) {
+        case 'text':
+          return { type: 'text', text: block.text };
+        case 'tool_use':
+          return { type: 'tool_use', id: block.id, name: block.name, input: block.input };
+        case 'tool_result':
+          return {
+            type: 'tool_result',
+            tool_use_id: block.tool_use_id,
+            content: block.content,
+            ...(block.is_error ? { is_error: true } : {}),
+          };
+      }
+    }),
+  };
+}
+
+function classify(error: unknown): Error {
+  if (
+    error instanceof Anthropic.RateLimitError ||
+    error instanceof Anthropic.InternalServerError ||
+    error instanceof Anthropic.APIConnectionError
+  ) {
+    return new ModelUnavailableError();
+  }
+  if (
+    error instanceof Anthropic.AuthenticationError ||
+    error instanceof Anthropic.PermissionDeniedError
+  ) {
+    return new ModelRejectedError('The AI key on this server was not accepted.');
+  }
+  if (error instanceof Anthropic.APIError) {
+    if (typeof error.status === 'number' && error.status >= 500) {
+      return new ModelUnavailableError();
+    }
+    return new ModelRejectedError('The AI provider rejected the request.');
+  }
+  return new ModelRejectedError('The AI answer could not be read.');
+}

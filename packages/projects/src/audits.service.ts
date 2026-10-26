@@ -65,6 +65,8 @@ export interface AuditReviewer {
 export interface AuditsServiceOptions {
   clock?: () => Date;
   reviewer?: AuditReviewer | null;
+  /** Called after a run and its findings are saved; the host app starts audit agents from it. */
+  onFinished?: (orgId: string, projectId: string, auditRunId: string) => Promise<void>;
 }
 
 const SOURCE_KIND: Record<AuditUpload['format'], SourceKind> = {
@@ -123,6 +125,7 @@ function parseUpload(upload: AuditUpload): ProjectSnapshot {
 export class AuditsService {
   private readonly clock: () => Date;
   private readonly reviewer: AuditReviewer | null;
+  private readonly onFinished: AuditsServiceOptions['onFinished'];
 
   constructor(
     private readonly db: DatabaseClient,
@@ -133,6 +136,7 @@ export class AuditsService {
   ) {
     this.clock = options.clock ?? (() => new Date());
     this.reviewer = options.reviewer ?? null;
+    this.onFinished = options.onFinished;
   }
 
   /**
@@ -258,6 +262,7 @@ export class AuditsService {
         request,
       );
     }
+    await this.onFinished?.(orgId, projectId, runId);
     return this.getReport(ctx, projectId, runId);
   }
 

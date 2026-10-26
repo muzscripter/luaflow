@@ -25,18 +25,30 @@ export function useTaskDrafts(orgId: string) {
 }
 
 /**
- * Tasks that Claude Code, Codex or Cursor proposed through the MCP server. Nothing reaches the board
- * until someone who can write tasks accepts it. Text here came from an AI tool, so it is shown as
- * plain text only.
+ * Proposals from Claude Code, Codex, Cursor or a ShipLua agent. Nothing reaches the board until
+ * someone who can write tasks accepts it. Text here came from an AI tool, so it is shown as
+ * plain text only. Dismissing hides the proposal at once and only tells the server when the
+ * Undo toast closes; `onChanged` lets the caller refresh whatever list it came from.
  */
-export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => void }) {
+export function DraftList({
+  items,
+  onAccepted,
+  onChanged,
+}: {
+  items: TaskDraftDto[];
+  onAccepted?: (number: number) => void;
+  onChanged?: () => void;
+}) {
   const { org, can, csrfToken } = useOrg();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const drafts = useTaskDrafts(org.id);
   const [error, setError] = useState<string | null>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
   const canDecide = can('task.write');
-  const refresh = () => queryClient.invalidateQueries({ queryKey: workKeys.all(org.id) });
+  const refresh = () => {
+    onChanged?.();
+    return queryClient.invalidateQueries({ queryKey: workKeys.all(org.id) });
+  };
   const fail = (caught: unknown) =>
     setError(caught instanceof ApiError ? caught.message : 'That did not work. Try again.');
 
@@ -54,15 +66,12 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
     onError: fail,
     onSettled: refresh,
   });
-  // Dismissing hides the proposal at once and only tells the server when the Undo toast closes.
   const dismiss = (draft: TaskDraftDto) => {
-    queryClient.setQueryData<TaskDraftDto[]>(draftsKey(org.id), (items) =>
-      items?.filter((item) => item.id !== draft.id),
-    );
+    setHidden((ids) => [...ids, draft.id]);
     toast({
       title: 'Proposal dismissed',
       description: draft.title,
-      undo: () => void refresh(),
+      undo: () => setHidden((ids) => ids.filter((id) => id !== draft.id)),
       commit: () => {
         apiFetch(`/orgs/${org.id}/task-drafts/${draft.id}/dismiss`, { method: 'POST', csrfToken })
           .then(() => setError(null), fail)
@@ -71,25 +80,14 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
     });
   };
 
-  const items = drafts.data ?? [];
-  if (items.length === 0) return null;
-
+  const visible = items.filter((draft) => !hidden.includes(draft.id));
   return (
-    <section aria-labelledby="drafts-heading" className="rounded-lg bg-surface p-4 hairline">
-      <h2 id="drafts-heading" className="flex items-center gap-2 text-sm font-semibold text-fg">
-        <Sparkles aria-hidden className="size-3.5 text-fg-3" />
-        Proposed by AI tools
-        <span className="text-fg-3 tabular-nums">{items.length}</span>
-      </h2>
-      <p className="mt-0.5 text-xs text-fg-3">
-        {canDecide
-          ? 'Accept a proposal to add it to the board as your task, or dismiss it.'
-          : 'Someone who can create tasks decides on these.'}
-      </p>
+    <>
       <FormError message={error} />
-      <ul className="mt-3 space-y-2">
-        {items.map((draft) => {
+      <ul className="space-y-2">
+        {visible.map((draft) => {
           const busy = accept.isPending && accept.variables === draft.id;
+          const decided = draft.status !== 'PENDING';
           return (
             <li key={draft.id}>
               <Confirmation
@@ -101,7 +99,13 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
                   </span>
                 }
                 actions={
-                  canDecide ? (
+                  decided ? (
+                    <span className="text-xs text-fg-3">
+                      {draft.status === 'ACCEPTED'
+                        ? `Accepted${draft.taskNumber ? ` as task #${draft.taskNumber}` : ''}`
+                        : 'Dismissed'}
+                    </span>
+                  ) : canDecide ? (
                     <>
                       <Button
                         variant="secondary"
@@ -140,6 +144,30 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
           );
         })}
       </ul>
+    </>
+  );
+}
+
+/** The proposals waiting on the Tasks page. Hidden when there are none. */
+export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => void }) {
+  const { org, can } = useOrg();
+  const drafts = useTaskDrafts(org.id);
+  const items = drafts.data ?? [];
+  if (items.length === 0) return null;
+
+  return (
+    <section aria-labelledby="drafts-heading" className="rounded-lg bg-surface p-4 hairline">
+      <h2 id="drafts-heading" className="flex items-center gap-2 text-sm font-semibold text-fg">
+        <Sparkles aria-hidden className="size-3.5 text-fg-3" />
+        Proposed by AI
+        <span className="text-fg-3 tabular-nums">{items.length}</span>
+      </h2>
+      <p className="mt-0.5 mb-3 text-xs text-fg-3">
+        {can('task.write')
+          ? 'Accept a proposal to add it to the board as your task, or dismiss it.'
+          : 'Someone who can create tasks decides on these.'}
+      </p>
+      <DraftList items={items} onAccepted={onAccepted} />
     </section>
   );
 }

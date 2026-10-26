@@ -1,4 +1,10 @@
 import {
+  AgentsService,
+  createAgentModel,
+  type AgentModel,
+  type AgentScheduler,
+} from '@luaflow/agents';
+import {
   AssistantService,
   createAssistantModel,
   type AssistantModel,
@@ -35,7 +41,7 @@ import {
   type GamesPort,
 } from '@luaflow/site';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
-import { AgentTokenService, McpServer } from '@luaflow/mcp';
+import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { WorkService } from '@luaflow/work';
 import { HealthService, type HealthScheduler } from '@luaflow/health';
@@ -61,6 +67,7 @@ import {
   SHOWCASE,
   LIVE_STATS,
   AGENT_TOKENS,
+  AGENTS,
   MCP,
   CONTACT,
   HEALTH,
@@ -75,6 +82,7 @@ import {
   PROJECTS,
   WORK,
 } from './common/tokens.js';
+import { AgentsModule } from './modules/agents/agents.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
@@ -104,6 +112,8 @@ export interface AppDependencies {
   assistantModel?: AssistantModel | null;
   /** Overrides the AI review model chosen from config (tests). */
   reviewModel?: ReviewModel | null;
+  /** Overrides the agent model chosen from config (tests). */
+  agentModel?: AgentModel | null;
   /** Overrides where showcase numbers come from (tests). */
   showcaseGames?: GamesPort;
   /** Overrides the "Sign in with …" providers chosen from config (tests). */
@@ -141,6 +151,8 @@ function showcaseGames(deps: AppDependencies): GamesPort | null {
 @Module({})
 class CoreModule {
   static register(deps: AppDependencies): DynamicModule {
+    // Audits start audit agents, and agents read audits: the hook breaks the cycle.
+    const agentsRef: { current: AgentsService | null } = { current: null };
     return {
       module: CoreModule,
       providers: [
@@ -436,8 +448,68 @@ class CoreModule {
           ) =>
             new AuditsService(deps.db, audit, orgs, projects, {
               reviewer: reviews,
+              onFinished: async (orgId, projectId) => {
+                try {
+                  await agentsRef.current?.onAuditFinished(orgId, projectId);
+                } catch (error) {
+                  deps.logger.warn({ err: error, projectId }, 'audit agents could not start');
+                }
+              },
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
+        },
+        {
+          provide: AGENTS,
+          inject: [AUDIT_LOG, ORGS, WORK, PROJECTS, AUDITS],
+          useFactory: (
+            audit: AuditLogService,
+            orgs: OrgsService,
+            work: WorkService,
+            projects: ProjectsService,
+            audits: AuditsService,
+          ) => {
+            const model =
+              deps.agentModel !== undefined
+                ? deps.agentModel
+                : createAgentModel(
+                    { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                    deps.config.nodeEnv,
+                  );
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: AgentsService | null = null;
+            const scheduler: AgentScheduler = {
+              scheduleRun: async (orgId, runId, actorId, projectId) => {
+                if (jobRuns) {
+                  await jobRuns.enqueue(
+                    orgId,
+                    'agent.run',
+                    { runId },
+                    { idempotencyKey: runId, projectId, requestedById: actorId },
+                  );
+                  return;
+                }
+                setImmediate(() => {
+                  service
+                    ?.executeRun(orgId, runId, { lastAttempt: true })
+                    .catch((error: unknown) => {
+                      deps.logger.warn({ err: error, runId }, 'inline agent run failed');
+                    });
+                });
+              },
+            };
+            service = new AgentsService(deps.db, audit, orgs, {
+              model,
+              tools: buildTools(
+                { work, projects, findings: audits },
+                { appUrl: deps.config.appUrl },
+              ),
+              scheduler,
+              drafts: work,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            agentsRef.current = service;
+            return service;
+          },
         },
       ],
       exports: [
@@ -461,6 +533,7 @@ class CoreModule {
         SHOWCASE,
         LIVE_STATS,
         AGENT_TOKENS,
+        AGENTS,
         MCP,
         CONTACT,
       ],
@@ -484,6 +557,7 @@ export class AppModule {
         AssistantModule,
         StudioModule,
         McpModule,
+        AgentsModule,
         GameHealthModule,
         PublicModule,
         WorkModule,

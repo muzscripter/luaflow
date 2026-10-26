@@ -2,7 +2,8 @@ import { AppError, type TaskDraftDto } from '@luaflow/contracts';
 import type { MembershipContext } from '@luaflow/orgs';
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentPrincipal } from './agent-tokens.service.js';
-import { McpServer, type McpFindings, type McpProjects, type McpWork } from './mcp-server.js';
+import { McpServer } from './mcp-server.js';
+import type { McpFindings, McpProjects, McpWork } from './tools.js';
 
 const ORG_ID = '0190a000-0000-7000-8000-000000000001';
 const USER_ID = '0190a000-0000-7000-8000-000000000002';
@@ -128,7 +129,7 @@ describe('McpServer', () => {
     expect(work.createDraft).toHaveBeenCalledWith(
       expect.anything(),
       { title: 'Cap remote calls' },
-      { source: 'Claude Code on my laptop', tokenId: expect.any(String) },
+      { source: 'Claude Code on my laptop', tokenId: expect.any(String), agentRunId: null },
     );
   });
 
