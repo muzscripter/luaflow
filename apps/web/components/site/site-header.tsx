@@ -10,6 +10,7 @@ import { cn } from '@/lib/cn';
 
 const NAV = [
   { href: '/#ai-operations', label: 'Product' },
+  { href: '/experiences', label: 'Experiences' },
   { href: '/#guardian', label: 'Guardian' },
   { href: '/security', label: 'Security' },
   { href: '/pricing', label: 'Pricing' },
@@ -51,7 +52,7 @@ export function SiteHeader() {
         <Link href="/" className="shrink-0 rounded-sm" aria-label="LuaFlow home">
           <Wordmark />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {NAV.map((item) => (
             <Link
               key={item.href}
@@ -69,7 +70,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto hidden items-center gap-2 md:flex">
+        <div className="ml-auto hidden items-center gap-2 lg:flex">
           <Button asChild variant="ghost" size="md">
             <Link href="/login">Log in</Link>
           </Button>
@@ -80,7 +81,7 @@ export function SiteHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto md:hidden"
+          className="ml-auto lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -93,7 +94,7 @@ export function SiteHeader() {
         <nav
           id="mobile-nav"
           aria-label="Main"
-          className="border-t border-line px-4 pt-2 pb-4 md:hidden"
+          className="border-t border-line px-4 pt-2 pb-4 lg:hidden"
         >
           {NAV.map((item) => (
             <Link
