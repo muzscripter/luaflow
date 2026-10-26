@@ -1,0 +1,146 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Meta name="ExplicitAutoJoints">true</Meta>
+	<Item class="ReplicatedStorage" referent="RBX00000004">
+		<Properties>
+			<string name="Name">ReplicatedStorage</string>
+		</Properties>
+		<Item class="Folder" referent="RBX00000003">
+			<Properties>
+				<string name="Name">Remotes</string>
+			</Properties>
+			<Item class="RemoteEvent" referent="RBX00000001">
+				<Properties>
+					<string name="Name">AddCoins</string>
+				</Properties>
+			</Item>
+			<Item class="RemoteEvent" referent="RBX00000002">
+				<Properties>
+					<string name="Name">Buy</string>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+	<Item class="ServerScriptService" referent="RBX00000008">
+		<Properties>
+			<string name="Name">ServerScriptService</string>
+		</Properties>
+		<Item class="Script" referent="RBX00000005">
+			<Properties>
+				<string name="Name">Receipts</string>
+				<bool name="Disabled">false</bool>
+				<ProtectedString name="Source"><![CDATA[local MarketplaceService = game:GetService("MarketplaceService")
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local purchases = DataStoreService:GetDataStore("PurchaseHistory")
+
+local handlers = {
+	[1234567] = function(player)
+		player.leaderstats.Coins.Value += 100
+		return true
+	end,
+}
+
+local function processReceipt(receiptInfo)
+	local player = Players:GetPlayerByUserId(receiptInfo.PlayerId)
+	if not player then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local handler = handlers[receiptInfo.ProductId]
+	if not handler then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local ok, granted = pcall(function()
+		return purchases:UpdateAsync(receiptInfo.PurchaseId, function(done)
+			if done then
+				return true
+			end
+			return handler(player) or nil
+		end)
+	end)
+	if ok and granted then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+MarketplaceService.ProcessReceipt = processReceipt
+]]></ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000006">
+			<Properties>
+				<string name="Name">PlayerData</string>
+				<bool name="Disabled">false</bool>
+				<ProtectedString name="Source"><![CDATA[local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local store = DataStoreService:GetDataStore("PlayerData")
+
+local function save(player)
+	local ok, err = pcall(function()
+		store:SetAsync(tostring(player.UserId), player.leaderstats.Coins.Value)
+	end)
+	if not ok then
+		warn(err)
+	end
+end
+
+Players.PlayerRemoving:Connect(save)
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		save(player)
+	end
+end)
+]]></ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000007">
+			<Properties>
+				<string name="Name">Shop</string>
+				<bool name="Disabled">false</bool>
+				<ProtectedString name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Prices = { Sword = 50 }
+ReplicatedStorage.Remotes.Buy.OnServerEvent:Connect(function(player, itemId)
+	if typeof(itemId) ~= "string" then return end
+	local price = Prices[itemId]
+	if not price then return end
+	local coins = player.leaderstats.Coins
+	if coins.Value < price then return end
+	coins.Value -= price
+end)
+]]></ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="StarterGui" referent="RBX0000000C">
+		<Properties>
+			<string name="Name">StarterGui</string>
+		</Properties>
+		<Item class="Folder" referent="RBX0000000B">
+			<Properties>
+				<string name="Name">ShopGui</string>
+			</Properties>
+			<Item class="Folder" referent="RBX0000000A">
+				<Properties>
+					<string name="Name">BuyButton</string>
+				</Properties>
+				<Item class="LocalScript" referent="RBX00000009">
+					<Properties>
+						<string name="Name">Prompt</string>
+						<bool name="Disabled">false</bool>
+						<ProtectedString name="Source"><![CDATA[local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+script.Parent.Activated:Connect(function()
+	MarketplaceService:PromptProductPurchase(Players.LocalPlayer, 1234567)
+end)
+while true do
+	script.Parent.Text = os.date("%X")
+	task.wait(1)
+end
+]]></ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+		</Item>
+	</Item>
+</roblox>

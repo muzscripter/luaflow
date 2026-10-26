@@ -1,0 +1,35 @@
+{
+  "name": "@luaflow/guardian",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Static audit engine for Roblox project exports (place files and Luau sources)",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
+    "fixtures": "tsx scripts/write-fixtures.ts"
+  },
+  "dependencies": {
+    "fast-xml-parser": "5.11.2"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}
