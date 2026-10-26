@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 const NAV = [
-  { href: '/#product', label: 'Product' },
-  { href: '/#studio', label: 'Studio plugin' },
+  { href: '/#ai-operations', label: 'Product' },
+  { href: '/#guardian', label: 'Guardian' },
   { href: '/security', label: 'Security' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },

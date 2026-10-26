@@ -5,8 +5,10 @@ const COLUMNS = [
   {
     title: 'Product',
     links: [
-      { href: '/#product', label: 'Script audits' },
-      { href: '/#studio', label: 'Studio plugin' },
+      { href: '/#ai-operations', label: 'AI operations' },
+      { href: '/#studio', label: 'Studio management' },
+      { href: '/#liveops', label: 'LiveOps' },
+      { href: '/#guardian', label: 'Guardian audits' },
       { href: '/#status', label: 'What’s available' },
       { href: '/pricing', label: 'Pricing' },
     ],
@@ -36,7 +38,7 @@ export function SiteFooter() {
         <div className="space-y-3">
           <Wordmark />
           <p className="max-w-xs text-xs leading-5 text-fg-3">
-            Roblox development, under control. Not affiliated with or endorsed by Roblox
+            The Roblox studio operations platform. Not affiliated with or endorsed by Roblox
             Corporation.
           </p>
         </div>

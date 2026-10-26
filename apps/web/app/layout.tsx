@@ -6,9 +6,9 @@ import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
-  title: { default: 'LuaFlow · Roblox development, under control', template: '%s · LuaFlow' },
+  title: { default: 'LuaFlow · The Roblox studio operations platform', template: '%s · LuaFlow' },
   description:
-    'Audit your Roblox games, uncover issues, optimize operations and manage your experiences with a platform built for Roblox developers.',
+    'Plan updates, coordinate your team, watch how your Roblox games perform and let AI handle the operational work, with every change waiting for your approval.',
   icons: { icon: '/icon.svg' },
 };
 
