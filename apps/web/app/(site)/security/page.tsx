@@ -33,7 +33,7 @@ const CONTROLS: { area: string; items: [string, string, 'live' | 'building'][] }
       ],
       [
         'Two-factor authentication',
-        'Authenticator-app (TOTP) codes with one-time recovery codes, the secret encrypted at rest. Turns on once the managed key service is connected.',
+        'Authenticator-app (TOTP) codes with one-time recovery codes, the secret encrypted at rest. Built and tested; it switches on once the managed key service is connected.',
         'building',
       ],
     ],
@@ -78,7 +78,7 @@ const CONTROLS: { area: string; items: [string, string, 'live' | 'building'][] }
       ],
       [
         'Roblox access',
-        'Official OAuth 2.0 and scoped Open Cloud API keys, read-only scopes first, credentials encrypted with per-workspace keys.',
+        'Official OAuth 2.0 with PKCE and scoped Open Cloud API keys, read-only scopes only. Tokens are envelope-encrypted and bound to their workspace, and deleted on disconnect. Available once Roblox approves the LuaFlow app and the managed key service is connected.',
         'building',
       ],
     ],

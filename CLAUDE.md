@@ -4,18 +4,19 @@ LuaFlow is a commercial, multi-tenant operations platform for Roblox studios (In
 
 ## Status
 
-| Phase | Scope                                                                                        | State            |
-| ----- | -------------------------------------------------------------------------------------------- | ---------------- |
-| 1     | Monorepo, database, auth, orgs, security foundations                                         | **Done**         |
-| 2     | Projects, Roblox OAuth + API-key connections, capability discovery, mailer, MFA, RLS, worker | Next             |
-| 3–8   | Ingestion, Guardian, Economy/Intelligence, billing, agent, companion                         | Planned (doc 07) |
+| Phase | Scope                                                                                        | State                             |
+| ----- | -------------------------------------------------------------------------------------------- | --------------------------------- |
+| 1     | Monorepo, database, auth, orgs, security foundations                                         | **Done**                          |
+| 2     | Projects, Roblox OAuth + API-key connections, capability discovery, mailer, MFA, RLS, worker | **Done** (no AWS KMS adapter yet) |
+| 3–8   | Ingestion, Guardian, Economy/Intelligence, billing, agent, companion                         | Planned (doc 07)                  |
 
 ## Layout
 
 - `apps/api`: NestJS 12 on Fastify 5. Thin controllers in `src/modules/*`; security edge in `src/app.factory.ts`; global `SessionGuard` and `ErrorFilter` in `src/common`.
+- `apps/worker`: BullMQ consumers and the 15-minute maintenance sweep. Job state lives in Postgres `job_runs` (ADR-0004); Redis messages carry only `{orgId, jobRunId}`.
 - `apps/web`: Next.js 16 shell, Tailwind 4 tokens in `app/globals.css`, page states in `components/states`.
 - `packages/*`: framework-free domain and infrastructure packages, each exported only through `src/index.ts`:
-  `config`, `contracts` (zod schemas + `AppError`), `security`, `observability`, `db` (Prisma), `policy`, `audit-log`, `identity`, `orgs`.
+  `config`, `contracts` (zod schemas + `AppError`), `security`, `observability`, `db` (Prisma), `policy`, `audit-log`, `identity` (sessions, email flows, MFA), `orgs`, `projects`, `guardian`, `mailer`, `jobs`, `connections` (Roblox OAuth/API keys behind `RobloxPort`).
 - Live Prisma schema: `packages/db/prisma/schema.prisma`. Target schema for all phases: `docs/architecture/schema.target.prisma`. Move models from target to live only when code uses them.
 
 ## Commands
@@ -29,7 +30,10 @@ pnpm typecheck && pnpm lint && pnpm test
 DATABASE_URL=postgresql://luaflow:luaflow@localhost:5432/luaflow_test pnpm test:int   # DB + HTTP tests
 pnpm --filter @luaflow/api dev       # API on :4000
 pnpm --filter @luaflow/web dev       # web on :3000
+pnpm --filter @luaflow/worker dev    # background jobs (needs REDIS_URL)
 ```
+
+Local secrets: `LOCAL_DEV_KMS_KEY` (`openssl rand -base64 32`) enables MFA and connections; without it they report "unavailable". It is refused in production, which needs a managed KMS adapter (not built yet). Without `ROBLOX_OAUTH_CLIENT_ID`/`_SECRET` the API uses the mock Roblox adapter, whose connections are flagged `isMock` and badged as demo data in the UI; it is refused in production. Dev mail is written to `DEV_MAIL_DIR` instead of being sent.
 
 New migration: edit the live schema, then `pnpm --filter @luaflow/db exec prisma migrate dev --create-only --name <name>`, review the SQL, add hand-written SQL below the generated part, apply. CI fails on drift (`migrate:diff-check`).
 
