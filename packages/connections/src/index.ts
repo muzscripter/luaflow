@@ -3,13 +3,21 @@ export {
   type ApiKeyInfo,
   type AuthorizationRequest,
   type GrantedScope,
+  type MetricGranularity,
+  type MetricQuery,
+  type MetricSeries,
   type OAuthTokens,
   type RobloxCredential,
   type RobloxIdentity,
   type RobloxPort,
   type UniverseInfo,
 } from './roblox-port.js';
-export { RobloxHttpAdapter, parseIntrospection, type RobloxHttpOptions } from './roblox-http.js';
+export {
+  RobloxHttpAdapter,
+  parseIntrospection,
+  parseMetricSeries,
+  type RobloxHttpOptions,
+} from './roblox-http.js';
 export { MockRobloxAdapter } from './roblox-mock.js';
 export {
   CAPABILITY_RULES,

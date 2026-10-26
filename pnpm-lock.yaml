@@ -75,6 +75,9 @@ importers:
       '@luaflow/guardian':
         specifier: workspace:*
         version: link:../../packages/guardian
+      '@luaflow/health':
+        specifier: workspace:*
+        version: link:../../packages/health
       '@luaflow/identity':
         specifier: workspace:*
         version: link:../../packages/identity
@@ -227,6 +230,9 @@ importers:
       '@luaflow/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@luaflow/health':
+        specifier: workspace:*
+        version: link:../../packages/health
       '@luaflow/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
@@ -347,6 +353,30 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+
+  packages/health:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/connections':
+        specifier: workspace:*
+        version: link:../connections
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
 
   packages/identity:
     dependencies:

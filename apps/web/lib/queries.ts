@@ -18,6 +18,7 @@ import type {
   OrgWithRole,
   ProjectDto,
   SessionSummary,
+  HealthOverviewDto,
 } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiFetch } from './api';
@@ -47,6 +48,8 @@ export const keys = {
     ['orgs', orgId, 'projects', projectId, 'assistant'] as const,
   recentAnswers: (orgId: string) => ['orgs', orgId, 'assistant', 'recent'] as const,
   assistantSettings: (orgId: string) => ['orgs', orgId, 'assistant', 'settings'] as const,
+  health: (orgId: string, projectId: string) =>
+    ['orgs', orgId, 'projects', projectId, 'health'] as const,
   connections: (orgId: string) => ['orgs', orgId, 'connections'] as const,
   capabilities: (orgId: string, projectId: string) =>
     ['orgs', orgId, 'projects', projectId, 'capabilities'] as const,
@@ -243,5 +246,16 @@ export function useAssistantSettings(orgId: string) {
     queryFn: async () =>
       (await apiFetch<{ settings: AssistantSettingsDto }>(`/orgs/${orgId}/assistant/settings`))
         .settings,
+  });
+}
+
+export function useHealth(orgId: string, projectId: string) {
+  return useQuery({
+    queryKey: keys.health(orgId, projectId),
+    queryFn: () => apiFetch<HealthOverviewDto>(`/orgs/${orgId}/projects/${projectId}/health`),
+    refetchInterval: (query) => {
+      const status = query.state.data?.report?.status;
+      return status === 'QUEUED' || status === 'RUNNING' ? 2500 : false;
+    },
   });
 }

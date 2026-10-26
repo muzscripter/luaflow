@@ -2,6 +2,7 @@ import { AssistantService, createAssistantModel } from '@luaflow/assistant';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
+import { HealthService } from '@luaflow/health';
 import { AppError } from '@luaflow/contracts';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import {
@@ -45,8 +46,9 @@ async function main() {
   const kms = config.kms.localDevKey
     ? new LocalDevKms(config.kms.localDevKey, config.nodeEnv)
     : null;
+  const roblox = createRobloxPort(config.roblox, config.nodeEnv);
   const connections = new ConnectionsService(db, new AuditLogService(db), workerCannotActForUsers, {
-    roblox: createRobloxPort(config.roblox, config.nodeEnv),
+    roblox,
     encryptor: kms ? new EnvelopeEncryptor(kms) : null,
     // Discovery runs here; the worker never schedules more of it.
     scheduler: { scheduleDiscovery: () => Promise.resolve() },
@@ -60,7 +62,12 @@ async function main() {
     scheduler: { scheduleRun: () => Promise.resolve() },
   });
   logger.info({ assistant: assistantModel?.provider ?? 'off' }, 'assistant provider');
-  const runner = new JobRunner(db, JOBS, handlers({ connections, assistant }), logger);
+  const health = new HealthService(db, workerCannotActForUsers, {
+    roblox,
+    credentials: connections,
+    scheduler: { scheduleRefresh: () => Promise.resolve() },
+  });
+  const runner = new JobRunner(db, JOBS, handlers({ connections, assistant, health }), logger);
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
 
   // Housekeeping runs on one schedule shared by every worker replica.

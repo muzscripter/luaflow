@@ -27,6 +27,7 @@ export type {
   AssistantRun,
   StudioPairing,
   StudioToken,
+  HealthReport,
   Project,
   SourceSnapshot,
   AuditRun,

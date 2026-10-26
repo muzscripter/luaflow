@@ -15,6 +15,12 @@ export const JOBS = defineJobs({
     maxAttempts: 4,
     payload: z.object({ runId: z.uuid() }).strict(),
   },
+  /** Reads an experience's Roblox analytics and runs the health checks. */
+  'health.refresh': {
+    queue: 'connections',
+    maxAttempts: 4,
+    payload: z.object({ reportId: z.uuid() }).strict(),
+  },
 });
 
 export type Jobs = typeof JOBS;

@@ -25,6 +25,7 @@
     "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
     "@luaflow/guardian": "workspace:*",
+    "@luaflow/health": "workspace:*",
     "@luaflow/identity": "workspace:*",
     "@luaflow/jobs": "workspace:*",
     "@luaflow/mailer": "workspace:*",

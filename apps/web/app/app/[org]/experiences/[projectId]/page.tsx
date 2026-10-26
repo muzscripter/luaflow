@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
+import { GameHealth } from '@/components/app/game-health';
 import { FeedbackInbox } from '@/components/app/feedback-inbox';
 import { StudioAssistant } from '@/components/app/studio-assistant';
 import { ExperienceSettings } from '@/components/app/experience-settings';
@@ -37,6 +38,7 @@ import {
 
 const TABS = [
   'overview',
+  'health',
   'assistant',
   'feedback',
   'findings',
@@ -148,6 +150,7 @@ function ExperienceView({ project }: { project: ProjectDto }) {
           </section>
         ) : null}
         {tab === 'overview' ? <Overview project={project} /> : null}
+        {tab === 'health' ? <GameHealth project={project} /> : null}
         {tab === 'assistant' ? <StudioAssistant project={project} /> : null}
         {tab === 'feedback' ? <FeedbackInbox project={project} /> : null}
         {tab === 'findings' ? <Findings project={project} /> : null}

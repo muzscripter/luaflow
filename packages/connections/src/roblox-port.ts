@@ -41,6 +41,24 @@ export interface UniverseInfo {
   displayName: string;
 }
 
+export type MetricGranularity = 'OneMinute' | 'HalfHour' | 'OneHour' | 'OneDay' | 'None';
+
+/** One Analytics Query API request (POST /analytics-query-api/v1/universes/{id}/metrics). */
+export interface MetricQuery {
+  metric: string;
+  granularity: MetricGranularity;
+  startTime: Date;
+  endTime: Date;
+  /** Dimension names, e.g. ["PlaceVersion"]. One series comes back per value. */
+  breakdown?: string[];
+  filter?: { dimension: string; values: string[]; operation: 'In' | 'NotIn' }[];
+}
+
+export interface MetricSeries {
+  breakdowns: { dimension: string; value: string }[];
+  points: { time: string; value: number }[];
+}
+
 /** A credential for one Open Cloud call. Never logged, never returned by the API. */
 export type RobloxCredential =
   { kind: 'oauth'; accessToken: string } | { kind: 'api_key'; apiKey: string };
@@ -82,4 +100,10 @@ export interface RobloxPort {
   grantedUniverses(accessToken: string): Promise<string[] | 'all'>;
   introspectApiKey(apiKey: string): Promise<ApiKeyInfo>;
   getUniverse(credential: RobloxCredential, universeId: string): Promise<UniverseInfo>;
+  /** Analytics Query API (beta, scope universe.analytics:read). Performance data is kept 28 days. */
+  queryMetric(
+    credential: RobloxCredential,
+    universeId: string,
+    query: MetricQuery,
+  ): Promise<MetricSeries[]>;
 }

@@ -20,6 +20,7 @@ import type { Mailer } from '@luaflow/mailer';
 import { OrgsService } from '@luaflow/orgs';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { StudioLinkService } from '@luaflow/studio';
+import { HealthService, type HealthScheduler } from '@luaflow/health';
 import { EnvelopeEncryptor, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -33,6 +34,7 @@ import {
   CONFIG,
   ASSISTANT,
   STUDIO,
+  HEALTH,
   CONNECTIONS,
   DATABASE,
   IDENTITY,
@@ -43,6 +45,7 @@ import {
 } from './common/tokens.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
+import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
@@ -209,6 +212,45 @@ class CoreModule {
           },
         },
         {
+          provide: HEALTH,
+          inject: [ORGS, CONNECTIONS],
+          useFactory: (orgs: OrgsService, connections: ConnectionsService) => {
+            const roblox =
+              deps.roblox !== undefined
+                ? deps.roblox
+                : createRobloxPort(deps.config.roblox, deps.config.nodeEnv);
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: HealthService | null = null;
+            const scheduler: HealthScheduler = {
+              scheduleRefresh: async (orgId, projectId, reportId, requestedById) => {
+                if (jobRuns) {
+                  await jobRuns.enqueue(
+                    orgId,
+                    'health.refresh',
+                    { reportId },
+                    { idempotencyKey: reportId, projectId, requestedById },
+                  );
+                  return;
+                }
+                setImmediate(() => {
+                  service
+                    ?.execute(orgId, reportId, { lastAttempt: true })
+                    .catch((error: unknown) => {
+                      deps.logger.warn({ err: error, reportId }, 'inline health refresh failed');
+                    });
+                });
+              },
+            };
+            service = new HealthService(deps.db, orgs, {
+              roblox,
+              credentials: connections,
+              scheduler,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            return service;
+          },
+        },
+        {
           provide: STUDIO,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -248,6 +290,7 @@ class CoreModule {
         CONNECTIONS,
         ASSISTANT,
         STUDIO,
+        HEALTH,
         PROJECTS,
         AUDITS,
       ],
@@ -270,6 +313,7 @@ export class AppModule {
         ConnectionsModule,
         AssistantModule,
         StudioModule,
+        GameHealthModule,
         PublicModule,
       ],
       providers: [

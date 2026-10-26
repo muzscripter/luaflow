@@ -1,0 +1,81 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { demoMetric } from './analytics-demo.js';
+import { parseMetricSeries, RobloxHttpAdapter } from './roblox-http.js';
+import { RobloxApiError } from './roblox-port.js';
+import { FakeRoblox } from './testing/fake-roblox.js';
+
+const fake = new FakeRoblox();
+beforeAll(() => fake.start());
+afterAll(() => fake.stop());
+
+describe('analytics query', () => {
+  it('posts the documented request, polls the operation and keeps only valid points', async () => {
+    fake.apiKeys.set('key-1', { scopes: [], enabled: true, expired: false });
+    const waits: number[] = [];
+    const adapter = new RobloxHttpAdapter({
+      clientId: fake.clientId,
+      clientSecret: fake.clientSecret,
+      redirectUri: 'http://localhost/cb',
+      baseUrl: fake.baseUrl,
+      sleep: (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+    });
+    const series = await adapter.queryMetric({ kind: 'api_key', apiKey: 'key-1' }, '42', {
+      metric: 'ClientCrashRate15m',
+      granularity: 'OneHour',
+      startTime: new Date('2026-10-19T00:00:00Z'),
+      endTime: new Date('2026-10-26T00:00:00Z'),
+      breakdown: ['PlaceVersion'],
+    });
+    expect(fake.analyticsRequests.at(-1)).toEqual({
+      metric: 'ClientCrashRate15m',
+      granularity: 'OneHour',
+      startTime: '2026-10-19T00:00:00.000Z',
+      endTime: '2026-10-26T00:00:00.000Z',
+      breakdown: ['PlaceVersion'],
+    });
+    expect(waits).toEqual([1000]);
+    expect(series).toEqual([
+      {
+        breakdowns: [{ dimension: 'PlaceVersion', value: '7' }],
+        points: [{ time: '2026-10-25T00:00:00Z', value: 1.5 }],
+      },
+    ]);
+    await expect(
+      adapter.queryMetric({ kind: 'api_key', apiKey: 'nope' }, '42', {
+        metric: 'X',
+        granularity: 'OneDay',
+        startTime: new Date(),
+        endTime: new Date(),
+      }),
+    ).rejects.toBeInstanceOf(RobloxApiError);
+  });
+
+  it('rejects responses without a values array', () => {
+    expect(() => parseMetricSeries({ nope: 1 })).toThrow(RobloxApiError);
+  });
+
+  it('demo data has a crash spike on the newest version and memory that grows with age', () => {
+    const end = new Date('2026-10-26T00:00:00Z');
+    const start = new Date(end.getTime() - 7 * 86_400_000);
+    const crash = demoMetric('123', {
+      metric: 'ClientCrashRate15m',
+      granularity: 'OneHour',
+      startTime: start,
+      endTime: end,
+      breakdown: ['PlaceVersion'],
+    });
+    expect(crash.map((s) => s.breakdowns[0]?.value)).toEqual(['41', '42']);
+    const memory = demoMetric('123', {
+      metric: 'MemoryUsageAvg',
+      granularity: 'None',
+      startTime: start,
+      endTime: end,
+      breakdown: ['ServerAgeBucket'],
+    });
+    const values = memory.map((s) => s.points[0]?.value ?? 0);
+    expect(values.at(-1)).toBeGreaterThan(values[0] ?? 0);
+  });
+});

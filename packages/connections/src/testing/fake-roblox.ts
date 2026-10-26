@@ -26,6 +26,8 @@ export class FakeRoblox {
   private readonly accessTokens = new Set<string>();
   readonly apiKeys = new Map<string, { scopes: unknown[]; enabled: boolean; expired: boolean }>();
   baseUrl = '';
+  /** Analytics requests received, for assertions. */
+  readonly analyticsRequests: unknown[] = [];
 
   async start(): Promise<void> {
     const { privateKey, publicKey } = await generateKeyPair('ES256');
@@ -145,6 +147,40 @@ export class FakeRoblox {
         return { status: 401, body: { error: 'invalid_api_key' } };
       }
       return { status: 200, body: { name: 'CI key', ...key } };
+    }
+    const metrics = /^\/analytics-query-api\/v1\/universes\/(\d+)\/metrics$/.exec(url.pathname);
+    if (metrics || url.pathname === '/analytics-query-api/operations/op-1') {
+      const apiKey = request.headers['x-api-key'];
+      const bearer = request.headers.authorization?.replace(/^Bearer /, '');
+      if (
+        !(typeof apiKey === 'string' && this.apiKeys.has(apiKey)) &&
+        !(bearer && this.accessTokens.has(bearer))
+      ) {
+        return { status: 401, body: { error: 'unauthorized' } };
+      }
+      if (metrics) {
+        this.analyticsRequests.push(JSON.parse(raw || '{}'));
+        // Large queries come back as an operation to poll.
+        return { status: 202, body: { path: 'operations/op-1', done: false } };
+      }
+      return {
+        status: 200,
+        body: {
+          path: 'operations/op-1',
+          done: true,
+          response: {
+            values: [
+              {
+                breakdowns: [{ dimension: 'PlaceVersion', value: '7', displayValue: 'v7' }],
+                dataPoints: [
+                  { time: '2026-10-25T00:00:00Z', value: 1.5 },
+                  { time: '2026-10-26T00:00:00Z', value: 'NaN' },
+                ],
+              },
+            ],
+          },
+        },
+      };
     }
     const universe = /^\/cloud\/v2\/universes\/(\d+)$/.exec(url.pathname);
     if (universe) {

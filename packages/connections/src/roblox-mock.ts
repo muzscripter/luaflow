@@ -2,12 +2,15 @@ import { randomBytes } from 'node:crypto';
 import type {
   ApiKeyInfo,
   AuthorizationRequest,
+  MetricQuery,
+  MetricSeries,
   OAuthTokens,
   RobloxCredential,
   RobloxIdentity,
   RobloxPort,
   UniverseInfo,
 } from './roblox-port.js';
+import { demoMetric } from './analytics-demo.js';
 import { RobloxApiError } from './roblox-port.js';
 
 /** Scopes the mock pretends to grant: the ones LuaFlow's OAuth app requests. */
@@ -101,6 +104,14 @@ export class MockRobloxAdapter implements RobloxPort {
 
   getUniverse(_credential: RobloxCredential, universeId: string): Promise<UniverseInfo> {
     return Promise.resolve({ id: universeId, displayName: `Demo experience ${universeId}` });
+  }
+
+  queryMetric(
+    _credential: RobloxCredential,
+    universeId: string,
+    query: MetricQuery,
+  ): Promise<MetricSeries[]> {
+    return Promise.resolve(demoMetric(universeId, query));
   }
 
   private issue(idToken: string | null): OAuthTokens {

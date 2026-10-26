@@ -37,6 +37,7 @@ const ACTION_ROLES = {
   'assistant.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'assistant.run': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
   'assistant.configure': ['OWNER', 'ADMIN'],
+  'health.refresh': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
   'studio.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'studio.connect': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
   'studio.manage': ['OWNER', 'ADMIN'],

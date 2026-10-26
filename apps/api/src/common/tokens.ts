@@ -12,3 +12,4 @@ export const MFA = Symbol('MFA');
 export const CONNECTIONS = Symbol('CONNECTIONS');
 export const ASSISTANT = Symbol('ASSISTANT');
 export const STUDIO = Symbol('STUDIO');
+export const HEALTH = Symbol('HEALTH');

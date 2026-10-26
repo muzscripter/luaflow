@@ -4,6 +4,8 @@ import {
   type ApiKeyInfo,
   type AuthorizationRequest,
   type GrantedScope,
+  type MetricQuery,
+  type MetricSeries,
   type OAuthTokens,
   type RobloxCredential,
   type RobloxIdentity,
@@ -21,7 +23,11 @@ export interface RobloxHttpOptions {
   issuer?: string;
   timeoutMs?: number;
   fetch?: typeof fetch;
+  /** Waits between polls of a long-running analytics query. Tests pass a no-op. */
+  sleep?: (ms: number) => Promise<void>;
 }
+
+const ANALYTICS_POLLS = 6;
 
 const DEFAULT_BASE = 'https://apis.roblox.com';
 
@@ -139,6 +145,46 @@ export class RobloxHttpAdapter implements RobloxPort {
     };
   }
 
+  async queryMetric(
+    credential: RobloxCredential,
+    universeId: string,
+    query: MetricQuery,
+  ): Promise<MetricSeries[]> {
+    const headers = { ...credentialHeaders(credential), 'content-type': 'application/json' };
+    let body = (await this.request(
+      `/analytics-query-api/v1/universes/${encodeURIComponent(universeId)}/metrics`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          metric: query.metric,
+          granularity: query.granularity,
+          startTime: query.startTime.toISOString(),
+          endTime: query.endTime.toISOString(),
+          ...(query.breakdown?.length ? { breakdown: query.breakdown } : {}),
+          ...(query.filter?.length ? { filter: query.filter } : {}),
+        }),
+      },
+    )) as AnalyticsOperation | null;
+    const sleep = this.options.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+    for (let poll = 0; body && body.done === false && poll < ANALYTICS_POLLS; poll++) {
+      const path = typeof body.path === 'string' ? body.path.replace(/^\/+/, '') : '';
+      // Only follow operation paths, never an absolute URL from the response.
+      if (!/^[\w\-/]+$/.test(path)) {
+        break;
+      }
+      await sleep(1000 * 2 ** poll);
+      body = (await this.request(`/analytics-query-api/${path}`, {
+        method: 'GET',
+        headers: credentialHeaders(credential),
+      })) as AnalyticsOperation | null;
+    }
+    if (!body || body.done === false) {
+      throw new RobloxApiError(504, 'analytics_pending', 'Roblox is still preparing this data.');
+    }
+    return parseMetricSeries(body.response);
+  }
+
   private async tokenRequest(fields: Record<string, string>): Promise<OAuthTokens> {
     const body = (await this.form('/oauth/v1/token', fields)) as Record<string, unknown>;
     const accessToken = body['access_token'];
@@ -203,6 +249,46 @@ export class RobloxHttpAdapter implements RobloxPort {
     }
     return body;
   }
+}
+
+interface AnalyticsOperation {
+  path?: unknown;
+  done?: unknown;
+  response?: unknown;
+}
+
+/** Reads `response.values[]` defensively: the API is in beta and its content is untrusted. */
+export function parseMetricSeries(response: unknown): MetricSeries[] {
+  const values = (response as { values?: unknown } | null)?.values;
+  if (!Array.isArray(values)) {
+    throw new RobloxApiError(
+      502,
+      'unexpected_analytics_response',
+      'Roblox returned analytics in an unexpected shape.',
+    );
+  }
+  return values.slice(0, 200).map((series: unknown) => {
+    const s = (series ?? {}) as { breakdowns?: unknown; dataPoints?: unknown };
+    const breakdowns = (Array.isArray(s.breakdowns) ? s.breakdowns : [])
+      .map((b: unknown) => b as { dimension?: unknown; value?: unknown })
+      .filter(
+        (b) =>
+          typeof b.dimension === 'string' &&
+          (typeof b.value === 'string' || typeof b.value === 'number'),
+      )
+      .map((b) => ({
+        dimension: String(b.dimension).slice(0, 64),
+        value: String(b.value).slice(0, 100),
+      }));
+    const points = (Array.isArray(s.dataPoints) ? s.dataPoints : [])
+      .map((p: unknown) => p as { time?: unknown; value?: unknown })
+      .filter(
+        (p) =>
+          typeof p.time === 'string' && typeof p.value === 'number' && Number.isFinite(p.value),
+      )
+      .map((p) => ({ time: String(p.time).slice(0, 40), value: p.value as number }));
+    return { breakdowns, points };
+  });
 }
 
 function credentialHeaders(credential: RobloxCredential): Record<string, string> {

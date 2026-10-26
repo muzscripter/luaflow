@@ -8,3 +8,4 @@ export * from './audits.js';
 export * from './connections.js';
 export * from './assistant.js';
 export * from './studio.js';
+export * from './health.js';
