@@ -25,6 +25,7 @@ const live = (id: string, playing: number): LiveGame => ({
   playing,
   visits: playing * 1000,
   iconUrl: null,
+  thumbnailUrl: null,
 });
 
 describe('ShowcaseService', () => {
@@ -85,33 +86,43 @@ describe('DemoGames', () => {
 describe('RobloxPublicGames', () => {
   it('parses responses and drops icon URLs from other hosts', async () => {
     const http: typeof fetch = (url) => {
-      const body = (typeof url === 'string'
-        ? url
-        : url instanceof URL
-          ? url.href
-          : url.url
-      ).includes('thumbnails')
+      const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      const body = href.includes('multiget')
         ? {
             data: [
               {
-                targetId: 1,
-                state: 'Completed',
-                imageUrl: 'https://tr.rbxcdn.com/abc/256/256/Image/Png',
+                universeId: 1,
+                thumbnails: [
+                  { state: 'Completed', imageUrl: 'https://tr.rbxcdn.com/wide/768/432/Image/Png' },
+                ],
               },
-              { targetId: 2, state: 'Completed', imageUrl: 'https://evil.example/x.png' },
+              { universeId: 2, thumbnails: [{ state: 'Pending', imageUrl: null }] },
             ],
           }
-        : {
-            data: [
-              { id: 1, rootPlaceId: 11, name: 'One', playing: 5, visits: 10 },
-              { id: 2, rootPlaceId: 22, name: 'Two', playing: 7, visits: 20 },
-            ],
-          };
+        : href.includes('thumbnails')
+          ? {
+              data: [
+                {
+                  targetId: 1,
+                  state: 'Completed',
+                  imageUrl: 'https://tr.rbxcdn.com/abc/256/256/Image/Png',
+                },
+                { targetId: 2, state: 'Completed', imageUrl: 'https://evil.example/x.png' },
+              ],
+            }
+          : {
+              data: [
+                { id: 1, rootPlaceId: 11, name: 'One', playing: 5, visits: 10 },
+                { id: 2, rootPlaceId: 22, name: 'Two', playing: 7, visits: 20 },
+              ],
+            };
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
     };
     const result = await new RobloxPublicGames(http).fetch(['1', '2', 'bad id']);
     expect(result.get('1')?.iconUrl).toBe('https://tr.rbxcdn.com/abc/256/256/Image/Png');
     expect(result.get('2')?.iconUrl).toBeNull();
+    expect(result.get('1')?.thumbnailUrl).toBe('https://tr.rbxcdn.com/wide/768/432/Image/Png');
+    expect(result.get('2')?.thumbnailUrl).toBeNull();
     expect(result.get('2')?.playing).toBe(7);
   });
 

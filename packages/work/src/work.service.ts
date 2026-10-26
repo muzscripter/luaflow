@@ -161,7 +161,7 @@ export class WorkService {
     else if (query.releaseId) where.releaseId = query.releaseId;
     if (query.projectId) where.projectId = query.projectId;
     if (query.q) {
-      const number = /^#?(\d{1,9})$/.exec(query.q)?.[1];
+      const number = /^(?:[a-z]{1,5}-)?#?(\d{1,9})$/i.exec(query.q)?.[1];
       where.OR = [
         { title: { contains: query.q, mode: 'insensitive' } },
         ...(number ? [{ number: Number(number) }] : []),

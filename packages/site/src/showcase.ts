@@ -50,6 +50,7 @@ export class ShowcaseService {
           ? `https://www.roblox.com/games/${game.rootPlaceId}`
           : `https://www.roblox.com/games/start?universeId=${entry.universeId}`,
         iconUrl: game?.iconUrl ?? null,
+        thumbnailUrl: game?.thumbnailUrl ?? null,
         playing: game ? game.playing : null,
         visits: game ? game.visits : null,
       };
