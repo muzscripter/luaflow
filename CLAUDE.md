@@ -8,7 +8,10 @@ LuaFlow is a commercial, multi-tenant operations platform for Roblox studios (In
 | ----- | -------------------------------------------------------------------------------------------- | --------------------------------- |
 | 1     | Monorepo, database, auth, orgs, security foundations                                         | **Done**                          |
 | 2     | Projects, Roblox OAuth + API-key connections, capability discovery, mailer, MFA, RLS, worker | **Done** (no AWS KMS adapter yet) |
-| 3–8   | Ingestion, Guardian, Economy/Intelligence, billing, agent, companion                         | Planned (doc 07)                  |
+| 4     | Guardian rules (incl. data saves, session locks, leaks, remote spam) and opt-in AI review    | **Done**                          |
+| 5     | Studio assistant, feedback inbox, game health from the Analytics Query API                   | **Done** (first slice)            |
+| 8     | Studio plugin with device-code sign-in (replaces the desktop companion, decided by muz)      | **Done**, untested in real Studio |
+| 3,6,7 | Ingestion, billing, supervised agent                                                         | Planned (doc 07)                  |
 
 ## Layout
 
@@ -16,7 +19,8 @@ LuaFlow is a commercial, multi-tenant operations platform for Roblox studios (In
 - `apps/worker`: BullMQ consumers and the 15-minute maintenance sweep. Job state lives in Postgres `job_runs` (ADR-0004); Redis messages carry only `{orgId, jobRunId}`.
 - `apps/web`: Next.js 16 shell, Tailwind 4 tokens in `app/globals.css`, page states in `components/states`.
 - `packages/*`: framework-free domain and infrastructure packages, each exported only through `src/index.ts`:
-  `config`, `contracts` (zod schemas + `AppError`), `security`, `observability`, `db` (Prisma), `policy`, `audit-log`, `identity` (sessions, email flows, MFA), `orgs`, `projects`, `guardian`, `mailer`, `jobs`, `connections` (Roblox OAuth/API keys behind `RobloxPort`).
+  `config`, `contracts` (zod schemas + `AppError`), `security`, `observability`, `db` (Prisma), `policy`, `audit-log`, `identity` (sessions, email flows, MFA), `orgs`, `projects`, `guardian`, `mailer`, `jobs`, `connections` (Roblox OAuth/API keys and analytics queries behind `RobloxPort`), `assistant` (Claude plans from stored data), `health` (crash/memory/FPS checks), `review` (AI script review), `studio` (plugin sign-in tokens).
+- `apps/studio-plugin`: Luau sources of the Roblox Studio plugin; `scripts/build.mjs` writes the .rbxmx template into `apps/web/lib/generated`. Users install it with the one-line command on Settings.
 - Live Prisma schema: `packages/db/prisma/schema.prisma`. Target schema for all phases: `docs/architecture/schema.target.prisma`. Move models from target to live only when code uses them.
 
 ## Commands
@@ -67,6 +71,8 @@ New migration: edit the live schema, then `pnpm --filter @luaflow/db exec prisma
 - Read scopes for MVP: `developer-product:read`, `game-pass:read` (Beta APIs), `universe.analytics:read` (Analytics Query API, Beta, async operations, data-point status `Valid | Projected | NotStatisticallySignificant`).
 - No API to download place files. Instance API is API-key only and whether it returns script source is unverified. Luau execution is write-class (scripts can `SavePlaceAsync`).
 - Roblox webhooks: `roblox-signature: t=..,v1=..`, HMAC-SHA256 of `t.rawBody`, Base64 (`verifyRobloxWebhookSignature`).
-- Studio MCP is built into Studio, **stdio only**, local; reachable only through the future desktop companion.
+- Studio MCP is built into Studio, **stdio only**, local; LuaFlow uses its own plugin instead (HttpService to the API with an `lfs_` token from the device-code flow).
+- Analytics Query API metrics used by game health: `ClientCrashRate15m` (by `PlaceVersion`), `MemoryUsageAvg` (by `ServerAgeBucket`, granularity `None`), `OomUnexpectedExits`, `ServerCrashCount`, `ServerFrameRateAvg`, `PeakConcurrentPlayers`. Data kept 28 days; 429 code 3000 = data-point budget.
+- AI review sends selected scripts to Claude only when asked per upload; the sealed copy is erased when the review ends (DB check constraint) or after 24 h (sweep).
 - Claude: `@anthropic-ai/sdk`, default model `claude-opus-5-5`, adaptive thinking, no forced `tool_choice`. Server agent runs use a LuaFlow-owned step loop with policy checks per tool call (ADR-0006); the API-side MCP connector is not used.
 - Mark anything not in doc 06 as unverified and check official docs before building on it. Mock adapters must be labeled and must not start in production.

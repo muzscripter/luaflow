@@ -86,9 +86,9 @@ Acceptance: exceeding plan limits returns 402 and enqueues nothing; Stripe webho
 
 State machine, step runner, budgets, approvals, policy-checked tool invocations, Messages API adapter, task history page. Acceptance: illegal transitions throw; budgets stop runs; an agent cannot create or decide approvals; prompt-injection fixtures in source files do not cause unapproved tool execution.
 
-## Phase 8 — Studio companion
+## Phase 8 — Studio plugin (changed 2026-10-26)
 
-Tauri app, device pairing, signed tool requests, curated Studio MCP tool subset, isolated working copies, automated playtests. Acceptance: unsigned or expired requests rejected on the device; write tools unavailable without an approval-bound request.
+muz chose a Studio plugin plus the web dashboard over a desktop app. Built: `apps/studio-plugin` (check the open place, ask the assistant, optional AI review), device-code sign-in (`/v1/studio/pairings`, approve on `/app/studio`, scoped `lfs_` token, revocable on Settings), install via one terminal command. Read-only: the plugin never changes the place. Not done: testing in real Studio, publishing to the Creator Store, any write tools (those would need approval-bound requests as originally planned).
 
 ## Non-engineering blockers (owner: muz)
 

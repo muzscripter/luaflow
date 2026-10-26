@@ -20,7 +20,11 @@ pnpm --filter @luaflow/web dev   # http://localhost:3000
 pnpm --filter @luaflow/worker dev  # background jobs
 ```
 
-Without Roblox OAuth credentials the API uses a mock Roblox adapter; everything it returns is labelled as demo data.
+Without Roblox OAuth credentials the API uses a mock Roblox adapter; everything it returns is labelled as demo data. Without `ANTHROPIC_API_KEY` the assistant and AI review use labelled demo stand-ins outside production.
+
+## Studio plugin
+
+Settings → Studio plugin shows a one-line install command (PowerShell on Windows, shell on macOS) that downloads `LuaFlow.rbxmx` into Studio's plugins folder. In Studio, open LuaFlow, press Sign in, and approve the code on the web. The plugin reads the open place, never changes it, and never handles Roblox cookies or passwords.
 
 ## Checks
 
