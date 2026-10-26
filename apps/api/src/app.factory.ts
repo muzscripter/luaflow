@@ -97,6 +97,8 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
           redis: new Redis(config.redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false }),
         }
       : {}),
+    // In development a stopped Redis should not take every route down; production fails closed.
+    skipOnError: !config.isProduction,
     keyGenerator: (request: FastifyRequest) => request.ip,
     errorResponseBuilder: (request, context) => {
       const body: ErrorResponse = {

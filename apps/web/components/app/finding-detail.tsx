@@ -2,15 +2,19 @@
 
 import type { FindingDto, FindingStatusDto } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, ListPlus, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import { CodeBlock } from '@/components/ui/code-block';
+import { Button } from '@/components/ui/button';
 import { Tag } from '@/components/ui/misc';
 import { SeverityBadge } from '@/components/ui/severity';
 import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
+import { taskPrefix, useWorkMutations } from '@/lib/work';
 import { useOrg } from './org-context';
 
 export const STATUS_LABEL: Record<FindingStatusDto, string> = {
@@ -74,6 +78,7 @@ export function FindingDetail({
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <TriageMenu finding={finding} {...(onChange ? { onChange } : {})} />
+        <TaskButton finding={finding} />
         <span className="text-xs text-fg-3" title={formatDateTime(finding.firstSeenAt)}>
           First seen {timeAgo(finding.firstSeenAt)}
         </span>
@@ -121,6 +126,59 @@ export function FindingDetail({
         ) : null}
       </Section>
     </article>
+  );
+}
+
+/** Turns the finding into a task once; later clicks open the same task. */
+function TaskButton({ finding }: { finding: FindingDto }) {
+  const { org, csrfToken, can, href } = useOrg();
+  const { projectId } = useParams<{ projectId?: string }>();
+  const { taskFromFinding } = useWorkMutations(org.id, csrfToken);
+  const [error, setError] = useState<string | null>(null);
+  if (!projectId || !can('task.write')) return null;
+  const made = taskFromFinding.data?.task;
+  if (made && taskFromFinding.variables?.findingId === finding.id) {
+    return (
+      <Button asChild size="sm" variant="ghost">
+        <Link href={href(`/tasks?task=${made.number}`)}>
+          <Check aria-hidden />
+          {taskFromFinding.data?.created ? 'Task created' : 'Task exists'}: {taskPrefix(org.slug)}-
+          {made.number}
+        </Link>
+      </Button>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button
+        size="sm"
+        disabled={taskFromFinding.isPending}
+        onClick={() => {
+          setError(null);
+          taskFromFinding.mutate(
+            { projectId, findingId: finding.id },
+            {
+              onError: (caught) =>
+                setError(
+                  caught instanceof ApiError ? caught.body.message : 'Could not create the task.',
+                ),
+            },
+          );
+        }}
+      >
+        {taskFromFinding.isPending ? (
+          <Loader2 className="animate-spin" aria-hidden />
+        ) : (
+          <ListPlus aria-hidden />
+        )}
+        Create task
+      </Button>
+      {error ? (
+        <span role="alert" className="text-xs text-danger">
+          {error}
+        </span>
+      ) : null}
+    </span>
   );
 }
 

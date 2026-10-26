@@ -1,25 +1,34 @@
 'use client';
 
-import { ListChecks } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { ComingSoon } from '@/components/app/coming-soon';
 
-const STAGES = ['Proposed', 'Validated', 'Approved', 'Applied', 'Verified'];
+const STAGES = [
+  'Observe',
+  'Investigate',
+  'Plan',
+  'Propose',
+  'Approve',
+  'Execute',
+  'Verify',
+  'Report',
+];
 
 export default function OperationsPage() {
   return (
     <>
       <ComingSoon
         title="AI Operations"
-        icon={ListChecks}
-        summary="Plans to fix findings and run routine work, written by an AI agent and carried out only after a person on your team approves each change."
+        icon={Sparkles}
+        summary="Agents that know your studio, its experiences, releases and team. They investigate a question, plan the work and propose tasks or changes, and nothing happens until a person approves it."
         points={[
-          'Every operation moves through five stages: proposed, validated, approved, applied and verified. Nothing skips a stage.',
-          'Approval is always a person. The agent cannot approve its own work, raise its own permissions or touch a live game without sign-off.',
-          'Changes are validated against a fresh audit before approval and verified by another audit after.',
-          'Prices are never changed automatically.',
+          'Ask "What needs my attention today?", "Are we ready to ship Friday?" or "Why did retention drop?" and get an answer that cites the tasks, findings and metrics it used.',
+          'Every run records what triggered it, what it read, what it concluded, what it proposes, which permission each action needs, who approved it and what happened.',
+          'Approval is always a person with the right role. An agent cannot approve its own work, raise its own permissions or change a live game, price or product.',
+          'Correlation is never presented as cause. Estimates come with how confident the agent is and why.',
         ]}
-        dependsOn="Roblox connections and the background job system, both in development."
-        today="Each finding already includes a proposed fix you can review and apply in Studio yourself."
+        dependsOn="The shared agent runtime with approvals and run history (Phase 2). It builds on the tasks and releases that work today."
+        today="Tasks, releases with readiness checks, Guardian findings turned into tasks, and the per-experience assistant for update plans and feedback themes."
       />
       <div className="mx-auto -mt-2 max-w-6xl px-4 pb-10 sm:px-6 lg:px-8">
         <ol

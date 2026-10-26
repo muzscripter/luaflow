@@ -15,6 +15,16 @@ describe('loadConfig', () => {
     expect(config.isProduction).toBe(false);
   });
 
+  it('treats blank values as unset', () => {
+    const config = loadConfig({
+      ...base,
+      ROBLOX_ADAPTER: '',
+      ASSISTANT_PROVIDER: ' ',
+      REDIS_URL: '',
+    });
+    expect(config.redisUrl).toBeUndefined();
+  });
+
   it('normalizes origins and splits lists', () => {
     const config = loadConfig({
       ...base,

@@ -2,7 +2,14 @@ import { z } from 'zod';
 
 export const IdSchema = z.uuid();
 
-export const OrgRoleSchema = z.enum(['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER']);
+export const OrgRoleSchema = z.enum([
+  'OWNER',
+  'ADMIN',
+  'PROJECT_MANAGER',
+  'DEVELOPER',
+  'ANALYST',
+  'VIEWER',
+]);
 export type OrgRoleDto = z.infer<typeof OrgRoleSchema>;
 
 /** Trimmed, lowercased email. Max 320 per RFC 5321 limits. */

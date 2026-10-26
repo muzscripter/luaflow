@@ -70,13 +70,15 @@ function Playing({ value }: { value: number | null }) {
   );
 }
 
+/** The 16:9 game picture when Roblox has one, otherwise the square icon cropped to fit. */
 function Artwork({ game, className }: { game: ShowcaseGameDto; className?: string }) {
+  const src = game.thumbnailUrl ?? game.iconUrl;
   return (
     <div className={cn('overflow-hidden bg-surface-2', className)}>
-      {game.iconUrl ? (
+      {src ? (
         // Roblox serves artwork from its CDN; next/image would proxy it for no gain.
         <img
-          src={game.iconUrl}
+          src={src}
           alt=""
           loading="lazy"
           className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
@@ -98,9 +100,9 @@ function FeaturedGame({ game }: { game: ShowcaseGameDto }) {
         href={game.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="group grid grid-cols-1 overflow-hidden rounded-xl bg-surface transition-colors hairline hover:bg-surface-2 sm:grid-cols-[minmax(0,280px)_minmax(0,1fr)]"
+        className="group grid grid-cols-1 overflow-hidden rounded-xl bg-surface transition-colors hairline hover:bg-surface-2 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
       >
-        <Artwork game={game} className="aspect-square" />
+        <Artwork game={game} className="aspect-video" />
         <div className="flex flex-col justify-between gap-8 p-5 sm:p-7">
           <div>
             <p className="text-xs text-fg-3">{game.studio}</p>
@@ -142,7 +144,7 @@ function GameTile({ game }: { game: ShowcaseGameDto }) {
         rel="noopener noreferrer"
         className="group flex h-full flex-col overflow-hidden rounded-xl bg-surface transition-colors hairline hover:bg-surface-2"
       >
-        <Artwork game={game} className="aspect-square w-full" />
+        <Artwork game={game} className="aspect-video w-full" />
         <div className="flex flex-1 flex-col gap-3 p-4">
           <div className="min-w-0">
             <p className="flex items-center gap-1 truncate text-[15px] font-medium text-fg">
@@ -200,7 +202,7 @@ export function ShowcaseGames({ data }: { data: ShowcaseResponse }) {
       <ul
         className={cn(
           'grid gap-3',
-          featured ? 'max-w-[920px] grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+          featured ? 'max-w-[1040px] grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
         )}
       >
         {data.games.map((game) =>

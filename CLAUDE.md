@@ -30,6 +30,7 @@ docker compose up -d                 # postgres + redis (or use local services)
 cp .env.example .env
 pnpm install
 pnpm db:generate && pnpm db:deploy   # generate client, apply migrations
+pnpm build:packages                  # apps import packages from dist/: rerun after pulling
 pnpm typecheck && pnpm lint && pnpm test
 DATABASE_URL=postgresql://luaflow:luaflow@localhost:5432/luaflow_test pnpm test:int   # DB + HTTP tests
 pnpm --filter @luaflow/api dev       # API on :4000

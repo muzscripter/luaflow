@@ -11,3 +11,4 @@ export * from './studio.js';
 export * from './health.js';
 export * from './ai-review.js';
 export * from './site.js';
+export * from './work.js';
