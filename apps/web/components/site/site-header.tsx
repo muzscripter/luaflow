@@ -3,7 +3,7 @@
 import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Wordmark } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -28,7 +28,14 @@ export function SiteHeader() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => setOpen(false), [pathname]);
+  // Close the menu after navigation only, so a tap made while the page hydrates is not undone.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current !== pathname) {
+      lastPath.current = pathname;
+      setOpen(false);
+    }
+  }, [pathname]);
 
   return (
     <header

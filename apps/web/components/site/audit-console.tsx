@@ -135,6 +135,26 @@ export function AuditConsole({ report }: { report: SampleReport }) {
           <ul
             className="scrollbar-thin max-h-[300px] flex-1 overflow-y-auto lg:max-h-none"
             aria-label="Findings"
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+                return;
+              }
+              event.preventDefault();
+              const index = visible.findIndex((f) => f.id === selected?.id);
+              const next =
+                visible[
+                  Math.min(
+                    visible.length - 1,
+                    Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)),
+                  )
+                ];
+              if (next) {
+                setSelectedId(next.id);
+                event.currentTarget
+                  .querySelector<HTMLButtonElement>(`[data-finding="${next.id}"]`)
+                  ?.focus();
+              }
+            }}
           >
             {visible.map((finding) => {
               const active = selected?.id === finding.id;
@@ -143,6 +163,7 @@ export function AuditConsole({ report }: { report: SampleReport }) {
                   <button
                     type="button"
                     onClick={() => setSelectedId(finding.id)}
+                    data-finding={finding.id}
                     aria-current={active}
                     className={cn(
                       'grid w-full grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2 px-4 py-2.5 text-left transition-colors hover:bg-surface-2/70',
