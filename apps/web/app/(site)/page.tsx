@@ -10,6 +10,7 @@ import { AuditConsole } from '@/components/site/audit-console';
 import { Faq } from '@/components/site/faq';
 import { GlassFold } from '@/components/site/fx/glass-fold';
 import { LiveOpsPlan } from '@/components/site/liveops-plan';
+import { LogoCloud } from '@/components/site/logo-cloud';
 import { OpsPreview } from '@/components/site/ops-preview';
 import { ReleaseBoard } from '@/components/site/release-board';
 import { ScriptCheckDemo } from '@/components/site/script-check-demo';
@@ -208,6 +209,8 @@ export default async function HomePage() {
           </p>
         </div>
       </section>
+
+      <LogoCloud />
 
       {/* Live sentence */}
       {showcase && !showcase.isDemo && showcase.totals.playing !== null ? (
@@ -532,7 +535,20 @@ export default async function HomePage() {
       <section className="site-reveal px-4 pt-8 pb-28 sm:px-6 md:pb-36">
         <div className="site-glass relative isolate mx-auto max-w-[1100px] overflow-hidden px-6 py-20 text-center sm:px-12 md:py-28">
           <div aria-hidden className="absolute inset-0 -z-10">
-            <div className="site-aurora" />
+            <GlassFold
+              color1="#1d3fd6"
+              color2="#05060f"
+              color3="#8fb4ff"
+              speed={0.3}
+              noise={0.14}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(70% 70% at 50% 50%, rgb(9 9 11 / 0.88), rgb(9 9 11 / 0.5) 70%, rgb(9 9 11 / 0.2))',
+              }}
+            />
             <div className="site-grain" />
           </div>
           <h2 className="t-hero-2 mx-auto max-w-[16ch]">

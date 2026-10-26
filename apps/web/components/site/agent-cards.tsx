@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BRAND_BUTTON } from '@/components/site/cta';
+import { GlassFold } from '@/components/site/fx/glass-fold';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
@@ -140,8 +141,15 @@ export function AgentCards() {
   return (
     <section
       id="agents"
-      className="mx-auto max-w-[1200px] scroll-mt-24 px-4 py-24 sm:px-6 md:py-32"
+      className="relative isolate mx-auto max-w-[1200px] scroll-mt-24 px-4 py-24 sm:px-6 md:py-32"
     >
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 -z-10 h-[520px] opacity-45 [mask-image:radial-gradient(closest-side,#000_35%,transparent)]"
+      >
+        <GlassFold color1="#1d3fd6" color2="#05060f" color3="#8fb4ff" speed={0.25} noise={0.14} />
+        <div className="absolute inset-0 bg-[radial-gradient(45%_45%_at_50%_35%,rgb(9_9_11/0.75),transparent)]" />
+      </div>
       <div className="site-reveal mx-auto max-w-3xl text-center">
         <h2 className="t-hero-2">Built for how you ship games</h2>
         <p className="t-lead mx-auto mt-3 max-w-[52ch]">
