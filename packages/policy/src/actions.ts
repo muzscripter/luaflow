@@ -1,0 +1,46 @@
+import type { OrgRole } from './roles';
+
+/**
+ * Closed set of authorizable actions with the roles that may perform them.
+ * Anything not listed here is denied. Keep in sync with docs/architecture/04 §2.
+ */
+const ACTION_ROLES = {
+  'org.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'org.update': ['OWNER', 'ADMIN'],
+  'org.delete': ['OWNER'],
+  'org.transfer_ownership': ['OWNER'],
+  'member.list': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'member.invite': ['OWNER', 'ADMIN'],
+  'member.remove': ['OWNER', 'ADMIN'],
+  'member.change_role': ['OWNER', 'ADMIN'],
+  'member.leave': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'audit_log.read': ['OWNER', 'ADMIN'],
+  'project.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'project.create': ['OWNER', 'ADMIN'],
+  'project.archive': ['OWNER', 'ADMIN'],
+  'connection.read': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'connection.create': ['OWNER', 'ADMIN'],
+  'connection.revoke': ['OWNER', 'ADMIN'],
+  'analytics.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'finding.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'finding.transition': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'audit.run': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'audit.schedule': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'recommendation.decide': ['OWNER', 'ADMIN', 'ANALYST'],
+  'agent.run.create': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'agent.approval.decide.development': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'agent.approval.decide.production': ['OWNER', 'ADMIN'],
+  'billing.manage': ['OWNER'],
+} as const satisfies Record<string, readonly OrgRole[]>;
+
+export type Action = keyof typeof ACTION_ROLES;
+
+export const ACTIONS: readonly Action[] = Object.freeze(Object.keys(ACTION_ROLES) as Action[]);
+
+export function isAction(value: unknown): value is Action {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ACTION_ROLES, value);
+}
+
+export function rolesFor(action: Action): readonly OrgRole[] {
+  return ACTION_ROLES[action];
+}

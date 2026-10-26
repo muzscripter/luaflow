@@ -1,0 +1,16 @@
+{
+  "name": "@luaflow/security",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tokens, password hashing, envelope encryption, redaction",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'"
+  },
+  "dependencies": {"@node-rs/argon2": "2.2.2"}
+}

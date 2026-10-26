@@ -1,0 +1,98 @@
+import { z } from 'zod';
+
+const booleanString = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true');
+
+const commaList = z
+  .string()
+  .transform((value) =>
+    value
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0),
+  );
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_HOST: z.string().default('0.0.0.0'),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
+  // Exact origins allowed to call the API with credentials (the web app).
+  WEB_ORIGINS: commaList.pipe(z.array(z.url()).min(1)),
+  // Number of trusted reverse proxies in front of the API (for client IP resolution).
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  SESSION_COOKIE_SECURE: booleanString.default(true),
+  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  SESSION_IDLE_TIMEOUT_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(24 * 7),
+  LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
+  GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+});
+
+type Env = z.infer<typeof EnvSchema>;
+
+export interface AppConfig {
+  nodeEnv: Env['NODE_ENV'];
+  isProduction: boolean;
+  api: { host: string; port: number; trustProxyHops: number };
+  databaseUrl: string;
+  redisUrl: string | undefined;
+  webOrigins: readonly string[];
+  session: { cookieSecure: boolean; ttlDays: number; idleTimeoutHours: number };
+  rateLimits: { loginPerMinute: number; globalPerMinute: number };
+  logLevel: Env['LOG_LEVEL'];
+}
+
+export class ConfigError extends Error {
+  constructor(readonly issues: readonly string[]) {
+    // Issue messages name variables, never their values.
+    super(`Invalid configuration:\n${issues.map((issue) => `  - ${issue}`).join('\n')}`);
+    this.name = 'ConfigError';
+  }
+}
+
+export function loadConfig(source: Record<string, string | undefined> = process.env): AppConfig {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    throw new ConfigError(
+      parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`),
+    );
+  }
+  const env = parsed.data;
+  const isProduction = env.NODE_ENV === 'production';
+
+  const problems: string[] = [];
+  if (isProduction && !env.SESSION_COOKIE_SECURE) {
+    problems.push('SESSION_COOKIE_SECURE: must be true in production');
+  }
+  if (isProduction && env.WEB_ORIGINS.some((origin) => !origin.startsWith('https://'))) {
+    problems.push('WEB_ORIGINS: production origins must use https');
+  }
+  if (isProduction && !env.REDIS_URL) {
+    problems.push('REDIS_URL: required in production for shared rate limiting');
+  }
+  if (problems.length > 0) {
+    throw new ConfigError(problems);
+  }
+
+  return {
+    nodeEnv: env.NODE_ENV,
+    isProduction,
+    api: { host: env.API_HOST, port: env.API_PORT, trustProxyHops: env.TRUST_PROXY_HOPS },
+    databaseUrl: env.DATABASE_URL,
+    redisUrl: env.REDIS_URL,
+    webOrigins: Object.freeze(env.WEB_ORIGINS.map((origin) => new URL(origin).origin)),
+    session: {
+      cookieSecure: env.SESSION_COOKIE_SECURE,
+      ttlDays: env.SESSION_TTL_DAYS,
+      idleTimeoutHours: env.SESSION_IDLE_TIMEOUT_HOURS,
+    },
+    rateLimits: {
+      loginPerMinute: env.LOGIN_RATE_LIMIT_PER_MINUTE,
+      globalPerMinute: env.GLOBAL_RATE_LIMIT_PER_MINUTE,
+    },
+    logLevel: env.LOG_LEVEL,
+  };
+}

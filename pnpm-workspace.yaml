@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+  - packages/integrations/*
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - "@swc/core"
+  - prisma
+  - esbuild

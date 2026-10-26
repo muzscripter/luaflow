@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigError, loadConfig } from './config';
+
+const base = {
+  DATABASE_URL: 'postgresql://user:pass@localhost:5432/luaflow',
+  WEB_ORIGINS: 'http://localhost:3000',
+};
+
+describe('loadConfig', () => {
+  it('applies defaults', () => {
+    const config = loadConfig(base);
+    expect(config.api.port).toBe(4000);
+    expect(config.session.ttlDays).toBe(30);
+    expect(config.webOrigins).toEqual(['http://localhost:3000']);
+    expect(config.isProduction).toBe(false);
+  });
+
+  it('normalizes origins and splits lists', () => {
+    const config = loadConfig({ ...base, WEB_ORIGINS: 'https://app.example.com/, https://b.example.com' });
+    expect(config.webOrigins).toEqual(['https://app.example.com', 'https://b.example.com']);
+  });
+
+  it('rejects a missing database url without echoing values', () => {
+    try {
+      loadConfig({ WEB_ORIGINS: 'http://localhost:3000' });
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError);
+      expect((error as ConfigError).message).toContain('DATABASE_URL');
+    }
+  });
+
+  it('does not leak secret values in error messages', () => {
+    try {
+      loadConfig({ ...base, DATABASE_URL: 'mysql://user:supersecret@db/x' });
+      expect.unreachable();
+    } catch (error) {
+      expect((error as Error).message).not.toContain('supersecret');
+    }
+  });
+
+  it('enforces production safety rules', () => {
+    expect(() =>
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        SESSION_COOKIE_SECURE: 'false',
+        REDIS_URL: 'redis://localhost:6379',
+      }),
+    ).toThrow(/SESSION_COOKIE_SECURE/);
+    expect(() =>
+      loadConfig({ ...base, NODE_ENV: 'production', REDIS_URL: 'redis://localhost:6379' }),
+    ).toThrow(/https/);
+    expect(() =>
+      loadConfig({ ...base, NODE_ENV: 'production', WEB_ORIGINS: 'https://app.example.com' }),
+    ).toThrow(/REDIS_URL/);
+  });
+});

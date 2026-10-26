@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { CreateOrgRequestSchema, LoginRequestSchema, OrgSlugSchema, SignupRequestSchema } from './index';
+
+describe('contracts', () => {
+  it('normalizes emails', () => {
+    const parsed = LoginRequestSchema.parse({ email: '  Muz@Example.COM ', password: 'x' });
+    expect(parsed.email).toBe('muz@example.com');
+  });
+
+  it('rejects unknown keys (mass assignment)', () => {
+    const result = SignupRequestSchema.safeParse({
+      email: 'a@example.com',
+      password: 'long enough password',
+      displayName: 'A',
+      role: 'OWNER',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('validates org slugs', () => {
+    expect(OrgSlugSchema.safeParse('my-studio').success).toBe(true);
+    expect(OrgSlugSchema.parse('My-Studio')).toBe('my-studio');
+    for (const bad of ['ab', '-studio', 'studio-', 'my--studio', 'admin', 'has space', 'ümlaut']) {
+      expect(OrgSlugSchema.safeParse(bad).success, bad).toBe(false);
+    }
+  });
+
+  it('rejects control characters in names', () => {
+    expect(CreateOrgRequestSchema.safeParse({ name: 'Bad\u0000Name', slug: 'good-slug' }).success).toBe(false);
+  });
+});
