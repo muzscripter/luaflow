@@ -1,5 +1,5 @@
 export { ORG_ROLES, ROLE_RANK, isRole, outranksOrEquals, type OrgRole } from './roles.js';
-export { ACTIONS, isAction, type Action } from './actions.js';
+export { ACTIONS, isAction, roleCan, type Action } from './actions.js';
 export {
   authorize,
   type Actor,

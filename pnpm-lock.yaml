@@ -130,6 +130,9 @@ importers:
       '@luaflow/guardian':
         specifier: workspace:*
         version: link:../../packages/guardian
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../../packages/policy
       '@tanstack/react-query':
         specifier: 5.104.5
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)

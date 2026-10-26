@@ -17,22 +17,59 @@ export class ApiError extends Error {
  */
 export async function apiFetch<T>(
   path: string,
-  init: { method?: string; body?: unknown; csrfToken?: string } = {},
+  init: { method?: string; body?: unknown; csrfToken?: string | undefined } = {},
 ): Promise<T> {
   const method = init.method ?? 'GET';
-  const response = await fetch(`${API_ORIGIN}/v1${path}`, {
-    method,
-    credentials: 'include',
-    headers: {
-      ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
-      ...(init.csrfToken && method !== 'GET' ? { 'x-csrf-token': init.csrfToken } : {}),
-    },
-    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+  let response: Response;
+  try {
+    response = await fetch(`${API_ORIGIN}/v1${path}`, {
+      method,
+      credentials: 'include',
+      headers: {
+        ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(init.csrfToken && method !== 'GET' ? { 'x-csrf-token': init.csrfToken } : {}),
+      },
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    });
+  } catch {
+    throw networkError();
+  }
+  return readResponse<T>(response);
+}
+
+/** Raw file upload. Only the audit upload route accepts octet-stream bodies. */
+export async function apiUpload<T>(
+  path: string,
+  body: Blob,
+  csrfToken: string,
+  contentType = 'application/octet-stream',
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_ORIGIN}/v1${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': contentType, 'x-csrf-token': csrfToken },
+      body,
+    });
+  } catch {
+    throw networkError();
+  }
+  return readResponse<T>(response);
+}
+
+function networkError() {
+  return new ApiError(0, {
+    code: 'internal',
+    message: 'LuaFlow could not be reached. Check your connection and try again.',
   });
+}
+
+async function readResponse<T>(response: Response): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
   }
-  const json: unknown = await response.json();
+  const json: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const parsed = ErrorResponseSchema.safeParse(json);
     throw new ApiError(

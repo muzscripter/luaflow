@@ -4,7 +4,7 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ['@luaflow/contracts'],
+  transpilePackages: ['@luaflow/contracts', '@luaflow/policy'],
   async headers() {
     return [
       {

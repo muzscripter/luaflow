@@ -136,7 +136,7 @@ export class OrgsService {
       });
     } catch (error) {
       if (isUniqueViolation(error, 'slug')) {
-        throw new AppError('conflict', 'That organization URL is already taken.', [
+        throw new AppError('conflict', 'That workspace URL is already taken.', [
           { path: 'slug', message: 'Already taken' },
         ]);
       }
@@ -196,7 +196,9 @@ export class OrgsService {
       });
     } catch (error) {
       if (isUniqueViolation(error, 'slug')) {
-        throw new AppError('conflict', 'That organization URL is already taken.');
+        throw new AppError('conflict', 'That workspace URL is already taken.', [
+          { path: 'slug', message: 'That workspace URL is already taken.' },
+        ]);
       }
       throw error;
     }

@@ -44,3 +44,11 @@ export function isAction(value: unknown): value is Action {
 export function rolesFor(action: Action): readonly OrgRole[] {
   return ACTION_ROLES[action];
 }
+
+/**
+ * Whether a role is ever granted an action. For hiding controls in a UI only: the server
+ * still decides with `authorize()`, which also checks targets and actor type.
+ */
+export function roleCan(role: OrgRole, action: Action): boolean {
+  return rolesFor(action).includes(role);
+}

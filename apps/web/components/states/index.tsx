@@ -68,7 +68,7 @@ export function ErrorState({
 }: {
   title?: string;
   children?: ReactNode;
-  requestId?: string;
+  requestId?: string | undefined;
   action?: ReactNode;
 }) {
   return (
