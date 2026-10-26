@@ -12,7 +12,9 @@ export interface ShowcaseEntry {
   name?: string;
 }
 
-export const SHOWCASE_GAMES: readonly ShowcaseEntry[] = [];
+export const SHOWCASE_GAMES: readonly ShowcaseEntry[] = [
+  { universeId: '9891453691', studio: 'Boss Studio', name: 'Scoped FPS' },
+];
 
 /** Studios for the scrolling strip. Studios with games above are added automatically. */
 export const SHOWCASE_STUDIOS: readonly string[] = [];
