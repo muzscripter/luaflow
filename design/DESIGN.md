@@ -73,3 +73,26 @@ authorised artwork exists: the Experiences section (live data only).
 
 `design/screenshots/01-before` and later passes, captured with Playwright (Edge) at 1920, 1440, 1024, 768
 and 390 px wide.
+
+## Review log
+
+Pass 1 (`02-pass1`), problems found and fixed:
+
+1. Page overflowed to 611 px at 390 wide: `sr-only` labels in the permissions table escaped an
+   unpositioned scroll container. Scroll containers are now `relative`.
+2. LiveOps calendar truncated names ("Co…") and shaded weekends unevenly. Rebuilt as one lane per item
+   with a name column and a 14-day track.
+3. Release panel in the hero had dead space. It now lists its blocking tasks.
+4. Release board copy claimed two days of slack that its own dates contradict. Rewritten.
+5. With one authorised game the showcase looked broken (one-name marquee, "1 / 1" stats, a lone tile in
+   a four-column grid). Short lists now get a still studio row and a large featured card.
+
+Pass 2 (`03-pass2`): header overflowed at 768 px with seven links, so the inline nav starts at `lg`;
+the mobile menu stayed open after choosing an in-page link, so links close it on tap.
+
+Final (`04-final`): 7 pages x 5 widths, all 200, no overflow, console errors or broken images. Browser
+checks: anchors, header links, audit console filter, script checker error state, FAQ, experience link,
+mobile menu, contact form validation.
+
+Known limits: experience artwork uses Roblox's square icon because the showcase contract has no 16:9
+thumbnail yet; the showcase needs the API, which needs Postgres and Redis to run locally.
