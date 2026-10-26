@@ -898,3 +898,18 @@ model AiReview {
   @@index([orgId, createdAt])
   @@map("ai_reviews")
 }
+
+// Messages sent from the public contact page. Not tenant data: the application role may only
+// insert them (no read-back), so a compromised app cannot list who wrote in.
+model ContactMessage {
+  id        String   @id @db.Uuid
+  name      String   @db.VarChar(100)
+  email     String   @db.VarChar(254)
+  subject   String   @db.VarChar(150)
+  message   String   @db.Text
+  ipHash    String   @map("ip_hash") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("contact_messages")
+}

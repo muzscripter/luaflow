@@ -18,6 +18,13 @@ import { JOBS, JobRunsService, type JobTransport } from '@luaflow/jobs';
 import type { Logger } from '@luaflow/observability';
 import type { Mailer } from '@luaflow/mailer';
 import { OrgsService } from '@luaflow/orgs';
+import {
+  ContactService,
+  DemoGames,
+  RobloxPublicGames,
+  ShowcaseService,
+  type GamesPort,
+} from '@luaflow/site';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { StudioLinkService } from '@luaflow/studio';
 import { HealthService, type HealthScheduler } from '@luaflow/health';
@@ -40,6 +47,8 @@ import {
   CONFIG,
   ASSISTANT,
   STUDIO,
+  SHOWCASE,
+  CONTACT,
   HEALTH,
   REVIEWS,
   CONNECTIONS,
@@ -77,8 +86,24 @@ export interface AppDependencies {
   assistantModel?: AssistantModel | null;
   /** Overrides the AI review model chosen from config (tests). */
   reviewModel?: ReviewModel | null;
+  /** Overrides where showcase numbers come from (tests). */
+  showcaseGames?: GamesPort;
   /** Injected in tests to control time. */
   clock?: () => Date;
+}
+
+function showcaseGames(deps: AppDependencies): GamesPort | null {
+  if (deps.showcaseGames) {
+    return deps.showcaseGames;
+  }
+  switch (deps.config.site.showcaseSource) {
+    case 'roblox':
+      return new RobloxPublicGames();
+    case 'demo':
+      return new DemoGames(deps.config.nodeEnv);
+    default:
+      return null;
+  }
 }
 
 @Global()
@@ -260,6 +285,22 @@ class CoreModule {
           },
         },
         {
+          provide: SHOWCASE,
+          useFactory: () => {
+            const games = showcaseGames(deps);
+            return games ? new ShowcaseService(games) : null;
+          },
+        },
+        {
+          provide: CONTACT,
+          useFactory: () =>
+            new ContactService(deps.db, {
+              mailer: deps.mailer,
+              inbox: deps.config.site.contactInbox ?? null,
+              logger: deps.logger,
+            }),
+        },
+        {
           provide: STUDIO,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -347,6 +388,8 @@ class CoreModule {
         REVIEWS,
         PROJECTS,
         AUDITS,
+        SHOWCASE,
+        CONTACT,
       ],
     };
   }

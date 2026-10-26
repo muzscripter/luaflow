@@ -14,6 +14,7 @@ const NAV = [
   { href: '/security', label: 'Security' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
+  { href: '/contact', label: 'Contact' },
 ];
 
 export function SiteHeader() {

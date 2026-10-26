@@ -48,6 +48,7 @@ export async function startTestApp(env: Record<string, string> = {}): Promise<Te
     LOGIN_RATE_LIMIT_PER_MINUTE: '1000',
     GLOBAL_RATE_LIMIT_PER_MINUTE: '10000',
     LOG_LEVEL: 'info',
+    SHOWCASE_SOURCE: 'off',
     ...env,
   });
   const logs: string[] = [];

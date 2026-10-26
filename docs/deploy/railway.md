@@ -71,6 +71,10 @@ API_INTERNAL_URL=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:4000
 
 ### Optional
 
+- Contact page: `CONTACT_INBOX` on `api` (the address that receives contact-page messages; also
+  needs `SMTP_URL` and `MAIL_FROM`). Messages are always stored in the `contact_messages` table,
+  which the app can write but not read; read them with the owner role.
+
 - Email: `SMTP_URL` and `MAIL_FROM` on `api` and `worker`. Without them, sign-up works but
   verification and reset emails are not sent.
 - Assistant and AI review: `ANTHROPIC_API_KEY` on `api` and `worker`.

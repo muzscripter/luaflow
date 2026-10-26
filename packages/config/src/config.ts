@@ -67,6 +67,10 @@ const EnvSchema = z.object({
   ASSISTANT_MODEL: z.string().min(1).max(64).default('claude-opus-5-5'),
   // Public origin of this API, used to build the default OAuth redirect URL.
   API_PUBLIC_URL: z.url().optional(),
+
+  // Public website: where contact-page messages are forwarded, and where showcase numbers come from.
+  CONTACT_INBOX: z.email().optional(),
+  SHOWCASE_SOURCE: z.enum(['roblox', 'demo', 'off']).default('roblox'),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -96,6 +100,7 @@ export interface AppConfig {
     apiKey: string | undefined;
     model: string;
   };
+  site: { contactInbox: string | undefined; showcaseSource: 'roblox' | 'demo' | 'off' };
 }
 
 export class ConfigError extends Error {
@@ -167,6 +172,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (isProduction && robloxAdapter === 'http' && !redirectUri.startsWith('https://')) {
     problems.push('ROBLOX_OAUTH_REDIRECT_URI: must use https in production');
   }
+  if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
+    problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
+  }
   if (problems.length > 0) {
     throw new ConfigError(problems);
   }
@@ -203,5 +211,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       apiKey: env.ANTHROPIC_API_KEY,
       model: env.ASSISTANT_MODEL,
     },
+    site: { contactInbox: env.CONTACT_INBOX, showcaseSource: env.SHOWCASE_SOURCE },
   };
 }

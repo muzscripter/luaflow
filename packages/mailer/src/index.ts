@@ -7,4 +7,9 @@ export {
 } from './mailer.js';
 export { DevOutboxMailer } from './dev-mailer.js';
 export { SmtpMailer } from './smtp-mailer.js';
-export { invitationEmail, passwordResetEmail, verificationEmail } from './templates.js';
+export {
+  contactEmail,
+  invitationEmail,
+  passwordResetEmail,
+  verificationEmail,
+} from './templates.js';

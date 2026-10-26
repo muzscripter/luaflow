@@ -14,6 +14,8 @@ afterAll(async () => {
 });
 
 describe('maintenance sweep', () => {
+  // The sweep visits every workspace, and the shared test database keeps every workspace
+  // earlier runs created, so this grows with the database rather than with the test.
   it('removes long-dead sessions and tokens but keeps live ones', async () => {
     const now = new Date();
     const user = await db.user.create({
@@ -46,5 +48,5 @@ describe('maintenance sweep', () => {
     expect(result.userTokens).toBeGreaterThanOrEqual(1);
     expect(await db.session.count({ where: { userId: user.id } })).toBe(1);
     expect(await db.userToken.count({ where: { userId: user.id } })).toBe(0);
-  });
+  }, 30_000);
 });

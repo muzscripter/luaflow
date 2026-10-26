@@ -13,7 +13,7 @@ export function proxy(request: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     // Inline style attributes are used for computed widths and motion transforms.
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    "img-src 'self' data: blob: https://*.rbxcdn.com",
     "font-src 'self'",
     `connect-src 'self' ${apiOrigin}${isDev ? ' ws:' : ''}`,
     "frame-ancestors 'none'",

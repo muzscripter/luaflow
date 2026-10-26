@@ -57,6 +57,16 @@ describe('loadConfig', () => {
     expect(() =>
       loadConfig({ ...base, NODE_ENV: 'production', WEB_ORIGINS: 'https://app.example.com' }),
     ).toThrow(/REDIS_URL/);
+    expect(() =>
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        SESSION_COOKIE_SECURE: 'true',
+        REDIS_URL: 'redis://localhost:6379',
+        WEB_ORIGINS: 'https://app.example.com',
+        SHOWCASE_SOURCE: 'demo',
+      }),
+    ).toThrow(/SHOWCASE_SOURCE/);
   });
 
   it('derives the app url and validates mail settings', () => {

@@ -14,6 +14,8 @@ import {
 } from '@/components/site/showcase';
 import { Button } from '@/components/ui/button';
 import { getRuleCatalog, getSampleReport } from '@/lib/sample-report';
+import { getShowcase } from '@/lib/showcase';
+import { LiveShowcase, StudioStrip } from '@/components/site/live-showcase';
 
 const AVAILABLE = [
   ['Script audits', 'Place files, Rojo folders, or straight from Studio with the plugin.'],
@@ -95,8 +97,9 @@ function Capability({
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
   const report = getSampleReport();
+  const showcase = await getShowcase();
   const ruleCount = getRuleCatalog().length;
 
   return (
@@ -151,8 +154,14 @@ export default function HomePage() {
         </div>
       </section>
 
+      {showcase ? (
+        <div className="mt-12 md:mt-20">
+          <StudioStrip studios={showcase.studios} />
+        </div>
+      ) : null}
+
       {/* Capabilities */}
-      <section className="mt-12 border-t border-line md:mt-20">
+      <section className={showcase ? undefined : 'mt-12 border-t border-line md:mt-20'}>
         <div className="mx-auto max-w-[1200px] divide-y divide-line px-4 sm:px-6">
           <Capability
             label="Exploits"
@@ -213,6 +222,8 @@ export default function HomePage() {
       </section>
 
       {/* Studio plugin */}
+      {showcase ? <LiveShowcase data={showcase} /> : null}
+
       <section id="studio" className="scroll-mt-14 border-y border-line bg-bg-subtle">
         <div className="mx-auto grid grid-cols-1 max-w-[1200px] items-center gap-12 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-24">
           <div className="max-w-xl">

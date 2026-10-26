@@ -36,3 +36,8 @@ export const formatNumber = (value: number) => new Intl.NumberFormat('en').forma
 
 export const plural = (count: number, one: string, many = `${one}s`) =>
   `${formatNumber(count)} ${count === 1 ? one : many}`;
+
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** 1.2K, 3.4M: for large public counts where exact digits add nothing. */
+export const formatCompact = (value: number) => compact.format(value);

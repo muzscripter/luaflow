@@ -106,3 +106,24 @@ export function invitationEmail(input: {
     { label: 'Accept invitation', url: input.url },
   );
 }
+
+/** A contact-page message forwarded to the team inbox. Every field is visitor input. */
+export function contactEmail(input: {
+  to: string;
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+}): MailMessage {
+  const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+  const subject = `Contact: ${oneLine(input.subject)}`.slice(0, 200);
+  const from = `${oneLine(input.name)} <${oneLine(input.email)}>`;
+  const text = `From: ${from}\nSubject: ${oneLine(input.subject)}\nReference: ${input.id}\n\n${input.message}\n`;
+  const html = `<!doctype html><html lang="en"><body style="margin:0;padding:24px;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#18181b">
+<p style="margin:0 0 4px;font-size:13px;color:#71717a">From</p><p style="margin:0 0 16px;font-size:15px">${escape(from)}</p>
+<p style="margin:0 0 4px;font-size:13px;color:#71717a">Subject</p><p style="margin:0 0 16px;font-size:15px">${escape(oneLine(input.subject))}</p>
+<p style="margin:0 0 16px;font-size:15px;line-height:24px;white-space:pre-wrap">${escape(input.message)}</p>
+<p style="margin:0;font-size:12px;color:#71717a">Reference ${escape(input.id)}</p></body></html>`;
+  return { kind: 'contact', to: input.to, subject, text, html };
+}

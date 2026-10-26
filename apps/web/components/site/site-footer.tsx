@@ -24,6 +24,7 @@ const COLUMNS = [
     links: [
       { href: '/security', label: 'Security model' },
       { href: '/docs/data-handling', label: 'Data handling' },
+      { href: '/contact', label: 'Contact' },
     ],
   },
 ];

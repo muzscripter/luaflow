@@ -1,0 +1,132 @@
+import { z } from 'zod';
+
+export interface LiveGame {
+  universeId: string;
+  name: string;
+  rootPlaceId: string;
+  playing: number;
+  visits: number;
+  iconUrl: string | null;
+}
+
+/** Reads public numbers for a set of experiences. */
+export interface GamesPort {
+  readonly isDemo: boolean;
+  fetch(universeIds: readonly string[]): Promise<Map<string, LiveGame>>;
+}
+
+const GamesResponse = z.object({
+  data: z.array(
+    z.object({
+      id: z.number().int(),
+      rootPlaceId: z.number().int(),
+      name: z.string().max(200),
+      playing: z.number().int().nonnegative().catch(0),
+      visits: z.number().int().nonnegative().catch(0),
+    }),
+  ),
+});
+
+const IconsResponse = z.object({
+  data: z.array(
+    z.object({
+      targetId: z.number().int(),
+      state: z.string(),
+      imageUrl: z.string().nullable().optional(),
+    }),
+  ),
+});
+
+const ICON_HOST = /^https:\/\/[a-z0-9-]+\.rbxcdn\.com\//;
+
+/**
+ * Roblox's public, unauthenticated game endpoints (games.roblox.com/v1/games and
+ * thumbnails.roblox.com/v1/games/icons). Not in doc 06, so unverified: responses are parsed
+ * strictly, treated as untrusted data, and any failure yields no numbers instead of guesses.
+ */
+export class RobloxPublicGames implements GamesPort {
+  readonly isDemo = false;
+
+  constructor(
+    private readonly http: typeof fetch = fetch,
+    private readonly timeoutMs = 5000,
+  ) {}
+
+  async fetch(universeIds: readonly string[]): Promise<Map<string, LiveGame>> {
+    const result = new Map<string, LiveGame>();
+    const ids = universeIds.filter((id) => /^\d{1,20}$/.test(id));
+    if (ids.length === 0) {
+      return result;
+    }
+    const query = ids.join(',');
+    const [games, icons] = await Promise.all([
+      this.get(`https://games.roblox.com/v1/games?universeIds=${query}`, GamesResponse),
+      this.get(
+        `https://thumbnails.roblox.com/v1/games/icons?universeIds=${query}&size=256x256&format=Png&isCircular=false`,
+        IconsResponse,
+      ).catch(() => ({ data: [] })),
+    ]);
+    const iconFor = new Map(
+      icons.data
+        .filter((i) => i.state === 'Completed' && i.imageUrl && ICON_HOST.test(i.imageUrl))
+        .map((i) => [String(i.targetId), i.imageUrl ?? null]),
+    );
+    for (const game of games.data) {
+      const id = String(game.id);
+      result.set(id, {
+        universeId: id,
+        name: game.name,
+        rootPlaceId: String(game.rootPlaceId),
+        playing: game.playing,
+        visits: game.visits,
+        iconUrl: iconFor.get(id) ?? null,
+      });
+    }
+    return result;
+  }
+
+  private async get<T>(url: string, schema: z.ZodType<T>): Promise<T> {
+    const response = await this.http(url, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) {
+      throw new Error(`Roblox responded ${response.status}`);
+    }
+    return schema.parse(await response.json());
+  }
+}
+
+/**
+ * Local development only: fixed, clearly fictional sample numbers so the homepage can be laid out
+ * without network access. Responses are flagged isDemo and the UI badges them. Refused in production.
+ */
+export class DemoGames implements GamesPort {
+  readonly isDemo = true;
+
+  constructor(nodeEnv: string) {
+    if (nodeEnv === 'production') {
+      throw new Error('The demo showcase is not allowed in production.');
+    }
+  }
+
+  fetch(universeIds: readonly string[]): Promise<Map<string, LiveGame>> {
+    const result = new Map<string, LiveGame>();
+    universeIds.forEach((id, index) => {
+      result.set(id, {
+        universeId: id,
+        name: `Sample experience ${index + 1}`,
+        rootPlaceId: id,
+        playing: 1200 * (index + 1) + 37 * index * index,
+        visits: 3_400_000 * (index + 1),
+        iconUrl: null,
+      });
+    });
+    return Promise.resolve(result);
+  }
+}
+
+/** Universe IDs used with DemoGames when no real entries are configured. */
+export const DEMO_ENTRIES = 'ABCDEFGH'
+  .split('')
+  .map((letter, index) => ({ universeId: String(index + 1), studio: `Sample Studio ${letter}` }));
