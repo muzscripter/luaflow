@@ -19,3 +19,12 @@ export {
   type CapabilityResult,
   type DiscoveryInput,
 } from './capabilities.js';
+export { AccessCredential } from './access-credential.js';
+export {
+  ConnectionsService,
+  type ConnectionsAuthorizer,
+  type ConnectionsServiceOptions,
+  type DiscoveryScheduler,
+  type OAuthCallbackResult,
+} from './connections.service.js';
+export { createRobloxPort, type RobloxSettings } from './factory.js';

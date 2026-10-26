@@ -4,6 +4,7 @@ import { loadConfig } from '@luaflow/config';
 import { createPrismaClient } from '@luaflow/db';
 import { createLogger } from '@luaflow/observability';
 import { MemoryMailer, type MailKind } from '@luaflow/mailer';
+import { MemoryTransport } from '@luaflow/jobs';
 import { LocalDevKms } from '@luaflow/security';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
@@ -28,6 +29,8 @@ export interface TestApp {
   http: FastifyInstance;
   logs: string[];
   mailer: MemoryMailer;
+  /** Jobs the API enqueued (not executed in e2e tests). */
+  jobs: MemoryTransport;
   db: ReturnType<typeof createPrismaClient>;
   close: () => Promise<void>;
 }
@@ -58,13 +61,15 @@ export async function startTestApp(env: Record<string, string> = {}): Promise<Te
   const db = createPrismaClient({ databaseUrl });
   const mailer = new MemoryMailer();
   const kms = new LocalDevKms(randomBytes(32).toString('base64'), 'test');
-  const app = await createApp({ config, db, logger, mailer, kms });
+  const jobs = new MemoryTransport();
+  const app = await createApp({ config, db, logger, mailer, kms, jobs });
   const http = app.getHttpAdapter().getInstance();
   return {
     app,
     http,
     logs,
     mailer,
+    jobs,
     db,
     close: async () => {
       await app.close();

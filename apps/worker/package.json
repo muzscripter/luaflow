@@ -14,10 +14,14 @@
     "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
   },
   "dependencies": {
+    "@luaflow/audit-log": "workspace:*",
     "@luaflow/config": "workspace:*",
+    "@luaflow/connections": "workspace:*",
+    "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
     "@luaflow/jobs": "workspace:*",
     "@luaflow/observability": "workspace:*",
+    "@luaflow/security": "workspace:*",
     "bullmq": "6.3.12"
   },
   "devDependencies": {

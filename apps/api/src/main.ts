@@ -2,6 +2,7 @@ import { loadConfig } from '@luaflow/config';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import { createLogger } from '@luaflow/observability';
 import { DevOutboxMailer, SmtpMailer, UnconfiguredMailer, type Mailer } from '@luaflow/mailer';
+import { BullMqTransport } from '@luaflow/jobs';
 import { LocalDevKms, type KmsPort } from '@luaflow/security';
 import { createApp } from './app.factory.js';
 
@@ -35,13 +36,23 @@ async function main() {
     logger.warn('No KMS configured: two-step sign-in and stored provider secrets are disabled');
   }
 
-  const app = await createApp({ config, db, logger, mailer, kms });
+  // Without Redis (single-process development) background work runs inside the API.
+  const jobs = config.redisUrl
+    ? new BullMqTransport({ url: config.redisUrl, maxRetriesPerRequest: null })
+    : null;
+  if (!jobs) {
+    logger.warn('REDIS_URL is not set: background jobs run inside the API process');
+  }
+  logger.info({ roblox: config.roblox.adapter }, 'roblox adapter');
+
+  const app = await createApp({ config, db, logger, mailer, kms, jobs });
   await app.listen({ host: config.api.host, port: config.api.port });
   logger.info({ port: config.api.port }, 'api listening');
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'shutting down');
     await app.close();
+    await jobs?.close();
     await db.$disconnect();
     process.exit(0);
   };

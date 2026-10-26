@@ -1,7 +1,14 @@
 import { AuditLogService } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
+import {
+  ConnectionsService,
+  createRobloxPort,
+  type DiscoveryScheduler,
+  type RobloxPort,
+} from '@luaflow/connections';
 import type { DatabaseClient } from '@luaflow/db';
 import { AccountEmailService, IdentityService, MfaService } from '@luaflow/identity';
+import { JOBS, JobRunsService, type JobTransport } from '@luaflow/jobs';
 import type { Logger } from '@luaflow/observability';
 import type { Mailer } from '@luaflow/mailer';
 import { OrgsService } from '@luaflow/orgs';
@@ -17,6 +24,7 @@ import {
   AUDIT_LOG,
   AUDITS,
   CONFIG,
+  CONNECTIONS,
   DATABASE,
   IDENTITY,
   LOGGER,
@@ -26,6 +34,7 @@ import {
 } from './common/tokens.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ConnectionsModule } from './modules/connections/connections.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
@@ -39,6 +48,10 @@ export interface AppDependencies {
   mailer: Mailer;
   /** Wraps data keys for encrypted secrets. Null when none is configured (features say so). */
   kms: KmsPort | null;
+  /** Job delivery (BullMQ). Null runs discovery in-process instead, for single-process dev. */
+  jobs: JobTransport | null;
+  /** Overrides the Roblox adapter chosen from config (tests). */
+  roblox?: RobloxPort | null;
   /** Injected in tests to control time. */
   clock?: () => Date;
 }
@@ -103,6 +116,45 @@ class CoreModule {
             ),
         },
         {
+          provide: CONNECTIONS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) => {
+            const roblox =
+              deps.roblox !== undefined
+                ? deps.roblox
+                : createRobloxPort(deps.config.roblox, deps.config.nodeEnv);
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: ConnectionsService | null = null;
+            const scheduler: DiscoveryScheduler = {
+              scheduleDiscovery: async (orgId, connectionId, requestedById) => {
+                if (jobRuns) {
+                  // One discovery per connection per minute; repeats inside it are deduped.
+                  const minute = Math.floor(Date.now() / 60_000);
+                  await jobRuns.enqueue(
+                    orgId,
+                    'connections.discover',
+                    { connectionId },
+                    { idempotencyKey: `${connectionId}:${minute}`, requestedById },
+                  );
+                  return;
+                }
+                setImmediate(() => {
+                  service?.discover(orgId, connectionId).catch((error: unknown) => {
+                    deps.logger.warn({ err: error, connectionId }, 'inline discovery failed');
+                  });
+                });
+              },
+            };
+            service = new ConnectionsService(deps.db, audit, orgs, {
+              roblox,
+              encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
+              scheduler,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            return service;
+          },
+        },
+        {
           provide: PROJECTS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -130,6 +182,7 @@ class CoreModule {
         MFA,
         ACCOUNT_EMAIL,
         ORGS,
+        CONNECTIONS,
         PROJECTS,
         AUDITS,
       ],
@@ -149,6 +202,7 @@ export class AppModule {
         OrgsModule,
         AuditLogModule,
         ProjectsModule,
+        ConnectionsModule,
         PublicModule,
       ],
       providers: [

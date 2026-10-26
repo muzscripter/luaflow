@@ -91,4 +91,42 @@ describe('loadConfig', () => {
       }),
     ).toThrow(/must not be set in production/);
   });
+
+  it('picks the Roblox adapter and never echoes the client secret', () => {
+    expect(loadConfig(base).roblox).toMatchObject({
+      adapter: 'mock',
+      redirectUri: 'http://localhost:4000/v1/connections/roblox/oauth/callback',
+    });
+    const withClient = loadConfig({
+      ...base,
+      ROBLOX_OAUTH_CLIENT_ID: '123',
+      ROBLOX_OAUTH_CLIENT_SECRET: 'RBX-super-secret',
+    });
+    expect(withClient.roblox.adapter).toBe('http');
+    try {
+      loadConfig({ ...base, ROBLOX_ADAPTER: 'http', ROBLOX_OAUTH_CLIENT_ID: '123' });
+      expect.unreachable();
+    } catch (error) {
+      expect((error as Error).message).toMatch(/ROBLOX_OAUTH_CLIENT_SECRET/);
+    }
+    try {
+      loadConfig({
+        ...base,
+        ROBLOX_ADAPTER: 'nope',
+        ROBLOX_OAUTH_CLIENT_SECRET: 'RBX-super-secret',
+      });
+    } catch (error) {
+      expect((error as Error).message).not.toContain('RBX-super-secret');
+    }
+    expect(() =>
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        SESSION_COOKIE_SECURE: 'true',
+        WEB_ORIGINS: 'https://app.example.com',
+        REDIS_URL: 'redis://localhost:6379',
+        ROBLOX_ADAPTER: 'mock',
+      }),
+    ).toThrow(/mock adapter/);
+  });
 });

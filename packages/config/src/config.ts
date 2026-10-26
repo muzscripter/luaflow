@@ -43,6 +43,22 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .transform((value) => value || undefined),
+  // Roblox. "http" talks to Roblox; "mock" is a labeled local fake for development; "off"
+  // disables connections. Defaults to http with OAuth credentials, else mock outside production.
+  ROBLOX_ADAPTER: z.enum(['http', 'mock', 'off']).optional(),
+  ROBLOX_OAUTH_CLIENT_ID: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  ROBLOX_OAUTH_CLIENT_SECRET: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  // Must match a redirect URL registered on the Roblox OAuth app exactly.
+  ROBLOX_OAUTH_REDIRECT_URI: z.url().optional(),
+  ROBLOX_API_BASE_URL: z.url().default('https://apis.roblox.com'),
+  // Public origin of this API, used to build the default OAuth redirect URL.
+  API_PUBLIC_URL: z.url().optional(),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -60,6 +76,13 @@ export interface AppConfig {
   appUrl: string;
   mail: { smtpUrl: string | undefined; from: string | undefined; devOutboxDir: string };
   kms: { localDevKey: string | undefined };
+  roblox: {
+    adapter: 'http' | 'mock' | 'off';
+    clientId: string | undefined;
+    clientSecret: string | undefined;
+    redirectUri: string;
+    apiBaseUrl: string;
+  };
 }
 
 export class ConfigError extends Error {
@@ -106,6 +129,23 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   ) {
     problems.push('LOCAL_DEV_KMS_KEY: must be 32 bytes, base64 encoded');
   }
+  const hasOAuthClient = Boolean(env.ROBLOX_OAUTH_CLIENT_ID && env.ROBLOX_OAUTH_CLIENT_SECRET);
+  const robloxAdapter =
+    env.ROBLOX_ADAPTER ?? (hasOAuthClient ? 'http' : isProduction ? 'off' : 'mock');
+  if (robloxAdapter === 'mock' && isProduction) {
+    problems.push('ROBLOX_ADAPTER: the mock adapter is not allowed in production');
+  }
+  if (robloxAdapter === 'http' && !hasOAuthClient) {
+    problems.push(
+      'ROBLOX_OAUTH_CLIENT_ID / ROBLOX_OAUTH_CLIENT_SECRET: required for ROBLOX_ADAPTER=http',
+    );
+  }
+  const apiPublicUrl = new URL(env.API_PUBLIC_URL ?? `http://localhost:${env.API_PORT}`).origin;
+  const redirectUri =
+    env.ROBLOX_OAUTH_REDIRECT_URI ?? `${apiPublicUrl}/v1/connections/roblox/oauth/callback`;
+  if (isProduction && robloxAdapter === 'http' && !redirectUri.startsWith('https://')) {
+    problems.push('ROBLOX_OAUTH_REDIRECT_URI: must use https in production');
+  }
   if (problems.length > 0) {
     throw new ConfigError(problems);
   }
@@ -130,5 +170,12 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     appUrl,
     mail: { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, devOutboxDir: env.DEV_MAIL_DIR },
     kms: { localDevKey: env.LOCAL_DEV_KMS_KEY },
+    roblox: {
+      adapter: robloxAdapter,
+      clientId: env.ROBLOX_OAUTH_CLIENT_ID,
+      clientSecret: env.ROBLOX_OAUTH_CLIENT_SECRET,
+      redirectUri,
+      apiBaseUrl: env.ROBLOX_API_BASE_URL,
+    },
   };
 }

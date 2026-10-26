@@ -1,4 +1,7 @@
+import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
+import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
+import { AppError } from '@luaflow/contracts';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import {
   BullMqTransport,
@@ -9,11 +12,19 @@ import {
   startQueueWorkers,
 } from '@luaflow/jobs';
 import { createLogger } from '@luaflow/observability';
+import { EnvelopeEncryptor, LocalDevKms } from '@luaflow/security';
 import { Queue, Worker } from 'bullmq';
 import { handlers } from './handlers.js';
 import { sweep } from './sweep.js';
 
 const SYSTEM_QUEUE = 'system';
+
+/** The worker only runs background work; user actions are refused outright. */
+const workerCannotActForUsers = {
+  assertAllowed: () => Promise.reject(new AppError('forbidden', 'Not available in the worker.')),
+  getMembershipContext: () =>
+    Promise.reject(new AppError('forbidden', 'Not available in the worker.')),
+};
 const SWEEP_EVERY_MS = 15 * 60_000;
 
 async function main() {
@@ -30,7 +41,16 @@ async function main() {
   const connection = { url: config.redisUrl, maxRetriesPerRequest: null };
   const transport = new BullMqTransport(connection);
   const jobRuns = new JobRunsService(db, transport, JOBS);
-  const runner = new JobRunner(db, JOBS, handlers({ db, logger }), logger);
+  const kms = config.kms.localDevKey
+    ? new LocalDevKms(config.kms.localDevKey, config.nodeEnv)
+    : null;
+  const connections = new ConnectionsService(db, new AuditLogService(db), workerCannotActForUsers, {
+    roblox: createRobloxPort(config.roblox, config.nodeEnv),
+    encryptor: kms ? new EnvelopeEncryptor(kms) : null,
+    // Discovery runs here; the worker never schedules more of it.
+    scheduler: { scheduleDiscovery: () => Promise.resolve() },
+  });
+  const runner = new JobRunner(db, JOBS, handlers({ connections }), logger);
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
 
   // Housekeeping runs on one schedule shared by every worker replica.

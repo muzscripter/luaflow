@@ -1,6 +1,14 @@
+import { z } from 'zod';
 import { defineJobs } from './definitions.js';
 
 /** Every job type the platform runs. The API enqueues these; apps/worker handles them. */
-export const JOBS = defineJobs({});
+export const JOBS = defineJobs({
+  /** Re-checks what a Roblox connection can read for each linked experience. */
+  'connections.discover': {
+    queue: 'connections',
+    maxAttempts: 4,
+    payload: z.object({ connectionId: z.uuid() }).strict(),
+  },
+});
 
 export type Jobs = typeof JOBS;
