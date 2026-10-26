@@ -1,6 +1,6 @@
 'use client';
 
-import type { TaskDetailDto, TaskDraftListDto } from '@luaflow/contracts';
+import type { TaskDetailDto, TaskDraftDto, TaskDraftListDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Sparkles } from 'lucide-react';
 import { useState } from 'react';
@@ -8,6 +8,7 @@ import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { Tag } from '@/components/ui/misc';
+import { useToast } from '@/components/ui/toaster';
 import { ApiError, apiFetch } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { workKeys } from '@/lib/work';
@@ -30,6 +31,7 @@ export function useTaskDrafts(orgId: string) {
 export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => void }) {
   const { org, can, csrfToken } = useOrg();
   const queryClient = useQueryClient();
+  const toast = useToast();
   const drafts = useTaskDrafts(org.id);
   const [error, setError] = useState<string | null>(null);
   const canDecide = can('task.write');
@@ -51,13 +53,22 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
     onError: fail,
     onSettled: refresh,
   });
-  const dismiss = useMutation({
-    mutationFn: (id: string) =>
-      apiFetch(`/orgs/${org.id}/task-drafts/${id}/dismiss`, { method: 'POST', csrfToken }),
-    onSuccess: () => setError(null),
-    onError: fail,
-    onSettled: refresh,
-  });
+  // Dismissing hides the proposal at once and only tells the server when the Undo toast closes.
+  const dismiss = (draft: TaskDraftDto) => {
+    queryClient.setQueryData<TaskDraftDto[]>(draftsKey(org.id), (items) =>
+      items?.filter((item) => item.id !== draft.id),
+    );
+    toast({
+      title: 'Proposal dismissed',
+      description: draft.title,
+      undo: () => void refresh(),
+      commit: () => {
+        apiFetch(`/orgs/${org.id}/task-drafts/${draft.id}/dismiss`, { method: 'POST', csrfToken })
+          .then(() => setError(null), fail)
+          .finally(() => void refresh());
+      },
+    });
+  };
 
   const items = drafts.data ?? [];
   if (items.length === 0) return null;
@@ -77,9 +88,7 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
       <FormError message={error} />
       <ul className="mt-3 divide-y divide-line border-t border-line">
         {items.map((draft) => {
-          const busy =
-            (accept.isPending && accept.variables === draft.id) ||
-            (dismiss.isPending && dismiss.variables === draft.id);
+          const busy = accept.isPending && accept.variables === draft.id;
           return (
             <li
               key={draft.id}
@@ -107,12 +116,7 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
               </div>
               {canDecide ? (
                 <div className="flex shrink-0 gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => dismiss.mutate(draft.id)}
-                  >
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => dismiss(draft)}>
                     Dismiss
                   </Button>
                   <Button

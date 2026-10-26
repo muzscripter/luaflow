@@ -15,7 +15,8 @@ import type {
   UpdateTaskRequest,
 } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch } from './api';
+import { useToast } from '@/components/ui/toaster';
+import { ApiError, apiFetch } from './api';
 
 export const workKeys = {
   all: (orgId: string) => ['orgs', orgId, 'work'] as const,
@@ -167,6 +168,43 @@ export function useMembers(orgId: string) {
 }
 
 /** Mutations refresh every work view in the studio; lists are small and this keeps them honest. */
+/**
+ * Deletes a task with a few seconds to take it back: the task leaves every list at once, a toast
+ * offers Undo, and the delete is only sent when the toast closes without it.
+ */
+export function useDeleteTaskWithUndo(orgId: string, csrfToken: string) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return (task: { id: string }, label: string) => {
+    const lists = { queryKey: ['orgs', orgId, 'work', 'tasks'] };
+    void queryClient.cancelQueries(lists);
+    for (const [key, data] of queryClient.getQueriesData<TaskSummaryDto[]>(lists)) {
+      if (data)
+        queryClient.setQueryData(
+          key,
+          data.filter((item) => item.id !== task.id),
+        );
+    }
+    const refresh = () => queryClient.invalidateQueries({ queryKey: workKeys.all(orgId) });
+    toast({
+      title: `Deleted ${label}`,
+      undo: () => void refresh(),
+      commit: () => {
+        apiFetch<void>(`/orgs/${orgId}/tasks/${task.id}`, { method: 'DELETE', csrfToken }).then(
+          () => void refresh(),
+          (error: unknown) => {
+            void refresh();
+            toast({
+              title: `${label} was not deleted`,
+              description: error instanceof ApiError ? error.message : 'Try again.',
+            });
+          },
+        );
+      },
+    });
+  };
+}
+
 export function useWorkMutations(orgId: string, csrfToken: string) {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: workKeys.all(orgId) });
@@ -218,12 +256,6 @@ export function useWorkMutations(orgId: string, csrfToken: string) {
       }
     },
     onSettled: refresh,
-  });
-
-  const deleteTask = useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<void>(`/orgs/${orgId}/tasks/${id}`, { method: 'DELETE', csrfToken }),
-    onSuccess: refresh,
   });
 
   const comment = useMutation({
@@ -287,7 +319,6 @@ export function useWorkMutations(orgId: string, csrfToken: string) {
   return {
     createTask,
     updateTask,
-    deleteTask,
     comment,
     addDependency,
     removeDependency,

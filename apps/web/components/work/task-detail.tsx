@@ -18,6 +18,7 @@ import {
   formatDay,
   taskPrefix,
   useTask,
+  useDeleteTaskWithUndo,
   useTasks,
   useWorkMutations,
 } from '@/lib/work';
@@ -258,7 +259,8 @@ export function TaskDetail({
   const { org, csrfToken, can, href } = useOrg();
   const query = useTask(org.id, number);
   const lookups = useWorkLookups();
-  const { updateTask, deleteTask } = useWorkMutations(org.id, csrfToken);
+  const { updateTask } = useWorkMutations(org.id, csrfToken);
+  const deleteWithUndo = useDeleteTaskWithUndo(org.id, csrfToken);
   const editable = can('task.write');
 
   if (query.isPending) {
@@ -459,15 +461,9 @@ export function TaskDetail({
             variant="ghost"
             size="sm"
             className="mt-6 text-fg-3 hover:text-danger"
-            disabled={deleteTask.isPending}
             onClick={() => {
-              if (
-                window.confirm(
-                  `Delete ${taskPrefix(org.slug)}-${task.number}? This cannot be undone.`,
-                )
-              ) {
-                deleteTask.mutate(task.id, { onSuccess: () => onDeleted?.() });
-              }
+              deleteWithUndo(task, `${taskPrefix(org.slug)}-${task.number}`);
+              onDeleted?.();
             }}
           >
             <Trash2 aria-hidden />
