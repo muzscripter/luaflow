@@ -19,7 +19,7 @@ describe('studio install', () => {
 
   it('writes installers that only download the plugin into the Plugins folder', () => {
     expect(windowsInstaller('https://app.example')).toContain(
-      "-Uri 'https://app.example/studio/LuaFlow.rbxmx'",
+      "-Uri 'https://app.example/studio/ShipLua.rbxmx'",
     );
     expect(macInstaller('https://app.example')).toContain('Documents/Roblox/Plugins');
     expect(installCommands('https://app.example').windows).toBe(

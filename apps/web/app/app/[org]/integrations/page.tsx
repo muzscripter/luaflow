@@ -33,7 +33,7 @@ export default function IntegrationsPage() {
     <>
       <PageHeader
         title="Integrations"
-        description="Connect Roblox so LuaFlow can read your experiences. Every connection is read-only, and LuaFlow never asks for your Roblox password or cookie."
+        description="Connect Roblox so ShipLua can read your experiences. Every connection is read-only, and ShipLua never asks for your Roblox password or cookie."
       />
       <PageBody className="space-y-6">
         <Suspense>
@@ -64,7 +64,7 @@ function ReturnBanner() {
     <div role="status" className="flex items-center gap-3 rounded-lg bg-ok/[0.06] p-4 hairline">
       <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden />
       <p className="flex-1 text-sm text-fg">
-        Roblox is connected. LuaFlow is checking what it can read now; results appear below in a few
+        Roblox is connected. ShipLua is checking what it can read now; results appear below in a few
         seconds.
       </p>
       {dismiss}
@@ -129,7 +129,7 @@ function ServerNotice({ options }: { options: ConnectionOptionsDto }) {
   if (!options.secretsAvailable) {
     return (
       <ErrorState title="Connecting is turned off on this server">
-        No key service is configured, so LuaFlow cannot store Roblox tokens safely. Existing
+        No key service is configured, so ShipLua cannot store Roblox tokens safely. Existing
         connections are shown below; new ones can be added once the server has a key service.
       </ErrorState>
     );
@@ -209,7 +209,7 @@ function OAuthCard({ projects }: { projects: ProjectDto[] }) {
     >
       <form onSubmit={onSubmit} className="space-y-3">
         <p className="text-sm text-fg-2">
-          You’ll go to roblox.com, pick which experiences LuaFlow may read, and come straight back.
+          You’ll go to roblox.com, pick which experiences ShipLua may read, and come straight back.
           You can remove access from Roblox or here at any time.
         </p>
         <Field label="Link to experience" htmlFor="oauth-project">
@@ -291,7 +291,7 @@ function ApiKeyCard({ projects }: { projects: ProjectDto[] }) {
         />
         {added ? (
           <p role="status" className="text-xs text-ok">
-            {added} added. LuaFlow is checking what it can read.
+            {added} added. ShipLua is checking what it can read.
           </p>
         ) : null}
         <Button type="submit" disabled={add.isPending}>
@@ -386,7 +386,7 @@ function ConnectionRow({
               onClick={() => {
                 if (
                   window.confirm(
-                    `Disconnect ${connection.label}? LuaFlow deletes its stored tokens and stops reading from Roblox through it.`,
+                    `Disconnect ${connection.label}? ShipLua deletes its stored tokens and stops reading from Roblox through it.`,
                   )
                 ) {
                   revoke.mutate();

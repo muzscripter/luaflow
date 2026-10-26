@@ -66,7 +66,7 @@ export async function apiUpload<T>(
 function networkError() {
   return new ApiError(0, {
     code: 'internal',
-    message: 'LuaFlow could not be reached. Check your connection and try again.',
+    message: 'ShipLua could not be reached. Check your connection and try again.',
   });
 }
 

@@ -168,7 +168,7 @@ export const OAUTH_ERRORS = {
   oauth_cancelled: 'Sign-in was cancelled.',
   account_exists:
     'An account with this email already exists. Log in with your password, then connect this sign-in method from Account settings.',
-  identity_in_use: 'That account is already connected to a different LuaFlow user.',
+  identity_in_use: 'That account is already connected to a different ShipLua user.',
   account_unavailable: 'This account cannot sign in right now.',
   signup_expired: 'That sign-up took too long. Start again.',
 } as const;

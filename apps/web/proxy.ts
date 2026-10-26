@@ -24,7 +24,7 @@ export function proxy(request: NextRequest) {
     return api
       ? NextResponse.rewrite(new URL(`${pathname}${search}`, api))
       : NextResponse.json(
-          { error: { code: 'api_unavailable', message: 'The LuaFlow API is not configured.' } },
+          { error: { code: 'api_unavailable', message: 'The ShipLua API is not configured.' } },
           { status: 503 },
         );
   }

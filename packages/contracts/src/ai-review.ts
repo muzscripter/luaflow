@@ -29,7 +29,7 @@ export const AiReviewFindingSchema = z.object({
   line: z.number().int().positive(),
   explanation: z.string(),
   fix: z.string(),
-  /** The cited lines, copied from the upload by LuaFlow (never written by the model). */
+  /** The cited lines, copied from the upload by ShipLua (never written by the model). */
   excerpt: z.object({ startLine: z.number().int(), lines: z.array(z.string()) }),
 });
 export type AiReviewFindingDto = z.infer<typeof AiReviewFindingSchema>;

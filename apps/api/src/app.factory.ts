@@ -21,6 +21,8 @@ const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:
  * cross-site request has nothing to ride on; Studio sends no Origin header.
  */
 const STUDIO_ROUTE = /^\/v1\/studio\//;
+/** Bearer-only like the plugin; a browser Origin, if one is sent, must still be ours. */
+const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/audits(\?|$)/;
 
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
@@ -118,6 +120,7 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     if (
       UNSAFE_METHODS.has(request.method) &&
       !STUDIO_ROUTE.test(request.url) &&
+      !(MCP_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       !isAllowedOrigin(request, config.webOrigins)
     ) {
       return sendError(reply, request, 403, 'csrf_failed', 'Request origin is not allowed.');

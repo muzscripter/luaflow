@@ -2,7 +2,7 @@
   "name": "@luaflow/api",
   "version": "0.0.0",
   "private": true,
-  "description": "LuaFlow HTTP API (NestJS on Fastify)",
+  "description": "ShipLua HTTP API (NestJS on Fastify)",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -29,6 +29,7 @@
     "@luaflow/identity": "workspace:*",
     "@luaflow/jobs": "workspace:*",
     "@luaflow/mailer": "workspace:*",
+    "@luaflow/mcp": "workspace:*",
     "@luaflow/observability": "workspace:*",
     "@luaflow/orgs": "workspace:*",
     "@luaflow/projects": "workspace:*",

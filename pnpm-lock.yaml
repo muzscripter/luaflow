@@ -87,6 +87,9 @@ importers:
       '@luaflow/mailer':
         specifier: workspace:*
         version: link:../../packages/mailer
+      '@luaflow/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@luaflow/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -434,6 +437,30 @@ importers:
       nodemailer:
         specifier: 10.0.16
         version: 10.0.16
+
+  packages/mcp:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/observability:
     dependencies:

@@ -16,22 +16,22 @@ export function pluginFile(apiBase: string): string {
 }
 
 export function windowsInstaller(origin: string): string {
-  return `# Installs the LuaFlow plugin for Roblox Studio on Windows.
+  return `# Installs the ShipLua plugin for Roblox Studio on Windows.
 $ErrorActionPreference = 'Stop'
 $dir = Join-Path $env:LOCALAPPDATA 'Roblox\\Plugins'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-Invoke-WebRequest -UseBasicParsing -Uri '${origin}/studio/LuaFlow.rbxmx' -OutFile (Join-Path $dir 'LuaFlow.rbxmx')
-Write-Host 'LuaFlow is installed. Restart Roblox Studio, then open the Plugins tab and click LuaFlow.'
+Invoke-WebRequest -UseBasicParsing -Uri '${origin}/studio/ShipLua.rbxmx' -OutFile (Join-Path $dir 'ShipLua.rbxmx')
+Write-Host 'ShipLua is installed. Restart Roblox Studio, then open the Plugins tab and click ShipLua.'
 `;
 }
 
 export function macInstaller(origin: string): string {
   return `#!/bin/sh
-# Installs the LuaFlow plugin for Roblox Studio on macOS.
+# Installs the ShipLua plugin for Roblox Studio on macOS.
 set -eu
 dir="$HOME/Documents/Roblox/Plugins"
 mkdir -p "$dir"
-curl -fsSL '${origin}/studio/LuaFlow.rbxmx' -o "$dir/LuaFlow.rbxmx"
-echo 'LuaFlow is installed. Restart Roblox Studio, then open the Plugins tab and click LuaFlow.'
+curl -fsSL '${origin}/studio/ShipLua.rbxmx' -o "$dir/ShipLua.rbxmx"
+echo 'ShipLua is installed. Restart Roblox Studio, then open the Plugins tab and click ShipLua.'
 `;
 }

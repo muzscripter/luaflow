@@ -1,7 +1,7 @@
 import type { Capability, CapabilityState, ConnectionMethod } from '@luaflow/db';
 import type { GrantedScope } from './roblox-port.js';
 
-/** Scopes LuaFlow's OAuth app requests (registered with Roblox; read-only). */
+/** Scopes ShipLua's OAuth app requests (registered with Roblox; read-only). */
 export const OAUTH_SCOPES = [
   'openid',
   'profile',

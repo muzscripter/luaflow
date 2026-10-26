@@ -20,9 +20,10 @@ async function org() {
 }
 
 // Org-scoped tables that are deliberately outside RLS: they are read before a tenant is known
-// (membership resolution, invitation acceptance, OAuth callbacks, Studio plugin bearer tokens and
-// their sign-in codes) or hold system-wide events (audit log).
+// (membership resolution, invitation acceptance, OAuth callbacks, Studio plugin and MCP bearer tokens,
+// and the plugin's sign-in codes) or hold system-wide events (audit log).
 const RLS_EXEMPT = new Set([
+  'agent_tokens',
   'audit_logs',
   'invitations',
   'memberships',

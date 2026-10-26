@@ -27,6 +27,8 @@ export type {
   AssistantRun,
   StudioPairing,
   StudioToken,
+  AgentToken,
+  TaskDraft,
   HealthReport,
   AiReview,
   Project,

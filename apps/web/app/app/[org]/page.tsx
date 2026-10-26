@@ -383,7 +383,7 @@ function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
               >
                 <Avatar name={first.actor.displayName} className="mt-0.5" />
                 <p className="min-w-0 flex-1 text-fg-3">
-                  <span className="text-fg-2">{first.actor.displayName ?? 'LuaFlow'}</span>{' '}
+                  <span className="text-fg-2">{first.actor.displayName ?? 'ShipLua'}</span>{' '}
                   {many ? `${group.verb} ${group.items.length} tasks: ` : `${group.verb} `}
                   {shown.map((item, index) => (
                     <span key={item.id}>
@@ -509,7 +509,7 @@ function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
     },
     {
       title: 'Plan the next update',
-      body: 'Give it a name and a target date. LuaFlow tracks how ready it is as tasks move.',
+      body: 'Give it a name and a target date. ShipLua tracks how ready it is as tasks move.',
       done: false,
       action: can('release.manage') ? (
         <NewReleaseDialog
