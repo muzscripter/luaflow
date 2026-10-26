@@ -401,6 +401,9 @@ importers:
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security
+      jose:
+        specifier: 6.2.12
+        version: 6.2.12
 
   packages/jobs:
     dependencies:

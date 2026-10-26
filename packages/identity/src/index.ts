@@ -19,3 +19,17 @@ export {
   type SecondFactorMethod,
   type TotpEnrollment,
 } from './mfa.service.js';
+export {
+  SocialSignInService,
+  SocialSignInError,
+  type SocialResult,
+  type SocialSignInOptions,
+} from './social.service.js';
+export {
+  GoogleSignIn,
+  OidcError,
+  RobloxSignIn,
+  type ExternalProfile,
+  type IdentityProviderPort,
+  type OidcClientOptions,
+} from './oidc.js';

@@ -2,6 +2,11 @@ import { ErrorResponseSchema, type ErrorResponse } from '@luaflow/contracts';
 
 const API_ORIGIN = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
 
+/** Absolute URL of an API route, for full-page navigations (OAuth sign-in starts there). */
+export function apiUrl(path: string): string {
+  return `${API_ORIGIN}/v1${path}`;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,

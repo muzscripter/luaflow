@@ -13,7 +13,15 @@ import {
   type RobloxPort,
 } from '@luaflow/connections';
 import type { DatabaseClient } from '@luaflow/db';
-import { AccountEmailService, IdentityService, MfaService } from '@luaflow/identity';
+import {
+  AccountEmailService,
+  GoogleSignIn,
+  IdentityService,
+  MfaService,
+  RobloxSignIn,
+  SocialSignInService,
+  type IdentityProviderPort,
+} from '@luaflow/identity';
 import { JOBS, JobRunsService, type JobTransport } from '@luaflow/jobs';
 import type { Logger } from '@luaflow/observability';
 import type { Mailer } from '@luaflow/mailer';
@@ -22,6 +30,7 @@ import {
   ContactService,
   DemoGames,
   RobloxPublicGames,
+  LiveStatsService,
   ShowcaseService,
   type GamesPort,
 } from '@luaflow/site';
@@ -49,12 +58,14 @@ import {
   ASSISTANT,
   STUDIO,
   SHOWCASE,
+  LIVE_STATS,
   CONTACT,
   HEALTH,
   REVIEWS,
   CONNECTIONS,
   DATABASE,
   IDENTITY,
+  SOCIAL,
   LOGGER,
   MFA,
   ORGS,
@@ -91,8 +102,21 @@ export interface AppDependencies {
   reviewModel?: ReviewModel | null;
   /** Overrides where showcase numbers come from (tests). */
   showcaseGames?: GamesPort;
+  /** Overrides the "Sign in with …" providers chosen from config (tests). */
+  signInProviders?: IdentityProviderPort[];
   /** Injected in tests to control time. */
   clock?: () => Date;
+}
+
+function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
+  if (deps.signInProviders) {
+    return deps.signInProviders;
+  }
+  const { roblox, google } = deps.config.signIn;
+  return [
+    ...(roblox ? [new RobloxSignIn(roblox)] : []),
+    ...(google ? [new GoogleSignIn(google)] : []),
+  ];
 }
 
 function showcaseGames(deps: AppDependencies): GamesPort | null {
@@ -139,6 +163,15 @@ class CoreModule {
               sessionTtlDays: deps.config.session.ttlDays,
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: SOCIAL,
+          inject: [AUDIT_LOG, IDENTITY],
+          useFactory: (audit: AuditLogService, identity: IdentityService) =>
+            new SocialSignInService(deps.db, audit, identity, {
+              providers: signInProviders(deps),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -288,6 +321,13 @@ class CoreModule {
           },
         },
         {
+          provide: LIVE_STATS,
+          useFactory: () => {
+            const games = showcaseGames(deps);
+            return games ? new LiveStatsService(games) : null;
+          },
+        },
+        {
           provide: SHOWCASE,
           useFactory: () => {
             const games = showcaseGames(deps);
@@ -388,6 +428,7 @@ class CoreModule {
         AUDIT_LOG,
         IDENTITY,
         MFA,
+        SOCIAL,
         ACCOUNT_EMAIL,
         ORGS,
         CONNECTIONS,
@@ -399,6 +440,7 @@ class CoreModule {
         AUDITS,
         WORK,
         SHOWCASE,
+        LIVE_STATS,
         CONTACT,
       ],
     };

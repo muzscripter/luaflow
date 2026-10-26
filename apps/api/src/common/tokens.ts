@@ -17,3 +17,5 @@ export const REVIEWS = Symbol('REVIEWS');
 export const SHOWCASE = Symbol('SHOWCASE');
 export const CONTACT = Symbol('CONTACT');
 export const WORK = Symbol('WORK');
+export const SOCIAL = Symbol('SOCIAL');
+export const LIVE_STATS = Symbol('LIVE_STATS');

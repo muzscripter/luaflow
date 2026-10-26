@@ -19,6 +19,8 @@ export const AUDIT_ACTIONS = [
   'auth.mfa.disabled',
   'auth.mfa.recovery_codes_regenerated',
   'auth.mfa.recovery_code_used',
+  'auth.identity.linked',
+  'auth.identity.unlinked',
   'org.created',
   'org.updated',
   'org.member.role_changed',

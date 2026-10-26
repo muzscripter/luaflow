@@ -278,6 +278,86 @@ export class IdentityService {
     });
   }
 
+  /**
+   * Signs in a user who proved who they are with Roblox or Google. Accounts with a second factor
+   * still get a challenge first, exactly as after a password.
+   */
+  async signInVerifiedUser(
+    userId: string,
+    request: RequestMeta,
+  ): Promise<IssuedSession | PendingMfa> {
+    const user = await this.db.user.findUnique({ where: { id: userId } });
+    if (!user || user.deletedAt !== null || user.status !== 'ACTIVE') {
+      throw new AppError('unauthenticated', 'This account cannot sign in.');
+    }
+    const factor = this.options.secondFactor;
+    if (factor && (await factor.isEnabled(user.id))) {
+      return this.issueMfaChallenge(user, request);
+    }
+    return this.completeLogin(user.id, request, null);
+  }
+
+  /**
+   * Creates an account without a password, linked to a Roblox or Google identity, and signs it
+   * in. A duplicate email is a conflict; a duplicate identity is "identity_in_use".
+   */
+  async createLinkedAccount(
+    input: {
+      email: string;
+      displayName: string;
+      emailVerified: boolean;
+      identity: { provider: 'ROBLOX' | 'GOOGLE'; subject: string; label: string | null };
+    },
+    request: RequestMeta,
+  ): Promise<IssuedSession> {
+    const now = this.clock();
+    const userId = uuidv7();
+    try {
+      return await this.db.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            id: userId,
+            email: input.email,
+            displayName: input.displayName,
+            emailVerifiedAt: input.emailVerified ? now : null,
+            identities: {
+              create: {
+                id: uuidv7(),
+                provider: input.identity.provider,
+                subject: input.identity.subject,
+                label: input.identity.label,
+                lastUsedAt: now,
+              },
+            },
+          },
+        });
+        const issued = await this.createSession(tx, user, request);
+        await this.audit.record(
+          {
+            actor: { type: 'USER', userId: user.id },
+            action: 'auth.signup',
+            targetType: 'user',
+            targetId: user.id,
+            metadata: { via: input.identity.provider.toLowerCase() },
+            request,
+          },
+          tx,
+        );
+        return issued;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'email')) {
+        throw new AppError('conflict', 'An account with this email already exists.');
+      }
+      if (isUniqueViolation(error, 'subject')) {
+        throw new AppError('conflict', 'That account is already connected to a LuaFlow user.', [
+          { path: 'identity', message: 'identity_in_use' },
+        ]);
+      }
+      throw error;
+    }
+  }
+
   /** Resolves a cookie token to an active session, or null. Never throws for bad tokens. */
   async authenticate(token: string | undefined): Promise<AuthenticatedSession | null> {
     if (!token || token.length < 32 || token.length > 128) {

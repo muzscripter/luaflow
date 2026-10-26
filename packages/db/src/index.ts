@@ -40,6 +40,8 @@ export type {
   TaskComment,
   TaskDependency,
   TaskEvent,
+  ExternalIdentity,
+  SignupTicket,
 } from './generated/prisma/client.js';
 export {
   OrgRole,
@@ -63,6 +65,7 @@ export {
   FeedbackSource,
   AssistantTask,
   StudioPairingStatus,
+  IdentityProvider,
 } from './generated/prisma/enums.js';
 export {
   assertRestrictedDatabaseRole,

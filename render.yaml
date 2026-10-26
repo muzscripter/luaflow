@@ -89,7 +89,8 @@ envVarGroups:
         value: 'true'
       - key: APP_DB_PASSWORD
         generateValue: true
-      # The site's public URL (same value for all three), e.g. https://luaflow-web.onrender.com
+      # The site's public URL (same value for all three). Render does not prompt for these in a
+      # group: add them in the dashboard after the first Apply (docs/deploy/render.md).
       - key: WEB_ORIGINS
         sync: false
       - key: APP_URL

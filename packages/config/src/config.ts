@@ -57,6 +57,17 @@ const EnvSchema = z.object({
   // Must match a redirect URL registered on the Roblox OAuth app exactly.
   ROBLOX_OAUTH_REDIRECT_URI: z.url().optional(),
   ROBLOX_API_BASE_URL: z.url().default('https://apis.roblox.com'),
+  // "Sign in with …". Roblox reuses the OAuth client above; each is on when its client is set.
+  // Redirect URLs to register: <API_PUBLIC_URL>/v1/auth/oauth/<roblox|google>/callback
+  ROBLOX_SIGN_IN: booleanString.default(true),
+  GOOGLE_OAUTH_CLIENT_ID: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  GOOGLE_OAUTH_CLIENT_SECRET: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
   // Studio assistant. "anthropic" calls Claude; "mock" returns labelled demo answers for
   // development; "off" hides it. Defaults to anthropic with a key, else mock outside production.
   ASSISTANT_PROVIDER: z.enum(['anthropic', 'mock', 'off']).optional(),
@@ -94,6 +105,11 @@ export interface AppConfig {
     clientSecret: string | undefined;
     redirectUri: string;
     apiBaseUrl: string;
+  };
+  /** OAuth clients for "Sign in with …"; null when not configured. */
+  signIn: {
+    roblox: { clientId: string; clientSecret: string; redirectUri: string; baseUrl: string } | null;
+    google: { clientId: string; clientSecret: string; redirectUri: string } | null;
   };
   assistant: {
     provider: 'anthropic' | 'mock' | 'off';
@@ -176,6 +192,30 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (isProduction && robloxAdapter === 'http' && !redirectUri.startsWith('https://')) {
     problems.push('ROBLOX_OAUTH_REDIRECT_URI: must use https in production');
   }
+  const signInRedirect = (provider: string) => `${apiPublicUrl}/v1/auth/oauth/${provider}/callback`;
+  const robloxSignIn =
+    env.ROBLOX_SIGN_IN && env.ROBLOX_OAUTH_CLIENT_ID && env.ROBLOX_OAUTH_CLIENT_SECRET
+      ? {
+          clientId: env.ROBLOX_OAUTH_CLIENT_ID,
+          clientSecret: env.ROBLOX_OAUTH_CLIENT_SECRET,
+          redirectUri: signInRedirect('roblox'),
+          baseUrl: env.ROBLOX_API_BASE_URL,
+        }
+      : null;
+  if (Boolean(env.GOOGLE_OAUTH_CLIENT_ID) !== Boolean(env.GOOGLE_OAUTH_CLIENT_SECRET)) {
+    problems.push('GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET: set both or neither');
+  }
+  const googleSignIn =
+    env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET
+      ? {
+          clientId: env.GOOGLE_OAUTH_CLIENT_ID,
+          clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
+          redirectUri: signInRedirect('google'),
+        }
+      : null;
+  if (isProduction && (robloxSignIn || googleSignIn) && !apiPublicUrl.startsWith('https://')) {
+    problems.push('API_PUBLIC_URL: sign-in with Roblox or Google needs https in production');
+  }
   if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
     problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
   }
@@ -210,6 +250,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       redirectUri,
       apiBaseUrl: env.ROBLOX_API_BASE_URL,
     },
+    signIn: { roblox: robloxSignIn, google: googleSignIn },
     assistant: {
       provider: assistantProvider,
       apiKey: env.ANTHROPIC_API_KEY,
