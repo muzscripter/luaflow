@@ -138,6 +138,22 @@ describe('Guardian audit API', () => {
       expect(response.statusCode, `${method} ${url}`).toBe(404);
     }
     expect((await upload(b, orgB, projectA, fixture('broken-shop.rbxlx'))).statusCode).toBe(404);
+    expect((await call(t, b, 'GET', `/v1/orgs/${orgA}/audit-runs`)).statusCode).toBe(404);
+    const own = await call(t, b, 'GET', `/v1/orgs/${orgB}/audit-runs`);
+    expect(own.json<{ items: unknown[] }>().items).toEqual([]);
+  });
+
+  it('lists recent audits across the workspace, newest first', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const first = await project(owner, orgId, 'First');
+    const second = await project(owner, orgId, 'Second');
+    await upload(owner, orgId, first, fixture('broken-shop.rbxlx'));
+    await upload(owner, orgId, second, fixture('healthy-shop.rbxlx'));
+    const response = await call(t, owner, 'GET', `/v1/orgs/${orgId}/audit-runs`);
+    expect(response.statusCode).toBe(200);
+    const items = response.json<{ items: { projectId: string }[] }>().items;
+    expect(items.map((run) => run.projectId)).toEqual([second, first]);
   });
 
   it('rejects uploads without CSRF protection, without a session or on other routes', async () => {

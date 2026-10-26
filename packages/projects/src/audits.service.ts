@@ -219,6 +219,21 @@ export class AuditsService {
     });
   }
 
+  /** Most recent runs across every project in the workspace. */
+  async listRecentRuns(ctx: MembershipContext, limit: number): Promise<AuditRunDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'finding.read');
+    return withTenant(this.db, ctx.org.id, async (tx) => {
+      const runs = await tx.auditRun.findMany({
+        where: { orgId: ctx.org.id },
+        orderBy: { createdAt: 'desc' },
+        take: Math.min(Math.max(limit, 1), MAX_RUNS_LISTED),
+        include: { sourceSnapshot: true },
+      });
+      const people = await this.peopleFor(runs);
+      return runs.map((run) => toAuditRunDto(run, people.get(run.requestedById ?? '') ?? null));
+    });
+  }
+
   async getReport(
     ctx: MembershipContext,
     projectId: string,

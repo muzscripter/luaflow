@@ -63,6 +63,15 @@ export class ProjectsController {
     return { items: await this.projects.list(ctx) };
   }
 
+  @Get('audit-runs')
+  async recentRuns(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<{ items: AuditRunDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.audits.listRecentRuns(ctx, 50) };
+  }
+
   @Post('projects')
   async create(
     @Auth() auth: RequestAuth,
