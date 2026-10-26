@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Monitor } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
+import { AiToolsPanel } from '@/components/app/ai-tools';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
 import { StudioPluginPanel } from '@/components/app/studio-plugin';
 import { FormError } from '@/components/app/form-error';
@@ -32,6 +33,7 @@ export default function SettingsPage() {
           {can('org.update') ? <WorkspaceSettings /> : null}
           <AssistantSettingsPanel />
           <StudioPluginPanel />
+          <AiToolsPanel />
           <Account />
           <Suspense>
             <SignInMethodsPanel />

@@ -19,3 +19,5 @@ export const CONTACT = Symbol('CONTACT');
 export const WORK = Symbol('WORK');
 export const SOCIAL = Symbol('SOCIAL');
 export const LIVE_STATS = Symbol('LIVE_STATS');
+export const AGENT_TOKENS = Symbol('AGENT_TOKENS');
+export const MCP = Symbol('MCP');

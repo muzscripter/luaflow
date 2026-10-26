@@ -59,7 +59,7 @@ export function stepsFor(
     steps.push({
       key: `${project.id}:profile`,
       kind: 'profile',
-      title: `Tell LuaFlow about ${project.name}`,
+      title: `Tell ShipLua about ${project.name}`,
       detail: 'Genre, players and goals, so suggestions fit your game. Takes two minutes.',
       href: page('assistant'),
       rank: 3,

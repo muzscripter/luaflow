@@ -54,6 +54,11 @@ export const AUDIT_ACTIONS = [
   'task.deleted',
   'release.created',
   'release.updated',
+  'agent_token.created',
+  'agent_token.revoked',
+  'task_draft.created',
+  'task_draft.accepted',
+  'task_draft.dismissed',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

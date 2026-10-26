@@ -16,3 +16,6 @@ next-env.d.ts
 
 # Local design review captures
 design/screenshots/
+
+# Local Redis dumps
+*.rdb

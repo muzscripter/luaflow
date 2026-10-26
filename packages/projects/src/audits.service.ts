@@ -96,7 +96,7 @@ function parseUpload(upload: AuditUpload): ProjectSnapshot {
     if (!parsed.success) {
       throw new UnsupportedProjectError(
         'malformed',
-        'The snapshot from Studio is not in the expected format. Update the LuaFlow plugin.',
+        'The snapshot from Studio is not in the expected format. Update the ShipLua plugin.',
       );
     }
     return parseStudioSnapshot(parsed.data);

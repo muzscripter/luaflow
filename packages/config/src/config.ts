@@ -97,6 +97,8 @@ export interface AppConfig {
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
   logLevel: Env['LOG_LEVEL'];
   appUrl: string;
+  /** Public MCP endpoint that Claude Code, Codex and Cursor connect to. */
+  mcpUrl: string;
   mail: { smtpUrl: string | undefined; from: string | undefined; devOutboxDir: string };
   kms: { localDevKey: string | undefined };
   roblox: {
@@ -241,6 +243,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     },
     logLevel: env.LOG_LEVEL,
     appUrl,
+    mcpUrl: `${apiPublicUrl}/v1/mcp`,
     mail: { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, devOutboxDir: env.DEV_MAIL_DIR },
     kms: { localDevKey: env.LOCAL_DEV_KMS_KEY },
     roblox: {

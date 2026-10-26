@@ -71,12 +71,12 @@ export function StudioPluginPanel() {
               <Button asChild size="sm">
                 <a href={commands.download} download>
                   <Download aria-hidden />
-                  LuaFlow.rbxmx
+                  ShipLua.rbxmx
                 </a>
               </Button>
             </p>
             <p className="text-xs text-fg-3">
-              Restart Studio, click LuaFlow in the Plugins tab, then Connect. You approve the code
+              Restart Studio, click ShipLua in the Plugins tab, then Connect. You approve the code
               it shows on this site, so no password or Roblox cookie goes through Studio.
             </p>
           </div>

@@ -1,4 +1,4 @@
-// Packs src/*.luau into one Roblox model file (LuaFlow.rbxmx) that Studio loads as a plugin,
+// Packs src/*.luau into one Roblox model file (ShipLua.rbxmx) that Studio loads as a plugin,
 // and writes it as a template for the website, which fills in the API address on download.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,7 +25,7 @@ export function buildTemplate() {
   const children = MODULES.map((name, index) =>
     item('ModuleScript', name, read(`${name}.luau`), index + 1),
   ).join('');
-  const main = item('Script', 'LuaFlow', read('LuaFlow.server.luau'), 0, children);
+  const main = item('Script', 'ShipLua', read('ShipLua.server.luau'), 0, children);
   return `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">${main}</roblox>\n`;
 }
 
@@ -41,8 +41,8 @@ export const STUDIO_PLUGIN_TEMPLATE = ${JSON.stringify(template)};
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const template = buildTemplate();
   mkdirSync(join(here, '..', 'dist'), { recursive: true });
-  writeFileSync(join(here, '..', 'dist', 'LuaFlow.rbxmx'), template);
+  writeFileSync(join(here, '..', 'dist', 'ShipLua.rbxmx'), template);
   mkdirSync(dirname(GENERATED), { recursive: true });
   writeFileSync(GENERATED, generatedModule(template));
-  console.log(`LuaFlow plugin ${pkg.version}: ${template.length} bytes`);
+  console.log(`ShipLua plugin ${pkg.version}: ${template.length} bytes`);
 }

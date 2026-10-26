@@ -57,7 +57,7 @@ export default function VerifyEmailPage() {
           You can send a new link from the banner at the top of your dashboard.
         </p>
         <Button asChild variant="secondary">
-          <Link href="/app">Go to LuaFlow</Link>
+          <Link href="/app">Go to ShipLua</Link>
         </Button>
       </div>
     );
@@ -68,7 +68,7 @@ export default function VerifyEmailPage() {
       <h1 className="font-display text-2xl font-semibold tracking-tight">Email confirmed</h1>
       <p className="text-sm text-fg-2">Thanks. Your address is verified.</p>
       <Button asChild variant="primary">
-        <Link href="/app">Continue to LuaFlow</Link>
+        <Link href="/app">Continue to ShipLua</Link>
       </Button>
     </div>
   );

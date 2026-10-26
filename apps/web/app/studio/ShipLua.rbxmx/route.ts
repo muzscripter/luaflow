@@ -7,7 +7,7 @@ export function GET() {
   return new Response(pluginFile(process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000'), {
     headers: {
       'content-type': 'application/xml; charset=utf-8',
-      'content-disposition': 'attachment; filename="LuaFlow.rbxmx"',
+      'content-disposition': 'attachment; filename="ShipLua.rbxmx"',
       'cache-control': 'no-store',
     },
   });

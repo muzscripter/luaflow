@@ -71,7 +71,7 @@ export default function ReleasesPage() {
             if (items.length === 0) {
               return (
                 <EmptyState icon={Rocket} title="No releases planned" action={<NewReleaseDialog />}>
-                  Create your next update with a target date, then add tasks to it. LuaFlow shows
+                  Create your next update with a target date, then add tasks to it. ShipLua shows
                   how ready it is and what is holding it up.
                 </EmptyState>
               );

@@ -47,7 +47,7 @@ export const STUDIO_TOKEN_PREFIX = 'lfs_';
 const POLL_INTERVAL_SECONDS = 3;
 const LAST_USED_WRITE_INTERVAL_MS = 5 * 60_000;
 const EXPIRED_CODE = 'That code has expired or was already used. Start again from Studio.';
-const SIGNED_OUT = 'This Studio is signed out. Connect it again from the LuaFlow plugin.';
+const SIGNED_OUT = 'This Studio is signed out. Connect it again from the ShipLua plugin.';
 
 function newUserCode(): string {
   let code = '';

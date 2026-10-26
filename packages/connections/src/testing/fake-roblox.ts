@@ -69,7 +69,7 @@ export class FakeRoblox {
     return this.refreshTokens.has(token);
   }
 
-  /** As if the user removed LuaFlow's access in their Roblox settings. */
+  /** As if the user removed ShipLua's access in their Roblox settings. */
   forgetRefreshTokens() {
     this.refreshTokens.clear();
   }

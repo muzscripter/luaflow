@@ -26,7 +26,7 @@ export type TaskPriorityDto = z.infer<typeof TaskPrioritySchema>;
 export const ReleaseStatusSchema = z.enum(['PLANNED', 'IN_PROGRESS', 'RELEASED', 'CANCELED']);
 export type ReleaseStatusDto = z.infer<typeof ReleaseStatusSchema>;
 
-const TitleSchema = z
+export const TaskTitleSchema = z
   .string()
   .trim()
   .min(1, 'Give the task a title')
@@ -143,7 +143,7 @@ export type TaskDetailDto = z.infer<typeof TaskDetailSchema>;
 
 export const CreateTaskRequestSchema = z
   .object({
-    title: TitleSchema,
+    title: TaskTitleSchema,
     description: z.string().trim().max(10_000).optional(),
     status: TaskStatusSchema.optional(),
     priority: TaskPrioritySchema.optional(),
@@ -158,7 +158,7 @@ export type CreateTaskRequest = z.infer<typeof CreateTaskRequestSchema>;
 
 export const UpdateTaskRequestSchema = z
   .object({
-    title: TitleSchema.optional(),
+    title: TaskTitleSchema.optional(),
     description: z.string().trim().max(10_000).nullable().optional(),
     status: TaskStatusSchema.optional(),
     priority: TaskPrioritySchema.optional(),

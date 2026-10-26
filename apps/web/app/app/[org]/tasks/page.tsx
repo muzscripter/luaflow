@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/misc';
 import { NewTaskDialog } from '@/components/work/new-task-dialog';
 import { TaskBoard } from '@/components/work/task-board';
 import { TaskList } from '@/components/work/task-list';
+import { TaskDrafts } from '@/components/work/task-drafts';
 import { TaskSheet } from '@/components/work/task-sheet';
 import { useWorkLookups } from '@/components/work/task-parts';
 import { cn } from '@/lib/cn';
@@ -73,6 +74,7 @@ function TasksView() {
         }
       />
       <PageBody className="space-y-4">
+        <TaskDrafts onAccepted={(number) => setParam('task', String(number))} />
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
           <div
             role="radiogroup"

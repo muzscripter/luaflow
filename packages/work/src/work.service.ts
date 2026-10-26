@@ -5,12 +5,15 @@ import {
   type ActivityItemDto,
   type CommandCenterDto,
   type CreateReleaseRequest,
+  type AcceptTaskDraftRequest,
   type CreateTaskCommentRequest,
+  type CreateTaskDraft,
   type CreateTaskRequest,
   type ReleaseDetailDto,
   type ReleaseDto,
   type TaskCommentDto,
   type TaskDetailDto,
+  type TaskDraftDto,
   type TaskEventDto,
   type TaskEventKind,
   type TaskListQuery,
@@ -25,6 +28,7 @@ import {
   withTenant,
   type DatabaseClient,
   type Release,
+  type TaskDraft,
   type TransactionClient,
 } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
@@ -57,6 +61,9 @@ export interface WorkServiceOptions {
 const TASK_NOT_FOUND = 'Task not found.';
 const RELEASE_NOT_FOUND = 'Release not found.';
 const MAX_BLOCKERS = 50;
+/** Pending drafts per studio; stops a runaway tool from flooding the review queue. */
+const MAX_PENDING_DRAFTS = 100;
+const DRAFT_NOT_FOUND = 'That draft was not found or was already handled.';
 const RANK_STEP = 1024;
 
 const PRIORITY_ORDER: Record<TaskPriorityDto, number> = {
@@ -466,6 +473,169 @@ export class WorkService {
     });
   }
 
+  // ───────────── Drafts from AI tools ─────────────
+
+  /**
+   * Saves a task an AI tool proposed through the MCP server. It stays off the board until a person
+   * accepts it, and accepting runs as that person.
+   */
+  async createDraft(
+    ctx: MembershipContext,
+    input: CreateTaskDraft,
+    origin: { source: string; tokenId: string },
+  ): Promise<TaskDraftDto> {
+    await this.authorizer.assertAllowed(ctx, 'task.write');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      await this.validateLinks(tx, orgId, input);
+      if (input.findingId) {
+        const finding = await tx.finding.findFirst({
+          where: {
+            id: input.findingId,
+            orgId,
+            ...(input.projectId ? { projectId: input.projectId } : {}),
+            project: { deletedAt: null },
+          },
+          select: { projectId: true },
+        });
+        if (!finding) {
+          throw new AppError('validation_failed', 'That finding is not in this studio.', [
+            { path: 'findingId', message: 'Unknown finding' },
+          ]);
+        }
+        input = { ...input, projectId: finding.projectId };
+      }
+      const pending = await tx.taskDraft.count({ where: { orgId, status: 'PENDING' } });
+      if (pending >= MAX_PENDING_DRAFTS) {
+        throw new AppError(
+          'plan_limit_reached',
+          `There are already ${MAX_PENDING_DRAFTS} drafts waiting. Review them in ShipLua first.`,
+        );
+      }
+      const id = uuidv7();
+      await tx.taskDraft.create({
+        data: {
+          id,
+          orgId,
+          title: input.title,
+          description: input.description || null,
+          priority: input.priority ?? 'NONE',
+          projectId: input.projectId ?? null,
+          releaseId: input.releaseId ?? null,
+          findingId: input.findingId ?? null,
+          source: origin.source,
+          proposedById: ctx.membership.userId,
+          tokenId: origin.tokenId,
+        },
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'task_draft.created',
+          targetType: 'task_draft',
+          targetId: id,
+          metadata: { via: 'mcp', tokenId: origin.tokenId },
+        },
+        tx,
+      );
+      const [dto] = await this.draftDtos(tx, orgId, [
+        await tx.taskDraft.findUniqueOrThrow({ where: { id } }),
+      ]);
+      return dto!;
+    });
+  }
+
+  async listDrafts(ctx: MembershipContext): Promise<TaskDraftDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'task.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const rows = await tx.taskDraft.findMany({
+        where: { orgId, status: 'PENDING' },
+        orderBy: { createdAt: 'desc' },
+        take: MAX_PENDING_DRAFTS,
+      });
+      return this.draftDtos(tx, orgId, rows);
+    });
+  }
+
+  /** A person turns a draft into a real task. The task is theirs, not the tool's. */
+  async acceptDraft(
+    ctx: MembershipContext,
+    draftId: string,
+    input: AcceptTaskDraftRequest,
+    request: RequestMeta,
+  ): Promise<TaskDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const draft = await this.lockPendingDraft(tx, orgId, draftId);
+      // The experience or release may have gone since the draft was made.
+      await this.validateLinks(tx, orgId, draft);
+      let findingId = draft.findingId;
+      if (findingId) {
+        const taken = await tx.task.findFirst({
+          where: { orgId, findingId },
+          select: { id: true },
+        });
+        if (taken) findingId = null;
+      }
+      const taskId = await this.insertTask(tx, ctx, {
+        title: input.title ?? draft.title,
+        description: draft.description,
+        status: 'TODO',
+        priority: input.priority ?? draft.priority,
+        assigneeId: null,
+        dueDate: null,
+        labels: ['ai-draft'],
+        projectId: draft.projectId,
+        releaseId: draft.releaseId,
+        findingId,
+      });
+      const now = this.clock();
+      await tx.taskDraft.update({
+        where: { id: draft.id },
+        data: { status: 'ACCEPTED', decidedById: ctx.membership.userId, decidedAt: now, taskId },
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'task_draft.accepted',
+          targetType: 'task_draft',
+          targetId: draft.id,
+          metadata: { taskId },
+          request,
+        },
+        tx,
+      );
+      return this.detail(tx, orgId, taskId);
+    });
+  }
+
+  async dismissDraft(ctx: MembershipContext, draftId: string, request: RequestMeta): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const draft = await this.lockPendingDraft(tx, orgId, draftId);
+      await tx.taskDraft.update({
+        where: { id: draft.id },
+        data: { status: 'DISMISSED', decidedById: ctx.membership.userId, decidedAt: this.clock() },
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'task_draft.dismissed',
+          targetType: 'task_draft',
+          targetId: draft.id,
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
   // ───────────── Releases ─────────────
 
   async listReleases(ctx: MembershipContext, todayInput?: string): Promise<ReleaseDto[]> {
@@ -799,6 +969,67 @@ export class WorkService {
   }
 
   /** Checks that linked members, experiences and releases belong to this studio. */
+  /** Row-locks a pending draft so two people deciding at once cannot both win. */
+  private async lockPendingDraft(
+    tx: TransactionClient,
+    orgId: string,
+    draftId: string,
+  ): Promise<TaskDraft> {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM task_drafts
+      WHERE id = ${draftId}::uuid AND org_id = ${orgId}::uuid AND status = 'PENDING'
+      FOR UPDATE`;
+    if (locked.length !== 1) throw new AppError('not_found', DRAFT_NOT_FOUND);
+    return tx.taskDraft.findUniqueOrThrow({ where: { id: draftId } });
+  }
+
+  private async draftDtos(
+    tx: TransactionClient,
+    orgId: string,
+    rows: TaskDraft[],
+  ): Promise<TaskDraftDto[]> {
+    const ids = (pick: (r: TaskDraft) => string | null) => [
+      ...new Set(rows.map(pick).filter((v): v is string => v !== null)),
+    ];
+    const [projects, releases, users, tasks] = await Promise.all([
+      tx.project.findMany({
+        where: { orgId, id: { in: ids((r) => r.projectId) } },
+        select: { id: true, name: true },
+      }),
+      tx.release.findMany({
+        where: { orgId, id: { in: ids((r) => r.releaseId) } },
+        select: { id: true, name: true },
+      }),
+      tx.user.findMany({
+        where: { id: { in: ids((r) => r.proposedById) } },
+        select: { id: true, displayName: true },
+      }),
+      tx.task.findMany({
+        where: { orgId, id: { in: ids((r) => r.taskId) } },
+        select: { id: true, number: true },
+      }),
+    ]);
+    const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
+    const p = byId(projects);
+    const rel = byId(releases);
+    const u = byId(users);
+    const t = byId(tasks);
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      priority: row.priority,
+      project: row.projectId ? (p.get(row.projectId) ?? null) : null,
+      release: row.releaseId ? (rel.get(row.releaseId) ?? null) : null,
+      findingId: row.findingId,
+      source: row.source,
+      status: row.status,
+      proposedBy: u.get(row.proposedById) ?? { id: row.proposedById, displayName: 'Former member' },
+      taskNumber: row.taskId ? (t.get(row.taskId)?.number ?? null) : null,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
   private async validateLinks(
     tx: TransactionClient,
     orgId: string,

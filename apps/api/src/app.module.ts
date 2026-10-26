@@ -35,6 +35,7 @@ import {
   type GamesPort,
 } from '@luaflow/site';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
+import { AgentTokenService, McpServer } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { WorkService } from '@luaflow/work';
 import { HealthService, type HealthScheduler } from '@luaflow/health';
@@ -59,6 +60,8 @@ import {
   STUDIO,
   SHOWCASE,
   LIVE_STATS,
+  AGENT_TOKENS,
+  MCP,
   CONTACT,
   HEALTH,
   REVIEWS,
@@ -73,6 +76,7 @@ import {
   WORK,
 } from './common/tokens.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
+import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
@@ -353,6 +357,21 @@ class CoreModule {
             }),
         },
         {
+          provide: AGENT_TOKENS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new AgentTokenService(deps.db, audit, orgs, {
+              mcpUrl: deps.config.mcpUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: MCP,
+          inject: [WORK, PROJECTS, AUDITS],
+          useFactory: (work: WorkService, projects: ProjectsService, audits: AuditsService) =>
+            new McpServer(work, projects, audits, { version: '0.1.0', appUrl: deps.config.appUrl }),
+        },
+        {
           provide: PROJECTS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -441,6 +460,8 @@ class CoreModule {
         WORK,
         SHOWCASE,
         LIVE_STATS,
+        AGENT_TOKENS,
+        MCP,
         CONTACT,
       ],
     };
@@ -462,6 +483,7 @@ export class AppModule {
         ConnectionsModule,
         AssistantModule,
         StudioModule,
+        McpModule,
         GameHealthModule,
         PublicModule,
         WorkModule,

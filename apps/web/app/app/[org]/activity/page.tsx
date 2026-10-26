@@ -65,7 +65,7 @@ export default function ActivityPage() {
 
 function actorName(entry: AuditLogEntry, names: Map<string, string>) {
   if (entry.actorType === 'SYSTEM') {
-    return 'LuaFlow';
+    return 'ShipLua';
   }
   if (entry.actorType === 'AGENT') {
     return 'Agent';

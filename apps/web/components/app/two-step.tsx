@@ -321,7 +321,7 @@ function ConfirmForm({
 
 function RecoveryCodesView({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
-  const text = `LuaFlow recovery codes\nEach code works once.\n\n${codes.join('\n')}\n`;
+  const text = `ShipLua recovery codes\nEach code works once.\n\n${codes.join('\n')}\n`;
 
   function download() {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));

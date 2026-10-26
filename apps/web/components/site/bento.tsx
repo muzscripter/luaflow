@@ -352,17 +352,17 @@ export function ToolsRow() {
       </ToolCard>
       <ToolCard
         title="Your AI agent"
-        body="Use ShipLua from the coding agent you already work in, through an MCP server."
-        status="Planned"
+        body="Claude Code, Codex and Cursor read your tasks, releases and findings through MCP."
+        status="Available"
       >
         <pre className="w-48 rounded-lg bg-surface p-3 font-mono text-[10px] leading-4 text-fg-2 shadow-pop">
-          <span className="text-fg-3">agent</span> &gt; shiplua audit
+          <span className="text-fg-3">shiplua</span> · list_findings
           {'\n'}
-          <span className="text-ok">✓</span> 14 findings
+          <span className="text-ok">✓</span> 3 critical
           {'\n'}
-          <span className="text-fg-3">agent</span> &gt; shiplua tasks
+          <span className="text-fg-3">shiplua</span> · list_tasks
           {'\n'}
-          <span className="text-ok">✓</span> 3 due this week
+          <span className="text-ok">✓</span> 4 due this week
         </pre>
       </ToolCard>
     </div>

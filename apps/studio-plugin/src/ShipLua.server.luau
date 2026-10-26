@@ -1,5 +1,5 @@
--- LuaFlow for Roblox Studio: check the open place's scripts and ask the assistant, from a
--- panel inside Studio. Sign-in uses a short code you approve on the LuaFlow website, so the
+-- ShipLua for Roblox Studio: check the open place's scripts and ask the assistant, from a
+-- panel inside Studio. Sign-in uses a short code you approve on the ShipLua website, so the
 -- plugin never sees your password and never asks for your Roblox cookie.
 local Selection = game:GetService("Selection")
 
@@ -9,8 +9,8 @@ local Api = require(root.Api)
 local Snapshot = require(root.Snapshot)
 local Ui = require(root.Ui)
 
-local SETTING_TOKEN = "LuaFlowToken"
-local SETTING_SERVER = "LuaFlowServer"
+local SETTING_TOKEN = "ShipLuaToken"
+local SETTING_SERVER = "ShipLuaServer"
 local POLL_SECONDS = 3
 
 local function server(): string
@@ -40,14 +40,14 @@ end
 
 -- ───────────── Panel ─────────────
 
-local toolbar = plugin:CreateToolbar("LuaFlow")
-local toggle = toolbar:CreateButton("LuaFlowPanel", "Check scripts and ask the LuaFlow assistant", "", "LuaFlow")
+local toolbar = plugin:CreateToolbar("ShipLua")
+local toggle = toolbar:CreateButton("ShipLuaPanel", "Check scripts and ask the ShipLua assistant", "", "ShipLua")
 toggle.ClickableWhenViewportHidden = true
 
 local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 340, 560, 280, 320)
-local widget = plugin:CreateDockWidgetPluginGui("LuaFlowPanel", info)
-widget.Title = "LuaFlow"
-widget.Name = "LuaFlow"
+local widget = plugin:CreateDockWidgetPluginGui("ShipLuaPanel", info)
+widget.Title = "ShipLua"
+widget.Name = "ShipLua"
 
 toggle.Click:Connect(function()
 	widget.Enabled = not widget.Enabled
@@ -108,7 +108,7 @@ local answer: any = nil
 local review: any = nil
 local reviewSerial = 0
 -- Sending scripts to the AI is opt-in and remembered per Studio install.
-local SETTING_AI_REVIEW = "LuaFlowAiReview"
+local SETTING_AI_REVIEW = "ShipLuaAiReview"
 local aiReview = plugin:GetSetting(SETTING_AI_REVIEW) == true
 
 local render: () -> ()
@@ -365,18 +365,18 @@ end
 -- ───────────── Views ─────────────
 
 local function header(parent: Instance)
-	Ui.text(parent, "LuaFlow", { size = 18, bold = true })
+	Ui.text(parent, "ShipLua", { size = 18, bold = true })
 end
 
 local function renderSignedOut()
 	header(body)
 	Ui.text(body, "Check your scripts for bugs that lose data or money, and ask the assistant about your game without leaving Studio.", { dim = true })
-	Ui.button(body, if busy then "Starting…" else "Connect to LuaFlow", function()
+	Ui.button(body, if busy then "Starting…" else "Connect to ShipLua", function()
 		if not busy then
 			startPairing()
 		end
 	end, { primary = true })
-	Ui.text(body, "You will get a short code to enter on the LuaFlow website. No password goes through Studio.", { size = 12, dim = true })
+	Ui.text(body, "You will get a short code to enter on the ShipLua website. No password goes through Studio.", { size = 12, dim = true })
 
 	local advanced = Ui.list(body, 4)
 	Ui.text(advanced, "Server", { size = 12, dim = true })

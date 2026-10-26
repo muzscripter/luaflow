@@ -1,10 +1,14 @@
+import { ArrowRight } from 'lucide-react';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { BRAND_BUTTON } from '@/components/site/cta';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 /*
  * "Built for how you ship games": ShipLua inside Claude Code, Codex and Cursor through the ShipLua
- * MCP server. Not mounted on any page until that server ships, because before then it would be
- * a claim about something that does not exist yet.
+ * MCP server (/v1/mcp). The setup lines match the snippets Settings > AI tools generates; there the
+ * URL and token are filled in for the workspace.
  */
 
 function AgentCard({
@@ -68,7 +72,7 @@ function CodexDraft() {
       <p className="font-semibold">Fix ProcessReceipt handler</p>
       <p className="mt-1 text-[11px] text-[#6b6b73]">Shop.server.lua · draft task</p>
       <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#fdecec] px-2 py-0.5 text-[10px] font-medium text-[#b42318]">
-        <span aria-hidden className="size-1.5 rounded-full bg-[#fdecec]0" />
+        <span aria-hidden className="size-1.5 rounded-full bg-[#b42318]" />
         Guardian finding · Critical
       </span>
       <div className="mt-3 space-y-0.5 rounded-md bg-[#f5f5f6] p-2 font-mono text-[10px] leading-4">
@@ -76,7 +80,7 @@ function CodexDraft() {
         <p className="text-[#13795b]">+ if saved then grant(player) end</p>
       </div>
       <div className="mt-3 flex items-center justify-between">
-        <span className="text-[11px] text-[#6b6b73]">Sent to ShipLua for approval</span>
+        <span className="font-mono text-[10px] text-[#6b6b73]">shiplua · draft_task</span>
         <span className="rounded-md bg-[#111113] px-2 py-1 text-[10px] font-medium text-white">
           Awaiting
         </span>
@@ -114,15 +118,39 @@ function CursorPanel() {
   );
 }
 
+const SETUP: { name: string; where: string; code: string }[] = [
+  {
+    name: 'Claude Code',
+    where: 'In your terminal',
+    code: 'claude mcp add --transport http shiplua <mcp-url> \\\n  --header "Authorization: Bearer <token>"',
+  },
+  {
+    name: 'Codex',
+    where: '~/.codex/config.toml',
+    code: '[mcp_servers.shiplua]\nurl = "<mcp-url>"\nbearer_token_env_var = "SHIPLUA_TOKEN"',
+  },
+  {
+    name: 'Cursor',
+    where: '.cursor/mcp.json',
+    code: '{ "mcpServers": { "shiplua": {\n  "url": "<mcp-url>",\n  "headers": { "Authorization": "Bearer <token>" }\n} } }',
+  },
+];
+
 export function AgentCards() {
   return (
-    <section className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-32">
-      <h2 className="t-hero-2">Built for how you ship games</h2>
-      <p className="t-lead mt-3 max-w-[48ch]">
-        Your studio&rsquo;s tasks, releases and Guardian findings, available inside the coding agent
-        you already use. Anything that changes work still waits for a person in ShipLua.
-      </p>
-      <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+    <section
+      id="agents"
+      className="mx-auto max-w-[1200px] scroll-mt-24 px-4 py-24 sm:px-6 md:py-32"
+    >
+      <div className="site-reveal mx-auto max-w-3xl text-center">
+        <h2 className="t-hero-2">Built for how you ship games</h2>
+        <p className="t-lead mx-auto mt-3 max-w-[52ch]">
+          Your studio&rsquo;s tasks, releases and Guardian findings, inside the coding agent you
+          already use. Agents can read and suggest; anything that changes work waits for a person in
+          ShipLua.
+        </p>
+      </div>
+      <div className="site-reveal mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
         <AgentCard
           logo="/logos/claude.svg"
           name="Claude Code"
@@ -134,7 +162,7 @@ export function AgentCards() {
         <AgentCard
           logo="/logos/openai.svg"
           name="Codex"
-          caption="Turn Guardian findings into reviewed fixes"
+          caption="Turn Guardian findings into drafted tasks"
           surface="radial-gradient(90% 80% at 20% 20%, #8fa8ff, transparent 60%), radial-gradient(90% 80% at 80% 80%, #9b6bff, transparent 60%), #3b4cc0"
         >
           <CodexDraft />
@@ -147,6 +175,30 @@ export function AgentCards() {
         >
           <CursorPanel />
         </AgentCard>
+      </div>
+      <div className="site-reveal site-glass mt-6 grid grid-cols-1 divide-y divide-white/[0.06] overflow-hidden lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+        {SETUP.map((tool) => (
+          <div key={tool.name} className="min-w-0 p-5">
+            <p className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="font-medium text-fg">{tool.name}</span>
+              <span className="truncate font-mono text-2xs text-fg-3">{tool.where}</span>
+            </p>
+            <pre className="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 font-mono text-[11px] leading-5 text-fg-2 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]">
+              {tool.code}
+            </pre>
+          </div>
+        ))}
+      </div>
+      <div className="site-reveal mt-8 flex flex-col items-center gap-3 text-center">
+        <Button asChild size="lg" className={BRAND_BUTTON}>
+          <Link href="/app">
+            Connect your agent <ArrowRight />
+          </Link>
+        </Button>
+        <p className="text-xs text-fg-3">
+          Settings &rsaquo; AI tools creates a token and fills in your URL. Tokens can be revoked at
+          any time.
+        </p>
       </div>
     </section>
   );

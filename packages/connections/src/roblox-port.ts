@@ -1,5 +1,5 @@
 /**
- * Everything LuaFlow asks of Roblox, behind one port so the HTTP adapter, the labeled mock and
+ * Everything ShipLua asks of Roblox, behind one port so the HTTP adapter, the labeled mock and
  * test fakes are interchangeable. Only official Open Cloud and OAuth 2.0 endpoints.
  */
 

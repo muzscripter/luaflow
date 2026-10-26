@@ -1,6 +1,8 @@
 import { ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { LiquidLink } from '@/components/glossy/liquid-button';
+import { AgentCards } from '@/components/site/agent-cards';
 import { AgentRun } from '@/components/site/agent-run';
 import { ModuleBento, ToolsRow } from '@/components/site/bento';
 import { BRAND_BUTTON } from '@/components/site/cta';
@@ -185,12 +187,10 @@ export default async function HomePage() {
                 <ArrowRight />
               </Link>
             </Button>
-            <Button asChild variant="secondary" size="lg" className="rounded-lg">
-              <Link href="/#product">
-                <Play />
-                See how it works
-              </Link>
-            </Button>
+            <LiquidLink href="/#product" className="h-10 rounded-lg px-4 text-[14px]">
+              <Play className="size-4" aria-hidden />
+              See how it works
+            </LiquidLink>
           </div>
         </div>
 
@@ -276,6 +276,8 @@ export default async function HomePage() {
           <ToolsRow />
         </div>
       </section>
+
+      <AgentCards />
 
       <Story
         id="ai-operations"

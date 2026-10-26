@@ -53,7 +53,7 @@ export interface AssistantModel {
 
 /** The request may succeed if tried again later (rate limit, overload, network). */
 export class ModelUnavailableError extends Error {
-  constructor(message = 'The AI provider is busy. LuaFlow will try again shortly.') {
+  constructor(message = 'The AI provider is busy. ShipLua will try again shortly.') {
     super(message);
   }
 }
