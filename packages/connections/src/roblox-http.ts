@@ -141,10 +141,11 @@ export class RobloxHttpAdapter implements RobloxPort {
     const body = (await this.request(`/cloud/v2/universes/${encodeURIComponent(universeId)}`, {
       method: 'GET',
       headers: credentialHeaders(credential),
-    })) as { displayName?: unknown };
+    })) as { displayName?: unknown; user?: unknown; group?: unknown };
     return {
       id: universeId,
       displayName: typeof body.displayName === 'string' ? body.displayName.slice(0, 100) : '',
+      owner: parseOwner(body.user, 'user') ?? parseOwner(body.group, 'group'),
     };
   }
 
@@ -429,4 +430,11 @@ export function parseIntrospection(body: unknown): ApiKeyInfo {
     expiresAt,
     scopes,
   };
+}
+
+/** Cloud v2 names owners "users/123" or "groups/456". */
+export function parseOwner(value: unknown, kind: 'user' | 'group') {
+  if (typeof value !== 'string') return null;
+  const match = /^(?:users|groups)\/(\d{1,19})$/.exec(value);
+  return match?.[1] ? { kind, id: match[1] } : null;
 }

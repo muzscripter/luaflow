@@ -105,7 +105,11 @@ export class MockRobloxAdapter implements RobloxPort {
   }
 
   getUniverse(_credential: RobloxCredential, universeId: string): Promise<UniverseInfo> {
-    return Promise.resolve({ id: universeId, displayName: `Demo experience ${universeId}` });
+    return Promise.resolve({
+      id: universeId,
+      displayName: `Demo experience ${universeId}`,
+      owner: { kind: 'user', id: '1' },
+    });
   }
 
   queryMetric(

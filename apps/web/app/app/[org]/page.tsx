@@ -227,13 +227,14 @@ function HomeComposer() {
         }
       />
       <Suggestions>
-        {starters.map(({ icon, text, context }) => (
+        {starters.map(({ icon, text, prompt, reason, context }) => (
           <Suggestion
             key={text}
             icon={icon}
+            title={reason}
             disabled={start.isPending}
             onClick={() =>
-              send(text, {
+              send(prompt ?? text, {
                 ...(context?.releaseId ? { releaseId: context.releaseId } : {}),
                 ...(context?.eventId ? { eventId: context.eventId } : {}),
               })

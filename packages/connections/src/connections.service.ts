@@ -710,7 +710,18 @@ export class ConnectionsService {
       const universe = await credential
         .use((c) => roblox.getUniverse(c, universeId))
         .then(
-          (info) => ({ ok: true as const, displayName: info.displayName }),
+          async (info) => {
+            if (info.owner) {
+              const owner = info.owner;
+              await withTenant(this.db, orgId, (tx) =>
+                tx.project.update({
+                  where: { id: project.id },
+                  data: { robloxOwnerKind: owner.kind, robloxOwnerId: BigInt(owner.id) },
+                }),
+              );
+            }
+            return { ok: true as const, displayName: info.displayName };
+          },
           (error: unknown) => ({
             ok: false as const,
             detail:

@@ -103,6 +103,32 @@ const EnvSchema = z.object({
   CONTACT_INBOX: z.email().optional(),
   SHOWCASE_SOURCE: z.enum(['roblox', 'demo', 'off']).default('roblox'),
 
+  // Credits. With metering on, every hosted AI job holds studio credits before it starts and
+  // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
+  AI_METERING: booleanString.default(true),
+  AI_CREDIT_MARKUP: z.coerce.number().min(1).max(10).default(1.5),
+  AI_MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(50).default(3),
+  // Emails studio owners about failed payments, trial endings and paused AI. Off until the
+  // owner approves sending real customer email.
+  BILLING_EMAILS: booleanString.default(false),
+
+  // Payments (Stripe). Without STRIPE_SECRET_KEY the billing page says payments are off.
+  // Live keys (sk_live_) are refused unless STRIPE_ALLOW_LIVE=true, which only the owner sets.
+  STRIPE_SECRET_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  STRIPE_ALLOW_LIVE: booleanString.default(false),
+  STRIPE_PRICE_CREATOR: z.string().startsWith('price_').optional(),
+  STRIPE_PRICE_STUDIO: z.string().startsWith('price_').optional(),
+  STRIPE_PRICE_STUDIO_PRO: z.string().startsWith('price_').optional(),
+  STRIPE_PRICE_CREDITS_1000: z.string().startsWith('price_').optional(),
+  STRIPE_PRICE_CREDITS_3000: z.string().startsWith('price_').optional(),
+
   // Platform administrators (the ShipLua team), by verified email. Empty means no /admin access.
   PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
 });
@@ -146,7 +172,26 @@ export interface AppConfig {
     models: string[];
   };
   site: { contactInbox: string | undefined; showcaseSource: 'roblox' | 'demo' | 'off' };
-  /** Lower-cased emails allowed into the team's tools (each also needs a verified email). */
+  billing: {
+    metering: boolean;
+    emails: boolean;
+    creditMarkup: number;
+    maxConcurrentJobs: number;
+    /** Null when payments are not set up. */
+    stripe: {
+      secretKey: string;
+      webhookSecret: string | undefined;
+      mode: 'test' | 'live';
+      prices: {
+        CREATOR?: string;
+        STUDIO?: string;
+        STUDIO_PRO?: string;
+        credits_1000?: string;
+        credits_3000?: string;
+      };
+    } | null;
+  };
+  /** Lower-cased emails allowed into /admin (with a verified email and MFA). */
   platformAdmins: readonly string[];
 }
 
@@ -250,9 +295,37 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
     problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
   }
+  const stripeKey = env.STRIPE_SECRET_KEY;
+  const stripeMode =
+    stripeKey?.startsWith('sk_live_') || stripeKey?.startsWith('rk_live_') ? 'live' : 'test';
+  if (stripeKey && !/^(sk|rk)_(test|live)_/.test(stripeKey)) {
+    problems.push('STRIPE_SECRET_KEY: must be a Stripe secret or restricted key');
+  }
+  if (stripeKey && stripeMode === 'live' && !env.STRIPE_ALLOW_LIVE) {
+    problems.push(
+      'STRIPE_SECRET_KEY: live keys charge real cards; set STRIPE_ALLOW_LIVE=true only once the owner has approved production billing',
+    );
+  }
+  if (stripeKey && !env.STRIPE_WEBHOOK_SECRET && isProduction) {
+    problems.push('STRIPE_WEBHOOK_SECRET: required with STRIPE_SECRET_KEY in production');
+  }
+  if (env.STRIPE_WEBHOOK_SECRET && !env.STRIPE_WEBHOOK_SECRET.startsWith('whsec_')) {
+    problems.push('STRIPE_WEBHOOK_SECRET: must start with whsec_');
+  }
   if (problems.length > 0) {
     throw new ConfigError(problems);
   }
+  const prices = Object.fromEntries(
+    (
+      [
+        ['CREATOR', env.STRIPE_PRICE_CREATOR],
+        ['STUDIO', env.STRIPE_PRICE_STUDIO],
+        ['STUDIO_PRO', env.STRIPE_PRICE_STUDIO_PRO],
+        ['credits_1000', env.STRIPE_PRICE_CREDITS_1000],
+        ['credits_3000', env.STRIPE_PRICE_CREDITS_3000],
+      ] as const
+    ).filter(([, value]) => value !== undefined),
+  );
 
   return {
     nodeEnv: env.NODE_ENV,
@@ -291,6 +364,20 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       models: [...new Set([env.ASSISTANT_MODEL, ...env.ASSISTANT_MODELS])],
     },
     site: { contactInbox: env.CONTACT_INBOX, showcaseSource: env.SHOWCASE_SOURCE },
+    billing: {
+      metering: env.AI_METERING,
+      emails: env.BILLING_EMAILS,
+      creditMarkup: env.AI_CREDIT_MARKUP,
+      maxConcurrentJobs: env.AI_MAX_CONCURRENT_JOBS,
+      stripe: stripeKey
+        ? {
+            secretKey: stripeKey,
+            webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+            mode: stripeMode,
+            prices,
+          }
+        : null,
+    },
     platformAdmins: Object.freeze(env.PLATFORM_ADMIN_EMAILS.map((email) => email.toLowerCase())),
   };
 }

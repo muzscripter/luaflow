@@ -21,6 +21,7 @@
     "@luaflow/agents": "workspace:*",
     "@luaflow/assistant": "workspace:*",
     "@luaflow/audit-log": "workspace:*",
+    "@luaflow/billing": "workspace:*",
     "@luaflow/config": "workspace:*",
     "@luaflow/connections": "workspace:*",
     "@luaflow/contracts": "workspace:*",

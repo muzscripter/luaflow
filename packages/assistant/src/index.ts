@@ -5,6 +5,7 @@ export {
   type AssistantAuthorizer,
   type AssistantScheduler,
   type AssistantServiceOptions,
+  type AssistantMeter,
 } from './assistant.service.js';
 export { AnthropicModel, type AnthropicModelOptions } from './anthropic-model.js';
 export { MockAssistantModel } from './mock-model.js';

@@ -39,6 +39,8 @@ export interface ApiKeyInfo {
 export interface UniverseInfo {
   id: string;
   displayName: string;
+  /** The Roblox user or group that owns the experience, when Roblox says. */
+  owner: { kind: 'user' | 'group'; id: string } | null;
 }
 
 export type MetricGranularity = 'OneMinute' | 'HalfHour' | 'OneHour' | 'OneDay' | 'None';
