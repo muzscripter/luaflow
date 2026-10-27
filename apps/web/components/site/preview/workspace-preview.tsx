@@ -345,7 +345,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
 
           <div className="flex flex-wrap items-center gap-2 px-4 pt-3 text-2xs">
             <span aria-hidden className="flex rounded-md p-0.5 hairline">
-              {['7d', '14d', '28d', '35d'].map((range) => (
+              {['7d', '14d', '28d', '90d'].map((range) => (
                 <span
                   key={range}
                   className={cn(

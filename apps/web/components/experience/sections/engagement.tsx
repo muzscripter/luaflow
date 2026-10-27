@@ -56,7 +56,7 @@ function Engagement() {
           <MetricTrend
             metrics={['ForwardD1Retention', 'ForwardD7Retention', 'ForwardD30Retention']}
             title="Retention"
-            subtitle="Share of a day’s new players who came back 1, 7 and 30 days later."
+            subtitle="Share of a day’s new players who came back 1, 7 and 30 days later. Day 30 trails by a month, so it needs a long range."
           />
           <MetricTrend
             metrics={['AverageSessionLengthMinutes', 'AveragePlayTimeMinutesPerDAU']}

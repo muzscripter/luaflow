@@ -1,6 +1,6 @@
 'use client';
 
-import { Command } from 'cmdk';
+import { Command, defaultFilter } from 'cmdk';
 import {
   Boxes,
   CornerDownLeft,
@@ -28,6 +28,7 @@ import { useOrg } from './org-context';
 import { useShellLayout } from './shell-layout';
 import { useGameInView, useLogout } from './sidebar';
 import { StudioIcon } from './studio-icon';
+import { useReturnFocus } from '@/lib/use-return-focus';
 
 /*
  * ⌘K: jump to any page, game or studio, run an action, or type a question for the agent. Every
@@ -63,6 +64,13 @@ function Item({
   );
 }
 
+/**
+ * cmdk's ranking, except "Ask ShipLua" always matches but ranks last, so typing a page name and
+ * pressing Enter opens the page; Enter asks only when nothing else matches.
+ */
+const rank = (value: string, search: string, keywords?: string[]) =>
+  value.startsWith('ask:') ? 0.0001 : defaultFilter(value, search, keywords);
+
 const icon = (Icon: LucideIcon) => <Icon aria-hidden className="size-4" />;
 
 export function CommandPalette() {
@@ -70,6 +78,7 @@ export function CommandPalette() {
   const router = useRouter();
   const layout = useShellLayout();
   const { paletteOpen, setPaletteOpen } = layout;
+  const returnFocus = useReturnFocus(paletteOpen);
   const [search, setSearch] = useState('');
   const projects = (useProjects(org.id).data ?? []).filter((p) => p.status === 'ACTIVE');
   const orgs = useOrgs().data ?? [];
@@ -100,11 +109,12 @@ export function CommandPalette() {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
+          onCloseAutoFocus={returnFocus}
           aria-describedby={undefined}
           className="fixed top-[14vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl bg-surface shadow-pop data-[state=open]:animate-fade-up"
         >
           <Dialog.Title className="sr-only">Search and commands</Dialog.Title>
-          <Command loop label="Search and commands">
+          <Command loop label="Search and commands" filter={rank}>
             <Command.Input
               value={search}
               onValueChange={setSearch}
@@ -120,19 +130,6 @@ export function CommandPalette() {
               <Command.Empty className="px-4 py-6 text-center text-[13px] text-fg-3">
                 Nothing matches.{canAsk ? ' Press Enter on “Ask ShipLua” to ask instead.' : ''}
               </Command.Empty>
-              {canAsk && question ? (
-                <Command.Group heading="Agent" className={group} forceMount>
-                  <Item
-                    value={`ask:${question}`}
-                    keywords={[question]}
-                    icon={<Sparkles aria-hidden className="size-4 text-brand" />}
-                    hint={<CornerDownLeft aria-hidden className="size-3.5 text-fg-4" />}
-                    onSelect={() => run(() => layout.askAgent(question))}
-                  >
-                    Ask ShipLua: <span className="text-fg">{question}</span>
-                  </Item>
-                </Command.Group>
-              ) : null}
               {gameProject ? (
                 <Command.Group heading={gameProject.name} className={group}>
                   {EXPERIENCE_NAV.flatMap((g) => g.items).map((item) => (
@@ -265,6 +262,19 @@ export function CommandPalette() {
                         Switch to {item.org.name}
                       </Item>
                     ))}
+                </Command.Group>
+              ) : null}
+              {/* Last, so Enter on a page name opens the page; it is first only when nothing else matches. */}
+              {canAsk && question ? (
+                <Command.Group heading="Agent" className={group} forceMount>
+                  <Item
+                    value={`ask:${question}`}
+                    icon={<Sparkles aria-hidden className="size-4 text-brand" />}
+                    hint={<CornerDownLeft aria-hidden className="size-3.5 text-fg-4" />}
+                    onSelect={() => run(() => layout.askAgent(question))}
+                  >
+                    Ask ShipLua: <span className="text-fg">{question}</span>
+                  </Item>
                 </Command.Group>
               ) : null}
             </Command.List>

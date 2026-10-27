@@ -31,6 +31,7 @@ import {
   hoursPlayed,
   joinByDate,
   lastDays,
+  latestDay,
   priorDays,
   rangeDays,
   summarize,
@@ -96,9 +97,11 @@ export function InsightsStatus({ data }: { data: InsightsOverviewDto | undefined
     .sort()
     .at(-1);
   return (
-    <span className="flex items-center gap-2 text-2xs text-fg-3">
+    <span className="flex flex-wrap items-center gap-2 text-2xs text-fg-3">
       {data.isMock ? <DemoDataBadge label="Demo numbers" /> : null}
-      {lastRead ? <span>Read from Roblox {timeAgo(lastRead)}</span> : null}
+      {lastRead ? (
+        <span className="whitespace-nowrap">Read from Roblox {timeAgo(lastRead)}</span>
+      ) : null}
       {data.availability.state === 'ready' && can('health.refresh') ? (
         <Button
           size="sm"
@@ -374,10 +377,11 @@ export function MetricTrend({
   const shown = metrics.map(metric).filter((m): m is InsightMetricDto => Boolean(m));
   const first = shown[0];
   if (!first) return null;
+  const end = latestDay(shown);
   const series: TrendSeries[] = shown.map((m) => ({
     id: m.metric,
     label: m.label,
-    points: chartPoints(m, range),
+    points: chartPoints(m, range, end),
   }));
   const single = shown.length === 1;
   const prior =
@@ -385,7 +389,7 @@ export function MetricTrend({
       ? {
           id: 'prior',
           label: `Prior ${rangeDays(range)} days`,
-          points: priorDays(first.points, rangeDays(range)).map((p) => ({
+          points: priorDays(first.points, rangeDays(range), end).map((p) => ({
             date: p.date,
             value: chartValue(first.unit, p.value),
           })),
@@ -470,7 +474,9 @@ export function DailyMetricsTable({
     return col.columns([
       col.accessor('date', {
         header: 'Day',
-        cell: (info) => formatShortDate(info.getValue()),
+        cell: (info) => (
+          <span className="whitespace-nowrap">{formatShortDate(info.getValue())}</span>
+        ),
       }),
       ...shown.map((m) =>
         col.accessor((row) => row.values[m.metric] ?? null, {
@@ -491,7 +497,10 @@ export function DailyMetricsTable({
       shown.length === 0
         ? NO_ROWS
         : joinByDate(
-            shown.map((m) => ({ key: m.metric, points: lastDays(m.points, rangeDays(range)) })),
+            shown.map((m) => ({
+              key: m.metric,
+              points: lastDays(m.points, rangeDays(range), latestDay(shown)),
+            })),
           ),
     [key, range, insights.dataUpdatedAt],
   );

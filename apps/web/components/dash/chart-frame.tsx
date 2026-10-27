@@ -6,6 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { ChartHeightContext } from './charts/motion';
 import { DataState, type DataStateProps } from './state';
+import { useReturnFocus } from '@/lib/use-return-focus';
 
 export interface LegendItem {
   label: string;
@@ -128,6 +129,7 @@ export function ChartFrame({
 }: ChartFrameProps) {
   const [showTable, setShowTable] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const returnFocus = useReturnFocus(expanded);
   const ready = (stateProps.state ?? 'ready') === 'ready';
 
   const tableToggle =
@@ -189,6 +191,7 @@ export function ChartFrame({
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
             <Dialog.Content
+              onCloseAutoFocus={returnFocus}
               aria-describedby={undefined}
               className="fixed inset-3 z-50 flex flex-col rounded-lg bg-surface p-4 text-[13px] shadow-pop sm:inset-6"
             >

@@ -49,12 +49,24 @@ export function useAnalyticsRow(): {
   row: AnalyticsAccessRowDto | null;
   connected: boolean;
   pending: boolean;
+  /** The access check itself failed (our API, not Roblox); `retry` asks again. */
+  failed: boolean;
+  retry: () => void;
 } {
   const { org, can } = useOrg();
   const { project } = useExperience();
-  const access = useAnalyticsAccess(org.id, can('analytics.read'));
+  const enabled = can('analytics.read');
+  const access = useAnalyticsAccess(org.id, enabled);
   const row = access.data?.find((item) => item.project.id === project.id) ?? null;
-  return { row, connected: row?.state === 'connected', pending: access.isPending };
+  const failed = access.isError && !access.data;
+  return {
+    row,
+    connected: row?.state === 'connected',
+    // A disabled query stays pending forever; a failed one must not read as loading.
+    pending: enabled && access.isPending && !failed,
+    failed,
+    retry: () => void access.refetch(),
+  };
 }
 
 /** The next step towards readable analytics: settings for a missing universe, else Integrations. */
