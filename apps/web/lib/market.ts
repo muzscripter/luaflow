@@ -1,6 +1,24 @@
 'use client';
 
-import type { MarketGameDetailDto, MarketList, MarketResponse } from '@luaflow/contracts';
+import type {
+  MarketCardDto,
+  MarketCompareResponse,
+  MarketDiscoverResponse,
+  MarketFacetsDto,
+  MarketFinderResponse,
+  MarketGameDetailDto,
+  MarketIntelDto,
+  MarketList,
+  MarketMomentum,
+  MarketOpportunitiesResponse,
+  MarketResponse,
+  MarketSavedIds,
+  MarketSavedResponse,
+  MarketSection,
+  MarketStudioDetailDto,
+  MarketStudiosResponse,
+  MarketWindow,
+} from '@luaflow/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './api';
 
@@ -119,3 +137,208 @@ export function formatChange(change: number | null): string {
   const pct = Math.round(change * 100);
   return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
 }
+
+// ── Discovery ──
+
+export const discoveryKeys = {
+  discover: (window: MarketWindow, genre: string | null) =>
+    ['market', 'discover', window, genre] as const,
+  finder: (query: string) => ['market', 'finder', query] as const,
+  facets: ['market', 'facets'] as const,
+  opportunities: (query: string) => ['market', 'opportunities', query] as const,
+  intel: (universeId: string) => ['market', 'intel', universeId] as const,
+  compare: (ids: string) => ['market', 'compare', ids] as const,
+  studios: (query: string) => ['market', 'studios', query] as const,
+  studio: (type: string, id: string) => ['market', 'studio', type, id] as const,
+  saved: (orgId: string) => ['market-saved', orgId] as const,
+  savedIds: (orgId: string) => ['market-saved', orgId, 'ids'] as const,
+};
+
+export function useMarketDiscover(window: MarketWindow, genre: string | null) {
+  return useQuery({
+    queryKey: discoveryKeys.discover(window, genre),
+    queryFn: () =>
+      apiFetch<MarketDiscoverResponse>(
+        `/market/discover?window=${window}${genre ? `&genre=${encodeURIComponent(genre)}` : ''}`,
+      ),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
+/** `query` is a URLSearchParams string of finder filters (see MarketFinderQuerySchema). */
+export function useMarketFinder(query: string) {
+  return useQuery({
+    queryKey: discoveryKeys.finder(query),
+    queryFn: () => apiFetch<MarketFinderResponse>(`/market/finder?${query}`),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
+export function useMarketFacets() {
+  return useQuery({
+    queryKey: discoveryKeys.facets,
+    queryFn: () => apiFetch<MarketFacetsDto>('/market/facets'),
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useMarketOpportunities(query: string) {
+  return useQuery({
+    queryKey: discoveryKeys.opportunities(query),
+    queryFn: () => apiFetch<MarketOpportunitiesResponse>(`/market/opportunities?${query}`),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
+export function useMarketIntel(universeId: string) {
+  return useQuery({
+    queryKey: discoveryKeys.intel(universeId),
+    queryFn: () => apiFetch<MarketIntelDto>(`/market/intel/${universeId}`),
+    staleTime: 60_000,
+  });
+}
+
+export function useMarketCompare(ids: readonly string[]) {
+  const key = ids.join(',');
+  return useQuery({
+    queryKey: discoveryKeys.compare(key),
+    queryFn: () => apiFetch<MarketCompareResponse>(`/market/compare?ids=${key}`),
+    enabled: ids.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
+export function useMarketStudios(query: string) {
+  return useQuery({
+    queryKey: discoveryKeys.studios(query),
+    queryFn: () => apiFetch<MarketStudiosResponse>(`/market/studios?${query}`),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
+export function useMarketStudio(type: string, creatorId: string) {
+  return useQuery({
+    queryKey: discoveryKeys.studio(type, creatorId),
+    queryFn: () => apiFetch<MarketStudioDetailDto>(`/market/studios/${type}/${creatorId}`),
+    staleTime: 60_000,
+  });
+}
+
+// ── Saved games, lists and alerts (per member, per studio) ──
+
+export function useSavedIds(orgId: string) {
+  return useQuery({
+    queryKey: discoveryKeys.savedIds(orgId),
+    queryFn: () => apiFetch<MarketSavedIds>(`/orgs/${orgId}/market/saved-ids`),
+    staleTime: 30_000,
+  });
+}
+
+export function useSavedGames(orgId: string) {
+  return useQuery({
+    queryKey: discoveryKeys.saved(orgId),
+    queryFn: () => apiFetch<MarketSavedResponse>(`/orgs/${orgId}/market/saved`),
+    staleTime: 30_000,
+  });
+}
+
+type WatchAction =
+  | { kind: 'save'; universeId: string; listId?: string }
+  | { kind: 'unsave'; universeId: string }
+  | { kind: 'update'; universeId: string; note?: string | null; alerts?: boolean }
+  | { kind: 'create-list'; name: string }
+  | { kind: 'rename-list'; listId: string; name: string }
+  | { kind: 'delete-list'; listId: string }
+  | { kind: 'add-to-list'; listId: string; universeId: string }
+  | { kind: 'remove-from-list'; listId: string; universeId: string }
+  | { kind: 'read-alerts' };
+
+/** Every saved-games change goes through one mutation that refreshes saved state after. */
+export function useMarketWatch(orgId: string, csrfToken: string) {
+  const client = useQueryClient();
+  const base = `/orgs/${orgId}/market`;
+  return useMutation({
+    mutationFn: (a: WatchAction): Promise<unknown> => {
+      const send = (method: string, path: string, body?: unknown) =>
+        apiFetch<unknown>(`${base}${path}`, { method, body, csrfToken });
+      switch (a.kind) {
+        case 'save':
+          return send('POST', '/saved', { universeId: a.universeId, listId: a.listId });
+        case 'unsave':
+          return send('DELETE', `/saved/${a.universeId}`);
+        case 'update':
+          return send('PATCH', `/saved/${a.universeId}`, { note: a.note, alerts: a.alerts });
+        case 'create-list':
+          return send('POST', '/lists', { name: a.name });
+        case 'rename-list':
+          return send('PATCH', `/lists/${a.listId}`, { name: a.name });
+        case 'delete-list':
+          return send('DELETE', `/lists/${a.listId}`);
+        case 'add-to-list':
+          return send('PUT', `/lists/${a.listId}/games/${a.universeId}`);
+        case 'remove-from-list':
+          return send('DELETE', `/lists/${a.listId}/games/${a.universeId}`);
+        case 'read-alerts':
+          return send('POST', '/alerts/read');
+      }
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['market-saved', orgId] }),
+  });
+}
+
+export const WINDOW_LABEL: Record<MarketWindow, string> = {
+  '24h': '24 hours',
+  '7d': '7 days',
+  '30d': '30 days',
+};
+
+/** The change for a window: 24h, 7d or 30d. */
+export function changeFor(g: MarketCardDto, window: MarketWindow): number | null {
+  return window === '24h' ? g.change1 : window === '30d' ? g.change30 : g.change7;
+}
+
+export const MOMENTUM_LABEL: Record<MarketMomentum, string> = {
+  breakout: 'Breakout',
+  accelerating: 'Accelerating',
+  emerging: 'Emerging',
+  declining: 'Losing momentum',
+  established: 'Already popular',
+  steady: 'Steady',
+};
+
+export const SECTION_INFO: Record<MarketSection, { title: string; about: string }> = {
+  'found-early': {
+    title: 'Found early',
+    about:
+      'Games our first reading caught under 1,000 players that now average at least three times as many. Every one rests on a stored reading, never a guess.',
+  },
+  trending: {
+    title: 'Trending now',
+    about: 'Growth over the chosen window, weighted by size so a real crowd counts for more.',
+  },
+  fastest: {
+    title: 'Fastest growing',
+    about: 'The biggest growth rate over the window among games with 100+ players.',
+  },
+  rising: {
+    title: 'Rising games',
+    about: 'Emerging, accelerating and breakout games, ranked by opportunity score.',
+  },
+  recent: {
+    title: 'Recently discovered',
+    about:
+      'Games ShipLua started tracking most recently, from Roblox charts, related games and studios.',
+  },
+  popular: { title: 'Most popular', about: 'Most players right now.' },
+  gainers: { title: 'Biggest gainers', about: 'Most average players added over the window.' },
+  drops: { title: 'Biggest drops', about: 'Most average players lost over the window.' },
+  gems: {
+    title: 'Hidden gems',
+    about: 'Well-liked games (88%+ of 200+ votes) that are still small: 20 to 2,000 players.',
+  },
+};

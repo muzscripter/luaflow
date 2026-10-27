@@ -30,3 +30,4 @@ export * from './analytics-query.js';
 export * from './game-feedback.js';
 export * from './experimentation.js';
 export * from './market.js';
+export * from './market-discovery.js';

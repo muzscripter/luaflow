@@ -1,5 +1,9 @@
 export { MarketCollector, type CollectorResult } from './collector.js';
 export { DemoMarketSource } from './demo-source.js';
+export { MarketAlerts, alertsFor } from './alerts.js';
+export { MarketDiscoveryService, cardDto } from './discovery.service.js';
+export { explain } from './explain.js';
+export { MarketWatchService, type MarketAuthorizer } from './watch.service.js';
 export { MarketService } from './market.service.js';
 export {
   MarketRateLimited,
@@ -7,5 +11,13 @@ export {
   type ChartSnapshot,
   type MarketSource,
   type PublicGameStats,
+  type RelatedGame,
 } from './source.js';
-export { growthScore, risingBand, tierFor } from './scoring.js';
+export {
+  foundEarly,
+  growthScore,
+  momentumOf,
+  opportunityScore,
+  risingBand,
+  tierFor,
+} from './scoring.js';

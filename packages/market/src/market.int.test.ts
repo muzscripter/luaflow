@@ -8,6 +8,7 @@ import {
   type MarketSource,
   type PublicGameStats,
   type PublicVotes,
+  type RelatedGame,
 } from './source.js';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -46,6 +47,21 @@ class FakeSource implements MarketSource {
     if (this.limitNext) throw new MarketRateLimited(1000);
   }
 
+  thumbnails(): Promise<Map<string, string>> {
+    this.tick();
+    return Promise.resolve(new Map<string, string>());
+  }
+
+  related(): Promise<RelatedGame[]> {
+    this.tick();
+    return Promise.resolve([]);
+  }
+
+  creatorGames(): Promise<RelatedGame[]> {
+    this.tick();
+    return Promise.resolve([]);
+  }
+
   history(universeId: string, days: number) {
     const out: { at: Date; playing: number }[] = [];
     for (let t = NOW.getTime() - days * DAY; t < NOW.getTime() - 3_600_000; t += 3 * 3_600_000) {
@@ -65,7 +81,10 @@ class FakeSource implements MarketSource {
         name: `Game ${id}`,
         creatorName: id === FLAT ? 'Steady Studio' : 'Growth Studio',
         creatorType: 'Group',
+        creatorId: id === FLAT ? '501' : '502',
         genre: 'Simulation',
+        subgenre: null,
+        maxPlayers: 30,
         playing: curve[id](0),
         visits: 1_000_000,
         favorites: 5_000,

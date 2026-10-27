@@ -60,7 +60,9 @@ import {
 } from '@luaflow/mailer';
 import {
   DemoMarketSource,
+  MarketDiscoveryService,
   MarketService,
+  MarketWatchService,
   RobloxMarketSource,
   type MarketSource,
 } from '@luaflow/market';
@@ -123,6 +125,8 @@ import {
   EXPERIENCE_CANDIDATES,
   SHOWCASE,
   MARKET,
+  MARKET_DISCOVERY,
+  MARKET_WATCH,
   LIVE_STATS,
   AGENT_TOKENS,
   AGENTS,
@@ -671,6 +675,15 @@ class CoreModule {
           useFactory: () => new MarketService(deps.db, marketSource(deps)),
         },
         {
+          provide: MARKET_DISCOVERY,
+          useFactory: () => new MarketDiscoveryService(deps.db, marketSource(deps)),
+        },
+        {
+          provide: MARKET_WATCH,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new MarketWatchService(deps.db, orgs),
+        },
+        {
           provide: SHOWCASE,
           useFactory: () => {
             const games = showcaseGames(deps);
@@ -1073,6 +1086,8 @@ class CoreModule {
         WORK_SESSIONS,
         SHOWCASE,
         MARKET,
+        MARKET_DISCOVERY,
+        MARKET_WATCH,
         LIVE_STATS,
         AGENT_TOKENS,
         AGENTS,

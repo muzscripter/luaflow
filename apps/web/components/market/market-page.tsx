@@ -13,7 +13,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { PillGroup } from '@/components/analytics/pill-group';
 import { useOrg } from '@/components/app/org-context';
-import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -24,12 +23,13 @@ import { errorText } from '@/components/analytics/dialog';
 import { cn } from '@/lib/cn';
 import { formatCompact, formatNumber, timeAgo } from '@/lib/format';
 import { MARKET_LIST_INFO, formatChange, useMarket, useTrackMarketGame } from '@/lib/market';
+import { MarketShell } from './shell';
 
 const isList = (value: string | null): value is MarketList =>
   value !== null && (MARKET_LISTS as readonly string[]).includes(value);
 
 /** Trending and rising Roblox games from public numbers, separate from the studio's own games. */
-export function MarketPage() {
+export function MarketChartsPage() {
   const params = useSearchParams();
   const router = useRouter();
   const { href } = useOrg();
@@ -42,7 +42,7 @@ export function MarketPage() {
     q.set('list', next.list ?? list);
     const g = next.genre === undefined ? genre : next.genre;
     if (g) q.set('genre', g);
-    router.replace(`${href('/market')}?${q.toString()}`, { scroll: false });
+    router.replace(`${href('/market/charts')}?${q.toString()}`, { scroll: false });
   };
   const options = (group: 'growth' | 'charts') =>
     MARKET_LISTS.filter((l) => MARKET_LIST_INFO[l].group === group).map((l) => ({
@@ -52,9 +52,9 @@ export function MarketPage() {
   const data = market.data;
   return (
     <>
-      <PageHeader
-        title="Market"
-        description="Which Roblox games are growing, from public player counts. Separate from your own experiences, and never mixed with any studio's private analytics."
+      <MarketShell
+        title="Roblox charts and lists"
+        description="Roblox's own charts as we read them, plus classic growth lists from public player counts."
         meta={
           data ? (
             <span className="flex flex-wrap items-center gap-2 text-xs text-fg-3">
@@ -64,8 +64,7 @@ export function MarketPage() {
             </span>
           ) : null
         }
-      />
-      <PageBody>
+      >
         <div className="space-y-5">
           <div className="space-y-2">
             <PillGroup
@@ -103,7 +102,7 @@ export function MarketPage() {
             sessions, not unique players. Only tracked games appear here, not all of Roblox.
           </p>
         </div>
-      </PageBody>
+      </MarketShell>
     </>
   );
 }

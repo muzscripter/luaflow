@@ -5,11 +5,18 @@ import {
   BUCKET_HOURS,
   BUCKETS_PER_WEEK,
   MIN_COVERAGE,
+  momentumOf,
   nextSampleAt,
+  opportunityScore,
   tierFor,
   volatility,
 } from './scoring.js';
-import { MarketRateLimited, type ChartSnapshot, type MarketSource } from './source.js';
+import {
+  MarketRateLimited,
+  type ChartSnapshot,
+  type MarketSource,
+  type RelatedGame,
+} from './source.js';
 
 const DAY_MS = 86_400_000;
 const CHART_EVERY_MS = 30 * 60_000;
@@ -17,6 +24,10 @@ const BATCH = 50;
 /** Raw samples older than this are deleted; detail pages show at most 90 days. */
 const SAMPLE_RETENTION_DAYS = 120;
 const CHART_RETENTION_DAYS = 90;
+/** How often one game's related list and one creator's game list are asked for again. */
+const EXPAND_EVERY_MS = 7 * DAY_MS;
+/** A 24-hour window counts when at least 5 of its 8 three-hour buckets have a reading. */
+const MIN_DAY_BUCKETS = 5;
 
 export interface CollectorResult {
   charts: number;
@@ -24,6 +35,7 @@ export interface CollectorResult {
   sampled: number;
   hidden: number;
   scored: number;
+  discovered: number;
   calls: number;
   rateLimited: boolean;
 }
@@ -58,12 +70,14 @@ export class MarketCollector {
       sampled: 0,
       hidden: 0,
       scored: 0,
+      discovered: 0,
       calls: 0,
       rateLimited: false,
     };
     const start = this.source.calls;
     try {
       await this.readCharts(result);
+      await this.expand(result);
       await this.sampleDue(result, start);
     } catch (error) {
       if (!(error instanceof MarketRateLimited)) throw error;
@@ -132,13 +146,19 @@ export class MarketCollector {
   }
 
   private async sampleDue(result: CollectorResult, start: number) {
-    // Each batch costs up to three calls (games, votes, icons).
-    while (this.source.calls - start + 3 <= this.maxCalls) {
+    // Each batch costs up to four calls (games, votes, icons, thumbnails).
+    while (this.source.calls - start + 4 <= this.maxCalls) {
       const now = this.clock();
       const due = await this.db.marketUniverse.findMany({
         where: { nextSampleAt: { lte: now }, isDemo: this.source.isDemo },
         orderBy: { nextSampleAt: 'asc' },
-        select: { universeId: true, iconUrl: true, sampledAt: true },
+        select: {
+          universeId: true,
+          iconUrl: true,
+          thumbnailUrl: true,
+          sampledAt: true,
+          peakPlaying: true,
+        },
         take: BATCH,
       });
       if (due.length === 0) return;
@@ -149,6 +169,11 @@ export class MarketCollector {
       const icons =
         missingIcons.length > 0
           ? await this.source.icons(missingIcons.map((u) => u.universeId))
+          : new Map<string, string>();
+      const missingThumbs = due.filter((u) => !u.thumbnailUrl && games.has(u.universeId));
+      const thumbs =
+        missingThumbs.length > 0
+          ? await this.source.thumbnails(missingThumbs.map((u) => u.universeId))
           : new Map<string, string>();
       for (const u of due) {
         const stats = games.get(u.universeId);
@@ -173,6 +198,7 @@ export class MarketCollector {
           });
         }
         const vote = votes.get(u.universeId);
+        const newPeak = u.peakPlaying === null || stats.playing > u.peakPlaying;
         await this.db.$transaction([
           this.db.marketSample.create({
             data: {
@@ -189,7 +215,13 @@ export class MarketCollector {
               name: stats.name,
               creatorName: stats.creatorName,
               creatorType: stats.creatorType,
+              creatorId: stats.creatorId,
               genre: stats.genre,
+              subgenre: stats.subgenre,
+              maxPlayers: stats.maxPlayers,
+              ...(u.sampledAt === null ? { firstPlaying: stats.playing } : {}),
+              ...(newPeak ? { peakPlaying: stats.playing, peakAt: now } : {}),
+              ...(thumbs.get(u.universeId) ? { thumbnailUrl: thumbs.get(u.universeId) } : {}),
               robloxCreatedAt: stats.createdAt,
               robloxUpdatedAt: stats.updatedAt,
               playing: stats.playing,
@@ -204,10 +236,27 @@ export class MarketCollector {
         ]);
         result.sampled += 1;
       }
-      result.scored += await this.score(
-        ids.filter((id) => games.has(id)),
+      const seen = ids.filter((id) => games.has(id));
+      const fresh = new Set(due.filter((u) => u.sampledAt === null).map((u) => u.universeId));
+      await this.rollup(
+        seen.filter((id) => !fresh.has(id)),
+        new Date(now.getTime() - DAY_MS),
         now,
       );
+      // A first reading may come with history (demo only); roll all of it and take its peak.
+      const firsts = seen.filter((id) => fresh.has(id));
+      await this.rollup(firsts, new Date(now.getTime() - SAMPLE_RETENTION_DAYS * DAY_MS), now);
+      if (this.source.history && firsts.length > 0) {
+        await this.db.$executeRaw`
+          UPDATE market_universes u SET peak_playing = p.playing, peak_at = p.sampled_at
+          FROM (
+            SELECT DISTINCT ON (universe_id) universe_id, playing, sampled_at
+            FROM market_samples WHERE universe_id IN (${Prisma.join(firsts)})
+            ORDER BY universe_id, playing DESC, sampled_at ASC
+          ) p
+          WHERE p.universe_id = u.universe_id`;
+      }
+      result.scored += await this.score(seen, now);
     }
   }
 
@@ -225,6 +274,14 @@ export class MarketCollector {
         n28: bigint;
         prior28: number | null;
         np28: bigint;
+        avg1: number | null;
+        n1: bigint;
+        prior1: number | null;
+        np1: bigint;
+        avg30: number | null;
+        n30: bigint;
+        prior30: number | null;
+        np30: bigint;
         daily: number[] | null;
       }[]
     >`
@@ -234,7 +291,7 @@ export class MarketCollector {
                avg(playing)::float8 AS m
         FROM market_samples
         WHERE universe_id IN (${Prisma.join(universeIds)})
-          AND sampled_at > ${new Date(now.getTime() - 56 * DAY_MS)}
+          AND sampled_at > ${new Date(now.getTime() - 60 * DAY_MS)}
           AND sampled_at <= ${now}
         GROUP BY 1, 2
       ), d AS (
@@ -251,8 +308,20 @@ export class MarketCollector {
                            AND bucket <= ${new Date(now.getTime() - 7 * DAY_MS)}) AS np7,
         avg(m) FILTER (WHERE bucket > ${new Date(now.getTime() - 28 * DAY_MS)}) AS avg28,
         count(*) FILTER (WHERE bucket > ${new Date(now.getTime() - 28 * DAY_MS)}) AS n28,
-        avg(m) FILTER (WHERE bucket <= ${new Date(now.getTime() - 28 * DAY_MS)}) AS prior28,
-        count(*) FILTER (WHERE bucket <= ${new Date(now.getTime() - 28 * DAY_MS)}) AS np28,
+        avg(m) FILTER (WHERE bucket <= ${new Date(now.getTime() - 28 * DAY_MS)}
+                         AND bucket > ${new Date(now.getTime() - 56 * DAY_MS)}) AS prior28,
+        count(*) FILTER (WHERE bucket <= ${new Date(now.getTime() - 28 * DAY_MS)}
+                           AND bucket > ${new Date(now.getTime() - 56 * DAY_MS)}) AS np28,
+        avg(m) FILTER (WHERE bucket > ${new Date(now.getTime() - DAY_MS)}) AS avg1,
+        count(*) FILTER (WHERE bucket > ${new Date(now.getTime() - DAY_MS)}) AS n1,
+        avg(m) FILTER (WHERE bucket > ${new Date(now.getTime() - 2 * DAY_MS)}
+                         AND bucket <= ${new Date(now.getTime() - DAY_MS)}) AS prior1,
+        count(*) FILTER (WHERE bucket > ${new Date(now.getTime() - 2 * DAY_MS)}
+                           AND bucket <= ${new Date(now.getTime() - DAY_MS)}) AS np1,
+        avg(m) FILTER (WHERE bucket > ${new Date(now.getTime() - 30 * DAY_MS)}) AS avg30,
+        count(*) FILTER (WHERE bucket > ${new Date(now.getTime() - 30 * DAY_MS)}) AS n30,
+        avg(m) FILTER (WHERE bucket <= ${new Date(now.getTime() - 30 * DAY_MS)}) AS prior30,
+        count(*) FILTER (WHERE bucket <= ${new Date(now.getTime() - 30 * DAY_MS)}) AS np30,
         (SELECT array_agg(d.m ORDER BY d.day) FROM d WHERE d.universe_id = b.universe_id) AS daily
       FROM b GROUP BY b.universe_id`;
     const charted = await this.db.marketChartObservation.findMany({
@@ -266,31 +335,67 @@ export class MarketCollector {
     });
     const inChart = new Set(charted.map((c) => c.universeId));
     const byId = new Map(rows.map((r) => [r.universe_id, r]));
-    const firstSeen = new Map(
+    const current = new Map(
       (
         await this.db.marketUniverse.findMany({
           where: { universeId: { in: [...universeIds] } },
-          select: { universeId: true, firstSeenAt: true },
+          select: {
+            universeId: true,
+            firstSeenAt: true,
+            visits: true,
+            upVotes: true,
+            downVotes: true,
+            robloxCreatedAt: true,
+          },
         })
-      ).map((u) => [u.universeId, u.firstSeenAt]),
+      ).map((u) => [u.universeId, u]),
     );
+    const gains = await this.visitGains(universeIds, now);
     const week = BUCKETS_PER_WEEK;
     for (const id of universeIds) {
       const r = byId.get(id);
       const coverage7 = r ? Math.min(Number(r.n7), Number(r.np7)) / week : 0;
       const enough28 = r && Math.min(Number(r.n28), Number(r.np28)) / (4 * week) >= MIN_COVERAGE;
+      const enough1 = r && Math.min(Number(r.n1), Number(r.np1)) >= MIN_DAY_BUCKETS;
+      const enough30 =
+        r && Math.min(Number(r.n30), Number(r.np30)) / ((30 / 7) * week) >= MIN_COVERAGE;
       const avg7 = r?.avg7 ?? null;
+      const u = current.get(id);
+      const gain = gains.get(id);
       const tier = tierFor({
         avg7,
         inChartToday: inChart.has(id),
-        trackedForDays: (now.getTime() - (firstSeen.get(id) ?? now).getTime()) / DAY_MS,
+        trackedForDays: (now.getTime() - (u?.firstSeenAt ?? now).getTime()) / DAY_MS,
       });
+      const signals = {
+        avg1: enough1 ? (r?.avg1 ?? null) : null,
+        prior1: enough1 ? (r?.prior1 ?? null) : null,
+        avg7,
+        prior7: r && Number(r.np7) > 0 ? r.prior7 : null,
+        coverage7: Math.min(1, coverage7),
+        avg30: enough30 ? (r?.avg30 ?? null) : null,
+        prior30: enough30 ? (r?.prior30 ?? null) : null,
+        visits: u?.visits === null || u?.visits === undefined ? null : Number(u.visits),
+        visitsGain7: gain?.d7 === undefined || gain.d7 === null ? null : Number(gain.d7),
+        upVotes: u?.upVotes ?? null,
+        downVotes: u?.downVotes ?? null,
+        createdAt: u?.robloxCreatedAt ?? null,
+      };
       await this.db.marketUniverse.update({
         where: { universeId: id },
         data: {
           avg7,
-          prior7: r && Number(r.np7) > 0 ? r.prior7 : null,
-          coverage7: Math.min(1, coverage7),
+          prior7: signals.prior7,
+          coverage7: signals.coverage7,
+          avg1: signals.avg1,
+          prior1: signals.prior1,
+          avg30: signals.avg30,
+          prior30: signals.prior30,
+          visitsGain1: gain?.d1 ?? null,
+          visitsGain7: gain?.d7 ?? null,
+          visitsGain30: gain?.d30 ?? null,
+          opportunity: opportunityScore(signals, now)?.score ?? null,
+          momentum: momentumOf(signals),
           avg28: enough28 ? (r?.avg28 ?? null) : null,
           prior28: enough28 ? (r?.prior28 ?? null) : null,
           volatility: volatility(r?.daily ?? []),
@@ -303,6 +408,146 @@ export class MarketCollector {
     return universeIds.length;
   }
 
+  /**
+   * Visits gained over 1, 7 and 30 days: the latest reading minus the newest reading at or before
+   * each cut-off. Null when no reading is old enough, so a gain is never extrapolated.
+   */
+  private async visitGains(universeIds: readonly string[], now: Date) {
+    const rows = await this.db.$queryRaw<
+      { universe_id: string; d1: bigint | null; d7: bigint | null; d30: bigint | null }[]
+    >`
+      WITH latest AS (
+        SELECT DISTINCT ON (universe_id) universe_id, visits
+        FROM market_samples
+        WHERE universe_id IN (${Prisma.join(universeIds)}) AND visits IS NOT NULL
+        ORDER BY universe_id, sampled_at DESC
+      ), at_cut AS (
+        SELECT c.days, s.universe_id, s.visits
+        FROM (VALUES (1), (7), (30)) AS c(days)
+        CROSS JOIN LATERAL (
+          SELECT DISTINCT ON (universe_id) universe_id, visits
+          FROM market_samples
+          WHERE universe_id IN (${Prisma.join(universeIds)}) AND visits IS NOT NULL
+            AND sampled_at <= ${now}::timestamptz - make_interval(days => c.days)
+            AND sampled_at > ${now}::timestamptz - make_interval(days => c.days + 2)
+          ORDER BY universe_id, sampled_at DESC
+        ) s
+      )
+      SELECT l.universe_id,
+        l.visits - max(a.visits) FILTER (WHERE a.days = 1) AS d1,
+        l.visits - max(a.visits) FILTER (WHERE a.days = 7) AS d7,
+        l.visits - max(a.visits) FILTER (WHERE a.days = 30) AS d30
+      FROM latest l LEFT JOIN at_cut a ON a.universe_id = l.universe_id
+      GROUP BY l.universe_id, l.visits`;
+    const nonNegative = (v: bigint | null) => (v === null || v < 0n ? null : v);
+    return new Map(
+      rows.map((r) => [
+        r.universe_id,
+        { d1: nonNegative(r.d1), d7: nonNegative(r.d7), d30: nonNegative(r.d30) },
+      ]),
+    );
+  }
+
+  /** Rolls readings from `from`'s UTC day onward into market_daily, which outlives raw samples. */
+  private async rollup(universeIds: readonly string[], from: Date, now: Date) {
+    if (universeIds.length === 0) return;
+    await this.db.$executeRaw`
+      INSERT INTO market_daily (universe_id, day, avg, peak, low, samples, visits)
+      SELECT universe_id, (sampled_at AT TIME ZONE 'UTC')::date, avg(playing)::float8,
+             max(playing), min(playing), count(*)::int, max(visits)
+      FROM market_samples
+      WHERE universe_id IN (${Prisma.join(universeIds)})
+        AND sampled_at >= (date_trunc('day', ${from}::timestamptz AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+        AND sampled_at <= ${now}
+      GROUP BY 1, 2
+      ON CONFLICT (universe_id, day) DO UPDATE SET
+        avg = EXCLUDED.avg, peak = EXCLUDED.peak, low = EXCLUDED.low,
+        samples = EXCLUDED.samples, visits = EXCLUDED.visits`;
+  }
+
+  /**
+   * Grows the tracked set beyond the charts, one call each per run: Roblox's related games for the
+   * best-scoring game not asked about this week, and the other games of one creator.
+   */
+  private async expand(result: CollectorResult) {
+    const now = this.clock();
+    const stale = new Date(now.getTime() - EXPAND_EVERY_MS);
+    const live = { hiddenAt: null, isDemo: this.source.isDemo, sampledAt: { not: null } };
+    const seed = await this.db.marketUniverse.findFirst({
+      where: { ...live, OR: [{ relatedAt: null }, { relatedAt: { lt: stale } }] },
+      orderBy: [
+        { opportunity: { sort: 'desc', nulls: 'last' } },
+        { avg7: { sort: 'desc', nulls: 'last' } },
+      ],
+      select: { universeId: true },
+    });
+    if (seed) {
+      const related = await this.source.related(seed.universeId).catch(this.skipUnlessLimited);
+      await this.db.marketUniverse.update({
+        where: { universeId: seed.universeId },
+        data: { relatedAt: now },
+      });
+      if (related.length > 0) {
+        result.discovered += await this.addTracked(related, 'related', now);
+        await this.db.$transaction([
+          this.db.marketRelated.deleteMany({ where: { universeId: seed.universeId } }),
+          this.db.marketRelated.createMany({
+            data: related.slice(0, 24).map((g, i) => ({
+              universeId: seed.universeId,
+              relatedId: g.universeId,
+              rank: i + 1,
+              seenAt: now,
+            })),
+            skipDuplicates: true,
+          }),
+        ]);
+      }
+    }
+    const creator = await this.db.marketUniverse.findFirst({
+      where: {
+        ...live,
+        creatorId: { not: null },
+        creatorType: { in: ['User', 'Group'] },
+        OR: [{ creatorListedAt: null }, { creatorListedAt: { lt: stale } }],
+      },
+      orderBy: { avg7: { sort: 'desc', nulls: 'last' } },
+      select: { creatorId: true, creatorType: true },
+    });
+    if (creator?.creatorId) {
+      const type = creator.creatorType === 'Group' ? 'Group' : 'User';
+      const games = await this.source
+        .creatorGames(type, creator.creatorId)
+        .catch(this.skipUnlessLimited);
+      await this.db.marketUniverse.updateMany({
+        where: { creatorId: creator.creatorId, creatorType: type },
+        data: { creatorListedAt: now },
+      });
+      result.discovered += await this.addTracked(games, 'creator', now);
+    }
+  }
+
+  private readonly skipUnlessLimited = (error: unknown): RelatedGame[] => {
+    if (error instanceof MarketRateLimited) throw error;
+    return [];
+  };
+
+  private async addTracked(games: RelatedGame[], source: string, now: Date): Promise<number> {
+    if (games.length === 0) return 0;
+    const created = await this.db.marketUniverse.createMany({
+      data: games.map((g) => ({
+        universeId: g.universeId,
+        rootPlaceId: g.rootPlaceId,
+        name: g.name,
+        source: this.source.isDemo ? 'demo' : source,
+        isDemo: this.source.isDemo,
+        tier: 'COLD' as const,
+        nextSampleAt: now,
+      })),
+      skipDuplicates: true,
+    });
+    return created.count;
+  }
+
   private async purge() {
     const now = this.clock().getTime();
     await this.db.marketSample.deleteMany({
@@ -310,6 +555,9 @@ export class MarketCollector {
     });
     await this.db.marketChartObservation.deleteMany({
       where: { observedAt: { lt: new Date(now - CHART_RETENTION_DAYS * DAY_MS) } },
+    });
+    await this.db.marketRelated.deleteMany({
+      where: { seenAt: { lt: new Date(now - 4 * EXPAND_EVERY_MS) } },
     });
   }
 }

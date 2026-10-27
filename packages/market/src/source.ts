@@ -7,7 +7,10 @@ export interface PublicGameStats {
   name: string;
   creatorName: string | null;
   creatorType: 'User' | 'Group' | null;
+  creatorId: string | null;
   genre: string | null;
+  subgenre: string | null;
+  maxPlayers: number | null;
   playing: number;
   visits: number;
   favorites: number;
@@ -38,6 +41,13 @@ export interface ChartSnapshot {
   entries: ChartEntry[];
 }
 
+/** A game Roblox lists as related to another, or as made by one creator. */
+export interface RelatedGame {
+  universeId: string;
+  rootPlaceId: string;
+  name: string;
+}
+
 /** Where Market reads public Roblox data. Every method may throw MarketRateLimited. */
 export interface MarketSource {
   readonly isDemo: boolean;
@@ -45,6 +55,12 @@ export interface MarketSource {
   games(universeIds: readonly string[]): Promise<Map<string, PublicGameStats>>;
   votes(universeIds: readonly string[]): Promise<Map<string, PublicVotes>>;
   icons(universeIds: readonly string[]): Promise<Map<string, string>>;
+  /** Wide 768x432 thumbnails, first image per game. */
+  thumbnails(universeIds: readonly string[]): Promise<Map<string, string>>;
+  /** Roblox's related-games list for one experience. */
+  related(universeId: string): Promise<RelatedGame[]>;
+  /** Public games of one user or group, newest first. */
+  creatorGames(type: 'User' | 'Group', creatorId: string): Promise<RelatedGame[]>;
   chart(sortId: string): Promise<ChartSnapshot | null>;
   universeOfPlace(placeId: string): Promise<string | null>;
   /** Demo only: made-up past readings so a fresh dev database has trends to show. */
@@ -86,10 +102,16 @@ const GamesResponse = z.object({
       favoritedCount: count,
       genre_l1: z.string().nullish().catch(null),
       genre: z.string().nullish().catch(null),
+      genre_l2: z.string().nullish().catch(null),
+      maxPlayers: z.number().int().positive().nullish().catch(null),
       created: date,
       updated: date,
       creator: z
-        .object({ name: z.string().nullish(), type: z.string().nullish() })
+        .object({
+          id: z.number().int().positive().nullish().catch(null),
+          name: z.string().nullish(),
+          type: z.string().nullish(),
+        })
         .nullish()
         .catch(null),
     }),
@@ -102,6 +124,36 @@ const VotesResponse = z.object({
 
 const IconsResponse = z.object({
   data: z.array(z.object({ targetId: id, state: z.string(), imageUrl: z.string().nullish() })),
+});
+
+const ThumbnailsResponse = z.object({
+  data: z.array(
+    z.object({
+      universeId: id,
+      thumbnails: z
+        .array(z.object({ state: z.string(), imageUrl: z.string().nullish() }))
+        .catch([]),
+    }),
+  ),
+});
+
+const RecommendationsResponse = z.object({
+  games: z
+    .array(
+      z.object({
+        universeId: id,
+        placeId: id,
+        name: z.string(),
+        isSponsored: z.boolean().catch(false),
+      }),
+    )
+    .catch([]),
+});
+
+const CreatorGamesResponse = z.object({
+  data: z
+    .array(z.object({ id, name: z.string(), rootPlace: z.object({ id }).nullish().catch(null) }))
+    .catch([]),
 });
 
 const SortContentResponse = z.object({
@@ -168,7 +220,10 @@ export class RobloxMarketSource implements MarketSource {
         name: clean(g.name, 200),
         creatorName: g.creator?.name ? clean(g.creator.name, 100) : null,
         creatorType: type === 'User' || type === 'Group' ? type : null,
+        creatorId: g.creator?.id ? String(g.creator.id) : null,
         genre: genreOf(g.genre_l1 ?? g.genre),
+        subgenre: subgenreOf(g.genre_l2),
+        maxPlayers: g.maxPlayers ?? null,
         playing: g.playing,
         visits: g.visits,
         favorites: g.favoritedCount,
@@ -200,6 +255,48 @@ export class RobloxMarketSource implements MarketSource {
       body.data
         .filter((i) => i.state === 'Completed' && i.imageUrl && ICON_HOST.test(i.imageUrl))
         .map((i) => [i.targetId, i.imageUrl ?? '']),
+    );
+  }
+
+  async thumbnails(universeIds: readonly string[]): Promise<Map<string, string>> {
+    const ids = valid(universeIds);
+    if (ids.length === 0) return new Map();
+    const body = await this.get(
+      `https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${ids.join(',')}&countPerUniverse=1&defaults=true&size=768x432&format=Png&isCircular=false`,
+      ThumbnailsResponse,
+    );
+    const out = new Map<string, string>();
+    for (const t of body.data) {
+      const first = t.thumbnails[0];
+      if (first?.state === 'Completed' && first.imageUrl && ICON_HOST.test(first.imageUrl)) {
+        out.set(t.universeId, first.imageUrl);
+      }
+    }
+    return out;
+  }
+
+  async related(universeId: string): Promise<RelatedGame[]> {
+    if (valid([universeId]).length === 0) return [];
+    const body = await this.get(
+      `https://games.roblox.com/v1/games/recommendations/game/${universeId}?maxRows=24`,
+      RecommendationsResponse,
+    );
+    return body.games
+      .filter((g) => !g.isSponsored && g.universeId !== universeId)
+      .map((g) => ({ universeId: g.universeId, rootPlaceId: g.placeId, name: clean(g.name, 200) }));
+  }
+
+  async creatorGames(type: 'User' | 'Group', creatorId: string): Promise<RelatedGame[]> {
+    if (valid([creatorId]).length === 0) return [];
+    const path = type === 'Group' ? 'groups' : 'users';
+    const body = await this.get(
+      `https://games.roblox.com/v2/${path}/${creatorId}/games?accessFilter=Public&limit=50&sortOrder=Desc`,
+      CreatorGamesResponse,
+    );
+    return body.data.flatMap((g) =>
+      g.rootPlace
+        ? [{ universeId: g.id, rootPlaceId: g.rootPlace.id, name: clean(g.name, 200) }]
+        : [],
     );
   }
 
@@ -260,6 +357,12 @@ export class RobloxMarketSource implements MarketSource {
     if (!response.ok) throw new Error(`Roblox responded ${response.status}`);
     return schema.parse(await response.json());
   }
+}
+
+/** "RPG > Action RPG" or "Action RPG" → "Action RPG". */
+function subgenreOf(value: string | null | undefined): string | null {
+  const last = value?.split('>').pop()?.trim();
+  return last ? genreOf(last) : null;
 }
 
 function valid(ids: readonly string[]): string[] {
