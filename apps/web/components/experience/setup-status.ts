@@ -20,6 +20,6 @@ export function useSetupStatus() {
     studio,
     studioConnected: studio.length > 0,
     reviewed: project.lastAudit !== null,
-    pending: analytics.pending || (can('studio.read') && tokens.isPending),
+    pending: analytics.pending || (can('studio.read') && tokens.isPending && !tokens.isError),
   };
 }

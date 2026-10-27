@@ -12,6 +12,7 @@ import { PromptInput } from '@/components/ai/prompt-input';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { useShellLayout } from '@/components/app/shell-layout';
+import { Hint } from '@/components/app/sidebar';
 import { LogoMark } from '@/components/brand';
 import { LiveSteps, useStarters } from '@/components/ops/conversations';
 import { DraftList } from '@/components/work/task-drafts';
@@ -40,6 +41,9 @@ const STARTERS = [
 ];
 
 /** Whether the panel can show here: not on the AI workspace itself, and only when AI is on. */
+
+const headerButton =
+  'rounded-md p-1.5 text-fg-3 hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 export function useAgentPanelAvailable(): boolean {
   const { org, can } = useOrg();
   const pathname = usePathname();
@@ -111,31 +115,25 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
           {data ? displayTitle(data, data.messages[0]?.text) : 'New chat'}
         </h2>
         {id ? (
-          <button
-            type="button"
-            onClick={() => setId(undefined)}
-            className="rounded-md p-1.5 text-fg-3 hover:bg-surface-2 hover:text-fg"
-          >
-            <Plus aria-hidden className="size-3.5" />
-            <span className="sr-only">New chat</span>
-          </button>
+          <Hint label="New chat" side="bottom">
+            <button type="button" onClick={() => setId(undefined)} className={headerButton}>
+              <Plus aria-hidden className="size-3.5" />
+              <span className="sr-only">New chat</span>
+            </button>
+          </Hint>
         ) : null}
-        <Link
-          href={href(id ? `/ai?c=${id}` : '/ai')}
-          onClick={onClose}
-          className="rounded-md p-1.5 text-fg-3 hover:bg-surface-2 hover:text-fg"
-        >
-          <Maximize2 aria-hidden className="size-3.5" />
-          <span className="sr-only">Open in the AI workspace</span>
-        </Link>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md p-1.5 text-fg-3 hover:bg-surface-2 hover:text-fg"
-        >
-          <X aria-hidden className="size-3.5" />
-          <span className="sr-only">Close the agent</span>
-        </button>
+        <Hint label="Open in the AI workspace" side="bottom">
+          <Link href={href(id ? `/ai?c=${id}` : '/ai')} onClick={onClose} className={headerButton}>
+            <Maximize2 aria-hidden className="size-3.5" />
+            <span className="sr-only">Open in the AI workspace</span>
+          </Link>
+        </Hint>
+        <Hint label="Close the agent" shortcut="⌘J" side="bottom">
+          <button type="button" onClick={onClose} className={headerButton}>
+            <X aria-hidden className="size-3.5" />
+            <span className="sr-only">Close the agent</span>
+          </button>
+        </Hint>
       </header>
 
       {id ? (

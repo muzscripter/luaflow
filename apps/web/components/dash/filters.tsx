@@ -139,7 +139,9 @@ export function FilterBar({
       {compare ? <CompareToggle /> : null}
       {children}
       {right ? (
-        <div className="ml-auto flex items-center gap-2 text-2xs text-fg-3">{right}</div>
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 text-2xs text-fg-3">
+          {right}
+        </div>
       ) : null}
     </div>
   );

@@ -256,7 +256,7 @@ export function DataTable<T extends RowData>({
                                 'size-3',
                                 sorted
                                   ? 'text-fg-2'
-                                  : 'text-fg-4 opacity-0 group-hover:opacity-100',
+                                  : 'text-fg-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
                               )}
                             />
                           </button>

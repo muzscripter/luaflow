@@ -3,7 +3,7 @@
 import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Dialog, Tooltip } from 'radix-ui';
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
 import { ReportProblemDialog } from '@/components/trust/report-problem';
@@ -25,6 +25,7 @@ import {
 import { SidebarContents } from './sidebar';
 import { TopBar, TrailProvider } from './top-bar';
 import { VerifyEmailBanner } from './verify-banner';
+import { useReturnFocus } from '@/lib/use-return-focus';
 
 /*
  * The app's frame, after Linear's desktop app: a sidebar that is full, an icon rail or a phone
@@ -43,14 +44,38 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** The narrowest the page panel gets beside the sidebar and agent panel on a desktop layout. */
+const PAGE_MIN = 440;
+
+const subscribeResize = (onChange: () => void) => {
+  window.addEventListener('resize', onChange);
+  return () => window.removeEventListener('resize', onChange);
+};
+
+/** Window width; on the server, wide enough that saved widths are used as they are. */
+function useViewportWidth() {
+  return useSyncExternalStore(
+    subscribeResize,
+    () => window.innerWidth,
+    () => 4096,
+  );
+}
+
 function Frame({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const returnFocus = useReturnFocus(mobileOpen);
   const layout = useShellLayout();
   const agentAvailable = useAgentPanelAvailable();
   // The AI workspace and inbox fill the panel exactly, so their composers stay in view.
   const fill = /^\/app\/[^/]+\/(ai|inbox)$/.test(usePathname());
   const showAgent = agentAvailable && layout.aiOpen && !layout.focus;
-  const sidebarWidth = layout.collapsed ? SIDEBAR_RAIL : layout.sidebarWidth;
+  // Saved widths come from whatever screen they were set on: fit them to this one so the page
+  // always keeps at least PAGE_MIN.
+  const viewport = useViewportWidth();
+  const sidebarMax = Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, Math.floor(viewport * 0.25)));
+  const sidebarWidth = layout.collapsed ? SIDEBAR_RAIL : Math.min(layout.sidebarWidth, sidebarMax);
+  const aiMax = Math.max(AI_MIN, Math.min(AI_MAX, viewport - sidebarWidth - PAGE_MIN - 8));
+  const aiWidth = Math.min(layout.aiWidth, aiMax);
 
   return (
     <div className="flex min-h-dvh bg-frame lg:h-dvh lg:overflow-hidden">
@@ -71,9 +96,9 @@ function Frame({ children }: { children: ReactNode }) {
             <ResizeHandle
               label="Sidebar width"
               side="right"
-              width={layout.sidebarWidth}
+              width={sidebarWidth}
               min={SIDEBAR_MIN}
-              max={SIDEBAR_MAX}
+              max={sidebarMax}
               onResize={layout.setSidebarWidth}
               onReset={() => layout.setSidebarWidth(SIDEBAR_DEFAULT)}
             />
@@ -84,6 +109,7 @@ function Frame({ children }: { children: ReactNode }) {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 lg:hidden" />
           <Dialog.Content
+            onCloseAutoFocus={returnFocus}
             aria-describedby={undefined}
             className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-frame lg:hidden"
           >
@@ -111,23 +137,27 @@ function Frame({ children }: { children: ReactNode }) {
           )}
         >
           <TopBar onOpenMenu={() => setMobileOpen(true)} />
-          <VerifyEmailBanner />
-          <AnnouncementBanner />
+          {layout.focus ? null : (
+            <>
+              <VerifyEmailBanner />
+              <AnnouncementBanner />
+            </>
+          )}
           <main id="main" className={cn('min-w-0 flex-1', fill && 'flex min-h-0 flex-col')}>
             {children}
           </main>
         </div>
         {showAgent ? (
           <aside
-            style={{ width: layout.aiWidth }}
+            style={{ width: aiWidth }}
             className="relative hidden shrink-0 border-l border-line lg:block"
           >
             <ResizeHandle
               label="Agent panel width"
               side="left"
-              width={layout.aiWidth}
+              width={aiWidth}
               min={AI_MIN}
-              max={AI_MAX}
+              max={aiMax}
               onResize={layout.setAiWidth}
               onReset={() => layout.setAiWidth(AI_DEFAULT)}
             />

@@ -16,7 +16,7 @@ import { timeAgo } from '@/lib/format';
 import { useHealth } from '@/lib/queries';
 import { useReleases } from '@/lib/work';
 import { PinButton } from '@/components/library/pin-button';
-import { LoadingState } from '@/components/states';
+import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useExperience } from '../experience-context';
@@ -56,7 +56,18 @@ export function GameHomePage() {
     <GameFilters>
       <GameHeader connected={status.analytics.connected} />
       <PageBody width="wide" className="space-y-6">
-        {status.pending ? (
+        {status.analytics.failed ? (
+          <ErrorState
+            title="Couldn’t check this game’s analytics connection"
+            action={
+              <Button variant="secondary" size="sm" onClick={status.analytics.retry}>
+                Try again
+              </Button>
+            }
+          >
+            ShipLua’s own request failed, not Roblox. Your data is safe.
+          </ErrorState>
+        ) : status.pending ? (
           <LoadingState />
         ) : status.analytics.connected ? (
           <Numbers />

@@ -3,6 +3,7 @@ import {
   canCompare,
   hoursPlayed,
   joinByDate,
+  latestDay,
   lastDays,
   priorDays,
   revenuePerDailyUser,
@@ -79,6 +80,15 @@ describe('derived series', () => {
     expect(hoursPlayed(series([30, 60]), series([120]))).toEqual([
       { date: day(0), value: 60, status: 'Valid' },
     ]);
+  });
+
+  it('cuts several series from the newest day, so a late metric cannot widen the range', () => {
+    const recent = [{ date: '2026-10-20' }, { date: '2026-10-26' }];
+    const late = [{ date: '2026-09-01' }, { date: '2026-09-26' }];
+    const end = latestDay([{ points: late }, { points: recent }]);
+    expect(end).toBe('2026-10-26');
+    expect(lastDays(late, 28, end)).toEqual([]);
+    expect(latestDay([])).toBeUndefined();
   });
 
   it('joins series newest first with gaps as null', () => {
