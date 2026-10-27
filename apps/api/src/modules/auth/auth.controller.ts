@@ -201,7 +201,11 @@ export class AuthController {
 
   @Get('me')
   me(@Auth() auth: RequestAuth): AuthResponse {
-    return { user: toUserDto(auth.user), csrfToken: auth.csrfToken };
+    // Only decides whether the admin link shows; every admin route re-checks email and MFA.
+    const platformAdmin =
+      auth.user.emailVerifiedAt !== null &&
+      this.config.platformAdmins.includes(auth.user.email.toLowerCase());
+    return { user: toUserDto(auth.user), csrfToken: auth.csrfToken, platformAdmin };
   }
 
   @Get('sessions')

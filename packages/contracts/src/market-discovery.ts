@@ -253,6 +253,11 @@ export const MarketOpportunitiesResponseSchema = z.object({
   counts: z.record(MarketOpportunityKindSchema, z.number().int().nonnegative()),
   isDemo: z.boolean(),
   collecting: z.boolean(),
+  /** Set when the member's plan shows only the top opportunities. */
+  locked: z
+    .object({ visible: z.number().int().nonnegative(), hidden: z.number().int().nonnegative() })
+    .nullable()
+    .optional(),
 });
 export type MarketOpportunitiesResponse = z.infer<typeof MarketOpportunitiesResponseSchema>;
 

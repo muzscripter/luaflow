@@ -16,6 +16,8 @@ export type {
   Invitation,
   LiveOpsEvent,
   BillingAccount,
+  CompPlan,
+  GiftCode,
   CreditBucket,
   CreditReservation,
   CreditLedgerEntry,

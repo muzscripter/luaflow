@@ -33,6 +33,7 @@ const fakeStripe: StripePort = {
   createPortalSession: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/x' }),
   cancelSubscription: () => Promise.reject(new Error('not used here')),
   listPayments: () => Promise.resolve([]),
+  listCards: () => Promise.resolve([]),
   createRefund: () => Promise.reject(new Error('not used here')),
 };
 const prices = {
@@ -280,7 +281,7 @@ describe('BillingService', () => {
       },
     });
     const result = await billing.redeemCode(ctx, code.toLowerCase().replace('-', ' '));
-    expect(result.credits).toBe(500);
+    expect(result).toMatchObject({ kind: 'credits', credits: 500 });
     expect((await balance(ctx.org.id)).PROMO).toBe(500);
     await expect(billing.redeemCode(ctx, code)).rejects.toMatchObject({ code: 'not_found' });
     const other = await studio();
@@ -288,6 +289,73 @@ describe('BillingService', () => {
     await expect(billing.redeemCode(other, 'WRONG-CODE')).rejects.toMatchObject({
       code: 'not_found',
     });
+  });
+
+  it('sells a plan gift that another studio redeems once, and revokes unredeemed gifts on refund', async () => {
+    const buyer = await studio();
+    const { url } = await billing.giftCheckout(
+      buyer,
+      { kind: 'plan', plan: 'STUDIO', months: 3, message: 'Good luck with the launch' },
+      'owner@example.com',
+    );
+    expect(url).toContain('checkout.stripe.com');
+    // Not usable until Stripe says it was paid.
+    expect(await billing.gifts(buyer)).toHaveLength(0);
+    const pending = await db.giftCode.findFirstOrThrow({ where: { buyerOrgId: buyer.org.id } });
+    expect(pending.amountCents).toBe(39 * 3 * 100);
+
+    const customer = `cus_${buyer.org.id.slice(-12)}`;
+    const session = (amount: number, giftId: string, intent: string) => ({
+      id: `cs_${uuidv7()}`,
+      mode: 'payment',
+      payment_status: 'paid',
+      customer,
+      currency: 'usd',
+      amount_total: amount,
+      payment_intent: intent,
+      metadata: { org_id: buyer.org.id, item: `gift:${giftId}` },
+    });
+    // A wrong amount never makes the code usable.
+    expect(
+      await deliver(send('checkout.session.completed', session(100, pending.id, 'pi_bad'))),
+    ).toEqual({ status: 'needs_review' });
+    expect(
+      await deliver(
+        send(
+          'checkout.session.completed',
+          session(11_700, pending.id, `pi_g_${pending.id.slice(-8)}`),
+        ),
+      ),
+    ).toEqual({ status: 'processed' });
+    const [gift] = await billing.gifts(buyer);
+    expect(gift).toMatchObject({ status: 'PAID', plan: 'STUDIO', months: 3 });
+    expect(gift?.code).toMatch(/^GIFT-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+
+    const friend = await studio();
+    const result = await billing.redeemCode(friend, gift?.code?.toLowerCase() ?? '');
+    expect(result).toMatchObject({ kind: 'plan', plan: 'STUDIO' });
+    const overview = await billing.overview(friend);
+    expect(overview.effectivePlan).toBe('STUDIO');
+    expect(overview.comp).toMatchObject({ plan: 'STUDIO', source: 'Gift from Billing test' });
+    expect(overview.balances.monthly).toBe(3_000);
+    expect(overview.nextPayment).toBeNull();
+    await expect(billing.redeemCode(await studio(), gift?.code ?? '')).rejects.toMatchObject({
+      code: 'not_found',
+    });
+
+    // A credits gift refunded before anyone redeems it stops working.
+    await billing.giftCheckout(buyer, { kind: 'credits', pack: 'credits_1000' }, 'o@example.com');
+    const second = await db.giftCode.findFirstOrThrow({
+      where: { buyerOrgId: buyer.org.id, status: 'PENDING', kind: 'CREDITS' },
+    });
+    const intent = `pi_g2_${second.id.slice(-8)}`;
+    await deliver(send('checkout.session.completed', session(1_000, second.id, intent)));
+    await deliver(
+      send('charge.refunded', { id: `ch_${uuidv7()}`, customer, payment_intent: intent }),
+    );
+    expect((await db.giftCode.findUniqueOrThrow({ where: { id: second.id } })).status).toBe(
+      'REVOKED',
+    );
   });
 
   it('says payments are off without Stripe', async () => {

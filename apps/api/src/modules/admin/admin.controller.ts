@@ -16,6 +16,8 @@ import {
   type AdminRefundRequest,
   type AdminRejectReferralRequest,
   type AdminRemoveMemberRequest,
+  AdminCompPlanRequestSchema,
+  type AdminCompPlanRequest,
   AdminCreateBetaCodeRequestSchema,
   AdminFreezeRequestSchema,
   AdminGrantCreditsRequestSchema,
@@ -107,6 +109,19 @@ export class AdminController {
   ): Promise<void> {
     const admin = await this.as(auth);
     await this.admin.grantCredits(admin, params.id, body, meta);
+  }
+
+  @Put('studios/:id/plan')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async compPlan(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminCompPlanRequestSchema)) body: AdminCompPlanRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.setCompPlan(admin, params.id, body, meta);
   }
 
   @Put('studios/:id/freeze')

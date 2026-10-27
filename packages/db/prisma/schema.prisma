@@ -265,6 +265,8 @@ model Organization {
   productReports       ProductReport[]
 
   billingAccount     BillingAccount?
+  giftCodes          GiftCode[]
+  compPlan           CompPlan?
   creditBuckets      CreditBucket[]
   creditReservations CreditReservation[]
   creditLedger       CreditLedgerEntry[]
@@ -2087,6 +2089,68 @@ model AccessInviteUse {
   @@unique([userId])
   @@index([inviteId])
   @@map("access_invite_uses")
+}
+
+/// A plan given without a subscription: a redeemed gift or a ShipLua team grant. It applies until
+/// `until` whenever it is higher than what the studio pays for. Kept apart from billing_accounts
+/// so Stripe's state there stays exactly what Stripe says.
+model CompPlan {
+  orgId     String      @id @map("org_id") @db.Uuid
+  plan      BillingPlan
+  until     DateTime    @db.Timestamptz(3)
+  /// Shown to the owner, e.g. "Gift from Acme Games" or "ShipLua team".
+  source    String      @db.VarChar(120)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("comp_plans")
+}
+
+enum GiftKind {
+  PLAN
+  CREDITS
+}
+
+enum GiftStatus {
+  /// Checkout started, not paid yet.
+  PENDING
+  PAID
+  REDEEMED
+  /// Refunded or disputed before anyone redeemed it.
+  REVOKED
+}
+
+/// A plan or credits a studio owner bought for someone else. The code is shown to the buyer's
+/// owners so they can pass it on, like a gift card; whoever types it in redeems it once.
+/// Outside RLS (redeemed by code from another studio); every query filters in code.
+model GiftCode {
+  id               String     @id @db.Uuid
+  code             String     @db.VarChar(24)
+  kind             GiftKind
+  plan             BillingPlan?
+  months           Int?
+  credits          Int?
+  /// Cents charged, checked against the webhook's amount.
+  amountCents      Int        @map("amount_cents")
+  status           GiftStatus @default(PENDING)
+  buyerOrgId       String     @map("buyer_org_id") @db.Uuid
+  buyerUserId      String     @map("buyer_user_id") @db.Uuid
+  /// Optional note shown to whoever redeems it.
+  message          String?    @db.VarChar(200)
+  paymentRef       String?    @map("payment_ref") @db.VarChar(64)
+  redeemedOrgId    String?    @map("redeemed_org_id") @db.Uuid
+  redeemedByUserId String?    @map("redeemed_by_user_id") @db.Uuid
+  redeemedAt       DateTime?  @map("redeemed_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  buyerOrg Organization @relation(fields: [buyerOrgId], references: [id], onDelete: Cascade)
+
+  @@unique([code])
+  @@index([buyerOrgId, createdAt])
+  @@index([paymentRef])
+  @@map("gift_codes")
 }
 
 /// A member's shareable referral code. Stored as typed, since it is meant to be shared.

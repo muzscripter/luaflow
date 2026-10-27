@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import { AppError } from '@luaflow/contracts';
-import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db';
+import { withPlatformAdmin, withTenant, type BillingPlan, type DatabaseClient } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { PROMO_CREDIT_VALIDITY_DAYS } from './catalog.js';
 import { INVITE_ONLY_FLAG, randomCode } from './access.js';
 import { hashBetaCode } from './billing.service.js';
-import type { CreditsService } from './credits.js';
+import { addMonths, type CreditsService } from './credits.js';
 import type { StripePort } from './stripe.js';
 
 const DAY_MS = 86_400_000;
@@ -265,7 +265,8 @@ export class PlatformAdminService {
       },
     });
     if (!org) throw new AppError('not_found', 'Studio not found.');
-    const { ledger, usage } = await withPlatformAdmin(this.db, async (tx) => ({
+    const { ledger, usage, comp } = await withPlatformAdmin(this.db, async (tx) => ({
+      comp: await tx.compPlan.findUnique({ where: { orgId } }),
       ledger: await tx.creditLedgerEntry.findMany({
         where: { orgId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -303,6 +304,9 @@ export class PlatformAdminService {
             stripeCustomer: account.stripeCustomerId !== null,
             subscription: account.stripeSubscriptionId !== null,
             cancelAtPeriodEnd: account.cancelAtPeriodEnd,
+            comp: comp
+              ? { plan: comp.plan, until: comp.until.toISOString(), source: comp.source }
+              : null,
           }
         : null,
       ledger: ledger.map((entry) => ({
@@ -354,6 +358,52 @@ export class PlatformAdminService {
         },
         tx,
       );
+    });
+  }
+
+  /**
+   * Gives a studio a plan for some months without a subscription (or takes a given plan away).
+   * Its included credits follow on the studio's next billing read.
+   */
+  async setCompPlan(
+    admin: PlatformAdmin,
+    orgId: string,
+    input: {
+      plan: Exclude<BillingPlan, 'FREE'> | null;
+      months: number;
+      reason: string;
+      confirmSlug: string;
+    },
+    request: RequestMeta = {},
+  ): Promise<void> {
+    const org = await this.requireStudio(orgId, input.confirmSlug);
+    const now = this.clock();
+    await withTenant(this.db, org.id, async (tx) => {
+      await this.credits.lock(tx, org.id);
+      if (input.plan === null) {
+        await tx.compPlan.deleteMany({ where: { orgId: org.id } });
+      } else {
+        const until = addMonths(now, input.months);
+        await tx.compPlan.upsert({
+          where: { orgId: org.id },
+          create: { orgId: org.id, plan: input.plan, until, source: 'ShipLua team' },
+          update: { plan: input.plan, until, source: 'ShipLua team' },
+        });
+      }
+      await this.audit.record(
+        {
+          orgId: org.id,
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.comp_plan_changed',
+          targetType: 'organization',
+          targetId: org.id,
+          metadata: { plan: input.plan, months: input.months, reason: input.reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+      // Re-lock so the new allowance is granted in this same transaction.
+      await this.credits.lock(tx, org.id);
     });
   }
 

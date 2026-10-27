@@ -8,7 +8,8 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, Select } from '@/components/ui/field';
+import { PLAN_NAMES } from '@/lib/billing';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
@@ -77,6 +78,7 @@ type StudioDetail = {
     stripeCustomer: boolean;
     subscription: boolean;
     cancelAtPeriodEnd: boolean;
+    comp: { plan: string; until: string; source: string } | null;
   } | null;
   ledger: {
     id: string;
@@ -423,11 +425,17 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
         <div className="space-y-2 text-sm">
           <p>
             {studio.billing
-              ? `${studio.billing.plan}${studio.billing.status !== 'NONE' ? ` · ${studio.billing.status.toLowerCase()}` : ''} · period ends ${formatDateTime(studio.billing.periodEnd)}`
+              ? `${PLAN_NAMES[studio.billing.plan] ?? studio.billing.plan}${studio.billing.status !== 'NONE' ? ` · ${studio.billing.status.toLowerCase()}` : ''} · period ends ${formatDateTime(studio.billing.periodEnd)}`
               : 'No billing record yet.'}
           </p>
           {studio.billing?.frozen ? (
             <p className="text-danger">AI on hold: {studio.billing.frozenReason}</p>
+          ) : null}
+          {studio.billing?.comp ? (
+            <p className="text-fg-2">
+              Given plan: {PLAN_NAMES[studio.billing.comp.plan] ?? studio.billing.comp.plan} until{' '}
+              {formatDateTime(studio.billing.comp.until)} ({studio.billing.comp.source})
+            </p>
           ) : null}
           <StudioMembers studio={studio} csrfToken={csrfToken} />
           <ul className="text-fg-2">
@@ -457,6 +465,7 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
             <FormError message={errorText(grant.error)} />
             {grant.isSuccess ? <p className="text-sm text-fg-3">Granted.</p> : null}
           </form>
+          <CompPlanForm studio={studio} csrfToken={csrfToken} />
           <form onSubmit={onFreeze} className="space-y-3">
             <p className="text-sm font-medium">
               {studio.billing?.frozen ? 'Resume hosted AI' : 'Put hosted AI on hold'}
@@ -503,6 +512,67 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
         </tbody>
       </table>
     </Panel>
+  );
+}
+
+/** Gives the studio a plan for some months without charging, e.g. Enterprise for a partner. */
+function CompPlanForm({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const set = useMutation({
+    mutationFn: (body: {
+      plan: string | null;
+      months: number;
+      reason: string;
+      confirmSlug: string;
+    }) => apiFetch<void>(`/admin/studios/${studio.id}/plan`, { method: 'PUT', body, csrfToken }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const plan = formText(form, 'plan');
+    set.mutate({
+      plan: plan === 'none' ? null : plan,
+      months: Number(formText(form, 'months')),
+      reason: formText(form, 'reason'),
+      confirmSlug: formText(form, 'confirm'),
+    });
+  }
+  return (
+    <form onSubmit={onSubmit} className="space-y-3">
+      <p className="text-sm font-medium">Give a plan</p>
+      <p className="text-xs text-fg-3">
+        No charge and no renewal. Applies when higher than what the studio pays for; included
+        credits follow right away.
+      </p>
+      <div className="flex gap-3">
+        <Field label="Plan" htmlFor="comp-plan">
+          <Select id="comp-plan" name="plan" defaultValue="STUDIO_PRO">
+            <option value="CREATOR">Pro</option>
+            <option value="STUDIO">Pro Plus</option>
+            <option value="STUDIO_PRO">Enterprise</option>
+            <option value="none">Take the given plan away</option>
+          </Select>
+        </Field>
+        <Field label="Months" htmlFor="comp-months">
+          <Input
+            id="comp-months"
+            name="months"
+            type="number"
+            min={1}
+            max={24}
+            defaultValue={12}
+            required
+          />
+        </Field>
+      </div>
+      <ConfirmFields slug={studio.slug} idPrefix="comp" />
+      <Button type="submit" disabled={set.isPending}>
+        Save plan
+      </Button>
+      <FormError message={errorText(set.error)} />
+      {set.isSuccess ? <p className="text-sm text-fg-3">Saved.</p> : null}
+    </form>
   );
 }
 

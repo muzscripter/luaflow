@@ -51,6 +51,8 @@ export type UserDto = z.infer<typeof UserDtoSchema>;
 export const AuthResponseSchema = z.object({
   user: UserDtoSchema,
   csrfToken: z.string(),
+  /** On /auth/me only: the email is on the ShipLua team list, so the admin link is shown. */
+  platformAdmin: z.boolean().optional(),
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 

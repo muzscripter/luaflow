@@ -33,8 +33,15 @@ export interface PlanDto {
   priceUsdMonthly: number;
   monthlyCredits: number;
   summary: string;
+  highlights: string[];
+  limits: PlanLimitsDto;
   /** False when the server has no Stripe price for it, so it cannot be bought here yet. */
   purchasable: boolean;
+}
+
+export interface PlanLimitsDto {
+  /** Market opportunities a member can see, best first; null means all of them. */
+  marketOpportunities: number | null;
 }
 
 export interface CreditPackDto {
@@ -84,7 +91,66 @@ export interface BillingOverviewDto {
   canManage: boolean;
   /** Whether hosted AI is metered on this server at all. */
   metering: boolean;
+  /** The next charge Stripe will make, when one is scheduled. */
+  nextPayment: { date: string; amountUsd: number; reason: 'renewal' | 'trial_end' } | null;
+  /** A plan given as a gift or by the ShipLua team, while it lasts. */
+  comp: { plan: BillingPlanId; until: string; source: string } | null;
+  gifts: { enabled: boolean; months: number[] };
 }
+
+export interface PaymentCardDto {
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+  isDefault: boolean;
+}
+
+export interface PaymentMethodsDto {
+  /** False when Stripe could not be asked (payments off, no customer yet, or Stripe down). */
+  available: boolean;
+  cards: PaymentCardDto[];
+}
+
+export const GIFT_MONTHS = [1, 3, 12] as const;
+
+export const GiftCheckoutRequestSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('plan'),
+      plan: z.enum(PAID_BILLING_PLANS),
+      months: z.union([z.literal(1), z.literal(3), z.literal(12)]),
+      message: z.string().trim().max(200).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('credits'),
+      pack: z.enum(CREDIT_PACKS),
+      message: z.string().trim().max(200).optional(),
+    })
+    .strict(),
+]);
+export type GiftCheckoutRequest = z.infer<typeof GiftCheckoutRequestSchema>;
+
+export interface GiftCodeDto {
+  id: string;
+  /** Only once paid; a pending gift has no usable code yet. */
+  code: string | null;
+  kind: 'PLAN' | 'CREDITS';
+  plan: BillingPlanId | null;
+  months: number | null;
+  credits: number | null;
+  amountUsd: number;
+  status: 'PENDING' | 'PAID' | 'REDEEMED' | 'REVOKED';
+  message: string | null;
+  redeemedAt: string | null;
+  createdAt: string;
+}
+
+export type RedeemResultDto =
+  | { kind: 'credits'; credits: number; expiresAt: string }
+  | { kind: 'plan'; plan: BillingPlanId; until: string };
 
 export interface UsageEventDto {
   id: string;

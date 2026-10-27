@@ -5,7 +5,7 @@ import {
   type MarketOpportunityCardDto,
   type MarketOpportunityKind,
 } from '@luaflow/contracts';
-import { Radar } from 'lucide-react';
+import { Lock, Radar } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
@@ -126,6 +126,8 @@ export function OpportunitiesPage() {
         <EmptyState icon={Radar} title="Opportunities could not be loaded">
           {opp.error.message}
         </EmptyState>
+      ) : data && data.cards.length === 0 && data.locked ? (
+        <LockedOpportunities hidden={data.locked.hidden} visible={data.locked.visible} />
       ) : data && data.cards.length === 0 ? (
         <EmptyState icon={Radar} title="Nothing qualifies yet">
           Opportunities need at least a comparable week of readings per game. As history fills in,
@@ -140,9 +142,12 @@ export function OpportunitiesPage() {
               rank={(page - 1) * data.pageSize + i + 1}
             />
           ))}
+          {data.locked ? (
+            <LockedOpportunities hidden={data.locked.hidden} visible={data.locked.visible} />
+          ) : null}
           <Pager
             page={data.page}
-            total={data.total}
+            total={data.locked ? data.locked.visible : data.total}
             pageSize={data.pageSize}
             onPage={(p) => {
               go({ page: p === 1 ? null : String(p) });
@@ -152,6 +157,33 @@ export function OpportunitiesPage() {
         </div>
       ) : null}
     </MarketShell>
+  );
+}
+
+/** Shown below the top opportunities a plan includes. */
+function LockedOpportunities({ hidden, visible }: { hidden: number; visible: number }) {
+  const { href } = useOrg();
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-xl bg-surface p-4 hairline">
+      <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-accent">
+        <Lock className="size-4" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">
+          {num(hidden)} more {hidden === 1 ? 'opportunity' : 'opportunities'} on a bigger plan
+        </p>
+        <p className="text-xs text-fg-3">
+          Your plan shows the top {num(visible)}. Pro shows the top 25; Pro Plus and Enterprise show
+          all of them.
+        </p>
+      </div>
+      <Link
+        href={href('/billing')}
+        className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
+      >
+        See plans
+      </Link>
+    </div>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   withTenant,
   type BillingAccount,
   type BillingPlan,
+  type CompPlan,
   type CreditBucket,
   type CreditBucketKind,
   type CreditEntryKind,
@@ -12,7 +13,7 @@ import {
   type TransactionClient,
 } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
-import { PAST_DUE_GRACE_DAYS, TRIAL_CREDITS, planById } from './catalog.js';
+import { PAST_DUE_GRACE_DAYS, TRIAL_CREDITS, higherPlan, planById } from './catalog.js';
 import {
   HOLD_CREDITS,
   costMicros,
@@ -85,8 +86,13 @@ export function addMonths(date: Date, months: number): Date {
   return result;
 }
 
-/** The plan whose allowance applies right now, after trials, grace periods and cancellations. */
-export function effectivePlan(account: BillingAccount, now: Date): BillingPlan {
+/** A billing row plus the studio's gifted plan, when lock() loaded one. */
+export type BillingAccountView = BillingAccount & {
+  comp?: Pick<CompPlan, 'plan' | 'until' | 'source'> | null;
+};
+
+/** The plan the studio pays for right now, after trials, grace periods and cancellations. */
+export function paidPlan(account: BillingAccount, now: Date): BillingPlan {
   switch (account.status) {
     case 'ACTIVE':
     case 'TRIALING':
@@ -101,7 +107,19 @@ export function effectivePlan(account: BillingAccount, now: Date): BillingPlan {
   }
 }
 
-export function monthlyAllowance(account: BillingAccount, now: Date): number {
+/** A gifted plan that has not run out yet. */
+export function activeComp(account: BillingAccountView, now: Date) {
+  return account.comp && account.comp.until > now ? account.comp : null;
+}
+
+/** The plan whose allowance and limits apply now: the paid plan or a live gift, whichever is higher. */
+export function effectivePlan(account: BillingAccountView, now: Date): BillingPlan {
+  const paid = paidPlan(account, now);
+  const comp = activeComp(account, now);
+  return comp ? higherPlan(paid, comp.plan) : paid;
+}
+
+export function monthlyAllowance(account: BillingAccountView, now: Date): number {
   if (account.status === 'TRIALING') return TRIAL_CREDITS;
   return planById(effectivePlan(account, now)).monthlyCredits;
 }
@@ -114,7 +132,7 @@ function rollsOnClock(account: BillingAccount): boolean {
 }
 
 /** One included-credits grant per period and allowance (a trial and the plan after it differ). */
-export const monthlySource = (account: BillingAccount, now: Date) =>
+export const monthlySource = (account: BillingAccountView, now: Date) =>
   `monthly:${account.periodStart.toISOString()}:${account.status === 'TRIALING' ? 'TRIAL' : effectivePlan(account, now)}`;
 
 export class CreditsService implements AiMeter {
@@ -143,7 +161,7 @@ export class CreditsService implements AiMeter {
    * Locks the studio's billing row for the rest of the transaction, creating it on first use,
    * and brings its allowance window and expired grants up to date. Every credit change starts here.
    */
-  async lock(tx: TransactionClient, orgId: string): Promise<BillingAccount> {
+  async lock(tx: TransactionClient, orgId: string): Promise<BillingAccountView> {
     const now = this.clock();
     await tx.billingAccount.createMany({
       data: [{ orgId, periodStart: now, periodEnd: addMonths(now, 1) }],
@@ -166,14 +184,18 @@ export class CreditsService implements AiMeter {
       });
     }
     await this.expireBuckets(tx, orgId, now);
+    const view: BillingAccountView = {
+      ...account,
+      comp: await tx.compPlan.findUnique({ where: { orgId } }),
+    };
     if (rollsOnClock(account) || account.status === 'TRIALING') {
-      await this.grantMonthly(tx, account, now);
+      await this.grantMonthly(tx, view, now);
     }
-    return account;
+    return view;
   }
 
   /** Grants this period's included credits once; the source key makes retries a no-op. */
-  async grantMonthly(tx: TransactionClient, account: BillingAccount, now: Date): Promise<void> {
+  async grantMonthly(tx: TransactionClient, account: BillingAccountView, now: Date): Promise<void> {
     const amount = monthlyAllowance(account, now);
     if (amount <= 0) return;
     const source = monthlySource(account, now);

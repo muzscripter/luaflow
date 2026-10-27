@@ -39,6 +39,7 @@ const fakeStripe: StripePort = {
     });
   },
   listPayments: () => Promise.resolve(payments),
+  listCards: () => Promise.resolve([]),
   createRefund: ({ paymentIntent, amount }) => {
     stripeCalls.push(`refund:${paymentIntent}:${amount ?? 'all'}`);
     return Promise.resolve({ id: 're_1', amount: amount ?? 1000, status: 'succeeded' });

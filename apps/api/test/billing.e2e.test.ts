@@ -11,6 +11,10 @@ const fakeStripe: StripePort = {
   createPortalSession: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/e2e' }),
   cancelSubscription: () => Promise.reject(new Error('not used here')),
   listPayments: () => Promise.resolve([]),
+  listCards: () =>
+    Promise.resolve([
+      { id: 'pm_1', brand: 'visa', last4: '4242', expMonth: 12, expYear: 2030, isDefault: true },
+    ]),
   createRefund: () => Promise.reject(new Error('not used here')),
 };
 
@@ -69,6 +73,23 @@ describe('billing API', () => {
     });
     expect(checkout.statusCode, checkout.body).toBe(201);
     expect(checkout.json<{ url: string }>().url).toContain('checkout.stripe.com');
+    const cards = await call(t, owner, 'GET', `/v1/orgs/${orgId}/billing/payment-methods`);
+    expect(cards.json()).toEqual({
+      available: true,
+      cards: [{ brand: 'visa', last4: '4242', expMonth: 12, expYear: 2030, isDefault: true }],
+    });
+    const gift = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/gifts/checkout`, {
+      kind: 'plan',
+      plan: 'CREATOR',
+      months: 1,
+    });
+    expect(gift.statusCode, gift.body).toBe(201);
+    const badGift = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/gifts/checkout`, {
+      kind: 'plan',
+      plan: 'FREE',
+      months: 1,
+    });
+    expect(badGift.statusCode).toBe(400);
     const notForSale = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/checkout`, {
       kind: 'plan',
       plan: 'STUDIO',
@@ -141,5 +162,18 @@ describe('billing API', () => {
     const outsider = await signup(t);
     const response = await call(t, outsider, 'GET', `/v1/orgs/${orgId}/billing`);
     expect(response.statusCode).toBe(404);
+    for (const path of ['payment-methods', 'gifts']) {
+      const other = await call(t, outsider, 'GET', `/v1/orgs/${orgId}/billing/${path}`);
+      expect(other.statusCode).toBe(404);
+    }
+    await t.db.user.update({
+      where: { id: outsider.userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    const otherGift = await call(t, outsider, 'POST', `/v1/orgs/${orgId}/billing/gifts/checkout`, {
+      kind: 'credits',
+      pack: 'credits_1000',
+    });
+    expect(otherGift.statusCode).toBe(404);
   });
 });
