@@ -162,6 +162,8 @@ export interface McpAnalytics {
     input: SaveExperimentRequest,
     origin: DraftOrigin,
   ): Promise<ExperimentDto>;
+  /** ShipLua SDK setup state for an experience, without key labels, prefixes or samples. */
+  sdkStatus?(ctx: MembershipContext, projectId: string): Promise<unknown>;
 }
 export interface McpFindings {
   listFindings(
@@ -717,6 +719,23 @@ const ANALYTICS_NOTE =
 const projectQuery = <T extends z.ZodType>(query: T) =>
   z.object({ projectId: IdSchema, query }).strict();
 
+/** Present only when the SDK service is wired in. */
+function sdkTools(analytics: McpAnalytics): Tool[] {
+  const sdkStatus = analytics.sdkStatus?.bind(analytics);
+  if (!sdkStatus) return [];
+  return [
+    {
+      name: 'get_sdk_status',
+      title: 'SDK setup status',
+      description:
+        'Whether the ShipLua SDK is set up for an experience: the setup stage, SDK version, when test and live events last arrived, how many active test and live ingest keys exist, and why recent events were rejected. Use it to check an install. Never ask anyone to paste an ingest key; they store it in Roblox Secrets themselves.',
+      input: z.object({ projectId: IdSchema }).strict(),
+      action: 'analytics.read',
+      run: (caller, args) => sdkStatus(caller.ctx, (args as { projectId: string }).projectId),
+    },
+  ];
+}
+
 function analyticsTools(
   analytics: McpAnalytics,
   origin: (caller: ToolCaller) => DraftOrigin,
@@ -755,6 +774,7 @@ function analyticsTools(
         return analytics.funnel(caller.ctx, projectId, query);
       },
     },
+    ...sdkTools(analytics),
     {
       name: 'list_anomalies',
       title: 'Anomalies',

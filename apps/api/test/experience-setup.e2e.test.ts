@@ -209,12 +209,17 @@ describe('Experience auto-setup', () => {
       .project;
     expect(project).toMatchObject({ name: 'Jungle Tycoon', robloxUniverseId: '9001' });
 
-    // Now it's another experience of the studio, not a new suggestion.
+    // Now it's another experience of the studio, not a new suggestion. Auto-connect is on by
+    // default, so the plugin moves to it; with it off, the plugin stays and says whose place it is.
     const after = await plugin('POST', '/v1/studio/place', token.token, {
       placeId: 111,
       universeId: 9001,
     });
-    expect(after.json<{ status: string }>().status).toBe('other_experience');
+    expect(after.json<{ status: string }>().status).toBe('switched');
+    const me = await plugin('GET', '/v1/studio/me', token.token);
+    expect(me.json<{ link: { project: { name: string } } }>().link.project.name).toBe(
+      'Jungle Tycoon',
+    );
   });
 
   it('lets an AI tool with a drafting token propose an experience, never add it', async () => {

@@ -9,6 +9,7 @@ import {
   AnalyticsQueryService,
   AnomaliesService,
   ExperimentsService,
+  SdkService,
   analyticsAgentTools,
   segmentQueryFilter,
 } from '@luaflow/analytics';
@@ -173,6 +174,7 @@ async function main() {
           query: new AnalyticsQueryService(db, policy, { segments: segmentQueryFilter() }),
           anomalies: new AnomaliesService(db, policy),
           experiments: new ExperimentsService(db, policy, new AuditLogService(db)),
+          sdk: new SdkService(db, policy, new AuditLogService(db)),
         }),
       },
       {
