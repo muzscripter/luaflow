@@ -28,6 +28,18 @@ describe('citations', () => {
     ).toEqual(['event:e1', 'metric:p1:CrashRate', 'release:r1', 'task:7']);
   });
 
+  it('recognises playbook ideas and points them at the resource center', () => {
+    const [source] = citeStructured({
+      ideas: [{ ref: 'playbook:pity-systems', title: 'Hard pity', topic: 'rng' }],
+    });
+    expect(source).toEqual({
+      ref: 'playbook:pity-systems',
+      kind: 'playbook',
+      label: 'Hard pity',
+      target: { type: 'playbook', topic: 'rng', id: 'pity-systems' },
+    });
+  });
+
   it('keeps marker positions and drops refs the run never read', () => {
     const seen = new Map<string, CitedSource>(
       citeStructured(briefing).map((source) => [source.ref, source]),

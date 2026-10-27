@@ -443,6 +443,7 @@ model Project {
   experiments         Experiment[]
   remoteConfigs       RemoteConfig[]
   anomalies           AnalyticsAnomaly[]
+  playbookAnswers     PlaybookAnswer[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -3010,4 +3011,27 @@ model MarketChartObservation {
   @@index([sortId, filters, observedAt(sort: Desc)])
   @@index([universeId, observedAt])
   @@map("market_chart_observations")
+}
+
+/// A team's answer to one playbook question about a game: a trait ("does it have random
+/// rewards?") or a checklist item ("is there a cheap first purchase?"). Item ids come from
+/// @luaflow/playbook; the API accepts only known ids.
+model PlaybookAnswer {
+  orgId       String              @map("org_id") @db.Uuid
+  projectId   String              @map("project_id") @db.Uuid
+  itemId      String              @map("item_id") @db.VarChar(40)
+  answer      PlaybookAnswerValue
+  updatedById String?             @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([orgId, projectId, itemId])
+  @@map("playbook_answers")
+}
+
+enum PlaybookAnswerValue {
+  YES
+  NO
+  NOT_A_FIT
 }

@@ -8,6 +8,7 @@ import {
   Filter,
   HeartPulse,
   House,
+  Lightbulb,
   LayoutDashboard,
   MessageSquareText,
   Repeat,
@@ -57,7 +58,11 @@ const analytics = (group: string): ExperienceNavItem[] =>
 export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
   {
     label: 'Overview',
-    items: [{ slug: '', label: 'Game home', icon: House }, ...analytics('Overview')],
+    items: [
+      { slug: '', label: 'Game home', icon: House },
+      ...analytics('Overview'),
+      { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
+    ],
   },
   { label: 'Analytics', items: analytics('Analytics') },
   { label: 'Experiments', items: analytics('Experiments') },
