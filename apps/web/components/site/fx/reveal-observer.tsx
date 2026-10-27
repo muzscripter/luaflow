@@ -28,6 +28,12 @@ export function RevealObserver() {
     for (const element of document.querySelectorAll(
       '.site-reveal:not([data-shown]), .site-stagger:not([data-shown])',
     )) {
+      // Children of a stagger block arrive one after another (--i sets each one's delay).
+      if (element.classList.contains('site-stagger')) {
+        Array.from(element.children).forEach((child, index) => {
+          if (child instanceof HTMLElement) child.style.setProperty('--i', String(index));
+        });
+      }
       // Already on screen: show it now, so nothing flashes when the hidden state switches on.
       const { top, bottom } = element.getBoundingClientRect();
       if (top < viewport && bottom > 0) element.setAttribute('data-shown', '');
