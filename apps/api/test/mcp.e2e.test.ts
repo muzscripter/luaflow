@@ -183,6 +183,14 @@ describe('MCP server', () => {
     const revoked = await call(t, owner, 'DELETE', `/v1/orgs/${orgId}/agent-tokens/${token.id}`);
     expect(revoked.statusCode).toBe(204);
     expect((await mcp(secret, 'tools/list')).statusCode).toBe(401);
+
+    // The revoked token stays listed, marked as still being sent by a client.
+    const after = await call(t, owner, 'GET', `/v1/orgs/${orgId}/agent-tokens`);
+    const listed = after
+      .json<{ items: { id: string; status: string; lastRejectedAt: string | null }[] }>()
+      .items.find((item) => item.id === token.id);
+    expect(listed?.status).toBe('REVOKED');
+    expect(listed?.lastRejectedAt).not.toBeNull();
   });
 
   it('gives studio and experience context, and plans that only a person with the right role accepts', async () => {

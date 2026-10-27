@@ -8,7 +8,7 @@ import type {
 } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ExternalLink, Loader2, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
@@ -16,11 +16,26 @@ import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Field, Input, Select } from '@/components/ui/field';
-import { Panel, Tag } from '@/components/ui/misc';
+import { Panel, StatusDot, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { formText } from '@/lib/form';
+import {
+  CLIENTS,
+  SHELL_LABEL,
+  connectionOf,
+  cursorInstallLink,
+  installPrompt,
+  installSteps,
+  removeSteps,
+  tokensFor,
+  type Client,
+  type ClientId,
+  type Connection,
+  type Shell,
+  type Step,
+} from '@/lib/mcp-setup';
 
 const tokensKey = (orgId: string) => ['orgs', orgId, 'agent-tokens'] as const;
 
@@ -29,174 +44,156 @@ const SCOPE_LABEL: Record<AgentTokenScopeDto, string> = {
   DRAFT: 'Read and propose',
 };
 
-type ClientId = 'claude' | 'codex' | 'cursor' | 'vscode';
+const SHELL_STORAGE_KEY = 'shiplua.ai-tools.shell';
+/** How long "Test connection" waits for the tool's call before suggesting fixes. */
+const TEST_TIMEOUT_MS = 2 * 60_000;
+/** Calls are recorded at most once a minute, so a call this recent counts for a test. */
+const TEST_SLACK_MS = 60_000;
 
-interface Step {
-  /** What to do, in a sentence. */
-  text: string;
-  /** Copyable text for the step, built once the token exists. */
-  code?: (url: string, secret: string) => string;
-  codeLabel?: string;
+/** PowerShell on Windows, a POSIX shell elsewhere. Remembered per browser. */
+function useShell(): [Shell, (shell: Shell) => void] {
+  const [shell, setShell] = useState<Shell>('unix');
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(SHELL_STORAGE_KEY);
+    } catch {
+      // Storage can be blocked; fall back to the platform.
+    }
+    if (saved === 'windows' || saved === 'unix') setShell(saved);
+    else if (/Windows/i.test(navigator.userAgent)) setShell('windows');
+  }, []);
+  return [
+    shell,
+    (next) => {
+      setShell(next);
+      try {
+        window.localStorage.setItem(SHELL_STORAGE_KEY, next);
+      } catch {
+        // Not remembered; still applies for this visit.
+      }
+    },
+  ];
 }
 
-interface Client {
-  id: ClientId;
-  name: string;
-  description: string;
-  method: string;
-  steps: Step[];
-  verify: string;
-  trouble: string[];
+function connectionLabel(state: Connection): { text: string; tone: 'ok' | 'warn' | 'idle' } {
+  switch (state.kind) {
+    case 'stale':
+      return { text: 'Still using a revoked token', tone: 'warn' };
+    case 'connected':
+      return { text: `Connected, last call ${timeAgo(state.usedAt)}`, tone: 'ok' };
+    case 'waiting':
+      return { text: 'Token made, no call yet', tone: 'idle' };
+    case 'disconnected':
+      return { text: 'Disconnected', tone: 'idle' };
+    case 'none':
+      return { text: 'Not connected', tone: 'idle' };
+  }
 }
 
-const ENV_EXPORT = (secret: string) => `export SHIPLUA_TOKEN="${secret}"`;
+function Steps({ steps, start = 1 }: { steps: Step[]; start?: number }) {
+  return (
+    <ol className="space-y-3">
+      {steps.map((step, index) => (
+        <li key={step.text} className="space-y-1.5">
+          <p className="text-sm text-fg-2">
+            <span className="mr-1.5 text-fg-3 tabular-nums">{index + start}.</span>
+            {step.text}
+          </p>
+          {step.code ? <CopyBlock label={step.codeLabel ?? 'setup'} value={step.code} /> : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Callout({ tone, children }: { tone: 'warn' | 'plain'; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        'space-y-3 rounded-md p-3 text-sm hairline',
+        tone === 'warn' ? 'bg-warn/10' : 'bg-bg-subtle',
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
- * Setup for each client, written from that client's own MCP documentation (checked October 2026).
- * Every client connects over Streamable HTTP with a personal token in the Authorization header;
- * ShipLua does not offer OAuth sign-in for MCP yet.
+ * Waits for the tool's next call. Calls are stored at most once a minute, so a call in the minute
+ * before the button was pressed also counts.
  */
-const CLIENTS: Client[] = [
-  {
-    id: 'claude',
-    name: 'Claude Code',
-    description: 'Anthropic’s coding agent in your terminal.',
-    method: 'One terminal command',
-    steps: [
-      {
-        text: 'Run this in your terminal. It adds ShipLua to Claude Code with your token.',
-        codeLabel: 'Claude Code command',
-        code: (url, secret) =>
-          `claude mcp add --transport http shiplua ${url} --header "Authorization: Bearer ${secret}"`,
-      },
-    ],
-    verify: 'In Claude Code, type /mcp. ShipLua should be listed as connected.',
-    trouble: [
-      'If /mcp shows it failed, run the command again with a new token; revoked and expired tokens are refused.',
-      'If the server is already added, remove it first with: claude mcp remove shiplua',
-    ],
-  },
-  {
-    id: 'codex',
-    name: 'Codex',
-    description: 'OpenAI’s coding agent, in the terminal or the IDE extension.',
-    method: 'A block in config.toml',
-    steps: [
-      {
-        text: 'Add this to ~/.codex/config.toml. Codex reads the token from an environment variable.',
-        codeLabel: 'Codex config',
-        code: (url) =>
-          `[mcp_servers.shiplua]\nurl = "${url}"\nbearer_token_env_var = "SHIPLUA_TOKEN"`,
-      },
-      {
-        text: 'Set the variable in your shell profile, then open a new terminal.',
-        codeLabel: 'environment variable',
-        code: (_url, secret) => ENV_EXPORT(secret),
-      },
-    ],
-    verify: 'Run codex mcp list. ShipLua should be listed; ask Codex to call get_studio.',
-    trouble: [
-      'If Codex says the server needs a token, SHIPLUA_TOKEN is not set in the terminal Codex started from.',
-    ],
-  },
-  {
-    id: 'cursor',
-    name: 'Cursor',
-    description: 'The AI code editor.',
-    method: 'Install link or mcp.json',
-    steps: [
-      {
-        text: 'Set the token as an environment variable where Cursor starts, so it never sits in a file.',
-        codeLabel: 'environment variable',
-        code: (_url, secret) => ENV_EXPORT(secret),
-      },
-      {
-        text: 'Then use the Add to Cursor button below, or put this in .cursor/mcp.json in your project (or ~/.cursor/mcp.json for every project).',
-        codeLabel: 'Cursor mcp.json',
-        code: (url) => JSON.stringify({ mcpServers: { shiplua: cursorServer(url) } }, null, 2),
-      },
-    ],
-    verify: 'Open Cursor Settings, then MCP. ShipLua should show its tools with a green dot.',
-    trouble: ['If Cursor shows an error, restart it from a terminal where SHIPLUA_TOKEN is set.'],
-  },
-  {
-    id: 'vscode',
-    name: 'VS Code',
-    description: 'Visual Studio Code with GitHub Copilot agent mode.',
-    method: 'A .vscode/mcp.json file',
-    steps: [
-      {
-        text: 'Create .vscode/mcp.json in your project with this. VS Code asks for the token the first time and keeps it in its secret storage.',
-        codeLabel: 'VS Code mcp.json',
-        code: (url) =>
-          JSON.stringify(
-            {
-              servers: {
-                shiplua: {
-                  type: 'http',
-                  url,
-                  headers: { Authorization: 'Bearer ${input:shiplua-token}' },
-                },
-              },
-              inputs: [
-                {
-                  type: 'promptString',
-                  id: 'shiplua-token',
-                  description: 'ShipLua token',
-                  password: true,
-                },
-              ],
-            },
-            null,
-            2,
-          ),
-      },
-      {
-        text: 'When VS Code asks for the ShipLua token, paste this.',
-        codeLabel: 'token',
-        code: (_url, secret) => secret,
-      },
-    ],
-    verify: 'Run “MCP: List Servers” from the command palette. ShipLua should be running.',
-    trouble: [
-      'To enter a different token, run “MCP: Reset Cached Tools” and start the server again.',
-    ],
-  },
-];
+function TestConnection({ client, tokens }: { client: Client; tokens: AgentTokenDto[] }) {
+  const [since, setSince] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (since === null) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 2000);
+    return () => window.clearInterval(timer);
+  }, [since]);
+  const call = tokensFor(client, tokens)
+    .filter((token) => token.status === 'ACTIVE' && token.lastUsedAt)
+    .map((token) => token.lastUsedAt!)
+    .find((usedAt) => since !== null && Date.parse(usedAt) >= since - TEST_SLACK_MS);
 
-function cursorServer(url: string) {
-  return { url, headers: { Authorization: 'Bearer ${env:SHIPLUA_TOKEN}' } };
+  if (since === null) {
+    return (
+      <Button type="button" variant="secondary" size="sm" onClick={() => setSince(Date.now())}>
+        Test connection
+      </Button>
+    );
+  }
+  return (
+    <div className="space-y-1.5 text-xs" role="status">
+      {call ? (
+        <p className="flex items-center gap-1.5">
+          <Check aria-hidden className="size-3.5 text-ok" />
+          <span className="text-fg">Working. ShipLua got a call from {client.name}.</span>
+        </p>
+      ) : now - since > TEST_TIMEOUT_MS ? (
+        <p className="text-fg-2">
+          No call in two minutes. Check the steps under “If it does not connect”, then try again.{' '}
+          <button type="button" className="underline" onClick={() => setSince(Date.now())}>
+            Test again
+          </button>
+        </p>
+      ) : (
+        <p className="flex items-center gap-1.5 text-fg-3">
+          <Loader2 aria-hidden className="size-3.5 animate-spin" />
+          Ask {client.name} to “call get_studio from ShipLua”. Waiting for the call…
+        </p>
+      )}
+    </div>
+  );
 }
 
-/** Cursor's documented install link: the server config as base64 JSON. It holds no secret. */
-function cursorInstallLink(url: string): string {
-  const config = btoa(JSON.stringify(cursorServer(url)));
-  return `cursor://anysphere.cursor-deeplink/mcp/install?name=shiplua&config=${encodeURIComponent(config)}`;
+function Trouble({ client, mcpUrl }: { client: Client; mcpUrl: string }) {
+  return (
+    <details className="text-xs text-fg-3">
+      <summary className="cursor-pointer text-fg-2">If it does not connect</summary>
+      <ul className="mt-1.5 list-disc space-y-1 pl-4">
+        {client.trouble.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+        <li>The server address must be exactly {mcpUrl}</li>
+        <li>Tokens stop working when revoked, when they expire, or when you leave the studio.</li>
+        <li>A read-only token does not list the proposing tools.</li>
+      </ul>
+    </details>
+  );
 }
 
-const tokenFor = (client: Client, tokens: AgentTokenDto[]) =>
-  tokens.filter((token) => token.label.toLowerCase().startsWith(client.name.toLowerCase()));
-
-function connectionText(client: Client, tokens: AgentTokenDto[]): string {
-  const mine = tokenFor(client, tokens);
-  const used = mine
-    .map((token) => token.lastUsedAt)
-    .filter((value): value is string => value !== null)
-    .sort()
-    .at(-1);
-  if (used) return `Connected, last used ${timeAgo(used)}`;
-  if (mine.length > 0) return 'Token made, not used yet';
-  return 'Not connected';
-}
-
-function Setup({
+function CreateToken({
   client,
-  onClose,
+  shell,
   tokens,
+  onDone,
 }: {
   client: Client;
-  onClose: () => void;
+  shell: Shell;
   tokens: AgentTokenDto[];
+  onDone: () => void;
 }) {
   const { org, can, csrfToken } = useOrg();
   const queryClient = useQueryClient();
@@ -223,28 +220,17 @@ function Setup({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const label = formText(data, 'label').trim();
-    if (!label) {
-      setError(`Name it, for example “${client.name} on my laptop”.`);
+    if (!label.toLowerCase().startsWith(client.name.toLowerCase())) {
+      // The card finds its tokens by this prefix.
+      setError(`Start the name with “${client.name}”, for example “${client.name} on my laptop”.`);
       return;
     }
     create.mutate({ label, scope: formText(data, 'scope') === 'DRAFT' ? 'DRAFT' : 'READ' });
   }
 
-  return (
-    <div className="space-y-4 rounded-lg bg-surface-2 p-4 hairline">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-medium text-fg">Connect {client.name}</h3>
-          <p className="mt-0.5 text-xs text-fg-3">
-            {client.name} will see what you can see in {org.name}, and nothing in other studios.
-          </p>
-        </div>
-        <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
-          <X aria-hidden />
-        </Button>
-      </div>
-
-      {!created ? (
+  if (!created) {
+    return (
+      <>
         <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end">
           <Field label="Token name" htmlFor="ai-tool-label">
             <Input
@@ -272,74 +258,236 @@ function Setup({
             it propose tasks and plans, which wait for a person to accept them.
           </p>
         </form>
-      ) : (
-        <>
-          <p className="text-xs text-warn">
-            Copy the token now. ShipLua keeps only a fingerprint, so it is shown this once.
+        <FormError message={error} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <p className="text-xs text-warn">
+        Copy the token now. ShipLua keeps only a fingerprint, so it is shown this once.
+      </p>
+      <Steps steps={installSteps(client.id, shell, created.mcpUrl, created.secret)} />
+      {client.id === 'cursor' ? (
+        <Button asChild variant="secondary" size="sm">
+          <a href={cursorInstallLink(created.mcpUrl)}>
+            <ExternalLink aria-hidden />
+            Add to Cursor
+          </a>
+        </Button>
+      ) : null}
+      <details className="rounded-md bg-bg-subtle p-3 text-sm hairline">
+        <summary className="cursor-pointer text-fg">
+          Or paste one message and let {client.name} set itself up
+        </summary>
+        <div className="mt-2 space-y-2">
+          <p className="text-xs text-fg-3">
+            Paste this into {client.name} only. It holds your token, so don’t share it anywhere
+            else; revoke the token here if it ever leaks.
           </p>
-          <ol className="space-y-3">
-            {client.steps.map((step, index) => (
-              <li key={step.text} className="space-y-1.5">
-                <p className="text-sm text-fg-2">
-                  <span className="mr-1.5 text-fg-3 tabular-nums">{index + 1}.</span>
-                  {step.text}
-                </p>
-                {step.code ? (
-                  <CopyBlock
-                    label={step.codeLabel ?? 'setup'}
-                    value={step.code(created.mcpUrl, created.secret)}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ol>
-          {client.id === 'cursor' ? (
-            <Button asChild variant="secondary" size="sm">
-              <a href={cursorInstallLink(created.mcpUrl)}>
-                <ExternalLink aria-hidden />
-                Add to Cursor
-              </a>
+          <CopyBlock
+            label="setup message"
+            value={installPrompt(client.id, shell, created.mcpUrl, created.secret)}
+          />
+        </div>
+      </details>
+      <Callout tone="plain">
+        <p className="text-fg-2">{client.verify}</p>
+        <p className="flex items-center gap-1.5 text-xs" role="status">
+          {live?.lastUsedAt ? (
+            <>
+              <Check aria-hidden className="size-3.5 text-ok" />
+              <span className="text-fg">Connected. ShipLua saw its first call.</span>
+            </>
+          ) : (
+            <>
+              <Loader2 aria-hidden className="size-3.5 animate-spin text-fg-3" />
+              <span className="text-fg-3">Waiting for {client.name} to call ShipLua…</span>
+            </>
+          )}
+        </p>
+      </Callout>
+      <Trouble client={client} mcpUrl={created.mcpUrl} />
+      <div className="flex justify-end">
+        <Button type="button" variant="secondary" size="sm" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function ClientPanel({
+  client,
+  shell,
+  tokens,
+  mcpUrl,
+  onClose,
+}: {
+  client: Client;
+  shell: Shell;
+  tokens: AgentTokenDto[];
+  mcpUrl: string;
+  onClose: () => void;
+}) {
+  const { org, csrfToken } = useOrg();
+  const queryClient = useQueryClient();
+  const state = connectionOf(client, tokens);
+  const [creating, setCreating] = useState(state.kind === 'none');
+  const [disconnected, setDisconnected] = useState(false);
+  const active = tokensFor(client, tokens).filter((token) => token.status === 'ACTIVE');
+  const disconnect = useMutation({
+    mutationFn: async (ids: string[]) => {
+      for (const id of ids) {
+        await apiFetch(`/orgs/${org.id}/agent-tokens/${id}`, { method: 'DELETE', csrfToken });
+      }
+    },
+    onSuccess: () => setDisconnected(true),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tokensKey(org.id) }),
+  });
+  const remove = removeSteps(client.id, shell);
+
+  let body: ReactNode;
+  if (creating) {
+    body = (
+      <>
+        {state.kind === 'stale' || state.kind === 'disconnected' ? (
+          <Callout tone={state.kind === 'stale' ? 'warn' : 'plain'}>
+            <p className="text-fg">
+              Remove the old ShipLua entry from {client.name} first, so it doesn’t keep sending a
+              revoked token.
+            </p>
+            <Steps steps={remove} />
+          </Callout>
+        ) : null}
+        <CreateToken
+          client={client}
+          shell={shell}
+          tokens={tokens}
+          onDone={() => setCreating(false)}
+        />
+      </>
+    );
+  } else if (disconnected) {
+    body = (
+      <Callout tone="plain">
+        <p className="text-fg">
+          {client.name} is disconnected: its token no longer works. Finish by taking ShipLua out of{' '}
+          {client.name}, so it stops trying.
+        </p>
+        <Steps steps={remove} />
+      </Callout>
+    );
+  } else {
+    body = (
+      <>
+        {state.kind === 'stale' ? (
+          <Callout tone="warn">
+            <p className="text-fg">
+              {client.name} is still sending “{state.label}”, a token that no longer works (last try{' '}
+              {timeAgo(state.rejectedAt)}). Remove the old entry, then connect again.
+            </p>
+            <Steps steps={remove} />
+          </Callout>
+        ) : null}
+        {state.kind === 'connected' || state.kind === 'waiting' ? (
+          <Callout tone="plain">
+            <p className="text-fg-2">
+              {state.kind === 'connected'
+                ? `ShipLua got a call from ${client.name} ${timeAgo(state.usedAt)}.`
+                : `A token exists but ${client.name} hasn’t called ShipLua with it yet.`}{' '}
+              {client.verify}
+            </p>
+            <TestConnection client={client} tokens={tokens} />
+          </Callout>
+        ) : null}
+        {state.kind === 'disconnected' ? (
+          <p className="text-sm text-fg-2">Every {client.name} token here is revoked or expired.</p>
+        ) : null}
+        <Trouble client={client} mcpUrl={mcpUrl} />
+        <div className="flex flex-wrap justify-end gap-2">
+          {active.length > 0 ? (
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              disabled={disconnect.isPending}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Disconnect ${client.name}? Its ${active.length === 1 ? 'token stops' : `${active.length} tokens stop`} working at once.`,
+                  )
+                ) {
+                  disconnect.mutate(active.map((token) => token.id));
+                }
+              }}
+            >
+              {disconnect.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+              Disconnect
             </Button>
           ) : null}
-          <div className="rounded-md bg-bg-subtle p-3 text-sm hairline">
-            <p className="text-fg-2">{client.verify}</p>
-            <p className="mt-1.5 flex items-center gap-1.5 text-xs">
-              {live?.lastUsedAt ? (
-                <>
-                  <Check aria-hidden className="size-3.5 text-ok" />
-                  <span className="text-fg">Connected. ShipLua saw its first call.</span>
-                </>
-              ) : (
-                <>
-                  <Loader2 aria-hidden className="size-3.5 animate-spin text-fg-3" />
-                  <span className="text-fg-3">Waiting for {client.name} to call ShipLua…</span>
-                </>
-              )}
-            </p>
-          </div>
-          <details className="text-xs text-fg-3">
-            <summary className="cursor-pointer text-fg-2">If it does not connect</summary>
-            <ul className="mt-1.5 list-disc space-y-1 pl-4">
-              {client.trouble.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-              <li>The server address must be exactly {created.mcpUrl}</li>
-              <li>
-                Tokens stop working when revoked, when they expire, or when you leave the studio.
-              </li>
-              <li>A read-only token does not list the proposing tools.</li>
-            </ul>
-          </details>
-          <div className="flex justify-end">
-            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-              Done
-            </Button>
-          </div>
-        </>
-      )}
-      <FormError message={error} />
+          <Button type="button" variant="secondary" size="sm" onClick={() => setCreating(true)}>
+            {active.length > 0 ? 'New token' : 'Connect again'}
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="space-y-4 rounded-lg bg-surface-2 p-4 hairline">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-medium text-fg">
+            {creating ? `Connect ${client.name}` : client.name}
+          </h3>
+          <p className="mt-0.5 text-xs text-fg-3">
+            {client.name} sees what you can see in {org.name}, and nothing in other studios.
+          </p>
+        </div>
+        <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
+          <X aria-hidden />
+        </Button>
+      </div>
+      {body}
+      {disconnect.isError ? (
+        <FormError message="The token could not be revoked. Try again." />
+      ) : null}
     </div>
   );
+}
+
+function ShellToggle({ shell, onChange }: { shell: Shell; onChange: (shell: Shell) => void }) {
+  return (
+    <div role="group" aria-labelledby="ai-tools-shell" className="flex gap-1">
+      {(['windows', 'unix'] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={shell === value}
+          onClick={() => onChange(value)}
+          className={cn(
+            'inline-flex h-7 items-center rounded-md px-2.5 text-xs text-fg-2 transition-colors hover:text-fg',
+            shell === value ? 'bg-surface-3 text-fg hairline' : 'hover:bg-surface-2',
+          )}
+        >
+          {SHELL_LABEL[value]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function tokenNote(token: AgentTokenDto): string {
+  if (token.status !== 'ACTIVE') {
+    const ended = token.status === 'REVOKED' ? `Revoked ${timeAgo(token.revokedAt!)}` : 'Expired';
+    return token.lastRejectedAt
+      ? `${ended}. A tool still sent it ${timeAgo(token.lastRejectedAt)}; remove it from that tool.`
+      : `${ended}.`;
+  }
+  const used = token.lastUsedAt ? `Last used ${timeAgo(token.lastUsedAt)}` : 'Not used yet';
+  return `${used}, expires ${formatDateTime(token.expiresAt)}`;
 }
 
 /**
@@ -350,10 +498,11 @@ export function AiToolsPanel() {
   const { org, csrfToken } = useOrg();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<ClientId | null>(null);
+  const [shell, setShell] = useShell();
   const tokens = useQuery({
     queryKey: tokensKey(org.id),
     queryFn: () => apiFetch<AgentTokenListDto>(`/orgs/${org.id}/agent-tokens`),
-    // While a setup is open, watch for the first call so the card can say it connected.
+    // While a client is open, watch for calls so the card can say it connected.
     refetchInterval: open ? 4000 : false,
   });
   const revoke = useMutation({
@@ -371,9 +520,13 @@ export function AiToolsPanel() {
         description="Let your coding agent read this studio’s tasks, releases, LiveOps events and Guardian findings while it works on your game. Anything it proposes waits for you."
       >
         <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-fg-3">
+            <span id="ai-tools-shell">Commands for</span>
+            <ShellToggle shell={shell} onChange={setShell} />
+          </div>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {CLIENTS.map((c) => {
-              const state = connectionText(c, items);
+              const state = connectionLabel(connectionOf(c, items));
               return (
                 <li key={c.id}>
                   <button
@@ -391,14 +544,14 @@ export function AiToolsPanel() {
                       <span className="text-fg-2">{c.method}</span>
                       <span
                         className={cn(
-                          'flex items-center gap-1',
-                          state.startsWith('Connected') ? 'text-fg' : 'text-fg-3',
+                          'flex items-center gap-1.5',
+                          state.tone === 'ok' && 'text-fg',
+                          state.tone === 'warn' && 'text-warn',
+                          state.tone === 'idle' && 'text-fg-3',
                         )}
                       >
-                        {state.startsWith('Connected') ? (
-                          <Check aria-hidden className="size-3.5 text-ok" />
-                        ) : null}
-                        {state}
+                        <StatusDot tone={state.tone} />
+                        {state.text}
                       </span>
                     </span>
                   </button>
@@ -406,8 +559,15 @@ export function AiToolsPanel() {
               );
             })}
           </ul>
-          {client ? (
-            <Setup key={client.id} client={client} onClose={() => setOpen(null)} tokens={items} />
+          {client && tokens.data ? (
+            <ClientPanel
+              key={client.id}
+              client={client}
+              shell={shell}
+              tokens={items}
+              mcpUrl={tokens.data.mcpUrl}
+              onClose={() => setOpen(null)}
+            />
           ) : null}
           <QueryState query={tokens} loading={<LoadingState />}>
             {(data) =>
@@ -424,32 +584,48 @@ export function AiToolsPanel() {
                       <li key={token.id} className="flex items-center gap-3 py-3 last:pb-0">
                         <div className="min-w-0 flex-1 text-sm">
                           <p className="flex items-center gap-2 text-fg">
-                            <span className="truncate">{token.label}</span>
-                            <Tag>{SCOPE_LABEL[token.scope]}</Tag>
+                            <span
+                              className={cn('truncate', token.status !== 'ACTIVE' && 'text-fg-3')}
+                            >
+                              {token.label}
+                            </span>
+                            <Tag>
+                              {token.status === 'ACTIVE'
+                                ? SCOPE_LABEL[token.scope]
+                                : token.status === 'REVOKED'
+                                  ? 'Revoked'
+                                  : 'Expired'}
+                            </Tag>
                           </p>
-                          <p className="text-xs text-fg-3">
-                            {token.lastUsedAt
-                              ? `Last used ${timeAgo(token.lastUsedAt)}`
-                              : 'Not used yet'}
-                            {`, expires ${formatDateTime(token.expiresAt)}`}
+                          <p
+                            className={cn(
+                              'text-xs',
+                              token.status !== 'ACTIVE' && token.lastRejectedAt
+                                ? 'text-warn'
+                                : 'text-fg-3',
+                            )}
+                          >
+                            {tokenNote(token)}
                           </p>
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={revoke.isPending && revoke.variables === token.id}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Revoke “${token.label}”? The tool using it stops working at once.`,
-                              )
-                            ) {
-                              revoke.mutate(token.id);
-                            }
-                          }}
-                        >
-                          Revoke
-                        </Button>
+                        {token.status === 'ACTIVE' ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={revoke.isPending && revoke.variables === token.id}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Revoke “${token.label}”? The tool using it stops working at once. Remove ShipLua from that tool too.`,
+                                )
+                              ) {
+                                revoke.mutate(token.id);
+                              }
+                            }}
+                          >
+                            Revoke
+                          </Button>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -459,7 +635,8 @@ export function AiToolsPanel() {
           </QueryState>
           <p className="text-xs text-fg-3">
             Sign-in with OAuth for MCP is not available yet, so every client uses a token you can
-            revoke here.
+            revoke here. Revoking stops the token at once; to tidy up, also remove ShipLua from the
+            tool (open its card for the steps).
           </p>
         </div>
       </Panel>
