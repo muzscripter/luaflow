@@ -1,0 +1,66 @@
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
+import InfiniteMenu, { type InfiniteMenuItem } from '@/components/site/reactbits/InfiniteMenu';
+import type { ExampleGame } from '@/lib/example-games';
+import { formatCompact } from '@/lib/format';
+
+/*
+ * Games on a draggable sphere of their square Roblox icons; the focused tile names the game and
+ * opens it. Icons match the square tiles, so nothing is cropped or stretched. Without WebGL 2, or
+ * with reduced motion, the page shows `fallback` instead.
+ */
+
+export function ExperienceSphere({
+  games,
+  fallback,
+}: {
+  games: ExampleGame[];
+  fallback: ReactNode;
+}) {
+  const [mode, setMode] = useState<'pending' | 'sphere' | 'fallback'>('pending');
+
+  useEffect(() => {
+    const webgl = Boolean(document.createElement('canvas').getContext('webgl2'));
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setMode(webgl && !reduced ? 'sphere' : 'fallback');
+  }, []);
+
+  const items: InfiniteMenuItem[] = games.flatMap((game) =>
+    game.iconUrl
+      ? [
+          {
+            image: game.iconUrl,
+            title: game.name,
+            description: `${game.studio} · ${formatCompact(game.playing)} playing now`,
+            link: game.url,
+          },
+        ]
+      : [],
+  );
+
+  if (mode === 'fallback' || items.length < 4) return <>{fallback}</>;
+
+  return (
+    <div className="relative h-[520px] w-full sm:h-[600px]">
+      {mode === 'sphere' ? (
+        <InfiniteMenu
+          items={items}
+          count={84}
+          tileSize={0.6}
+          roundness={0.22}
+          zoom={1.6}
+          pullBack={1}
+          stretch={0.2}
+          inertia={0.6}
+          autoplay={3}
+          dim={0.55}
+          intro
+          showInfo
+          theme="dark"
+          accentColor="#ffffff"
+        />
+      ) : null}
+    </div>
+  );
+}

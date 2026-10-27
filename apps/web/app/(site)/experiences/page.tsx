@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ExperienceSphere } from '@/components/site/experience-sphere';
 import { GameMarquee } from '@/components/site/game-marquee';
 import { Button } from '@/components/ui/button';
 import { getExampleGames } from '@/lib/example-games';
@@ -21,7 +22,7 @@ export default async function ExperiencesPage() {
 
       {examples.length > 0 ? (
         <section className="pt-6 pb-16 md:pb-24">
-          <GameMarquee games={examples} />
+          <ExperienceSphere games={examples} fallback={<GameMarquee games={examples} />} />
         </section>
       ) : (
         <div className="mx-auto max-w-[1200px] px-4 pb-12 sm:px-6">
