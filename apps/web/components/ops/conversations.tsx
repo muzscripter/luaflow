@@ -2,6 +2,7 @@
 
 import {
   CONVERSATION_WINDOW,
+  type AiSuggestionDto,
   type ConversationDetailDto,
   type ConversationSummaryDto,
 } from '@luaflow/contracts';
@@ -9,6 +10,9 @@ import {
   ArrowUp,
   Bookmark,
   CalendarRange,
+  Megaphone,
+  PartyPopper,
+  TrendingDown,
   ChevronLeft,
   History,
   ListTodo,
@@ -55,6 +59,7 @@ import {
 import { formText } from '@/lib/form';
 import { timeAgo } from '@/lib/format';
 import { useEvents } from '@/lib/liveops';
+import { useAiSuggestions } from '@/lib/suggestions';
 import { useCommandCenter } from '@/lib/work';
 
 interface Context {
@@ -245,11 +250,45 @@ function ConversationGroup({
 }
 
 /** Starters drawn from what is actually in the studio right now. */
-export function useStarters(): { icon: LucideIcon; text: string; context?: Partial<Context> }[] {
-  const { org } = useOrg();
+export interface Starter {
+  icon: LucideIcon;
+  /** The chip's text. */
+  text: string;
+  /** What is sent when it differs from the chip, e.g. a suggestion's full question. */
+  prompt?: string;
+  /** Why it is suggested, shown on hover. */
+  reason?: string;
+  context?: Partial<Context>;
+}
+
+const SUGGESTION_ICON: Record<AiSuggestionDto['kind'], LucideIcon> = {
+  season: PartyPopper,
+  release_signal: TrendingDown,
+  ads: Megaphone,
+  stability: ShieldAlert,
+};
+
+export function useStarters(): Starter[] {
+  const { org, can } = useOrg();
   const center = useCommandCenter(org.id);
   const events = useEvents(org.id);
-  const starters: { icon: LucideIcon; text: string; context?: Partial<Context> }[] = [];
+  const { project } = useActiveProject(org.id);
+  const suggested = useAiSuggestions(org.id, project?.id, can('analytics.read'));
+  const starters: Starter[] = [];
+  // Checks over the studio's own data come first: they are about this game, this week.
+  for (const suggestion of (suggested.data ?? []).slice(0, 2)) {
+    starters.push({
+      icon: SUGGESTION_ICON[suggestion.kind],
+      text: suggestion.title,
+      prompt: suggestion.prompt,
+      reason: suggestion.reason,
+      context: {
+        ...(suggestion.projectId ? { projectId: suggestion.projectId } : {}),
+        ...(suggestion.releaseId ? { releaseId: suggestion.releaseId } : {}),
+        ...(suggestion.eventId ? { eventId: suggestion.eventId } : {}),
+      },
+    });
+  }
   const nextEvent = (events.data ?? []).find(
     (event) => event.phase === 'upcoming' || event.phase === 'live',
   );
@@ -492,12 +531,13 @@ function NewConversation({
         {allowed ? (
           <>
             <Suggestions>
-              {starters.map(({ icon, text, context: extra }) => (
+              {starters.map(({ icon, text, prompt, reason, context: extra }) => (
                 <Suggestion
                   key={text}
                   icon={icon}
+                  title={reason}
                   disabled={start.isPending}
-                  onClick={() => send(text, extra)}
+                  onClick={() => send(prompt ?? text, extra)}
                 >
                   {text}
                 </Suggestion>

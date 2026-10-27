@@ -74,6 +74,7 @@ export interface RunnerUsage {
   model: string | null;
   inputTokens: number | null;
   outputTokens: number | null;
+  cacheReadTokens: number | null;
   /** The largest single prompt, which is what has to fit the context window. */
   peakInputTokens: number | null;
   toolCalls: number;
@@ -122,12 +123,17 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
     model: null,
     inputTokens: null,
     outputTokens: null,
+    cacheReadTokens: null,
     peakInputTokens: null,
     toolCalls: 0,
     proposals: 0,
     seen: new Map(),
   };
-  const add = (key: 'inputTokens' | 'outputTokens', value: number | null) => {
+  const add = (
+    key: 'inputTokens' | 'outputTokens' | 'cacheReadTokens',
+    value: number | null | undefined,
+  ) => {
+    if (value === undefined) return;
     if (value !== null) usage[key] = (usage[key] ?? 0) + value;
   };
 
@@ -140,6 +146,7 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
       usage.peakInputTokens = Math.max(usage.peakInputTokens ?? 0, result.inputTokens);
     }
     add('outputTokens', result.outputTokens);
+    add('cacheReadTokens', result.cacheReadTokens);
     const text = result.content
       .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
       .map((block) => block.text.trim())

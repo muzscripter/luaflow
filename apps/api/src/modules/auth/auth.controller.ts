@@ -22,6 +22,8 @@ import {
   type RecoveryCodes,
   type ResetPasswordRequest,
   type SessionSummary,
+  type MyReferralDto,
+  type SignupMode,
   type SignupRequest,
   type VerifyEmailRequest,
 } from '@luaflow/contracts';
@@ -32,13 +34,22 @@ import {
   type MfaService,
 } from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
+import type { AccessService, ReferralService } from '@luaflow/billing';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { clearSessionCookie, setSessionCookie } from '../../common/session-cookie.js';
-import { ACCOUNT_EMAIL, CONFIG, IDENTITY, LOGGER, MFA } from '../../common/tokens.js';
+import {
+  ACCESS,
+  ACCOUNT_EMAIL,
+  CONFIG,
+  IDENTITY,
+  LOGGER,
+  MFA,
+  REFERRALS,
+} from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { authRateLimit } from './auth-rate-limit.js';
 
@@ -50,7 +61,27 @@ export class AuthController {
     @Inject(ACCOUNT_EMAIL) private readonly accountEmail: AccountEmailService,
     @Inject(LOGGER) private readonly logger: Logger,
     @Inject(MFA) private readonly mfa: MfaService,
+    @Inject(ACCESS) private readonly access: AccessService,
+    @Inject(REFERRALS) private readonly referrals: ReferralService,
   ) {}
+
+  /** Lets the sign-up page ask for an invite code only when one is needed. */
+  @Public()
+  @Get('signup-mode')
+  async signupMode(): Promise<SignupMode> {
+    return { inviteOnly: await this.access.inviteOnly() };
+  }
+
+  @Get('referral')
+  referral(@Auth() auth: RequestAuth): Promise<MyReferralDto> {
+    return this.referrals.mine(auth.user.id);
+  }
+
+  @Post('referral')
+  @RouteConfig({ rateLimit: authRateLimit })
+  createReferral(@Auth() auth: RequestAuth): Promise<MyReferralDto> {
+    return this.referrals.ensureCode(auth.user.id);
+  }
 
   @Public()
   @Post('signup')

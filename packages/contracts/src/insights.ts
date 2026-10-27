@@ -266,3 +266,66 @@ export const AnalyticsWebhookSchema = z.object({
   ),
 });
 export type AnalyticsWebhookDto = z.infer<typeof AnalyticsWebhookSchema>;
+
+// ───────────── Who can read analytics, per experience ─────────────
+
+export const AnalyticsAccessStateSchema = z.enum([
+  'connected',
+  'missing_permission',
+  'not_connected',
+  'needs_universe',
+  'not_checked',
+  'error',
+]);
+export type AnalyticsAccessState = z.infer<typeof AnalyticsAccessStateSchema>;
+
+export const AnalyticsAccessRowSchema = z.object({
+  project: z.object({ id: IdSchema, name: z.string(), robloxUniverseId: z.string().nullable() }),
+  state: AnalyticsAccessStateSchema,
+  /** One plain sentence about where things stand. */
+  detail: z.string(),
+  /** Who owns the experience on Roblox, when ShipLua has read it. */
+  owner: z.object({ kind: z.enum(['user', 'group']), id: z.string() }).nullable(),
+  /** Who has to approve access on Roblox, in plain words. */
+  approver: z.string(),
+  /** What to do next, in order. Empty when connected. */
+  steps: z.array(z.string()),
+  /** The connection that reads analytics, or the one missing the permission. */
+  connection: z
+    .object({
+      id: IdSchema,
+      label: z.string(),
+      method: z.enum(['ROBLOX_OAUTH', 'ROBLOX_API_KEY']),
+      isMock: z.boolean(),
+    })
+    .nullable(),
+  checkedAt: z.iso.datetime().nullable(),
+});
+export type AnalyticsAccessRowDto = z.infer<typeof AnalyticsAccessRowSchema>;
+
+// ───────────── Suggestions for a new conversation ─────────────
+
+export const SuggestionsQuerySchema = z
+  .object({ projectId: IdSchema.optional(), today: z.iso.date().optional() })
+  .strict();
+export type SuggestionsQuery = z.infer<typeof SuggestionsQuerySchema>;
+
+/**
+ * Something worth asking the AI about, found by a fixed check over stored data (a season with
+ * nothing planned, a metric that moved, a campaign running while the game is unstable). The
+ * check is plain code; the AI only answers the prompt once a member picks it.
+ */
+export const AiSuggestionSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['season', 'release_signal', 'ads', 'stability']),
+  /** Short text for the chip. */
+  title: z.string(),
+  /** Why it is suggested, one sentence. */
+  reason: z.string(),
+  /** The question sent to the AI when picked. */
+  prompt: z.string(),
+  projectId: IdSchema.nullable(),
+  releaseId: IdSchema.nullable(),
+  eventId: IdSchema.nullable(),
+});
+export type AiSuggestionDto = z.infer<typeof AiSuggestionSchema>;

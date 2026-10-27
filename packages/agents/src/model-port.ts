@@ -32,6 +32,8 @@ export interface StepResult {
   model: string;
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Prompt tokens served from the prompt cache, billed at the cache-read rate. */
+  cacheReadTokens?: number | null;
 }
 
 /** One model turn of an agent run. Implementations never log prompt text. */

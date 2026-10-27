@@ -2,6 +2,7 @@
 
 import type {
   AdReadinessDto,
+  AnalyticsAccessRowDto,
   AnalyticsWebhookDto,
   CampaignPlanDto,
   InsightMetricDto,
@@ -50,6 +51,15 @@ export function useRefreshInsights(orgId: string, csrfToken: string) {
       queryClient.setQueryData(insightKeys.overview(orgId, data.project.id), data);
       void queryClient.invalidateQueries({ queryKey: insightKeys.all(orgId) });
     },
+  });
+}
+
+export function useAnalyticsAccess(orgId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...insightKeys.all(orgId), 'access'] as const,
+    queryFn: async () =>
+      (await apiFetch<{ items: AnalyticsAccessRowDto[] }>(`/orgs/${orgId}/insights/access`)).items,
+    enabled,
   });
 }
 

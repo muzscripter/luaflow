@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { ConnectionStatus, methodLabel } from '@/components/app/connections';
 import { FormError } from '@/components/app/form-error';
+import { AnalyticsAccessList } from '@/components/insights/access';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
@@ -109,6 +110,7 @@ function Connections() {
                 </ul>
               )}
             </Panel>
+            <AnalyticsAccessList />
             <Panel
               title="Rojo and GitHub"
               actions={<span className="font-mono text-2xs text-fg-3">PLANNED</span>}

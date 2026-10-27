@@ -4,11 +4,23 @@ import { DisplayNameSchema, EmailSchema, IdSchema } from './common.js';
 // Length bounds only; strength rules are enforced server-side by @luaflow/security.
 const PasswordInputSchema = z.string().min(1).max(128);
 
+/** Blank means none; the server checks the code itself. */
+export const AccessCodeSchema = z
+  .string()
+  .trim()
+  .max(40, 'Check the code and try again')
+  .transform((value) => (value === '' ? undefined : value));
+
+export const SignupModeSchema = z.object({ inviteOnly: z.boolean() });
+export type SignupMode = z.infer<typeof SignupModeSchema>;
+
 export const SignupRequestSchema = z
   .object({
     email: EmailSchema,
     password: PasswordInputSchema,
     displayName: DisplayNameSchema,
+    /** An invite or referral code; required while sign-up is invite-only. */
+    accessCode: AccessCodeSchema.optional(),
   })
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
@@ -137,7 +149,11 @@ export type OAuthLinkResponse = z.infer<typeof OAuthLinkResponseSchema>;
 
 /** Roblox does not share an email, so a first Roblox sign-in asks for one before creating the account. */
 export const FinishSignupRequestSchema = z
-  .object({ email: EmailSchema, displayName: DisplayNameSchema })
+  .object({
+    email: EmailSchema,
+    displayName: DisplayNameSchema,
+    accessCode: AccessCodeSchema.optional(),
+  })
   .strict();
 export type FinishSignupRequest = z.infer<typeof FinishSignupRequestSchema>;
 

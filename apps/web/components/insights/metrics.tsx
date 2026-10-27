@@ -11,6 +11,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { HealthChart, type ChartMarker } from '@/components/app/health-chart';
+import { AccessBadge, AccessDetail } from '@/components/insights/access';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge } from '@/components/states';
@@ -24,6 +25,7 @@ import {
   chartValue,
   formatChange,
   formatMetric,
+  useAnalyticsAccess,
   useInsights,
   useRefreshInsights,
   weekSentence,
@@ -110,7 +112,7 @@ function Overview({
   selected: string | null;
   onSelect: (metric: string) => void;
 }) {
-  const { org, csrfToken, can, href } = useOrg();
+  const { org, csrfToken, can } = useOrg();
   const toast = useToast();
   const refresh = useRefreshInsights(org.id, csrfToken);
   const ready = data.availability.state === 'ready';
@@ -157,12 +159,7 @@ function Overview({
       <InsightSection title="This week in numbers" aside={aside}>
         <div className="border-t border-line py-4 text-sm text-fg-2">
           {!ready ? (
-            <>
-              {data.availability.detail}{' '}
-              <Link href={href('/integrations')} className="text-fg underline underline-offset-4">
-                Open Integrations
-              </Link>
-            </>
+            <ProjectAccess projectId={project.id} fallback={data.availability.detail} />
           ) : data.refreshing ? (
             'ShipLua is reading this experience’s analytics from Roblox. This takes a minute.'
           ) : (
@@ -426,5 +423,28 @@ function ReadDetails({ data }: { data: InsightsOverviewDto }) {
         </div>
       </div>
     </details>
+  );
+}
+
+/** Why analytics cannot be read yet for one experience, with who approves and what to do. */
+function ProjectAccess({ projectId, fallback }: { projectId: string; fallback: string }) {
+  const { org, href } = useOrg();
+  const access = useAnalyticsAccess(org.id);
+  const row = access.data?.find((r) => r.project.id === projectId);
+  if (!row) {
+    return (
+      <>
+        {fallback}{' '}
+        <Link href={href('/integrations')} className="text-fg underline underline-offset-4">
+          Open Integrations
+        </Link>
+      </>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <AccessBadge state={row.state} />
+      <AccessDetail row={row} compact />
+    </div>
   );
 }
