@@ -70,11 +70,11 @@ const ACQUISITION_METRIC = 'UniqueUsersWithPlaySessions';
 const ACQUISITION_GRANULARITY = 'Acquisition';
 const ACQUISITION_DAYS = 28;
 
-/** ShipLua's own bars when Roblox has no benchmark for the game. Shown as rules of thumb. */
-const RULE_OF_THUMB: Partial<Record<InsightMetricId, number>> = {
-  ForwardD1Retention: 0.2,
-  ClientCrashRate15m: 1.5,
-};
+/**
+ * Below this many daily players a retention value is a handful of people, not a rate, so ad
+ * readiness shows it without comparing it to anything.
+ */
+const SMALL_GAME_DAU = 50;
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -180,7 +180,9 @@ export class InsightsService {
     const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     for (const info of METRIC_CATALOG) {
       if (!due(info.metric, 'series', info.refreshHours)) continue;
-      const start = new Date(end.getTime() - Math.min(SERIES_DAYS, info.retentionDays) * DAY);
+      // One day inside the retention limit: Roblox counts it back from now, so a start at midnight
+      // exactly retentionDays ago is already out of range and the whole read fails (400).
+      const start = new Date(end.getTime() - Math.min(SERIES_DAYS, info.retentionDays - 1) * DAY);
       try {
         const series = await credential.use((c) =>
           roblox.queryMetric(c, universeId, {
@@ -502,14 +504,18 @@ export class InsightsService {
     const overview = await this.read(ctx.org.id, projectId);
     const byId = new Map(overview.metrics.map((m) => [m.metric, m]));
     const benchmarks = new Map(overview.benchmarks.map((b) => [b.metric, b]));
-    const check = (metric: InsightMetricId, gate: boolean) => {
+    const dau = byId.get('DailyActiveUsers')?.recent ?? null;
+    const small = dau !== null && dau < SMALL_GAME_DAU;
+    // Context only, never a gate: the verdict comes from the acquisition mix. Compared only with
+    // Roblox's benchmark for similar games, and not at all while the game is too small to measure.
+    const check = (metric: InsightMetricId) => {
       const info = metricInfo(metric)!;
       const m = byId.get(metric);
       const enough = (m?.points.length ?? 0) >= 7;
       const value = enough ? (m?.recent ?? null) : null;
       const median = benchmarks.get(metric)?.percentiles.find((p) => p.percentile === '50')?.value;
-      const bar = median ?? (gate ? (RULE_OF_THUMB[metric] ?? null) : null);
-      const barSource = median !== undefined ? 'benchmark' : bar !== null ? 'rule_of_thumb' : null;
+      const bar = small ? null : (median ?? null);
+      const barSource = bar !== null ? ('benchmark' as const) : null;
       const passes =
         value === null || bar === null
           ? null
@@ -520,13 +526,11 @@ export class InsightsService {
       const text =
         value === null
           ? `${info.label}: fewer than 7 days of data.`
-          : bar === null
-            ? `${info.label}: ${shown(value)} over the last 7 days.`
-            : `${info.label}: ${shown(value)} over the last 7 days, against ${shown(bar)} ${
-                barSource === 'benchmark'
-                  ? 'for similar experiences (Roblox benchmark, experimental)'
-                  : '(ShipLua rule of thumb)'
-              }.`;
+          : small
+            ? `${info.label}: ${shown(value)} over the last 7 days, from about ${Math.round(dau)} players a day. That is too few players to read as a rate, so it says little yet and is no reason to hold off a small ad test.`
+            : bar === null
+              ? `${info.label}: ${shown(value)} over the last 7 days.`
+              : `${info.label}: ${shown(value)} over the last 7 days, against ${shown(bar)} for similar experiences (Roblox benchmark, experimental).`;
       return {
         ref: metricRef(projectId, metric),
         metric,
@@ -540,7 +544,7 @@ export class InsightsService {
         text,
       } satisfies AdReadinessDto['checks'][number];
     };
-    const checks = [check('ForwardD1Retention', true), check('ForwardD7Retention', false)];
+    const checks = [check('ForwardD1Retention'), check('ForwardD7Retention')];
     const rows = await withTenant(this.db, ctx.org.id, (tx) =>
       tx.metricObservation.findMany({
         where: {
@@ -573,6 +577,7 @@ export class InsightsService {
       limits: [
         'Roblox gives ShipLua where players came from, but not your ad spend, so ShipLua shows no cost per install or return on ad spend unless you enter a campaign’s spend yourself.',
         'Spend advice is a rule of thumb from the mix, not a forecast: check the mix again after every change.',
+        'Retention is shown for context only. It never blocks a small, capped test: on a new game the test is how you get enough players to measure retention at all.',
         'Rewarded video ads shown inside your game earn money; they are not the cost of advertising it. ShipLua keeps the two apart.',
         'ShipLua never starts, pauses or edits a campaign. Those decisions stay in the Ads Manager.',
       ],

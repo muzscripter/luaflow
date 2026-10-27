@@ -306,7 +306,17 @@ export const AGENT_READ_TOOLS = [
   {
     name: 'get_ad_readiness',
     label: 'Ad readiness',
-    detail: 'Whether a small paid test makes sense yet, from measured retention and stability.',
+    detail: 'What to do about ad spend, from where new players come from.',
+  },
+  {
+    name: 'get_playbook',
+    label: 'Design playbook',
+    detail: 'Roblox design guidance: first minute, retention, monetization, pity and community.',
+  },
+  {
+    name: 'get_playbook_check',
+    label: 'Playbook check',
+    detail: 'What a game should work on next, from its numbers and the team’s checklist.',
   },
   {
     name: 'query_analytics',

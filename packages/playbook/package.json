@@ -1,0 +1,27 @@
+{
+  "name": "@luaflow/playbook",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Game design playbook for Roblox: paraphrased guidance on first sessions, rewards, monetization, RNG and pity, and community, plus pure checks that compare a game's measured numbers with it",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'"
+  },
+  "dependencies": {
+    "@luaflow/contracts": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

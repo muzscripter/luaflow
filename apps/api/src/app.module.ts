@@ -90,6 +90,7 @@ import {
   CampaignsService,
   HealthService,
   InsightsService,
+  PlaybookService,
   type HealthScheduler,
   type InsightsScheduler,
 } from '@luaflow/health';
@@ -138,6 +139,7 @@ import {
   INBOX,
   HEALTH,
   INSIGHTS,
+  PLAYBOOK,
   CAMPAIGNS,
   ANALYTICS_WEBHOOKS,
   ANALYTICS_INGEST,
@@ -623,6 +625,12 @@ class CoreModule {
             new CampaignsService(deps.db, orgs, audit),
         },
         {
+          provide: PLAYBOOK,
+          inject: [ORGS, INSIGHTS],
+          useFactory: (orgs: OrgsService, insights: InsightsService) =>
+            new PlaybookService(deps.db, orgs, insights),
+        },
+        {
           provide: ANALYTICS_WEBHOOKS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -757,6 +765,7 @@ class CoreModule {
               version: '0.1.0',
               appUrl: deps.config.appUrl,
               insights,
+              playbook: new PlaybookService(deps.db, orgs, insights),
               analytics: analyticsAgentTools({
                 query,
                 anomalies,
@@ -921,6 +930,7 @@ class CoreModule {
                   projects,
                   findings: audits,
                   insights,
+                  playbook: new PlaybookService(deps.db, orgs, insights),
                   analytics: analyticsAgentTools({
                     query,
                     anomalies,
@@ -1005,6 +1015,7 @@ class CoreModule {
         EXPERIENCE_CANDIDATES,
         HEALTH,
         INSIGHTS,
+        PLAYBOOK,
         CAMPAIGNS,
         ANALYTICS_WEBHOOKS,
         ANALYTICS_INGEST,

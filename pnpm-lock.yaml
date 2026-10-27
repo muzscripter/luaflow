@@ -190,6 +190,9 @@ importers:
       '@luaflow/guardian':
         specifier: workspace:*
         version: link:../../packages/guardian
+      '@luaflow/playbook':
+        specifier: workspace:*
+        version: link:../../packages/playbook
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../../packages/policy
@@ -363,6 +366,9 @@ importers:
       '@luaflow/orgs':
         specifier: workspace:*
         version: link:../orgs
+      '@luaflow/playbook':
+        specifier: workspace:*
+        version: link:../playbook
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../policy
@@ -414,6 +420,9 @@ importers:
       '@luaflow/orgs':
         specifier: workspace:*
         version: link:../orgs
+      '@luaflow/playbook':
+        specifier: workspace:*
+        version: link:../playbook
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../policy
@@ -536,6 +545,9 @@ importers:
       '@luaflow/orgs':
         specifier: workspace:*
         version: link:../orgs
+      '@luaflow/playbook':
+        specifier: workspace:*
+        version: link:../playbook
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../policy
@@ -638,6 +650,9 @@ importers:
       '@luaflow/orgs':
         specifier: workspace:*
         version: link:../orgs
+      '@luaflow/playbook':
+        specifier: workspace:*
+        version: link:../playbook
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../policy
@@ -674,6 +689,12 @@ importers:
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security
+
+  packages/playbook:
+    dependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/policy: {}
 

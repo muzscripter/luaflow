@@ -86,11 +86,14 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .transform((value) => value || undefined),
-  ASSISTANT_MODEL: z.string().min(1).max(64).default('claude-opus-5-5'),
+  // The cheapest capable model by default, to keep AI usage low. Members can still pick the larger
+  // models below per conversation.
+  ASSISTANT_MODEL: z.string().min(1).max(64).default('claude-haiku-5-5'),
   // Other models members may pick per conversation, comma separated. The default is always offered.
   ASSISTANT_MODELS: z
     .string()
     .optional()
+    .default('claude-sonnet-5-5,claude-opus-5-5')
     .transform((value) =>
       (value ?? '')
         .split(',')

@@ -314,6 +314,11 @@ function ApiKeyCard({ projects }: { projects: ProjectDto[] }) {
               and create a key. Make it as yourself, or as the group that owns the game.
             </li>
             <li>
+              For a group game, switch the Creator Hub to the group first. If the group has no API
+              keys page for you, ask the group owner to let your role manage API keys, or to make
+              the key and send it to you.
+            </li>
+            <li>
               Add the experiences ShipLua should read, and give each only these read permissions:
               <ul className="mt-1 space-y-0.5 font-mono text-2xs text-fg-3">
                 <li>universe.analytics:read (players, retention, revenue)</li>
