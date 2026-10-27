@@ -5,6 +5,18 @@ import {
   EventPlanSchema,
   FindingListQuerySchema,
   ProposeTaskUpdateSchema,
+  ProposeExperienceSchema,
+  type ProposeExperience,
+  GetWorkSchema,
+  ListWorkSchema,
+  StartWorkSchema,
+  UpdateWorkSchema,
+  type ListWork,
+  type StartWork,
+  type UpdateWork,
+  type WorkSessionDto,
+  type WorkSessionListDto,
+  type WorkSessionStatusDto,
   ReleasePlanSchema,
   WorkPlanSchema,
   FindingStatusSchema,
@@ -72,6 +84,39 @@ export interface McpWork {
 export interface McpProjects {
   list(ctx: MembershipContext): Promise<ProjectDto[]>;
 }
+/** Experience auto-setup: proposals wait for a member to add them. */
+export interface McpExperiences {
+  propose(
+    ctx: MembershipContext,
+    input: {
+      source: 'MCP';
+      sourceLabel: string;
+      placeId: string | null;
+      universeId: string | null;
+      name: string | null;
+    },
+  ): Promise<
+    | { kind: 'existing'; project: { id: string; name: string } }
+    | { kind: 'candidate'; candidate: { id: string; name: string; unpublished: boolean } }
+    | { kind: 'dismissed' }
+    | { kind: 'unpublished' }
+  >;
+}
+/** The work log: an agent records its own work for its owner. It never touches tasks. */
+export interface McpWorkLog {
+  start(
+    ctx: MembershipContext,
+    input: StartWork,
+    writer: { source: string; tokenId: string | null },
+  ): Promise<WorkSessionDto>;
+  update(
+    ctx: MembershipContext,
+    input: UpdateWork,
+    writer: { source: string; tokenId: string | null },
+  ): Promise<WorkSessionDto>;
+  list(ctx: MembershipContext, status?: WorkSessionStatusDto): Promise<WorkSessionListDto>;
+  get(ctx: MembershipContext, sessionId: string): Promise<WorkSessionDto>;
+}
 /** Stored Roblox analytics. Reads only what ShipLua already fetched; never calls Roblox itself. */
 export interface McpInsights {
   overview(ctx: MembershipContext, projectId: string): Promise<InsightsOverviewDto>;
@@ -120,6 +165,10 @@ export interface ToolDependencies {
   findings: McpFindings;
   /** Optional so callers without analytics (tests, older setups) still get the other tools. */
   insights?: McpInsights;
+  /** Only the MCP server proposes experiences; ShipLua's own agents don't. */
+  experiences?: McpExperiences;
+  /** Only the MCP server keeps work logs; they belong to the token's owner. */
+  workLog?: McpWorkLog;
 }
 
 export interface ToolOptions {
@@ -416,7 +465,126 @@ export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[]
       draft: true,
       run: (caller, args) => deps.work.draftWorkPlan(caller.ctx, args as WorkPlan, origin(caller)),
     },
+    ...(deps.experiences ? [experienceTool(deps.experiences, appUrl)] : []),
     ...(deps.insights ? insightTools(deps.insights) : []),
+    ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
+  ];
+}
+
+function experienceTool(experiences: McpExperiences, appUrl: string): Tool {
+  return {
+    name: 'propose_experience',
+    title: 'Propose adding an experience',
+    description:
+      'Propose adding the Roblox experience you are working on to the studio, by its place ID or universe ID (for example from game.PlaceId or a roblox.com/games/<placeId> link). A person adds or dismisses it in ShipLua; nothing is created until then. If the experience is already in the studio, you get its id back instead. Call list_experiences first.',
+    input: ProposeExperienceSchema,
+    action: 'project.read',
+    draft: true,
+    run: async (caller, args) => {
+      const input = args as ProposeExperience;
+      const result = await experiences.propose(caller.ctx, {
+        source: 'MCP',
+        sourceLabel: caller.source,
+        placeId: input.placeId !== undefined ? String(input.placeId) : null,
+        universeId: input.universeId !== undefined ? String(input.universeId) : null,
+        name: input.name ?? null,
+      });
+      const review = `${appUrl}/app/${caller.ctx.org.slug}/experiences`;
+      switch (result.kind) {
+        case 'existing':
+          return {
+            status: 'already_added',
+            experience: result.project,
+            message: `${result.project.name} is already in the studio.`,
+          };
+        case 'candidate':
+          return result.candidate.unpublished
+            ? {
+                status: 'unpublished',
+                message:
+                  'Roblox has no published game for this place yet. Ask the person to publish it once from Studio.',
+              }
+            : {
+                status: 'proposed',
+                candidateId: result.candidate.id,
+                name: result.candidate.name,
+                message: `Proposed. A person can add it at ${review}.`,
+              };
+        case 'dismissed':
+          return { status: 'dismissed', message: 'Someone already chose not to add this one.' };
+        case 'unpublished':
+          return {
+            status: 'unpublished',
+            message: 'That place is not published. Ask the person to publish it once from Studio.',
+          };
+      }
+    },
+  };
+}
+
+function workLogTools(log: McpWorkLog, appUrl: string): Tool[] {
+  const writer = (caller: ToolCaller) => ({
+    source: caller.source,
+    tokenId: caller.tokenId ?? null,
+  });
+  const view = (caller: ToolCaller, session: WorkSessionDto) => ({
+    ...session,
+    url: `${appUrl}/app/${caller.ctx.org.slug}/work-log`,
+  });
+  return [
+    {
+      name: 'start_work',
+      title: 'Start a work log',
+      description:
+        'Start logging a piece of work the person asked you to do, so they can follow it and pick it up later: a short title, the goal in their words, the experience (projectId from list_experiences) and the update it is for. List what is left to do in `remaining`. Call list_work first and resume an open session for the same work instead of starting a new one. The log is the person\'s own and never changes tasks; what is left becomes tasks only if the person turned on "Always allow" or clicks Make tasks.',
+      input: StartWorkSchema,
+      action: 'task.write',
+      draft: true,
+      run: async (caller, args) =>
+        view(caller, await log.start(caller.ctx, args as StartWork, writer(caller))),
+    },
+    {
+      name: 'update_work',
+      title: 'Update a work log',
+      description:
+        'Add a short progress note, add what is left (`addRemaining`), tick off items by their id (`completed`), or set the status to paused or done when you stop. Update it as you finish each step, in plain words a person can skim.',
+      input: UpdateWorkSchema,
+      action: 'task.write',
+      draft: true,
+      run: async (caller, args) =>
+        view(caller, await log.update(caller.ctx, args as UpdateWork, writer(caller))),
+    },
+    {
+      name: 'list_work',
+      title: 'List work logs',
+      description:
+        "The person's work sessions in this studio, most recent first; without a status, everything not archived. Use it to resume work.",
+      input: ListWorkSchema,
+      action: 'task.write',
+      draft: true,
+      run: async (caller, args) => {
+        const list = await log.list(caller.ctx, (args as ListWork).status);
+        return list.items.map((session) => ({
+          id: session.id,
+          title: session.title,
+          status: session.status,
+          project: session.project,
+          targetUpdate: session.targetUpdate,
+          open: session.remaining.filter((item) => !item.done).length,
+          lastActivityAt: session.lastActivityAt,
+        }));
+      },
+    },
+    {
+      name: 'get_work',
+      title: 'Get a work log',
+      description: 'One work session with its notes and what is left, to pick up where it stopped.',
+      input: GetWorkSchema,
+      action: 'task.write',
+      draft: true,
+      run: async (caller, args) =>
+        view(caller, await log.get(caller.ctx, (args as { sessionId: string }).sessionId)),
+    },
   ];
 }
 

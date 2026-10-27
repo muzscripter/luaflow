@@ -31,3 +31,5 @@ export const PLATFORM_ADMIN = Symbol('PLATFORM_ADMIN');
 export const STRIPE = Symbol('STRIPE');
 export const ACCESS = Symbol('ACCESS');
 export const REFERRALS = Symbol('REFERRALS');
+export const EXPERIENCE_CANDIDATES = Symbol('EXPERIENCE_CANDIDATES');
+export const WORK_SESSIONS = Symbol('WORK_SESSIONS');
