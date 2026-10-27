@@ -308,6 +308,72 @@ describe('insights API', () => {
     expect((await deliver(body, signed(body))).statusCode).toBe(401);
   });
 
+  it('says per experience whether analytics can be read and what to do', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const { projectId } = await connectedExperience(owner, orgId);
+    await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'No universe yet' });
+    const linked = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, {
+      name: 'Not linked',
+      robloxUniverseId: '42',
+    });
+    const linkedId = linked.json<{ project: { id: string } }>().project.id;
+
+    const response = await call(t, owner, 'GET', `/v1/orgs/${orgId}/insights/access`);
+    expect(response.statusCode, response.body).toBe(200);
+    const rows = response.json<{
+      items: {
+        project: { id: string; name: string };
+        state: string;
+        owner: { kind: string } | null;
+        approver: string;
+        steps: string[];
+        connection: { isMock: boolean } | null;
+      }[];
+    }>().items;
+    const byId = (id: string) => rows.find((row) => row.project.id === id);
+    expect(byId(projectId)).toMatchObject({
+      state: 'connected',
+      owner: { kind: 'user' },
+      steps: [],
+      connection: { isMock: true },
+    });
+    expect(byId(linkedId)).toMatchObject({ state: 'not_connected', owner: null });
+    expect(byId(linkedId)?.steps.join(' ')).toMatch(/never asks for a Roblox password/);
+    expect(rows.find((row) => row.project.name === 'No universe yet')?.state).toBe(
+      'needs_universe',
+    );
+    expect(response.body).not.toMatch(/mock_(at|rt)_/);
+
+    const stranger = await signup(t);
+    expect((await call(t, stranger, 'GET', `/v1/orgs/${orgId}/insights/access`)).statusCode).toBe(
+      404,
+    );
+  });
+
+  it('suggests questions from fixed checks, such as a holiday with nothing planned', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const project = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Kart' });
+    const projectId = project.json<{ project: { id: string } }>().project.id;
+    const url = `/v1/orgs/${orgId}/insights/suggestions?today=2026-10-27&projectId=${projectId}`;
+    const before = await call(t, owner, 'GET', url);
+    expect(before.statusCode, before.body).toBe(200);
+    const items = before.json<{ items: { id: string; prompt: string }[] }>().items;
+    expect(items[0]?.id).toBe('season:halloween:2026-10-31');
+    expect(items[0]?.prompt).toContain('Kart');
+
+    await call(t, owner, 'POST', `/v1/orgs/${orgId}/releases`, {
+      name: 'Haunted Kart update',
+      projectId,
+    });
+    const after = (await call(t, owner, 'GET', url)).json<{ items: { id: string }[] }>().items;
+    expect(after.some((item) => item.id.startsWith('season:halloween'))).toBe(false);
+
+    const stranger = await signup(t);
+    expect((await call(t, stranger, 'GET', url)).statusCode).toBe(404);
+  });
+
   it('hides every insights route from other studios', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);

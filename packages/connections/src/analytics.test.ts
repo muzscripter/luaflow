@@ -120,3 +120,13 @@ describe('point status and benchmarks', () => {
     expect(() => parseBenchmark({ result: {} })).toThrow(RobloxApiError);
   });
 });
+
+describe('parseOwner', () => {
+  it('reads the Cloud v2 owner name and ignores anything else', async () => {
+    const { parseOwner } = await import('./roblox-http.js');
+    expect(parseOwner('users/123', 'user')).toEqual({ kind: 'user', id: '123' });
+    expect(parseOwner('groups/456', 'group')).toEqual({ kind: 'group', id: '456' });
+    expect(parseOwner('groups/abc', 'group')).toBeNull();
+    expect(parseOwner(undefined, 'user')).toBeNull();
+  });
+});
