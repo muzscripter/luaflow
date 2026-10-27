@@ -2,6 +2,7 @@ import {
   Bell,
   CalendarRange,
   Check,
+  Eye,
   ChevronRight,
   CircleUser,
   Coins,
@@ -324,7 +325,6 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
                   <span aria-hidden className="size-1.5 rounded-full bg-ok" />
                   4.2K playing now
                 </span>
-                <span>Visits 182M</span>
                 <span className="flex items-center gap-1">
                   <ThumbsUp className="size-3" aria-hidden />
                   92%
@@ -332,6 +332,10 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
                 <span className="flex items-center gap-1">
                   <Star className="size-3" aria-hidden />
                   1.4M
+                </span>
+                <span className="flex items-center gap-1">
+                  <Eye className="size-3" aria-hidden />
+                  182M
                 </span>
               </p>
             </div>
