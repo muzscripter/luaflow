@@ -1,3 +1,4 @@
+import { Image as ImageIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 /*
@@ -28,15 +29,16 @@ export function GameIcon({ game, className }: { game: PreviewGame; className?: s
       />
     );
   }
+  // No icon from Roblox: a plain placeholder like Roblox's own default thumbnail.
   return (
     <span
       aria-hidden
       className={cn(
-        'flex size-4 shrink-0 items-center justify-center rounded-[4px] bg-brand text-[9px] font-semibold text-white',
+        'flex size-4 shrink-0 items-center justify-center rounded-[4px] bg-[#3a3d44] text-[#8b8f99]',
         className,
       )}
     >
-      {game.name.charAt(0)}
+      <ImageIcon className="size-[55%]" strokeWidth={1.75} />
     </span>
   );
 }

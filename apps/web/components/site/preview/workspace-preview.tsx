@@ -13,6 +13,8 @@ import {
   Maximize2,
   Pin,
   Settings,
+  Star,
+  ThumbsUp,
   X,
   ListTodo,
   PanelLeft,
@@ -61,7 +63,7 @@ const GAME_NAV: { label: string; icon: Icon; active?: boolean }[] = [
 const DAU = [612, 598, 640, 701, 688, 652, 630, 644, 702, 811, 868, 842, 835, 879];
 const UPDATE_DAY = 9;
 
-/** The Game home KPI strip, in the app's order; the first tile is the one charted. */
+/** Four of the Game home KPI tiles, in the app's order; the first tile is the one charted. */
 const METRICS: { label: string; value: string; delta: string; up: boolean; trend: number[] }[] = [
   { label: 'Daily active users', value: '879K', delta: '+36%', up: true, trend: DAU },
   {
@@ -70,13 +72,6 @@ const METRICS: { label: string; value: string; delta: string; up: boolean; trend
     delta: '+2.1',
     up: true,
     trend: [29, 29.4, 28.8, 29.6, 29.1, 30.2, 30.8, 31.4],
-  },
-  {
-    label: 'Day 7 retention',
-    value: '9.8%',
-    delta: '+0.6',
-    up: true,
-    trend: [9.1, 9.3, 9, 9.2, 9.4, 9.5, 9.8],
   },
   {
     label: 'Average session length',
@@ -91,20 +86,6 @@ const METRICS: { label: string; value: string; delta: string; up: boolean; trend
     delta: '+0.2',
     up: false,
     trend: [0.4, 0.42, 0.4, 0.41, 0.55, 0.6, 0.6],
-  },
-  {
-    label: 'Daily revenue, total',
-    value: '1.9M',
-    delta: '+18%',
-    up: true,
-    trend: [1.5, 1.6, 1.55, 1.7, 1.8, 1.85, 1.9],
-  },
-  {
-    label: 'Payer conversion',
-    value: '2.7%',
-    delta: '+0.3',
-    up: true,
-    trend: [2.3, 2.4, 2.4, 2.5, 2.6, 2.6, 2.7],
   },
 ];
 
@@ -236,8 +217,7 @@ function AgentPanel({ game }: { game: PreviewGame }) {
       </div>
       <div className="flex-1 space-y-2.5 p-3 text-[12.5px]">
         <p className="ml-auto w-fit max-w-[92%] rounded-lg bg-white/[0.06] px-2.5 py-1.5 leading-5 text-fg">
-          Get <GameIcon game={game} className="mx-0.5 inline-flex size-3.5 align-[-2px]" />{' '}
-          {game.name} ready for Halloween.
+          Get {game.name} ready for Halloween.
         </p>
         <ul className="space-y-1">
           <ToolCall name="get_game_metrics" detail="14 days, DAU +36%" />
@@ -345,7 +325,14 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
                   4.2K playing now
                 </span>
                 <span>Visits 182M</span>
-                <span className="font-mono">Universe 1234567890</span>
+                <span className="flex items-center gap-1">
+                  <ThumbsUp className="size-3" aria-hidden />
+                  92%
+                </span>
+                <span className="flex items-center gap-1">
+                  <Star className="size-3" aria-hidden />
+                  1.4M
+                </span>
               </p>
             </div>
             <Pin className="size-3.5 text-fg-3" aria-hidden />
@@ -373,7 +360,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
           </div>
 
           <div className="px-4 pt-3">
-            <div className="grid grid-cols-2 overflow-hidden rounded-lg hairline sm:grid-cols-4 xl:grid-cols-7">
+            <div className="grid grid-cols-2 overflow-hidden rounded-lg hairline sm:grid-cols-4">
               {METRICS.map((metric, index) => (
                 <div
                   key={metric.label}
