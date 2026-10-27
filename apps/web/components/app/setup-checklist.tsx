@@ -1,0 +1,213 @@
+'use client';
+
+import { ArrowRight, Check, Sparkles, UserPlus, X } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { NewReleaseDialog } from '@/components/work/release-parts';
+import { cn } from '@/lib/cn';
+import { useConversations } from '@/lib/conversations';
+import { useConnections, useMembers, useProjects } from '@/lib/queries';
+import { AddFromStudioDialog } from './add-from-studio';
+import { NewExperienceDialog } from './new-experience';
+import { useOrg } from './org-context';
+
+interface Step {
+  key: string;
+  title: string;
+  body: string;
+  done: boolean;
+  action: ReactNode;
+}
+
+const dismissKey = (orgId: string) => `shiplua:setup-hidden:${orgId}`;
+
+/**
+ * Getting started, from what is really set up: Roblox connected, a game added, a first question
+ * asked, a release planned, the team invited. Each step has the button that does it. Hidden once
+ * everything is done, or when the member hides it.
+ */
+export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
+  const { org, href, can } = useOrg();
+  const router = useRouter();
+  const projects = useProjects(org.id);
+  const connections = useConnections(org.id, can('connection.read'));
+  const conversations = useConversations(org.id, '');
+  const members = useMembers(org.id);
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    try {
+      setHidden(window.localStorage.getItem(dismissKey(org.id)) === '1');
+    } catch {
+      setHidden(false);
+    }
+  }, [org.id]);
+
+  const loaded = projects.data && conversations.data && members.data;
+  if (hidden || !loaded) return null;
+
+  const roblox = (connections.data?.items ?? []).some(
+    (c) => c.status === 'ACTIVE' || c.status === 'DEGRADED',
+  );
+  const games = projects.data.filter((p) => p.status === 'ACTIVE').length > 0;
+  const steps: Step[] = [
+    {
+      key: 'roblox',
+      title: 'Connect Roblox',
+      body: 'Sign in with Roblox so ShipLua can read players, retention and crashes. No passwords or cookies, ever.',
+      done: roblox,
+      action: can('connection.create') ? (
+        <Button asChild size="sm" variant={roblox ? 'ghost' : 'primary'}>
+          <Link href={href('/integrations')}>
+            {roblox ? 'Manage' : 'Connect Roblox'} <ArrowRight aria-hidden />
+          </Link>
+        </Button>
+      ) : (
+        <span className="text-xs text-fg-3">An owner or admin connects it.</span>
+      ),
+    },
+    {
+      key: 'game',
+      title: 'Add your game',
+      body: 'Press Connect in the ShipLua Studio plugin with your place open, and it’s added in one click.',
+      done: games,
+      action: games ? (
+        <Button asChild size="sm" variant="ghost">
+          <Link href={href('/experiences')}>View games</Link>
+        </Button>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <AddFromStudioDialog trigger={<Button size="sm">Add from Studio</Button>} />
+          <NewExperienceDialog
+            trigger={
+              <Button size="sm" variant="ghost">
+                Add by ID
+              </Button>
+            }
+          />
+        </div>
+      ),
+    },
+    {
+      key: 'ask',
+      title: 'Ask ShipLua something',
+      body: 'Try “What should I fix before the next update?” It answers from your own data and shows where each number came from.',
+      done: conversations.data.length > 0,
+      action: (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            const box = document.getElementById('home-composer');
+            if (box) box.focus();
+            else router.push(href('/ai'));
+          }}
+        >
+          <Sparkles aria-hidden />
+          Ask
+        </Button>
+      ),
+    },
+    {
+      key: 'release',
+      title: 'Plan your next update',
+      body: 'Give it a name and a date. ShipLua tracks how ready it is and what changed after it shipped.',
+      done: hasReleases,
+      action: can('release.manage') ? (
+        <NewReleaseDialog
+          onCreated={(id) => router.push(href(`/releases/${id}`))}
+          trigger={
+            <Button size="sm" variant="ghost">
+              New release
+            </Button>
+          }
+        />
+      ) : null,
+    },
+    {
+      key: 'team',
+      title: 'Invite your team',
+      body: 'Developers, a producer or an analyst. Each role sees and changes only what it should.',
+      done: members.data.length > 1,
+      action: can('member.invite') ? (
+        <Button asChild size="sm" variant="ghost">
+          <Link href={href('/team')}>
+            <UserPlus aria-hidden /> Invite
+          </Link>
+        </Button>
+      ) : null,
+    },
+  ];
+  const done = steps.filter((s) => s.done).length;
+  if (done === steps.length) return null;
+
+  const hide = () => {
+    setHidden(true);
+    try {
+      window.localStorage.setItem(dismissKey(org.id), '1');
+    } catch {
+      // Hidden for this visit only.
+    }
+  };
+
+  return (
+    <section aria-labelledby="setup-title" className="mx-auto max-w-3xl">
+      <header className="mb-3 flex items-center gap-3">
+        <h2 id="setup-title" className="text-[15px] font-semibold tracking-tight">
+          Get set up
+        </h2>
+        <span className="font-mono text-xs text-fg-3">
+          {done} of {steps.length}
+        </span>
+        <span className="h-1 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          <span
+            className="block h-full rounded-full bg-brand"
+            style={{ width: `${(done / steps.length) * 100}%` }}
+          />
+        </span>
+        <button
+          type="button"
+          onClick={hide}
+          className="rounded-md p-1 text-fg-3 hover:text-fg"
+          aria-label="Hide setup steps"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      </header>
+      <ol className="overflow-hidden rounded-lg bg-surface hairline">
+        {steps.map((step, index) => (
+          <li
+            key={step.key}
+            className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0 sm:flex-row sm:items-center"
+          >
+            <span
+              className={cn(
+                'flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs',
+                step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
+              )}
+            >
+              {step.done ? <Check className="size-3.5" aria-label="Done" /> : index + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p
+                className={cn(
+                  'text-sm font-medium',
+                  step.done ? 'text-fg-3 line-through' : 'text-fg',
+                )}
+              >
+                {step.title}
+              </p>
+              {step.done ? null : <p className="mt-0.5 text-sm text-fg-3">{step.body}</p>}
+            </div>
+            {step.done ? null : step.action}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 flex items-center gap-2 px-1 text-xs text-fg-3">
+        <UserPlus aria-hidden className="size-3.5" />
+        Joining someone else’s studio? Open the invite link they sent you.
+      </p>
+    </section>
+  );
+}

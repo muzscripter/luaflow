@@ -41,9 +41,9 @@ model User {
   workSessions    WorkSession[]
   workLogSettings WorkLogSetting[]
   conversations   Conversation[]
+  referralCode    ReferralCode?
   projectStates   MemberProjectState[]
   preferences     MemberPreference[]
-  referralCode    ReferralCode?
 
   @@unique([email])
   @@map("users")
@@ -379,7 +379,7 @@ model Project {
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  org             Organization        @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  org             Organization         @relation(fields: [orgId], references: [id], onDelete: Restrict)
   sourceSnapshots SourceSnapshot[]
   auditRuns       AuditRun[]
   findings        Finding[]
@@ -1746,46 +1746,6 @@ model CampaignPlan {
   @@map("campaign_plans")
 }
 
-// ───────────── Library and member preferences ─────────────
-
-/// One member's own marks on an experience: pinned in their library, and when they last opened it.
-model MemberProjectState {
-  orgId        String    @map("org_id") @db.Uuid
-  userId       String    @map("user_id") @db.Uuid
-  projectId    String    @map("project_id") @db.Uuid
-  pinned       Boolean   @default(false)
-  lastOpenedAt DateTime? @map("last_opened_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
-
-  @@id([orgId, userId, projectId])
-  @@index([orgId, userId, lastOpenedAt(sort: Desc)])
-  @@map("member_project_states")
-}
-
-/// A member's settings inside one studio: AI defaults and which updates they want.
-model MemberPreference {
-  orgId              String   @map("org_id") @db.Uuid
-  userId             String   @map("user_id") @db.Uuid
-  /// A model id from the server's allow-list; null means the server default.
-  defaultModel       String?  @map("default_model") @db.VarChar(64)
-  notifyApprovals    Boolean  @default(true) @map("notify_approvals")
-  notifyAgentResults Boolean  @default(true) @map("notify_agent_results")
-  notifyGameAlerts   Boolean  @default(true) @map("notify_game_alerts")
-  notifyWeeklyDigest Boolean  @default(false) @map("notify_weekly_digest")
-  notifyProductNews  Boolean  @default(false) @map("notify_product_news")
-  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([orgId, userId])
-  @@map("member_preferences")
-}
-
 // ───────────────────────────── Billing, credits and beta ─────────────────────────────
 // Stripe is the source of truth for payments; these tables are the product's entitlement and
 // credit ledger. Every credit change happens inside one transaction that first locks the
@@ -2139,4 +2099,44 @@ model ExperienceCandidate {
   @@index([orgId, status, updatedAt])
   @@index([orgId, universeId])
   @@map("experience_candidates")
+}
+
+// ───────────── Library and member preferences ─────────────
+
+/// One member's own marks on an experience: pinned in their library, and when they last opened it.
+model MemberProjectState {
+  orgId        String    @map("org_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  projectId    String    @map("project_id") @db.Uuid
+  pinned       Boolean   @default(false)
+  lastOpenedAt DateTime? @map("last_opened_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([orgId, userId, projectId])
+  @@index([orgId, userId, lastOpenedAt(sort: Desc)])
+  @@map("member_project_states")
+}
+
+/// A member's settings inside one studio: AI defaults and which updates they want.
+model MemberPreference {
+  orgId              String   @map("org_id") @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  /// A model id from the server's allow-list; null means the server default.
+  defaultModel       String?  @map("default_model") @db.VarChar(64)
+  notifyApprovals    Boolean  @default(true) @map("notify_approvals")
+  notifyAgentResults Boolean  @default(true) @map("notify_agent_results")
+  notifyGameAlerts   Boolean  @default(true) @map("notify_game_alerts")
+  notifyWeeklyDigest Boolean  @default(false) @map("notify_weekly_digest")
+  notifyProductNews  Boolean  @default(false) @map("notify_product_news")
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("member_preferences")
 }

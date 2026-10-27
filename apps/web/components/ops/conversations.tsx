@@ -9,14 +9,13 @@ import {
 import {
   Bookmark,
   CalendarRange,
-  Megaphone,
-  PartyPopper,
-  TrendingDown,
   ChevronLeft,
   History,
   ListTodo,
   Loader2,
+  Megaphone,
   MessageSquare,
+  PartyPopper,
   Pencil,
   Pin,
   PinOff,
@@ -25,6 +24,7 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  TrendingDown,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -255,13 +255,12 @@ function ConversationGroup({
 /** Starters drawn from what is actually in the studio right now. */
 export interface Starter {
   icon: LucideIcon;
-  /** The chip's text. */
   text: string;
-  /** What is sent when it differs from the chip, e.g. a suggestion's full question. */
+  /** What is sent when it differs from the card, e.g. a suggestion's full question. */
   prompt?: string;
-  /** Why it is suggested, shown on hover. */
-  reason?: string;
   context?: Partial<Context>;
+  /** Why it is suggested, from the studio's records. */
+  reason?: string;
 }
 
 const SUGGESTION_ICON: Record<AiSuggestionDto['kind'], LucideIcon> = {
