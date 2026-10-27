@@ -9,6 +9,7 @@ export const DOCS_NAV = [
   {
     group: 'Start here',
     items: [
+      { href: '/docs/what-shiplua-does', label: 'What ShipLua does' },
       { href: '/docs', label: 'Getting started' },
       { href: '/docs/connect-roblox', label: 'Connect Roblox' },
     ],
