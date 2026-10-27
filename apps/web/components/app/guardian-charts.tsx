@@ -66,7 +66,7 @@ export function FindingsPerAudit({ runs }: { runs: Run[] }) {
         </button>
       </figcaption>
       <p className="mt-0.5 text-2xs text-fg-3">
-        {plural(runs.length, 'finished audit')}, oldest first. Counts from each report.
+        {plural(runs.length, 'finished code review')}, oldest first. Counts from each report.
       </p>
       {table ? (
         <table className="mt-2 w-full text-xs">

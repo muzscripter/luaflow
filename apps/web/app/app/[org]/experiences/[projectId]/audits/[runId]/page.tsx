@@ -75,10 +75,10 @@ function Report({
           { label: 'Experiences', href: href('/experiences') },
           { label: projectName, href: projectHref },
         ]}
-        title={run.source?.fileName ?? 'Audit'}
+        title={run.source?.fileName ?? 'Code review'}
         meta={
           <>
-            <span title={formatDateTime(run.createdAt)}>Audited {timeAgo(run.createdAt)}</span>
+            <span title={formatDateTime(run.createdAt)}>Reviewed {timeAgo(run.createdAt)}</span>
             {run.requestedBy ? <span>by {run.requestedBy.displayName}</span> : null}
             {run.source ? <span>{plural(run.source.scriptCount, 'script')}</span> : null}
             {run.source ? <span>{formatBytes(run.source.sizeBytes)}</span> : null}
@@ -95,7 +95,7 @@ function Report({
           <Button asChild variant="secondary">
             <Link href={`${projectHref}?upload=1`}>
               <Upload aria-hidden />
-              Audit again
+              Review again
             </Link>
           </Button>
         }
@@ -129,12 +129,12 @@ function Report({
                 <SeverityMeter counts={counts} className="mt-3" />
                 <p className="mt-3 text-xs text-fg-3">
                   {isFirst ? (
-                    'First audit of this experience'
+                    'First code review of this experience'
                   ) : (
                     <>
                       <span className="text-fg-2">{run.findingsOpened} new</span> ·{' '}
                       <span className="text-ok">{run.findingsResolved} resolved</span> since the
-                      previous audit
+                      previous review
                     </>
                   )}
                 </p>
@@ -164,7 +164,7 @@ function Report({
               <div className="rounded-lg border border-warn/25 bg-warn/[0.05] p-4">
                 <p className="flex items-center gap-2 text-sm font-medium text-fg">
                   <AlertTriangle className="size-4 text-warn" aria-hidden />
-                  Notes on this audit
+                  Notes on this review
                 </p>
                 <ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-fg-2 marker:text-fg-3">
                   {report.warnings.map((warning) => (

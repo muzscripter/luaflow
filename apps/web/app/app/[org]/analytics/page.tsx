@@ -245,7 +245,7 @@ function GuardianSection({ project }: { project: ProjectDto }) {
             title="Code reviews"
             note={
               latest
-                ? `Last audit ${timeAgo(latest.createdAt)} found ${plural(latest.total, 'finding')}${
+                ? `Last code review ${timeAgo(latest.createdAt)} found ${plural(latest.total, 'finding')}${
                     latest.scriptCount !== null ? ` in ${plural(latest.scriptCount, 'script')}` : ''
                   }. ${formatNumber(open)} open now${
                     worst ? `, highest ${severityLabel(worst).toLowerCase()}` : ''
@@ -263,7 +263,7 @@ function GuardianSection({ project }: { project: ProjectDto }) {
           >
             {data.runs.length === 0 ? (
               <EmptyState icon={ShieldCheck} title="No finished code review yet">
-                Upload an export of this experience, or audit it from the Studio plugin, and the
+                Upload an export of this experience, or review it from the Studio plugin, and the
                 trend starts here.
               </EmptyState>
             ) : (

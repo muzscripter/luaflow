@@ -294,7 +294,7 @@ const EVIDENCE_LABEL: Record<EvidenceRefDto['kind'], string> = {
   profile: 'Profile',
   feedback: 'Player',
   finding: 'Finding',
-  audit: 'Audit',
+  audit: 'Code review',
   previous_plan: 'Earlier plan',
 };
 
@@ -462,7 +462,7 @@ function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto })
         <footer className="flex flex-col gap-2 border-t border-line px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-2xs text-fg-3">
             {used
-              ? `Based on ${used.feedbackItems} feedback ${used.feedbackItems === 1 ? 'comment' : 'comments'}, ${used.openFindings} open ${used.openFindings === 1 ? 'finding' : 'findings'}${used.hasProfile ? ', your game profile' : ''}${used.hasAudit ? ' and the latest audit' : ''}.`
+              ? `Based on ${used.feedbackItems} feedback ${used.feedbackItems === 1 ? 'comment' : 'comments'}, ${used.openFindings} open ${used.openFindings === 1 ? 'finding' : 'findings'}${used.hasProfile ? ', your game profile' : ''}${used.hasAudit ? ' and the latest code review' : ''}.`
               : null}{' '}
             Suggestions only; nothing in your game was changed.
           </p>
