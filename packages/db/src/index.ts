@@ -34,6 +34,7 @@ export type {
   StudioToken,
   AgentToken,
   TaskDraft,
+  ExperienceCandidate,
   Agent,
   AgentRun,
   AgentRunStep,

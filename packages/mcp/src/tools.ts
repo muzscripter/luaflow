@@ -5,6 +5,8 @@ import {
   EventPlanSchema,
   FindingListQuerySchema,
   ProposeTaskUpdateSchema,
+  ProposeExperienceSchema,
+  type ProposeExperience,
   ReleasePlanSchema,
   WorkPlanSchema,
   FindingStatusSchema,
@@ -72,6 +74,24 @@ export interface McpWork {
 export interface McpProjects {
   list(ctx: MembershipContext): Promise<ProjectDto[]>;
 }
+/** Experience auto-setup: proposals wait for a member to add them. */
+export interface McpExperiences {
+  propose(
+    ctx: MembershipContext,
+    input: {
+      source: 'MCP';
+      sourceLabel: string;
+      placeId: string | null;
+      universeId: string | null;
+      name: string | null;
+    },
+  ): Promise<
+    | { kind: 'existing'; project: { id: string; name: string } }
+    | { kind: 'candidate'; candidate: { id: string; name: string; unpublished: boolean } }
+    | { kind: 'dismissed' }
+    | { kind: 'unpublished' }
+  >;
+}
 /** Stored Roblox analytics. Reads only what ShipLua already fetched; never calls Roblox itself. */
 export interface McpInsights {
   overview(ctx: MembershipContext, projectId: string): Promise<InsightsOverviewDto>;
@@ -120,6 +140,8 @@ export interface ToolDependencies {
   findings: McpFindings;
   /** Optional so callers without analytics (tests, older setups) still get the other tools. */
   insights?: McpInsights;
+  /** Only the MCP server proposes experiences; ShipLua's own agents don't. */
+  experiences?: McpExperiences;
 }
 
 export interface ToolOptions {
@@ -416,8 +438,60 @@ export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[]
       draft: true,
       run: (caller, args) => deps.work.draftWorkPlan(caller.ctx, args as WorkPlan, origin(caller)),
     },
+    ...(deps.experiences ? [experienceTool(deps.experiences, appUrl)] : []),
     ...(deps.insights ? insightTools(deps.insights) : []),
   ];
+}
+
+function experienceTool(experiences: McpExperiences, appUrl: string): Tool {
+  return {
+    name: 'propose_experience',
+    title: 'Propose adding an experience',
+    description:
+      'Propose adding the Roblox experience you are working on to the studio, by its place ID or universe ID (for example from game.PlaceId or a roblox.com/games/<placeId> link). A person adds or dismisses it in ShipLua; nothing is created until then. If the experience is already in the studio, you get its id back instead. Call list_experiences first.',
+    input: ProposeExperienceSchema,
+    action: 'project.read',
+    draft: true,
+    run: async (caller, args) => {
+      const input = args as ProposeExperience;
+      const result = await experiences.propose(caller.ctx, {
+        source: 'MCP',
+        sourceLabel: caller.source,
+        placeId: input.placeId !== undefined ? String(input.placeId) : null,
+        universeId: input.universeId !== undefined ? String(input.universeId) : null,
+        name: input.name ?? null,
+      });
+      const review = `${appUrl}/app/${caller.ctx.org.slug}/experiences`;
+      switch (result.kind) {
+        case 'existing':
+          return {
+            status: 'already_added',
+            experience: result.project,
+            message: `${result.project.name} is already in the studio.`,
+          };
+        case 'candidate':
+          return result.candidate.unpublished
+            ? {
+                status: 'unpublished',
+                message:
+                  'Roblox has no published game for this place yet. Ask the person to publish it once from Studio.',
+              }
+            : {
+                status: 'proposed',
+                candidateId: result.candidate.id,
+                name: result.candidate.name,
+                message: `Proposed. A person can add it at ${review}.`,
+              };
+        case 'dismissed':
+          return { status: 'dismissed', message: 'Someone already chose not to add this one.' };
+        case 'unpublished':
+          return {
+            status: 'unpublished',
+            message: 'That place is not published. Ask the person to publish it once from Studio.',
+          };
+      }
+    },
+  };
 }
 
 /** JSON Schema for a tool's input, as MCP clients and the Messages API expect it. */
