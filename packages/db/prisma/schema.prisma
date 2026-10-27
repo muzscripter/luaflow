@@ -1670,6 +1670,8 @@ model CampaignPlan {
   @@unique([orgId, id])
   @@index([orgId, projectId, createdAt(sort: Desc)])
   @@map("campaign_plans")
+}
+
 // ───────────────────────────── Billing, credits and beta ─────────────────────────────
 // Stripe is the source of truth for payments; these tables are the product's entitlement and
 // credit ledger. Every credit change happens inside one transaction that first locks the
