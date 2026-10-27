@@ -430,3 +430,10 @@
     mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
   }
 }
+
+/* Marketing pages scroll smoothly to in-page links; the signed-in app keeps instant jumps. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-site]) {
+    scroll-behavior: smooth;
+  }
+}

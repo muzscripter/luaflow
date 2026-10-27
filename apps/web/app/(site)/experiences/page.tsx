@@ -5,6 +5,7 @@ import { ExperienceSphere } from '@/components/site/experience-sphere';
 import { ShowcaseGames, StudioStrip } from '@/components/site/live-showcase';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { getExampleGames } from '@/lib/example-games';
 import { getShowcase } from '@/lib/showcase';
 
 export const metadata: Metadata = {
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ExperiencesPage() {
-  const showcase = await getShowcase();
+  const [showcase, examples] = await Promise.all([getShowcase(), getExampleGames()]);
 
   return (
     <>
@@ -36,13 +37,6 @@ export default async function ExperiencesPage() {
       {showcase && showcase.games.length > 0 ? (
         <>
           <StudioStrip studios={showcase.studios} />
-          <section className="site-reveal pt-4">
-            <p className="mx-auto max-w-[1200px] px-4 text-sm text-fg-3 sm:px-6">
-              Screenshots from each game&rsquo;s Roblox page. Drag to look around, open a tile to
-              play.
-            </p>
-            <ExperienceSphere data={showcase} />
-          </section>
           <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 md:py-16">
             <ShowcaseGames data={showcase} />
           </div>
@@ -57,6 +51,18 @@ export default async function ExperiencesPage() {
           </div>
         </div>
       )}
+
+      {examples.length > 0 ? (
+        <section className="site-reveal pt-8 pb-12 md:pb-16">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <h2 className="t-h3">Popular on Roblox right now</h2>
+            <p className="mt-1 text-sm text-fg-3">
+              Public Roblox games shown as examples, not ShipLua customers.
+            </p>
+          </div>
+          <ExperienceSphere games={examples} />
+        </section>
+      ) : null}
 
       <section className="border-t border-line bg-bg-subtle">
         <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">

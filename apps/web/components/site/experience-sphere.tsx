@@ -1,26 +1,31 @@
 'use client';
 
-import type { ShowcaseResponse } from '@luaflow/contracts';
 import { useEffect, useState } from 'react';
 import InfiniteMenu, { type InfiniteMenuItem } from '@/components/site/reactbits/InfiniteMenu';
 import { formatCompact } from '@/lib/format';
 
 /*
- * Listed experiences on a draggable sphere of their own Roblox screenshots; each tile opens the
- * game. Only games a studio agreed to list reach this component. Without WebGL 2 it renders
- * nothing and the page's regular game cards carry the listing.
+ * Games on a draggable sphere of their own Roblox screenshots; each tile opens the game. The page
+ * labels what the games are. Without WebGL 2 it renders nothing.
  */
 
-export function ExperienceSphere({ data }: { data: ShowcaseResponse }) {
+export interface SphereGame {
+  name: string;
+  studio: string;
+  url: string;
+  media: string[];
+  playing: number | null;
+}
+
+export function ExperienceSphere({ games }: { games: SphereGame[] }) {
   const [supported, setSupported] = useState(false);
 
   useEffect(() => {
     setSupported(Boolean(document.createElement('canvas').getContext('webgl2')));
   }, []);
 
-  const items: InfiniteMenuItem[] = data.games.flatMap((game) => {
-    const pictures =
-      game.media.length > 0 ? game.media : game.thumbnailUrl ? [game.thumbnailUrl] : [];
+  const items: InfiniteMenuItem[] = games.flatMap((game) => {
+    const pictures = game.media;
     const playing = game.playing !== null ? `${formatCompact(game.playing)} playing now` : null;
     return pictures.map((image) => ({
       image,

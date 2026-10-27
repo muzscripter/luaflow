@@ -17,6 +17,7 @@ import { ScriptCheckDemo } from '@/components/site/script-check-demo';
 import { Button } from '@/components/ui/button';
 import { getRuleCatalog, getSampleReport } from '@/lib/sample-report';
 import { formatNumber } from '@/lib/format';
+import { getExampleGames } from '@/lib/example-games';
 import { getShowcase } from '@/lib/showcase';
 
 const PRINCIPLES = [
@@ -71,7 +72,14 @@ const FAQ = [
 
 export default async function HomePage() {
   const report = getSampleReport();
-  const showcase = await getShowcase();
+  const [showcase, examples] = await Promise.all([getShowcase(), getExampleGames()]);
+  // Every game the site shows, with Roblox's live public player count; demo data never counts.
+  const listed = showcase && !showcase.isDemo ? showcase.games : [];
+  const monitored = [
+    ...listed.flatMap((game) => (game.playing !== null ? [game.playing] : [])),
+    ...examples.map((game) => game.playing),
+  ];
+  const monitoredPlayers = monitored.reduce((total, playing) => total + playing, 0);
   const ruleCount = getRuleCatalog().length;
 
   const tabs: TourTab[] = [
@@ -152,38 +160,16 @@ export default async function HomePage() {
       <LogoCloud />
 
       {/* Live sentence */}
-      {showcase && !showcase.isDemo && showcase.totals.playing !== null ? (
+      {monitored.length > 0 ? (
         <section className="site-reveal mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-24">
           <p className="t-hero-2 max-w-[24ch]">
+            Monitoring{' '}
             <span className="underline decoration-brand decoration-2 underline-offset-8">
-              {formatNumber(showcase.totals.playing)}
+              {formatNumber(monitoredPlayers)}
             </span>{' '}
-            people are playing games that run on ShipLua right now.{' '}
-            <span className="text-fg-3">From solo developers to full studios.</span>
+            players across {monitored.length} games right now.{' '}
+            <span className="text-fg-3">Live public numbers from Roblox.</span>
           </p>
-          <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
-            {showcase.games.map((game) => (
-              <li key={game.universeId}>
-                <a
-                  href={game.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex items-center gap-3"
-                >
-                  {game.iconUrl ? (
-                    // Roblox serves icons from its CDN; next/image would proxy them for no gain.
-                    <img src={game.iconUrl} alt="" className="size-9 rounded-lg object-cover" />
-                  ) : null}
-                  <span>
-                    <span className="block text-[15px] font-semibold text-fg-2 transition-colors group-hover:text-fg">
-                      {game.name}
-                    </span>
-                    <span className="block text-xs text-fg-3">{game.studio}</span>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
         </section>
       ) : null}
 
