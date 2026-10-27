@@ -17,7 +17,7 @@ const base = {
 
 describe('buildConversationPrompt', () => {
   it('puts the game memory in the message as data, marking unconfirmed lines', () => {
-    const { system, user } = buildConversationPrompt({
+    const { shared, system, user } = buildConversationPrompt({
       ...base,
       memory: [
         { kind: 'TRIED', text: 'A 99 Robux starter pack sold poorly', kept: true },
@@ -26,8 +26,8 @@ describe('buildConversationPrompt', () => {
     });
     expect(user).toMatch(/- Tried: A 99 Robux starter pack sold poorly\n/);
     expect(user).toMatch(/- Avoid: No paid loot boxes \(unconfirmed\)/);
-    expect(system).not.toMatch(/starter pack/);
-    expect(system).toMatch(/do not suggest again what the team tried/);
+    expect(`${shared}${system}`).not.toMatch(/starter pack/);
+    expect(shared).toMatch(/do not suggest again what the team tried/);
   });
 
   it('leaves the memory out when there is none', () => {
@@ -35,17 +35,35 @@ describe('buildConversationPrompt', () => {
   });
 
   it('keeps helping when a tool or data is missing, with real setup links', () => {
-    const { system } = buildConversationPrompt(base);
-    expect(system).toMatch(/never stop at "I can’t"/);
-    expect(system).toMatch(/get_setup_help/);
-    expect(system).toMatch(/Studio MCP/);
-    expect(system).toMatch(/suggest_playbook_answers/);
+    const { shared } = buildConversationPrompt(base);
+    expect(shared).toMatch(/never stop at "I can’t"/);
+    expect(shared).toMatch(/get_setup_help/);
+    expect(shared).toMatch(/Studio MCP/);
+    expect(shared).toMatch(/suggest_playbook_answers/);
+  });
+
+  it('keeps the cached rules free of anything about this studio or answer', () => {
+    const a = buildConversationPrompt(base);
+    const b = buildConversationPrompt({
+      ...base,
+      orgName: 'Other',
+      role: 'viewer',
+      context: [],
+      reads: [],
+      proposes: ['draft_task'],
+      needsTitle: true,
+      memory: [{ kind: 'FACT', text: 'Peak is Saturday', kept: true }],
+    });
+    expect(a.shared).toBe(b.shared);
+    expect(a.shared).not.toMatch(/"Studio"|Garden Rush|role is/);
+    expect(a.system).toMatch(/"Studio"/);
+    expect(a.system).toMatch(/Garden Rush/);
   });
 });
 
 describe('buildPrompt', () => {
   it('gives agent runs the same fallback rule', () => {
-    const { system } = buildPrompt({
+    const { shared, system } = buildPrompt({
       orgName: 'Studio',
       projectName: 'Garden Rush',
       template: 'CUSTOM',
@@ -56,6 +74,8 @@ describe('buildPrompt', () => {
       reads: ['get_setup_help'],
       caps: { maxToolCalls: 12, maxProposals: 4 },
     });
-    expect(system).toMatch(/never invent a URL/);
+    expect(shared).toMatch(/never invent a URL/);
+    expect(shared).not.toMatch(/Garden Rush/);
+    expect(system).toMatch(/Garden Rush/);
   });
 });
