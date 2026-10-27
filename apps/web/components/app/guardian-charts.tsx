@@ -55,7 +55,7 @@ export function FindingsPerAudit({ runs }: { runs: Run[] }) {
   return (
     <figure className="rounded-md bg-surface-2 p-3 hairline">
       <figcaption className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-medium text-fg">Findings per audit</span>
+        <span className="text-sm font-medium text-fg">Findings per review</span>
         <button
           type="button"
           className="text-2xs text-fg-3 underline-offset-2 hover:text-fg hover:underline"
@@ -72,7 +72,7 @@ export function FindingsPerAudit({ runs }: { runs: Run[] }) {
         <table className="mt-2 w-full text-xs">
           <thead>
             <tr className="text-left text-fg-3">
-              <th className="py-1 font-normal">Audit</th>
+              <th className="py-1 font-normal">Review</th>
               {used.map((s) => (
                 <th key={s} className="py-1 text-right font-normal">
                   {severityLabel(s)}
@@ -99,7 +99,7 @@ export function FindingsPerAudit({ runs }: { runs: Run[] }) {
         <>
           <div ref={ref} className="relative mt-2" onMouseLeave={() => setHover(null)}>
             {width > 0 ? (
-              <svg width={width} height={HEIGHT} role="img" aria-label="Findings per audit chart">
+              <svg width={width} height={HEIGHT} role="img" aria-label="Findings per review chart">
                 {ticks.map((t) => (
                   <g key={t}>
                     <line

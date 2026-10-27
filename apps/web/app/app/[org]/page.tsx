@@ -494,7 +494,7 @@ const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
   overdue_task: 'Overdue',
   blocked_task: 'Blocked',
   release_at_risk: 'Release',
-  critical_finding: 'Guardian',
+  critical_finding: 'Code review',
   unassigned_urgent: 'Unassigned',
   event_soon: 'LiveOps',
   event_review: 'LiveOps',
@@ -608,7 +608,7 @@ function activityText(item: ActivityItemDto): string {
   const data = item.data ?? {};
   switch (item.kind) {
     case 'created':
-      return data.from === 'finding' ? 'made a task from a Guardian finding' : 'created';
+      return data.from === 'finding' ? 'made a task from a code review finding' : 'created';
     case 'status':
       return `moved to ${STATUS_LABEL[data.to as keyof typeof STATUS_LABEL] ?? 'a new status'}`;
     case 'priority':
@@ -812,7 +812,7 @@ function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
     },
     {
       title: 'Write down the work',
-      body: 'Add tasks with owners and due dates, or turn Guardian findings into tasks from an audit report.',
+      body: 'Add tasks with owners and due dates, or turn code review findings into tasks from an review report.',
       done: false,
       action: <NewTaskDialog hotkey={false} trigger={<Button size="sm">New task</Button>} />,
     },

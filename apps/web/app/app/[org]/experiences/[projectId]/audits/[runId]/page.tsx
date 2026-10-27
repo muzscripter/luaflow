@@ -25,7 +25,7 @@ export default function AuditReportPage() {
   const project = useProject(org.id, projectId);
   const report = useReport(org.id, projectId, runId);
   return (
-    <QueryState query={report} notFound="This audit doesn’t exist or was removed.">
+    <QueryState query={report} notFound="This code review doesn’t exist or was removed.">
       {(data) => (
         <Report report={data} projectName={project.data?.name ?? 'Experience'} href={href} />
       )}
@@ -103,7 +103,7 @@ function Report({
       <PageBody className="space-y-6">
         {run.status === 'FAILED' ? (
           <ErrorState
-            title="This audit failed"
+            title="This code review failed"
             action={
               <Button asChild size="sm">
                 <Link href={projectHref}>

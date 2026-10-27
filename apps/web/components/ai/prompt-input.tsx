@@ -26,6 +26,7 @@ export function PromptInput({
   id = 'conversation-message',
   rows = 2,
   lit = false,
+  hint = true,
   className,
 }: {
   onSend: (text: string) => void;
@@ -41,6 +42,8 @@ export function PromptInput({
   rows?: number;
   /** The homepage's blue-lit edge, for the one main composer on a screen. */
   lit?: boolean;
+  /** The Shift+Enter hint beside Send; off where space is tight. */
+  hint?: boolean;
   className?: string;
 }) {
   const [text, setText] = useState('');
@@ -100,8 +103,9 @@ export function PromptInput({
         <span
           id={`${id}-hint`}
           className={cn(
-            'hidden px-1 text-2xs tabular-nums sm:inline',
+            'px-1 text-2xs tabular-nums',
             near ? 'text-warn' : 'text-fg-4',
+            near || hint ? 'hidden sm:inline' : 'sr-only',
           )}
         >
           {near ? `${LIMIT - text.length} left` : 'Shift+Enter for a new line'}

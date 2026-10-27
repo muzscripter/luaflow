@@ -289,7 +289,7 @@ export function useStarters(): Starter[] {
   if (center.data?.attention.some((item) => item.kind === 'critical_finding')) {
     starters.push({
       icon: ShieldAlert,
-      text: 'Which critical Guardian findings have no task yet?',
+      text: 'Which critical code review findings have no task yet?',
     });
   }
   starters.push({
@@ -484,7 +484,7 @@ function NewConversation({
   );
 }
 
-type MessageDto = ConversationDetailDto['messages'][number];
+export type MessageDto = ConversationDetailDto['messages'][number];
 
 function Thread({
   id,
@@ -802,7 +802,7 @@ function Thread({
 }
 
 /** What the run is doing right now, from its recorded steps. Summaries, never hidden reasoning. */
-function LiveSteps({ message }: { message: MessageDto }) {
+export function LiveSteps({ message }: { message: MessageDto }) {
   const recorded = message.run?.steps ?? [];
   const queued = message.run?.status === 'QUEUED';
   const steps = recorded.map((step, index) => {

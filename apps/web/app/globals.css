@@ -13,6 +13,8 @@
   --color-black: #000;
   --color-white: #fff;
 
+  /* The darker frame around the app's inset page panel, as in Linear. */
+  --color-frame: #050506;
   --color-bg: #09090b;
   --color-bg-subtle: #0d0d10;
   --color-surface: #111114;

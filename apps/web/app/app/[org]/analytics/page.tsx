@@ -51,7 +51,7 @@ function AnalyticsRoute() {
                   </Button>
                 }
               >
-                Players, retention, revenue and Guardian trends belong to one experience. Link a
+                Players, retention, revenue and code review trends belong to one experience. Link a
                 Roblox experience to see them here.
               </EmptyState>
             </PageBody>
@@ -235,14 +235,14 @@ function GuardianSection({ project }: { project: ProjectDto }) {
   const { org, href } = useOrg();
   const trend = useGuardianTrend(org.id, project.id);
   return (
-    <QueryState query={trend} permission="view Guardian results">
+    <QueryState query={trend} permission="view code review results">
       {(data) => {
         const open = SEVERITIES.reduce((sum, s) => sum + (data.openBySeverity[s] ?? 0), 0);
         const worst = SEVERITIES.find((s) => (data.openBySeverity[s] ?? 0) > 0);
         const latest = data.runs.at(-1);
         return (
           <Section
-            title="Guardian"
+            title="Code reviews"
             note={
               latest
                 ? `Last audit ${timeAgo(latest.createdAt)} found ${plural(latest.total, 'finding')}${
@@ -250,7 +250,7 @@ function GuardianSection({ project }: { project: ProjectDto }) {
                   }. ${formatNumber(open)} open now${
                     worst ? `, highest ${severityLabel(worst).toLowerCase()}` : ''
                   }.`
-                : 'Findings per audit and what is still open.'
+                : 'Findings per review and what is still open.'
             }
             aside={
               <Link
@@ -262,7 +262,7 @@ function GuardianSection({ project }: { project: ProjectDto }) {
             }
           >
             {data.runs.length === 0 ? (
-              <EmptyState icon={ShieldCheck} title="No finished audit yet">
+              <EmptyState icon={ShieldCheck} title="No finished code review yet">
                 Upload an export of this experience, or audit it from the Studio plugin, and the
                 trend starts here.
               </EmptyState>
