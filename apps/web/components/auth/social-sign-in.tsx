@@ -72,34 +72,56 @@ export function oauthErrorMessage(code: string | null): string | null {
   return code && code in OAUTH_ERRORS ? OAUTH_ERRORS[code as OAuthErrorCode] : null;
 }
 
+const ALL_PROVIDERS: IdentityProviderId[] = ['roblox', 'google'];
+
 /**
- * "Continue with Roblox / Google". Plain links: the API answers with a redirect to the provider,
- * so this works without JavaScript state and never touches a Roblox password.
+ * "Continue with Roblox / Google", first on the page. Plain links: the API answers with a
+ * redirect to the provider, so this works without JavaScript state and never touches a Roblox
+ * password. A provider the server has no keys for is shown switched off rather than hidden, so
+ * the page reads the same everywhere and says plainly what is not set up yet.
  */
 export function SocialSignIn({ next }: { next: string }) {
   const providers = useAuthProviders();
-  const available = providers.data?.providers ?? [];
-  if (available.length === 0) return null;
+  const available = new Set(providers.data?.providers ?? []);
+  const loaded = providers.data !== undefined;
+  const noneReady = loaded && available.size === 0;
   return (
-    <div className="mt-8">
-      <div className="grid gap-2">
-        {available.map((provider) => {
+    <div className="mt-6">
+      <div className="grid gap-2.5">
+        {ALL_PROVIDERS.map((provider) => {
           const Mark = PROVIDER_MARK[provider];
-          return (
+          const ready = available.has(provider);
+          const className =
+            'flex h-11 items-center justify-center gap-2.5 rounded-lg bg-white/[0.06] text-sm font-medium text-fg ring-1 ring-white/[0.08] ring-inset transition-colors';
+          return ready ? (
             <a
               key={provider}
               href={apiUrl(`/auth/oauth/${provider}/start?next=${encodeURIComponent(next)}`)}
-              className="flex h-11 items-center justify-center gap-2.5 rounded-md bg-surface-2 text-sm font-medium text-fg hairline transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className={`${className} hover:bg-white/[0.1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
             >
               <Mark className="size-[18px]" />
               Continue with {PROVIDER_NAME[provider]}
             </a>
+          ) : (
+            <span
+              key={provider}
+              aria-disabled="true"
+              className={`${className} cursor-not-allowed opacity-50`}
+            >
+              <Mark className="size-[18px]" />
+              Continue with {PROVIDER_NAME[provider]}
+            </span>
           );
         })}
       </div>
+      {noneReady ? (
+        <p className="mt-2 text-xs text-fg-3">
+          Roblox and Google sign-in are not switched on for this server yet.
+        </p>
+      ) : null}
       <div className="mt-6 flex items-center gap-3 text-xs text-fg-3" aria-hidden>
         <span className="h-px flex-1 bg-line" />
-        or use your email
+        or with email
         <span className="h-px flex-1 bg-line" />
       </div>
     </div>

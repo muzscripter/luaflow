@@ -58,7 +58,7 @@ export function SignupForm() {
     <div className="animate-fade-up">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Create your account</h1>
       <p className="mt-2 text-sm text-fg-2">
-        Free during early access. Roblox sign-in only shares your username, never your password.
+        Free during early access. Your studio, games and team in one place.
       </p>
       <SocialSignIn next={safeNext(params.get('next'), '/app/new')} />
       <form onSubmit={(event) => void onSubmit(event)} className="mt-6 space-y-4">
