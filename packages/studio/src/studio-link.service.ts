@@ -27,7 +27,24 @@ export interface StudioOrgs {
   ): Promise<void>;
 }
 
+/** Lets the approve page offer the open game: who has it, what Roblox calls it, and adding it. */
+export interface StudioExperiences {
+  projectForUniverse(
+    orgId: string,
+    universeId: string,
+  ): Promise<{ id: string; name: string } | null>;
+  game(universeId: string): Promise<{ name: string; iconUrl: string | null } | null>;
+  /** Creates the experience as the member (checks project.create). */
+  create(
+    ctx: MembershipContext,
+    input: { name: string; universeId: string },
+    request: RequestMeta,
+  ): Promise<{ id: string }>;
+}
+
 export interface StudioLinkOptions {
+  /** Offers the open game on the approve page. Without it the page only lists experiences. */
+  experiences?: StudioExperiences;
   /** Base URL of the website, used to build the link shown in Studio. */
   webBaseUrl: string;
   clock?: () => Date;
@@ -38,6 +55,8 @@ export interface StudioLinkOptions {
 /** A plugin request whose token checked out, with the member's current role. */
 export interface StudioPrincipal {
   tokenId: string;
+  /** The connection's name, usually the place name. */
+  label: string;
   ctx: MembershipContext;
   project: { id: string; name: string };
   displayName: string;
@@ -97,6 +116,7 @@ export class StudioLinkService {
             deviceCodeHash: hashToken(deviceCode),
             placeName: input.placeName || null,
             placeId: input.placeId ? BigInt(input.placeId) : null,
+            universeId: input.universeId ? BigInt(input.universeId) : null,
             ipAddress: request.ipAddress ?? null,
             expiresAt: new Date(now.getTime() + this.pairingTtlMs),
           },
@@ -206,7 +226,13 @@ export class StudioLinkService {
     if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS) {
       await this.db.studioToken.update({ where: { id: row.id }, data: { lastUsedAt: now } });
     }
-    return { tokenId: row.id, ctx, project, displayName: row.user.displayName };
+    return {
+      tokenId: row.id,
+      label: row.label,
+      ctx,
+      project,
+      displayName: row.user.displayName,
+    };
   }
 
   link(principal: StudioPrincipal): StudioLinkDto {
@@ -223,6 +249,11 @@ export class StudioLinkService {
     };
   }
 
+  /** Where a member adds experiences Studio noticed. */
+  experiencesUrl(principal: StudioPrincipal): string {
+    return `${this.webBase}/app/${principal.ctx.org.slug}/experiences`;
+  }
+
   /** The plugin's own sign-out. */
   async signOut(principal: StudioPrincipal, request: RequestMeta): Promise<void> {
     await this.revoke(principal.ctx, principal.tokenId, 'studio', request);
@@ -236,10 +267,22 @@ export class StudioLinkService {
     if (!pairing || pairing.status !== 'PENDING' || pairing.expiresAt <= this.clock()) {
       throw new AppError('not_found', EXPIRED_CODE);
     }
+    const universeId = pairing.universeId?.toString() ?? null;
+    const experiences = this.options.experiences;
+    const [match, game] =
+      universeId && experiences
+        ? await Promise.all([
+            experiences.projectForUniverse(ctx.org.id, universeId),
+            experiences.game(universeId).catch(() => null),
+          ])
+        : [null, null];
     return {
       userCode: pairing.userCode,
       placeName: pairing.placeName,
       placeId: pairing.placeId?.toString() ?? null,
+      universeId,
+      game,
+      match,
       expiresAt: pairing.expiresAt.toISOString(),
     };
   }
@@ -251,9 +294,12 @@ export class StudioLinkService {
   ): Promise<void> {
     await this.orgs.assertAllowed(ctx, 'studio.connect', {}, request);
     const orgId = ctx.org.id;
+    const projectId = input.addExperience
+      ? await this.addOpenGame(ctx, input.userCode, request)
+      : input.projectId;
     const project = await withTenant(this.db, orgId, (tx) =>
       tx.project.findFirst({
-        where: { id: input.projectId, orgId, deletedAt: null, status: 'ACTIVE' },
+        where: { id: projectId, orgId, deletedAt: null, status: 'ACTIVE' },
         select: { id: true },
       }),
     );
@@ -283,6 +329,32 @@ export class StudioLinkService {
       metadata: { userCode: input.userCode },
       request,
     });
+  }
+
+  /** Adds the game open in Studio as an experience (or finds it) and returns its id. */
+  private async addOpenGame(
+    ctx: MembershipContext,
+    userCode: string,
+    request: RequestMeta,
+  ): Promise<string> {
+    const experiences = this.options.experiences;
+    const pairing = await this.db.studioPairing.findUnique({ where: { userCode } });
+    if (!pairing || pairing.status !== 'PENDING' || pairing.expiresAt <= this.clock()) {
+      throw new AppError('not_found', EXPIRED_CODE);
+    }
+    if (!experiences || !pairing.universeId) {
+      throw new AppError(
+        'conflict',
+        'This place is not published yet. Publish it once in Studio, or choose an experience.',
+      );
+    }
+    const universeId = pairing.universeId.toString();
+    const existing = await experiences.projectForUniverse(ctx.org.id, universeId);
+    if (existing) return existing.id;
+    const game = await experiences.game(universeId).catch(() => null);
+    const name = (game?.name ?? pairing.placeName ?? 'Untitled experience').slice(0, 100);
+    const created = await experiences.create(ctx, { name, universeId }, request);
+    return created.id;
   }
 
   async denyPairing(ctx: MembershipContext, userCode: string, request: RequestMeta): Promise<void> {
