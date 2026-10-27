@@ -21,7 +21,7 @@ export function FeedbackThemes({ projectId }: { projectId: string }) {
   return (
     <Panel
       title="What players keep saying"
-      description={`Repeated in ${data.total} live ${data.total === 1 ? 'note' : 'notes'} from the last ${data.days} days. Counts, not conclusions.`}
+      description={`Words and phrases repeated across ${data.total} live ${data.total === 1 ? 'note' : 'notes'} from the last ${data.days} days. Counts, not conclusions.`}
       actions={
         <AskAiButton question={ASK} projectId={projectId}>
           Group into themes
