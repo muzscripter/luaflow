@@ -321,7 +321,7 @@
   .site-spotlight {
     position: relative;
     isolation: isolate;
-    --spot-hue: calc(224 + var(--pxp, 0.5) * 8);
+    --spot-hue: 226;
   }
   .site-spotlight::before,
   .site-spotlight::after {
