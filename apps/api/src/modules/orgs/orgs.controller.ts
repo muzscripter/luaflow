@@ -1,18 +1,27 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AcceptInvitationRequestSchema,
+  AppError,
   ChangeRoleRequestSchema,
   CreateInvitationRequestSchema,
+  CreateInviteLinkRequestSchema,
   CreateOrgRequestSchema,
   InvitationParamsSchema,
+  InviteLinkParamsSchema,
+  InviteLinkTokenRequestSchema,
   MemberParamsSchema,
   OrgParamsSchema,
   UpdateOrgRequestSchema,
   type AcceptInvitationRequest,
   type ChangeRoleRequest,
   type CreateInvitationRequest,
+  type CreateInviteLinkRequest,
   type CreateOrgRequest,
   type InvitationDto,
+  type InviteLinkCreatedDto,
+  type InviteLinkDto,
+  type InviteLinkPreviewDto,
+  type InviteLinkTokenRequest,
   type MemberDto,
   type OrgDto,
   type OrgWithRole,
@@ -29,8 +38,12 @@ import {
   Param,
   Patch,
   Post,
+  Put,
+  Req,
+  Res,
 } from '@nestjs/common';
-import { Auth, Meta } from '../../common/decorators.js';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -148,5 +161,107 @@ export class OrgsController {
     @Meta() meta: RequestMeta,
   ): Promise<OrgWithRole> {
     return this.orgs.acceptInvitation(auth.user, body.token, meta);
+  }
+
+  // ───────────── Studio icon ─────────────
+
+  /** Body: the image itself (PNG, JPEG or WebP, at most 512 KB) with its own content type. */
+  @Put('orgs/:orgId/icon')
+  async putIcon(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Req() request: FastifyRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ org: OrgDto }> {
+    const body = request.body;
+    if (!Buffer.isBuffer(body) || body.length === 0) {
+      throw new AppError('validation_failed', 'Send the image as the request body.');
+    }
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const contentType = String(request.headers['content-type'] ?? '');
+    return { org: await this.orgs.setIcon(ctx, contentType, body, meta) };
+  }
+
+  @Get('orgs/:orgId/icon')
+  async getIcon(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Res({ passthrough: false }) reply: FastifyReply,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const icon = await this.orgs.getIcon(ctx);
+    if (!icon) {
+      throw new AppError('not_found', 'This studio has no icon.');
+    }
+    // Members only: private cache, and the URL carries the version so it can be cached long.
+    await reply
+      .header('content-type', icon.contentType)
+      .header('cache-control', 'private, max-age=86400')
+      .header('x-content-type-options', 'nosniff')
+      .header('content-security-policy', "default-src 'none'")
+      .send(icon.bytes);
+  }
+
+  @Delete('orgs/:orgId/icon')
+  async deleteIcon(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<{ org: OrgDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { org: await this.orgs.removeIcon(ctx, meta) };
+  }
+
+  // ───────────── Invite links ─────────────
+
+  @Post('orgs/:orgId/invite-links')
+  async createInviteLink(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(CreateInviteLinkRequestSchema)) body: CreateInviteLinkRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<InviteLinkCreatedDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.orgs.createInviteLink(ctx, body, meta);
+  }
+
+  @Get('orgs/:orgId/invite-links')
+  async inviteLinks(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<{ items: InviteLinkDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.orgs.listInviteLinks(ctx) };
+  }
+
+  @Delete('orgs/:orgId/invite-links/:linkId')
+  @HttpCode(204)
+  async revokeInviteLink(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(InviteLinkParamsSchema)) params: { orgId: string; linkId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.orgs.revokeInviteLink(ctx, params.linkId, meta);
+  }
+
+  /** Signed-out preview for the join page; the token itself is the only credential. */
+  @Public()
+  @Post('invite-links/preview')
+  @HttpCode(200)
+  async previewInviteLink(
+    @Body(new ZodValidationPipe(InviteLinkTokenRequestSchema)) body: InviteLinkTokenRequest,
+  ): Promise<InviteLinkPreviewDto> {
+    return this.orgs.previewInviteLink(body.token);
+  }
+
+  @Post('invite-links/accept')
+  @HttpCode(200)
+  async acceptInviteLink(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(InviteLinkTokenRequestSchema)) body: InviteLinkTokenRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<OrgWithRole> {
+    return this.orgs.acceptInviteLink(auth.user, body.token, meta);
   }
 }

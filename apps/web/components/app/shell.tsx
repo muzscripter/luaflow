@@ -9,9 +9,11 @@ import { useState, type ReactNode } from 'react';
 import { LogoMark } from '@/components/brand';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { roleLabel } from '@/lib/roles';
 import { useMe, useOrgs } from '@/lib/queries';
 import { NAV_GROUPS } from './nav';
 import { useOrg } from './org-context';
+import { StudioIcon } from './studio-icon';
 import { VerifyEmailBanner } from './verify-banner';
 
 const menuItem =
@@ -126,27 +128,29 @@ function WorkspaceSwitcher() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger className="flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-surface-2 focus-visible:bg-surface-2">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-3 font-display text-xs font-semibold text-fg hairline">
-          {org.name.slice(0, 1).toUpperCase()}
-        </span>
+        <StudioIcon org={org} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-fg">{org.name}</span>
-          <span className="block text-2xs text-fg-3 capitalize">{role.toLowerCase()}</span>
+          <span className="block text-2xs text-fg-3">{roleLabel(role)}</span>
         </span>
         <ChevronsUpDown className="size-3.5 text-fg-3" aria-hidden />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={6} className={menuContent}>
+        <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuContent, 'w-64')}>
           <DropdownMenu.Label className="px-2 py-1.5 text-2xs font-medium text-fg-3">
-            Workspaces
+            My studios
           </DropdownMenu.Label>
           {(orgs.data ?? []).map((item) => (
             <DropdownMenu.Item key={item.org.id} asChild className={menuItem}>
               <Link href={`/app/${item.org.slug}`}>
-                <span className="flex-1 truncate">{item.org.name}</span>
+                <StudioIcon org={item.org} className="size-5 rounded text-2xs" />
+                <span className="min-w-0 flex-1 truncate">{item.org.name}</span>
+                <span className="text-2xs text-fg-3">{roleLabel(item.role)}</span>
                 {item.org.id === org.id ? (
-                  <Check className="size-3.5 text-fg-2" aria-hidden />
-                ) : null}
+                  <Check className="size-3.5 text-fg-2" aria-label="Current studio" />
+                ) : (
+                  <span className="size-3.5" aria-hidden />
+                )}
               </Link>
             </DropdownMenu.Item>
           ))}
@@ -154,7 +158,7 @@ function WorkspaceSwitcher() {
           <DropdownMenu.Item asChild className={menuItem}>
             <Link href="/app/new">
               <Plus className="size-3.5" aria-hidden />
-              New workspace
+              New studio
             </Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { IdSchema } from './common.js';
-import { TaskPrioritySchema, TaskTitleSchema } from './work.js';
+import {
+  CalendarDateSchema,
+  TaskPrioritySchema,
+  TaskStatusSchema,
+  TaskTitleSchema,
+} from './work.js';
 
 // ───────────── Agent tokens (MCP) ─────────────
 
@@ -50,6 +55,90 @@ export type AgentTokenListDto = z.infer<typeof AgentTokenListSchema>;
 export const TaskDraftStatusSchema = z.enum(['PENDING', 'ACCEPTED', 'DISMISSED']);
 export type TaskDraftStatusDto = z.infer<typeof TaskDraftStatusSchema>;
 
+/** A new task, changes to one task, or a whole release or event with its tasks. */
+export const TaskDraftKindSchema = z.enum(['TASK', 'TASK_UPDATE', 'RELEASE_PLAN', 'EVENT_PLAN']);
+export type TaskDraftKindDto = z.infer<typeof TaskDraftKindSchema>;
+
+/** What a proposed task update may change. Titles and descriptions stay with people. */
+export const TaskChangesSchema = z
+  .object({
+    status: TaskStatusSchema.optional(),
+    priority: TaskPrioritySchema.optional(),
+    assigneeId: IdSchema.nullable().optional(),
+    dueDate: CalendarDateSchema.nullable().optional(),
+    releaseId: IdSchema.nullable().optional(),
+    eventId: IdSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Propose at least one change');
+export type TaskChanges = z.infer<typeof TaskChangesSchema>;
+
+export const ProposeTaskUpdateSchema = z
+  .object({
+    taskId: IdSchema,
+    changes: TaskChangesSchema,
+    /** Why, in a sentence the person deciding will read. */
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+export type ProposeTaskUpdate = z.infer<typeof ProposeTaskUpdateSchema>;
+
+/** One task inside a release or event plan. */
+export const PlanTaskSchema = z
+  .object({
+    title: TaskTitleSchema,
+    description: z.string().trim().max(2000).optional(),
+    priority: TaskPrioritySchema.optional(),
+    dueDate: CalendarDateSchema.optional(),
+    assigneeId: IdSchema.optional(),
+  })
+  .strict();
+export type PlanTask = z.infer<typeof PlanTaskSchema>;
+
+const PlanNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[^\p{Cc}]+$/u, 'Name contains invalid characters');
+
+export const ReleasePlanSchema = z
+  .object({
+    name: PlanNameSchema,
+    description: z.string().trim().max(5000).optional(),
+    targetDate: CalendarDateSchema.optional(),
+    projectId: IdSchema.optional(),
+    tasks: z.array(PlanTaskSchema).max(20),
+  })
+  .strict();
+export type ReleasePlan = z.infer<typeof ReleasePlanSchema>;
+
+export const EventPlanSchema = z
+  .object({
+    name: PlanNameSchema,
+    description: z.string().trim().max(5000).optional(),
+    startsAt: z.iso.datetime({ offset: true }),
+    endsAt: z.iso.datetime({ offset: true }),
+    projectId: IdSchema.optional(),
+    releaseId: IdSchema.optional(),
+    ownerId: IdSchema.optional(),
+    promotionPlan: z.string().trim().max(5000).optional(),
+    tasks: z.array(PlanTaskSchema).max(20),
+  })
+  .strict()
+  .refine((value) => Date.parse(value.endsAt) > Date.parse(value.startsAt), {
+    message: 'The event must end after it starts',
+    path: ['endsAt'],
+  });
+export type EventPlan = z.infer<typeof EventPlanSchema>;
+
+export const TaskDraftPayloadSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('TASK_UPDATE'), changes: TaskChangesSchema, reason: z.string() }),
+  z.object({ kind: z.literal('RELEASE_PLAN'), plan: ReleasePlanSchema }),
+  z.object({ kind: z.literal('EVENT_PLAN'), plan: EventPlanSchema }),
+]);
+export type TaskDraftPayload = z.infer<typeof TaskDraftPayloadSchema>;
+
 /** What an AI tool may propose. Ids are checked against the studio before the draft is saved. */
 export const CreateTaskDraftSchema = z
   .object({
@@ -58,6 +147,7 @@ export const CreateTaskDraftSchema = z
     priority: TaskPrioritySchema.optional(),
     projectId: IdSchema.optional(),
     releaseId: IdSchema.optional(),
+    eventId: IdSchema.optional(),
     findingId: IdSchema.optional(),
   })
   .strict();
@@ -65,6 +155,18 @@ export type CreateTaskDraft = z.infer<typeof CreateTaskDraftSchema>;
 
 export const TaskDraftSchema = z.object({
   id: IdSchema,
+  kind: TaskDraftKindSchema,
+  /** Null for a plain task draft. */
+  payload: TaskDraftPayloadSchema.nullable(),
+  /** The task a TASK_UPDATE would change. */
+  targetTask: z
+    .object({ id: IdSchema, number: z.number().int(), title: z.string(), status: TaskStatusSchema })
+    .nullable(),
+  event: z.object({ id: IdSchema, name: z.string() }).nullable(),
+  /** What accepting made: the release or event of a plan. */
+  created: z
+    .object({ type: z.enum(['release', 'event']), id: IdSchema, name: z.string() })
+    .nullable(),
   title: z.string(),
   description: z.string().nullable(),
   priority: TaskPrioritySchema,
@@ -101,6 +203,16 @@ export type AcceptTaskDraftRequest = z.infer<typeof AcceptTaskDraftRequestSchema
  */
 export const AGENT_READ_TOOLS = [
   {
+    name: 'get_studio',
+    label: 'Studio',
+    detail: 'The studio, your role in it and its experiences.',
+  },
+  {
+    name: 'get_project_context',
+    label: 'Project context',
+    detail: 'Notes, upcoming releases and events, blockers and top priorities for an experience.',
+  },
+  {
     name: 'get_briefing',
     label: 'Studio briefing',
     detail: 'Overdue and blocked tasks, open critical findings, upcoming releases.',
@@ -123,6 +235,12 @@ export const AGENT_READ_TOOLS = [
     label: 'Guardian findings',
     detail: 'Script audit findings with severity, file, line and suggested fix.',
   },
+  { name: 'list_events', label: 'LiveOps events', detail: 'Event dates, owners and readiness.' },
+  {
+    name: 'get_event',
+    label: 'Event details',
+    detail: 'An event with its tasks, promotion plan and deadlines.',
+  },
 ] as const;
 export type AgentReadTool = (typeof AGENT_READ_TOOLS)[number]['name'];
 export const AGENT_READ_TOOL_NAMES = AGENT_READ_TOOLS.map((tool) => tool.name) as [
@@ -131,6 +249,13 @@ export const AGENT_READ_TOOL_NAMES = AGENT_READ_TOOLS.map((tool) => tool.name) a
 ];
 /** The one tool that changes anything, and only by adding a draft for a person to accept. */
 export const AGENT_PROPOSE_TOOL = 'draft_task';
+/** Every proposing tool. Each only adds a draft; a person accepts it before anything changes. */
+export const AGENT_PROPOSE_TOOLS = [
+  'draft_task',
+  'propose_task_update',
+  'draft_release_plan',
+  'draft_event_plan',
+] as const;
 
 export const AgentTemplateSchema = z.enum([
   'STUDIO_WATCHER',
@@ -262,6 +387,9 @@ export const AgentRunSchema = z.object({
   isMock: z.boolean(),
   inputTokens: z.number().int().nullable(),
   outputTokens: z.number().int().nullable(),
+  /** The largest single prompt in the run, for context-window use. */
+  peakInputTokens: z.number().int().nullable(),
+  conversationId: IdSchema.nullable(),
   toolCalls: z.number().int(),
   proposals: z.number().int(),
   errorMessage: z.string().nullable(),

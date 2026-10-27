@@ -5,6 +5,11 @@ import {
   AgentRunListQuerySchema,
   AgentRunParamsSchema,
   AskStudioRequestSchema,
+  ConversationListQuerySchema,
+  ConversationParamsSchema,
+  SendMessageRequestSchema,
+  StartConversationRequestSchema,
+  UpdateConversationRequestSchema,
   CreateAgentRequestSchema,
   OrgParamsSchema,
   UpdateAgentRequestSchema,
@@ -15,6 +20,12 @@ import {
   type AgentRunListDto,
   type AgentRunListQuery,
   type AskStudioRequest,
+  type ConversationDetailDto,
+  type ConversationListQuery,
+  type ConversationSummaryDto,
+  type SendMessageRequest,
+  type StartConversationRequest,
+  type UpdateConversationRequest,
   type CreateAgentRequest,
   type UpdateAgentRequest,
 } from '@luaflow/contracts';
@@ -41,6 +52,8 @@ const orgParams = new ZodValidationPipe(OrgParamsSchema);
 const agentParams = new ZodValidationPipe(AgentParamsSchema);
 
 type AgentParams = { orgId: string; agentId: string };
+type ConversationParams = { orgId: string; conversationId: string };
+const conversationParams = new ZodValidationPipe(ConversationParamsSchema);
 
 /** Agents (saved recipes), their runs, and "Ask your studio". Every decision is the service's. */
 @Controller()
@@ -148,5 +161,77 @@ export class AgentsController {
   ): Promise<{ run: AgentRunDetailDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { run: await this.agents.getRun(ctx, params.runId) };
+  }
+
+  // ───────────── Conversations ─────────────
+
+  @Get('orgs/:orgId/conversations')
+  async listConversations(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Query(new ZodValidationPipe(ConversationListQuerySchema)) query: ConversationListQuery,
+  ): Promise<{ items: ConversationSummaryDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.agents.listConversations(ctx, query) };
+  }
+
+  @Post('orgs/:orgId/conversations')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: { max: 20, timeWindow: '1 minute' } })
+  async startConversation(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(StartConversationRequestSchema)) body: StartConversationRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ conversation: ConversationDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { conversation: await this.agents.startConversation(ctx, body, meta) };
+  }
+
+  @Get('orgs/:orgId/conversations/:conversationId')
+  async getConversation(
+    @Auth() auth: RequestAuth,
+    @Param(conversationParams) params: ConversationParams,
+  ): Promise<{ conversation: ConversationDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { conversation: await this.agents.getConversation(ctx, params.conversationId) };
+  }
+
+  @Post('orgs/:orgId/conversations/:conversationId/messages')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: { max: 20, timeWindow: '1 minute' } })
+  async sendMessage(
+    @Auth() auth: RequestAuth,
+    @Param(conversationParams) params: ConversationParams,
+    @Body(new ZodValidationPipe(SendMessageRequestSchema)) body: SendMessageRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ conversation: ConversationDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      conversation: await this.agents.sendMessage(ctx, params.conversationId, body, meta),
+    };
+  }
+
+  @Patch('orgs/:orgId/conversations/:conversationId')
+  async updateConversation(
+    @Auth() auth: RequestAuth,
+    @Param(conversationParams) params: ConversationParams,
+    @Body(new ZodValidationPipe(UpdateConversationRequestSchema)) body: UpdateConversationRequest,
+  ): Promise<{ conversation: ConversationDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      conversation: await this.agents.updateConversation(ctx, params.conversationId, body),
+    };
+  }
+
+  @Delete('orgs/:orgId/conversations/:conversationId')
+  @HttpCode(204)
+  async deleteConversation(
+    @Auth() auth: RequestAuth,
+    @Param(conversationParams) params: ConversationParams,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.agents.deleteConversation(ctx, params.conversationId, meta);
   }
 }

@@ -20,6 +20,8 @@ export const UpdateProjectRequestSchema = z
     name: ProjectNameSchema.optional(),
     robloxUniverseId: UniverseIdSchema.nullable().optional(),
     status: z.enum(['ACTIVE', 'ARCHIVED']).optional(),
+    /** Shared notes for the team and the assistant: goals, requirements, decisions. */
+    notes: z.string().trim().max(10_000).nullable().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
@@ -44,6 +46,7 @@ export const ProjectDtoSchema = z.object({
   name: z.string(),
   robloxUniverseId: z.string().nullable(),
   status: z.enum(['ACTIVE', 'ARCHIVED']),
+  notes: z.string().nullable(),
   createdAt: z.iso.datetime(),
   /** Open findings by severity (excludes resolved, false positive and accepted risk). */
   openFindings: SeverityCountsSchema,

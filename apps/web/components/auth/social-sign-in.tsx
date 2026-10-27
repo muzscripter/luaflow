@@ -85,10 +85,13 @@ export function SocialSignIn({ next }: { next: string }) {
   const available = new Set(providers.data?.providers ?? []);
   const loaded = providers.data !== undefined;
   const noneReady = loaded && available.size === 0;
+  // With at least one provider live, only live ones show; before any is set up, both are drawn
+  // switched off so the page says what is coming instead of hiding the row.
+  const shown = available.size > 0 ? ALL_PROVIDERS.filter((p) => available.has(p)) : ALL_PROVIDERS;
   return (
     <div className="mt-6">
       <div className="grid gap-2.5">
-        {ALL_PROVIDERS.map((provider) => {
+        {shown.map((provider) => {
           const Mark = PROVIDER_MARK[provider];
           const ready = available.has(provider);
           const className =

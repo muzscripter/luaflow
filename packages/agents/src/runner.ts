@@ -52,6 +52,8 @@ export interface RunnerInput {
   gate(tool: RunnerTool): GateDecision;
   system: string;
   user: string;
+  /** Replaces the default finish_run spec, for conversation answers. */
+  finishSpec?: ToolSpec;
   caps?: Partial<RunnerCaps>;
   onStep(step: StepRecord): Promise<void>;
   clock?: () => number;
@@ -61,6 +63,8 @@ export interface RunnerUsage {
   model: string | null;
   inputTokens: number | null;
   outputTokens: number | null;
+  /** The largest single prompt, which is what has to fit the context window. */
+  peakInputTokens: number | null;
   toolCalls: number;
   proposals: number;
 }
@@ -86,7 +90,7 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
       description: tool.description,
       input_schema: tool.inputSchema,
     })),
-    FINISH_TOOL_SPEC,
+    input.finishSpec ?? FINISH_TOOL_SPEC,
   ];
   const messages: ModelMessage[] = [
     { role: 'user', content: [{ type: 'text', text: input.user }] },
@@ -95,6 +99,7 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
     model: null,
     inputTokens: null,
     outputTokens: null,
+    peakInputTokens: null,
     toolCalls: 0,
     proposals: 0,
   };
@@ -107,6 +112,9 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
     const result = await input.model.step({ system: input.system, messages, tools: specs });
     usage.model = result.model;
     add('inputTokens', result.inputTokens);
+    if (result.inputTokens !== null) {
+      usage.peakInputTokens = Math.max(usage.peakInputTokens ?? 0, result.inputTokens);
+    }
     add('outputTokens', result.outputTokens);
     const text = result.content
       .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
@@ -128,7 +136,7 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
     );
     messages.push({ role: 'assistant', content: result.content });
     if (calls.length === 0) {
-      // Should not happen with tool_choice "any"; give the model one nudge rather than trusting text.
+      // A text-only turn: give the model a nudge rather than trusting the text as the answer.
       messages.push({
         role: 'user',
         content: [

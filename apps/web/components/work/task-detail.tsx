@@ -53,6 +53,8 @@ const EVENT_TEXT: Record<TaskEventDto['kind'], (data: Record<string, unknown> | 
       ? `set the due date to ${formatDay(data.to)}`
       : 'removed the due date',
   release: (data) => (data?.to ? 'moved this to a release' : 'removed this from its release'),
+  event: (data) =>
+    data?.to ? 'linked this to a LiveOps event' : 'removed this from its LiveOps event',
   project: () => 'changed the experience',
   title: () => 'renamed this task',
   description: () => 'edited the description',
@@ -402,6 +404,27 @@ export function TaskDetail({
               </Select>
             ) : (
               <span className="px-1.5">{lookups.releaseName(task.releaseId) ?? 'None'}</span>
+            )}
+          </Property>
+          <Property label="Event">
+            {editable ? (
+              <Select
+                aria-label="LiveOps event"
+                value={task.eventId ?? ''}
+                onChange={(event) => update({ eventId: event.target.value || null })}
+                className="[&_select]:h-8"
+              >
+                <option value="">None</option>
+                {lookups.events
+                  .filter((event) => event.status === 'PLANNED' || event.id === task.eventId)
+                  .map((event) => (
+                    <option key={event.id} value={event.id}>
+                      {event.name}
+                    </option>
+                  ))}
+              </Select>
+            ) : (
+              <span className="px-1.5">{lookups.eventName(task.eventId) ?? 'None'}</span>
             )}
           </Property>
           <Property label="Experience">

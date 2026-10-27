@@ -1,9 +1,15 @@
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
+  ORG_ICON_MAX_BYTES,
+  ORG_ICON_TYPES,
   type CreateInvitationRequest,
+  type CreateInviteLinkRequest,
   type CreateOrgRequest,
   type InvitationDto,
+  type InviteLinkCreatedDto,
+  type InviteLinkDto,
+  type InviteLinkPreviewDto,
   type MemberDto,
   type OrgDto,
   type OrgRoleDto,
@@ -13,6 +19,7 @@ import {
 import {
   isUniqueViolation,
   type DatabaseClient,
+  type InviteLink,
   type Membership,
   type Organization,
   type TransactionClient,
@@ -21,13 +28,23 @@ import {
 import { authorize, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { generateToken, hashToken, uuidv7 } from '@luaflow/security';
 import type { InvitationNotifier } from './invitation-notifier.js';
-import { toInvitationDto, toMemberDto, toOrgDto } from './mappers.js';
+import { toInvitationDto, toInviteLinkDto, toMemberDto, toOrgDto } from './mappers.js';
 
 export interface OrgsServiceOptions {
   invitationTtlHours?: number;
   maxMembershipsPerUser?: number;
+  /** Public web origin, for building invite links (no trailing slash). */
+  appUrl?: string;
   clock?: () => Date;
 }
+
+export interface OrgIcon {
+  contentType: string;
+  bytes: Buffer;
+  updatedAt: Date;
+}
+
+const INVALID_LINK = () => new AppError('not_found', 'This invite link is invalid or has expired.');
 
 /** Verified membership of the acting user in the org named by the route. */
 export interface MembershipContext {
@@ -50,6 +67,7 @@ export class OrgsService {
   private readonly clock: () => Date;
   private readonly invitationTtlMs: number;
   private readonly maxMemberships: number;
+  private readonly appUrl: string;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -60,6 +78,7 @@ export class OrgsService {
     this.clock = options.clock ?? (() => new Date());
     this.invitationTtlMs = (options.invitationTtlHours ?? 72) * 3_600_000;
     this.maxMemberships = options.maxMembershipsPerUser ?? 20;
+    this.appUrl = (options.appUrl ?? 'http://localhost:3000').replace(/\/+$/, '');
   }
 
   /** Resolves the caller's membership. Non-members get "not found" so org ids do not leak. */
@@ -174,6 +193,12 @@ export class OrgsService {
           data: {
             ...(input.name !== undefined ? { name: input.name } : {}),
             ...(input.slug !== undefined ? { slug: input.slug } : {}),
+            ...(input.description !== undefined
+              ? { description: input.description === '' ? null : input.description }
+              : {}),
+            ...(input.robloxGroupId !== undefined
+              ? { robloxGroupId: input.robloxGroupId === null ? null : BigInt(input.robloxGroupId) }
+              : {}),
           },
         });
         await this.audit.record(
@@ -405,6 +430,256 @@ export class OrgsService {
     });
   }
 
+  // ───────────── Studio icon ─────────────
+
+  /** Replaces the studio icon. The body is the raw image; type and size are checked here too. */
+  async setIcon(
+    ctx: MembershipContext,
+    contentType: string,
+    bytes: Buffer,
+    request: RequestMeta,
+  ): Promise<OrgDto> {
+    await this.assertAllowed(ctx, 'org.update', {}, request);
+    const type = contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+    if (!(ORG_ICON_TYPES as readonly string[]).includes(type)) {
+      throw new AppError('validation_failed', 'Use a PNG, JPEG or WebP image.');
+    }
+    if (bytes.length === 0 || bytes.length > ORG_ICON_MAX_BYTES) {
+      throw new AppError('validation_failed', 'The icon must be between 1 byte and 512 KB.');
+    }
+    if (!looksLikeImage(type, bytes)) {
+      throw new AppError('validation_failed', 'That file is not the image type it claims to be.');
+    }
+    const now = this.clock();
+    const data = new Uint8Array(bytes);
+    return this.db.$transaction(async (tx) => {
+      await tx.orgIcon.upsert({
+        where: { orgId: ctx.org.id },
+        create: { orgId: ctx.org.id, contentType: type, bytes: data },
+        update: { contentType: type, bytes: data },
+      });
+      const org = await tx.organization.update({
+        where: { id: ctx.org.id },
+        data: { iconUpdatedAt: now },
+      });
+      await this.audit.record(
+        {
+          orgId: org.id,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'org.icon.updated',
+          targetType: 'organization',
+          targetId: org.id,
+          metadata: { contentType: type, bytes: bytes.length },
+          request,
+        },
+        tx,
+      );
+      return toOrgDto(org);
+    });
+  }
+
+  async getIcon(ctx: MembershipContext): Promise<OrgIcon | null> {
+    await this.assertAllowed(ctx, 'org.read');
+    const icon = await this.db.orgIcon.findUnique({ where: { orgId: ctx.org.id } });
+    return icon
+      ? { contentType: icon.contentType, bytes: Buffer.from(icon.bytes), updatedAt: icon.updatedAt }
+      : null;
+  }
+
+  async removeIcon(ctx: MembershipContext, request: RequestMeta): Promise<OrgDto> {
+    await this.assertAllowed(ctx, 'org.update', {}, request);
+    return this.db.$transaction(async (tx) => {
+      await tx.orgIcon.deleteMany({ where: { orgId: ctx.org.id } });
+      const org = await tx.organization.update({
+        where: { id: ctx.org.id },
+        data: { iconUpdatedAt: null },
+      });
+      await this.audit.record(
+        {
+          orgId: org.id,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'org.icon.removed',
+          targetType: 'organization',
+          targetId: org.id,
+          request,
+        },
+        tx,
+      );
+      return toOrgDto(org);
+    });
+  }
+
+  // ───────────── Invite links ─────────────
+
+  /** Creates a shareable link. The URL is returned once; only the token's hash is stored. */
+  async createInviteLink(
+    ctx: MembershipContext,
+    input: CreateInviteLinkRequest,
+    request: RequestMeta,
+  ): Promise<InviteLinkCreatedDto> {
+    await this.assertAllowed(ctx, 'member.invite', { grantedRole: input.role }, request);
+    const open = await this.db.inviteLink.count({
+      where: { orgId: ctx.org.id, revokedAt: null, expiresAt: { gt: this.clock() } },
+    });
+    if (open >= 20) {
+      throw new AppError('conflict', 'This studio already has 20 active invite links.');
+    }
+    const token = generateToken(32);
+    const now = this.clock();
+    const expiresAt = new Date(now.getTime() + input.expiresInDays * 86_400_000);
+    const link = await this.db.$transaction(async (tx) => {
+      const created = await tx.inviteLink.create({
+        data: {
+          id: uuidv7(),
+          orgId: ctx.org.id,
+          role: input.role,
+          tokenHash: hashToken(token),
+          createdById: ctx.membership.userId,
+          expiresAt,
+          maxUses: input.maxUses,
+          createdAt: now,
+        },
+      });
+      await this.audit.record(
+        {
+          orgId: ctx.org.id,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'org.invite_link.created',
+          targetType: 'invite_link',
+          targetId: created.id,
+          metadata: {
+            role: input.role,
+            expiresInDays: input.expiresInDays,
+            maxUses: input.maxUses,
+          },
+          request,
+        },
+        tx,
+      );
+      return created;
+    });
+    return {
+      link: toInviteLinkDto(link),
+      url: `${this.appUrl}/join#token=${encodeURIComponent(token)}`,
+    };
+  }
+
+  /** Active and recently closed links, newest first. */
+  async listInviteLinks(ctx: MembershipContext): Promise<InviteLinkDto[]> {
+    await this.assertAllowed(ctx, 'member.invite', { grantedRole: 'VIEWER' });
+    const links = await this.db.inviteLink.findMany({
+      where: { orgId: ctx.org.id, revokedAt: null, expiresAt: { gt: this.clock() } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return links.map(toInviteLinkDto);
+  }
+
+  async revokeInviteLink(
+    ctx: MembershipContext,
+    linkId: string,
+    request: RequestMeta,
+  ): Promise<void> {
+    await this.assertAllowed(ctx, 'member.invite', { grantedRole: 'VIEWER' }, request);
+    const link = await this.db.inviteLink.findFirst({
+      where: { id: linkId, orgId: ctx.org.id },
+    });
+    if (!link) {
+      throw new AppError('not_found', 'Invite link not found.');
+    }
+    if (link.revokedAt !== null) {
+      return;
+    }
+    await this.db.$transaction(async (tx) => {
+      await tx.inviteLink.update({ where: { id: link.id }, data: { revokedAt: this.clock() } });
+      await this.audit.record(
+        {
+          orgId: ctx.org.id,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'org.invite_link.revoked',
+          targetType: 'invite_link',
+          targetId: link.id,
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  private async findUsableLink(token: string): Promise<InviteLink & { org: Organization }> {
+    const link = await this.db.inviteLink.findUnique({
+      where: { tokenHash: hashToken(token) },
+      include: { org: true },
+    });
+    if (
+      !link ||
+      link.revokedAt !== null ||
+      link.expiresAt <= this.clock() ||
+      (link.maxUses !== null && link.uses >= link.maxUses) ||
+      link.org.deletedAt !== null
+    ) {
+      throw INVALID_LINK();
+    }
+    return link;
+  }
+
+  /** What the link grants, for the join page. Holding the token is the only credential. */
+  async previewInviteLink(token: string): Promise<InviteLinkPreviewDto> {
+    const link = await this.findUsableLink(token);
+    return {
+      orgName: link.org.name,
+      orgDescription: link.org.description,
+      role: link.role,
+      expiresAt: link.expiresAt.toISOString(),
+    };
+  }
+
+  /** Joins the signed-in user through a link. Counted per use, so a limit holds under races. */
+  async acceptInviteLink(user: User, token: string, request: RequestMeta): Promise<OrgWithRole> {
+    const link = await this.findUsableLink(token);
+    const existing = await this.db.membership.findUnique({
+      where: { orgId_userId: { orgId: link.orgId, userId: user.id } },
+    });
+    if (existing) {
+      return { org: toOrgDto(link.org), role: existing.role };
+    }
+    const memberships = await this.db.membership.count({ where: { userId: user.id } });
+    if (memberships >= this.maxMemberships) {
+      throw new AppError(
+        'conflict',
+        `You can belong to at most ${this.maxMemberships} organizations.`,
+      );
+    }
+    return this.db.$transaction(async (tx) => {
+      const claimed = await tx.inviteLink.updateMany({
+        where: {
+          id: link.id,
+          revokedAt: null,
+          ...(link.maxUses !== null ? { uses: { lt: link.maxUses } } : {}),
+        },
+        data: { uses: { increment: 1 } },
+      });
+      if (claimed.count !== 1) {
+        throw INVALID_LINK();
+      }
+      await tx.membership.create({
+        data: { id: uuidv7(), orgId: link.orgId, userId: user.id, role: link.role },
+      });
+      await this.audit.record(
+        {
+          orgId: link.orgId,
+          actor: { type: 'USER', userId: user.id },
+          action: 'org.invite_link.accepted',
+          targetType: 'invite_link',
+          targetId: link.id,
+          metadata: { role: link.role },
+          request,
+        },
+        tx,
+      );
+      return { org: toOrgDto(link.org), role: link.role };
+    });
+  }
+
   /** Accepts an invitation for the signed-in user. Single use; email must match. */
   async acceptInvitation(user: User, token: string, request: RequestMeta): Promise<OrgWithRole> {
     const now = this.clock();
@@ -492,5 +767,24 @@ function forbiddenMessage(reason: string): string {
       return 'You cannot grant a role higher than your own.';
     default:
       return 'You do not have permission to do that.';
+  }
+}
+
+/** Magic-number check so a renamed file cannot be served as an image of another type. */
+function looksLikeImage(type: string, bytes: Buffer): boolean {
+  switch (type) {
+    case 'image/png':
+      return bytes
+        .subarray(0, 8)
+        .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    case 'image/jpeg':
+      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    case 'image/webp':
+      return (
+        bytes.subarray(0, 4).toString('latin1') === 'RIFF' &&
+        bytes.subarray(8, 12).toString('latin1') === 'WEBP'
+      );
+    default:
+      return false;
   }
 }

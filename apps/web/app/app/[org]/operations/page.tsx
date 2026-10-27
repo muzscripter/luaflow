@@ -8,7 +8,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { AgentCards } from '@/components/ops/agent-cards';
 import { AgentCreator } from '@/components/ops/agent-creator';
-import { AskStudio } from '@/components/ops/ask-studio';
+import { Conversations } from '@/components/ops/conversations';
 import { RunList } from '@/components/ops/run-list';
 import { RunView } from '@/components/ops/run-view';
 import { EmptyState, ErrorState } from '@/components/states';
@@ -21,7 +21,7 @@ const TABS = [
   { value: 'agents', label: 'Agents' },
   { value: 'runs', label: 'Runs' },
   { value: 'approvals', label: 'Approvals' },
-  { value: 'ask', label: 'Ask' },
+  { value: 'chat', label: 'Assistant' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
@@ -30,19 +30,24 @@ function OperationsView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'agents';
+  // Old links to the Ask tab open the assistant.
+  const requested = params.get('tab') === 'ask' ? 'chat' : params.get('tab');
+  const tab: Tab = TABS.find((t) => t.value === requested)?.value ?? 'agents';
   const runId = params.get('run') ?? undefined;
+  const chat = params.get('c') ?? undefined;
   const agents = useAgents(org.id);
   const runs = useAgentRuns(org.id);
   const drafts = useTaskDrafts(org.id);
   const provider = agents.data?.provider;
   const pending = drafts.data ?? [];
 
-  function go(next: { tab?: Tab; run?: string | null }) {
+  function go(next: { tab?: Tab; run?: string | null; c?: string | null }) {
     const search = new URLSearchParams(params.toString());
     if (next.tab) search.set('tab', next.tab);
     if (next.run === null) search.delete('run');
     else if (next.run) search.set('run', next.run);
+    if (next.c === null) search.delete('c');
+    else if (next.c) search.set('c', next.c);
     const query = search.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
@@ -52,7 +57,7 @@ function OperationsView() {
     <>
       <PageHeader
         title="AI Operations"
-        description="Agents that read your studio and say what needs a person. They can propose tasks; nothing happens until someone approves it."
+        description="Agents and an assistant that read your studio and say what needs a person. They can propose tasks and plans; nothing happens until someone approves it."
         actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
         meta={
           agents.data?.model && provider === 'anthropic' ? (
@@ -81,7 +86,7 @@ function OperationsView() {
                 type="button"
                 role="tab"
                 aria-selected={tab === option.value}
-                onClick={() => go({ tab: option.value, run: null })}
+                onClick={() => go({ tab: option.value, run: null, c: null })}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-[5px] px-3 text-sm text-fg-3 hover:text-fg',
                   tab === option.value && 'bg-surface-3 text-fg',
@@ -158,25 +163,13 @@ function OperationsView() {
           )
         ) : null}
 
-        {tab === 'ask' ? (
-          <div className="space-y-4">
-            {can('agent.run.create') && provider !== 'off' ? (
-              <AskStudio
-                onStarted={openRun}
-                demo={provider === 'mock'}
-                model={provider === 'anthropic' ? (agents.data?.model ?? null) : null}
-              />
-            ) : null}
-            {runs.data && runs.data.some((run) => run.trigger === 'QUESTION') ? (
-              <section>
-                <h2 className="mb-2 text-2xs font-medium text-fg-3">Earlier questions</h2>
-                <RunList
-                  runs={runs.data.filter((run) => run.trigger === 'QUESTION')}
-                  onOpen={openRun}
-                />
-              </section>
-            ) : null}
-          </div>
+        {tab === 'chat' && provider !== 'off' ? (
+          <Conversations
+            view={chat}
+            onSelect={(view) => go({ c: view ?? null })}
+            onOpenRun={openRun}
+            demo={provider === 'mock'}
+          />
         ) : null}
       </PageBody>
     </>

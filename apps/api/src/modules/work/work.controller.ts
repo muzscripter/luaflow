@@ -1,7 +1,12 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AddTaskDependencyRequestSchema,
+  CreateLiveOpsEventRequestSchema,
   CreateReleaseRequestSchema,
+  LiveOpsEventListQuerySchema,
+  LiveOpsEventParamsSchema,
+  ShiftEventTasksRequestSchema,
+  UpdateLiveOpsEventRequestSchema,
   CreateTaskCommentRequestSchema,
   CreateTaskRequestSchema,
   FindingTaskParamsSchema,
@@ -15,7 +20,13 @@ import {
   UpdateTaskRequestSchema,
   type AddTaskDependencyRequest,
   type CommandCenterDto,
+  type CreateLiveOpsEventRequest,
   type CreateReleaseRequest,
+  type LiveOpsEventDetailDto,
+  type LiveOpsEventDto,
+  type LiveOpsEventListQuery,
+  type ShiftEventTasksRequest,
+  type UpdateLiveOpsEventRequest,
   type CreateTaskCommentRequest,
   type CreateTaskRequest,
   type ReleaseDetailDto,
@@ -53,6 +64,8 @@ import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
 const taskParams = new ZodValidationPipe(TaskParamsSchema);
 const releaseParams = new ZodValidationPipe(ReleaseParamsSchema);
+const eventParams = new ZodValidationPipe(LiveOpsEventParamsSchema);
+type EventParams = { orgId: string; eventId: string };
 const todayQuery = new ZodValidationPipe(TodayQuerySchema);
 const TaskNumberParamsSchema = z
   .object({ orgId: z.uuid(), number: z.coerce.number().int().min(1).max(999_999_999) })
@@ -231,5 +244,71 @@ export class WorkController {
   ): Promise<{ release: ReleaseDetailDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { release: await this.work.updateRelease(ctx, params.releaseId, body, meta) };
+  }
+
+  // ───────────── LiveOps events ─────────────
+
+  @Get('liveops/events')
+  async listEvents(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Query(new ZodValidationPipe(LiveOpsEventListQuerySchema)) query: LiveOpsEventListQuery,
+  ): Promise<{ items: LiveOpsEventDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.work.listEvents(ctx, query) };
+  }
+
+  @Post('liveops/events')
+  async createEvent(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(CreateLiveOpsEventRequestSchema)) body: CreateLiveOpsEventRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ event: LiveOpsEventDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { event: await this.work.createEvent(ctx, body, meta) };
+  }
+
+  @Get('liveops/events/:eventId')
+  async getEvent(
+    @Auth() auth: RequestAuth,
+    @Param(eventParams) params: EventParams,
+  ): Promise<{ event: LiveOpsEventDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { event: await this.work.getEvent(ctx, params.eventId) };
+  }
+
+  @Patch('liveops/events/:eventId')
+  async updateEvent(
+    @Auth() auth: RequestAuth,
+    @Param(eventParams) params: EventParams,
+    @Body(new ZodValidationPipe(UpdateLiveOpsEventRequestSchema)) body: UpdateLiveOpsEventRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ event: LiveOpsEventDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { event: await this.work.updateEvent(ctx, params.eventId, body, meta) };
+  }
+
+  @Post('liveops/events/:eventId/shift')
+  @HttpCode(200)
+  async shiftEvent(
+    @Auth() auth: RequestAuth,
+    @Param(eventParams) params: EventParams,
+    @Body(new ZodValidationPipe(ShiftEventTasksRequestSchema)) body: ShiftEventTasksRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ event: LiveOpsEventDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { event: await this.work.shiftEvent(ctx, params.eventId, body, meta) };
+  }
+
+  @Delete('liveops/events/:eventId')
+  @HttpCode(204)
+  async deleteEvent(
+    @Auth() auth: RequestAuth,
+    @Param(eventParams) params: EventParams,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.work.deleteEvent(ctx, params.eventId, meta);
   }
 }

@@ -19,6 +19,7 @@ export function toProjectDto(
     name: project.name,
     robloxUniverseId: project.robloxUniverseId?.toString() ?? null,
     status: project.status,
+    notes: project.notes,
     createdAt: project.createdAt.toISOString(),
     openFindings,
     lastAudit: lastAudit

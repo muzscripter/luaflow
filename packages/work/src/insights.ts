@@ -28,6 +28,66 @@ export interface ReleaseFacts {
   readiness: ReleaseReadinessDto;
 }
 
+export interface EventFacts {
+  id: string;
+  name: string;
+  startsAt: Date;
+  endsAt: Date;
+  status: 'PLANNED' | 'COMPLETED' | 'CANCELED';
+  remindBeforeMinutes: number | null;
+  readiness: ReleaseReadinessDto;
+}
+
+/** Default lead time for an event with no reminder set: one day. */
+const EVENT_LEAD_MINUTES = 1440;
+/** Ended events ask for a review for this long, then drop off the list. */
+const REVIEW_WINDOW_MS = 14 * 86_400_000;
+
+function hoursUntil(from: Date, to: Date): string {
+  const hours = Math.max(1, Math.round((to.getTime() - from.getTime()) / 3_600_000));
+  if (hours < 48) return hours === 1 ? 'in 1 hour' : `in ${hours} hours`;
+  return `in ${Math.round(hours / 24)} days`;
+}
+
+/** Events about to start or live with open work, and ended events still waiting for a review. */
+export function eventAttention(events: readonly EventFacts[], now: Date): AttentionItemDto[] {
+  const items: AttentionItemDto[] = [];
+  for (const event of events) {
+    if (event.status !== 'PLANNED') continue;
+    const target = { type: 'event' as const, eventId: event.id };
+    const r = event.readiness;
+    const lead = (event.remindBeforeMinutes ?? EVENT_LEAD_MINUTES) * 60_000;
+    if (now >= event.endsAt) {
+      if (now.getTime() - event.endsAt.getTime() <= REVIEW_WINDOW_MS) {
+        items.push({
+          kind: 'event_review',
+          level: 'warning',
+          title: `${event.name} has ended`,
+          detail: 'Write what happened and mark it complete.',
+          target,
+        });
+      }
+      continue;
+    }
+    const live = now >= event.startsAt;
+    if (!live && event.startsAt.getTime() - now.getTime() > lead) continue;
+    if (r.open === 0 && !live) continue;
+    const when = live ? 'is live' : `starts ${hoursUntil(now, event.startsAt)}`;
+    const work =
+      r.open === 0
+        ? 'All prep tasks are done.'
+        : `${r.open} of ${r.total} prep ${r.total === 1 ? 'task' : 'tasks'} still open${r.blocked > 0 ? `, ${r.blocked} blocked` : ''}.`;
+    items.push({
+      kind: 'event_soon',
+      level: r.open > 0 ? 'critical' : 'warning',
+      title: `${event.name} ${when}`,
+      detail: work,
+      target,
+    });
+  }
+  return items;
+}
+
 export interface FindingFacts {
   id: string;
   projectId: string;
@@ -116,10 +176,14 @@ export function buildAttention(input: {
   tasks: readonly TaskFacts[];
   releases: readonly ReleaseFacts[];
   untrackedCriticalFindings: readonly FindingFacts[];
+  events?: readonly EventFacts[];
+  now?: Date;
   limit?: number;
 }): AttentionItemDto[] {
   const { today } = input;
-  const items: AttentionItemDto[] = [];
+  const items: AttentionItemDto[] = input.events
+    ? eventAttention(input.events, input.now ?? new Date())
+    : [];
   const open = input.tasks.filter((task) => isOpen(task.status));
 
   for (const release of input.releases) {

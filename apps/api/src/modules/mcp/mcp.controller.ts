@@ -10,6 +10,7 @@ import {
   type AgentTokenListDto,
   type CreateAgentTokenRequest,
   type TaskDetailDto,
+  type TaskDraftDto,
   type TaskDraftListDto,
 } from '@luaflow/contracts';
 import type { AgentPrincipal, AgentTokenService, McpServer } from '@luaflow/mcp';
@@ -151,9 +152,9 @@ export class McpController {
     @Param(draftParams) params: { orgId: string; draftId: string },
     @Body(new ZodValidationPipe(AcceptTaskDraftRequestSchema)) body: AcceptTaskDraftRequest,
     @Meta() meta: RequestMeta,
-  ): Promise<{ task: TaskDetailDto }> {
+  ): Promise<{ draft: TaskDraftDto; task: TaskDetailDto | null }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    return { task: await this.work.acceptDraft(ctx, params.draftId, body, meta) };
+    return this.work.acceptDraft(ctx, params.draftId, body, meta);
   }
 
   @Post('orgs/:orgId/task-drafts/:draftId/dismiss')

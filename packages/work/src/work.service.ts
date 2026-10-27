@@ -10,6 +10,19 @@ import {
   type CreateTaskCommentRequest,
   type CreateTaskDraft,
   type CreateTaskRequest,
+  type CreateLiveOpsEventRequest,
+  type EventPlan,
+  type LiveOpsEventDetailDto,
+  type LiveOpsEventDto,
+  type LiveOpsEventListQuery,
+  type LiveOpsPhaseDto,
+  type ProposeTaskUpdate,
+  type PlanTask,
+  type ReleasePlan,
+  type ShiftEventTasksRequest,
+  TaskDraftPayloadSchema,
+  type TaskDraftPayload,
+  type UpdateLiveOpsEventRequest,
   type ReleaseDetailDto,
   type ReleaseDto,
   type TaskCommentDto,
@@ -28,7 +41,9 @@ import {
   isUniqueViolation,
   withTenant,
   type DatabaseClient,
+  type LiveOpsEvent,
   type Release,
+  type Task,
   type TaskDraft,
   type TransactionClient,
 } from '@luaflow/db';
@@ -61,6 +76,9 @@ export interface WorkServiceOptions {
 
 const TASK_NOT_FOUND = 'Task not found.';
 const RELEASE_NOT_FOUND = 'Release not found.';
+const EVENT_NOT_FOUND = 'Event not found.';
+/** Events per studio, past ones included. */
+const MAX_EVENTS = 2000;
 const MAX_BLOCKERS = 50;
 /** Pending drafts per studio; stops a runaway tool from flooding the review queue. */
 const MAX_PENDING_DRAFTS = 100;
@@ -92,6 +110,25 @@ type TaskRow = Prisma.TaskGetPayload<{ include: typeof taskInclude }>;
 
 type Names = ReadonlyMap<string, string>;
 
+/** Who proposed a draft: an MCP token or a ShipLua agent run, acting for a member. */
+export interface DraftOrigin {
+  source: string;
+  tokenId?: string | null;
+  agentRunId?: string | null;
+}
+
+/** Where an event is in time. Completed and canceled events keep that label whatever the date. */
+export function eventPhase(
+  event: { status: string; startsAt: Date; endsAt: Date },
+  now: Date,
+): LiveOpsPhaseDto {
+  if (event.status === 'COMPLETED') return 'completed';
+  if (event.status === 'CANCELED') return 'canceled';
+  if (now < event.startsAt) return 'upcoming';
+  if (now < event.endsAt) return 'live';
+  return 'ended';
+}
+
 const iso = (value: Date | null): string | null => (value ? value.toISOString() : null);
 
 function openBlockers(task: TaskRow): number {
@@ -112,6 +149,7 @@ function toSummary(task: TaskRow, names: Names): TaskSummaryDto {
     labels: task.labels,
     projectId: task.projectId,
     releaseId: task.releaseId,
+    eventId: task.eventId,
     rank: task.rank,
     findingId: task.findingId,
     createdByType: task.createdByType,
@@ -199,6 +237,7 @@ export class WorkService {
     if (query.releaseId === 'none') where.releaseId = null;
     else if (query.releaseId) where.releaseId = query.releaseId;
     if (query.projectId) where.projectId = query.projectId;
+    if (query.eventId) where.eventId = query.eventId;
     if (query.q) {
       const number = /^(?:[a-z]{1,5}-)?#?(\d{1,9})$/i.exec(query.q)?.[1];
       where.OR = [
@@ -258,6 +297,7 @@ export class WorkService {
         labels: input.labels ?? [],
         projectId: input.projectId ?? null,
         releaseId: input.releaseId ?? null,
+        eventId: input.eventId ?? null,
         findingId: null,
       });
       return this.detail(tx, orgId, id);
@@ -277,62 +317,7 @@ export class WorkService {
       if (!task) throw new AppError('not_found', TASK_NOT_FOUND);
       await this.validateLinks(tx, orgId, input);
 
-      const data: Prisma.TaskUncheckedUpdateInput = {};
-      const events: { kind: TaskEventKind; data: Record<string, unknown> | null }[] = [];
-      const change = (kind: TaskEventKind, from: unknown, to: unknown) =>
-        events.push({ kind, data: { from, to } });
-
-      if (input.title !== undefined && input.title !== task.title) {
-        data.title = input.title;
-        events.push({ kind: 'title', data: null });
-      }
-      if (input.description !== undefined && (input.description || null) !== task.description) {
-        data.description = input.description || null;
-        events.push({ kind: 'description', data: null });
-      }
-      if (input.status !== undefined && input.status !== task.status) {
-        data.status = input.status;
-        const finished = input.status === 'DONE' || input.status === 'CANCELED';
-        data.completedAt = finished ? this.clock() : null;
-        if (input.rank === undefined) {
-          data.rank = (await this.endRank(tx, orgId, input.status)) ?? 0;
-        }
-        change('status', task.status, input.status);
-      }
-      if (input.priority !== undefined && input.priority !== task.priority) {
-        data.priority = input.priority;
-        change('priority', task.priority, input.priority);
-      }
-      if (input.assigneeId !== undefined && input.assigneeId !== task.assigneeId) {
-        data.assigneeId = input.assigneeId;
-        change('assignee', task.assigneeId, input.assigneeId);
-      }
-      const due = task.dueDate ? toDateString(task.dueDate) : null;
-      if (input.dueDate !== undefined && input.dueDate !== due) {
-        data.dueDate = input.dueDate ? fromDateString(input.dueDate) : null;
-        change('due_date', due, input.dueDate);
-      }
-      if (input.labels !== undefined && input.labels.join(',') !== task.labels.join(',')) {
-        data.labels = input.labels;
-        change('labels', task.labels, input.labels);
-      }
-      if (input.projectId !== undefined && input.projectId !== task.projectId) {
-        data.projectId = input.projectId;
-        change('project', task.projectId, input.projectId);
-      }
-      if (input.releaseId !== undefined && input.releaseId !== task.releaseId) {
-        data.releaseId = input.releaseId;
-        change('release', task.releaseId, input.releaseId);
-      }
-      if (input.rank !== undefined) {
-        data.rank = input.rank;
-      }
-      if (Object.keys(data).length > 0) {
-        await tx.task.update({ where: { id: task.id }, data });
-      }
-      for (const event of events) {
-        await this.recordEvent(tx, ctx, task.id, event.kind, event.data);
-      }
+      await this.applyTaskUpdate(tx, ctx, task, input);
       return this.detail(tx, orgId, task.id);
     });
   }
@@ -514,7 +499,7 @@ export class WorkService {
   async createDraft(
     ctx: MembershipContext,
     input: CreateTaskDraft,
-    origin: { source: string; tokenId?: string | null; agentRunId?: string | null },
+    origin: DraftOrigin,
   ): Promise<TaskDraftDto> {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
@@ -537,13 +522,7 @@ export class WorkService {
         }
         input = { ...input, projectId: finding.projectId };
       }
-      const pending = await tx.taskDraft.count({ where: { orgId, status: 'PENDING' } });
-      if (pending >= MAX_PENDING_DRAFTS) {
-        throw new AppError(
-          'plan_limit_reached',
-          `There are already ${MAX_PENDING_DRAFTS} drafts waiting. Review them in ShipLua first.`,
-        );
-      }
+      await this.assertDraftRoom(tx, orgId);
       const id = uuidv7();
       await tx.taskDraft.create({
         data: {
@@ -554,6 +533,7 @@ export class WorkService {
           priority: input.priority ?? 'NONE',
           projectId: input.projectId ?? null,
           releaseId: input.releaseId ?? null,
+          eventId: input.eventId ?? null,
           findingId: input.findingId ?? null,
           source: origin.source,
           proposedById: ctx.membership.userId,
@@ -608,44 +588,233 @@ export class WorkService {
     });
   }
 
-  /** A person turns a draft into a real task. The task is theirs, not the tool's. */
+  /** Every proposal from a set of runs, for a conversation's answers. */
+  async listDraftsByRuns(ctx: MembershipContext, agentRunIds: string[]): Promise<TaskDraftDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'task.read');
+    if (agentRunIds.length === 0) return [];
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const rows = await tx.taskDraft.findMany({
+        where: { orgId, agentRunId: { in: agentRunIds } },
+        orderBy: { createdAt: 'asc' },
+        take: 500,
+      });
+      return this.draftDtos(tx, orgId, rows);
+    });
+  }
+
+  /** An AI tool proposes changes to one task. Nothing changes until a person accepts. */
+  async proposeTaskUpdate(
+    ctx: MembershipContext,
+    input: ProposeTaskUpdate,
+    origin: DraftOrigin,
+  ): Promise<TaskDraftDto> {
+    await this.authorizer.assertAllowed(ctx, 'task.write');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const task = await tx.task.findFirst({
+        where: { id: input.taskId, orgId },
+        select: { id: true, number: true, title: true, projectId: true },
+      });
+      if (!task) {
+        throw new AppError('validation_failed', 'That task is not in this studio.', [
+          { path: 'taskId', message: 'Unknown task' },
+        ]);
+      }
+      await this.validateLinks(tx, orgId, input.changes);
+      await this.assertDraftRoom(tx, orgId);
+      return this.saveDraft(tx, ctx, origin, {
+        kind: 'TASK_UPDATE',
+        title: `Change #${task.number}: ${task.title}`.slice(0, 200),
+        description: input.reason,
+        targetTaskId: task.id,
+        projectId: task.projectId,
+        payload: { kind: 'TASK_UPDATE', changes: input.changes, reason: input.reason },
+      });
+    });
+  }
+
+  /** An AI tool proposes a release with its tasks. Accepting needs release.manage. */
+  async draftReleasePlan(
+    ctx: MembershipContext,
+    plan: ReleasePlan,
+    origin: DraftOrigin,
+  ): Promise<TaskDraftDto> {
+    await this.authorizer.assertAllowed(ctx, 'task.write');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      await this.validateLinks(tx, orgId, { projectId: plan.projectId ?? null });
+      await this.validatePlanTasks(tx, orgId, plan.tasks);
+      await this.assertDraftRoom(tx, orgId);
+      return this.saveDraft(tx, ctx, origin, {
+        kind: 'RELEASE_PLAN',
+        title: plan.name,
+        description: plan.description ?? null,
+        projectId: plan.projectId ?? null,
+        payload: { kind: 'RELEASE_PLAN', plan },
+      });
+    });
+  }
+
+  /** An AI tool proposes a LiveOps event with its prep tasks. Accepting needs liveops.manage. */
+  async draftEventPlan(
+    ctx: MembershipContext,
+    plan: EventPlan,
+    origin: DraftOrigin,
+  ): Promise<TaskDraftDto> {
+    await this.authorizer.assertAllowed(ctx, 'task.write');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      await this.validateLinks(tx, orgId, {
+        projectId: plan.projectId ?? null,
+        releaseId: plan.releaseId ?? null,
+        ownerId: plan.ownerId ?? null,
+      });
+      await this.validatePlanTasks(tx, orgId, plan.tasks);
+      await this.assertDraftRoom(tx, orgId);
+      return this.saveDraft(tx, ctx, origin, {
+        kind: 'EVENT_PLAN',
+        title: plan.name,
+        description: plan.description ?? null,
+        projectId: plan.projectId ?? null,
+        payload: { kind: 'EVENT_PLAN', plan },
+      });
+    });
+  }
+
+  /**
+   * A person accepts a draft. A task draft becomes a task, an update changes its task, and a plan
+   * creates its release or event with the tasks. Everything made is theirs, not the tool's.
+   */
   async acceptDraft(
     ctx: MembershipContext,
     draftId: string,
     input: AcceptTaskDraftRequest,
     request: RequestMeta,
-  ): Promise<TaskDetailDto> {
+  ): Promise<{ draft: TaskDraftDto; task: TaskDetailDto | null }> {
     await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
     const orgId = ctx.org.id;
+    const peek = await withTenant(this.db, orgId, (tx) =>
+      tx.taskDraft.findFirst({ where: { id: draftId, orgId }, select: { kind: true } }),
+    );
+    if (!peek) throw new AppError('not_found', DRAFT_NOT_FOUND);
+    // A plan makes a release or an event too, so it needs that permission as well.
+    if (peek.kind === 'RELEASE_PLAN') {
+      await this.authorizer.assertAllowed(ctx, 'release.manage', {}, request);
+    } else if (peek.kind === 'EVENT_PLAN') {
+      await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
+    }
     return withTenant(this.db, orgId, async (tx) => {
       const draft = await this.lockPendingDraft(tx, orgId, draftId);
-      // The experience or release may have gone since the draft was made.
-      await this.validateLinks(tx, orgId, draft);
-      let findingId = draft.findingId;
-      if (findingId) {
-        const taken = await tx.task.findFirst({
-          where: { orgId, findingId },
-          select: { id: true },
+      const payload = draft.payload === null ? null : TaskDraftPayloadSchema.parse(draft.payload);
+      let taskId: string | null = null;
+      const decided: Prisma.TaskDraftUncheckedUpdateInput = {};
+      const metadata: Record<string, string | number | null> = { kind: draft.kind };
+
+      if (draft.kind === 'TASK' || payload === null) {
+        // The experience, release or event may have gone since the draft was made.
+        await this.validateLinks(tx, orgId, draft);
+        let findingId = draft.findingId;
+        if (findingId) {
+          const taken = await tx.task.findFirst({
+            where: { orgId, findingId },
+            select: { id: true },
+          });
+          if (taken) findingId = null;
+        }
+        taskId = await this.insertTask(tx, ctx, {
+          title: input.title ?? draft.title,
+          description: draft.description,
+          status: 'TODO',
+          priority: input.priority ?? draft.priority,
+          assigneeId: null,
+          dueDate: null,
+          labels: ['ai-draft'],
+          projectId: draft.projectId,
+          releaseId: draft.releaseId,
+          eventId: draft.eventId,
+          findingId,
         });
-        if (taken) findingId = null;
+        decided.taskId = taskId;
+      } else if (payload.kind === 'TASK_UPDATE') {
+        const task = draft.targetTaskId
+          ? await tx.task.findFirst({ where: { id: draft.targetTaskId, orgId } })
+          : null;
+        if (!task) {
+          throw new AppError(
+            'conflict',
+            'The task this would change no longer exists. Dismiss it.',
+          );
+        }
+        await this.validateLinks(tx, orgId, payload.changes);
+        await this.applyTaskUpdate(tx, ctx, task, payload.changes);
+        taskId = task.id;
+        decided.taskId = task.id;
+      } else if (payload.kind === 'RELEASE_PLAN') {
+        const plan = payload.plan;
+        await this.validateLinks(tx, orgId, { projectId: plan.projectId ?? null });
+        await this.validatePlanTasks(tx, orgId, plan.tasks);
+        const release = await this.insertRelease(
+          tx,
+          ctx,
+          {
+            name: plan.name,
+            description: plan.description ?? null,
+            targetDate: plan.targetDate ?? null,
+            projectId: plan.projectId ?? null,
+          },
+          request,
+        );
+        await this.insertPlanTasks(tx, ctx, plan.tasks, {
+          projectId: plan.projectId ?? null,
+          releaseId: release.id,
+          eventId: null,
+        });
+        decided.releaseId = release.id;
+        metadata.releaseId = release.id;
+      } else {
+        const plan = payload.plan;
+        await this.validateLinks(tx, orgId, {
+          projectId: plan.projectId ?? null,
+          releaseId: plan.releaseId ?? null,
+          ownerId: plan.ownerId ?? null,
+        });
+        await this.validatePlanTasks(tx, orgId, plan.tasks);
+        const event = await this.insertEvent(
+          tx,
+          ctx,
+          {
+            name: plan.name,
+            description: plan.description ?? null,
+            startsAt: plan.startsAt,
+            endsAt: plan.endsAt,
+            projectId: plan.projectId ?? null,
+            releaseId: plan.releaseId ?? null,
+            ownerId: plan.ownerId ?? null,
+            promotionPlan: plan.promotionPlan ?? null,
+            remindBeforeMinutes: 1440,
+          },
+          request,
+        );
+        await this.insertPlanTasks(tx, ctx, plan.tasks, {
+          projectId: plan.projectId ?? null,
+          releaseId: null,
+          eventId: event.id,
+        });
+        decided.eventId = event.id;
+        metadata.eventId = event.id;
       }
-      const taskId = await this.insertTask(tx, ctx, {
-        title: input.title ?? draft.title,
-        description: draft.description,
-        status: 'TODO',
-        priority: input.priority ?? draft.priority,
-        assigneeId: null,
-        dueDate: null,
-        labels: ['ai-draft'],
-        projectId: draft.projectId,
-        releaseId: draft.releaseId,
-        findingId,
-      });
-      const now = this.clock();
-      await tx.taskDraft.update({
+
+      const updated = await tx.taskDraft.update({
         where: { id: draft.id },
-        data: { status: 'ACCEPTED', decidedById: ctx.membership.userId, decidedAt: now, taskId },
+        data: {
+          ...decided,
+          status: 'ACCEPTED',
+          decidedById: ctx.membership.userId,
+          decidedAt: this.clock(),
+        },
       });
+      if (taskId) metadata.taskId = taskId;
       await this.audit.record(
         {
           orgId,
@@ -653,12 +822,13 @@ export class WorkService {
           action: 'task_draft.accepted',
           targetType: 'task_draft',
           targetId: draft.id,
-          metadata: { taskId },
+          metadata,
           request,
         },
         tx,
       );
-      return this.detail(tx, orgId, taskId);
+      const [dto] = await this.draftDtos(tx, orgId, [updated]);
+      return { draft: dto!, task: taskId ? await this.detail(tx, orgId, taskId) : null };
     });
   }
 
@@ -736,27 +906,16 @@ export class WorkService {
     const today = resolveToday(undefined, this.clock());
     return withTenant(this.db, orgId, async (tx) => {
       await this.validateLinks(tx, orgId, { projectId: input.projectId ?? null });
-      const release = await tx.release.create({
-        data: {
-          id: uuidv7(),
-          orgId,
-          name: input.name,
-          description: input.description || null,
-          targetDate: input.targetDate ? fromDateString(input.targetDate) : null,
-          projectId: input.projectId ?? null,
-          createdById: ctx.membership.userId,
-        },
-      });
-      await this.audit.record(
-        {
-          orgId,
-          actor: { type: 'USER', userId: ctx.membership.userId },
-          action: 'release.created',
-          targetType: 'release',
-          targetId: release.id,
-          request,
-        },
+      const release = await this.insertRelease(
         tx,
+        ctx,
+        {
+          name: input.name,
+          description: input.description ?? null,
+          targetDate: input.targetDate ?? null,
+          projectId: input.projectId ?? null,
+        },
+        request,
       );
       return this.releaseDetail(tx, release, today);
     });
@@ -811,6 +970,345 @@ export class WorkService {
         );
       }
       return this.releaseDetail(tx, updated, today);
+    });
+  }
+
+  // ───────────── LiveOps events ─────────────
+
+  async listEvents(
+    ctx: MembershipContext,
+    query: LiveOpsEventListQuery = {},
+  ): Promise<LiveOpsEventDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'liveops.read');
+    const orgId = ctx.org.id;
+    const where: Prisma.LiveOpsEventWhereInput = { orgId };
+    if (query.from) where.endsAt = { gte: new Date(query.from) };
+    if (query.to) where.startsAt = { lte: new Date(query.to) };
+    if (query.projectId) where.projectId = query.projectId;
+    return withTenant(this.db, orgId, async (tx) => {
+      const events = await tx.liveOpsEvent.findMany({
+        where,
+        orderBy: [{ startsAt: 'asc' }, { createdAt: 'asc' }],
+        take: 500,
+      });
+      return this.eventDtos(tx, orgId, events);
+    });
+  }
+
+  async getEvent(ctx: MembershipContext, eventId: string): Promise<LiveOpsEventDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'liveops.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, (tx) => this.eventDetail(tx, orgId, eventId));
+  }
+
+  async createEvent(
+    ctx: MembershipContext,
+    input: CreateLiveOpsEventRequest,
+    request: RequestMeta,
+  ): Promise<LiveOpsEventDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      await this.validateLinks(tx, orgId, {
+        projectId: input.projectId ?? null,
+        releaseId: input.releaseId ?? null,
+        ownerId: input.ownerId ?? null,
+      });
+      const event = await this.insertEvent(
+        tx,
+        ctx,
+        {
+          name: input.name,
+          description: input.description ?? null,
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
+          projectId: input.projectId ?? null,
+          releaseId: input.releaseId ?? null,
+          ownerId: input.ownerId ?? null,
+          promotionPlan: input.promotionPlan ?? null,
+          remindBeforeMinutes: input.remindBeforeMinutes ?? null,
+        },
+        request,
+      );
+      return this.eventDetail(tx, orgId, event.id);
+    });
+  }
+
+  async updateEvent(
+    ctx: MembershipContext,
+    eventId: string,
+    input: UpdateLiveOpsEventRequest,
+    request: RequestMeta,
+  ): Promise<LiveOpsEventDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const event = await tx.liveOpsEvent.findFirst({ where: { id: eventId, orgId } });
+      if (!event) throw new AppError('not_found', EVENT_NOT_FOUND);
+      await this.validateLinks(tx, orgId, {
+        projectId: input.projectId ?? null,
+        releaseId: input.releaseId ?? null,
+        ownerId: input.ownerId ?? null,
+      });
+      const startsAt = input.startsAt ? new Date(input.startsAt) : event.startsAt;
+      const endsAt = input.endsAt ? new Date(input.endsAt) : event.endsAt;
+      if (endsAt <= startsAt) {
+        throw new AppError('validation_failed', 'The event must end after it starts.', [
+          { path: 'endsAt', message: 'Ends before it starts' },
+        ]);
+      }
+      const data: Prisma.LiveOpsEventUncheckedUpdateInput = {};
+      if (input.name !== undefined) data.name = input.name;
+      if (input.description !== undefined) data.description = input.description || null;
+      if (input.promotionPlan !== undefined) data.promotionPlan = input.promotionPlan || null;
+      if (input.review !== undefined) data.review = input.review || null;
+      if (input.projectId !== undefined) data.projectId = input.projectId;
+      if (input.releaseId !== undefined) data.releaseId = input.releaseId;
+      if (input.ownerId !== undefined) data.ownerId = input.ownerId;
+      if (input.status !== undefined) data.status = input.status;
+      const moved =
+        startsAt.getTime() !== event.startsAt.getTime() ||
+        endsAt.getTime() !== event.endsAt.getTime();
+      if (moved) {
+        data.startsAt = startsAt;
+        data.endsAt = endsAt;
+      }
+      if (input.remindBeforeMinutes !== undefined) {
+        data.remindBeforeMinutes = input.remindBeforeMinutes;
+      }
+      if (moved || input.remindBeforeMinutes !== undefined) data.remindedAt = null;
+      await tx.liveOpsEvent.update({ where: { id: event.id }, data });
+      if (moved || (input.status !== undefined && input.status !== event.status)) {
+        await this.audit.record(
+          {
+            orgId,
+            actor: { type: 'USER', userId: ctx.membership.userId },
+            action: 'liveops_event.updated',
+            targetType: 'liveops_event',
+            targetId: event.id,
+            metadata: {
+              fromStatus: event.status,
+              toStatus: input.status ?? event.status,
+              fromStart: event.startsAt.toISOString(),
+              toStart: startsAt.toISOString(),
+            },
+            request,
+          },
+          tx,
+        );
+      }
+      return this.eventDetail(tx, orgId, event.id);
+    });
+  }
+
+  /** Deletes an event. Its tasks stay on the board, unlinked. */
+  async deleteEvent(ctx: MembershipContext, eventId: string, request: RequestMeta): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const event = await tx.liveOpsEvent.findFirst({ where: { id: eventId, orgId } });
+      if (!event) throw new AppError('not_found', EVENT_NOT_FOUND);
+      await tx.task.updateMany({ where: { orgId, eventId }, data: { eventId: null } });
+      await tx.conversation.updateMany({ where: { orgId, eventId }, data: { eventId: null } });
+      await tx.liveOpsEvent.delete({ where: { id: event.id } });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'liveops_event.deleted',
+          targetType: 'liveops_event',
+          targetId: event.id,
+          metadata: { name: event.name },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Moves an event and the due dates of its unfinished tasks by whole days. */
+  async shiftEvent(
+    ctx: MembershipContext,
+    eventId: string,
+    input: ShiftEventTasksRequest,
+    request: RequestMeta,
+  ): Promise<LiveOpsEventDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
+    await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
+    const orgId = ctx.org.id;
+    const ms = input.days * 86_400_000;
+    return withTenant(this.db, orgId, async (tx) => {
+      const event = await tx.liveOpsEvent.findFirst({ where: { id: eventId, orgId } });
+      if (!event) throw new AppError('not_found', EVENT_NOT_FOUND);
+      if (event.status !== 'PLANNED') {
+        throw new AppError('conflict', 'Only planned events can be moved.');
+      }
+      await tx.liveOpsEvent.update({
+        where: { id: event.id },
+        data: {
+          startsAt: new Date(event.startsAt.getTime() + ms),
+          endsAt: new Date(event.endsAt.getTime() + ms),
+          remindedAt: null,
+        },
+      });
+      const tasks = await tx.task.findMany({
+        where: { orgId, eventId, status: { in: [...OPEN_TASK_STATUSES] }, dueDate: { not: null } },
+        select: { id: true, dueDate: true },
+      });
+      for (const task of tasks) {
+        const from = toDateString(task.dueDate!);
+        const to = addDays(from, input.days);
+        await tx.task.update({ where: { id: task.id }, data: { dueDate: fromDateString(to) } });
+        await this.recordEvent(tx, ctx, task.id, 'due_date', { from, to });
+      }
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'liveops_event.updated',
+          targetType: 'liveops_event',
+          targetId: event.id,
+          metadata: { shiftedDays: input.days, tasksMoved: tasks.length },
+          request,
+        },
+        tx,
+      );
+      return this.eventDetail(tx, orgId, event.id);
+    });
+  }
+
+  private async insertEvent(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    input: {
+      name: string;
+      description: string | null;
+      startsAt: string;
+      endsAt: string;
+      projectId: string | null;
+      releaseId: string | null;
+      ownerId: string | null;
+      promotionPlan: string | null;
+      remindBeforeMinutes: number | null;
+    },
+    request: RequestMeta,
+  ): Promise<LiveOpsEvent> {
+    const orgId = ctx.org.id;
+    const count = await tx.liveOpsEvent.count({ where: { orgId } });
+    if (count >= MAX_EVENTS) {
+      throw new AppError('plan_limit_reached', `A studio can keep up to ${MAX_EVENTS} events.`);
+    }
+    const event = await tx.liveOpsEvent.create({
+      data: {
+        id: uuidv7(),
+        orgId,
+        name: input.name,
+        description: input.description || null,
+        startsAt: new Date(input.startsAt),
+        endsAt: new Date(input.endsAt),
+        projectId: input.projectId,
+        releaseId: input.releaseId,
+        ownerId: input.ownerId,
+        promotionPlan: input.promotionPlan || null,
+        remindBeforeMinutes: input.remindBeforeMinutes,
+        createdById: ctx.membership.userId,
+      },
+    });
+    await this.audit.record(
+      {
+        orgId,
+        actor: { type: 'USER', userId: ctx.membership.userId },
+        action: 'liveops_event.created',
+        targetType: 'liveops_event',
+        targetId: event.id,
+        request,
+      },
+      tx,
+    );
+    return event;
+  }
+
+  private async eventDetail(
+    tx: TransactionClient,
+    orgId: string,
+    eventId: string,
+  ): Promise<LiveOpsEventDetailDto> {
+    const event = await tx.liveOpsEvent.findFirst({ where: { id: eventId, orgId } });
+    if (!event) throw new AppError('not_found', EVENT_NOT_FOUND);
+    const tasks = await tx.task.findMany({
+      where: { orgId, eventId },
+      include: taskInclude,
+      take: 1000,
+    });
+    const names = await this.names(
+      tx,
+      tasks.map((task) => task.assigneeId),
+    );
+    const [dto] = await this.eventDtos(tx, orgId, [event], tasks);
+    return { ...dto!, tasks: tasks.map((task) => toSummary(task, names)).sort(sortForBoard) };
+  }
+
+  private async eventDtos(
+    tx: TransactionClient,
+    orgId: string,
+    events: LiveOpsEvent[],
+    preloaded?: TaskRow[],
+  ): Promise<LiveOpsEventDto[]> {
+    if (events.length === 0) return [];
+    const now = this.clock();
+    const today = resolveToday(undefined, now);
+    const ids = (pick: (e: LiveOpsEvent) => string | null) => [
+      ...new Set(events.map(pick).filter((v): v is string => v !== null)),
+    ];
+    const [tasks, projects, releases] = await Promise.all([
+      preloaded ??
+        tx.task.findMany({
+          where: { orgId, eventId: { in: events.map((event) => event.id) } },
+          include: taskInclude,
+        }),
+      tx.project.findMany({
+        where: { orgId, id: { in: ids((e) => e.projectId) } },
+        select: { id: true, name: true },
+      }),
+      tx.release.findMany({
+        where: { orgId, id: { in: ids((e) => e.releaseId) } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const owners = await this.names(
+      tx,
+      events.map((event) => event.ownerId),
+    );
+    const p = new Map(projects.map((x) => [x.id, x]));
+    const r = new Map(releases.map((x) => [x.id, x]));
+    return events.map((event) => {
+      const mine = tasks.filter((task) => task.eventId === event.id).map(toFacts);
+      const nextDeadline =
+        mine
+          .filter((task) => isOpen(task.status) && task.dueDate !== null)
+          .map((task) => task.dueDate!)
+          .sort()[0] ?? null;
+      return {
+        id: event.id,
+        name: event.name,
+        description: event.description,
+        startsAt: event.startsAt.toISOString(),
+        endsAt: event.endsAt.toISOString(),
+        status: event.status,
+        phase: eventPhase(event, now),
+        project: event.projectId ? (p.get(event.projectId) ?? null) : null,
+        release: event.releaseId ? (r.get(event.releaseId) ?? null) : null,
+        owner: event.ownerId
+          ? { userId: event.ownerId, displayName: owners.get(event.ownerId) ?? 'Former member' }
+          : null,
+        promotionPlan: event.promotionPlan,
+        review: event.review,
+        remindBeforeMinutes: event.remindBeforeMinutes,
+        remindedAt: iso(event.remindedAt),
+        readiness: computeReadiness(mine, today),
+        nextDeadline,
+        createdAt: event.createdAt.toISOString(),
+      };
     });
   }
 
@@ -879,6 +1377,18 @@ export class WorkService {
         where: { orgId, releaseId: { in: releases.map((release) => release.id) } },
         include: taskInclude,
       });
+      const now = this.clock();
+      const soonEvents = await tx.liveOpsEvent.findMany({
+        where: {
+          orgId,
+          status: 'PLANNED',
+          startsAt: { lte: new Date(now.getTime() + 14 * 86_400_000) },
+          endsAt: { gte: new Date(now.getTime() - 14 * 86_400_000) },
+        },
+        orderBy: { startsAt: 'asc' },
+        take: 20,
+      });
+      const eventDtos = await this.eventDtos(tx, orgId, soonEvents);
       const tracked = await tx.task.findMany({
         where: { orgId, findingId: { in: findings.map((finding) => finding.id) } },
         select: { findingId: true },
@@ -963,6 +1473,8 @@ export class WorkService {
           tasks: facts,
           releases: releaseDtos,
           untrackedCriticalFindings: untracked,
+          events: soonEvents.map((event, i) => ({ ...event, readiness: eventDtos[i]!.readiness })),
+          now,
         }),
         myTasks,
         releases: releaseDtos.slice(0, 4),
@@ -987,6 +1499,7 @@ export class WorkService {
       labels: string[];
       projectId: string | null;
       releaseId: string | null;
+      eventId?: string | null;
       findingId: string | null;
     },
   ): Promise<string> {
@@ -1017,6 +1530,7 @@ export class WorkService {
         labels: input.labels,
         projectId: input.projectId,
         releaseId: input.releaseId,
+        eventId: input.eventId ?? null,
         findingId: input.findingId,
         rank: (await this.endRank(tx, orgId, input.status)) ?? 0,
         createdById: ctx.membership.userId,
@@ -1026,6 +1540,112 @@ export class WorkService {
     });
     await this.recordEvent(tx, ctx, id, 'created', input.findingId ? { from: 'finding' } : null);
     return id;
+  }
+
+  /** Applies changes to a task and records each one on its timeline. Links are checked first. */
+  private async applyTaskUpdate(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    task: Task,
+    input: UpdateTaskRequest,
+  ): Promise<void> {
+    const data: Prisma.TaskUncheckedUpdateInput = {};
+    const events: { kind: TaskEventKind; data: Record<string, unknown> | null }[] = [];
+    const change = (kind: TaskEventKind, from: unknown, to: unknown) =>
+      events.push({ kind, data: { from, to } });
+
+    if (input.title !== undefined && input.title !== task.title) {
+      data.title = input.title;
+      events.push({ kind: 'title', data: null });
+    }
+    if (input.description !== undefined && (input.description || null) !== task.description) {
+      data.description = input.description || null;
+      events.push({ kind: 'description', data: null });
+    }
+    if (input.status !== undefined && input.status !== task.status) {
+      data.status = input.status;
+      const finished = input.status === 'DONE' || input.status === 'CANCELED';
+      data.completedAt = finished ? this.clock() : null;
+      if (input.rank === undefined) {
+        data.rank = (await this.endRank(tx, ctx.org.id, input.status)) ?? 0;
+      }
+      change('status', task.status, input.status);
+    }
+    if (input.priority !== undefined && input.priority !== task.priority) {
+      data.priority = input.priority;
+      change('priority', task.priority, input.priority);
+    }
+    if (input.assigneeId !== undefined && input.assigneeId !== task.assigneeId) {
+      data.assigneeId = input.assigneeId;
+      change('assignee', task.assigneeId, input.assigneeId);
+    }
+    const due = task.dueDate ? toDateString(task.dueDate) : null;
+    if (input.dueDate !== undefined && input.dueDate !== due) {
+      data.dueDate = input.dueDate ? fromDateString(input.dueDate) : null;
+      change('due_date', due, input.dueDate);
+    }
+    if (input.labels !== undefined && input.labels.join(',') !== task.labels.join(',')) {
+      data.labels = input.labels;
+      change('labels', task.labels, input.labels);
+    }
+    if (input.projectId !== undefined && input.projectId !== task.projectId) {
+      data.projectId = input.projectId;
+      change('project', task.projectId, input.projectId);
+    }
+    if (input.releaseId !== undefined && input.releaseId !== task.releaseId) {
+      data.releaseId = input.releaseId;
+      change('release', task.releaseId, input.releaseId);
+    }
+    if (input.eventId !== undefined && input.eventId !== task.eventId) {
+      data.eventId = input.eventId;
+      change('event', task.eventId, input.eventId);
+    }
+    if (input.rank !== undefined) {
+      data.rank = input.rank;
+    }
+    if (Object.keys(data).length > 0) {
+      await tx.task.update({ where: { id: task.id }, data });
+    }
+    for (const event of events) {
+      await this.recordEvent(tx, ctx, task.id, event.kind, event.data);
+    }
+  }
+
+  private async insertRelease(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    input: {
+      name: string;
+      description: string | null;
+      targetDate: string | null;
+      projectId: string | null;
+    },
+    request: RequestMeta,
+  ): Promise<Release> {
+    const orgId = ctx.org.id;
+    const release = await tx.release.create({
+      data: {
+        id: uuidv7(),
+        orgId,
+        name: input.name,
+        description: input.description || null,
+        targetDate: input.targetDate ? fromDateString(input.targetDate) : null,
+        projectId: input.projectId,
+        createdById: ctx.membership.userId,
+      },
+    });
+    await this.audit.record(
+      {
+        orgId,
+        actor: { type: 'USER', userId: ctx.membership.userId },
+        action: 'release.created',
+        targetType: 'release',
+        targetId: release.id,
+        request,
+      },
+      tx,
+    );
+    return release;
   }
 
   private async endRank(
@@ -1060,7 +1680,7 @@ export class WorkService {
     const ids = (pick: (r: TaskDraft) => string | null) => [
       ...new Set(rows.map(pick).filter((v): v is string => v !== null)),
     ];
-    const [projects, releases, users, tasks] = await Promise.all([
+    const [projects, releases, users, tasks, events] = await Promise.all([
       tx.project.findMany({
         where: { orgId, id: { in: ids((r) => r.projectId) } },
         select: { id: true, name: true },
@@ -1074,8 +1694,12 @@ export class WorkService {
         select: { id: true, displayName: true },
       }),
       tx.task.findMany({
-        where: { orgId, id: { in: ids((r) => r.taskId) } },
-        select: { id: true, number: true },
+        where: { orgId, id: { in: [...ids((r) => r.taskId), ...ids((r) => r.targetTaskId)] } },
+        select: { id: true, number: true, title: true, status: true },
+      }),
+      tx.liveOpsEvent.findMany({
+        where: { orgId, id: { in: ids((r) => r.eventId) } },
+        select: { id: true, name: true },
       }),
     ]);
     const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
@@ -1083,28 +1707,167 @@ export class WorkService {
     const rel = byId(releases);
     const u = byId(users);
     const t = byId(tasks);
-    return rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      description: row.description,
-      priority: row.priority,
-      project: row.projectId ? (p.get(row.projectId) ?? null) : null,
-      release: row.releaseId ? (rel.get(row.releaseId) ?? null) : null,
-      findingId: row.findingId,
-      source: row.source,
-      agentRunId: row.agentRunId,
-      status: row.status,
-      proposedBy: u.get(row.proposedById) ?? { id: row.proposedById, displayName: 'Former member' },
-      taskNumber: row.taskId ? (t.get(row.taskId)?.number ?? null) : null,
-      createdAt: row.createdAt.toISOString(),
-    }));
+    const ev = byId(events);
+    return rows.map((row) => {
+      const parsed = row.payload === null ? null : TaskDraftPayloadSchema.safeParse(row.payload);
+      const payload: TaskDraftPayload | null = parsed?.success ? parsed.data : null;
+      const release = row.releaseId ? (rel.get(row.releaseId) ?? null) : null;
+      const event = row.eventId ? (ev.get(row.eventId) ?? null) : null;
+      const accepted = row.status === 'ACCEPTED';
+      return {
+        id: row.id,
+        kind: row.kind,
+        payload,
+        targetTask: row.targetTaskId ? (t.get(row.targetTaskId) ?? null) : null,
+        event,
+        created:
+          accepted && row.kind === 'RELEASE_PLAN' && release
+            ? { type: 'release' as const, ...release }
+            : accepted && row.kind === 'EVENT_PLAN' && event
+              ? { type: 'event' as const, ...event }
+              : null,
+        title: row.title,
+        description: row.description,
+        priority: row.priority,
+        project: row.projectId ? (p.get(row.projectId) ?? null) : null,
+        release,
+        findingId: row.findingId,
+        source: row.source,
+        agentRunId: row.agentRunId,
+        status: row.status,
+        proposedBy: u.get(row.proposedById) ?? {
+          id: row.proposedById,
+          displayName: 'Former member',
+        },
+        taskNumber: row.taskId ? (t.get(row.taskId)?.number ?? null) : null,
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
+  }
+
+  private async assertDraftRoom(tx: TransactionClient, orgId: string): Promise<void> {
+    const pending = await tx.taskDraft.count({ where: { orgId, status: 'PENDING' } });
+    if (pending >= MAX_PENDING_DRAFTS) {
+      throw new AppError(
+        'plan_limit_reached',
+        `There are already ${MAX_PENDING_DRAFTS} drafts waiting. Review them in ShipLua first.`,
+      );
+    }
+  }
+
+  private async saveDraft(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    origin: DraftOrigin,
+    data: {
+      kind: 'TASK_UPDATE' | 'RELEASE_PLAN' | 'EVENT_PLAN';
+      title: string;
+      description: string | null;
+      projectId: string | null;
+      targetTaskId?: string;
+      payload: TaskDraftPayload;
+    },
+  ): Promise<TaskDraftDto> {
+    const orgId = ctx.org.id;
+    const id = uuidv7();
+    const row = await tx.taskDraft.create({
+      data: {
+        id,
+        orgId,
+        kind: data.kind,
+        payload: data.payload,
+        targetTaskId: data.targetTaskId ?? null,
+        title: data.title,
+        description: data.description,
+        projectId: data.projectId,
+        source: origin.source,
+        proposedById: ctx.membership.userId,
+        tokenId: origin.tokenId ?? null,
+        agentRunId: origin.agentRunId ?? null,
+      },
+    });
+    await this.audit.record(
+      {
+        orgId,
+        actor: { type: 'USER', userId: ctx.membership.userId },
+        action: 'task_draft.created',
+        targetType: 'task_draft',
+        targetId: id,
+        metadata: origin.agentRunId
+          ? { via: 'agent', agentRunId: origin.agentRunId, kind: data.kind }
+          : { via: 'mcp', tokenId: origin.tokenId ?? null, kind: data.kind },
+      },
+      tx,
+    );
+    const [dto] = await this.draftDtos(tx, orgId, [row]);
+    return dto!;
+  }
+
+  /** Plan tasks may only be assigned to members. */
+  private async validatePlanTasks(
+    tx: TransactionClient,
+    orgId: string,
+    tasks: readonly PlanTask[],
+  ): Promise<void> {
+    for (const assigneeId of new Set(tasks.map((task) => task.assigneeId).filter(Boolean))) {
+      await this.validateLinks(tx, orgId, { assigneeId: assigneeId ?? null });
+    }
+  }
+
+  private async insertPlanTasks(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    tasks: readonly PlanTask[],
+    links: { projectId: string | null; releaseId: string | null; eventId: string | null },
+  ): Promise<void> {
+    for (const task of tasks) {
+      await this.insertTask(tx, ctx, {
+        title: task.title,
+        description: task.description ?? null,
+        status: 'TODO',
+        priority: task.priority ?? 'NONE',
+        assigneeId: task.assigneeId ?? null,
+        dueDate: task.dueDate ?? null,
+        labels: ['ai-draft'],
+        findingId: null,
+        ...links,
+      });
+    }
   }
 
   private async validateLinks(
     tx: TransactionClient,
     orgId: string,
-    input: { assigneeId?: string | null; projectId?: string | null; releaseId?: string | null },
+    input: {
+      assigneeId?: string | null;
+      projectId?: string | null;
+      releaseId?: string | null;
+      eventId?: string | null;
+      ownerId?: string | null;
+    },
   ): Promise<void> {
+    if (input.ownerId) {
+      const owner = await tx.membership.findFirst({
+        where: { orgId, userId: input.ownerId },
+        select: { id: true },
+      });
+      if (!owner) {
+        throw new AppError('validation_failed', 'The owner must be someone in this studio.', [
+          { path: 'ownerId', message: 'Not a member' },
+        ]);
+      }
+    }
+    if (input.eventId) {
+      const event = await tx.liveOpsEvent.findFirst({
+        where: { orgId, id: input.eventId },
+        select: { id: true },
+      });
+      if (!event) {
+        throw new AppError('validation_failed', 'That event is not in this studio.', [
+          { path: 'eventId', message: 'Unknown event' },
+        ]);
+      }
+    }
     if (input.assigneeId) {
       const member = await tx.membership.findFirst({
         where: { orgId, userId: input.assigneeId },

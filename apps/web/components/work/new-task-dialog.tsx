@@ -26,7 +26,7 @@ export function NewTaskDialog({
   onCreated,
   hotkey = true,
 }: {
-  defaults?: Partial<Pick<CreateTaskRequest, 'releaseId' | 'projectId' | 'status'>>;
+  defaults?: Partial<Pick<CreateTaskRequest, 'releaseId' | 'projectId' | 'status' | 'eventId'>>;
   trigger?: ReactNode;
   onCreated?: (number: number) => void;
   hotkey?: boolean;
@@ -77,6 +77,7 @@ export function NewTaskDialog({
         dueDate: optional('dueDate'),
         releaseId: optional('releaseId'),
         projectId: optional('projectId'),
+        eventId: optional('eventId'),
         ...(labels.length ? { labels } : {}),
       });
       setOpen(false);
@@ -198,6 +199,18 @@ export function NewTaskDialog({
                       .map((release) => (
                         <option key={release.id} value={release.id}>
                           {release.name}
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
+                <Field label="LiveOps event" htmlFor="task-event" error={fieldErrors.eventId}>
+                  <Select id="task-event" name="eventId" defaultValue={defaults.eventId ?? ''}>
+                    <option value="">None</option>
+                    {lookups.events
+                      .filter((event) => event.status === 'PLANNED')
+                      .map((event) => (
+                        <option key={event.id} value={event.id}>
+                          {event.name}
                         </option>
                       ))}
                   </Select>

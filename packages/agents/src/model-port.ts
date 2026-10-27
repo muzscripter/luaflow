@@ -3,6 +3,8 @@ import { z } from 'zod';
 /** A content block as the Messages API shapes it; the mock produces the same shape. */
 export type ContentBlock =
   | { type: 'text'; text: string }
+  /** A provider block the loop does not read (thinking), passed back to the provider unchanged. */
+  | { type: 'opaque'; value: unknown }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
   | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
 
@@ -51,6 +53,10 @@ export const FinishRunSchema = z.object({
   confidence: z.enum(['low', 'medium', 'high']),
   /** Work the agent would have proposed but may not, or did not, so a person can decide. */
   nextProposals: z.array(z.string()),
+  /** Conversations only: a short title for the conversation, on the first answer. */
+  title: z.string().optional(),
+  /** Conversations only: the running notes that stand in for older messages. */
+  notes: z.string().optional(),
 });
 export type FinishRun = z.infer<typeof FinishRunSchema>;
 
@@ -72,6 +78,42 @@ export const FINISH_TOOL_SPEC: ToolSpec = {
       },
     },
     required: ['headline', 'conclusion', 'confidence', 'nextProposals'],
+    additionalProperties: false,
+  },
+};
+
+/** finish_run for a conversation answer: the same fields plus a title and running notes. */
+export const CONVERSATION_FINISH_TOOL_SPEC: ToolSpec = {
+  name: FINISH_TOOL,
+  description:
+    'Send your answer to the member and end this turn. Call it once you have read enough to answer. The conclusion is the full answer, in plain words, citing what you read (task numbers, release and event names). The headline is its first line in short.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      headline: { type: 'string', description: 'One line, at most 200 characters.' },
+      conclusion: {
+        type: 'string',
+        description: 'The answer the member reads. Plain text, at most 4000 characters.',
+      },
+      confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
+      nextProposals: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'Work you would propose but did not (not allowed, or over the limit). Empty when there is none.',
+      },
+      title: {
+        type: 'string',
+        description:
+          'Only when asked for one: a title for the conversation, 2 to 6 words, naming its subject. No quotes, no trailing period.',
+      },
+      notes: {
+        type: 'string',
+        description:
+          'The conversation notes, rewritten: decisions, facts, names and open questions worth keeping from the whole conversation so far, including the earlier notes. At most 1500 characters. They replace older messages the model no longer sees.',
+      },
+    },
+    required: ['headline', 'conclusion', 'confidence', 'nextProposals', 'notes'],
     additionalProperties: false,
   },
 };

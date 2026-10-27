@@ -40,19 +40,38 @@ export const CreateOrgRequestSchema = z
   .strict();
 export type CreateOrgRequest = z.infer<typeof CreateOrgRequestSchema>;
 
+export const OrgDescriptionSchema = z.string().trim().max(500);
+/** A Roblox group id as digits; BigInt on the server, a string on the wire. */
+export const RobloxGroupIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[1-9][0-9]{0,17}$/, 'Enter the group id from the group page URL');
+
 export const UpdateOrgRequestSchema = z
-  .object({ name: OrgNameSchema.optional(), slug: OrgSlugSchema.optional() })
+  .object({
+    name: OrgNameSchema.optional(),
+    slug: OrgSlugSchema.optional(),
+    description: OrgDescriptionSchema.nullable().optional(),
+    robloxGroupId: RobloxGroupIdSchema.nullable().optional(),
+  })
   .strict()
-  .refine((value) => value.name !== undefined || value.slug !== undefined, 'Nothing to update');
+  .refine((value) => Object.values(value).some((v) => v !== undefined), 'Nothing to update');
 export type UpdateOrgRequest = z.infer<typeof UpdateOrgRequestSchema>;
 
 export const OrgDtoSchema = z.object({
   id: IdSchema,
   slug: z.string(),
   name: z.string(),
+  description: z.string().nullable(),
+  robloxGroupId: z.string().nullable(),
+  /** Changes whenever the icon does; null when the studio has no icon. */
+  iconUpdatedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });
 export type OrgDto = z.infer<typeof OrgDtoSchema>;
+
+export const ORG_ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export const ORG_ICON_MAX_BYTES = 512 * 1024;
 
 export const OrgWithRoleSchema = z.object({ org: OrgDtoSchema, role: OrgRoleSchema });
 export type OrgWithRole = z.infer<typeof OrgWithRoleSchema>;
@@ -94,3 +113,50 @@ export const AcceptInvitationRequestSchema = z
   .object({ token: z.string().min(20).max(200) })
   .strict();
 export type AcceptInvitationRequest = z.infer<typeof AcceptInvitationRequestSchema>;
+
+// ───────────── Invite links ─────────────
+
+/** Roles a link may grant. Owners are never added by a link anyone can forward. */
+export const InviteLinkRoleSchema = OrgRoleSchema.exclude(['OWNER']);
+
+export const CreateInviteLinkRequestSchema = z
+  .object({
+    role: InviteLinkRoleSchema,
+    /** Days until the link stops working. */
+    expiresInDays: z.number().int().min(1).max(30).default(7),
+    /** How many people may join through it; omit for no limit. */
+    maxUses: z.number().int().min(1).max(500).nullable().default(null),
+  })
+  .strict();
+export type CreateInviteLinkRequest = z.infer<typeof CreateInviteLinkRequestSchema>;
+
+export const InviteLinkDtoSchema = z.object({
+  id: IdSchema,
+  role: OrgRoleSchema,
+  expiresAt: z.iso.datetime(),
+  maxUses: z.number().int().nullable(),
+  uses: z.number().int(),
+  revokedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type InviteLinkDto = z.infer<typeof InviteLinkDtoSchema>;
+
+/** The full link is shown once; only its hash is stored. */
+export const InviteLinkCreatedDtoSchema = z.object({ link: InviteLinkDtoSchema, url: z.url() });
+export type InviteLinkCreatedDto = z.infer<typeof InviteLinkCreatedDtoSchema>;
+
+export const InviteLinkParamsSchema = z.object({ orgId: IdSchema, linkId: IdSchema }).strict();
+
+export const InviteLinkTokenRequestSchema = z
+  .object({ token: z.string().min(20).max(200) })
+  .strict();
+export type InviteLinkTokenRequest = z.infer<typeof InviteLinkTokenRequestSchema>;
+
+/** What a person sees before joining through a link. */
+export const InviteLinkPreviewDtoSchema = z.object({
+  orgName: z.string(),
+  orgDescription: z.string().nullable(),
+  role: OrgRoleSchema,
+  expiresAt: z.iso.datetime(),
+});
+export type InviteLinkPreviewDto = z.infer<typeof InviteLinkPreviewDtoSchema>;

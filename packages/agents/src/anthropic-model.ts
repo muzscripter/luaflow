@@ -11,9 +11,9 @@ export interface AnthropicAgentModelOptions {
 }
 
 /**
- * Claude through the Messages API with tools. The model must answer every turn with a tool call
- * (`tool_choice: any`), so a run is a sequence of reads ended by `finish_run`; it never emits a
- * free-text answer the loop would have to trust.
+ * Claude through the Messages API with tools. The prompt tells the model to end with `finish_run`;
+ * current models refuse forced tool choice, so a text-only turn gets a nudge from the loop and the
+ * loop never trusts free text as the answer. Thinking blocks go back to the API unchanged.
  */
 export class AnthropicAgentModel implements AgentModel {
   readonly provider = 'anthropic' as const;
@@ -24,7 +24,8 @@ export class AnthropicAgentModel implements AgentModel {
 
   constructor(options: AnthropicAgentModelOptions) {
     this.model = options.model;
-    this.maxTokens = options.maxTokens ?? 4000;
+    // Thinking shares this budget, so leave room for it on top of the answer.
+    this.maxTokens = options.maxTokens ?? 16_000;
     this.client = new Anthropic({
       apiKey: options.apiKey,
       maxRetries: 2,
@@ -46,7 +47,6 @@ export class AnthropicAgentModel implements AgentModel {
           description: tool.description,
           input_schema: tool.input_schema as Anthropic.Tool.InputSchema,
         })),
-        tool_choice: { type: 'any' },
       });
     } catch (error) {
       throw classify(error);
@@ -60,6 +60,8 @@ export class AnthropicAgentModel implements AgentModel {
         content.push({ type: 'text', text: block.text });
       } else if (block.type === 'tool_use') {
         content.push({ type: 'tool_use', id: block.id, name: block.name, input: block.input });
+      } else if (block.type === 'thinking' || block.type === 'redacted_thinking') {
+        content.push({ type: 'opaque', value: block });
       }
     }
     return {
@@ -77,6 +79,8 @@ function toMessageParam(message: { role: 'user' | 'assistant'; content: ContentB
     role: message.role,
     content: message.content.map((block): Anthropic.ContentBlockParam => {
       switch (block.type) {
+        case 'opaque':
+          return block.value as Anthropic.ContentBlockParam;
         case 'text':
           return { type: 'text', text: block.text };
         case 'tool_use':

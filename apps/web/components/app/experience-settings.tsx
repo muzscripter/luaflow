@@ -6,7 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { PermissionDeniedState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, Textarea } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
@@ -32,7 +32,7 @@ export function ExperienceSettings({ project }: { project: ProjectDto }) {
     },
   });
 
-  if (!can('project.create')) {
+  if (!can('project.create') && !can('project.notes')) {
     return <PermissionDeniedState action="change experience settings" />;
   }
 
@@ -51,47 +51,50 @@ export function ExperienceSettings({ project }: { project: ProjectDto }) {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <Panel title="General">
-        <form onSubmit={onSubmit} className="space-y-4">
-          <FormError
-            message={error && Object.keys(fieldErrors).length === 0 ? error.message : null}
-          />
-          <Field label="Name" htmlFor="settings-name" error={fieldErrors.name}>
-            <Input
-              id="settings-name"
-              name="name"
-              defaultValue={project.name}
-              required
-              maxLength={100}
+      {can('project.notes') ? <NotesPanel project={project} save={mutation} /> : null}
+      {can('project.create') ? (
+        <Panel title="General">
+          <form onSubmit={onSubmit} className="space-y-4">
+            <FormError
+              message={error && Object.keys(fieldErrors).length === 0 ? error.message : null}
             />
-          </Field>
-          <Field
-            label="Roblox universe ID"
-            htmlFor="settings-universe"
-            hint="Optional. Leave empty to unlink."
-            error={fieldErrors.robloxUniverseId}
-          >
-            <Input
-              id="settings-universe"
-              name="robloxUniverseId"
-              defaultValue={project.robloxUniverseId ?? ''}
-              inputMode="numeric"
-              className="font-mono"
-            />
-          </Field>
-          <div className="flex items-center gap-3">
-            <Button type="submit" variant="primary" disabled={mutation.isPending}>
-              {mutation.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              Save changes
-            </Button>
-            {saved ? (
-              <span role="status" className="text-xs text-ok">
-                Saved
-              </span>
-            ) : null}
-          </div>
-        </form>
-      </Panel>
+            <Field label="Name" htmlFor="settings-name" error={fieldErrors.name}>
+              <Input
+                id="settings-name"
+                name="name"
+                defaultValue={project.name}
+                required
+                maxLength={100}
+              />
+            </Field>
+            <Field
+              label="Roblox universe ID"
+              htmlFor="settings-universe"
+              hint="Optional. Leave empty to unlink."
+              error={fieldErrors.robloxUniverseId}
+            >
+              <Input
+                id="settings-universe"
+                name="robloxUniverseId"
+                defaultValue={project.robloxUniverseId ?? ''}
+                inputMode="numeric"
+                className="font-mono"
+              />
+            </Field>
+            <div className="flex items-center gap-3">
+              <Button type="submit" variant="primary" disabled={mutation.isPending}>
+                {mutation.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                Save changes
+              </Button>
+              {saved ? (
+                <span role="status" className="text-xs text-ok">
+                  Saved
+                </span>
+              ) : null}
+            </div>
+          </form>
+        </Panel>
+      ) : null}
       {can('project.archive') ? (
         <Panel title={archived ? 'Restore experience' : 'Archive experience'}>
           <p className="text-sm text-fg-2">
@@ -115,5 +118,47 @@ export function ExperienceSettings({ project }: { project: ProjectDto }) {
         </Panel>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Notes the assistant and connected AI tools read as this experience's context: conventions,
+ * what not to touch, who owns what. Saves when the field loses focus.
+ */
+function NotesPanel({
+  project,
+  save,
+}: {
+  project: ProjectDto;
+  save: { mutate: (body: UpdateProjectRequest) => void; isPending: boolean };
+}) {
+  const [savedNotes, setSavedNotes] = useState(project.notes ?? '');
+  return (
+    <Panel
+      title="Notes for AI"
+      description="The assistant and your connected AI tools read these when they work on this experience. Write the conventions, what not to touch, and who owns what."
+    >
+      <Field
+        label="Notes"
+        htmlFor="settings-notes"
+        hint="Saved when you click away. Up to 10,000 characters."
+      >
+        <Textarea
+          id="settings-notes"
+          name="notes"
+          rows={8}
+          maxLength={10000}
+          className="font-sans text-sm leading-6"
+          defaultValue={project.notes ?? ''}
+          placeholder="For example: combat code lives in ServerScriptService/Combat. Never edit the DataStore schema without Sam."
+          onBlur={(event) => {
+            const value = event.currentTarget.value.trim();
+            if (value === savedNotes) return;
+            setSavedNotes(value);
+            save.mutate({ notes: value || null });
+          }}
+        />
+      </Field>
+    </Panel>
   );
 }

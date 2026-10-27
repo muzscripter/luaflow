@@ -18,6 +18,8 @@ const ACTION_ROLES = {
   'project.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'project.create': ['OWNER', 'ADMIN'],
   'project.archive': ['OWNER', 'ADMIN'],
+  /** Edit an experience's shared notes (goals, requirements, decisions). */
+  'project.notes': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'connection.read': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'connection.create': ['OWNER', 'ADMIN'],
   'connection.revoke': ['OWNER', 'ADMIN'],
@@ -55,6 +57,9 @@ const ACTION_ROLES = {
   'release.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   /** Create, reschedule, ship or cancel releases. Dates are commitments, so not for developers. */
   'release.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  'liveops.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  /** Create, reschedule, complete or cancel LiveOps events. Like releases, dates are commitments. */
+  'liveops.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
 } as const satisfies Record<string, readonly OrgRole[]>;
 
 export type Action = keyof typeof ACTION_ROLES;

@@ -116,7 +116,11 @@ export class ProjectsService {
   ): Promise<ProjectDto> {
     await this.authorizer.assertAllowed(
       ctx,
-      input.status === 'ARCHIVED' ? 'project.archive' : 'project.create',
+      input.status === 'ARCHIVED'
+        ? 'project.archive'
+        : Object.keys(input).every((key) => key === 'notes')
+          ? 'project.notes'
+          : 'project.create',
       {},
       request,
     );
@@ -128,6 +132,7 @@ export class ProjectsService {
           data: {
             ...(input.name !== undefined ? { name: input.name } : {}),
             ...(input.status !== undefined ? { status: input.status } : {}),
+            ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
             ...(input.robloxUniverseId !== undefined
               ? {
                   robloxUniverseId:

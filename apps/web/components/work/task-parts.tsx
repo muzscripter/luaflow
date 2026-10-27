@@ -1,6 +1,7 @@
 'use client';
 
 import type {
+  LiveOpsEventDto,
   MemberDto,
   ProjectDto,
   ReleaseDto,
@@ -10,6 +11,7 @@ import type {
 } from '@luaflow/contracts';
 import { useOrg } from '@/components/app/org-context';
 import { cn } from '@/lib/cn';
+import { useEvents } from '@/lib/liveops';
 import { useProjects } from '@/lib/queries';
 import {
   PRIORITY_LABEL,
@@ -27,13 +29,17 @@ import {
 import { Avatar, PriorityIcon, StatusIcon } from './icons';
 import type { PickerOption } from './picker';
 
-/** Lookups every task view needs: who, which experience, which release. */
+/** Lookups every task view needs: who, which experience, which release, which event. */
 export function useWorkLookups() {
   const { org } = useOrg();
   const members = useMembers(org.id);
   const releases = useReleases(org.id);
   const projects = useProjects(org.id);
+  const events = useEvents(org.id);
   return {
+    events: events.data ?? ([] as LiveOpsEventDto[]),
+    eventName: (id: string | null) =>
+      id ? (events.data?.find((event) => event.id === id)?.name ?? null) : null,
     members: members.data ?? ([] as MemberDto[]),
     releases: releases.data ?? ([] as ReleaseDto[]),
     projects: (projects.data ?? ([] as ProjectDto[])).filter((p) => p.status === 'ACTIVE'),
