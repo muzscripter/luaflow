@@ -103,7 +103,7 @@ function GameCard({
           ) : project.lastAudit ? (
             <Pill>All clear</Pill>
           ) : (
-            <Pill>Not audited</Pill>
+            <Pill>Not reviewed</Pill>
           )}
           {demo && stats ? <Pill>Sample numbers</Pill> : null}
         </div>
@@ -114,7 +114,7 @@ function GameCard({
           <p className="truncate text-xs text-white/60">
             {project.lastAudit?.finishedAt
               ? `Audited ${timeAgo(project.lastAudit.finishedAt)}`
-              : 'No audit yet'}
+              : 'No code review yet'}
           </p>
         </div>
       </div>

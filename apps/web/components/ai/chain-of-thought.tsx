@@ -1,13 +1,14 @@
 'use client';
 
-import { Brain, ChevronDown, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ListTree, type LucideIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 /*
  * What an AI run looked at, step by step, folded away under one line. After the Chain of Thought
  * pattern in Vercel's AI Elements (https://elements.ai-sdk.dev, Apache-2.0), rebuilt on our tokens.
- * Steps must come from what the run really did (its recorded inputs), never made-up reasoning.
+ * Steps must come from what the run really did (its recorded inputs), never made-up reasoning, so
+ * the header says "steps", not "thoughts", and nothing here is the model's hidden reasoning.
  */
 
 export interface ThoughtStep {
@@ -39,7 +40,7 @@ export function ChainOfThought({
         onClick={() => setOpen(!open)}
         className="flex w-full items-center gap-2 text-left text-fg-3 transition-colors hover:text-fg-2"
       >
-        <Brain aria-hidden className="size-4" />
+        <ListTree aria-hidden className="size-4" />
         <span className="flex-1">{title}</span>
         <ChevronDown
           aria-hidden

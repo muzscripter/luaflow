@@ -167,7 +167,7 @@ function TasksView() {
               >
                 {filtered
                   ? 'Clear a filter or search for something else.'
-                  : 'Add the work for your next update, or turn a Guardian finding into a task from its audit report.'}
+                  : 'Add the work for your next update, or turn a code review finding into a task from its review report.'}
               </EmptyState>
             ) : view === 'board' ? (
               <TaskBoard tasks={visible} onOpen={(task) => setParam('task', String(task.number))} />

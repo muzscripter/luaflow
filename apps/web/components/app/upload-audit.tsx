@@ -91,7 +91,7 @@ export function UploadAudit({
     } catch (error) {
       setState({
         kind: 'error',
-        title: 'The audit didn’t complete',
+        title: 'The code review didn’t complete',
         message: error instanceof ApiError ? error.body.message : 'Something went wrong.',
         requestId: error instanceof ApiError ? error.body.requestId : undefined,
       });

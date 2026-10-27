@@ -1,20 +1,19 @@
 import {
-  Activity,
-  BarChart3,
   Bot,
-  Boxes,
   Cable,
   CalendarClock,
   CalendarRange,
-  Coins,
-  CreditCard,
+  CircleUser,
+  Inbox,
   LayoutGrid,
   Library,
   ListTodo,
+  NotebookPen,
+  Plug,
   Rocket,
+  Send,
   Settings,
-  ShieldCheck,
-  Sparkles,
+  UserPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -23,35 +22,35 @@ export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
+  /** Query the item adds to its path, e.g. "assignee=me" for My tasks. */
+  query?: string;
   /** Shown with a "Soon" marker; the page explains what is coming and what works today. */
   soon?: boolean;
 }
 
-export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
+/** The items above the groups, Linear style: where your own attention goes. */
+export const NAV_TOP: NavItem[] = [
+  { path: '', label: 'Home', icon: LayoutGrid },
+  { path: '/inbox', label: 'Inbox', icon: Inbox },
+  { path: '/tasks', label: 'My tasks', icon: CircleUser, query: 'assignee=me' },
+  { path: '/ai', label: 'Agent', icon: Send },
+];
+
+/**
+ * Collapsible groups. The label is also the key that remembers whether it is folded. Insights,
+ * code reviews and the store live inside each experience, listed by name between Workspace and
+ * Studio (see the shell); their studio-wide pages stay reachable from there.
+ */
+export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: null,
-    items: [
-      { path: '', label: 'Home', icon: LayoutGrid },
-      { path: '/ai', label: 'AI workspace', icon: Sparkles },
-      { path: '/library', label: 'Library', icon: Library },
-      { path: '/scheduled', label: 'Scheduled', icon: CalendarClock },
-    ],
-  },
-  {
-    label: 'Work',
+    label: 'Workspace',
     items: [
       { path: '/tasks', label: 'Tasks', icon: ListTodo },
+      { path: '/work-log', label: 'Work log', icon: NotebookPen },
       { path: '/releases', label: 'Releases', icon: Rocket },
       { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
-    ],
-  },
-  {
-    label: 'Game',
-    items: [
-      { path: '/experiences', label: 'Experiences', icon: Boxes },
-      { path: '/analytics', label: 'Insights', icon: BarChart3 },
-      { path: '/audits', label: 'Guardian', icon: ShieldCheck },
-      { path: '/monetization', label: 'Monetization', icon: Coins },
+      { path: '/library', label: 'Library', icon: Library },
+      { path: '/scheduled', label: 'Scheduled', icon: CalendarClock },
     ],
   },
   {
@@ -59,10 +58,15 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { path: '/operations', label: 'Agents and approvals', icon: Bot },
       { path: '/team', label: 'Team', icon: Users },
-      { path: '/activity', label: 'Activity', icon: Activity },
       { path: '/integrations', label: 'Integrations', icon: Cable },
-      { path: '/billing', label: 'Billing', icon: CreditCard },
       { path: '/settings', label: 'Settings', icon: Settings },
     ],
   },
+];
+
+/** Setup steps worth trying, at the bottom of the sidebar until folded away. */
+export const NAV_TRY: NavItem[] = [
+  { path: '/team', label: 'Invite people', icon: UserPlus },
+  { path: '/integrations', label: 'Connect Roblox', icon: Cable },
+  { path: '/settings', label: 'Install the Studio plugin', icon: Plug, query: 'tab=studio' },
 ];

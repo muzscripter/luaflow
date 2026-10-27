@@ -36,6 +36,7 @@ import { Message } from '@/components/ai/message';
 import { Suggestion, Suggestions } from '@/components/ai/suggestion';
 import { UsageRing } from '@/components/ai/usage-ring';
 import { FormError } from '@/components/app/form-error';
+import { AiUnavailable } from '@/components/ai/ai-unavailable';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -107,13 +108,9 @@ export function StudioAssistant({ project }: { project: ProjectDto }) {
     <div className="grid gap-4 lg:grid-cols-[1fr_340px] lg:items-start">
       <div className="min-w-0 space-y-4">
         {settings.data?.provider === 'off' ? (
-          <ErrorState title="The assistant is not set up on this server">
-            An administrator needs to add an Anthropic API key. Everything else keeps working.
-          </ErrorState>
+          <AiUnavailable reason="server" />
         ) : settings.data && !settings.data.enabled ? (
-          <ErrorState title="The assistant is turned off for this workspace">
-            An owner or admin can turn it back on in workspace settings.
-          </ErrorState>
+          <AiUnavailable reason="studio" />
         ) : can('assistant.run') ? (
           <AskPanel
             project={project}
@@ -318,7 +315,7 @@ function thoughtSteps(run: AssistantRunDto): ThoughtStep[] {
         used.openFindings > 0
           ? `Checked ${plural(used.openFindings, 'open finding')}`
           : 'No open findings',
-      description: used.hasAudit ? 'From the latest audit' : 'No audit uploaded yet',
+      description: used.hasAudit ? 'From the latest code review' : 'No code review yet',
     },
   ];
   if (used.previousPlans > 0) {

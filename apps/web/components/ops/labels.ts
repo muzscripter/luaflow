@@ -41,7 +41,7 @@ export const TEMPLATES: {
   {
     template: 'AUDIT_ON_UPLOAD',
     label: 'Audit reviewer',
-    pitch: 'After each Guardian audit, explains the serious findings and which have no task yet.',
+    pitch: 'After each code review, explains the serious findings and which have no task yet.',
     icon: ShieldCheck,
     defaults: {
       name: 'Audit reviewer',

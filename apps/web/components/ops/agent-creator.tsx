@@ -334,7 +334,7 @@ export function AgentCreator({
                 </div>
                 {draft.template === 'AUDIT_ON_UPLOAD' ? (
                   <p className="text-xs text-fg-3">
-                    It also runs after every Guardian audit of the experience it watches.
+                    It also runs after every code review of the experience it watches.
                   </p>
                 ) : null}
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md bg-bg-subtle p-3 text-xs hairline">
