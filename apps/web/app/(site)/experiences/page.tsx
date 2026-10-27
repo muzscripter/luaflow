@@ -2,67 +2,46 @@ import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ExperienceSphere } from '@/components/site/experience-sphere';
-import { ShowcaseGames, StudioStrip } from '@/components/site/live-showcase';
-import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { getExampleGames } from '@/lib/example-games';
-import { getShowcase } from '@/lib/showcase';
 
 export const metadata: Metadata = {
   title: 'Experiences',
-  description: 'Roblox experiences from studios that use ShipLua, with live numbers from Roblox.',
+  description: 'Popular Roblox games right now, with live public numbers and screenshots.',
 };
 
 export default async function ExperiencesPage() {
-  const [showcase, examples] = await Promise.all([getShowcase(), getExampleGames()]);
+  const examples = await getExampleGames();
 
   return (
     <>
-      <div className="mx-auto max-w-[1200px] px-4 pt-16 pb-12 sm:px-6 md:pt-24">
+      <div className="mx-auto max-w-[1200px] px-4 pt-16 pb-6 sm:px-6 md:pt-24">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16">
           <div>
-            <p className="t-eyebrow flex items-center gap-3">
-              Experiences
-              {showcase?.isDemo ? <DemoDataBadge /> : null}
-            </p>
-            <h1 className="t-h2 mt-2 md:text-[2.75rem]">Games run on ShipLua.</h1>
+            <p className="t-eyebrow">Experiences</p>
+            <h1 className="t-h2 mt-2 md:text-[2.75rem]">Popular on Roblox right now.</h1>
           </div>
           <p className="t-lead max-w-xl">
-            Roblox experiences from studios that use ShipLua and agreed to be listed. Player counts
-            and visits come from Roblox, never from us.
+            Live player counts and screenshots from Roblox&rsquo;s most-played games. Public games
+            shown as examples, not ShipLua customers.
           </p>
         </div>
       </div>
 
-      {showcase && showcase.games.length > 0 ? (
-        <>
-          <StudioStrip studios={showcase.studios} />
-          <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 md:py-16">
-            <ShowcaseGames data={showcase} />
-          </div>
-        </>
+      {examples.length > 0 ? (
+        <section className="pb-12 md:pb-16">
+          <ExperienceSphere games={examples} />
+        </section>
       ) : (
         <div className="mx-auto max-w-[1200px] px-4 pb-12 sm:px-6">
           <div className="rounded-xl bg-surface px-6 py-14 text-center hairline">
-            <p className="text-[15px] text-fg">No experiences are listed right now.</p>
+            <p className="text-[15px] text-fg">Roblox did not answer just now.</p>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-fg-3">
-              Listings appear here once a studio approves them and Roblox returns their numbers.
+              The games load from Roblox&rsquo;s public numbers. Try again in a minute.
             </p>
           </div>
         </div>
       )}
-
-      {examples.length > 0 ? (
-        <section className="site-reveal pt-8 pb-12 md:pb-16">
-          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-            <h2 className="t-h3">Popular on Roblox right now</h2>
-            <p className="mt-1 text-sm text-fg-3">
-              Public Roblox games shown as examples, not ShipLua customers.
-            </p>
-          </div>
-          <ExperienceSphere games={examples} />
-        </section>
-      ) : null}
 
       <section className="border-t border-line bg-bg-subtle">
         <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">
