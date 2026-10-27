@@ -51,4 +51,6 @@ export const ANALYTICS_SAVED = Symbol('ANALYTICS_SAVED');
 export const ANALYTICS_DASHBOARDS = Symbol('ANALYTICS_DASHBOARDS');
 export const ANALYTICS_ANOMALIES = Symbol('ANALYTICS_ANOMALIES');
 export const MARKET = Symbol('MARKET');
+export const MARKET_DISCOVERY = Symbol('MARKET_DISCOVERY');
+export const MARKET_WATCH = Symbol('MARKET_WATCH');
 export const GAME_TEAMS = Symbol('GAME_TEAMS');

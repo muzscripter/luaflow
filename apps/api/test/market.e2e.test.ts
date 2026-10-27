@@ -1,6 +1,6 @@
 import { DemoMarketSource, MarketCollector } from '@luaflow/market';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, signup, startTestApp, type TestApp } from './helpers.js';
+import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.js';
 
 let t: TestApp;
 const source = new DemoMarketSource('test');
@@ -55,5 +55,161 @@ describe('market', () => {
       link: 'https://www.roblox.com/games/900000003/Sample',
     });
     expect(good.statusCode, good.body).toBe(202);
+  });
+});
+
+interface Card {
+  universeId: string;
+  name: string;
+  genre: string | null;
+  playing: number | null;
+  change7: number | null;
+  likeRatio: number | null;
+  momentum: string | null;
+}
+
+describe('market discovery', () => {
+  it('builds discovery sections, each a finder preset', async () => {
+    const person = await signup(t);
+    const res = await call(t, person, 'GET', '/v1/market/discover?window=7d');
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json<{ sections: { key: string; games: Card[] }[]; isDemo: boolean }>();
+    expect(body.isDemo).toBe(true);
+    expect(body.sections.map((s) => s.key)).toContain('found-early');
+    const popular = body.sections.find((s) => s.key === 'popular')?.games ?? [];
+    expect(popular.length).toBeGreaterThan(0);
+    const counts = popular.map((g) => g.playing ?? 0);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    const drops = body.sections.find((s) => s.key === 'drops')?.games ?? [];
+    expect(drops.every((g) => (g.change7 ?? 0) < 0)).toBe(true);
+  });
+
+  it('combines finder filters and paginates without losing them', async () => {
+    const person = await signup(t);
+    const url = '/v1/market/finder?genre=Simulation&minPlaying=10&sort=popularity&pageSize=3';
+    const first = await call(t, person, 'GET', url);
+    expect(first.statusCode, first.body).toBe(200);
+    const page1 = first.json<{ games: Card[]; total: number }>();
+    expect(page1.games.length).toBeGreaterThan(0);
+    expect(page1.games.every((g) => g.genre === 'Simulation' && (g.playing ?? 0) >= 10)).toBe(true);
+    const second = await call(t, person, 'GET', `${url}&page=2`);
+    const page2 = second.json<{ games: Card[]; total: number }>();
+    expect(page2.total).toBe(page1.total);
+    expect(page2.games.some((g) => page1.games.some((p) => p.universeId === g.universeId))).toBe(
+      false,
+    );
+    const growing = await call(t, person, 'GET', '/v1/market/finder?minGrowth7d=5&sort=growth');
+    expect(growing.json<{ games: Card[] }>().games.every((g) => (g.change7 ?? 0) >= 0.05)).toBe(
+      true,
+    );
+    const momentum = await call(t, person, 'GET', '/v1/market/finder?momentum=declining');
+    expect(momentum.json<{ games: Card[] }>().games.every((g) => g.momentum === 'declining')).toBe(
+      true,
+    );
+    expect((await call(t, person, 'GET', '/v1/market/finder?sort=revenue')).statusCode).toBe(400);
+    expect((await call(t, person, 'GET', '/v1/market/finder?bogus=1')).statusCode).toBe(400);
+    const facets = await call(t, person, 'GET', '/v1/market/facets');
+    expect(facets.json<{ genres: { name: string }[] }>().genres.length).toBeGreaterThan(0);
+  });
+
+  it('serves opportunities, intel, compare and studios', async () => {
+    const person = await signup(t);
+    const opp = await call(t, person, 'GET', '/v1/market/opportunities?kind=all');
+    expect(opp.statusCode, opp.body).toBe(200);
+    const cards = opp.json<{
+      cards: { game: Card; reasons: { text: string }[]; daily: unknown[] }[];
+      counts: Record<string, number>;
+    }>();
+    expect(cards.cards.length).toBeGreaterThan(0);
+    expect(cards.cards[0]?.reasons.length).toBeGreaterThan(0);
+    expect(cards.counts.all).toBeGreaterThan(0);
+
+    const id = cards.cards[0]?.game.universeId ?? '';
+    const intel = await call(t, person, 'GET', `/v1/market/intel/${id}`);
+    expect(intel.statusCode, intel.body).toBe(200);
+    const detail = intel.json<{ daily: unknown[]; hourly: unknown[]; milestones: unknown[] }>();
+    expect(detail.daily.length).toBeGreaterThan(28);
+    expect(detail.milestones.length).toBeGreaterThan(0);
+
+    const other = cards.cards[1]?.game.universeId ?? id;
+    const compare = await call(t, person, 'GET', `/v1/market/compare?ids=${id},${other}`);
+    expect(compare.json<{ games: unknown[] }>().games.length).toBe(id === other ? 1 : 2);
+    expect((await call(t, person, 'GET', '/v1/market/compare?ids=1,2,3,4,5')).statusCode).toBe(400);
+
+    const studios = await call(t, person, 'GET', '/v1/market/studios?sort=players');
+    expect(studios.statusCode, studios.body).toBe(200);
+    const studio = studios.json<{ studios: { type: string; creatorId: string; games: number }[] }>()
+      .studios[0];
+    expect(studio?.games).toBeGreaterThan(0);
+    const profile = await call(
+      t,
+      person,
+      'GET',
+      `/v1/market/studios/${studio?.type}/${studio?.creatorId}`,
+    );
+    expect(profile.statusCode, profile.body).toBe(200);
+    expect(profile.json<{ games: Card[] }>().games.length).toBe(studio?.games);
+  });
+});
+
+describe('saved market games', () => {
+  it('saves games into lists with notes, privately per member and studio', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const finder = await call(t, owner, 'GET', '/v1/market/finder?sort=popularity&pageSize=2');
+    const [a, b] = finder.json<{ games: Card[] }>().games;
+    const base = `/v1/orgs/${orgId}/market`;
+
+    expect(
+      (await call(t, owner, 'POST', `${base}/saved`, { universeId: a?.universeId })).statusCode,
+    ).toBe(204);
+    const list = await call(t, owner, 'POST', `${base}/lists`, { name: 'Competitors' });
+    expect(list.statusCode, list.body).toBe(201);
+    const listId = list.json<{ list: { id: string } }>().list.id;
+    expect(
+      (await call(t, owner, 'POST', `${base}/lists`, { name: 'Competitors' })).statusCode,
+    ).toBe(409);
+    const added = await call(t, owner, 'PUT', `${base}/lists/${listId}/games/${b?.universeId}`);
+    expect(added.statusCode, added.body).toBe(204);
+    const noted = await call(t, owner, 'PATCH', `${base}/saved/${a?.universeId}`, {
+      note: 'Study the first-session tutorial',
+      alerts: false,
+    });
+    expect(noted.statusCode, noted.body).toBe(204);
+
+    const saved = await call(t, owner, 'GET', `${base}/saved`);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const body = saved.json<{
+      saved: { game: Card; note: string | null; alerts: boolean; listIds: string[] }[];
+      lists: { id: string; games: number }[];
+    }>();
+    expect(body.saved).toHaveLength(2);
+    expect(body.saved.find((s) => s.game.universeId === a?.universeId)).toMatchObject({
+      note: 'Study the first-session tutorial',
+      alerts: false,
+    });
+    expect(body.saved.find((s) => s.game.universeId === b?.universeId)?.listIds).toEqual([listId]);
+    expect(body.lists).toEqual([expect.objectContaining({ id: listId, games: 1 })]);
+    const ids = await call(t, owner, 'GET', `${base}/saved-ids`);
+    expect(ids.json<{ ids: string[] }>().ids.sort()).toEqual([a?.universeId, b?.universeId].sort());
+
+    // Another member of the same studio sees none of it; an outsider gets 404.
+    const outsider = await signup(t);
+    expect((await call(t, outsider, 'GET', `${base}/saved`)).statusCode).toBe(404);
+    expect(
+      (await call(t, outsider, 'POST', `${base}/saved`, { universeId: a?.universeId })).statusCode,
+    ).toBe(404);
+    expect((await call(t, outsider, 'DELETE', `${base}/lists/${listId}`)).statusCode).toBe(404);
+    const otherOrg = await createOrg(t, outsider);
+    expect(
+      (await call(t, outsider, 'DELETE', `/v1/orgs/${otherOrg}/market/lists/${listId}`)).statusCode,
+    ).toBe(404);
+
+    expect((await call(t, owner, 'DELETE', `${base}/saved/${b?.universeId}`)).statusCode).toBe(204);
+    const after = await call(t, owner, 'GET', `${base}/saved`);
+    const left = after.json<{ saved: unknown[]; lists: { games: number }[] }>();
+    expect(left.saved).toHaveLength(1);
+    expect(left.lists[0]?.games).toBe(0);
+    expect((await call(t, owner, 'DELETE', `${base}/lists/${listId}`)).statusCode).toBe(204);
   });
 });
