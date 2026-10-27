@@ -373,7 +373,11 @@ function credentialHeaders(credential: RobloxCredential): Record<string, string>
 
 function describeStatus(status: number): string {
   if (status === 401 || status === 403) {
-    return 'Roblox refused this request. The connection may lack access or have been revoked.';
+    return (
+      'Roblox refused this request. The connection may lack access or have been revoked. ' +
+      'For a group game, the API key must be created under the group in Creator Hub by someone ' +
+      'with the group API key permission.'
+    );
   }
   if (status === 404) {
     return 'Roblox could not find that resource.';
@@ -410,13 +414,7 @@ export function parseIntrospection(body: unknown): ApiKeyInfo {
     ) as unknown[];
     for (const scope of operations.length > 0 ? operations.map((op) => `${name}:${op}`) : [name]) {
       for (const universeId of universeIds) {
-        scopes.push({
-          scope,
-          universeId:
-            typeof universeId === 'string' || typeof universeId === 'number'
-              ? String(universeId)
-              : null,
-        });
+        scopes.push({ scope, universeId: parseUniverseId(universeId) });
       }
     }
   }
@@ -430,6 +428,15 @@ export function parseIntrospection(body: unknown): ApiKeyInfo {
     expiresAt,
     scopes,
   };
+}
+
+/**
+ * A numeric universe id, or null for "every experience". Roblox reports keys whose
+ * access covers all of the owner's experiences (common for group keys) with "*".
+ */
+function parseUniverseId(value: unknown): string | null {
+  const id = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value;
+  return typeof id === 'string' && /^\d{1,19}$/.test(id) ? id : null;
 }
 
 /** Cloud v2 names owners "users/123" or "groups/456". */

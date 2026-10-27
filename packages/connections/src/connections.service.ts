@@ -893,7 +893,8 @@ export class ConnectionsService {
         orgId,
         connectionId,
         scope: scope.scope.slice(0, 96),
-        robloxUniverseId: scope.universeId ? BigInt(scope.universeId) : null,
+        robloxUniverseId:
+          scope.universeId && /^\d{1,19}$/.test(scope.universeId) ? BigInt(scope.universeId) : null,
       })),
       skipDuplicates: true,
     });
