@@ -50,7 +50,7 @@ import {
 } from '@luaflow/projects';
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
-import { WorkService } from '@luaflow/work';
+import { WorkService, WorkSessionsService } from '@luaflow/work';
 import {
   AnalyticsWebhooksService,
   CampaignsService,
@@ -99,6 +99,7 @@ import {
   ORGS,
   PROJECTS,
   WORK,
+  WORK_SESSIONS,
 } from './common/tokens.js';
 import { AgentsModule } from './modules/agents/agents.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
@@ -505,19 +506,21 @@ class CoreModule {
         },
         {
           provide: MCP,
-          inject: [WORK, PROJECTS, AUDITS, INSIGHTS, EXPERIENCE_CANDIDATES],
+          inject: [WORK, PROJECTS, AUDITS, INSIGHTS, EXPERIENCE_CANDIDATES, WORK_SESSIONS],
           useFactory: (
             work: WorkService,
             projects: ProjectsService,
             audits: AuditsService,
             insights: InsightsService,
             experiences: ExperienceCandidatesService,
+            workLog: WorkSessionsService,
           ) =>
             new McpServer(work, projects, audits, {
               version: '0.1.0',
               appUrl: deps.config.appUrl,
               insights,
               experiences,
+              workLog,
             }),
         },
         {
@@ -531,6 +534,18 @@ class CoreModule {
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
             new WorkService(deps.db, audit, orgs, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: WORK_SESSIONS,
+          inject: [AUDIT_LOG, ORGS, WORK],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, work: WorkService) =>
+            new WorkSessionsService(
+              deps.db,
+              audit,
+              orgs,
+              work,
+              deps.clock ? { clock: deps.clock } : {},
+            ),
         },
         {
           provide: REVIEWS,
@@ -677,6 +692,7 @@ class CoreModule {
         PROJECTS,
         AUDITS,
         WORK,
+        WORK_SESSIONS,
         SHOWCASE,
         LIVE_STATS,
         AGENT_TOKENS,

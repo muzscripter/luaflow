@@ -82,6 +82,8 @@ export const AUDIT_ACTIONS = [
   'agent_tool.denied',
   'experience_candidate.accepted',
   'experience_candidate.dismissed',
+  'work_log.settings_changed',
+  'work_session.tasks_made',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

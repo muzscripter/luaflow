@@ -28,17 +28,19 @@ model User {
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  password      PasswordCredential?
-  sessions      Session[]
-  tokens        UserToken[]
-  memberships   Membership[]
-  totpFactor    TotpFactor?
-  recoveryCodes MfaRecoveryCode[]
-  mfaChallenges MfaChallenge[]
-  studioTokens  StudioToken[]
-  identities    ExternalIdentity[]
-  agentTokens   AgentToken[]
-  conversations Conversation[]
+  password        PasswordCredential?
+  sessions        Session[]
+  tokens          UserToken[]
+  memberships     Membership[]
+  totpFactor      TotpFactor?
+  recoveryCodes   MfaRecoveryCode[]
+  mfaChallenges   MfaChallenge[]
+  studioTokens    StudioToken[]
+  identities      ExternalIdentity[]
+  agentTokens     AgentToken[]
+  workSessions    WorkSession[]
+  workLogSettings WorkLogSetting[]
+  conversations   Conversation[]
 
   @@unique([email])
   @@map("users")
@@ -227,6 +229,8 @@ model Organization {
   agentTokens          AgentToken[]
   taskDrafts           TaskDraft[]
   experienceCandidates ExperienceCandidate[]
+  workSessions         WorkSession[]
+  workLogSettings      WorkLogSetting[]
   agents               Agent[]
   agentRuns            AgentRun[]
 
@@ -1207,9 +1211,10 @@ model AgentToken {
   /// can say a client still holds a dead token and needs removing.
   lastRejectedAt DateTime?       @map("last_rejected_at") @db.Timestamptz(3)
 
-  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  drafts TaskDraft[]
+  org          Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  drafts       TaskDraft[]
+  workSessions WorkSession[]
 
   @@unique([tokenHash])
   @@index([orgId, userId, revokedAt])
@@ -1274,6 +1279,64 @@ model TaskDraft {
   @@index([orgId, status, createdAt])
   @@index([agentRunId])
   @@map("task_drafts")
+}
+
+enum WorkSessionStatus {
+  ACTIVE
+  PAUSED
+  DONE
+  ARCHIVED
+}
+
+/// A coding agent's log of one piece of work it does for its owner: the goal, notes as it goes and
+/// what is left. Agents write it directly over MCP (muz's call, 2026-10-27); it never touches tasks.
+/// What is left becomes tasks only when the owner clicks, or turns on "Always allow".
+/// project_id and release_id are checked when written, like task_drafts.
+model WorkSession {
+  id             String            @id @db.Uuid
+  orgId          String            @map("org_id") @db.Uuid
+  /// The person the agent works for; only they see the session.
+  userId         String            @map("user_id") @db.Uuid
+  tokenId        String?           @map("token_id") @db.Uuid
+  projectId      String?           @map("project_id") @db.Uuid
+  releaseId      String?           @map("release_id") @db.Uuid
+  title          String            @db.VarChar(200)
+  goal           String?           @db.VarChar(2000)
+  /// The update this work is for, in the person's words, e.g. "Halloween update" or "v1.4".
+  targetUpdate   String?           @map("target_update") @db.VarChar(100)
+  status         WorkSessionStatus @default(ACTIVE)
+  /// [{at, text}], newest last, capped by the service.
+  notes          Json              @default("[]")
+  /// [{id, text, done, taskId}], capped by the service.
+  remaining      Json              @default("[]")
+  /// The AI tool's token label, e.g. "Claude Code on my laptop".
+  source         String            @db.VarChar(100)
+  lastActivityAt DateTime          @map("last_activity_at") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token AgentToken?  @relation(fields: [tokenId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, id])
+  @@index([orgId, userId, status, lastActivityAt])
+  @@map("work_sessions")
+}
+
+/// One person's work-log choices in one studio.
+model WorkLogSetting {
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// "Always allow": what an agent logs as left to do becomes tasks without a click.
+  autoTasks Boolean  @default(false) @map("auto_tasks")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("work_log_settings")
 }
 
 // ───────────── Agents (AI operations) ─────────────

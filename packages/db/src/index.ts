@@ -35,6 +35,8 @@ export type {
   AgentToken,
   TaskDraft,
   ExperienceCandidate,
+  WorkSession,
+  WorkLogSetting,
   Agent,
   AgentRun,
   AgentRunStep,
