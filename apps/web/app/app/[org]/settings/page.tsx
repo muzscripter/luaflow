@@ -8,11 +8,13 @@ import {
   type UpdateOrgRequest,
 } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Loader2, Monitor } from 'lucide-react';
+import { CreditCard, Gift, Loader2, Monitor } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AiToolsPanel } from '@/components/app/ai-tools';
+import { PaymentMethodsList, PlanSummary } from '@/components/billing/plan-summary';
+import { useBillingSummary } from '@/lib/billing';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
 import { StudioInstallPanel, StudioSessionsPanel } from '@/components/app/studio-plugin';
 import { FormError } from '@/components/app/form-error';
@@ -41,7 +43,7 @@ const TABS = [
   { value: 'studio', label: 'Studio' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
-  { value: 'usage', label: 'Usage and billing' },
+  { value: 'usage', label: 'Plan and billing' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
@@ -122,27 +124,60 @@ function StudioSummary() {
   );
 }
 
-/** Credits, plans and payments live on Billing; this only points there. */
+/** The plan at a glance; the full history, plans and gifts are on Plan and billing. */
 function UsageAndBilling() {
-  const { href, can } = useOrg();
+  const { org, href, can } = useOrg();
+  const canSee = can('billing.read');
+  const overview = useBillingSummary(org.id, canSee);
+  if (!canSee) {
+    return (
+      <Panel title="Plan and billing">
+        <p className="text-sm text-fg-2">
+          The studio owner and admins can see the plan and credits. Ask them if AI jobs stop
+          starting.
+        </p>
+      </Panel>
+    );
+  }
   return (
-    <Panel title="Usage and billing">
-      <p className="text-sm text-fg-2">
-        Your plan, AI credits, usage resets and payments are on the Billing page.
-        {can('billing.manage') ? '' : ' Only the studio owner can change the plan or pay.'}
-      </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button asChild variant="secondary">
-          <Link href={href('/billing')}>
-            <CreditCard aria-hidden />
-            Open Billing
-          </Link>
-        </Button>
-        <Button asChild variant="ghost">
-          <Link href={href('/settings?tab=ai')}>AI request limits</Link>
-        </Button>
-      </div>
-    </Panel>
+    <>
+      <Panel
+        title="Plan and usage"
+        actions={
+          <Button asChild size="sm" variant="secondary">
+            <Link href={href('/billing')}>
+              <CreditCard aria-hidden />
+              Open Plan and billing
+            </Link>
+          </Button>
+        }
+      >
+        <QueryState query={overview} permission="see billing for this studio">
+          {(data) => <PlanSummary data={data} />}
+        </QueryState>
+      </Panel>
+      {can('billing.manage') && overview.data?.payments.enabled ? (
+        <Panel title="Payment methods">
+          <PaymentMethodsList orgId={org.id} enabled />
+        </Panel>
+      ) : null}
+      <Panel title="More">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="ghost" size="sm">
+            <Link href={href('/billing#gifts')}>
+              <Gift aria-hidden />
+              Gift a plan or credits
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href={href('/billing')}>Redeem a code or invite friends</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href={href('/settings?tab=ai')}>AI request limits</Link>
+          </Button>
+        </div>
+      </Panel>
+    </>
   );
 }
 

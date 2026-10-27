@@ -1,6 +1,7 @@
 import {
   Bot,
   Cable,
+  CreditCard,
   CalendarClock,
   CalendarRange,
   CircleUser,
@@ -59,6 +60,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { path: '/operations', label: 'Agents and approvals', icon: Bot },
       { path: '/team', label: 'Team', icon: Users },
       { path: '/integrations', label: 'Integrations', icon: Cable },
+      { path: '/billing', label: 'Plan and billing', icon: CreditCard },
       { path: '/settings', label: 'Settings', icon: Settings },
     ],
   },

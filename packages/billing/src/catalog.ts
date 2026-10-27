@@ -12,36 +12,79 @@ export interface PlanDefinition {
   monthlyCredits: number;
   /** Seats are shown for guidance only; they are not enforced yet. */
   summary: string;
+  /** What the plan unlocks, in the words shown on the plan cards. */
+  highlights: readonly string[];
+  limits: PlanLimits;
 }
 
+/** Limits the server enforces per plan. null means no limit. */
+export interface PlanLimits {
+  /** How many Market opportunities (ranked best first) a member can see. */
+  marketOpportunities: number | null;
+}
+
+/** Order of plans from smallest to largest, for "the higher of" comparisons. */
+export const PLAN_RANK: Record<BillingPlan, number> = {
+  FREE: 0,
+  CREATOR: 1,
+  STUDIO: 2,
+  STUDIO_PRO: 3,
+};
+
+export function higherPlan(a: BillingPlan, b: BillingPlan): BillingPlan {
+  return PLAN_RANK[b] > PLAN_RANK[a] ? b : a;
+}
+
+// The enum ids predate the plan names and stay as they are, since Stripe prices and stored rows
+// use them: FREE is Individual, CREATOR is Pro, STUDIO is Pro Plus, STUDIO_PRO is Enterprise.
 export const PLANS: readonly PlanDefinition[] = [
   {
     id: 'FREE',
-    name: 'Free',
+    name: 'Individual',
     priceUsdMonthly: 0,
     monthlyCredits: 200,
-    summary: 'Tasks, releases, LiveOps and a small hosted AI allowance.',
+    summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
+    highlights: ['200 AI credits a month', 'Top 3 Market opportunities', 'Studio plugin and MCP'],
+    limits: { marketOpportunities: 3 },
   },
   {
     id: 'CREATOR',
-    name: 'Creator',
+    name: 'Pro',
     priceUsdMonthly: 15,
     monthlyCredits: 1_000,
     summary: 'For a solo developer who uses the assistant most days.',
+    highlights: [
+      '1,000 AI credits a month',
+      'Top 25 Market opportunities',
+      'Everything in Individual',
+    ],
+    limits: { marketOpportunities: 25 },
   },
   {
     id: 'STUDIO',
-    name: 'Studio',
+    name: 'Pro Plus',
     priceUsdMonthly: 39,
     monthlyCredits: 3_000,
     summary: 'For a small team with scheduled agents.',
+    highlights: [
+      '3,000 AI credits a month',
+      'Every Market opportunity',
+      'Scheduled agents for the team',
+    ],
+    limits: { marketOpportunities: null },
   },
   {
     id: 'STUDIO_PRO',
-    name: 'Studio Pro',
+    name: 'Enterprise',
     priceUsdMonthly: 99,
     monthlyCredits: 8_000,
     summary: 'For studios that run agents across several experiences.',
+    highlights: [
+      '8,000 AI credits a month',
+      'Every Market opportunity',
+      'Priority support from the team',
+    ],
+    limits: { marketOpportunities: null },
   },
 ];
 
@@ -78,3 +121,6 @@ export const TRIAL_DAYS = 7;
 
 /** Credits a trial grants instead of the plan's full allowance (strict cap). */
 export const TRIAL_CREDITS = 300;
+
+/** Months a plan gift can cover, and the most credits a gift can carry. */
+export const GIFT_PLAN_MONTHS = [1, 3, 12] as const;

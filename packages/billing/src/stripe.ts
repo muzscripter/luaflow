@@ -18,6 +18,8 @@ export interface StripePort {
   }): Promise<{ status: string; cancelAtPeriodEnd: boolean }>;
   /** The customer's most recent payments, newest first. */
   listPayments(customer: string): Promise<StripePayment[]>;
+  /** The customer's saved cards, the default one first. */
+  listCards(customer: string): Promise<StripeCard[]>;
   /** Refunds all of a payment (amount null) or part of it, in cents. */
   createRefund(input: {
     paymentIntent: string;
@@ -41,10 +43,20 @@ export interface StripePayment {
   created: Date;
 }
 
+export interface StripeCard {
+  id: string;
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+  isDefault: boolean;
+}
+
 export interface CheckoutSessionInput {
   mode: 'subscription' | 'payment';
   customer: string;
-  price: string;
+  /** A Stripe Price id, or an inline one-time amount for things without a Price (gifts). */
+  price: string | { amountCents: number; name: string };
   orgId: string;
   /** What the session sells, echoed back on the webhook: a plan id or a credit pack id. */
   item: string;
@@ -80,7 +92,6 @@ export class StripeHttp implements StripePort {
     const form: Record<string, string> = {
       mode: input.mode,
       customer: input.customer,
-      'line_items[0][price]': input.price,
       'line_items[0][quantity]': '1',
       success_url: input.successUrl,
       cancel_url: input.cancelUrl,
@@ -89,6 +100,13 @@ export class StripeHttp implements StripePort {
       'metadata[item]': input.item,
       allow_promotion_codes: 'false',
     };
+    if (typeof input.price === 'string') {
+      form['line_items[0][price]'] = input.price;
+    } else {
+      form['line_items[0][price_data][currency]'] = 'usd';
+      form['line_items[0][price_data][unit_amount]'] = String(input.price.amountCents);
+      form['line_items[0][price_data][product_data][name]'] = input.price.name;
+    }
     if (input.mode === 'subscription') {
       form['subscription_data[metadata][org_id]'] = input.orgId;
       form['subscription_data[metadata][plan]'] = input.item;
@@ -157,6 +175,33 @@ export class StripeHttp implements StripePort {
     }));
   }
 
+  async listCards(customer: string): Promise<StripeCard[]> {
+    const id = encodeURIComponent(customer);
+    const [owner, page] = await Promise.all([
+      this.request<{ invoice_settings?: { default_payment_method?: string | null } }>(
+        'GET',
+        `/customers/${id}`,
+      ),
+      this.request<{ data: RawCard[] }>(
+        'GET',
+        `/customers/${id}/payment_methods?type=card&limit=5`,
+      ),
+    ]);
+    const defaultId = owner.invoice_settings?.default_payment_method ?? null;
+    return page.data
+      .filter((method) => method.card)
+      .map((method, index) => ({
+        id: method.id,
+        brand: method.card?.brand ?? 'card',
+        last4: method.card?.last4 ?? '????',
+        expMonth: method.card?.exp_month ?? 0,
+        expYear: method.card?.exp_year ?? 0,
+        // With no default set, Stripe charges the newest card, which it lists first.
+        isDefault: defaultId ? method.id === defaultId : index === 0,
+      }))
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  }
+
   async createRefund(input: {
     paymentIntent: string;
     amount: number | null;
@@ -216,6 +261,11 @@ export class StripeHttp implements StripePort {
     }
     return body;
   }
+}
+
+interface RawCard {
+  id: string;
+  card?: { brand: string; last4: string; exp_month: number; exp_year: number };
 }
 
 interface RawPaymentIntent {

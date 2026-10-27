@@ -30,6 +30,17 @@ export const AdminGrantCreditsRequestSchema = z
   .strict();
 export type AdminGrantCreditsRequest = z.infer<typeof AdminGrantCreditsRequestSchema>;
 
+/** Gives a studio a plan without a subscription; plan null takes a given plan away. */
+export const AdminCompPlanRequestSchema = z
+  .object({
+    plan: z.enum(['CREATOR', 'STUDIO', 'STUDIO_PRO']).nullable(),
+    months: z.number().int().min(1).max(24),
+    reason: ReasonSchema,
+    confirmSlug: z.string().trim().min(1).max(48),
+  })
+  .strict();
+export type AdminCompPlanRequest = z.infer<typeof AdminCompPlanRequestSchema>;
+
 export const AdminFreezeRequestSchema = z
   .object({
     frozen: z.boolean(),

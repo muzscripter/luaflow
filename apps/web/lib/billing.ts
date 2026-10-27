@@ -3,8 +3,12 @@
 import type {
   BillingOverviewDto,
   CheckoutRequest,
+  GiftCheckoutRequest,
+  GiftCodeDto,
   LedgerEntryDto,
   MyReferralDto,
+  PaymentMethodsDto,
+  RedeemResultDto,
   UsageSummaryDto,
 } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +19,16 @@ export const billingKeys = {
   overview: (orgId: string) => ['orgs', orgId, 'billing', 'overview'] as const,
   usage: (orgId: string) => ['orgs', orgId, 'billing', 'usage'] as const,
   ledger: (orgId: string) => ['orgs', orgId, 'billing', 'ledger'] as const,
+  cards: (orgId: string) => ['orgs', orgId, 'billing', 'cards'] as const,
+  gifts: (orgId: string) => ['orgs', orgId, 'billing', 'gifts'] as const,
+};
+
+/** Plan display names; the ids predate them (see packages/billing catalog). */
+export const PLAN_NAMES: Record<string, string> = {
+  FREE: 'Individual',
+  CREATOR: 'Pro',
+  STUDIO: 'Pro Plus',
+  STUDIO_PRO: 'Enterprise',
 };
 
 /** `confirming` polls while a returned checkout waits for Stripe's webhook. */
@@ -22,6 +36,36 @@ export function useBillingOverview(orgId: string, confirming = false) {
   return useQuery({
     queryKey: billingKeys.overview(orgId),
     queryFn: () => apiFetch<BillingOverviewDto>(`/orgs/${orgId}/billing`),
+    refetchInterval: confirming ? 3000 : false,
+  });
+}
+
+/** For the profile card: quiet when the member cannot see billing. */
+export function useBillingSummary(orgId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: billingKeys.overview(orgId),
+    queryFn: () => apiFetch<BillingOverviewDto>(`/orgs/${orgId}/billing`),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function usePaymentMethods(orgId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: billingKeys.cards(orgId),
+    queryFn: () => apiFetch<PaymentMethodsDto>(`/orgs/${orgId}/billing/payment-methods`),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useGifts(orgId: string, enabled: boolean, confirming = false) {
+  return useQuery({
+    queryKey: billingKeys.gifts(orgId),
+    queryFn: async () =>
+      (await apiFetch<{ items: GiftCodeDto[] }>(`/orgs/${orgId}/billing/gifts`)).items,
+    enabled,
     refetchInterval: confirming ? 3000 : false,
   });
 }
@@ -69,9 +113,18 @@ export function useBillingMutations(orgId: string, csrfToken: string) {
         }),
       onSuccess: refresh,
     }),
+    giftCheckout: useMutation({
+      mutationFn: (body: GiftCheckoutRequest) =>
+        apiFetch<{ url: string }>(`/orgs/${orgId}/billing/gifts/checkout`, {
+          method: 'POST',
+          body,
+          csrfToken,
+        }),
+      onSuccess: ({ url }) => window.location.assign(url),
+    }),
     redeem: useMutation({
       mutationFn: (code: string) =>
-        apiFetch<{ credits: number; expiresAt: string }>(`/orgs/${orgId}/billing/redeem`, {
+        apiFetch<RedeemResultDto>(`/orgs/${orgId}/billing/redeem`, {
           method: 'POST',
           body: { code },
           csrfToken,

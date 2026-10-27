@@ -11,6 +11,8 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  CreditCard,
+  Gift,
   Activity,
   LayoutGrid,
   LifeBuoy,
@@ -22,13 +24,15 @@ import {
   Rocket,
   Search,
   Settings,
+  ShieldCheck,
   SquarePen,
   UserPlus,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { DropdownMenu, Tooltip } from 'radix-ui';
+import { DropdownMenu, HoverCard, Tooltip } from 'radix-ui';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { ProfilePlanCard, ProfilePlanLine } from '@/components/billing/profile-plan-card';
 import { SidebarLibrary } from '@/components/library/sidebar-library';
 import { InboxBadge } from '@/components/trust/inbox-badge';
 import { useInboxUnread } from '@/lib/inbox';
@@ -733,41 +737,88 @@ export function useLogout() {
 
 function UserMenu({ rail }: { rail: boolean }) {
   const me = useMe();
-  const { href } = useOrg();
+  const { href, can } = useOrg();
   const logout = useLogout();
   const user = me.data?.user;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   return (
-    <DropdownMenu.Root>
-      <RailHint rail={rail} label="Account">
-        <DropdownMenu.Trigger
-          className={cn(
-            'flex items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-            !rail && 'w-full',
-          )}
-        >
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-2xs font-medium text-fg-2 hairline">
-            {(user?.displayName ?? '?').slice(0, 1).toUpperCase()}
-          </span>
-          {rail ? (
-            <span className="sr-only">{user?.displayName}: account menu</span>
-          ) : (
-            <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2" title={user?.email}>
-              {user?.displayName}
+    <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen}>
+      {/* Hovering shows the plan, credits and next payment; clicking opens the menu. */}
+      <HoverCard.Root
+        open={cardOpen && !menuOpen}
+        onOpenChange={setCardOpen}
+        openDelay={250}
+        closeDelay={120}
+      >
+        <HoverCard.Trigger asChild>
+          <DropdownMenu.Trigger
+            className={cn(
+              'flex items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+              !rail && 'w-full',
+            )}
+          >
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-2xs font-medium text-fg-2 hairline">
+              {(user?.displayName ?? '?').slice(0, 1).toUpperCase()}
             </span>
-          )}
-        </DropdownMenu.Trigger>
-      </RailHint>
+            {rail ? (
+              <span className="sr-only">{user?.displayName}: account menu</span>
+            ) : (
+              <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2" title={user?.email}>
+                {user?.displayName}
+              </span>
+            )}
+          </DropdownMenu.Trigger>
+        </HoverCard.Trigger>
+        <HoverCard.Portal>
+          <HoverCard.Content
+            side={rail ? 'right' : 'top'}
+            align="start"
+            sideOffset={8}
+            className={cn(menuContent, 'p-3')}
+          >
+            <ProfilePlanCard name={user?.displayName} email={user?.email} />
+          </HoverCard.Content>
+        </HoverCard.Portal>
+      </HoverCard.Root>
       <DropdownMenu.Portal>
         <DropdownMenu.Content side="top" align="start" sideOffset={6} className={menuContent}>
           <DropdownMenu.Label className="truncate px-2 py-1.5 text-2xs text-fg-3">
             {user?.email}
           </DropdownMenu.Label>
+          {can('billing.read') ? (
+            <DropdownMenu.Item asChild className={menuItem}>
+              <Link href={href('/billing')}>
+                <CreditCard className="size-3.5" aria-hidden />
+                <ProfilePlanLine />
+              </Link>
+            </DropdownMenu.Item>
+          ) : null}
           <DropdownMenu.Item asChild className={menuItem}>
             <Link href={href('/settings?tab=account')}>Account settings</Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/settings?tab=usage')}>Plan, usage and billing</Link>
+          </DropdownMenu.Item>
+          {can('billing.manage') ? (
+            <DropdownMenu.Item asChild className={menuItem}>
+              <Link href={href('/billing#gifts')}>
+                <Gift className="size-3.5" aria-hidden />
+                Gift a plan or credits
+              </Link>
+            </DropdownMenu.Item>
+          ) : null}
+          <DropdownMenu.Item asChild className={menuItem}>
             <Link href={href('/settings#sessions')}>Sessions and security</Link>
           </DropdownMenu.Item>
+          {me.data?.platformAdmin ? (
+            <DropdownMenu.Item asChild className={menuItem}>
+              <Link href="/app/admin">
+                <ShieldCheck className="size-3.5" aria-hidden />
+                ShipLua admin
+              </Link>
+            </DropdownMenu.Item>
+          ) : null}
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <ThemeMenuItems itemClassName={menuItem} />
           <DropdownMenu.Separator className="my-1 h-px bg-line" />

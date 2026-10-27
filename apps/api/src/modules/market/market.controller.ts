@@ -26,14 +26,16 @@ import {
   type MarketStudiosResponse,
   type TrackMarketGameRequest,
 } from '@luaflow/contracts';
+import type { BillingService } from '@luaflow/billing';
 import type { MarketDiscoveryService, MarketService } from '@luaflow/market';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth } from '../../common/decorators.js';
 import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { MARKET, MARKET_DISCOVERY } from '../../common/tokens.js';
+import { BILLING, MARKET, MARKET_DISCOVERY } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+import { limitOpportunities } from './opportunity-limit.js';
 
 /**
  * Market: public numbers for tracked Roblox games. Global data, not tied to a studio, so any
@@ -44,6 +46,7 @@ export class MarketController {
   constructor(
     @Inject(MARKET) private readonly market: MarketService,
     @Inject(MARKET_DISCOVERY) private readonly discovery: MarketDiscoveryService,
+    @Inject(BILLING) private readonly billing: BillingService,
   ) {}
 
   @Get()
@@ -99,11 +102,15 @@ export class MarketController {
   }
 
   @Get('opportunities')
-  opportunities(
-    @Auth() _auth: RequestAuth,
+  async opportunities(
+    @Auth() auth: RequestAuth,
     @Query(new ZodValidationPipe(MarketOpportunitiesQuerySchema)) query: MarketOpportunitiesQuery,
   ): Promise<MarketOpportunitiesResponse> {
-    return this.discovery.opportunities(query);
+    const [result, { limits }] = await Promise.all([
+      this.discovery.opportunities(query),
+      this.billing.limitsForUser(auth.user.id),
+    ]);
+    return limitOpportunities(result, limits.marketOpportunities);
   }
 
   @Get('intel/:universeId')

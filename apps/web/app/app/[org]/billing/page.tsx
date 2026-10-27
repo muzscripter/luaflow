@@ -1,6 +1,7 @@
 'use client';
 
-import type { BillingOverviewDto, MeterPurposeDto } from '@luaflow/contracts';
+import type { BillingOverviewDto, GiftCodeDto, MeterPurposeDto } from '@luaflow/contracts';
+import { Check, Gift } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
@@ -8,27 +9,24 @@ import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, Select } from '@/components/ui/field';
 import { CopyButton } from '@/components/ui/copy-field';
 import { Panel, Tag } from '@/components/ui/misc';
+import { PaymentMethodsList, PlanSummary, shortDate } from '@/components/billing/plan-summary';
 import { ApiError } from '@/lib/api';
 import {
+  PLAN_NAMES,
   useBillingLedger,
   useBillingMutations,
   useBillingOverview,
   useBillingUsage,
   useCreateReferral,
+  useGifts,
   useMyReferral,
 } from '@/lib/billing';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { formText } from '@/lib/form';
-
-const PLAN_NAMES: Record<string, string> = {
-  FREE: 'Free',
-  CREATOR: 'Creator',
-  STUDIO: 'Studio',
-  STUDIO_PRO: 'Studio Pro',
-};
+import { cn } from '@/lib/cn';
 
 const HOLD_LABELS: Record<MeterPurposeDto, string> = {
   conversation: 'An assistant reply',
@@ -38,17 +36,14 @@ const HOLD_LABELS: Record<MeterPurposeDto, string> = {
   ai_fix: 'AI fix suggestions in Studio',
 };
 
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
-
 const errorText = (error: unknown) => (error instanceof ApiError ? error.body.message : null);
 
 export default function BillingPage() {
   return (
     <>
       <PageHeader
-        title="Billing"
-        description="Your plan, AI credits and what they were spent on."
+        title="Plan and billing"
+        description="Your plan, AI credits, what they were spent on, payments and gifts."
       />
       <PageBody>
         <Suspense>
@@ -74,14 +69,27 @@ function Billing() {
               Checkout was canceled. Nothing was charged.
             </p>
           ) : null}
+          {params.get('gift') === 'returned' ? (
+            <p
+              role="status"
+              className="rounded-md bg-surface-2 px-3 py-2 text-sm text-fg-2 hairline"
+            >
+              Confirming your gift with Stripe. The code appears under Gifts once Stripe confirms
+              the payment, usually within a minute.
+            </p>
+          ) : null}
           <PlanPanel data={data} />
+          {data.canManage && data.payments.enabled ? <PaymentMethodsPanel data={data} /> : null}
+          <ChoosePlanPanel data={data} />
           <CreditsPanel data={data} />
-          {data.payments.enabled ? <ChoosePlanPanel data={data} /> : null}
-          {data.payments.enabled ? <BuyCreditsPanel data={data} /> : null}
-          {data.canManage ? <SpendLimitPanel data={data} /> : null}
-          {data.canManage ? <BetaCodePanel /> : null}
-          <ReferralPanel />
           <UsagePanel />
+          {data.payments.enabled ? <BuyCreditsPanel data={data} /> : null}
+          {data.canManage && data.gifts.enabled ? (
+            <GiftsPanel data={data} confirming={params.get('gift') === 'returned'} />
+          ) : null}
+          {data.canManage ? <RedeemPanel /> : null}
+          <ReferralPanel />
+          {data.canManage ? <SpendLimitPanel data={data} /> : null}
           <LedgerPanel />
         </div>
       )}
@@ -98,67 +106,61 @@ function ConfirmingNotice() {
   );
 }
 
-function statusLine(data: BillingOverviewDto): string {
-  if (data.frozen)
-    return 'Hosted AI is on hold for this studio. Your data and work are unaffected.';
-  switch (data.status) {
-    case 'TRIALING':
-      return data.trialEndsAt
-        ? `Free trial until ${shortDate(data.trialEndsAt)}. Your card is charged then unless you cancel.`
-        : 'Free trial.';
-    case 'ACTIVE':
-      return data.cancelAtPeriodEnd
-        ? `Cancels on ${shortDate(data.periodEnd)}. You keep the plan until then.`
-        : `Renews on ${shortDate(data.periodEnd)}.`;
-    case 'PAST_DUE':
-      return data.graceEndsAt
-        ? `The last payment failed. The plan stays on until ${shortDate(data.graceEndsAt)} while you update your card.`
-        : 'The last payment failed. Update your card to keep the plan.';
-    case 'CANCELED':
-      return 'The subscription ended. The studio is on the Free plan.';
-    default:
-      return `Included credits reset on ${shortDate(data.periodEnd)}.`;
-  }
-}
-
 function PlanPanel({ data }: { data: BillingOverviewDto }) {
   const { org, csrfToken } = useOrg();
   const { portal } = useBillingMutations(org.id, csrfToken);
-  const plan = data.plans.find((candidate) => candidate.id === data.effectivePlan);
   return (
     <Panel
       title="Current plan"
       actions={
-        data.payments.mode === 'test' ? (
-          <Tag title="Stripe test mode: no real card is charged">Test payments</Tag>
-        ) : null
-      }
-    >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-display text-3xl font-semibold">{PLAN_NAMES[data.effectivePlan]}</p>
-          <p className="mt-1 text-sm text-fg-2">
-            {plan ? `$${plan.priceUsdMonthly} a month · ` : ''}
-            {formatNumber(plan?.monthlyCredits ?? 0)} included credits a month
-          </p>
-        </div>
-        {data.canManage && data.payments.portal ? (
+        data.canManage && data.payments.portal ? (
           <Button size="sm" onClick={() => portal.mutate()} disabled={portal.isPending}>
             Manage payment
           </Button>
-        ) : null}
-      </div>
-      <p className="mt-3 text-sm text-fg-2">{statusLine(data)}</p>
+        ) : null
+      }
+    >
+      <PlanSummary data={data} />
+      {data.status === 'PAST_DUE' && data.graceEndsAt ? (
+        <p className="mt-3 text-sm text-warn">
+          The plan stays on until {shortDate(data.graceEndsAt)} while you update your card.
+        </p>
+      ) : null}
       {!data.payments.enabled ? (
         <p className="mt-3 text-sm text-fg-3">
           Payments are not switched on yet. Your studio keeps its free monthly credits, and paid
-          plans will show here when they open.
+          plans can be bought here when they open.
         </p>
       ) : null}
       {!data.canManage ? (
         <p className="mt-3 text-sm text-fg-3">Only the studio owner can change billing.</p>
       ) : null}
       <FormError message={errorText(portal.error)} />
+    </Panel>
+  );
+}
+
+function PaymentMethodsPanel({ data }: { data: BillingOverviewDto }) {
+  const { org, csrfToken } = useOrg();
+  const { portal } = useBillingMutations(org.id, csrfToken);
+  return (
+    <Panel
+      title="Payment methods"
+      description="Cards are kept by Stripe; ShipLua never sees or stores the full number."
+      actions={
+        data.payments.portal ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => portal.mutate()}
+            disabled={portal.isPending}
+          >
+            Add or change
+          </Button>
+        ) : null
+      }
+    >
+      <PaymentMethodsList orgId={org.id} enabled />
     </Panel>
   );
 }
@@ -176,11 +178,7 @@ function CreditsPanel({ data }: { data: BillingOverviewDto }) {
       title="AI credits"
       description="One credit is one US cent of AI usage, charged by what each job actually used."
     >
-      <p className="font-display text-3xl font-semibold tabular-nums">
-        {formatNumber(balances.total)}
-        <span className="ml-2 text-sm font-normal text-fg-3">available</span>
-      </p>
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {parts.map((part) => (
           <div key={part.label}>
             <dt className="text-xs text-fg-3">{part.label}</dt>
@@ -224,44 +222,58 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
     <Panel
       title="Plans"
       description={
-        data.trialAvailable
+        data.trialAvailable && data.payments.enabled
           ? `Paid plans start with a ${data.terms.trialDays}-day trial with ${formatNumber(data.terms.trialCredits)} credits. A card is required; cancel any time before it ends.`
-          : undefined
+          : 'What each plan includes.'
       }
     >
       <ul className="grid gap-3 sm:grid-cols-2">
-        {data.plans
-          .filter((plan) => plan.id !== 'FREE')
-          .map((plan) => {
-            const current = plan.id === data.plan && subscribed;
-            return (
-              <li key={plan.id} className="flex flex-col rounded-md bg-surface-2 p-3 hairline">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="font-medium">{plan.name}</p>
-                  <p className="text-sm tabular-nums">${plan.priceUsdMonthly}/mo</p>
-                </div>
-                <p className="mt-1 text-sm text-fg-2">
-                  {formatNumber(plan.monthlyCredits)} credits a month. {plan.summary}
+        {data.plans.map((plan) => {
+          const current = plan.id === data.effectivePlan;
+          return (
+            <li
+              key={plan.id}
+              className={cn(
+                'flex flex-col rounded-md bg-surface-2 p-3 hairline',
+                current && 'shadow-[inset_0_0_0_1px_rgb(47_91_255/0.5)]',
+              )}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="font-medium">{plan.name}</p>
+                <p className="text-sm tabular-nums text-fg-2">
+                  {plan.priceUsdMonthly === 0 ? 'Free' : `$${plan.priceUsdMonthly}/mo`}
                 </p>
-                <div className="mt-3">
-                  {current ? (
-                    <Tag>Current plan</Tag>
-                  ) : data.canManage && plan.purchasable && !subscribed ? (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={checkout.isPending}
-                      onClick={() => checkout.mutate({ kind: 'plan', plan: plan.id as 'CREATOR' })}
-                    >
-                      {data.trialAvailable ? 'Start free trial' : `Choose ${plan.name}`}
-                    </Button>
-                  ) : !plan.purchasable ? (
-                    <p className="text-xs text-fg-3">Not on sale yet.</p>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
+              </div>
+              <p className="mt-1 text-xs text-fg-3">{plan.summary}</p>
+              <ul className="mt-3 flex-1 space-y-1.5">
+                {plan.highlights.map((line) => (
+                  <li key={line} className="flex gap-1.5 text-sm text-fg-2">
+                    <Check className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+                    {line}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3">
+                {current ? (
+                  <Tag>Current plan</Tag>
+                ) : plan.id === 'FREE' ? null : data.canManage &&
+                  plan.purchasable &&
+                  !subscribed ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={checkout.isPending}
+                    onClick={() => checkout.mutate({ kind: 'plan', plan: plan.id as 'CREATOR' })}
+                  >
+                    {data.trialAvailable ? 'Start free trial' : `Choose ${plan.name}`}
+                  </Button>
+                ) : !plan.purchasable ? (
+                  <p className="text-xs text-fg-3">Not on sale yet.</p>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
       </ul>
       {subscribed && data.canManage ? (
         <p className="mt-3 text-sm text-fg-3">Switch or cancel plans from Manage payment.</p>
@@ -351,7 +363,7 @@ function SpendLimitPanel({ data }: { data: BillingOverviewDto }) {
   );
 }
 
-function BetaCodePanel() {
+function RedeemPanel() {
   const { org, csrfToken } = useOrg();
   const { redeem } = useBillingMutations(org.id, csrfToken);
 
@@ -362,28 +374,152 @@ function BetaCodePanel() {
     redeem.mutate(code, { onSuccess: () => form.reset() });
   }
 
+  const result = redeem.data;
   return (
     <Panel
-      title="Beta code"
-      description="Codes from the ShipLua team add promotional credits. One per studio."
+      title="Redeem a code"
+      description="Gift codes (GIFT-…) add a plan or credits. Voucher and beta codes from the ShipLua team add promotional credits, one per studio."
     >
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
-        <Field label="Code" htmlFor="beta-code">
-          <Input id="beta-code" name="code" autoComplete="off" required className="w-56" />
+        <Field label="Code" htmlFor="redeem-code">
+          <Input id="redeem-code" name="code" autoComplete="off" required className="w-56" />
         </Field>
         <Button type="submit" disabled={redeem.isPending}>
           Redeem
         </Button>
       </form>
-      {redeem.data ? (
+      {result ? (
         <p role="status" className="mt-3 text-sm text-fg-2">
-          Added {formatNumber(redeem.data.credits)} credits, valid until{' '}
-          {shortDate(redeem.data.expiresAt)}.
+          {result.kind === 'plan'
+            ? `This studio is on ${PLAN_NAMES[result.plan]} until ${shortDate(result.until)}.`
+            : `Added ${formatNumber(result.credits)} credits, valid until ${shortDate(result.expiresAt)}.`}
         </p>
       ) : null}
       <div className="mt-3">
         <FormError message={errorText(redeem.error)} />
       </div>
+    </Panel>
+  );
+}
+
+const GIFT_STATUS: Record<GiftCodeDto['status'], string> = {
+  PENDING: 'Waiting for payment',
+  PAID: 'Ready to share',
+  REDEEMED: 'Redeemed',
+  REVOKED: 'Refunded',
+};
+
+function giftLabel(gift: GiftCodeDto): string {
+  return gift.kind === 'PLAN' && gift.plan
+    ? `${PLAN_NAMES[gift.plan]}, ${gift.months} month${gift.months === 1 ? '' : 's'}`
+    : `${formatNumber(gift.credits ?? 0)} credits`;
+}
+
+/** Buy a plan or credits for someone else; the code is theirs to redeem in their own studio. */
+function GiftsPanel({ data, confirming }: { data: BillingOverviewDto; confirming: boolean }) {
+  const { org, csrfToken } = useOrg();
+  const { giftCheckout } = useBillingMutations(org.id, csrfToken);
+  const gifts = useGifts(org.id, true, confirming);
+  const paidPlans = data.plans.filter((plan) => plan.id !== 'FREE');
+  const [choice, setChoice] = useState<string>(`plan:${paidPlans[0]?.id ?? 'CREATOR'}`);
+  const [months, setMonths] = useState<number>(data.gifts.months[0] ?? 1);
+  const [kind, value] = choice.split(':') as ['plan' | 'credits', string];
+  const price =
+    kind === 'plan'
+      ? (paidPlans.find((plan) => plan.id === value)?.priceUsdMonthly ?? 0) * months
+      : (data.packs.find((pack) => pack.id === value)?.priceUsd ?? 0);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const message = formText(new FormData(event.currentTarget), 'message') || undefined;
+    giftCheckout.mutate(
+      kind === 'plan'
+        ? { kind: 'plan', plan: value as 'CREATOR', months: months as 1, message }
+        : { kind: 'credits', pack: value as 'credits_1000', message },
+    );
+  }
+
+  return (
+    <Panel
+      title={
+        <span id="gifts" className="flex items-center gap-1.5">
+          <Gift className="size-3.5 text-accent" aria-hidden />
+          Gifts
+        </span>
+      }
+      description="Buy a plan or credits for another developer. You get a code to send them; they redeem it in their studio. A plan gift needs no card from them and never renews."
+    >
+      <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+        <Field label="Gift" htmlFor="gift-choice">
+          <Select
+            id="gift-choice"
+            value={choice}
+            onChange={(event) => setChoice(event.target.value)}
+          >
+            {paidPlans.map((plan) => (
+              <option key={plan.id} value={`plan:${plan.id}`}>
+                {plan.name} plan
+              </option>
+            ))}
+            {data.packs.map((pack) => (
+              <option key={pack.id} value={`credits:${pack.id}`}>
+                {formatNumber(pack.credits)} AI credits
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {kind === 'plan' ? (
+          <Field label="Length" htmlFor="gift-months">
+            <Select
+              id="gift-months"
+              value={months}
+              onChange={(event) => setMonths(Number(event.target.value))}
+            >
+              {data.gifts.months.map((count) => (
+                <option key={count} value={count}>
+                  {count} month{count === 1 ? '' : 's'}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <span aria-hidden />
+        )}
+        <Button type="submit" variant="primary" disabled={giftCheckout.isPending}>
+          Buy for ${formatNumber(price)}
+        </Button>
+        <div className="sm:col-span-3">
+          <Field label="Note for them (optional)" htmlFor="gift-message">
+            <Input id="gift-message" name="message" maxLength={200} autoComplete="off" />
+          </Field>
+        </div>
+      </form>
+      <div className="mt-3">
+        <FormError message={errorText(giftCheckout.error)} />
+      </div>
+      {gifts.data && gifts.data.length > 0 ? (
+        <ul className="mt-4 divide-y divide-line border-t border-line">
+          {gifts.data.map((gift) => (
+            <li key={gift.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm">{giftLabel(gift)}</span>
+                <span className="block text-xs text-fg-3">
+                  {GIFT_STATUS[gift.status]} · bought {shortDate(gift.createdAt)}
+                  {gift.redeemedAt ? ` · redeemed ${shortDate(gift.redeemedAt)}` : ''}
+                </span>
+              </span>
+              {gift.code && gift.status === 'PAID' ? (
+                <span className="flex items-center gap-2">
+                  <code className="rounded-md bg-surface-2 px-2 py-1 font-mono text-xs hairline">
+                    {gift.code}
+                  </code>
+                  <CopyButton value={gift.code} label="gift code" />
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </Panel>
   );
 }

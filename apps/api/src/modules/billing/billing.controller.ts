@@ -3,13 +3,18 @@ import type { BillingService } from '@luaflow/billing';
 import {
   AppError,
   CheckoutRequestSchema,
+  GiftCheckoutRequestSchema,
   OrgParamsSchema,
   RedeemCodeRequestSchema,
   SpendLimitRequestSchema,
   type BillingOverviewDto,
   type CheckoutRequest,
+  type GiftCheckoutRequest,
+  type GiftCodeDto,
   type LedgerEntryDto,
+  type PaymentMethodsDto,
   type RedeemCodeRequest,
+  type RedeemResultDto,
   type SpendLimitRequest,
   type UsageSummaryDto,
 } from '@luaflow/contracts';
@@ -104,9 +109,43 @@ export class BillingController {
     @Param(orgParams) params: { orgId: string },
     @Body(new ZodValidationPipe(RedeemCodeRequestSchema)) body: RedeemCodeRequest,
     @Meta() meta: RequestMeta,
-  ): Promise<{ credits: number; expiresAt: string }> {
+  ): Promise<RedeemResultDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.billing.redeemCode(ctx, body.code, meta);
+  }
+
+  @Get('orgs/:orgId/billing/payment-methods')
+  @RouteConfig({ rateLimit: billingRateLimit })
+  async paymentMethods(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<PaymentMethodsDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.billing.paymentMethods(ctx);
+  }
+
+  @Get('orgs/:orgId/billing/gifts')
+  async gifts(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<{ items: GiftCodeDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.billing.gifts(ctx) };
+  }
+
+  @Post('orgs/:orgId/billing/gifts/checkout')
+  @RouteConfig({ rateLimit: billingRateLimit })
+  async giftCheckout(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(GiftCheckoutRequestSchema)) body: GiftCheckoutRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ url: string }> {
+    if (!auth.user.emailVerifiedAt) {
+      throw new AppError('forbidden', 'Verify your email address before paying.');
+    }
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.billing.giftCheckout(ctx, body, auth.user.email, meta);
   }
 
   /** Stripe calls this. The signature over the raw body is the only authentication. */

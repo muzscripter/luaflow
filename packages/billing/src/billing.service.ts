@@ -6,6 +6,10 @@ import {
   type BillingOverviewDto,
   type CheckoutRequest,
   type CreditPackId,
+  type GiftCheckoutRequest,
+  type GiftCodeDto,
+  type PaymentMethodsDto,
+  type RedeemResultDto,
   type LedgerEntryDto,
   type MeterPurposeDto,
   type UsageSummaryDto,
@@ -23,7 +27,9 @@ import {
 import type { Action, AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
 import {
+  GIFT_PLAN_MONTHS,
   PAST_DUE_GRACE_DAYS,
+  PLAN_RANK,
   PLANS,
   PROMO_CREDIT_VALIDITY_DAYS,
   PURCHASED_CREDIT_VALIDITY_DAYS,
@@ -31,8 +37,17 @@ import {
   TRIAL_CREDITS,
   TRIAL_DAYS,
   planById,
+  type PlanLimits,
 } from './catalog.js';
-import { effectivePlan, type CreditsService } from './credits.js';
+import {
+  activeComp,
+  addMonths,
+  effectivePlan,
+  type BillingAccountView,
+  type CreditsService,
+} from './credits.js';
+import { normalizeCode } from './access.js';
+import { giftDto, isGiftCode, newGiftCode, quoteGift } from './gifts.js';
 import { HOLD_CREDITS, PURPOSE_LABEL } from './pricing.js';
 import { verifyStripeWebhook, type StripeEvent, type StripePort } from './stripe.js';
 
@@ -154,6 +169,8 @@ export class BillingService {
         priceUsdMonthly: plan.priceUsdMonthly,
         monthlyCredits: plan.monthlyCredits,
         summary: plan.summary,
+        highlights: [...plan.highlights],
+        limits: { ...plan.limits },
         purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
       })),
       packs: TOP_UP_PACKS.filter((pack): pack is typeof pack & { id: CreditPackId } =>
@@ -173,7 +190,141 @@ export class BillingService {
       },
       canManage: ctx.membership.role === 'OWNER',
       metering: this.options.metering,
+      nextPayment: nextPayment(account),
+      comp: (() => {
+        const comp = activeComp(account, now);
+        return comp
+          ? { plan: comp.plan, until: comp.until.toISOString(), source: comp.source }
+          : null;
+      })(),
+      gifts: { enabled: stripe !== null, months: [...GIFT_PLAN_MONTHS] },
     };
+  }
+
+  /**
+   * The highest plan across the studios a person belongs to, for limits on things that are not
+   * tied to one studio (Market). Reads only; never creates billing rows.
+   */
+  async limitsForUser(userId: string): Promise<{ plan: BillingPlan; limits: PlanLimits }> {
+    const now = this.clock();
+    const memberships = await this.db.membership.findMany({
+      where: { userId },
+      select: { orgId: true },
+      take: 50,
+    });
+    let best: BillingPlan = 'FREE';
+    for (const { orgId } of memberships) {
+      const plan = await withTenant(this.db, orgId, async (tx) => {
+        const account = await tx.billingAccount.findUnique({ where: { orgId } });
+        if (!account) return 'FREE' as const;
+        const comp = await tx.compPlan.findUnique({ where: { orgId } });
+        return effectivePlan({ ...account, comp }, now);
+      });
+      if (PLAN_RANK[plan] > PLAN_RANK[best]) best = plan;
+    }
+    return { plan: best, limits: planById(best).limits };
+  }
+
+  /** The owner's saved cards, from Stripe. Never stored here. */
+  async paymentMethods(ctx: BillingMemberContext): Promise<PaymentMethodsDto> {
+    await this.authorizer.assertAllowed(ctx, 'billing.manage');
+    const stripe = this.options.stripe;
+    if (!stripe) return { available: false, cards: [] };
+    const account = await this.db.billingAccount.findUnique({ where: { orgId: ctx.org.id } });
+    if (!account?.stripeCustomerId) return { available: true, cards: [] };
+    try {
+      const cards = await stripe.listCards(account.stripeCustomerId);
+      return {
+        available: true,
+        cards: cards.map(({ brand, last4, expMonth, expYear, isDefault }) => ({
+          brand,
+          last4,
+          expMonth,
+          expYear,
+          isDefault,
+        })),
+      };
+    } catch {
+      return { available: false, cards: [] };
+    }
+  }
+
+  // ───────────────────────────── Gifts ─────────────────────────────
+
+  async gifts(ctx: BillingMemberContext): Promise<GiftCodeDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'billing.manage');
+    const rows = await this.db.giftCode.findMany({
+      where: { buyerOrgId: ctx.org.id, status: { not: 'PENDING' } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return rows.map(giftDto);
+  }
+
+  /** Starts a Stripe checkout for a gift. The code becomes usable only after the paid webhook. */
+  async giftCheckout(
+    ctx: BillingMemberContext,
+    input: GiftCheckoutRequest,
+    ownerEmail: string,
+    request: RequestMeta = {},
+  ): Promise<{ url: string }> {
+    await this.authorizer.assertAllowed(ctx, 'billing.manage', {}, request);
+    const stripe = this.requireStripe();
+    const orgId = ctx.org.id;
+    const quote = quoteGift(input);
+    if (!quote || quote.amountCents <= 0) {
+      throw new AppError('conflict', 'That gift is not on sale.');
+    }
+    const account = await withTenant(this.db, orgId, (tx) => this.credits.lock(tx, orgId));
+    if (account.frozenAt) {
+      throw new AppError(
+        'forbidden',
+        'Billing is on hold for this studio. Contact ShipLua support.',
+      );
+    }
+    const since = new Date(this.clock().getTime() - DAY_MS);
+    const pending = await this.db.giftCode.count({
+      where: { buyerOrgId: orgId, status: 'PENDING', createdAt: { gte: since } },
+    });
+    if (pending >= 20) {
+      throw new AppError('rate_limited', 'Too many unfinished gift checkouts today. Try tomorrow.');
+    }
+    const gift = await this.db.giftCode.create({
+      data: {
+        id: uuidv7(),
+        code: newGiftCode(),
+        kind: quote.kind,
+        plan: quote.plan,
+        months: quote.months,
+        credits: quote.credits,
+        amountCents: quote.amountCents,
+        buyerOrgId: orgId,
+        buyerUserId: ctx.membership.userId,
+        message: input.message ? input.message : null,
+      },
+    });
+    const customer = await this.ensureCustomer(ctx, account, ownerEmail);
+    const base = `${this.options.appUrl}/app/${ctx.org.slug}/billing`;
+    const session = await stripe.createCheckoutSession({
+      mode: 'payment',
+      customer,
+      price: { amountCents: quote.amountCents, name: quote.label },
+      orgId,
+      item: `gift:${gift.id}`,
+      successUrl: `${base}?gift=returned#gifts`,
+      cancelUrl: `${base}?checkout=canceled#gifts`,
+      idempotencyKey: `gift-${gift.id}`,
+    });
+    await this.audit.record({
+      orgId,
+      actor: { type: 'USER', userId: ctx.membership.userId },
+      action: 'billing.gift_checkout_started',
+      targetType: 'gift_code',
+      targetId: gift.id,
+      metadata: { kind: quote.kind, plan: quote.plan, months: quote.months, mode: stripe.mode },
+      request,
+    });
+    return { url: session.url };
   }
 
   async usage(ctx: BillingMemberContext, days = 30): Promise<UsageSummaryDto> {
@@ -345,8 +496,9 @@ export class BillingService {
     ctx: BillingMemberContext,
     code: string,
     request: RequestMeta = {},
-  ): Promise<{ credits: number; expiresAt: string }> {
+  ): Promise<RedeemResultDto> {
     await this.authorizer.assertAllowed(ctx, 'billing.manage', {}, request);
+    if (isGiftCode(code)) return this.redeemGift(ctx, normalizeCode(code), request);
     const orgId = ctx.org.id;
     const now = this.clock();
     const invalid = new AppError('not_found', 'That code is not valid or has been used up.');
@@ -399,7 +551,105 @@ export class BillingService {
       }
       throw error;
     }
-    return { credits: found.credits, expiresAt: expiresAt.toISOString() };
+    return { kind: 'credits', credits: found.credits, expiresAt: expiresAt.toISOString() };
+  }
+
+  /** A paid gift, redeemed once by whichever studio types the code first. */
+  private async redeemGift(
+    ctx: BillingMemberContext,
+    code: string,
+    request: RequestMeta,
+  ): Promise<RedeemResultDto> {
+    const orgId = ctx.org.id;
+    const now = this.clock();
+    const invalid = new AppError('not_found', 'That code is not valid or has been used up.');
+    const gift = await this.db.giftCode.findUnique({
+      where: { code },
+      include: { buyerOrg: { select: { name: true } } },
+    });
+    if (!gift || gift.status !== 'PAID') throw invalid;
+    const source = `Gift from ${gift.buyerOrg.name}`.slice(0, 120);
+    return withTenant(this.db, orgId, async (tx) => {
+      const account = await this.credits.lock(tx, orgId);
+      let result: RedeemResultDto;
+      if (gift.kind === 'PLAN' && gift.plan && gift.months) {
+        if (hasLiveSubscription(account)) {
+          throw new AppError(
+            'conflict',
+            'This studio already pays for a plan. Redeem the gift in another studio, or after the subscription ends.',
+          );
+        }
+        const current = activeComp(account, now);
+        if (current && current.plan !== gift.plan) {
+          throw new AppError(
+            'conflict',
+            `This studio already has a gifted ${planById(current.plan).name} plan until ${current.until.toISOString().slice(0, 10)}.`,
+          );
+        }
+        // A second gift of the same plan adds its months on top.
+        const until = addMonths(current ? current.until : now, gift.months);
+        await this.claimGift(tx, gift.id, ctx, now, invalid);
+        await tx.compPlan.upsert({
+          where: { orgId },
+          create: { orgId, plan: gift.plan, until, source },
+          update: { plan: gift.plan, until, source },
+        });
+        // Locking again grants the new plan's included credits for this period.
+        await this.credits.lock(tx, orgId);
+        result = { kind: 'plan', plan: gift.plan, until: until.toISOString() };
+      } else if (gift.kind === 'CREDITS' && gift.credits) {
+        await this.claimGift(tx, gift.id, ctx, now, invalid);
+        const expiresAt = new Date(now.getTime() + PURCHASED_CREDIT_VALIDITY_DAYS * DAY_MS);
+        await this.credits.grant(tx, orgId, {
+          kind: 'PURCHASED',
+          amount: gift.credits,
+          source: `gift:${gift.id}`,
+          expiresAt,
+          reason: source,
+          actorUserId: ctx.membership.userId,
+        });
+        result = { kind: 'credits', credits: gift.credits, expiresAt: expiresAt.toISOString() };
+      } else {
+        throw invalid;
+      }
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'billing.gift_redeemed',
+          targetType: 'gift_code',
+          targetId: gift.id,
+          metadata: {
+            kind: gift.kind,
+            plan: gift.plan,
+            months: gift.months,
+            credits: gift.credits,
+          },
+          request,
+        },
+        tx,
+      );
+      return result;
+    });
+  }
+
+  private async claimGift(
+    tx: TransactionClient,
+    id: string,
+    ctx: BillingMemberContext,
+    now: Date,
+    invalid: AppError,
+  ): Promise<void> {
+    const claimed = await tx.giftCode.updateMany({
+      where: { id, status: 'PAID' },
+      data: {
+        status: 'REDEEMED',
+        redeemedOrgId: ctx.org.id,
+        redeemedByUserId: ctx.membership.userId,
+        redeemedAt: now,
+      },
+    });
+    if (claimed.count === 0) throw invalid;
   }
 
   // ───────────────────────────── Stripe webhook ─────────────────────────────
@@ -480,6 +730,9 @@ export class BillingService {
         }
         if (object.payment_status !== 'paid') return 'ignored';
         const item = stringField(metadataOf(object), 'item');
+        if (item?.startsWith('gift:')) {
+          return this.applyGiftPaid(tx, orgId, item.slice(5), object, now);
+        }
         const pack = TOP_UP_PACKS.find((candidate) => candidate.id === item);
         if (!pack) return 'needs_review';
         // Only grant what was actually paid for, at the listed price.
@@ -640,6 +893,11 @@ export class BillingService {
           paymentRef,
           disputed ? 'Payment disputed' : 'Payment refunded',
         );
+        // An unredeemed gift paid with this payment stops working.
+        const revokedGifts = await tx.giftCode.updateMany({
+          where: { buyerOrgId: orgId, paymentRef, status: 'PAID' },
+          data: { status: 'REVOKED' },
+        });
         if (disputed) {
           // Hosted AI pauses; the studio's data, tasks and releases are untouched.
           await tx.billingAccount.update({
@@ -654,7 +912,12 @@ export class BillingService {
             action: 'billing.payment_reversed',
             targetType: 'billing_account',
             targetId: orgId,
-            metadata: { disputed, revoked: result.revoked, alreadySpent: result.alreadySpent },
+            metadata: {
+              disputed,
+              revoked: result.revoked,
+              alreadySpent: result.alreadySpent,
+              giftsRevoked: revokedGifts.count,
+            },
           },
           tx,
         );
@@ -668,6 +931,39 @@ export class BillingService {
       default:
         return 'ignored';
     }
+  }
+
+  private async applyGiftPaid(
+    tx: TransactionClient,
+    orgId: string,
+    giftId: string,
+    object: Record<string, unknown>,
+    now: Date,
+  ): Promise<'processed' | 'ignored' | 'needs_review'> {
+    const gift = await tx.giftCode.findFirst({ where: { id: giftId, buyerOrgId: orgId } });
+    if (!gift) return 'needs_review';
+    if (gift.status !== 'PENDING') return 'ignored';
+    // Only a payment of exactly the quoted amount makes the code usable.
+    if (object.currency !== 'usd' || object.amount_total !== gift.amountCents) {
+      return 'needs_review';
+    }
+    await tx.giftCode.update({
+      where: { id: gift.id },
+      data: { status: 'PAID', paymentRef: stringField(object, 'payment_intent') },
+    });
+    await this.options.onPaid?.(tx, orgId, now);
+    await this.audit.record(
+      {
+        orgId,
+        actor: { type: 'SYSTEM' },
+        action: 'billing.gift_purchased',
+        targetType: 'gift_code',
+        targetId: gift.id,
+        metadata: { kind: gift.kind, plan: gift.plan, months: gift.months, credits: gift.credits },
+      },
+      tx,
+    );
+    return 'processed';
   }
 
   /** Best effort: a failed email never fails the webhook (Stripe would retry and double-apply). */
@@ -774,6 +1070,19 @@ export class BillingService {
       data: { status, orgId, error: error?.slice(0, 500) ?? null, processedAt: this.clock() },
     });
   }
+}
+
+/** The next charge: a renewal, or the first charge when a trial ends. */
+function nextPayment(account: BillingAccountView): BillingOverviewDto['nextPayment'] {
+  if (!account.stripeSubscriptionId || account.cancelAtPeriodEnd) return null;
+  const amountUsd = planById(account.plan).priceUsdMonthly;
+  if (account.status === 'TRIALING' && account.trialEndsAt) {
+    return { date: account.trialEndsAt.toISOString(), amountUsd, reason: 'trial_end' };
+  }
+  if (account.status === 'ACTIVE' || account.status === 'PAST_DUE') {
+    return { date: account.periodEnd.toISOString(), amountUsd, reason: 'renewal' };
+  }
+  return null;
 }
 
 function hasLiveSubscription(account: BillingAccount): boolean {
