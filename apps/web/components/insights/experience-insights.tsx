@@ -1,7 +1,7 @@
 'use client';
 
 import type { ProjectDto } from '@luaflow/contracts';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { useOrg } from '@/components/app/org-context';
 import { useAiSuggestions } from '@/lib/suggestions';
@@ -14,9 +14,22 @@ import { InsightSection, MetricsOverview } from './metrics';
  * Everything Insights knows about one experience, for its own page: Roblox's numbers with
  * releases marked, questions worth asking now, ad readiness, and the Roblox alert webhook.
  */
-export function ExperienceInsights({ project }: { project: ProjectDto }) {
+export function ExperienceInsights({
+  project,
+  selected,
+  onSelect,
+  children,
+}: {
+  project: ProjectDto;
+  /** The charted metric, when the page keeps it in the URL. */
+  selected?: string | null;
+  onSelect?: (metric: string) => void;
+  /** Shown right after the metrics, e.g. the page's health charts. */
+  children?: ReactNode;
+}) {
   const { org } = useOrg();
-  const [metric, setMetric] = useState<string | null>(null);
+  const [ownMetric, setOwnMetric] = useState<string | null>(null);
+  const metric = selected !== undefined ? selected : ownMetric;
   const releases = useReleases(org.id);
   const shipped = (releases.data ?? []).filter(
     (r) => r.releasedAt !== null && (r.projectId === null || r.projectId === project.id),
@@ -28,8 +41,9 @@ export function ExperienceInsights({ project }: { project: ProjectDto }) {
         project={project}
         shipped={shipped}
         selected={metric}
-        onSelect={setMetric}
+        onSelect={onSelect ?? setOwnMetric}
       />
+      {children}
       <WorthAsking project={project} />
       <AdReadiness project={project} />
       <AlertWebhook project={project} />
