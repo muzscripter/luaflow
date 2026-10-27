@@ -7,6 +7,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { DropdownMenu, Dialog } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
 import { QuickAsk } from '@/components/ai/quick-ask';
+import { AnnouncementBanner } from '@/components/trust/announcement-banner';
+import { ReportProblemDialog, openReportDialog } from '@/components/trust/report-problem';
 import { LogoMark } from '@/components/brand';
 import { useActiveProject } from '@/lib/active-project';
 import { apiFetch } from '@/lib/api';
@@ -65,10 +67,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <QuickAsk compact hotkey={false} className="ml-auto" />
         </div>
         <VerifyEmailBanner />
+        <AnnouncementBanner />
         <main id="main" className={cn('min-w-0 flex-1', fill && 'flex min-h-0 flex-col')}>
           {children}
         </main>
       </div>
+      <ReportProblemDialog />
     </div>
   );
 }
@@ -266,6 +270,9 @@ function UserMenu() {
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
             <Link href="/docs">Documentation</Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
+            Report a problem
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>

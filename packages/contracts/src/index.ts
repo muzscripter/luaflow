@@ -16,3 +16,4 @@ export * from './agents.js';
 export * from './conversations.js';
 export * from './insights.js';
 export * from './trust.js';
+export * from './changelog.js';

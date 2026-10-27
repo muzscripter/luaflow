@@ -8,6 +8,7 @@ import {
   Coins,
   CreditCard,
   LayoutGrid,
+  LifeBuoy,
   ListTodo,
   Rocket,
   Settings,
@@ -59,6 +60,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
       { path: '/integrations', label: 'Integrations', icon: Cable },
       { path: '/billing', label: 'Billing', icon: CreditCard },
       { path: '/settings', label: 'Settings', icon: Settings },
+      { path: '/help', label: 'Help and feedback', icon: LifeBuoy },
     ],
   },
 ];
