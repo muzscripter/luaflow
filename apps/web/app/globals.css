@@ -412,7 +412,15 @@
     transform-origin: 0 50%;
     animation: site-bar-grow 1.2s var(--ease-out) 0.2s both;
   }
-  html[data-reveal] .site-reveal:not([data-shown]) .site-bar-grow {
+  .site-col-grow {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: site-col-grow 0.9s var(--ease-smooth) both;
+  }
+  /* Inside a section that hasn't scrolled in yet, chart animations wait for it. */
+  html[data-reveal]
+    .site-reveal:not([data-shown])
+    :is(.site-bar-grow, .site-col-grow, .site-chart-line, .site-chart-fill) {
     animation-play-state: paused;
   }
   html[data-reveal] .site-stagger:not([data-shown]) > * {
@@ -455,6 +463,14 @@
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+@keyframes site-col-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: none;
   }
 }
 @keyframes site-bar-grow {

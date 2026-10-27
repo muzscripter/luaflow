@@ -7,8 +7,9 @@ import { formatCompact } from '@/lib/format';
 
 /*
  * Games on a draggable sphere of their square Roblox icons; the focused tile names the game and
- * opens it. Icons match the square tiles, so nothing is cropped or stretched. Without WebGL 2, or
- * with reduced motion, the page shows `fallback` instead.
+ * opens it. Icons match the square tiles, so nothing is cropped or stretched. Without WebGL 2 the
+ * page shows `fallback` instead. With reduced motion the sphere still shows, but it only moves
+ * when dragged (InfiniteMenu turns off autoplay and the intro spin itself).
  */
 
 export function ExperienceSphere({
@@ -22,8 +23,7 @@ export function ExperienceSphere({
 
   useEffect(() => {
     const webgl = Boolean(document.createElement('canvas').getContext('webgl2'));
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setMode(webgl && !reduced ? 'sphere' : 'fallback');
+    setMode(webgl ? 'sphere' : 'fallback');
   }, []);
 
   const items: InfiniteMenuItem[] = games.flatMap((game) =>
