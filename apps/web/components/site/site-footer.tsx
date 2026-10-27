@@ -27,6 +27,8 @@ const COLUMNS = [
       { href: '/docs/data-handling', label: 'Data handling' },
       { href: '/privacy', label: 'Privacy policy' },
       { href: '/terms', label: 'Terms of service' },
+      { href: '/status', label: 'Status' },
+      { href: '/changelog', label: 'Changelog' },
       { href: '/contact', label: 'Contact' },
     ],
   },

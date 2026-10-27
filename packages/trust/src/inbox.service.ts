@@ -198,7 +198,10 @@ export class InboxService {
       link: null,
       level: 'NEW',
       from: 'ShipLua updates',
-      createdAt: new Date(`${entry.date}T12:00:00Z`).toISOString(),
+      // Noon UTC on the day it shipped, but never in the future.
+      createdAt: new Date(
+        Math.min(new Date(`${entry.date}T12:00:00Z`).getTime(), now.getTime()),
+      ).toISOString(),
     }));
 
     return [
