@@ -1,0 +1,175 @@
+'use client';
+
+import Link from 'next/link';
+import type { CSSProperties, ReactNode } from 'react';
+import { cn } from '@/lib/cn';
+import { DeltaBadge, type DeltaBadgeProps } from './delta-badge';
+import { Hint } from './hint';
+import { Skeleton } from './skeleton';
+import { Spark } from './spark';
+import type { DashState } from './state';
+
+export const TENTATIVE_HINT = 'Roblox marks some recent points as projected';
+
+export interface KpiProps {
+  label: string;
+  /** Already formatted, e.g. "1,204" or "2.3%". */
+  value: ReactNode;
+  delta?: DeltaBadgeProps;
+  /** Recent values for a small trend line. */
+  spark?: readonly number[];
+  /** Index in `spark` from which points are projected. */
+  sparkTentativeFrom?: number;
+  /** The value includes projected points: dotted underline and a tooltip say so. */
+  tentative?: boolean;
+  /** A short line under the value, e.g. "per 1k sessions". */
+  hint?: ReactNode;
+  href?: string;
+  onClick?: () => void;
+  /** For tiles that switch a chart: marks the active one. */
+  selected?: boolean;
+  /** `loading` shows a skeleton; `empty`/`unavailable`/`error` show an em dash with `stateText`. */
+  state?: DashState;
+  stateText?: string;
+  className?: string;
+}
+
+function KpiValue({ value, tentative }: { value: ReactNode; tentative?: boolean }) {
+  const text = (
+    <span
+      className={cn(
+        'text-xl leading-7 font-medium tracking-[-0.02em] text-fg tabular-nums',
+        tentative && 'underline decoration-fg-4 decoration-dotted underline-offset-4',
+      )}
+    >
+      {value}
+    </span>
+  );
+  if (!tentative) {
+    return text;
+  }
+  return (
+    <>
+      <Hint content={TENTATIVE_HINT}>{text}</Hint>
+      <span className="sr-only"> ({TENTATIVE_HINT.toLowerCase()})</span>
+    </>
+  );
+}
+
+function KpiBody(props: KpiProps) {
+  const {
+    label,
+    value,
+    delta,
+    spark,
+    sparkTentativeFrom,
+    tentative,
+    hint,
+    state = 'ready',
+  } = props;
+  return (
+    <>
+      <span className="block truncate text-2xs font-medium text-fg-3">{label}</span>
+      {state === 'loading' ? (
+        <span className="mt-1.5 block" role="status" aria-label={`Loading ${label}`}>
+          <Skeleton className="h-6 w-20" />
+        </span>
+      ) : state === 'ready' ? (
+        <span className="mt-0.5 flex items-end justify-between gap-2">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <KpiValue value={value} tentative={tentative} />
+            {delta ? <DeltaBadge {...delta} /> : null}
+          </span>
+          {spark ? (
+            <Spark values={spark} tentativeFrom={sparkTentativeFrom} className="mb-1 shrink-0" />
+          ) : null}
+        </span>
+      ) : (
+        <span className="mt-0.5 block">
+          <span className="text-xl leading-7 text-fg-4" aria-hidden>
+            —
+          </span>
+          <span className="sr-only">No value</span>
+        </span>
+      )}
+      {state !== 'ready' && state !== 'loading' && props.stateText ? (
+        <span className="mt-0.5 block truncate text-2xs text-fg-3">{props.stateText}</span>
+      ) : hint ? (
+        <span className="mt-0.5 block truncate text-2xs text-fg-3">{hint}</span>
+      ) : null}
+    </>
+  );
+}
+
+const TILE =
+  'relative block min-w-0 bg-surface px-3 py-2.5 text-left text-[13px] outline-none transition-colors';
+const INTERACTIVE =
+  'hover:bg-surface-2 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset';
+
+/** One stat. With `href` or `onClick` the whole tile is a link or button. */
+export function Kpi(props: KpiProps) {
+  const { href, onClick, selected, className } = props;
+  const selectedClass =
+    selected &&
+    'bg-surface-2 after:absolute after:inset-x-3 after:bottom-0 after:h-px after:bg-accent';
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={cn(TILE, INTERACTIVE, selectedClass, className)}
+        aria-current={selected ? 'true' : undefined}
+      >
+        <KpiBody {...props} />
+      </Link>
+    );
+  }
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={selected ?? false}
+        className={cn(TILE, INTERACTIVE, 'w-full', selectedClass, className)}
+      >
+        <KpiBody {...props} />
+      </button>
+    );
+  }
+  return (
+    <div className={cn(TILE, selectedClass, className)}>
+      <KpiBody {...props} />
+    </div>
+  );
+}
+
+/**
+ * A stat strip: tiles share one frame and are divided by hairlines (no floating cards). Tiles
+ * wrap responsively; `minTileWidth` sets when they wrap.
+ */
+export function KpiRow({
+  children,
+  minTileWidth = '10rem',
+  label,
+  className,
+}: {
+  children: ReactNode;
+  minTileWidth?: string;
+  /** Accessible name for the group, e.g. "Key metrics". */
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn('overflow-hidden rounded-lg bg-surface hairline shadow-panel', className)}
+    >
+      <div
+        className="-mr-px -mb-px grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--kpi-min)),1fr))] [&>*]:border-r [&>*]:border-b [&>*]:border-line"
+        style={{ '--kpi-min': minTileWidth } as CSSProperties}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

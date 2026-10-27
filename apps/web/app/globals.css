@@ -40,6 +40,20 @@
   --color-sev-low: #8394bd;
   --color-sev-info: #71717a;
 
+  /*
+   * Dashboard charts. Series step through the accent blue by lightness (so they stay apart in
+   * greyscale and for colour-blind readers), then fall back to muted greys. chart-muted draws
+   * comparison periods; chart-grid and chart-dash are the recessive grid and reference lines.
+   */
+  --color-chart-1: #93a4f4;
+  --color-chart-2: #5b6cc4;
+  --color-chart-3: #c8d0fa;
+  --color-chart-4: #3e4a8a;
+  --color-chart-5: #8b8b95;
+  --color-chart-muted: #5c5c66;
+  --color-chart-grid: #1c1c20;
+  --color-chart-dash: #3a3a42;
+
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
