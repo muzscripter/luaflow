@@ -67,14 +67,27 @@ export default function HelpPage() {
                   and it will show up here once confirmed.
                 </EmptyState>
               ) : (
-                <ul className="overflow-hidden rounded-lg bg-surface hairline">
-                  {open.map((issue) => (
-                    <IssueRow key={issue.id} issue={issue} />
-                  ))}
-                  {recentlyResolved.map((issue) => (
-                    <IssueRow key={issue.id} issue={issue} />
-                  ))}
-                </ul>
+                <div className="space-y-4">
+                  {open.length > 0 ? (
+                    <ul className="overflow-hidden rounded-lg bg-surface hairline">
+                      {open.map((issue) => (
+                        <IssueRow key={issue.id} issue={issue} />
+                      ))}
+                    </ul>
+                  ) : null}
+                  {recentlyResolved.length > 0 ? (
+                    <div>
+                      <h3 className="mb-2 text-xs font-medium text-fg-3">
+                        Fixed in the last 30 days
+                      </h3>
+                      <ul className="overflow-hidden rounded-lg bg-surface hairline">
+                        {recentlyResolved.map((issue) => (
+                          <IssueRow key={issue.id} issue={issue} />
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
               )
             }
           </QueryState>
