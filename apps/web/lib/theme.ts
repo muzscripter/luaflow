@@ -14,7 +14,6 @@ export type Theme = 'light' | 'dark';
 
 const EVENT = 'lf:theme';
 
-
 function readChoice(): ThemeChoice {
   try {
     const value = window.localStorage.getItem(KEY);

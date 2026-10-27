@@ -49,9 +49,7 @@ export const CanvasRevealEffect = ({
           center={['x', 'y']}
         />
       </div>
-      {showGradient && (
-        <div className="absolute inset-0 bg-gradient-to-t from-surface to-[84%]" />
-      )}
+      {showGradient && <div className="absolute inset-0 bg-gradient-to-t from-surface to-[84%]" />}
     </div>
   );
 };

@@ -167,7 +167,14 @@ export const AdVerdictSchema = z.enum([
 ]);
 export type AdVerdict = z.infer<typeof AdVerdictSchema>;
 
-export const AcquisitionGroupSchema = z.enum(['home', 'ads', 'search', 'charts', 'friends', 'other']);
+export const AcquisitionGroupSchema = z.enum([
+  'home',
+  'ads',
+  'search',
+  'charts',
+  'friends',
+  'other',
+]);
 export type AcquisitionGroup = z.infer<typeof AcquisitionGroupSchema>;
 
 export const AcquisitionMixSchema = z.object({

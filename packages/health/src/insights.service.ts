@@ -281,7 +281,12 @@ export class InsightsService {
           .filter((row) => row.source !== '');
         await withTenant(this.db, orgId, async (tx) => {
           await tx.metricObservation.deleteMany({
-            where: { orgId, projectId, metric: ACQUISITION_METRIC, granularity: ACQUISITION_GRANULARITY },
+            where: {
+              orgId,
+              projectId,
+              metric: ACQUISITION_METRIC,
+              granularity: ACQUISITION_GRANULARITY,
+            },
           });
           for (const row of rows.slice(0, 40)) {
             await tx.metricObservation.create({
@@ -300,24 +305,40 @@ export class InsightsService {
             });
           }
         });
-        await this.recordFetch(orgId, projectId, ACQUISITION_METRIC, ACQUISITION_GRANULARITY, 'series', {
-          outcome: rows.length > 0 ? 'OK' : 'EMPTY',
-          errorMessage: null,
-          isMock,
-          start,
-          end,
-        });
+        await this.recordFetch(
+          orgId,
+          projectId,
+          ACQUISITION_METRIC,
+          ACQUISITION_GRANULARITY,
+          'series',
+          {
+            outcome: rows.length > 0 ? 'OK' : 'EMPTY',
+            errorMessage: null,
+            isMock,
+            start,
+            end,
+          },
+        );
       } catch (error) {
         // Like benchmarks, the acquisition mix is optional: a failure never fails the refresh.
         if (error instanceof AppError) throw error;
-        await this.recordFetch(orgId, projectId, ACQUISITION_METRIC, ACQUISITION_GRANULARITY, 'series', {
-          outcome: 'ERROR',
-          errorMessage:
-            error instanceof RobloxApiError ? error.message : 'Acquisition sources could not be read.',
-          isMock,
-          start,
-          end,
-        });
+        await this.recordFetch(
+          orgId,
+          projectId,
+          ACQUISITION_METRIC,
+          ACQUISITION_GRANULARITY,
+          'series',
+          {
+            outcome: 'ERROR',
+            errorMessage:
+              error instanceof RobloxApiError
+                ? error.message
+                : 'Acquisition sources could not be read.',
+            isMock,
+            start,
+            end,
+          },
+        );
       }
     }
   }

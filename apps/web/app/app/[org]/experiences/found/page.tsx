@@ -32,9 +32,9 @@ export default function FoundExperiencesPage() {
   const connections = useConnections(org.id, allowed);
   const addable = useAddableExperiences(org.id, allowed);
   // Games added on this visit stay on the page as "Open game" after the list refetches without them.
-  const [added, setAdded] = useState<Map<string, { item: AddableExperienceDto; projectId: string }>>(
-    new Map(),
-  );
+  const [added, setAdded] = useState<
+    Map<string, { item: AddableExperienceDto; projectId: string }>
+  >(new Map());
   const accounts = (connections.data?.items ?? []).filter(
     (c) => c.status === 'ACTIVE' || c.status === 'DEGRADED',
   );
@@ -165,7 +165,10 @@ function FoundCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay: Math.min(index, 10) * 0.05, ease: [0.16, 1, 0.3, 1] }}
     >
-      <CardSpotlight radius={260} className="h-full overflow-hidden rounded-xl border-0 p-0 shadow-panel">
+      <CardSpotlight
+        radius={260}
+        className="h-full overflow-hidden rounded-xl border-0 p-0 shadow-panel"
+      >
         <div className="relative z-20 flex h-full flex-col">
           <div className="relative aspect-[16/9] overflow-hidden bg-surface-2">
             {item.iconUrl ? (
@@ -250,7 +253,9 @@ function NoAccount() {
     <CardSpotlight radius={420} className="overflow-hidden rounded-xl border-0 p-0 shadow-panel">
       <div className="relative z-20 grid gap-6 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-center">
         <div>
-          <h2 className="text-lg font-semibold tracking-[-0.01em]">Find your games automatically</h2>
+          <h2 className="text-lg font-semibold tracking-[-0.01em]">
+            Find your games automatically
+          </h2>
           <p className="mt-2 max-w-lg text-sm leading-6 text-fg-2">
             Sign in with Roblox and tick the experiences you manage on Roblox’s permission screen.
             They show up here, ready to add in one click. No universe IDs, no codes, and ShipLua
