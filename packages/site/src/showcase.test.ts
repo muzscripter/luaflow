@@ -24,6 +24,8 @@ const live = (id: string, playing: number): LiveGame => ({
   rootPlaceId: `9${id}`,
   playing,
   visits: playing * 1000,
+  favorites: null,
+  likeRatio: null,
   iconUrl: null,
   thumbnailUrl: null,
   media: [],
@@ -88,35 +90,47 @@ describe('RobloxPublicGames', () => {
   it('parses responses and drops icon URLs from other hosts', async () => {
     const http: typeof fetch = (url) => {
       const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
-      const body = href.includes('multiget')
-        ? {
-            data: [
-              {
-                universeId: 1,
-                thumbnails: [
-                  { state: 'Completed', imageUrl: 'https://tr.rbxcdn.com/wide/768/432/Image/Png' },
-                ],
-              },
-              { universeId: 2, thumbnails: [{ state: 'Pending', imageUrl: null }] },
-            ],
-          }
-        : href.includes('thumbnails')
+      const body = href.includes('/votes')
+        ? { data: [{ id: 1, upVotes: 90, downVotes: 10 }] }
+        : href.includes('multiget')
           ? {
               data: [
                 {
-                  targetId: 1,
-                  state: 'Completed',
-                  imageUrl: 'https://tr.rbxcdn.com/abc/256/256/Image/Png',
+                  universeId: 1,
+                  thumbnails: [
+                    {
+                      state: 'Completed',
+                      imageUrl: 'https://tr.rbxcdn.com/wide/768/432/Image/Png',
+                    },
+                  ],
                 },
-                { targetId: 2, state: 'Completed', imageUrl: 'https://evil.example/x.png' },
+                { universeId: 2, thumbnails: [{ state: 'Pending', imageUrl: null }] },
               ],
             }
-          : {
-              data: [
-                { id: 1, rootPlaceId: 11, name: 'One', playing: 5, visits: 10 },
-                { id: 2, rootPlaceId: 22, name: 'Two', playing: 7, visits: 20 },
-              ],
-            };
+          : href.includes('thumbnails')
+            ? {
+                data: [
+                  {
+                    targetId: 1,
+                    state: 'Completed',
+                    imageUrl: 'https://tr.rbxcdn.com/abc/256/256/Image/Png',
+                  },
+                  { targetId: 2, state: 'Completed', imageUrl: 'https://evil.example/x.png' },
+                ],
+              }
+            : {
+                data: [
+                  {
+                    id: 1,
+                    rootPlaceId: 11,
+                    name: 'One',
+                    playing: 5,
+                    visits: 10,
+                    favoritedCount: 3,
+                  },
+                  { id: 2, rootPlaceId: 22, name: 'Two', playing: 7, visits: 20 },
+                ],
+              };
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
     };
     const result = await new RobloxPublicGames(http).fetch(['1', '2', 'bad id']);
@@ -127,6 +141,10 @@ describe('RobloxPublicGames', () => {
     expect(result.get('1')?.media).toEqual(['https://tr.rbxcdn.com/wide/768/432/Image/Png']);
     expect(result.get('2')?.media).toEqual([]);
     expect(result.get('2')?.playing).toBe(7);
+    expect(result.get('1')?.favorites).toBe(3);
+    expect(result.get('2')?.favorites).toBeNull();
+    expect(result.get('1')?.likeRatio).toBeCloseTo(0.9);
+    expect(result.get('2')?.likeRatio).toBeNull();
   });
 
   it('fails on a non-OK response', async () => {

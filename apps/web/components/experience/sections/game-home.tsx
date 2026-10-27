@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Settings } from 'lucide-react';
+import { Check, Eye, Settings, Star, ThumbsUp } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
@@ -33,6 +33,8 @@ import {
 } from '../game-metrics';
 import { useSetupStatus } from '../setup-status';
 import { ReviewSummary } from './reviews';
+
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
 const KPIS: InsightMetricId[] = [
   'DailyActiveUsers',
@@ -88,10 +90,31 @@ function GameHeader({ connected }: { connected: boolean }) {
                     : 'Live players unknown'}
                 </dd>
               </div>
+              {live?.likeRatio !== null && live?.likeRatio !== undefined ? (
+                <div className="flex items-center gap-1 text-fg-2">
+                  <dt>
+                    <ThumbsUp aria-hidden className="size-3 text-fg-3" />
+                    <span className="sr-only">Liked by</span>
+                  </dt>
+                  <dd className="tabular-nums">{Math.round(live.likeRatio * 100)}%</dd>
+                </div>
+              ) : null}
+              {live?.favorites !== null && live?.favorites !== undefined ? (
+                <div className="flex items-center gap-1 text-fg-2">
+                  <dt>
+                    <Star aria-hidden className="size-3 text-fg-3" />
+                    <span className="sr-only">Favorites</span>
+                  </dt>
+                  <dd className="tabular-nums">{compact.format(live.favorites)}</dd>
+                </div>
+              ) : null}
               {live?.visits !== null && live?.visits !== undefined ? (
-                <div className="flex items-center gap-1.5">
-                  <dt className="text-fg-3">Visits</dt>
-                  <dd className="text-fg-2 tabular-nums">{live.visits.toLocaleString('en')}</dd>
+                <div className="flex items-center gap-1 text-fg-2">
+                  <dt>
+                    <Eye aria-hidden className="size-3 text-fg-3" />
+                    <span className="sr-only">Visits</span>
+                  </dt>
+                  <dd className="tabular-nums">{compact.format(live.visits)}</dd>
                 </div>
               ) : null}
               <div className="flex items-center gap-1.5">

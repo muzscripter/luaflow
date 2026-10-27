@@ -66,6 +66,9 @@ export const ProjectLiveStatsSchema = z.object({
   projectId: IdSchema,
   playing: z.number().int().nullable(),
   visits: z.number().int().nullable(),
+  favorites: z.number().int().nullable(),
+  /** Share of thumbs-up votes, 0..1. */
+  likeRatio: z.number().min(0).max(1).nullable(),
   thumbnailUrl: z.url().nullable(),
   iconUrl: z.url().nullable(),
   url: z.url(),

@@ -93,6 +93,8 @@ export class ProjectsController {
           projectId: project.id,
           playing: game?.playing ?? null,
           visits: game?.visits ?? null,
+          favorites: game?.favorites ?? null,
+          likeRatio: game?.likeRatio ?? null,
           thumbnailUrl: game?.thumbnailUrl ?? null,
           iconUrl: game?.iconUrl ?? null,
           url: game
