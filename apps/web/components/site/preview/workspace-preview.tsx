@@ -11,6 +11,8 @@ import {
   Inbox,
   LayoutGrid,
   Maximize2,
+  Pin,
+  Settings,
   X,
   ListTodo,
   PanelLeft,
@@ -23,7 +25,6 @@ import {
 } from 'lucide-react';
 import { DemoDataBadge } from '@/components/states';
 import { cn } from '@/lib/cn';
-import { formatCompact } from '@/lib/format';
 import { GameIcon, type PreviewGame } from './game';
 
 /*
@@ -60,20 +61,87 @@ const GAME_NAV: { label: string; icon: Icon; active?: boolean }[] = [
 const DAU = [612, 598, 640, 701, 688, 652, 630, 644, 702, 811, 868, 842, 835, 879];
 const UPDATE_DAY = 9;
 
-const TASKS: { title: string; who: string; state: 'done' | 'progress' | 'review' | 'todo' }[] = [
-  { title: 'Import Halloween assets as models', who: 'JR', state: 'done' },
-  { title: 'Bump Wally packages, rebuild with Rojo', who: 'MK', state: 'done' },
-  { title: 'Finish pet idle animations', who: 'AS', state: 'progress' },
-  { title: 'Wire the event shop UI', who: 'JR', state: 'review' },
-  { title: 'Test the update on mobile', who: 'QA', state: 'todo' },
+/** The Game home KPI strip, in the app's order; the first tile is the one charted. */
+const METRICS: { label: string; value: string; delta: string; up: boolean; trend: number[] }[] = [
+  { label: 'Daily active users', value: '879K', delta: '+36%', up: true, trend: DAU },
+  {
+    label: 'Day 1 retention',
+    value: '31.4%',
+    delta: '+2.1',
+    up: true,
+    trend: [29, 29.4, 28.8, 29.6, 29.1, 30.2, 30.8, 31.4],
+  },
+  {
+    label: 'Day 7 retention',
+    value: '9.8%',
+    delta: '+0.6',
+    up: true,
+    trend: [9.1, 9.3, 9, 9.2, 9.4, 9.5, 9.8],
+  },
+  {
+    label: 'Average session length',
+    value: '24m',
+    delta: '+3%',
+    up: true,
+    trend: [22, 23, 22.5, 23.4, 23, 24, 24],
+  },
+  {
+    label: 'Crash rate',
+    value: '0.6%',
+    delta: '+0.2',
+    up: false,
+    trend: [0.4, 0.42, 0.4, 0.41, 0.55, 0.6, 0.6],
+  },
+  {
+    label: 'Daily revenue, total',
+    value: '1.9M',
+    delta: '+18%',
+    up: true,
+    trend: [1.5, 1.6, 1.55, 1.7, 1.8, 1.85, 1.9],
+  },
+  {
+    label: 'Payer conversion',
+    value: '2.7%',
+    delta: '+0.3',
+    up: true,
+    trend: [2.3, 2.4, 2.4, 2.5, 2.6, 2.6, 2.7],
+  },
 ];
 
-const STATE: Record<(typeof TASKS)[number]['state'], { label: string; dot: string }> = {
-  done: { label: 'Done', dot: 'bg-ok' },
-  progress: { label: 'In progress', dot: 'bg-warn' },
-  review: { label: 'In review', dot: 'bg-accent' },
-  todo: { label: 'To do', dot: 'bg-fg-4' },
-};
+const RELEASES = [
+  { name: 'Update 42 · Halloween', when: 'Fri 30 Oct' },
+  { name: 'Update 41 · Trading board', when: 'Shipped 20 Oct' },
+  { name: 'Update 40 · Pet hotel', when: 'Shipped 6 Oct' },
+];
+
+const HEALTH = [
+  { title: 'Client crashes up on version 41.2', dot: 'bg-warn' },
+  { title: 'Server memory steady with server age', dot: 'bg-ok' },
+  { title: 'Server frame rate 59.6 average', dot: 'bg-ok' },
+];
+
+function Sparkline({ values }: { values: number[] }) {
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min || 1;
+  const points = values
+    .map(
+      (v, i) =>
+        `${((i / (values.length - 1)) * 100).toFixed(1)},${(18 - ((v - min) / span) * 16).toFixed(1)}`,
+    )
+    .join(' ');
+  return (
+    <svg viewBox="0 0 100 20" className="mt-1 h-4 w-full" preserveAspectRatio="none" aria-hidden>
+      <polyline
+        points={points}
+        fill="none"
+        stroke="#6f8dff"
+        strokeOpacity="0.7"
+        strokeWidth="1.25"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
 
 function NavRow({
   label,
@@ -141,31 +209,6 @@ function DauChart() {
         vectorEffect="non-scaling-stroke"
       />
     </svg>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  delta,
-  live,
-}: {
-  label: string;
-  value: string;
-  delta?: string;
-  live?: boolean;
-}) {
-  return (
-    <div className="min-w-0 px-3 py-2.5 first:pl-0 max-sm:nth-3:border-l-0 max-sm:nth-3:pl-0">
-      <p className="flex items-center gap-1.5 truncate text-2xs text-fg-3">
-        {live ? <span aria-hidden className="size-1.5 rounded-full bg-ok" /> : null}
-        {label}
-      </p>
-      <p className="mt-1 flex items-baseline gap-2">
-        <span className="text-lg font-medium tracking-[-0.02em] text-fg tabular-nums">{value}</span>
-        {delta ? <span className="text-2xs text-ok">{delta}</span> : null}
-      </p>
-    </div>
   );
 }
 
@@ -288,78 +331,112 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
           </ul>
         </nav>
 
-        {/* Game home */}
+        {/* Game home, laid out like components/experience/sections/game-home.tsx */}
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
-            <p className="text-[13px] font-medium text-fg">Game home</p>
-            <div aria-hidden className="flex gap-1 text-2xs">
-              <span className="rounded-md bg-white/[0.06] px-2 py-1 text-fg">Overview</span>
-              <span className="px-2 py-1 text-fg-3">Players</span>
-              <span className="px-2 py-1 text-fg-3">Revenue</span>
+          <div className="flex items-center gap-3 px-4 pt-4">
+            <GameIcon game={game} className="size-9 rounded-lg text-sm" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[17px] font-semibold tracking-[-0.02em] text-fg">
+                {game.name}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-2xs text-fg-3">
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="size-1.5 rounded-full bg-ok" />
+                  4.2K playing now
+                </span>
+                <span>Visits 182M</span>
+                <span className="font-mono">Universe 1234567890</span>
+              </p>
             </div>
-            <span className="ml-auto rounded-md px-2 py-1 text-2xs text-fg-3 hairline">
-              Last 14 days
+            <Pin className="size-3.5 text-fg-3" aria-hidden />
+            <Settings className="size-3.5 text-fg-3" aria-hidden />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 px-4 pt-3 text-2xs">
+            <span aria-hidden className="flex rounded-md p-0.5 hairline">
+              {['7d', '14d', '28d', '35d'].map((range) => (
+                <span
+                  key={range}
+                  className={cn(
+                    'rounded px-1.5 py-0.5',
+                    range === '14d' ? 'bg-white/[0.08] text-fg' : 'text-fg-3',
+                  )}
+                >
+                  {range}
+                </span>
+              ))}
+            </span>
+            <span className="rounded-md px-2 py-1 text-fg-2 hairline">Compare</span>
+            <span className="ml-auto hidden text-fg-4 sm:inline">
+              Read from Roblox 4 minutes ago
             </span>
           </div>
 
-          <div className="px-4 pt-1">
-            <div className="grid grid-cols-2 divide-x divide-line border-b border-line sm:grid-cols-4">
-              <Kpi
-                label="Playing now"
-                value={game.playing !== null ? formatCompact(game.playing) : '4.2K'}
-                live
-              />
-              <Kpi label="Daily players" value="879K" delta="+36%" />
-              <Kpi label="D1 retention" value="31.4%" delta="+2.1" />
-              <Kpi label="Avg. session" value="24m" />
-            </div>
-
-            <div className="pt-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-fg-3">
-                <span className="text-fg-2">Daily active players</span>
-                <span className="flex items-center gap-1.5">
-                  <span aria-hidden className="h-px w-3 border-t border-dashed border-fg-3" />
-                  Update 41
-                </span>
-              </div>
-              <DauChart />
+          <div className="px-4 pt-3">
+            <div className="grid grid-cols-2 overflow-hidden rounded-lg hairline sm:grid-cols-4 xl:grid-cols-7">
+              {METRICS.map((metric, index) => (
+                <div
+                  key={metric.label}
+                  className={cn(
+                    'min-w-0 border-line px-2.5 pt-2 pb-1.5 [&:not(:first-child)]:border-l',
+                    index === 0 && 'shadow-[inset_0_-2px_0_#2f5bff]',
+                  )}
+                >
+                  <p className="truncate text-[10.5px] text-fg-3">{metric.label}</p>
+                  <p className="mt-0.5 flex items-baseline gap-1">
+                    <span className="text-[15px] font-medium text-fg tabular-nums">
+                      {metric.value}
+                    </span>
+                    <span className={cn('text-[9.5px]', metric.up ? 'text-ok' : 'text-warn')}>
+                      {metric.delta}
+                    </span>
+                  </p>
+                  <Sparkline values={metric.trend} />
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="border-t border-line">
-            <div className="flex items-center gap-2 px-4 py-2 text-2xs text-fg-3">
-              <Rocket className="size-3" aria-hidden />
-              <span className="text-fg-2">Update 42</span>
-              <span>Fri 30 Oct</span>
-              <span className="ml-auto font-mono">2 / 5</span>
+          <div className="px-4 pt-3">
+            <div className="flex items-baseline gap-2 text-2xs">
+              <span className="text-[12.5px] text-fg-2">Daily active users</span>
+              <span className="truncate text-fg-4">Unique players each day</span>
+              <span className="ml-auto flex items-center gap-1.5 text-fg-3">
+                <span aria-hidden className="h-px w-3 border-t border-dashed border-fg-3" />
+                Update 41
+              </span>
             </div>
-            <ul className="divide-y divide-line border-t border-line">
-              {TASKS.map((task) => (
-                <li
-                  key={task.title}
-                  className="flex h-8 items-center gap-2.5 px-4 text-[12.5px] text-fg-2"
-                >
-                  <span
-                    aria-hidden
-                    className={cn('size-1.5 shrink-0 rounded-full', STATE[task.state].dot)}
-                  />
-                  <span
-                    className={cn(
-                      'min-w-0 flex-1 truncate',
-                      task.state === 'done' && 'text-fg-3 line-through',
-                    )}
-                  >
-                    {task.title}
-                  </span>
-                  <span className="hidden text-2xs text-fg-3 sm:inline">
-                    {STATE[task.state].label}
-                  </span>
-                  <span className="flex size-5 items-center justify-center rounded-full bg-surface-3 text-[9px] font-medium text-fg-2">
-                    {task.who}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <DauChart />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 px-4 pt-1 pb-4 sm:grid-cols-2">
+            <section className="rounded-lg p-3 hairline">
+              <h3 className="flex items-center justify-between text-xs text-fg-2">
+                Releases <span className="text-2xs text-fg-4">All releases</span>
+              </h3>
+              <ul className="mt-2 space-y-1.5 text-[12px]">
+                {RELEASES.map((release) => (
+                  <li key={release.name} className="flex items-center gap-2">
+                    <Rocket className="size-3 shrink-0 text-fg-3" aria-hidden />
+                    <span className="truncate text-fg-2">{release.name}</span>
+                    <span className="ml-auto shrink-0 text-2xs text-fg-4">{release.when}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section className="rounded-lg p-3 hairline">
+              <h3 className="flex items-center justify-between text-xs text-fg-2">
+                Health <span className="text-2xs text-fg-4">Open Health</span>
+              </h3>
+              <ul className="mt-2 space-y-1.5 text-[12px]">
+                {HEALTH.map((alert) => (
+                  <li key={alert.title} className="flex items-center gap-2">
+                    <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', alert.dot)} />
+                    <span className="truncate text-fg-2">{alert.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           </div>
         </div>
 

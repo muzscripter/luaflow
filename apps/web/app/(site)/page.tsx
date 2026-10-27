@@ -151,7 +151,7 @@ export default async function HomePage() {
           </div>
           <p className="mt-3 text-center text-xs text-fg-3">
             {heroSource
-              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a ShipLua customer; only its live player count is real.`
+              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a ShipLua customer. Its name and icon come from Roblox; every number is illustrative.`
               : 'An example workspace. The studio, game and numbers are fictional.'}
           </p>
         </div>
