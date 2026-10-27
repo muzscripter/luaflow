@@ -155,7 +155,7 @@ export function isOutdated(version: string | null, latest: string): boolean {
 }
 
 /** Name of the Roblox secret the SDK reads its key from. */
-export const SECRET_NAME = 'shiplua_ingest_key';
+export const SECRET_NAME = 'ShipLuaIngestKey';
 
 /** The host a Roblox secret must allow, the API the SDK talks to. */
 export function apiHost(): string {

@@ -8,7 +8,7 @@ Config.SDK_NAME = "shiplua-roblox"
 Config.SDK_VERSION = "0.1.0"
 -- Filled in when the SDK is downloaded from your ShipLua site; otherwise pass `Endpoint`.
 Config.DEFAULT_ENDPOINT = "__SHIPLUA_API_BASE__"
-Config.SECRET_NAME = "shiplua_ingest_key"
+Config.SECRET_NAME = "ShipLuaIngestKey"
 Config.KEY_PREFIX = "slk_"
 Config.TEST_KEY_PREFIX = "slk_test_"
 

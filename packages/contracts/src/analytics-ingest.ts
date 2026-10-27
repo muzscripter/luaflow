@@ -36,7 +36,7 @@ const PropertyValue = z.union([z.string().max(200), z.number().finite(), z.boole
 
 /** Small flat property bag. Nested objects are refused so payloads stay cheap to store and query. */
 export const EventPropertiesSchema = z
-  .record(z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), PropertyValue)
+  .record(z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/), PropertyValue)
   .refine((p) => Object.keys(p).length <= 20, 'At most 20 properties');
 
 export const IngestEventSchema = z

@@ -51,13 +51,13 @@ environment (LIVE or TEST). Keep it out of scripts: anyone who can edit the plac
 script.
 
 1. Open the Creator Hub, choose the experience, then **Secrets > Create Secret**.
-2. Name: `shiplua_ingest_key`. Secret: the key. Domain: your ShipLua API host only, for example
+2. Name: `ShipLuaIngestKey`. Secret: the key. Domain: your ShipLua API host only, for example
    `api.example.com` (avoid `*`).
 3. For Studio testing, add a **local secret** with the same name under **File > Experience
    Settings > Security > Local Secrets**, ideally with a TEST key. Live secrets are not available
    in Studio.
 
-ShipLua reads the secret with `HttpService:GetSecret("shiplua_ingest_key")` and only ever puts it
+ShipLua reads the secret with `HttpService:GetSecret("ShipLuaIngestKey")` and only ever puts it
 in the `Authorization` header (`secret:AddPrefix("Bearer ")`). A Secret cannot be printed and
 cannot go in a request body, so the SDK never sees the raw value.
 
@@ -98,7 +98,7 @@ Server tests) are not tracked.
 | Option                  | Default    | Notes                                                               |
 | ----------------------- | ---------- | ------------------------------------------------------------------- |
 | `Endpoint`              | (required) | `https://` URL of the ShipLua API. Filled in for site downloads.    |
-| `Key`                   | none       | Fallback when the `shiplua_ingest_key` secret is missing.           |
+| `Key`                   | none       | Fallback when the `ShipLuaIngestKey` secret is missing.             |
 | `Build`                 | none       | Your build label, 1 to 40 characters. Used by experiment targeting. |
 | `Debug`                 | `false`    | Prints what the SDK does; sends from Studio even with a LIVE key.   |
 | `MaxQueueSize`          | `2000`     | 100 to 10000 events held in memory.                                 |
@@ -122,7 +122,7 @@ purchase helpers also take a UserId.
 
 Event names are `Part:Part:Part`: 1 to 5 parts of 1 to 48 letters, digits, `_`, `-`, `.` or
 spaces, 160 characters in all. Properties are a flat table of at most 20 keys in
-`lower_snake_case` (40 characters at most), with strings of up to 200 characters, finite numbers
+PascalCase such as `ItemId` (snake_case also works; 40 characters at most), with strings of up to 200 characters, finite numbers
 or booleans. No nested tables. These are the same rules the API applies.
 
 Keep names low-cardinality: `Quest:Complete:Dragon`, not `Quest:Complete:<timestamp>`. Put

@@ -205,7 +205,7 @@ function Transport.flush(self: Transport, queue: Queue, makeBatch: (events: { an
 	end
 	if status == 401 or status == 403 then
 		self:disable(
-			`ShipLua: the ingest key was refused (HTTP {status}). Check the "shiplua_ingest_key" secret and that the key is not revoked. Sending stops for this server.`
+			`ShipLua: the ingest key was refused (HTTP {status}). Check the "ShipLuaIngestKey" secret and that the key is not revoked. Sending stops for this server.`
 		)
 		return "disabled"
 	end

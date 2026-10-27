@@ -87,7 +87,8 @@ local function textLength(value: string): number?
 	return (utf8.len(value))
 end
 
--- Flat bag of at most 20 lower_snake_case keys with short strings, finite numbers or booleans.
+-- Flat bag of at most 20 keys (PascalCase like ItemId, or snake_case) with short strings,
+-- finite numbers or booleans.
 function Events.checkProperties(properties: any): string?
 	if properties == nil then
 		return nil
@@ -101,8 +102,8 @@ function Events.checkProperties(properties: any): string?
 		if count > MAX_PROPERTIES then
 			return `at most {MAX_PROPERTIES} properties`
 		end
-		if type(key) ~= "string" or string.match(key, "^[a-z][a-z0-9_]*$") == nil or #key > 40 then
-			return `property key "{tostring(key)}" must be lower_snake_case, starting with a letter, 40 characters at most`
+		if type(key) ~= "string" or string.match(key, "^%a[%w_]*$") == nil or #key > 40 then
+			return `property key "{tostring(key)}" must use letters, digits or _ (PascalCase like ItemId), starting with a letter, 40 characters at most`
 		end
 		local kind = type(value)
 		if kind == "string" then

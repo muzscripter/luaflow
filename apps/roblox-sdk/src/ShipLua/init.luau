@@ -5,7 +5,7 @@
 --   ShipLua.Init({ Endpoint = "https://api.example.com", Build = "1.0.0" })
 --   ShipLua:TrackDesign(player, "Quest:Complete:Dragon")
 --
--- The ingest key is read from the experience's Secrets store (name "shiplua_ingest_key").
+-- The ingest key is read from the experience's Secrets store (name "ShipLuaIngestKey").
 -- Nothing here ever yields or errors in gameplay code: events go into a bounded queue that a
 -- background thread sends. See README.md for every call and its limits.
 

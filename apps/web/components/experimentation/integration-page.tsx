@@ -612,7 +612,7 @@ function CreateKeyDialog({
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-sm text-fg-3">
                 {secret
-                  ? 'Store it in Roblox Secrets as shiplua_ingest_key.'
+                  ? 'Store it in Roblox Secrets as ShipLuaIngestKey.'
                   : 'The SDK sends events with it. It can’t read any data.'}
               </Dialog.Description>
             </div>
