@@ -23,7 +23,8 @@ export default function AuditsPage() {
           {(items) =>
             items.length === 0 ? (
               <EmptyState icon={ShieldCheck} title="No code reviews yet">
-                Connect Roblox Studio with the ShipLua plugin, open your place and press Check this place.
+                Connect Roblox Studio with the ShipLua plugin, open your place and press Check this
+                place.
               </EmptyState>
             ) : (
               <div className="overflow-hidden rounded-lg bg-surface hairline">
