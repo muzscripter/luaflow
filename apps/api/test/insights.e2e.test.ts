@@ -132,22 +132,28 @@ describe('insights API', () => {
     expect(dau?.recent).not.toBeNull();
     expect(overview.benchmarks.length).toBeGreaterThan(0);
 
-    const readiness = await call(
-      t,
-      owner,
-      'GET',
-      `/v1/orgs/${orgId}/insights/ad-readiness?projectId=${projectId}`,
-    );
-    expect(readiness.statusCode, readiness.body).toBe(200);
-    const advice = readiness.json<{
+    // The acquisition mix is read after the series and benchmarks, so wait for it too.
+    type Advice = {
       verdict: string;
       limits: string[];
       mix: { totalPlayers: number; groups: { group: string }[] } | null;
-    }>();
+    };
+    let advice: Advice | null = null;
+    for (let i = 0; i < 100 && !advice?.mix; i++) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, 50));
+      const readiness = await call(
+        t,
+        owner,
+        'GET',
+        `/v1/orgs/${orgId}/insights/ad-readiness?projectId=${projectId}`,
+      );
+      expect(readiness.statusCode, readiness.body).toBe(200);
+      advice = readiness.json<Advice>();
+    }
     // The demo adapter returns a mix led by Home recommendations.
-    expect(advice.mix?.groups[0]?.group).toBe('home');
-    expect(advice.verdict).toBe('lower_ad_spend');
-    expect(advice.limits.join(' ')).toMatch(/return on ad spend/i);
+    expect(advice?.mix?.groups[0]?.group).toBe('home');
+    expect(advice?.verdict).toBe('lower_ad_spend');
+    expect(advice?.limits.join(' ')).toMatch(/return on ad spend/i);
   });
 
   it('compares the week around a release without claiming a cause', async () => {

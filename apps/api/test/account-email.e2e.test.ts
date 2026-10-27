@@ -17,7 +17,12 @@ afterAll(async () => {
   await t.close();
 });
 
-const waitForMail = () => new Promise((resolve) => setTimeout(resolve, 50));
+// Mail is sent after the response, so wait until it arrives (a fixed sleep was flaky in CI).
+async function waitForMail(to: string, kind: Parameters<TestApp['mailer']['last']>[1]) {
+  for (let i = 0; i < 100 && !t.mailer.last(to, kind); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
 
 function post(url: string, payload: unknown) {
   return t.http.inject({
@@ -31,7 +36,7 @@ function post(url: string, payload: unknown) {
 describe('account emails', () => {
   it('sends a verification link at signup that verifies the account once', async () => {
     const user = await signup(t);
-    await waitForMail();
+    await waitForMail(user.email, 'email_verification');
     const mail = t.mailer.last(user.email, 'email_verification');
     expect(mail?.text).toContain(`${WEB_ORIGIN}/verify-email#token=`);
     const token = lastMailToken(t, 'email_verification', user.email);
@@ -50,7 +55,7 @@ describe('account emails', () => {
     expect(unknown.statusCode).toBe(202);
     expect(known.statusCode).toBe(202);
     expect(known.body).toBe(unknown.body);
-    await waitForMail();
+    await waitForMail(user.email, 'password_reset');
     const token = lastMailToken(t, 'password_reset', user.email);
 
     const reset = await post('/v1/auth/password/reset', {
@@ -89,7 +94,7 @@ describe('account emails', () => {
   it('keeps tokens out of logs', async () => {
     const user = await signup(t);
     await post('/v1/auth/password/forgot', { email: user.email });
-    await waitForMail();
+    await waitForMail(user.email, 'password_reset');
     const token = lastMailToken(t, 'password_reset', user.email);
     await post('/v1/auth/password/reset', { token, password: 'short' });
     expect(t.logs.join('\n')).not.toContain(token);
