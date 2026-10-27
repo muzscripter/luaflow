@@ -11,6 +11,15 @@ import {
   type AssistantScheduler,
 } from '@luaflow/assistant';
 import { AuditLogService } from '@luaflow/audit-log';
+import {
+  BillingService,
+  CreditsService,
+  PlatformAdminService,
+  StripeHttp,
+  planById,
+  type BillingNotice,
+  type StripePort,
+} from '@luaflow/billing';
 import type { AppConfig } from '@luaflow/config';
 import {
   ConnectionsService,
@@ -30,7 +39,13 @@ import {
 } from '@luaflow/identity';
 import { JOBS, JobRunsService, type JobTransport } from '@luaflow/jobs';
 import type { Logger } from '@luaflow/observability';
-import type { Mailer } from '@luaflow/mailer';
+import {
+  aiPausedEmail,
+  paymentFailedEmail,
+  subscriptionEndedEmail,
+  trialEndingEmail,
+  type Mailer,
+} from '@luaflow/mailer';
 import { OrgsService } from '@luaflow/orgs';
 import {
   ContactService,
@@ -68,6 +83,9 @@ import {
   LIVE_STATS,
   AGENT_TOKENS,
   AGENTS,
+  CREDITS,
+  BILLING,
+  PLATFORM_ADMIN,
   MCP,
   CONTACT,
   HEALTH,
@@ -83,6 +101,8 @@ import {
   WORK,
 } from './common/tokens.js';
 import { AgentsModule } from './modules/agents/agents.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { BillingModule } from './modules/billing/billing.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
@@ -114,6 +134,8 @@ export interface AppDependencies {
   reviewModel?: ReviewModel | null;
   /** Overrides the agent model chosen from config (tests). */
   agentModel?: AgentModel | null;
+  /** Overrides the Stripe client (tests); null turns payments off. */
+  stripe?: StripePort | null;
   /** Overrides where showcase numbers come from (tests). */
   showcaseGames?: GamesPort;
   /** Overrides the "Sign in with …" providers chosen from config (tests). */
@@ -160,6 +182,79 @@ class CoreModule {
         { provide: DATABASE, useValue: deps.db },
         { provide: LOGGER, useValue: deps.logger },
         { provide: AUDIT_LOG, useFactory: () => new AuditLogService(deps.db) },
+        {
+          provide: CREDITS,
+          useFactory: () =>
+            new CreditsService(deps.db, {
+              markup: deps.config.billing.creditMarkup,
+              maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: PLATFORM_ADMIN,
+          inject: [AUDIT_LOG, CREDITS],
+          useFactory: (audit: AuditLogService, credits: CreditsService) =>
+            new PlatformAdminService(deps.db, audit, credits, {
+              admins: deps.config.platformAdmins,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: BILLING,
+          inject: [AUDIT_LOG, ORGS, CREDITS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, credits: CreditsService) => {
+            const stripeConfig = deps.config.billing.stripe;
+            const stripe =
+              deps.stripe !== undefined
+                ? deps.stripe
+                : stripeConfig
+                  ? new StripeHttp(stripeConfig.secretKey)
+                  : null;
+            const appUrl = deps.config.appUrl;
+            const notify = deps.config.billing.emails
+              ? async (notice: BillingNotice) => {
+                  const org = await deps.db.organization.findUnique({
+                    where: { id: notice.orgId },
+                    include: {
+                      memberships: { where: { role: 'OWNER' }, include: { user: true } },
+                    },
+                  });
+                  if (!org) return;
+                  const url = `${appUrl}/app/${org.slug}/billing`;
+                  for (const { user } of org.memberships) {
+                    if (!user.emailVerifiedAt || user.deletedAt) continue;
+                    const base = { to: user.email, orgName: org.name, url };
+                    const mail =
+                      notice.kind === 'payment_failed'
+                        ? paymentFailedEmail({ ...base, graceEndsAt: notice.graceEndsAt })
+                        : notice.kind === 'trial_ending'
+                          ? trialEndingEmail({
+                              ...base,
+                              planName: planById(notice.plan).name,
+                              priceUsd: planById(notice.plan).priceUsdMonthly,
+                              endsAt: notice.endsAt,
+                            })
+                          : notice.kind === 'subscription_ended'
+                            ? subscriptionEndedEmail(base)
+                            : aiPausedEmail(base);
+                    await deps.mailer.send(mail).catch((error: unknown) => {
+                      deps.logger.warn({ err: error, kind: notice.kind }, 'billing email failed');
+                    });
+                  }
+                }
+              : null;
+            return new BillingService(deps.db, audit, orgs, credits, {
+              notify,
+              stripe,
+              webhookSecret: stripeConfig?.webhookSecret ?? null,
+              prices: stripeConfig?.prices ?? {},
+              appUrl: deps.config.appUrl,
+              metering: deps.config.billing.metering,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+          },
+        },
         {
           provide: MFA,
           inject: [AUDIT_LOG],
@@ -258,8 +353,8 @@ class CoreModule {
         },
         {
           provide: ASSISTANT,
-          inject: [AUDIT_LOG, ORGS],
-          useFactory: (audit: AuditLogService, orgs: OrgsService) => {
+          inject: [AUDIT_LOG, ORGS, CREDITS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, credits: CreditsService) => {
             const model =
               deps.assistantModel !== undefined
                 ? deps.assistantModel
@@ -292,6 +387,7 @@ class CoreModule {
             service = new AssistantService(deps.db, audit, orgs, {
               model,
               scheduler,
+              meter: deps.config.billing.metering ? credits : null,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -397,8 +493,8 @@ class CoreModule {
         },
         {
           provide: REVIEWS,
-          inject: [AUDIT_LOG, ORGS],
-          useFactory: (audit: AuditLogService, orgs: OrgsService) => {
+          inject: [AUDIT_LOG, ORGS, CREDITS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, credits: CreditsService) => {
             const model =
               deps.reviewModel !== undefined
                 ? deps.reviewModel
@@ -432,6 +528,7 @@ class CoreModule {
               model,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
+              meter: deps.config.billing.metering ? credits : null,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -460,13 +557,14 @@ class CoreModule {
         },
         {
           provide: AGENTS,
-          inject: [AUDIT_LOG, ORGS, WORK, PROJECTS, AUDITS],
+          inject: [AUDIT_LOG, ORGS, WORK, PROJECTS, AUDITS, CREDITS],
           useFactory: (
             audit: AuditLogService,
             orgs: OrgsService,
             work: WorkService,
             projects: ProjectsService,
             audits: AuditsService,
+            credits: CreditsService,
           ) => {
             const model =
               deps.agentModel !== undefined
@@ -505,6 +603,7 @@ class CoreModule {
               ),
               scheduler,
               drafts: work,
+              meter: deps.config.billing.metering ? credits : null,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             agentsRef.current = service;
@@ -534,6 +633,9 @@ class CoreModule {
         LIVE_STATS,
         AGENT_TOKENS,
         AGENTS,
+        CREDITS,
+        BILLING,
+        PLATFORM_ADMIN,
         MCP,
         CONTACT,
       ],
@@ -558,6 +660,8 @@ export class AppModule {
         StudioModule,
         McpModule,
         AgentsModule,
+        BillingModule,
+        AdminModule,
         GameHealthModule,
         PublicModule,
         WorkModule,

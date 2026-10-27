@@ -4,6 +4,7 @@ export {
   type AgentScheduler,
   type AgentsAuthorizer,
   type AgentsServiceOptions,
+  type AgentMeter,
 } from './agents.service.js';
 export { AnthropicAgentModel, type AnthropicAgentModelOptions } from './anthropic-model.js';
 export { PolicyAuthorizer } from './authorizer.js';

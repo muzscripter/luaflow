@@ -22,3 +22,6 @@ export const LIVE_STATS = Symbol('LIVE_STATS');
 export const AGENT_TOKENS = Symbol('AGENT_TOKENS');
 export const MCP = Symbol('MCP');
 export const AGENTS = Symbol('AGENTS');
+export const CREDITS = Symbol('CREDITS');
+export const BILLING = Symbol('BILLING');
+export const PLATFORM_ADMIN = Symbol('PLATFORM_ADMIN');

@@ -43,6 +43,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
+import { aiRateLimit } from '../../common/rate-limits.js';
 import { Auth, Meta } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { AGENTS, ORGS } from '../../common/tokens.js';
@@ -121,7 +122,7 @@ export class AgentsController {
 
   @Post('orgs/:orgId/agents/:agentId/runs')
   @HttpCode(202)
-  @RouteConfig({ rateLimit: { max: 20, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: aiRateLimit })
   async runNow(
     @Auth() auth: RequestAuth,
     @Param(agentParams) params: AgentParams,
@@ -143,7 +144,7 @@ export class AgentsController {
 
   @Post('orgs/:orgId/agent-runs')
   @HttpCode(202)
-  @RouteConfig({ rateLimit: { max: 20, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: aiRateLimit })
   async ask(
     @Auth() auth: RequestAuth,
     @Param(orgParams) params: { orgId: string },
@@ -177,7 +178,7 @@ export class AgentsController {
 
   @Post('orgs/:orgId/conversations')
   @HttpCode(202)
-  @RouteConfig({ rateLimit: { max: 20, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: aiRateLimit })
   async startConversation(
     @Auth() auth: RequestAuth,
     @Param(orgParams) params: { orgId: string },
@@ -199,7 +200,7 @@ export class AgentsController {
 
   @Post('orgs/:orgId/conversations/:conversationId/messages')
   @HttpCode(202)
-  @RouteConfig({ rateLimit: { max: 20, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: aiRateLimit })
   async sendMessage(
     @Auth() auth: RequestAuth,
     @Param(conversationParams) params: ConversationParams,

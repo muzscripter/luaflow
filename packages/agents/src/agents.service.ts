@@ -79,7 +79,44 @@ export interface AgentsServiceOptions {
   maxAgentsPerOrg?: number;
   /** Runs one studio may start per UTC day, every trigger counted; bounds AI spend. */
   maxRunsPerDay?: number;
+  /** Holds and charges studio credits around each run (the billing package). */
+  meter?: AgentMeter | null;
 }
+
+/** The slice of the billing meter runs use; reserve and settle join the caller's transaction. */
+export interface AgentMeter {
+  reserve(
+    tx: TransactionClient,
+    orgId: string,
+    input: { purpose: 'agent_run' | 'conversation'; refId: string; actorUserId?: string | null },
+  ): Promise<void>;
+  settle(
+    tx: TransactionClient,
+    orgId: string,
+    input: {
+      purpose: 'agent_run' | 'conversation';
+      refId: string;
+      usage: {
+        provider: 'anthropic' | 'mock';
+        model: string;
+        inputTokens: number;
+        outputTokens: number;
+        cacheReadTokens?: number;
+        peakInputTokens?: number;
+      };
+    },
+  ): Promise<{ credits: number }>;
+  release(
+    tx: TransactionClient,
+    orgId: string,
+    purpose: 'agent_run' | 'conversation',
+    refId: string,
+    reason: string,
+  ): Promise<void>;
+}
+
+const meterPurpose = (run: { conversationId: string | null }) =>
+  run.conversationId ? ('conversation' as const) : ('agent_run' as const);
 
 const AGENT_NOT_FOUND = 'Agent not found.';
 const RUN_NOT_FOUND = 'Run not found.';
@@ -107,6 +144,7 @@ export class AgentsService {
   private readonly caps: Partial<RunnerCaps>;
   private readonly maxAgents: number;
   private readonly maxRunsPerDay: number;
+  private readonly meter: AgentMeter | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -122,6 +160,7 @@ export class AgentsService {
     this.caps = options.caps ?? {};
     this.maxAgents = options.maxAgentsPerOrg ?? 20;
     this.maxRunsPerDay = options.maxRunsPerDay ?? 100;
+    this.meter = options.meter ?? null;
   }
 
   /** What this server can do, for the UI. */
@@ -565,6 +604,7 @@ export class AgentsService {
         isMock: model.isMock,
         inputTokens: result.inputTokens,
         outputTokens: result.outputTokens,
+        cacheReadTokens: result.cacheReadTokens,
         peakInputTokens: result.peakInputTokens,
         toolCalls: result.toolCalls,
         proposals: result.proposals,
@@ -1168,6 +1208,12 @@ export class AgentsService {
         nextProposals: [],
       },
     });
+    // Credits are held in the same transaction: no credits, no run.
+    await this.meter?.reserve(tx, input.orgId, {
+      purpose: meterPurpose(run),
+      refId: run.id,
+      actorUserId: input.requestedBy ?? input.actorId,
+    });
     if (input.agent && input.touchAgent !== false) {
       await tx.agent.update({ where: { id: input.agent.id }, data: { lastRunAt: now } });
     }
@@ -1204,18 +1250,44 @@ export class AgentsService {
       isMock?: boolean;
       inputTokens?: number | null;
       outputTokens?: number | null;
+      cacheReadTokens?: number | null;
       peakInputTokens?: number | null;
       toolCalls?: number;
       proposals?: number;
     },
   ): Promise<void> {
-    const { model, ...rest } = data;
-    await withTenant(this.db, orgId, (tx) =>
-      tx.agentRun.updateMany({
+    const { model, cacheReadTokens, ...rest } = data;
+    await withTenant(this.db, orgId, async (tx) => {
+      await tx.agentRun.updateMany({
         where: { orgId, id: run.id },
         data: { ...rest, ...(model !== undefined ? { model } : {}), finishedAt: this.clock() },
-      }),
-    );
+      });
+      if (!this.meter) return;
+      const purpose = meterPurpose(run);
+      // Charge what the model measurably used, even on a failed run; otherwise return the hold.
+      if (model && (data.inputTokens ?? 0) + (data.outputTokens ?? 0) > 0) {
+        await this.meter.settle(tx, orgId, {
+          purpose,
+          refId: run.id,
+          usage: {
+            provider: data.isMock ? 'mock' : 'anthropic',
+            model,
+            inputTokens: data.inputTokens ?? 0,
+            outputTokens: data.outputTokens ?? 0,
+            ...(cacheReadTokens ? { cacheReadTokens } : {}),
+            ...(data.peakInputTokens ? { peakInputTokens: data.peakInputTokens } : {}),
+          },
+        });
+      } else {
+        await this.meter.release(
+          tx,
+          orgId,
+          purpose,
+          run.id,
+          'The run ended before using the model',
+        );
+      }
+    });
     await this.audit.record({
       orgId,
       actor: { type: 'SYSTEM' },

@@ -38,6 +38,8 @@ const ACTION_ROLES = {
   'agent.run.create': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'agent.approval.decide.development': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'agent.approval.decide.production': ['OWNER', 'ADMIN'],
+  /** See the plan, credit balances and AI usage. */
+  'billing.read': ['OWNER', 'ADMIN'],
   'billing.manage': ['OWNER'],
   'game_profile.update': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'feedback.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],

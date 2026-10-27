@@ -23,6 +23,7 @@ const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:
 const STUDIO_ROUTE = /^\/v1\/studio\//;
 /** Bearer-only like the plugin; a browser Origin, if one is sent, must still be ours. */
 const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
+const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/audits(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
 const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -55,6 +56,16 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   // Only JSON request bodies. Form and text/plain bodies are the content types a cross-site
   // page can send without a CORS preflight, so refusing them is part of CSRF defense.
   fastify.removeContentTypeParser('text/plain');
+  // Stripe signs the exact bytes it sends, so its webhook keeps the raw body next to the parsed
+  // one. Every other route uses Fastify's strict JSON parser unchanged.
+  const parseJson = fastify.getDefaultJsonParser('error', 'error');
+  fastify.removeContentTypeParser('application/json');
+  fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (STRIPE_WEBHOOK_ROUTE.test(request.url)) {
+      (request as FastifyRequest & { rawBody?: string }).rawBody = body as string;
+    }
+    void parseJson(request, body as string, done);
+  });
   fastify.addContentTypeParser(
     'application/octet-stream',
     { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES },
@@ -129,6 +140,8 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
       UNSAFE_METHODS.has(request.method) &&
       !STUDIO_ROUTE.test(request.url) &&
       !(MCP_ROUTE.test(request.url) && request.headers.origin === undefined) &&
+      // Server-to-server from Stripe; authenticated by its signature, not a browser origin.
+      !(STRIPE_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       !isAllowedOrigin(request, config.webOrigins)
     ) {
       return sendError(reply, request, 403, 'csrf_failed', 'Request origin is not allowed.');

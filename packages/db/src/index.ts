@@ -1,6 +1,11 @@
 export { createPrismaClient, type DatabaseClient } from './client.js';
 export { isUniqueViolation, isForeignKeyViolation } from './errors.js';
-export { withTenant, type TenantContext, type TransactionClient } from './tenant.js';
+export {
+  withTenant,
+  withPlatformAdmin,
+  type TenantContext,
+  type TransactionClient,
+} from './tenant.js';
 export { Prisma } from './generated/prisma/client.js';
 export type {
   User,
@@ -9,6 +14,13 @@ export type {
   Membership,
   Invitation,
   LiveOpsEvent,
+  BillingAccount,
+  CreditBucket,
+  CreditReservation,
+  CreditLedgerEntry,
+  AiUsageEvent,
+  BetaCode,
+  FeatureFlag,
   Conversation,
   ConversationMessage,
   InviteLink,
@@ -81,6 +93,11 @@ export {
   AgentTrigger,
   AgentStepKind,
   ToolDecision,
+  BillingPlan,
+  SubscriptionStatus,
+  CreditBucketKind,
+  ReservationStatus,
+  CreditEntryKind,
 } from './generated/prisma/enums.js';
 export {
   assertRestrictedDatabaseRole,
