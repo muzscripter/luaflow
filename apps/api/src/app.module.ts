@@ -620,7 +620,9 @@ class CoreModule {
           inject: [ORGS, AGENTS],
           useFactory: (orgs: OrgsService, agents: AgentsService) =>
             new LibraryService(deps.db, orgs, agents, {
-              emailDelivery: deps.config.mail.smtpUrl ? 'on' : 'off',
+              // Nothing sends these emails yet. Switch to `deps.config.mail.smtpUrl ? 'on' : 'off'`
+              // once the digest and alert senders read member preferences.
+              emailDelivery: 'off',
               scheduleCheckMinutes: 5,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),

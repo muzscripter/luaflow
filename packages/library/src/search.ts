@@ -88,6 +88,7 @@ export async function searchStudio(
       title: row.title ?? 'Untitled conversation',
       detail: row.pinned ? 'Pinned' : null,
       at: row.lastMessageAt.toISOString(),
+      number: null,
     })),
     ...projects.map((row): SearchResultDto => ({
       kind: 'experience',
@@ -95,6 +96,7 @@ export async function searchStudio(
       title: row.name,
       detail: row.robloxUniverseId ? `Universe ${row.robloxUniverseId}` : null,
       at: null,
+      number: null,
     })),
     ...tasks.map((row): SearchResultDto => ({
       kind: 'task',
@@ -102,6 +104,7 @@ export async function searchStudio(
       title: row.title,
       detail: `#${row.number} · ${human(row.status)}`,
       at: row.updatedAt.toISOString(),
+      number: row.number,
     })),
     ...releases.map((row): SearchResultDto => ({
       kind: 'release',
@@ -109,6 +112,7 @@ export async function searchStudio(
       title: row.name,
       detail: human(row.status),
       at: row.targetDate?.toISOString() ?? null,
+      number: null,
     })),
     ...events.map((row): SearchResultDto => ({
       kind: 'event',
@@ -116,6 +120,7 @@ export async function searchStudio(
       title: row.name,
       detail: human(row.status),
       at: row.startsAt.toISOString(),
+      number: null,
     })),
     ...agents.map((row): SearchResultDto => ({
       kind: 'agent',
@@ -127,6 +132,7 @@ export async function searchStudio(
           ? 'Runs when asked'
           : human(row.schedule),
       at: row.lastRunAt?.toISOString() ?? null,
+      number: null,
     })),
   ];
 }

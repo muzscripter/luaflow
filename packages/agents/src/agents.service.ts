@@ -874,6 +874,8 @@ export class AgentsService {
   ): Promise<ConversationDetailDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;
+    // "Default" in the picker is the member's default when they set one.
+    const model = input.model === null ? await this.memberDefaultModel(ctx) : input.model;
     await withTenant(this.db, orgId, async (tx) => {
       const conversation = await this.ownConversation(tx, ctx, conversationId);
       await this.checkConversationLinks(tx, orgId, input);
@@ -881,7 +883,7 @@ export class AgentsService {
       await tx.conversation.update({
         where: { id: conversation.id },
         data: {
-          ...(input.model !== undefined ? { model: input.model } : {}),
+          ...(model !== undefined ? { model } : {}),
           ...(input.title !== undefined ? { title: input.title, titleSource: 'MANUAL' } : {}),
           ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
           ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),

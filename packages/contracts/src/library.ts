@@ -61,6 +61,8 @@ export const SearchResultSchema = z.object({
   /** A short line under the title: the experience, a status or a task number. */
   detail: z.string().nullable(),
   at: z.iso.datetime().nullable(),
+  /** The task number, which task links use; null for other kinds. */
+  number: z.number().int().nullable(),
 });
 export type SearchResultDto = z.infer<typeof SearchResultSchema>;
 
