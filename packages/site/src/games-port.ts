@@ -168,3 +168,47 @@ export class DemoGames implements GamesPort {
 export const DEMO_ENTRIES = 'ABCDEFGH'
   .split('')
   .map((letter, index) => ({ universeId: String(index + 1), studio: `Sample Studio ${letter}` }));
+
+const UniverseOfPlaceResponse = z.object({ universeId: z.number().int().positive().nullable() });
+
+/**
+ * Looks up the game behind a place, and a game's name and icon, for experience auto-setup. Uses
+ * Roblox's public endpoints (apis.roblox.com/universes/v1/places/{id}/universe and the ones above);
+ * answers are parsed strictly and any failure yields null, never a guess.
+ */
+export class RobloxGameLookup {
+  private readonly games: RobloxPublicGames;
+
+  constructor(
+    private readonly http: typeof fetch = fetch,
+    private readonly timeoutMs = 5000,
+  ) {
+    this.games = new RobloxPublicGames(http, timeoutMs);
+  }
+
+  async universeOfPlace(placeId: string): Promise<string | null> {
+    if (!/^\d{1,20}$/.test(placeId)) return null;
+    try {
+      const response = await this.http(
+        `https://apis.roblox.com/universes/v1/places/${placeId}/universe`,
+        { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(this.timeoutMs) },
+      );
+      if (!response.ok) return null;
+      const { universeId } = UniverseOfPlaceResponse.parse(await response.json());
+      return universeId === null ? null : String(universeId);
+    } catch {
+      return null;
+    }
+  }
+
+  async game(
+    universeId: string,
+  ): Promise<{ universeId: string; name: string; iconUrl: string | null } | null> {
+    try {
+      const game = (await this.games.fetch([universeId])).get(universeId);
+      return game ? { universeId, name: game.name, iconUrl: game.iconUrl } : null;
+    } catch {
+      return null;
+    }
+  }
+}

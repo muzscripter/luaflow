@@ -100,6 +100,16 @@ export class ProjectsService {
     });
   }
 
+  /** The live experience with this Roblox universe in a studio, if any. No permission check. */
+  findByUniverse(orgId: string, universeId: string): Promise<{ id: string; name: string } | null> {
+    return withTenant(this.db, orgId, (tx) =>
+      tx.project.findFirst({
+        where: { orgId, robloxUniverseId: BigInt(universeId), deletedAt: null },
+        select: { id: true, name: true },
+      }),
+    );
+  }
+
   async get(ctx: MembershipContext, projectId: string): Promise<ProjectDto> {
     await this.authorizer.assertAllowed(ctx, 'project.read');
     return withTenant(this.db, ctx.org.id, async (tx) => {

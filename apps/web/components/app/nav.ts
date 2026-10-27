@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   LifeBuoy,
   ListTodo,
+  NotebookPen,
   Rocket,
   Settings,
   ShieldCheck,
@@ -38,6 +39,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: 'Work',
     items: [
       { path: '/tasks', label: 'Tasks', icon: ListTodo },
+      { path: '/work-log', label: 'Work log', icon: NotebookPen },
       { path: '/releases', label: 'Releases', icon: Rocket },
       { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
     ],

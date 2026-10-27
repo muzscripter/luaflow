@@ -15,6 +15,9 @@ import {
   StartStudioPairingSchema,
   StudioCodeParamsSchema,
   StudioTokenParamsSchema,
+  ReportStudioPlaceSchema,
+  type ReportStudioPlace,
+  type StudioPlaceStatusDto,
   type ApproveStudioPairing,
   type AssistantRunDto,
   StudioAuditRunParamsSchema,
@@ -30,7 +33,7 @@ import {
   type StudioTokenDto,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
-import type { AuditsService } from '@luaflow/projects';
+import type { AuditsService, ExperienceCandidatesService } from '@luaflow/projects';
 import type { StudioLinkService, StudioPrincipal } from '@luaflow/studio';
 import {
   Body,
@@ -49,7 +52,14 @@ import { aiRateLimit } from '../../common/rate-limits.js';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { ASSISTANT, AUDITS, ORGS, REVIEWS, STUDIO } from '../../common/tokens.js';
+import {
+  ASSISTANT,
+  AUDITS,
+  EXPERIENCE_CANDIDATES,
+  ORGS,
+  REVIEWS,
+  STUDIO,
+} from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { auditUploadRateLimit } from '../projects/projects.controller.js';
 
@@ -68,6 +78,7 @@ export class StudioController {
     @Inject(AUDITS) private readonly audits: AuditsService,
     @Inject(ASSISTANT) private readonly assistant: AssistantService,
     @Inject(REVIEWS) private readonly reviews: ReviewService,
+    @Inject(EXPERIENCE_CANDIDATES) private readonly candidates: ExperienceCandidatesService,
   ) {}
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
@@ -112,6 +123,46 @@ export class StudioController {
   @HttpCode(204)
   async signOut(@Req() request: FastifyRequest, @Meta() meta: RequestMeta): Promise<void> {
     await this.studio.signOut(await this.principal(request), meta);
+  }
+
+  /**
+   * The plugin reports the place open in Studio. A game that is not in the studio yet becomes a
+   * suggestion a member adds on the website; nothing is created here.
+   */
+  @Public()
+  @Post('studio/place')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 20, timeWindow: '1 minute' } })
+  async place(
+    @Req() request: FastifyRequest,
+    @Body(new ZodValidationPipe(ReportStudioPlaceSchema)) body: ReportStudioPlace,
+  ): Promise<StudioPlaceStatusDto> {
+    const principal = await this.principal(request);
+    const result = await this.candidates.propose(principal.ctx, {
+      source: 'STUDIO',
+      sourceLabel: principal.label,
+      placeId: body.placeId > 0 ? String(body.placeId) : null,
+      universeId: body.universeId > 0 ? String(body.universeId) : null,
+      name: body.placeName ?? null,
+    });
+    switch (result.kind) {
+      case 'existing':
+        return result.project.id === principal.project.id
+          ? { status: 'linked' }
+          : { status: 'other_experience', project: result.project };
+      case 'candidate':
+        return result.candidate.unpublished
+          ? { status: 'unpublished' }
+          : {
+              status: 'proposed',
+              candidateId: result.candidate.id,
+              reviewUrl: this.studio.experiencesUrl(principal),
+            };
+      case 'dismissed':
+        return { status: 'dismissed' };
+      case 'unpublished':
+        return { status: 'unpublished' };
+    }
   }
 
   // ───────────── Plugin: work ─────────────
