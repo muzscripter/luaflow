@@ -44,6 +44,7 @@ import {
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
+import { LibraryService } from '@luaflow/library';
 import { WorkService } from '@luaflow/work';
 import {
   AnalyticsWebhooksService,
@@ -76,6 +77,7 @@ import {
   LIVE_STATS,
   AGENT_TOKENS,
   AGENTS,
+  LIBRARY,
   MCP,
   CONTACT,
   HEALTH,
@@ -94,6 +96,7 @@ import {
   WORK,
 } from './common/tokens.js';
 import { AgentsModule } from './modules/agents/agents.module.js';
+import { LibraryModule } from './modules/library/library.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
@@ -612,6 +615,16 @@ class CoreModule {
             return service;
           },
         },
+        {
+          provide: LIBRARY,
+          inject: [ORGS, AGENTS],
+          useFactory: (orgs: OrgsService, agents: AgentsService) =>
+            new LibraryService(deps.db, orgs, agents, {
+              emailDelivery: deps.config.mail.smtpUrl ? 'on' : 'off',
+              scheduleCheckMinutes: 5,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
       ],
       exports: [
         CONFIG,
@@ -638,6 +651,7 @@ class CoreModule {
         LIVE_STATS,
         AGENT_TOKENS,
         AGENTS,
+        LIBRARY,
         MCP,
         CONTACT,
       ],
@@ -662,6 +676,7 @@ export class AppModule {
         StudioModule,
         McpModule,
         AgentsModule,
+        LibraryModule,
         GameHealthModule,
         InsightsModule,
         PublicModule,

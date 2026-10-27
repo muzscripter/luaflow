@@ -1,0 +1,119 @@
+import { z } from 'zod';
+import { IdSchema } from './common.js';
+import { AgentRunBriefSchema, AgentScheduleSchema } from './agents.js';
+import { ModelIdSchema } from './conversations.js';
+
+// ───────────── Library: a member's pinned and recent work ─────────────
+
+const NamedRefSchema = z.object({ id: IdSchema, name: z.string() });
+
+/** One thing in a member's library. Conversations are their own; experiences are the studio's. */
+export const LibraryItemSchema = z.object({
+  kind: z.enum(['conversation', 'experience']),
+  id: IdSchema,
+  title: z.string(),
+  /** The experience a conversation is about, or null. */
+  project: NamedRefSchema.nullable(),
+  pinned: z.boolean(),
+  /** Last message for a conversation; when the member last opened an experience. */
+  at: z.iso.datetime().nullable(),
+  /** True while an answer is being written. Always false for experiences. */
+  answering: z.boolean(),
+});
+export type LibraryItemDto = z.infer<typeof LibraryItemSchema>;
+
+export const LibrarySchema = z.object({
+  pinned: z.array(LibraryItemSchema),
+  /** Newest first, pinned items left out. */
+  recent: z.array(LibraryItemSchema),
+});
+export type LibraryDto = z.infer<typeof LibrarySchema>;
+
+export const LibraryProjectParamsSchema = z
+  .object({ orgId: IdSchema, projectId: IdSchema })
+  .strict();
+
+export const UpdateLibraryProjectRequestSchema = z.object({ pinned: z.boolean() }).strict();
+export type UpdateLibraryProjectRequest = z.infer<typeof UpdateLibraryProjectRequestSchema>;
+
+// ───────────── Search across the studio ─────────────
+
+export const SEARCH_KINDS = [
+  'conversation',
+  'experience',
+  'task',
+  'release',
+  'event',
+  'agent',
+] as const;
+export const SearchKindSchema = z.enum(SEARCH_KINDS);
+export type SearchKind = z.infer<typeof SearchKindSchema>;
+
+export const SearchQuerySchema = z
+  .object({ q: z.string().trim().min(1, 'Type something to search for').max(100) })
+  .strict();
+export type SearchQuery = z.infer<typeof SearchQuerySchema>;
+
+export const SearchResultSchema = z.object({
+  kind: SearchKindSchema,
+  id: IdSchema,
+  title: z.string(),
+  /** A short line under the title: the experience, a status or a task number. */
+  detail: z.string().nullable(),
+  at: z.iso.datetime().nullable(),
+});
+export type SearchResultDto = z.infer<typeof SearchResultSchema>;
+
+export const SearchResponseSchema = z.object({ results: z.array(SearchResultSchema) });
+export type SearchResponseDto = z.infer<typeof SearchResponseSchema>;
+
+// ───────────── Scheduled agents ─────────────
+
+export const ScheduledAgentSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  project: NamedRefSchema.nullable(),
+  schedule: AgentScheduleSchema.exclude(['NONE']),
+  enabled: z.boolean(),
+  lastRun: AgentRunBriefSchema.nullable(),
+  /** The earliest the next run can start; null while the agent is paused. */
+  nextRunAt: z.iso.datetime().nullable(),
+  pendingProposals: z.number().int(),
+});
+export type ScheduledAgentDto = z.infer<typeof ScheduledAgentSchema>;
+
+export const ScheduledAgentsSchema = z.object({
+  items: z.array(ScheduledAgentSchema),
+  /** How often the server checks for due agents, so "next run" is accurate to this. */
+  checkEveryMinutes: z.number().int(),
+});
+export type ScheduledAgentsDto = z.infer<typeof ScheduledAgentsSchema>;
+
+// ───────────── Member preferences in one studio ─────────────
+
+export const NotificationPrefsSchema = z.object({
+  approvals: z.boolean(),
+  agentResults: z.boolean(),
+  gameAlerts: z.boolean(),
+  weeklyDigest: z.boolean(),
+  productNews: z.boolean(),
+});
+export type NotificationPrefsDto = z.infer<typeof NotificationPrefsSchema>;
+
+export const MemberPreferencesSchema = z.object({
+  /** Null means the server default. */
+  defaultModel: z.string().nullable(),
+  notifications: NotificationPrefsSchema,
+  /** Off while this server cannot send email: choices are saved but nothing is sent yet. */
+  emailDelivery: z.enum(['on', 'off']),
+});
+export type MemberPreferencesDto = z.infer<typeof MemberPreferencesSchema>;
+
+export const UpdateMemberPreferencesRequestSchema = z
+  .object({
+    defaultModel: ModelIdSchema.nullable().optional(),
+    notifications: NotificationPrefsSchema.partial().strict().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
+export type UpdateMemberPreferencesRequest = z.infer<typeof UpdateMemberPreferencesRequestSchema>;

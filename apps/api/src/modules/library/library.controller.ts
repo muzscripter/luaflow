@@ -1,0 +1,106 @@
+import type { LibraryService } from '@luaflow/library';
+import {
+  LibraryProjectParamsSchema,
+  OrgParamsSchema,
+  SearchQuerySchema,
+  UpdateLibraryProjectRequestSchema,
+  UpdateMemberPreferencesRequestSchema,
+  type LibraryDto,
+  type MemberPreferencesDto,
+  type ScheduledAgentsDto,
+  type SearchQuery,
+  type SearchResponseDto,
+  type UpdateLibraryProjectRequest,
+  type UpdateMemberPreferencesRequest,
+} from '@luaflow/contracts';
+import type { OrgsService } from '@luaflow/orgs';
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
+import { Auth } from '../../common/decorators.js';
+import type { RequestAuth } from '../../common/request-context.js';
+import { LIBRARY, ORGS } from '../../common/tokens.js';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+
+const orgParams = new ZodValidationPipe(OrgParamsSchema);
+const projectParams = new ZodValidationPipe(LibraryProjectParamsSchema);
+type ProjectParams = { orgId: string; projectId: string };
+
+/** The member's library, studio search, scheduled agents and per-studio preferences. */
+@Controller()
+export class LibraryController {
+  constructor(
+    @Inject(ORGS) private readonly orgs: OrgsService,
+    @Inject(LIBRARY) private readonly library: LibraryService,
+  ) {}
+
+  @Get('orgs/:orgId/library')
+  async get(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<LibraryDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.library.library(ctx);
+  }
+
+  @Post('orgs/:orgId/library/experiences/:projectId/open')
+  @HttpCode(204)
+  async open(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.library.openProject(ctx, params.projectId);
+  }
+
+  @Patch('orgs/:orgId/library/experiences/:projectId')
+  @HttpCode(204)
+  async pin(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+    @Body(new ZodValidationPipe(UpdateLibraryProjectRequestSchema))
+    body: UpdateLibraryProjectRequest,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.library.setProjectPinned(ctx, params.projectId, body.pinned);
+  }
+
+  @Get('orgs/:orgId/search')
+  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute' } })
+  async search(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Query(new ZodValidationPipe(SearchQuerySchema)) query: SearchQuery,
+  ): Promise<SearchResponseDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { results: await this.library.search(ctx, query.q) };
+  }
+
+  @Get('orgs/:orgId/scheduled')
+  async scheduled(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<ScheduledAgentsDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.library.scheduled(ctx);
+  }
+
+  @Get('orgs/:orgId/me/preferences')
+  async preferences(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<{ preferences: MemberPreferencesDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { preferences: await this.library.preferences(ctx) };
+  }
+
+  @Patch('orgs/:orgId/me/preferences')
+  async updatePreferences(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(UpdateMemberPreferencesRequestSchema))
+    body: UpdateMemberPreferencesRequest,
+  ): Promise<{ preferences: MemberPreferencesDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { preferences: await this.library.updatePreferences(ctx, body) };
+  }
+}
