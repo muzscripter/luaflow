@@ -67,6 +67,8 @@ export interface OAuthCallbackResult {
 }
 
 const NOT_FOUND = 'Connection not found.';
+/** Scope-row name for a universe picked on Roblox's OAuth consent screen. */
+const GRANTED_UNIVERSE_SCOPE = 'oauth:granted-universe';
 const REFRESH_MARGIN_MS = 60_000;
 const ACCESS_LOCK_TIMEOUT_MS = 20_000;
 
@@ -310,6 +312,12 @@ export class ConnectionsService {
     const orgId = flow.orgId;
     const ownerId = BigInt(identity.userId);
     const scopes = parseScopeString(tokens.scope);
+    // The experiences picked on Roblox's consent screen. Best effort: discovery asks again.
+    const accessToken = tokens.accessToken;
+    const granted = await roblox
+      .grantedUniverses(accessToken)
+      .then((ids) => (ids === 'all' ? [] : ids))
+      .catch(() => [] as string[]);
     const connectionId = await withTenant(this.db, orgId, async (tx) => {
       // Reconnecting the same Roblox account refreshes the existing connection.
       const existing = await tx.connection.findFirst({
@@ -350,6 +358,7 @@ export class ConnectionsService {
         });
       }
       await this.writeScopes(tx, orgId, id, scopes);
+      await this.writeGrantedUniverses(tx, orgId, id, granted);
       await storeSecret(tx, encryptor, {
         orgId,
         connectionId: id,
@@ -364,10 +373,25 @@ export class ConnectionsService {
         value: tokens.accessToken,
         expiresAt: new Date(now.getTime() + tokens.expiresIn * 1000),
       });
-      if (flow.projectId) {
+      // The experience the member started from, plus every experience already in the studio that
+      // they picked on Roblox, so a game chosen there never goes missing here.
+      const picked = granted.length
+        ? await tx.project.findMany({
+            where: {
+              orgId,
+              deletedAt: null,
+              status: 'ACTIVE',
+              robloxUniverseId: { in: granted.map((universeId) => BigInt(universeId)) },
+            },
+            select: { id: true },
+          })
+        : [];
+      const linkIds = new Set(picked.map((project) => project.id));
+      if (flow.projectId) linkIds.add(flow.projectId);
+      for (const projectId of linkIds) {
         await tx.projectConnection.upsert({
-          where: { projectId_connectionId: { projectId: flow.projectId, connectionId: id } },
-          create: { orgId, projectId: flow.projectId, connectionId: id },
+          where: { projectId_connectionId: { projectId, connectionId: id } },
+          create: { orgId, projectId, connectionId: id },
           update: {},
         });
       }
@@ -700,6 +724,12 @@ export class ConnectionsService {
             c.kind === 'oauth' ? roblox.grantedUniverses(c.accessToken) : Promise.resolve([]),
           )
         : null;
+    if (Array.isArray(grantedUniverses)) {
+      const ids = grantedUniverses;
+      await withTenant(this.db, orgId, (tx) =>
+        this.writeGrantedUniverses(tx, orgId, connectionId, ids),
+      );
+    }
     const now = this.clock();
     const results: CapabilityStatusDto[] = [];
     for (const project of projects) {
@@ -817,6 +847,27 @@ export class ConnectionsService {
     }
   }
 
+  /**
+   * Replaces the experiences picked on Roblox's consent screen, stored as scope rows named
+   * GRANTED_UNIVERSE_SCOPE (no capability rule uses that name). They list games ready to add.
+   */
+  private async writeGrantedUniverses(
+    tx: TransactionClient,
+    orgId: string,
+    connectionId: string,
+    universeIds: readonly string[],
+  ) {
+    await tx.connectionScope.deleteMany({
+      where: { orgId, connectionId, scope: GRANTED_UNIVERSE_SCOPE },
+    });
+    await this.writeScopes(
+      tx,
+      orgId,
+      connectionId,
+      universeIds.map((universeId) => ({ scope: GRANTED_UNIVERSE_SCOPE, universeId })),
+    );
+  }
+
   private async writeScopes(
     tx: TransactionClient,
     orgId: string,
@@ -825,7 +876,10 @@ export class ConnectionsService {
     replace = false,
   ) {
     if (replace) {
-      await tx.connectionScope.deleteMany({ where: { orgId, connectionId } });
+      // Granted universes come from a different Roblox call and are kept.
+      await tx.connectionScope.deleteMany({
+        where: { orgId, connectionId, scope: { not: GRANTED_UNIVERSE_SCOPE } },
+      });
     }
     if (scopes.length === 0) {
       return;
