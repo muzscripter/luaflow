@@ -46,3 +46,16 @@ export function useSetPlaybookAnswer(orgId: string, projectId: string, csrfToken
     onSuccess: (data) => queryClient.setQueryData(key, data),
   });
 }
+
+/** Dismisses the AI's suggested answer for one question; the question stays open. */
+export function useDismissPlaybookSuggestion(orgId: string, projectId: string, csrfToken: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) =>
+      apiFetch<PlaybookCheckDto>(
+        `/orgs/${orgId}/projects/${projectId}/playbook/suggestions/${itemId}`,
+        { method: 'DELETE', csrfToken },
+      ),
+    onSuccess: (data) => queryClient.setQueryData(playbookKey(orgId, projectId), data),
+  });
+}

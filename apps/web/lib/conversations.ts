@@ -14,19 +14,28 @@ import { ApiError, apiFetch } from './api';
 
 export const conversationKeys = {
   all: (orgId: string) => ['orgs', orgId, 'conversations'] as const,
-  list: (orgId: string, q: string) => ['orgs', orgId, 'conversations', 'list', q] as const,
+  list: (orgId: string, q: string, view: ConversationView = 'active') =>
+    ['orgs', orgId, 'conversations', 'list', q, view] as const,
   one: (orgId: string, id: string) => ['orgs', orgId, 'conversations', 'one', id] as const,
 };
 
-export function useConversations(orgId: string, q: string) {
+/** The main list, or the conversations the member archived. */
+export type ConversationView = 'active' | 'archived';
+
+export function useConversations(orgId: string, q: string, view: ConversationView = 'active') {
   return useQuery({
-    queryKey: conversationKeys.list(orgId, q),
-    queryFn: async () =>
-      (
+    queryKey: conversationKeys.list(orgId, q, view),
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (view === 'archived') params.set('view', 'archived');
+      const search = params.toString();
+      return (
         await apiFetch<{ items: ConversationSummaryDto[] }>(
-          `/orgs/${orgId}/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+          `/orgs/${orgId}/conversations${search ? `?${search}` : ''}`,
         )
-      ).items,
+      ).items;
+    },
     refetchInterval: (query) => (query.state.data?.some((c) => c.answering) ? 3000 : false),
   });
 }

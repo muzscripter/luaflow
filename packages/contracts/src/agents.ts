@@ -319,6 +319,12 @@ export const AGENT_READ_TOOLS = [
     detail: 'What a game should work on next, from its numbers and the team’s checklist.',
   },
   {
+    name: 'get_setup_help',
+    label: 'Setup help',
+    detail:
+      'Real links, downloads and steps for the Studio plugin, MCP, the SDK and Roblox analytics.',
+  },
+  {
     name: 'query_analytics',
     label: 'Analytics queries',
     detail: 'Any catalog metric over a date range, split, filtered or compared, with its source.',

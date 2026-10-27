@@ -746,6 +746,7 @@ export class AgentsService {
     const where: Prisma.ConversationWhereInput = {
       orgId,
       userId: ctx.membership.userId,
+      archivedAt: query.view === 'archived' ? { not: null } : null,
       ...optionalGameWhere(ctx),
     };
     if (query.q) {
@@ -955,6 +956,12 @@ export class AgentsService {
           ...(model !== undefined ? { model } : {}),
           ...(input.title !== undefined ? { title: input.title, titleSource: 'MANUAL' } : {}),
           ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+          // Archiving unpins, so an archived conversation never sits at the top of the list.
+          ...(input.archived === true
+            ? { archivedAt: conversation.archivedAt ?? new Date(), pinned: false }
+            : input.archived === false
+              ? { archivedAt: null }
+              : {}),
           ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
           ...(input.releaseId !== undefined ? { releaseId: input.releaseId } : {}),
           ...(input.eventId !== undefined ? { eventId: input.eventId } : {}),
@@ -1183,7 +1190,11 @@ export class AgentsService {
     await tx.conversationMessage.create({
       data: { id: uuidv7(), orgId, conversationId, role: 'USER', text, runId: run.id },
     });
-    await tx.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: now } });
+    // Writing in an archived conversation brings it back to the list.
+    await tx.conversation.update({
+      where: { id: conversationId },
+      data: { lastMessageAt: now, archivedAt: null },
+    });
     return run;
   }
 
@@ -1265,6 +1276,7 @@ export class AgentsService {
       title: row.title,
       titleSource: row.titleSource,
       pinned: row.pinned,
+      archivedAt: row.archivedAt?.toISOString() ?? null,
       context: {
         project: row.projectId ? (p.get(row.projectId) ?? null) : null,
         release: row.releaseId ? (r.get(row.releaseId) ?? null) : null,

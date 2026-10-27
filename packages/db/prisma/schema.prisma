@@ -451,6 +451,7 @@ model Project {
   remoteConfigs       RemoteConfig[]
   anomalies           AnalyticsAnomaly[]
   playbookAnswers     PlaybookAnswer[]
+  playbookSuggestions PlaybookSuggestion[]
   memories            GameMemory[]
 
   @@unique([orgId, id]) // target for composite FKs
@@ -1642,6 +1643,8 @@ model Conversation {
   compactedCount Int                     @default(0) @map("compacted_count")
   /// The model the member picked from the server's allow-list; null means the server default.
   model          String?                 @db.VarChar(64)
+  /// Set when the member archived it: it leaves the main list but keeps every message.
+  archivedAt     DateTime?               @map("archived_at") @db.Timestamptz(3)
   lastMessageAt  DateTime                @default(now()) @map("last_message_at") @db.Timestamptz(3)
   createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -3060,7 +3063,7 @@ model MarketUniverse {
   charts  MarketChartObservation[]
   daily   MarketDaily[]
   saves   MarketSave[]
-  related MarketRelated[] @relation("related_from")
+  related MarketRelated[]          @relation("related_from")
 
   @@index([nextSampleAt])
   @@index([avg7])
@@ -3116,17 +3119,17 @@ model MarketRelated {
 
 /// A Market game one member saved, with the numbers at the time so changes since can be shown.
 model MarketSave {
-  orgId          String    @map("org_id") @db.Uuid
-  userId         String    @map("user_id") @db.Uuid
-  universeId     String    @map("universe_id") @db.VarChar(20)
-  savedAt        DateTime  @default(now()) @map("saved_at") @db.Timestamptz(3)
-  playingAtSave  Int?      @map("playing_at_save")
-  avg7AtSave     Float?    @map("avg_7_at_save")
-  visitsAtSave   BigInt?   @map("visits_at_save")
-  note           String?   @db.VarChar(2000)
-  alerts         Boolean   @default(true)
+  orgId         String    @map("org_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  universeId    String    @map("universe_id") @db.VarChar(20)
+  savedAt       DateTime  @default(now()) @map("saved_at") @db.Timestamptz(3)
+  playingAtSave Int?      @map("playing_at_save")
+  avg7AtSave    Float?    @map("avg_7_at_save")
+  visitsAtSave  BigInt?   @map("visits_at_save")
+  note          String?   @db.VarChar(2000)
+  alerts        Boolean   @default(true)
   /// Last time the collector checked this save for alerts.
-  checkedAt      DateTime? @map("checked_at") @db.Timestamptz(3)
+  checkedAt     DateTime? @map("checked_at") @db.Timestamptz(3)
 
   org      Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
   user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -3223,6 +3226,24 @@ enum PlaybookAnswerValue {
   YES
   NO
   NOT_A_FIT
+}
+
+/// An answer the AI suggests for a playbook question, from the place or what it read. It counts
+/// only once a member accepts it (as a PlaybookAnswer); answering the question removes it.
+model PlaybookSuggestion {
+  orgId       String              @map("org_id") @db.Uuid
+  projectId   String              @map("project_id") @db.Uuid
+  itemId      String              @map("item_id") @db.VarChar(40)
+  answer      PlaybookAnswerValue
+  evidence    String              @db.VarChar(300)
+  createdById String              @map("created_by_id") @db.Uuid
+  agentRunId  String?             @map("agent_run_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([orgId, projectId, itemId])
+  @@map("playbook_suggestions")
 }
 
 /// What the AI keeps about one game between conversations: decisions, ideas tried, things to

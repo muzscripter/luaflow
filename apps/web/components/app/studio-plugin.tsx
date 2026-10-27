@@ -2,8 +2,8 @@
 
 import type { StudioPreferencesDto, StudioTokenDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronRight, Copy, Download, MonitorSmartphone, Unplug } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronRight, MonitorSmartphone, Unplug } from 'lucide-react';
+import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState, LoadingState } from '@/components/states';
@@ -12,36 +12,13 @@ import { Panel, StatusDot, Tag } from '@/components/ui/misc';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
-import { installCommands } from '@/lib/studio';
 import { FormError } from './form-error';
+import { PluginInstallOptions } from './plugin-install-options';
 
 const studioKey = (orgId: string) => ['orgs', orgId, 'studio'] as const;
 const prefsKey = (orgId: string) => ['orgs', orgId, 'studio-preferences'] as const;
 /** The server writes last use at most every five minutes, so "active" allows for that. */
 const ACTIVE_MS = 12 * 60_000;
-
-function CopyLine({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div>
-      <p className="mb-1 text-xs text-fg-3">{label}</p>
-      <div className="flex items-center gap-2 rounded-md bg-bg-subtle px-3 py-2 hairline">
-        <code className="min-w-0 flex-1 truncate font-mono text-xs text-fg">{value}</code>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-label={`Copy ${label}`}
-          onClick={() => {
-            void navigator.clipboard?.writeText(value).then(() => setCopied(true));
-          }}
-        >
-          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 function useStudioSessions(orgId: string) {
   return useQuery({
@@ -186,10 +163,7 @@ function AutoSwitch() {
 }
 
 function InstallPanel({ collapsed }: { collapsed: boolean }) {
-  const [origin, setOrigin] = useState<string | null>(null);
-  useEffect(() => setOrigin(window.location.origin), []);
   const [open, setOpen] = useState(false);
-  const commands = origin ? installCommands(origin) : null;
   const shown = !collapsed || open;
   return (
     <Panel
@@ -204,27 +178,11 @@ function InstallPanel({ collapsed }: { collapsed: boolean }) {
         ) : null
       }
     >
-      {shown && commands ? (
+      {shown ? (
         <ol className="space-y-4 text-sm">
           <li className="space-y-3">
-            <p className="font-medium text-fg">1. Run one command</p>
-            <CopyLine label="Windows (PowerShell)" value={commands.windows} />
-            <CopyLine label="macOS (Terminal)" value={commands.mac} />
-            <p className="flex flex-wrap items-center gap-2 text-xs text-fg-3">
-              <span>
-                Or download the file into Studio’s Plugins folder (Plugins → Plugins Folder).
-              </span>
-              <Button asChild size="sm" variant="ghost">
-                <a href={commands.download} download>
-                  <Download aria-hidden />
-                  ShipLua.rbxmx
-                </a>
-              </Button>
-            </p>
-            <p className="text-xs text-fg-3">
-              Don’t open the downloaded file in Studio or drag it into a place: that adds it as a
-              model instead of installing it.
-            </p>
+            <p className="font-medium text-fg">1. Get the plugin</p>
+            <PluginInstallOptions />
           </li>
           <li>
             <p className="font-medium text-fg">2. Restart Studio</p>

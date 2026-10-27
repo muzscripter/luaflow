@@ -88,6 +88,8 @@ export const UpdateConversationRequestSchema = z
   .object({
     title: ConversationTitleSchema.optional(),
     pinned: z.boolean().optional(),
+    /** Archived conversations leave the main list; every message stays. */
+    archived: z.boolean().optional(),
     projectId: IdSchema.nullable().optional(),
     releaseId: IdSchema.nullable().optional(),
     eventId: IdSchema.nullable().optional(),
@@ -104,6 +106,7 @@ export const ConversationSummarySchema = z.object({
   title: z.string().nullable(),
   titleSource: z.enum(['AUTO', 'MANUAL']),
   pinned: z.boolean(),
+  archivedAt: z.iso.datetime().nullable(),
   context: ConversationContextSchema,
   /** The picked model, or null for the server default. */
   model: z.string().nullable(),
@@ -185,7 +188,11 @@ export const ConversationDetailSchema = ConversationSummarySchema.extend({
 export type ConversationDetailDto = z.infer<typeof ConversationDetailSchema>;
 
 export const ConversationListQuerySchema = z
-  .object({ q: z.string().trim().max(100).optional() })
+  .object({
+    q: z.string().trim().max(100).optional(),
+    /** "archived" lists only archived conversations; the default leaves them out. */
+    view: z.enum(['active', 'archived']).optional(),
+  })
   .strict();
 export type ConversationListQuery = z.infer<typeof ConversationListQuerySchema>;
 

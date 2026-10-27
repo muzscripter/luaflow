@@ -28,6 +28,7 @@ export {
   type SourceLocation,
 } from './findings.js';
 export type { ProjectInventory } from './inventory.js';
+export { findPlaybookSignals, type PlaybookSignal } from './playbook-signals.js';
 export {
   ENGINE_VERSION,
   RULES,

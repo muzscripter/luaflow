@@ -1,6 +1,7 @@
 import type { AnalyzedScript } from './findings.js';
 import { findCalls, isSymbol } from './luau/analysis.js';
 import type { ProjectSnapshot } from './model.js';
+import { findPlaybookSignals, type PlaybookSignal } from './playbook-signals.js';
 import { findReceiptAssignments, literalIdArguments } from './rules/receipts.js';
 
 /** Facts about the project that the report shows alongside findings. */
@@ -23,6 +24,8 @@ export interface ProjectInventory {
   remotes: { name: string; className: string; path: string }[];
   /** Hostnames referenced in HttpService request URLs. */
   externalHosts: string[];
+  /** What the code shows about the playbook's questions about the game (yes-only). */
+  playbook: PlaybookSignal[];
 }
 
 const REMOTE_CLASSES = new Set([
@@ -120,5 +123,6 @@ export function buildInventory(
       .slice(0, MAX_LIST)
       .map((node) => ({ name: node.name, className: node.className, path: node.path })),
     externalHosts: [...hosts].sort().slice(0, MAX_LIST),
+    playbook: findPlaybookSignals(scripts),
   };
 }

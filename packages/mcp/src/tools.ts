@@ -48,6 +48,8 @@ import {
   TaskStatusSchema,
   type AdReadinessDto,
   type PlaybookCheckDto,
+  SuggestPlaybookAnswersSchema,
+  type SuggestPlaybookAnswers,
   InsightMetricIdSchema,
   type CommandCenterDto,
   type InsightsOverviewDto,
@@ -86,6 +88,7 @@ import {
 } from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
 import { experimentPlanningTools } from './experiment-tools.js';
+import { setupHelpTool } from './setup-help.js';
 import { z } from 'zod';
 
 /** What the tools read and write. Every call goes through the services' own authorization. */
@@ -164,6 +167,13 @@ export interface McpInsights {
 /** The playbook check for one game: stored numbers and the team's answers against the playbook. */
 export interface McpPlaybook {
   check(ctx: MembershipContext, projectId: string): Promise<PlaybookCheckDto>;
+  /** Saves suggested answers that wait for a member; optional for older setups. */
+  suggest?(
+    ctx: MembershipContext,
+    projectId: string,
+    input: SuggestPlaybookAnswers,
+    origin: { agentRunId?: string | null },
+  ): Promise<{ saved: string[]; skipped: { itemId: string; reason: string }[] }>;
 }
 /**
  * ShipLua SDK and Roblox analytics through the structured query engine (never SQL), plus
@@ -590,7 +600,8 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     },
     ...(deps.experiences ? [experienceTool(deps.experiences, appUrl)] : []),
     ...(deps.insights ? insightTools(deps.insights) : []),
-    ...playbookTools(deps.playbook),
+    ...playbookTools(deps.playbook, options),
+    setupHelpTool(appUrl),
     ...(deps.memory ? [memoryTool(deps.memory)] : []),
     ...(deps.market ? [marketTool(deps.market, deps.projects)] : []),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
@@ -1034,7 +1045,7 @@ const PLAYBOOK_FIT =
   'Only suggest an idea when it fits this game: no crate or pity advice for a game without random rewards, no clan or plaza advice for a solo game, no price ladder for a game that sells nothing unless asked. When an idea could fit with a small change, say how. Cite ideas as "playbook:<id>" and say they are general guidance, not measurements.';
 
 /** The design playbook (always available) and, when wired in, the per-game check. */
-function playbookTools(playbook: McpPlaybook | undefined): Tool[] {
+function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions): Tool[] {
   const tools: Tool[] = [
     {
       name: 'get_playbook',
@@ -1105,6 +1116,31 @@ function playbookTools(playbook: McpPlaybook | undefined): Tool[] {
             actions: playbookEntry(idea.entry)?.actions ?? [],
           })),
           unanswered: check.unanswered.map((id) => ({ id, question: question(id) })),
+          suggestions: check.suggestions.map((s) => ({ ...s, question: question(s.itemId) })),
+          placeScan: check.placeScannedAt
+            ? `ShipLua last read this place's scripts at ${check.placeScannedAt}.`
+            : 'ShipLua has never read this place’s scripts; get_setup_help topic place_scan says how.',
+        };
+      },
+    });
+  }
+  const suggest = playbook?.suggest?.bind(playbook);
+  if (suggest) {
+    tools.push({
+      name: 'suggest_playbook_answers',
+      title: 'Suggest playbook answers',
+      description: `Fill in the playbook checklist for a game as suggestions: for each question you have real evidence for (a tool result, the place's code, or what the member said), give the item id from get_playbook_check's unanswered list, YES, NO or NOT_A_FIT, and the evidence in one short sentence. Leave out anything you would be guessing. A member accepts or dismisses each one on the game's Playbook page; nothing counts before that, and answered questions are skipped.`,
+      input: SuggestPlaybookAnswersSchema.extend({ projectId: IdSchema }).strict(),
+      action: 'project.notes',
+      draft: true,
+      run: async (caller, args) => {
+        const { projectId, ...input } = args as SuggestPlaybookAnswers & { projectId: string };
+        const result = await suggest(caller.ctx, projectId, input, {
+          agentRunId: caller.agentRunId ?? null,
+        });
+        return {
+          ...result,
+          review: `${options.appUrl.replace(/\/$/, '')}/app/${caller.ctx.org.slug}/experiences/${projectId}/playbook`,
         };
       },
     });

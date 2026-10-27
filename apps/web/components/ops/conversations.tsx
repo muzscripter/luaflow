@@ -7,6 +7,9 @@ import {
   type ConversationSummaryDto,
 } from '@luaflow/contracts';
 import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
   Bookmark,
   CalendarRange,
   ChevronLeft,
@@ -29,7 +32,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AnswerText, SourceList } from '@/components/ai/answer';
-import { AnswerCharts, AnswerMemoryNote } from '@/components/ai/answer-extras';
+import {
+  AnswerCharts,
+  AnswerMemoryNote,
+  AnswerPlaybookNote,
+  AnswerSetupCards,
+} from '@/components/ai/answer-extras';
 import { Checkpoint } from '@/components/ai/checkpoint';
 import { ConversationScroller } from '@/components/ai/conversation';
 import { PromptInput } from '@/components/ai/prompt-input';
@@ -103,7 +111,8 @@ export function Conversations({
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
-  const list = useConversations(org.id, query);
+  const [archived, setArchived] = useState(false);
+  const list = useConversations(org.id, query, archived ? 'archived' : 'active');
   const items = list.data ?? [];
   const pinned = items.filter((item) => item.pinned);
   const recent = items.filter((item) => !item.pinned);
@@ -152,11 +161,23 @@ export function Conversations({
             </div>
           ) : items.length === 0 ? (
             <p className="px-3 py-4 text-xs text-fg-3">
-              {query ? 'No conversation matches that search.' : 'Your conversations show up here.'}
+              {query
+                ? 'No conversation matches that search.'
+                : archived
+                  ? 'Nothing archived. Archive a conversation from its header to tidy this list.'
+                  : 'Your conversations show up here.'}
             </p>
           ) : (
             <>
-              {pinned.length > 0 ? (
+              {archived ? (
+                <ConversationGroup
+                  label="Archived"
+                  items={items}
+                  selectedId={selectedId}
+                  onSelect={onSelect}
+                />
+              ) : null}
+              {!archived && pinned.length > 0 ? (
                 <ConversationGroup
                   label="Pinned"
                   items={pinned}
@@ -164,18 +185,29 @@ export function Conversations({
                   onSelect={onSelect}
                 />
               ) : null}
-              <ConversationGroup
-                label={pinned.length > 0 ? 'Recent' : null}
-                items={recent}
-                selectedId={selectedId}
-                onSelect={onSelect}
-              />
+              {!archived ? (
+                <ConversationGroup
+                  label={pinned.length > 0 ? 'Recent' : null}
+                  items={recent}
+                  selectedId={selectedId}
+                  onSelect={onSelect}
+                />
+              ) : null}
             </>
           )}
         </div>
-        <p className="border-t border-line px-3 py-2 text-2xs text-fg-3">
-          Only you can see your conversations.
-        </p>
+        <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-1.5">
+          <p className="text-2xs text-fg-3">Only you can see your conversations.</p>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={archived}
+            onClick={() => setArchived((value) => !value)}
+          >
+            {archived ? <ArrowLeft aria-hidden /> : <Archive aria-hidden />}
+            {archived ? 'Back' : 'Archived'}
+          </Button>
+        </div>
       </aside>
       <section
         aria-label="Conversation"
@@ -619,7 +651,9 @@ function Thread({
             ) : null}
             <AnswerText text={message.text} sources={message.run?.sources ?? null} />
             <AnswerCharts run={message.run} />
+            <AnswerSetupCards run={message.run} />
             <AnswerMemoryNote run={message.run} />
+            <AnswerPlaybookNote run={message.run} />
             <SourceList sources={message.run?.sources ?? null} />
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-fg-3">
               {message.run?.isMock ? <DemoDataBadge label="Demo answer" /> : null}
@@ -727,6 +761,17 @@ function Thread({
             onClick={() => update.mutate({ id, body: { pinned: !conversation.pinned } })}
           >
             {conversation.pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={conversation.archivedAt ? 'Unarchive' : 'Archive'}
+            title={conversation.archivedAt ? 'Unarchive' : 'Archive'}
+            onClick={() =>
+              update.mutate({ id, body: { archived: conversation.archivedAt === null } })
+            }
+          >
+            {conversation.archivedAt ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
           </Button>
           <Button
             variant="ghost"
