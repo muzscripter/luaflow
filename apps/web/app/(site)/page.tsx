@@ -96,9 +96,9 @@ export default async function HomePage() {
     {
       id: 'agents',
       label: 'AI agents',
-      status: 'In development',
+      status: 'Available',
       title: 'Agents that investigate before they suggest.',
-      body: 'Each run shows what it read, what it concluded and what it wants to do. Nothing moves until a person approves it.',
+      body: 'Create an agent, schedule it or ask your studio a question. Each run shows what it read, what it concluded and what it wants to do. Agents only read and propose; nothing moves until a person approves it.',
       note: 'Sample run. The numbers are illustrative.',
       panel: <AgentRun />,
     },
