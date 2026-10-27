@@ -21,7 +21,7 @@ interface Check {
   project: { id: string };
   stage: string;
   measured: { metric: string; ref: string; bar: { source: string } | null }[];
-  ideas: { entry: string; href: string }[];
+  ideas: { entry: string; topic: string }[];
   answers: Record<string, string>;
   unanswered: string[];
   skipped: number;

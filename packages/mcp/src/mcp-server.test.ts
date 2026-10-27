@@ -154,7 +154,7 @@ describe('McpServer', () => {
     );
   });
 
-  it('serves the design playbook to any member, with links and citable refs', async () => {
+  it('serves the design playbook to any member, with citable refs', async () => {
     const { server } = setup();
     const res = await server.handle(
       principal('VIEWER', 'READ'),
@@ -164,14 +164,13 @@ describe('McpServer', () => {
       res.body as {
         result: {
           structuredContent: {
-            entries: { ref: string; url: string; onlyFitsGamesWith: string | null }[];
+            entries: { ref: string; onlyFitsGamesWith: string | null }[];
           };
         };
       }
     ).result;
     expect(result.structuredContent.entries[0]).toMatchObject({
       ref: 'playbook:pity-systems',
-      url: 'https://app.example/docs/playbook/rng#pity-systems',
       onlyFitsGamesWith: 'random-items',
     });
     const list = await server.handle(principal('VIEWER', 'READ'), rpc(2, 'tools/list'));

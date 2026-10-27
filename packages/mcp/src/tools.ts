@@ -73,7 +73,6 @@ import {
   RETENTION_BARS,
   entryNeeds,
   playbookEntry,
-  playbookHref,
   playbookRef,
   searchPlaybook,
 } from '@luaflow/playbook';
@@ -553,7 +552,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     },
     ...(deps.experiences ? [experienceTool(deps.experiences, appUrl)] : []),
     ...(deps.insights ? insightTools(deps.insights) : []),
-    ...playbookTools(deps.playbook, appUrl),
+    ...playbookTools(deps.playbook),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
     ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
   ];
@@ -870,7 +869,7 @@ const PLAYBOOK_FIT =
   'Only suggest an idea when it fits this game: no crate or pity advice for a game without random rewards, no clan or plaza advice for a solo game, no price ladder for a game that sells nothing unless asked. When an idea could fit with a small change, say how. Cite ideas as "playbook:<id>" and say they are general guidance, not measurements.';
 
 /** The design playbook (always available) and, when wired in, the per-game check. */
-function playbookTools(playbook: McpPlaybook | undefined, appUrl: string): Tool[] {
+function playbookTools(playbook: McpPlaybook | undefined): Tool[] {
   const tools: Tool[] = [
     {
       name: 'get_playbook',
@@ -909,7 +908,6 @@ function playbookTools(playbook: McpPlaybook | undefined, appUrl: string): Tool[
             onlyFitsGamesWith: entryNeeds(entry.id) ?? null,
             example: entry.example ?? null,
             verifyFirst: entry.verify ?? null,
-            url: `${appUrl}${playbookHref(entry)}`,
           })),
         });
       },
@@ -937,8 +935,9 @@ function playbookTools(playbook: McpPlaybook | undefined, appUrl: string): Tool[
           ideas: check.ideas.map((idea) => ({
             ...idea,
             ref: playbookRef(idea.entry),
-            topic: playbookEntry(idea.entry)?.topic ?? null,
-            url: `${appUrl}${idea.href}`,
+            // The full idea, so the answer can explain it without another call.
+            summary: playbookEntry(idea.entry)?.summary ?? null,
+            actions: playbookEntry(idea.entry)?.actions ?? [],
           })),
           unanswered: check.unanswered.map((id) => ({ id, question: question(id) })),
         };

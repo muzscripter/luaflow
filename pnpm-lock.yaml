@@ -357,6 +357,9 @@ importers:
       '@luaflow/orgs':
         specifier: workspace:*
         version: link:../orgs
+      '@luaflow/playbook':
+        specifier: workspace:*
+        version: link:../playbook
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../policy
@@ -408,6 +411,9 @@ importers:
       '@luaflow/orgs':
         specifier: workspace:*
         version: link:../orgs
+      '@luaflow/playbook':
+        specifier: workspace:*
+        version: link:../playbook
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../policy

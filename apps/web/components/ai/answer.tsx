@@ -42,8 +42,8 @@ export function sourceHref(
         : undefined;
     }
     case 'playbook':
-      // The playbook is public guidance, so it opens in the resource center, not the studio.
-      return str(t.topic) && str(t.id) ? `/docs/playbook/${str(t.topic)}#${str(t.id)}` : undefined;
+      // Background design guidance: shown as a label, with nothing to open.
+      return undefined;
   }
 }
 

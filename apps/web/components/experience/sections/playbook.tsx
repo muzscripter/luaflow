@@ -5,10 +5,13 @@ import {
   GAME_TRAITS,
   PLAYBOOK_CHECKLIST,
   PLAYBOOK_TOPICS,
+  playbookEntry,
   type PlaybookCheckItem,
 } from '@luaflow/playbook';
-import { ArrowUpRight } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { AskAiButton } from '@/components/ai/ask-button';
+import { PityCalculator } from '@/components/playbook/pity-calculator';
+import { PriceLadderChecker } from '@/components/playbook/price-ladder';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState, LoadingState } from '@/components/states';
@@ -177,7 +180,7 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
 
       <Panel
         title="Ideas that fit"
-        description="Most urgent first. Each opens the playbook entry that explains it."
+        description="Most urgent first. Open one to see what it means and what to try."
       >
         {data.ideas.length === 0 ? (
           <EmptyState title="No ideas yet">
@@ -186,20 +189,38 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
           </EmptyState>
         ) : (
           <ol className="divide-y divide-line">
-            {data.ideas.map((idea) => (
-              <li key={idea.entry} className="py-2.5 first:pt-0 last:pb-0">
-                <a
-                  href={idea.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-sm font-medium text-fg hover:underline"
-                >
-                  {idea.title}
-                  <ArrowUpRight aria-hidden className="size-3.5 text-fg-3" />
-                </a>
-                <p className="mt-0.5 text-xs text-fg-3">{idea.because}</p>
-              </li>
-            ))}
+            {data.ideas.map((idea) => {
+              const entry = playbookEntry(idea.entry);
+              return (
+                <li key={idea.entry} className="py-2.5 first:pt-0 last:pb-0">
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-fg">{idea.title}</span>
+                        <span className="mt-0.5 block text-xs text-fg-3">{idea.because}</span>
+                      </span>
+                      <ChevronDown
+                        aria-hidden
+                        className="mt-0.5 size-4 shrink-0 text-fg-3 transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+                    {entry ? (
+                      <div className="mt-2 max-w-3xl text-sm leading-6 text-fg-2">
+                        <p>{entry.summary}</p>
+                        <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-fg-3">
+                          {entry.actions.map((action) => (
+                            <li key={action}>{action}</li>
+                          ))}
+                        </ul>
+                        {entry.verify ? (
+                          <p className="mt-2 text-xs text-warn">Check first: {entry.verify}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </details>
+                </li>
+              );
+            })}
           </ol>
         )}
         <p className="mt-4 text-xs leading-5 text-fg-3">{data.note}</p>
@@ -274,6 +295,8 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
           </p>
         ) : null}
       </Panel>
+      {traitAnswer('random-items') === 'YES' ? <PityCalculator /> : null}
+      {traitAnswer('sells-items') === 'YES' ? <PriceLadderChecker /> : null}
     </>
   );
 }

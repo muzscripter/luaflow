@@ -3,7 +3,7 @@ import type { PlaybookTopicId } from './topics.js';
 
 /** One idea from the playbook, in ShipLua's words. */
 export interface PlaybookEntry {
-  /** Stable id, used in links (/docs/playbook/<topic>#<id>) and AI citations ("playbook:<id>"). */
+  /** Stable id, used in AI citations ("playbook:<id>"). */
   id: string;
   topic: PlaybookTopicId;
   title: string;
@@ -614,10 +614,6 @@ export const playbookEntry = (id: string): PlaybookEntry | undefined =>
 
 export const entriesForTopic = (topic: PlaybookTopicId): PlaybookEntry[] =>
   PLAYBOOK_ENTRIES.filter((entry) => entry.topic === topic);
-
-/** Where an entry lives on the public resource center. */
-export const playbookHref = (entry: Pick<PlaybookEntry, 'id' | 'topic'>): string =>
-  `/docs/playbook/${entry.topic}#${entry.id}`;
 
 /** How the AI cites an entry. */
 export const playbookRef = (id: string): string => `playbook:${id}`;

@@ -1,6 +1,7 @@
 export {
   PLAYBOOK_ETHICS,
   PLAYBOOK_NOTE,
+  PLAYBOOK_PRIMER,
   PLAYBOOK_TOPIC_IDS,
   PLAYBOOK_TOPICS,
   playbookTopic,
@@ -11,7 +12,6 @@ export {
   PLAYBOOK_ENTRIES,
   entriesForTopic,
   playbookEntry,
-  playbookHref,
   playbookRef,
   type PlaybookEntry,
 } from './entries.js';

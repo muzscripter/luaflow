@@ -44,7 +44,7 @@ export const PlaybookCheckSchema = z.object({
     z.object({
       entry: z.string(),
       title: z.string(),
-      href: z.string(),
+      topic: z.string(),
       because: z.string(),
       item: z.string().nullable(),
     }),

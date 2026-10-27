@@ -5,7 +5,8 @@ import {
   type GameTraitId,
   type PlaybookCheckItem,
 } from './checklist.js';
-import { PLAYBOOK_ENTRIES, playbookEntry, playbookHref, type PlaybookEntry } from './entries.js';
+import { PLAYBOOK_ENTRIES, playbookEntry, type PlaybookEntry } from './entries.js';
+import type { PlaybookTopicId } from './topics.js';
 
 /**
  * Day N retention bars from community practice. A rule of thumb for when Roblox has no benchmark
@@ -71,7 +72,7 @@ export interface MeasuredSignal {
 export interface PlaybookIdea {
   entry: string;
   title: string;
-  href: string;
+  topic: PlaybookTopicId;
   /** Why it came up: a weak metric, or a checklist item answered "no". */
   because: string;
   /** The checklist item it would tick, if any. */
@@ -214,7 +215,7 @@ export function checkGame(input: PlaybookCheckInput): PlaybookCheck {
   const push = (entry: PlaybookEntry, because: string, item: string | null) => {
     if (seen.has(entry.id) || ideas.length >= MAX_IDEAS) return;
     seen.add(entry.id);
-    ideas.push({ entry: entry.id, title: entry.title, href: playbookHref(entry), because, item });
+    ideas.push({ entry: entry.id, title: entry.title, topic: entry.topic, because, item });
   };
   const entryFits = (entry: PlaybookEntry) => {
     const needs = ENTRY_NEEDS[entry.id];
