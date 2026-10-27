@@ -408,10 +408,7 @@ function ConnectionRow({
             key={project.id}
             className="inline-flex h-6 items-center gap-1 rounded-sm bg-surface-3 pl-2 text-xs text-fg-2 hairline"
           >
-            <Link
-              href={href(`/experiences/${project.id}?tab=integrations`)}
-              className="hover:text-fg"
-            >
+            <Link href={href(`/experiences/${project.id}/integration`)} className="hover:text-fg">
               {project.name}
             </Link>
             {can('connection.revoke') ? (

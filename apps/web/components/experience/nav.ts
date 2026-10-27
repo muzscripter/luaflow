@@ -1,0 +1,87 @@
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Cable,
+  Compass,
+  FlaskConical,
+  Filter,
+  HeartPulse,
+  House,
+  LayoutDashboard,
+  MessageSquareText,
+  Repeat,
+  Coins,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { ANALYTICS_ROUTES } from '@/lib/analytics-routes';
+
+export interface ExperienceNavItem {
+  /** Appended to the experience's own path; '' is Game home. */
+  slug: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+const ICONS: Record<string, LucideIcon> = {
+  realtime: Activity,
+  dashboards: LayoutDashboard,
+  explore: Compass,
+  funnels: Filter,
+  engagement: Repeat,
+  distributions: BarChart3,
+  monetization: Coins,
+  health: HeartPulse,
+  anomalies: AlertTriangle,
+  segments: Users,
+  experiments: FlaskConical,
+  configs: SlidersHorizontal,
+  integration: Cable,
+};
+
+const analytics = (group: string): ExperienceNavItem[] =>
+  ANALYTICS_ROUTES.filter((route) => route.group === group).map((route) => ({
+    slug: route.slug,
+    label: route.label,
+    icon: ICONS[route.slug] ?? Compass,
+  }));
+
+/**
+ * One game's own menu, GameAnalytics style: nothing studio-wide lives here, and nothing about a
+ * single game lives in the studio menu.
+ */
+export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
+  {
+    label: 'Overview',
+    items: [{ slug: '', label: 'Game home', icon: House }, ...analytics('Overview')],
+  },
+  { label: 'Analytics', items: analytics('Analytics') },
+  { label: 'Experiments', items: analytics('Experiments') },
+  {
+    label: 'Build',
+    items: [
+      { slug: 'reviews', label: 'Code reviews', icon: ShieldCheck },
+      { slug: 'feedback', label: 'Player feedback', icon: MessageSquareText },
+    ],
+  },
+  {
+    label: 'Configure',
+    items: [
+      ...analytics('Configure'),
+      { slug: 'settings', label: 'Game settings', icon: Settings },
+    ],
+  },
+];
+
+/** The label of the section a path is on, for the breadcrumb. */
+export function experienceSectionLabel(slug: string): string {
+  for (const group of EXPERIENCE_NAV) {
+    const item = group.items.find((entry) => entry.slug === slug);
+    if (item) return item.label;
+  }
+  return slug === 'audits' ? 'Code reviews' : 'Game home';
+}

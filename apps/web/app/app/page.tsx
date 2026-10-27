@@ -4,20 +4,21 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { FullPageLoading } from '@/components/app/auth-gate';
 import { ErrorState } from '@/components/states';
-import { useOrgs } from '@/lib/queries';
+import { useMe, useOrgs } from '@/lib/queries';
 
 const LAST_ORG_KEY = 'lf:last-org';
 
 export default function AppIndex() {
+  const me = useMe();
   const orgs = useOrgs();
   const router = useRouter();
 
   useEffect(() => {
-    if (!orgs.data) {
+    if (!orgs.data || !me.data) {
       return;
     }
     if (orgs.data.length === 0) {
-      router.replace('/app/new');
+      router.replace(me.data.user.onboarded ? '/app/new' : '/app/welcome');
       return;
     }
     let last: string | null = null;
@@ -28,7 +29,7 @@ export default function AppIndex() {
     }
     const target = orgs.data.find((item) => item.org.slug === last) ?? orgs.data[0];
     router.replace(`/app/${target?.org.slug ?? 'new'}`);
-  }, [orgs.data, router]);
+  }, [orgs.data, me.data, router]);
 
   if (orgs.isError) {
     return (

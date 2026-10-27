@@ -172,11 +172,34 @@ export const UsernameSchema = z
     'Use 3 to 32 letters, digits, dots, dashes or underscores, starting with a letter or digit',
   );
 
+/** "What's your role?" on the first-run screen; it tailors suggestions, never permissions. */
+export const JOB_ROLES = [
+  'developer',
+  'designer',
+  'analyst',
+  'marketing',
+  'publishing',
+  'founder',
+  'other',
+] as const;
+export const JobRoleSchema = z.enum(JOB_ROLES);
+export type JobRole = z.infer<typeof JobRoleSchema>;
+
+/** "Where would you like to start?": the first page after the studio is set up. */
+export const START_WITH = ['analytics', 'code', 'liveops', 'agent'] as const;
+export const StartWithSchema = z.enum(START_WITH);
+export type StartWith = z.infer<typeof StartWithSchema>;
+
 export const UpdateProfileRequestSchema = z
   .object({
     displayName: DisplayNameSchema.optional(),
     /** Null removes the username. */
     username: UsernameSchema.nullable().optional(),
+    jobRole: JobRoleSchema.optional(),
+    startWith: StartWithSchema.optional(),
+    productNews: z.boolean().optional(),
+    /** Marks the "Let's get to know you" step done. Only true is accepted. */
+    onboarded: z.literal(true).optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');

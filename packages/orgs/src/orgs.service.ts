@@ -7,6 +7,7 @@ import {
   type CreateInviteLinkRequest,
   type CreateOrgRequest,
   type InvitationDto,
+  type MyInvitationDto,
   type InviteLinkCreatedDto,
   type InviteLinkDto,
   type InviteLinkPreviewDto,
@@ -19,6 +20,7 @@ import {
 import {
   isUniqueViolation,
   type DatabaseClient,
+  type Invitation,
   type InviteLink,
   type Membership,
   type Organization,
@@ -686,12 +688,68 @@ export class OrgsService {
 
   /** Accepts an invitation for the signed-in user. Single use; email must match. */
   async acceptInvitation(user: User, token: string, request: RequestMeta): Promise<OrgWithRole> {
-    const now = this.clock();
-    const invalid = new AppError('not_found', 'This invitation is invalid or has expired.');
     const invitation = await this.db.invitation.findUnique({
       where: { tokenHash: hashToken(token) },
       include: { org: true },
     });
+    return this.claimInvitation(user, invitation, request);
+  }
+
+  /**
+   * Pending invitations sent to the member's own address, for "Waiting for an invite?". Only a
+   * verified address counts: otherwise anyone could sign up with a teammate's email and see them.
+   */
+  async listMyInvitations(user: User): Promise<MyInvitationDto[]> {
+    if (user.emailVerifiedAt === null) {
+      return [];
+    }
+    const invitations = await this.db.invitation.findMany({
+      where: {
+        email: user.email,
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: this.clock() },
+        org: { deletedAt: null },
+      },
+      include: { org: true },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    return invitations.map((invitation) => ({
+      id: invitation.id,
+      orgName: invitation.org.name,
+      role: invitation.role,
+      expiresAt: invitation.expiresAt.toISOString(),
+    }));
+  }
+
+  /** Joins from the onboarding list. Same rules as the emailed link, plus a verified email. */
+  async acceptMyInvitation(
+    user: User,
+    invitationId: string,
+    request: RequestMeta,
+  ): Promise<OrgWithRole> {
+    if (user.emailVerifiedAt === null) {
+      throw new AppError('forbidden', 'Verify your email address first, then join from here.');
+    }
+    const invitation = await this.db.invitation.findUnique({
+      where: { id: invitationId },
+      include: { org: true },
+    });
+    if (invitation && invitation.email !== user.email) {
+      // Somebody else's invitation looks exactly like one that does not exist.
+      return this.claimInvitation(user, null, request);
+    }
+    return this.claimInvitation(user, invitation, request);
+  }
+
+  private async claimInvitation(
+    user: User,
+    invitation: (Invitation & { org: Organization }) | null,
+    request: RequestMeta,
+  ): Promise<OrgWithRole> {
+    const now = this.clock();
+    const invalid = new AppError('not_found', 'This invitation is invalid or has expired.');
     if (
       !invitation ||
       invitation.acceptedAt !== null ||

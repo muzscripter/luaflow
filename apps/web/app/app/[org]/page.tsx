@@ -116,6 +116,15 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       </header>
       <PageBody className="space-y-10 pt-2 lg:space-y-12 lg:pt-2">
         <SetupChecklist hasReleases={data.releases.length > 0} />
+        {/* The studio's games come first, like a portfolio; each opens its own menu. */}
+        {active.length > 0 ? (
+          <Section
+            title="Your games"
+            action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
+          >
+            <GameCards projects={active} limit={6} />
+          </Section>
+        ) : null}
         {empty ? null : (
           <>
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-3 lg:grid-cols-6">
@@ -167,14 +176,6 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
             </div>
           </>
         )}
-        {active.length > 0 ? (
-          <Section
-            title="Your games"
-            action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
-          >
-            <GameCards projects={active} limit={6} />
-          </Section>
-        ) : null}
       </PageBody>
     </>
   );
@@ -475,7 +476,7 @@ function targetHref(item: AttentionItemDto, href: (path?: string) => string): st
     case 'release':
       return href(`/releases/${item.target.releaseId}`);
     case 'finding':
-      return href(`/experiences/${item.target.projectId}?tab=findings`);
+      return href(`/experiences/${item.target.projectId}/reviews`);
     case 'event':
       return href(`/liveops/${item.target.eventId}`);
   }

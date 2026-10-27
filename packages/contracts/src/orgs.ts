@@ -113,6 +113,17 @@ export const InvitationParamsSchema = z
   .object({ orgId: IdSchema, invitationId: IdSchema })
   .strict();
 
+/** An invitation addressed to the signed-in member's own verified email ("Waiting for an invite?"). */
+export const MyInvitationDtoSchema = z.object({
+  id: IdSchema,
+  orgName: z.string(),
+  role: OrgRoleSchema,
+  expiresAt: z.iso.datetime(),
+});
+export type MyInvitationDto = z.infer<typeof MyInvitationDtoSchema>;
+
+export const MyInvitationParamsSchema = z.object({ invitationId: IdSchema }).strict();
+
 export const AcceptInvitationRequestSchema = z
   .object({ token: z.string().min(20).max(200) })
   .strict();

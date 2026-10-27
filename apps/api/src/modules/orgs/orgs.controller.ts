@@ -10,6 +10,7 @@ import {
   InviteLinkParamsSchema,
   InviteLinkTokenRequestSchema,
   MemberParamsSchema,
+  MyInvitationParamsSchema,
   OrgParamsSchema,
   UpdateOrgRequestSchema,
   type AcceptInvitationRequest,
@@ -23,6 +24,7 @@ import {
   type InviteLinkPreviewDto,
   type InviteLinkTokenRequest,
   type MemberDto,
+  type MyInvitationDto,
   type OrgDto,
   type OrgWithRole,
   type UpdateOrgRequest,
@@ -151,6 +153,21 @@ export class OrgsController {
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.orgs.revokeInvitation(ctx, params.invitationId, meta);
+  }
+
+  @Get('invitations/mine')
+  async myInvitations(@Auth() auth: RequestAuth): Promise<{ invitations: MyInvitationDto[] }> {
+    return { invitations: await this.orgs.listMyInvitations(auth.user) };
+  }
+
+  @Post('invitations/mine/:invitationId/accept')
+  @HttpCode(200)
+  async acceptMine(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(MyInvitationParamsSchema)) params: { invitationId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<OrgWithRole> {
+    return this.orgs.acceptMyInvitation(auth.user, params.invitationId, meta);
   }
 
   @Post('invitations/accept')

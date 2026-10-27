@@ -1,0 +1,216 @@
+'use client';
+
+import { Check, Settings } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { useOrg } from '@/components/app/org-context';
+import { PageBody } from '@/components/app/page-header';
+import { ExperienceInsights } from '@/components/insights/experience-insights';
+import { PinButton } from '@/components/library/pin-button';
+import { LoadingState } from '@/components/states';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
+import { roleLabel } from '@/lib/roles';
+import { useExperience } from '../experience-context';
+import { GameIcon } from '../game-icon';
+import { ConnectPreview } from '../previews';
+import { useSetupStatus } from '../setup-status';
+import { ReviewSummary } from './reviews';
+
+/** The game's front page: who it belongs to, then either how to connect it or its numbers. */
+export function GameHomePage() {
+  const { project } = useExperience();
+  const status = useSetupStatus();
+  return (
+    <>
+      <GameHeader />
+      <PageBody className="space-y-8">
+        {status.pending ? (
+          <LoadingState />
+        ) : status.analytics.connected ? (
+          <Numbers />
+        ) : (
+          <ConnectGame />
+        )}
+        {project.lastAudit ? <ReviewSummary project={project} /> : null}
+      </PageBody>
+    </>
+  );
+}
+
+function GameHeader() {
+  const { org, role } = useOrg();
+  const { project, href } = useExperience();
+  const meta: [string, ReactNode][] = [
+    ['Role', roleLabel(role)],
+    ['Studio', org.name],
+    ['Platform', 'Roblox'],
+    ['Universe', project.robloxUniverseId ?? 'Not linked'],
+  ];
+  return (
+    <header className="border-b border-line">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+        <GameIcon project={project} className="size-14 rounded-xl text-xl" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-xl font-semibold tracking-[-0.02em]">{project.name}</h1>
+          <dl className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            {meta.map(([label, value]) => (
+              <div key={label} className="flex items-center gap-1.5">
+                <dt className="text-fg-3">{label}</dt>
+                <dd className={cn('text-fg-2', label === 'Universe' && 'font-mono')}>{value}</dd>
+              </div>
+            ))}
+            {project.status === 'ARCHIVED' ? <dd className="text-warn">Archived</dd> : null}
+          </dl>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <PinButton kind="experience" id={project.id} />
+          <Button asChild variant="ghost" size="sm">
+            <Link href={href('settings')}>
+              <Settings aria-hidden />
+              <span className="sr-only">Game settings</span>
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Roblox's numbers for this game, with the charted metric kept in the URL for AI citations. */
+function Numbers() {
+  const { project, href } = useExperience();
+  const params = useSearchParams();
+  const router = useRouter();
+  return (
+    <ExperienceInsights
+      project={project}
+      selected={params.get('metric')}
+      onSelect={(metric) => router.replace(`${href()}?metric=${metric}`, { scroll: false })}
+    />
+  );
+}
+
+interface Step {
+  title: string;
+  body: string;
+  done: boolean;
+  optional?: boolean;
+  action?: { label: string; href: string };
+}
+
+/** "Let's get your game connected": numbered steps, each ticked as it is done. */
+function ConnectGame() {
+  const { href } = useOrg();
+  const { href: gameHref } = useExperience();
+  const status = useSetupStatus();
+  const { row } = status.analytics;
+  const steps: Step[] = [
+    {
+      title: 'Link the Roblox universe',
+      body: 'Tell ShipLua which Roblox experience this is, so it knows whose numbers to read.',
+      done: status.universeLinked,
+      action: { label: 'Open game settings', href: gameHref('settings') },
+    },
+    {
+      title: 'Connect Roblox analytics',
+      body:
+        row && row.state !== 'connected' && row.state !== 'needs_universe'
+          ? row.detail
+          : 'Sign in with Roblox and allow analytics reading. The game owner, or a group admin for group games, approves it.',
+      done: status.analytics.connected,
+      action: { label: 'Open Integrations', href: href('/integrations') },
+    },
+    {
+      title: 'Install the Studio plugin',
+      body: 'Send scripts for code reviews straight from Studio, without exporting files.',
+      done: status.studioConnected,
+      optional: true,
+      action: { label: 'Get the plugin', href: `${href('/settings')}?tab=studio` },
+    },
+    {
+      title: 'Run a first code review',
+      body: 'Checks data saves, session locks, leaks and remote spam in your scripts.',
+      done: status.reviewed,
+      optional: true,
+      action: { label: 'Open Code reviews', href: gameHref('reviews') },
+    },
+  ];
+  const next = steps.find((step) => !step.done);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+      <section className="rounded-lg bg-surface p-6 hairline shadow-panel sm:p-8">
+        <h2 className="text-lg font-semibold tracking-[-0.01em]">Let’s get your game connected</h2>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-fg-2">
+          A few steps and this page fills with your players, retention, revenue and game health,
+          read from Roblox.
+        </p>
+        <ol className="mt-6 space-y-5 border-t border-line pt-6">
+          {steps.map((step, index) => (
+            <li key={step.title} className="flex gap-4">
+              <span
+                className={cn(
+                  'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium',
+                  step.done ? 'bg-ok/15 text-ok' : 'bg-surface-3 text-fg-2 hairline',
+                )}
+              >
+                {step.done ? <Check aria-label="Done" className="size-3.5" /> : index + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className={cn('text-sm font-medium', step.done ? 'text-fg-3' : 'text-fg')}>
+                  {step.title}
+                  {step.optional ? (
+                    <span className="ml-2 text-xs font-normal text-fg-3">Optional</span>
+                  ) : null}
+                </p>
+                {step.done ? null : (
+                  <>
+                    <p className="mt-0.5 text-sm leading-6 text-fg-3">{step.body}</p>
+                    {step.action && step === next ? (
+                      <Button asChild variant="primary" size="sm" className="mt-3">
+                        <Link href={step.action.href}>{step.action.label}</Link>
+                      </Button>
+                    ) : step.action ? (
+                      <Link
+                        href={step.action.href}
+                        className="mt-1 inline-block text-xs text-fg-2 underline underline-offset-4 hover:text-fg"
+                      >
+                        {step.action.label}
+                      </Link>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <aside className="space-y-4">
+        <div className="relative overflow-hidden rounded-lg bg-bg-subtle hairline">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgb(47_91_255/0.16),transparent_60%)]"
+          />
+          <ConnectPreview />
+        </div>
+        <section className="rounded-lg bg-surface p-4 hairline">
+          <h2 className="text-sm font-medium">Integration</h2>
+          <p className="mt-3 flex items-center gap-2 rounded-md bg-brand/[0.08] px-3 py-2 text-sm text-fg-2 ring-1 ring-brand/25">
+            <span
+              aria-hidden
+              className="size-3 animate-spin rounded-full border-2 border-brand/30 border-t-brand"
+            />
+            Waiting for Roblox analytics…
+          </p>
+          <Link
+            href={gameHref('integration')}
+            className="mt-3 inline-block text-xs text-fg-2 underline underline-offset-4 hover:text-fg"
+          >
+            See every data source
+          </Link>
+        </section>
+      </aside>
+    </div>
+  );
+}

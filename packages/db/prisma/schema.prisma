@@ -29,6 +29,11 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  /// First-run answers ("Let's get to know you"); they tailor suggestions, never permissions.
+  jobRole          String?    @map("job_role") @db.VarChar(32)
+  startWith        String?    @map("start_with") @db.VarChar(32)
+  productNews      Boolean    @default(false) @map("product_news")
+  onboardedAt      DateTime?  @map("onboarded_at") @db.Timestamptz(3)
 
   password        PasswordCredential?
   sessions        Session[]

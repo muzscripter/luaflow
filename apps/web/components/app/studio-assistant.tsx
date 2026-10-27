@@ -278,7 +278,7 @@ function AskPanel({
         <p className="mt-2 text-xs text-fg-3">
           Tip: answers get much better with player feedback.{' '}
           <Link
-            href={href(`/experiences/${project.id}?tab=feedback`)}
+            href={href(`/experiences/${project.id}/feedback`)}
             className="text-fg underline underline-offset-4"
           >
             Add some

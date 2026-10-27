@@ -1,12 +1,11 @@
 'use client';
 
-import type { StudioTokenDto } from '@luaflow/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   Boxes,
   Check,
   ChevronDown,
-  ChevronsUpDown,
   LogOut,
   Menu,
   Plus,
@@ -17,7 +16,7 @@ import {
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DropdownMenu, Dialog } from 'radix-ui';
-import { Fragment, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { AgentDock } from '@/components/ai/agent-dock';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
 import { InboxBadge } from '@/components/trust/inbox-badge';
@@ -25,13 +24,14 @@ import { ReportProblemDialog, openReportDialog } from '@/components/trust/report
 import { QuickAsk } from '@/components/ai/quick-ask';
 import { LogoMark } from '@/components/brand';
 import { SidebarLibrary } from '@/components/library/sidebar-library';
-import { useActiveProject } from '@/lib/active-project';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { roleLabel } from '@/lib/roles';
-import { useConnections, useMe, useMembers, useOrgs, useProjects } from '@/lib/queries';
+import { useMe, useOrgs, useProjects } from '@/lib/queries';
 import { NewTaskDialog } from '@/components/work/new-task-dialog';
-import { NAV_GROUPS, NAV_TOP, NAV_TRY, type NavItem } from './nav';
+import { GameIcon } from '@/components/experience/game-icon';
+import { EXPERIENCE_NAV, type ExperienceNavItem } from '@/components/experience/nav';
+import { NAV_GROUPS, NAV_TOP, type NavItem } from './nav';
 import { useOrg } from './org-context';
 import { StudioIcon } from './studio-icon';
 import { VerifyEmailBanner } from './verify-banner';
@@ -213,9 +213,21 @@ function NavGroup({
   );
 }
 
+/** The game whose pages are on screen, if any: inside a game the sidebar is that game's menu. */
+function useGameInView(): { projectId: string; base: string; section: string } | null {
+  const { href } = useOrg();
+  const pathname = usePathname();
+  const prefix = href('/experiences/');
+  if (!pathname.startsWith(prefix)) return null;
+  const [projectId, section = ''] = pathname.slice(prefix.length).split('/');
+  if (!projectId) return null;
+  return { projectId, base: `${prefix}${projectId}`, section };
+}
+
 function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
   const inDrawer = Boolean(onNavigate);
   const { href } = useOrg();
+  const game = useGameInView();
   return (
     <>
       <div className={cn('flex items-center gap-0.5 px-2.5 pt-2.5', inDrawer && 'pr-12')}>
@@ -242,29 +254,135 @@ function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
           }
         />
       </div>
-      <div className="px-2.5 pt-1.5">
-        <ProjectSwitcher />
-      </div>
-      <nav
-        aria-label="Workspace"
-        className="scrollbar-thin flex-1 overflow-y-auto px-2.5 pt-2 pb-4"
-      >
-        <Suspense>
-          <TopNav onNavigate={onNavigate} />
-          {NAV_GROUPS.map((group, index) => (
-            <Fragment key={group.label}>
-              <NavGroup label={group.label} items={group.items} onNavigate={onNavigate} />
-              {index === 0 ? <ExperiencesNav onNavigate={onNavigate} /> : null}
-            </Fragment>
-          ))}
-          <SidebarLibrary onNavigate={onNavigate} />
-          <TryGroup onNavigate={onNavigate} />
-        </Suspense>
-      </nav>
+      {game ? (
+        <GameNav game={game} onNavigate={onNavigate} />
+      ) : (
+        <nav aria-label="Studio" className="scrollbar-thin flex-1 overflow-y-auto px-2.5 pt-2 pb-4">
+          <Suspense>
+            <TopNav onNavigate={onNavigate} />
+            <ExperiencesNav onNavigate={onNavigate} />
+            {NAV_GROUPS.map((group) => (
+              <NavGroup
+                key={group.label}
+                label={group.label}
+                items={group.items}
+                onNavigate={onNavigate}
+              />
+            ))}
+            <SidebarLibrary onNavigate={onNavigate} />
+          </Suspense>
+        </nav>
+      )}
       <div className="px-2.5 pb-2.5">
         <UserMenu />
       </div>
     </>
+  );
+}
+
+/**
+ * One game's own menu, which replaces the studio menu while you are inside that game, like
+ * GameAnalytics. The way back to the studio is the first row.
+ */
+function GameNav({
+  game,
+  onNavigate,
+}: {
+  game: { projectId: string; base: string; section: string };
+  onNavigate?: (() => void) | undefined;
+}) {
+  const { org, href } = useOrg();
+  const project = useProjects(org.id).data?.find((p) => p.id === game.projectId);
+  const current = game.section === 'audits' ? 'reviews' : game.section;
+  return (
+    <nav aria-label="Experience" className="scrollbar-thin flex-1 overflow-y-auto px-2.5 pt-2 pb-4">
+      <Link href={href()} onClick={onNavigate} className={cn(navLink, 'text-fg-3')}>
+        <ArrowLeft aria-hidden className="size-4 shrink-0" />
+        <span className="truncate">Studio home</span>
+      </Link>
+      <Link
+        href={game.base}
+        onClick={onNavigate}
+        className="mt-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-surface-2/70"
+      >
+        {project ? (
+          <GameIcon project={project} className="size-6 rounded-md text-2xs" />
+        ) : (
+          <span aria-hidden className="size-6 shrink-0 rounded-md bg-surface-3" />
+        )}
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
+          {project?.name ?? 'Experience'}
+        </span>
+      </Link>
+      {EXPERIENCE_NAV.map((group) => (
+        <GameNavGroup
+          key={group.label}
+          label={group.label}
+          items={group.items}
+          base={game.base}
+          current={current}
+          onNavigate={onNavigate}
+        />
+      ))}
+    </nav>
+  );
+}
+
+function GameNavGroup({
+  label,
+  items,
+  base,
+  current,
+  onNavigate,
+}: {
+  label: string;
+  items: ExperienceNavItem[];
+  base: string;
+  current: string;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const [folded, toggle] = useFolded(`game:${label}`);
+  return (
+    <div className="mt-4">
+      <button
+        type="button"
+        aria-expanded={!folded}
+        onClick={toggle}
+        className="mb-0.5 flex h-6 items-center gap-1 rounded-sm px-2 text-2xs font-medium text-fg-3 hover:text-fg-2"
+      >
+        {label}
+        <ChevronDown
+          aria-hidden
+          className={cn('size-3 transition-transform', folded && '-rotate-90')}
+        />
+      </button>
+      {folded ? null : (
+        <ul className="space-y-px">
+          {items.map((item) => {
+            const active = item.slug === current;
+            return (
+              <li key={item.slug || 'home'}>
+                <Link
+                  href={item.slug ? `${base}/${item.slug}` : base}
+                  onClick={onNavigate}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(navLink, active && 'bg-surface-2 text-fg')}
+                >
+                  <item.icon
+                    className={cn(
+                      'size-4 shrink-0 text-fg-3 group-hover:text-fg-2',
+                      active && 'text-fg',
+                    )}
+                    aria-hidden
+                  />
+                  <span className="flex-1 truncate">{item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -286,7 +404,7 @@ function TopNav({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   );
 }
 
-/** Each experience by name; its insights, code reviews and store are tabs on its page. */
+/** Each experience by name. Opening one swaps this menu for that game's own menu. */
 function ExperiencesNav({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   const { org, href } = useOrg();
   const pathname = usePathname();
@@ -319,12 +437,7 @@ function ExperiencesNav({ onNavigate }: { onNavigate?: (() => void) | undefined 
                   aria-current={active ? 'page' : undefined}
                   className={cn(navLink, active && 'bg-surface-2 text-fg')}
                 >
-                  <span
-                    aria-hidden
-                    className="flex size-4 shrink-0 items-center justify-center rounded-[4px] bg-surface-3 text-[9px] font-semibold text-fg-2 hairline"
-                  >
-                    {project.name.slice(0, 1).toUpperCase()}
-                  </span>
+                  <GameIcon project={project} className="size-4 rounded-[4px] text-[9px]" />
                   <span className="flex-1 truncate">{project.name}</span>
                 </Link>
               </li>
@@ -355,30 +468,6 @@ function ExperiencesNav({ onNavigate }: { onNavigate?: (() => void) | undefined 
       )}
     </div>
   );
-}
-
-/** Setup worth trying. Each item disappears once it is done; the group goes when all are. */
-function TryGroup({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
-  const { org, can } = useOrg();
-  const connections = useConnections(org.id, can('connection.read'));
-  const tokens = useQuery({
-    queryKey: ['orgs', org.id, 'studio'],
-    queryFn: async () =>
-      (await apiFetch<{ items: StudioTokenDto[] }>(`/orgs/${org.id}/studio/tokens`)).items,
-    enabled: can('studio.read'),
-  });
-  const members = useMembers(org.id);
-  const done: Record<string, boolean> = {
-    'Invite people': !can('member.invite') || (members.data ?? []).length > 1,
-    'Connect Roblox':
-      !can('connection.read') || (connections.data?.items ?? []).some((c) => c.status === 'ACTIVE'),
-    'Install the Studio plugin': !can('studio.read') || (tokens.data ?? []).length > 0,
-  };
-  // Until the answers arrive, show nothing rather than items that may vanish a moment later.
-  if (connections.isPending && can('connection.read')) return null;
-  const items = NAV_TRY.filter((item) => !done[item.label]);
-  if (items.length === 0) return null;
-  return <NavGroup label="Try" items={items} onNavigate={onNavigate} />;
 }
 
 function WorkspaceSwitcher() {
@@ -418,64 +507,6 @@ function WorkspaceSwitcher() {
             <Link href="/app/new">
               <Plus className="size-3.5" aria-hidden />
               New studio
-            </Link>
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-}
-
-/**
- * The experience the member is focused on. It sets what the assistant is asked about and is
- * remembered on this browser; pages still show the whole studio.
- */
-function ProjectSwitcher() {
-  const { org, href } = useOrg();
-  const { project, projects, setProjectId } = useActiveProject(org.id);
-  if (projects.length === 0) {
-    return (
-      <Link
-        href={href('/experiences')}
-        className="flex h-8 items-center gap-2 rounded-md px-2 text-xs text-fg-3 hover:bg-surface-2 hover:text-fg"
-      >
-        <Plus aria-hidden className="size-3.5" />
-        Add your game
-      </Link>
-    );
-  }
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        aria-label={`Experience: ${project?.name ?? 'All experiences'}`}
-        className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-fg-2 hover:bg-surface-2 hover:text-fg focus-visible:bg-surface-2"
-      >
-        <Boxes aria-hidden className="size-3.5 text-fg-3" />
-        <span className="min-w-0 flex-1 truncate">{project?.name ?? 'All experiences'}</span>
-        <ChevronsUpDown className="size-3 text-fg-3" aria-hidden />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuContent, 'w-64')}>
-          <DropdownMenu.Label className="px-2 py-1.5 text-2xs font-medium text-fg-3">
-            Focus on an experience
-          </DropdownMenu.Label>
-          {[{ id: '', name: 'All experiences' }, ...projects].map((item) => (
-            <DropdownMenu.Item
-              key={item.id || 'all'}
-              className={menuItem}
-              onSelect={() => setProjectId(item.id)}
-            >
-              <span className="min-w-0 flex-1 truncate">{item.name}</span>
-              {(project?.id ?? '') === item.id ? (
-                <Check className="size-3.5 text-fg-2" aria-label="Current" />
-              ) : null}
-            </DropdownMenu.Item>
-          ))}
-          <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/experiences')}>
-              <Plus className="size-3.5" aria-hidden />
-              Add an experience
             </Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
