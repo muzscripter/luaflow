@@ -6,6 +6,7 @@ import { Loader2, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment, useState } from 'react';
 import { Confirmation } from '@/components/ai/confirmation';
+import { PlanSteps } from '@/components/ai/plan';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
@@ -47,6 +48,21 @@ export function DraftList({
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  // Plan steps left unticked, per draft. Every step starts ticked.
+  const [skipped, setSkipped] = useState<Record<string, number[]>>({});
+  const stepsOf = (draft: TaskDraftDto) => {
+    const count = planTasks(draft)?.length ?? 0;
+    const off = skipped[draft.id] ?? [];
+    return Array.from({ length: count }, (_, index) => index + 1).filter((n) => !off.includes(n));
+  };
+  const toggleStep = (draftId: string, step: number) =>
+    setSkipped((all) => {
+      const off = all[draftId] ?? [];
+      return {
+        ...all,
+        [draftId]: off.includes(step) ? off.filter((n) => n !== step) : [...off, step],
+      };
+    });
   const canDecide = (draft: TaskDraftDto) =>
     can('task.write') &&
     (draft.kind !== 'RELEASE_PLAN' || can('release.manage')) &&
@@ -59,14 +75,20 @@ export function DraftList({
     setError(caught instanceof ApiError ? caught.message : 'That did not work. Try again.');
 
   const accept = useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id, steps }: { id: string; steps?: number[] }) =>
       apiFetch<{ draft: TaskDraftDto; task: TaskDetailDto | null }>(
         `/orgs/${org.id}/task-drafts/${id}/accept`,
-        { method: 'POST', body: {}, csrfToken },
+        { method: 'POST', body: steps ? { steps } : {}, csrfToken },
       ),
     onSuccess: ({ draft, task }) => {
       setError(null);
       if (task && draft.kind === 'TASK') onAccepted?.(task.number);
+      if (draft.kind === 'WORK_PLAN') {
+        toast({
+          title: 'Plan accepted',
+          description: plural(draft.createdTasks.filter(Boolean).length, 'task') + ' created',
+        });
+      }
       if (draft.created) {
         toast({
           title: draft.created.type === 'release' ? 'Release created' : 'Event created',
@@ -97,7 +119,9 @@ export function DraftList({
       <FormError message={error} />
       <ul className="space-y-2">
         {visible.map((draft) => {
-          const busy = accept.isPending && accept.variables === draft.id;
+          const busy = accept.isPending && accept.variables?.id === draft.id;
+          const plan = planTasks(draft);
+          const chosen = stepsOf(draft);
           const decided = draft.status !== 'PENDING';
           const createdHref = draft.created
             ? href(
@@ -132,6 +156,8 @@ export function DraftList({
                               Open {draft.created.name}
                             </Link>
                           </>
+                        ) : draft.kind === 'WORK_PLAN' ? (
+                          `Accepted, ${plural(draft.createdTasks.filter(Boolean).length, 'task')} created`
                         ) : (
                           `Accepted${draft.taskNumber ? ` as task #${draft.taskNumber}` : ''}`
                         )
@@ -144,11 +170,18 @@ export function DraftList({
                       <Button
                         variant="secondary"
                         size="sm"
-                        disabled={busy}
-                        onClick={() => accept.mutate(draft.id)}
+                        disabled={busy || (plan !== null && plan.length > 0 && chosen.length === 0)}
+                        onClick={() =>
+                          accept.mutate({
+                            id: draft.id,
+                            ...(plan && chosen.length < plan.length ? { steps: chosen } : {}),
+                          })
+                        }
                       >
                         {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                        {ACCEPT_LABEL[draft.kind]}
+                        {plan && chosen.length < plan.length
+                          ? `${ACCEPT_LABEL[draft.kind]} with ${plural(chosen.length, 'step')}`
+                          : ACCEPT_LABEL[draft.kind]}
                       </Button>
                       <Button
                         variant="ghost"
@@ -168,7 +201,13 @@ export function DraftList({
                   ) : null
                 }
               >
-                <DraftBody draft={draft} />
+                <DraftBody
+                  draft={draft}
+                  selected={chosen}
+                  onToggle={
+                    !decided && canDecide(draft) ? (step) => toggleStep(draft.id, step) : undefined
+                  }
+                />
               </Confirmation>
             </li>
           );
@@ -183,6 +222,7 @@ const ASKS: Record<TaskDraftDto['kind'], string> = {
   TASK_UPDATE: 'wants to change a task',
   RELEASE_PLAN: 'proposes a release plan',
   EVENT_PLAN: 'proposes a LiveOps event plan',
+  WORK_PLAN: 'proposes a plan of tasks',
 };
 
 const ACCEPT_LABEL: Record<TaskDraftDto['kind'], string> = {
@@ -190,10 +230,26 @@ const ACCEPT_LABEL: Record<TaskDraftDto['kind'], string> = {
   TASK_UPDATE: 'Apply change',
   RELEASE_PLAN: 'Create release',
   EVENT_PLAN: 'Create event',
+  WORK_PLAN: 'Create tasks',
 };
 
+/** The steps of a plan proposal, or null for a single task or a task change. */
+function planTasks(draft: TaskDraftDto) {
+  const payload = draft.payload;
+  if (!payload || payload.kind === 'TASK_UPDATE') return null;
+  return payload.plan.tasks;
+}
+
 /** What accepting would do, in plain text. Everything here came from an AI tool. */
-function DraftBody({ draft }: { draft: TaskDraftDto }) {
+function DraftBody({
+  draft,
+  selected,
+  onToggle,
+}: {
+  draft: TaskDraftDto;
+  selected: number[];
+  onToggle: ((step: number) => void) | undefined;
+}) {
   const lookups = useWorkLookups();
   const payload = draft.payload;
   if (!payload) {
@@ -237,34 +293,37 @@ function DraftBody({ draft }: { draft: TaskDraftDto }) {
       </>
     );
   }
-  const plan = payload.plan;
+  const decided = draft.status !== 'PENDING';
+  const objective = 'objective' in payload.plan ? payload.plan.objective : undefined;
+  const description = 'description' in payload.plan ? payload.plan.description : undefined;
   const when =
     payload.kind === 'RELEASE_PLAN'
       ? payload.plan.targetDate
         ? `Target ${formatDay(payload.plan.targetDate)}`
         : 'No target date'
-      : eventWindow(payload.plan);
+      : payload.kind === 'EVENT_PLAN'
+        ? eventWindow(payload.plan)
+        : null;
+  const tasks = payload.plan.tasks;
   return (
     <>
-      <p className="text-xs text-fg-3">
-        {when}
-        {', '}
-        {plural(plan.tasks.length, 'task')}
+      {objective ? <p className="text-xs text-fg-2">{objective}</p> : null}
+      <p className="mt-0.5 text-xs text-fg-3">
+        {when ? `${when}, ` : ''}
+        {plural(tasks.length, 'step')}
+        {!decided && onToggle && tasks.length > 1 ? '. Untick any step you do not want.' : ''}
       </p>
-      {plan.description ? (
-        <p className="mt-1 line-clamp-3 text-xs whitespace-pre-line text-fg-2">
-          {plan.description}
-        </p>
+      {description ? (
+        <p className="mt-1 line-clamp-3 text-xs whitespace-pre-line text-fg-2">{description}</p>
       ) : null}
-      {plan.tasks.length > 0 ? (
-        <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-fg-2">
-          {plan.tasks.slice(0, 8).map((task, index) => (
-            <li key={index}>{task.title}</li>
-          ))}
-          {plan.tasks.length > 8 ? (
-            <li className="list-none text-fg-3">and {plan.tasks.length - 8} more</li>
-          ) : null}
-        </ul>
+      {tasks.length > 0 ? (
+        <PlanSteps
+          steps={tasks}
+          selected={selected}
+          onToggle={onToggle}
+          created={draft.createdTasks}
+          decided={decided}
+        />
       ) : null}
       {payload.kind === 'EVENT_PLAN' && payload.plan.promotionPlan ? (
         <p className="mt-1.5 line-clamp-2 text-xs text-fg-3">
@@ -281,8 +340,12 @@ function Links({ draft }: { draft: TaskDraftDto }) {
   return (
     <p className="mt-1.5 flex flex-wrap gap-1">
       {draft.project ? <Tag>{draft.project.name}</Tag> : null}
-      {draft.release && draft.kind === 'TASK' ? <Tag>{draft.release.name}</Tag> : null}
-      {draft.event && draft.kind === 'TASK' ? <Tag>{draft.event.name}</Tag> : null}
+      {draft.release && (draft.kind === 'TASK' || draft.kind === 'WORK_PLAN') ? (
+        <Tag>{draft.release.name}</Tag>
+      ) : null}
+      {draft.event && (draft.kind === 'TASK' || draft.kind === 'WORK_PLAN') ? (
+        <Tag>{draft.event.name}</Tag>
+      ) : null}
     </p>
   );
 }

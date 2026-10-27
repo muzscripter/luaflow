@@ -33,7 +33,7 @@ function describeInput(summary: AgentRunStepDto['inputSummary']): string {
 }
 
 /** One recorded step as a line in the chain. Everything here was recorded, nothing is inferred. */
-function thoughtStep(step: AgentRunStepDto): ThoughtStep & { label: string } {
+export function thoughtStep(step: AgentRunStepDto): ThoughtStep & { label: string } {
   const ms = step.durationMs !== null ? `${(step.durationMs / 1000).toFixed(1)} s` : null;
   if (step.kind === 'MODEL') {
     const tokens =
@@ -65,7 +65,7 @@ function thoughtStep(step: AgentRunStepDto): ThoughtStep & { label: string } {
   if (step.kind === 'PROPOSAL') {
     return {
       icon: ListPlus,
-      label: `Proposed a task: ${step.outputSummary ?? ''}`,
+      label: `${step.toolName === 'draft_task' || !step.toolName ? 'Proposed a task' : toolLabel(step.toolName).replace(/^Propose/, 'Proposed')}: ${step.outputSummary ?? ''}`,
       description: 'Waits for a person to accept it',
     };
   }

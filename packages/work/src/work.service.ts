@@ -12,6 +12,7 @@ import {
   type CreateTaskRequest,
   type CreateLiveOpsEventRequest,
   type EventPlan,
+  type WorkPlan,
   type LiveOpsEventDetailDto,
   type LiveOpsEventDto,
   type LiveOpsEventListQuery,
@@ -642,6 +643,7 @@ export class WorkService {
   ): Promise<TaskDraftDto> {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
+    assertPlanDependencies(plan.tasks);
     return withTenant(this.db, orgId, async (tx) => {
       await this.validateLinks(tx, orgId, { projectId: plan.projectId ?? null });
       await this.validatePlanTasks(tx, orgId, plan.tasks);
@@ -664,6 +666,7 @@ export class WorkService {
   ): Promise<TaskDraftDto> {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
+    assertPlanDependencies(plan.tasks);
     return withTenant(this.db, orgId, async (tx) => {
       await this.validateLinks(tx, orgId, {
         projectId: plan.projectId ?? null,
@@ -678,6 +681,38 @@ export class WorkService {
         description: plan.description ?? null,
         projectId: plan.projectId ?? null,
         payload: { kind: 'EVENT_PLAN', plan },
+      });
+    });
+  }
+
+  /**
+   * An AI tool proposes tasks toward one objective inside work that already exists: an experience,
+   * a release or an event. Accepting needs task.write only; it creates tasks, nothing else.
+   */
+  async draftWorkPlan(
+    ctx: MembershipContext,
+    plan: WorkPlan,
+    origin: DraftOrigin,
+  ): Promise<TaskDraftDto> {
+    await this.authorizer.assertAllowed(ctx, 'task.write');
+    const orgId = ctx.org.id;
+    assertPlanDependencies(plan.tasks);
+    return withTenant(this.db, orgId, async (tx) => {
+      await this.validateLinks(tx, orgId, {
+        projectId: plan.projectId ?? null,
+        releaseId: plan.releaseId ?? null,
+        eventId: plan.eventId ?? null,
+      });
+      await this.validatePlanTasks(tx, orgId, plan.tasks);
+      await this.assertDraftRoom(tx, orgId);
+      return this.saveDraft(tx, ctx, origin, {
+        kind: 'WORK_PLAN',
+        title: plan.name,
+        description: plan.objective,
+        projectId: plan.projectId ?? null,
+        releaseId: plan.releaseId ?? null,
+        eventId: plan.eventId ?? null,
+        payload: { kind: 'WORK_PLAN', plan },
       });
     });
   }
@@ -765,13 +800,28 @@ export class WorkService {
           },
           request,
         );
-        await this.insertPlanTasks(tx, ctx, plan.tasks, {
+        decided.createdTaskIds = await this.insertPlanTasks(tx, ctx, plan.tasks, input.steps, {
           projectId: plan.projectId ?? null,
           releaseId: release.id,
           eventId: null,
         });
         decided.releaseId = release.id;
         metadata.releaseId = release.id;
+      } else if (payload.kind === 'WORK_PLAN') {
+        const plan = payload.plan;
+        await this.validateLinks(tx, orgId, {
+          projectId: plan.projectId ?? null,
+          releaseId: plan.releaseId ?? null,
+          eventId: plan.eventId ?? null,
+        });
+        await this.validatePlanTasks(tx, orgId, plan.tasks);
+        const created = await this.insertPlanTasks(tx, ctx, plan.tasks, input.steps, {
+          projectId: plan.projectId ?? null,
+          releaseId: plan.releaseId ?? null,
+          eventId: plan.eventId ?? null,
+        });
+        decided.createdTaskIds = created;
+        metadata.steps = created.filter(Boolean).length;
       } else {
         const plan = payload.plan;
         await this.validateLinks(tx, orgId, {
@@ -796,7 +846,7 @@ export class WorkService {
           },
           request,
         );
-        await this.insertPlanTasks(tx, ctx, plan.tasks, {
+        decided.createdTaskIds = await this.insertPlanTasks(tx, ctx, plan.tasks, input.steps, {
           projectId: plan.projectId ?? null,
           releaseId: null,
           eventId: event.id,
@@ -1694,7 +1744,16 @@ export class WorkService {
         select: { id: true, displayName: true },
       }),
       tx.task.findMany({
-        where: { orgId, id: { in: [...ids((r) => r.taskId), ...ids((r) => r.targetTaskId)] } },
+        where: {
+          orgId,
+          id: {
+            in: [
+              ...ids((r) => r.taskId),
+              ...ids((r) => r.targetTaskId),
+              ...new Set(rows.flatMap((r) => r.createdTaskIds.filter(Boolean))),
+            ],
+          },
+        },
         select: { id: true, number: true, title: true, status: true },
       }),
       tx.liveOpsEvent.findMany({
@@ -1740,6 +1799,7 @@ export class WorkService {
           displayName: 'Former member',
         },
         taskNumber: row.taskId ? (t.get(row.taskId)?.number ?? null) : null,
+        createdTasks: row.createdTaskIds.map((id) => (id ? (t.get(id) ?? null) : null)),
         createdAt: row.createdAt.toISOString(),
       };
     });
@@ -1760,10 +1820,12 @@ export class WorkService {
     ctx: MembershipContext,
     origin: DraftOrigin,
     data: {
-      kind: 'TASK_UPDATE' | 'RELEASE_PLAN' | 'EVENT_PLAN';
+      kind: 'TASK_UPDATE' | 'RELEASE_PLAN' | 'EVENT_PLAN' | 'WORK_PLAN';
       title: string;
       description: string | null;
       projectId: string | null;
+      releaseId?: string | null;
+      eventId?: string | null;
       targetTaskId?: string;
       payload: TaskDraftPayload;
     },
@@ -1780,6 +1842,8 @@ export class WorkService {
         title: data.title,
         description: data.description,
         projectId: data.projectId,
+        releaseId: data.releaseId ?? null,
+        eventId: data.eventId ?? null,
         source: origin.source,
         proposedById: ctx.membership.userId,
         tokenId: origin.tokenId ?? null,
@@ -1814,25 +1878,55 @@ export class WorkService {
     }
   }
 
+  /**
+   * Creates a plan's tasks, only the chosen steps when a person picked some, and links each to the
+   * earlier steps it depends on when both were created. Returns the task id per step ("" when the
+   * step was left out), so the plan can show each step's live status later.
+   */
   private async insertPlanTasks(
     tx: TransactionClient,
     ctx: MembershipContext,
     tasks: readonly PlanTask[],
+    steps: readonly number[] | undefined,
     links: { projectId: string | null; releaseId: string | null; eventId: string | null },
-  ): Promise<void> {
-    for (const task of tasks) {
-      await this.insertTask(tx, ctx, {
-        title: task.title,
-        description: task.description ?? null,
-        status: 'TODO',
-        priority: task.priority ?? 'NONE',
-        assigneeId: task.assigneeId ?? null,
-        dueDate: task.dueDate ?? null,
-        labels: ['ai-draft'],
-        findingId: null,
-        ...links,
-      });
+  ): Promise<string[]> {
+    const chosen = steps ? new Set(steps) : null;
+    if (chosen && [...chosen].some((step) => step > tasks.length)) {
+      throw new AppError('validation_failed', 'That plan has fewer steps.', [
+        { path: 'steps', message: `Pick steps 1 to ${tasks.length}` },
+      ]);
     }
+    const orgId = ctx.org.id;
+    const ids: string[] = [];
+    for (const [index, task] of tasks.entries()) {
+      if (chosen && !chosen.has(index + 1)) {
+        ids.push('');
+        continue;
+      }
+      ids.push(
+        await this.insertTask(tx, ctx, {
+          title: task.title,
+          description: task.description ?? null,
+          status: 'TODO',
+          priority: task.priority ?? 'NONE',
+          assigneeId: task.assigneeId ?? null,
+          dueDate: task.dueDate ?? null,
+          labels: ['ai-draft'],
+          findingId: null,
+          ...links,
+        }),
+      );
+    }
+    for (const [index, task] of tasks.entries()) {
+      const taskId = ids[index];
+      if (!taskId) continue;
+      for (const step of new Set(task.dependsOn ?? [])) {
+        const blockedById = ids[step - 1];
+        if (!blockedById || blockedById === taskId) continue;
+        await tx.taskDependency.create({ data: { orgId, taskId, blockedById } });
+      }
+    }
+    return ids;
   }
 
   private async validateLinks(
@@ -2079,5 +2173,21 @@ export class WorkService {
           }
         : null,
     };
+  }
+}
+
+/** A step may only wait on an earlier step, which also rules out cycles. */
+function assertPlanDependencies(tasks: readonly PlanTask[]): void {
+  for (const [index, task] of tasks.entries()) {
+    for (const step of task.dependsOn ?? []) {
+      if (step > index) {
+        throw new AppError('validation_failed', 'A plan step can only wait on an earlier step.', [
+          {
+            path: `tasks.${index}.dependsOn`,
+            message: `Step ${index + 1} cannot wait on step ${step}`,
+          },
+        ]);
+      }
+    }
   }
 }

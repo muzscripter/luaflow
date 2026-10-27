@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * LuaFlow design tokens.
+ * ShipLua design tokens.
  * Zinc neutrals carry the interface. One cool accent marks focus, links and the single data
  * series in charts; it never decorates. Green, amber and red are reserved for real states, and
  * severity has its own muted scale so a finding level never reads as brand colour.
@@ -25,6 +25,9 @@
   --color-fg-3: #71717a;
   --color-fg-4: #52525b;
   --color-accent: #93a4f4;
+  /* The homepage's cobalt. Only for the primary AI action, the composer focus and its one glow. */
+  --color-brand: #2f5bff;
+  --color-brand-hover: #4a70ff;
   --color-ok: #4cb782;
   --color-warn: #d9a441;
   --color-danger: #e5625e;

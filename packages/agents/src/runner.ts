@@ -20,6 +20,17 @@ export interface RunnerTool {
   /** True for the one tool that adds a draft; counts against the proposal cap. */
   draft?: boolean;
   run(args: unknown): Promise<unknown>;
+  /** Records in a result the answer may cite; only these can become citations. */
+  cite?(data: unknown): CitedSource[];
+}
+
+/** A record a tool returned, which an answer may cite by its ref (e.g. "task:42"). */
+export interface CitedSource {
+  ref: string;
+  kind: 'task' | 'release' | 'event' | 'finding' | 'experience' | 'metric';
+  label: string;
+  /** Where the app opens it; ids and numbers only. */
+  target: Record<string, string | number>;
 }
 
 export interface RunnerCaps {
@@ -67,6 +78,8 @@ export interface RunnerUsage {
   peakInputTokens: number | null;
   toolCalls: number;
   proposals: number;
+  /** Every record the tools returned that an answer could cite, by ref. */
+  seen: Map<string, CitedSource>;
 }
 
 export type RunnerResult =
@@ -75,6 +88,16 @@ export type RunnerResult =
 
 const MAX_RESULT_CHARS = 40_000;
 const MAX_SUMMARY_CHARS = 500;
+const MAX_SOURCES = 400;
+
+function safeCite(tool: RunnerTool, data: unknown): CitedSource[] {
+  if (!tool.cite) return [];
+  try {
+    return tool.cite(data);
+  } catch {
+    return [];
+  }
+}
 
 /**
  * The agent loop: ask the model, run the tool calls it makes through the gate, feed the results
@@ -102,6 +125,7 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
     peakInputTokens: null,
     toolCalls: 0,
     proposals: 0,
+    seen: new Map(),
   };
   const add = (key: 'inputTokens' | 'outputTokens', value: number | null) => {
     if (value !== null) usage[key] = (usage[key] ?? 0) + value;
@@ -204,6 +228,9 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
       try {
         const data = await tool.run(parsed.data);
         if (tool.draft) usage.proposals += 1;
+        for (const source of safeCite(tool, data)) {
+          if (usage.seen.size < MAX_SOURCES) usage.seen.set(source.ref, source);
+        }
         await record({ outputSummary: summarizeOutput(data) });
         results.push(toolResult(call.id, clip(JSON.stringify(data ?? null), MAX_RESULT_CHARS)));
       } catch (error) {

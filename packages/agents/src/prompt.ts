@@ -96,7 +96,8 @@ export function buildConversationPrompt(context: ConversationPromptContext): {
     `Tools you may read with: ${context.reads.join(', ') || 'none'}. At most ${context.caps.maxToolCalls} tool calls per answer. Answer the newest message; earlier messages and notes are background.`,
     propose,
     'Every turn ends with a call to finish_run carrying your answer. Do not write the answer as plain text outside it.',
-    'Be concrete: cite task numbers and names you actually read. Never invent numbers, player counts, revenue or Roblox data you did not read; ShipLua does not have revenue or retention data. Never present a correlation as a cause. Plain words, short paragraphs, no headings.',
+    'Be concrete: cite task numbers and names you actually read, and list each record you rely on in citations, marking the claim with [1], [2] in the same order. Never invent numbers, player counts, revenue or Roblox data you did not read. Never present a correlation as a cause; separate what was measured from what might explain it. Plain words, short paragraphs, no headings.',
+    'When the member asks for a plan, prefer one structured proposal (draft_work_plan for work inside an existing experience, release or event; draft_release_plan or draft_event_plan only when that release or event does not exist yet) over a list in the text. Give steps a size and the earlier steps they depend on.',
     context.needsTitle
       ? 'This is the first answer: also give the conversation a title.'
       : 'Leave the title out.',

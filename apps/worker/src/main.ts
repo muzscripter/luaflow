@@ -1,4 +1,9 @@
-import { AgentsService, PolicyAuthorizer, createAgentModel } from '@luaflow/agents';
+import {
+  AgentsService,
+  PolicyAuthorizer,
+  createAgentModel,
+  createModelRoster,
+} from '@luaflow/agents';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
@@ -88,11 +93,11 @@ async function main() {
   const work = new WorkService(db, new AuditLogService(db), policy);
   const projects = new ProjectsService(db, new AuditLogService(db), policy);
   const audits = new AuditsService(db, new AuditLogService(db), policy, projects);
+  const agentSettings = { ...config.assistant, apiKey: config.assistant.apiKey ?? null };
+  const agentModel = createAgentModel(agentSettings, config.nodeEnv);
   const agents = new AgentsService(db, new AuditLogService(db), policy, {
-    model: createAgentModel(
-      { ...config.assistant, apiKey: config.assistant.apiKey ?? null },
-      config.nodeEnv,
-    ),
+    model: agentModel,
+    roster: createModelRoster(agentSettings, config.nodeEnv, agentModel),
     tools: buildTools({ work, projects, findings: audits }, { appUrl: config.appUrl }),
     scheduler: {
       scheduleRun: async (orgId, runId, actorId, projectId) => {

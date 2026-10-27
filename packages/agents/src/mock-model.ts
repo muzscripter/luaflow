@@ -1,57 +1,198 @@
 import { FINISH_TOOL, type AgentModel, type StepRequest, type StepResult } from './model-port.js';
 
+const STEP_DELAY_MS = 450;
+const PLAN_WORDS = /\b(plan|tasks?|organi[sz]e|break (it )?down|schedule|prepare)\b/i;
+
+interface Read {
+  name: string;
+  data: unknown;
+}
+
 /**
- * Stand-in used when no AI provider is configured, so the screens can be tried. It reads one
- * thing (the briefing when offered), then finishes with a conclusion that says it is a demo. It
- * never proposes anything. Refused in production by the factory.
+ * Stand-in used when no AI provider is configured, so the screens can be tried. It reads the
+ * briefing and the open tasks through the same gated tools a real run uses, may propose one small
+ * demo work plan when asked for a plan, and finishes with a summary built only from what it read,
+ * labelled as demo output and citing those records. Refused in production by the factory.
  */
 export class MockAgentModel implements AgentModel {
   readonly provider = 'mock' as const;
   readonly isMock = true;
   readonly model = 'demo';
 
-  step(request: StepRequest): Promise<StepResult> {
-    const reads = request.tools.filter((tool) => tool.name !== FINISH_TOOL);
-    const alreadyRead = request.messages.some(
-      (message) =>
-        message.role === 'assistant' && message.content.some((b) => b.type === 'tool_use'),
+  constructor(private readonly delayMs = STEP_DELAY_MS) {}
+
+  async step(request: StepRequest): Promise<StepResult> {
+    if (this.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
+    const offered = new Set(request.tools.map((tool) => tool.name));
+    const reads = readsSoFar(request);
+    const called = new Set(
+      request.messages.flatMap((message) =>
+        message.content.flatMap((block) => (block.type === 'tool_use' ? [block.name] : [])),
+      ),
     );
     const finish = request.tools.find((tool) => tool.name === FINISH_TOOL);
     const conversation = Boolean(
       (finish?.input_schema.properties as Record<string, unknown> | undefined)?.notes,
     );
-    const first = reads.find((tool) => tool.name === 'get_briefing') ?? reads[0];
-    const content: StepResult['content'] =
-      !alreadyRead && first
-        ? [
-            { type: 'text', text: `Demo run: reading ${first.name} first.` },
-            { type: 'tool_use', id: `demo_${first.name}`, name: first.name, input: {} },
-          ]
-        : [
-            {
-              type: 'tool_use',
-              id: 'demo_finish',
-              name: FINISH_TOOL,
-              input: {
-                headline: 'Demo run: no AI provider is connected',
-                conclusion: `This is placeholder text so you can see how a run looks. The run read ${first ? first.name : 'nothing'} through the same checks a real run uses, and made no claims about your studio. Add an Anthropic API key on the server to get real conclusions.`,
-                confidence: 'low',
-                nextProposals: [],
-                ...(conversation
-                  ? {
-                      title: 'Demo conversation',
-                      notes: 'Demo notes: no AI provider is connected, so nothing was learned.',
-                    }
-                  : {}),
+    const question = firstUserText(request);
+
+    const next = ['get_briefing', 'list_tasks'].find(
+      (name) => offered.has(name) && !called.has(name),
+    );
+    const fallback = request.tools.find(
+      (tool) => tool.name !== FINISH_TOOL && !called.has(tool.name),
+    );
+    if (next || (called.size === 0 && fallback)) {
+      const name = next ?? fallback!.name;
+      const input = name === 'list_tasks' ? { status: ['TODO', 'IN_PROGRESS', 'IN_REVIEW'] } : {};
+      return result([
+        { type: 'text', text: `Demo run: reading ${name}.` },
+        { type: 'tool_use', id: `demo_${name}`, name, input },
+      ]);
+    }
+
+    const tasks = taskRows(reads);
+    const release = releaseRow(reads);
+    if (
+      conversation &&
+      offered.has('draft_work_plan') &&
+      !called.has('draft_work_plan') &&
+      PLAN_WORDS.test(question) &&
+      tasks.length > 0
+    ) {
+      const picked = tasks.slice(0, 3);
+      return result([
+        {
+          type: 'tool_use',
+          id: 'demo_plan',
+          name: 'draft_work_plan',
+          input: {
+            name: 'Demo plan: finish what is open',
+            objective: release
+              ? `Get ${release.name} ready by finishing its open work first.`
+              : 'Finish the open, highest priority work first.',
+            ...(release ? { releaseId: release.id } : {}),
+            tasks: [
+              ...picked.map((task, index) => ({
+                title: `Review and unblock: ${task.title}`.slice(0, 200),
+                size: 'SMALL',
+                ...(index > 0 ? { dependsOn: [index] } : {}),
+              })),
+              {
+                title: 'Playtest the build end to end',
+                size: 'MEDIUM',
+                dependsOn: [picked.length],
               },
-            },
-          ];
-    return Promise.resolve({
-      content,
-      stopReason: 'tool_use',
-      model: this.model,
-      inputTokens: null,
-      outputTokens: null,
-    });
+            ],
+          },
+        },
+      ]);
+    }
+
+    const cited = tasks.slice(0, 3);
+    const citations = [
+      ...(release ? [`release:${release.id}`] : []),
+      ...cited.map((task) => `task:${task.number}`),
+    ];
+    let marker = 0;
+    const lines = [
+      'Demo answer: no AI provider is connected, so this is a template filled only with records the run read.',
+    ];
+    if (release) {
+      lines.push(
+        `The next release is ${release.name}, at ${release.percent}% ready [${++marker}].`,
+      );
+    }
+    if (cited.length > 0) {
+      lines.push(
+        `Open tasks it read include ${cited.map((task) => `#${task.number} ${task.title} [${++marker}]`).join(', ')}.`,
+      );
+    }
+    if (called.has('draft_work_plan')) {
+      lines.push('It proposed a small demo plan below. Nothing changes until you accept it.');
+    }
+    lines.push('Add an Anthropic API key on the server for real answers.');
+    return result([
+      {
+        type: 'tool_use',
+        id: 'demo_finish',
+        name: FINISH_TOOL,
+        input: {
+          headline: 'Demo answer: no AI provider is connected',
+          conclusion: lines.join(' '),
+          confidence: 'low',
+          nextProposals: [],
+          citations,
+          ...(conversation
+            ? {
+                title: demoTitle(question),
+                notes: 'Demo notes: no AI provider is connected, so nothing was learned.',
+              }
+            : {}),
+        },
+      },
+    ]);
   }
+}
+
+function result(content: StepResult['content']): StepResult {
+  return { content, stopReason: 'tool_use', model: 'demo', inputTokens: null, outputTokens: null };
+}
+
+function firstUserText(request: StepRequest): string {
+  const block = request.messages[0]?.content.find((item) => item.type === 'text');
+  const text = block && block.type === 'text' ? block.text : '';
+  const marker = text.lastIndexOf('New message from the member:');
+  return marker >= 0 ? text.slice(marker) : text;
+}
+
+function readsSoFar(request: StepRequest): Read[] {
+  const names = new Map<string, string>();
+  const reads: Read[] = [];
+  for (const message of request.messages) {
+    for (const block of message.content) {
+      if (block.type === 'tool_use') names.set(block.id, block.name);
+      if (block.type === 'tool_result' && !block.is_error) {
+        const name = names.get(block.tool_use_id);
+        if (!name) continue;
+        try {
+          reads.push({ name, data: JSON.parse(block.content) });
+        } catch {
+          reads.push({ name, data: null });
+        }
+      }
+    }
+  }
+  return reads;
+}
+
+function taskRows(reads: Read[]): { number: number; title: string }[] {
+  const list = reads.find((read) => read.name === 'list_tasks')?.data;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(
+      (row): row is { number: number; title: string } =>
+        typeof row === 'object' && row !== null && 'number' in row && 'title' in row,
+    )
+    .slice(0, 10);
+}
+
+function releaseRow(reads: Read[]): { id: string; name: string; percent: number } | null {
+  const briefing = reads.find((read) => read.name === 'get_briefing')?.data as
+    { releases?: { id: string; name: string; readiness?: { percent?: number } }[] } | undefined;
+  const release = briefing?.releases?.[0];
+  return release
+    ? { id: release.id, name: release.name, percent: release.readiness?.percent ?? 0 }
+    : null;
+}
+
+function demoTitle(question: string): string {
+  const words = question
+    .replace(/^New message from the member:\s*/i, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 7)
+    .join(' ');
+  return words ? `Demo: ${words}` : 'Demo conversation';
 }

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { IdSchema } from './common.js';
-import { AgentConfidenceSchema, AgentRunStatusSchema, TaskDraftSchema } from './agents.js';
+import {
+  AgentConfidenceSchema,
+  AgentRunStatusSchema,
+  AgentRunStepSchema,
+  TaskDraftSchema,
+} from './agents.js';
 
 // ───────────── Conversations with the studio assistant ─────────────
 
@@ -11,6 +16,41 @@ const MessageTextSchema = z
   .max(2000, 'Keep a message under 2000 characters');
 
 const NamedRefSchema = z.object({ id: IdSchema, name: z.string() });
+
+/** A model id from the server's allow-list, e.g. "claude-sonnet-5-5". */
+export const ModelIdSchema = z
+  .string()
+  .trim()
+  .max(64)
+  .regex(/^[a-z0-9][a-z0-9.\-]*$/, 'Unknown model');
+
+/** One model the member may pick, as the server describes it. */
+export const AiModelOptionSchema = z.object({
+  id: z.string(),
+  provider: z.enum(['anthropic', 'mock']),
+  label: z.string(),
+  contextWindow: z.number().int().nullable(),
+  strengths: z.array(z.string()),
+  tier: z.enum(['deep', 'balanced', 'fast', 'demo']),
+  isDefault: z.boolean(),
+});
+export type AiModelOptionDto = z.infer<typeof AiModelOptionSchema>;
+
+export const AiModelsSchema = z.object({
+  provider: z.enum(['anthropic', 'mock', 'off']),
+  defaultModel: z.string().nullable(),
+  models: z.array(AiModelOptionSchema),
+});
+export type AiModelsDto = z.infer<typeof AiModelsSchema>;
+
+/** A record an answer cites. Only records the run's tools returned can be cited. */
+export const CitedSourceSchema = z.object({
+  ref: z.string(),
+  kind: z.enum(['task', 'release', 'event', 'finding', 'experience', 'metric']),
+  label: z.string(),
+  target: z.record(z.string(), z.union([z.string(), z.number()])),
+});
+export type CitedSourceDto = z.infer<typeof CitedSourceSchema>;
 
 /** What a conversation is about. The assistant reads these first; all are optional. */
 export const ConversationContextSchema = z.object({
@@ -26,6 +66,7 @@ export const StartConversationRequestSchema = z
     projectId: IdSchema.optional(),
     releaseId: IdSchema.optional(),
     eventId: IdSchema.optional(),
+    model: ModelIdSchema.optional(),
   })
   .strict();
 export type StartConversationRequest = z.infer<typeof StartConversationRequestSchema>;
@@ -47,6 +88,8 @@ export const UpdateConversationRequestSchema = z
     projectId: IdSchema.nullable().optional(),
     releaseId: IdSchema.nullable().optional(),
     eventId: IdSchema.nullable().optional(),
+    /** Null goes back to the server default. */
+    model: ModelIdSchema.nullable().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
@@ -59,6 +102,8 @@ export const ConversationSummarySchema = z.object({
   titleSource: z.enum(['AUTO', 'MANUAL']),
   pinned: z.boolean(),
   context: ConversationContextSchema,
+  /** The picked model, or null for the server default. */
+  model: z.string().nullable(),
   /** True while an answer is being written. */
   answering: z.boolean(),
   lastMessageAt: z.iso.datetime(),
@@ -75,6 +120,13 @@ export const ConversationRunSchema = z.object({
   errorMessage: z.string().nullable(),
   toolCalls: z.number().int(),
   isMock: z.boolean(),
+  model: z.string().nullable(),
+  inputTokens: z.number().int().nullable(),
+  outputTokens: z.number().int().nullable(),
+  /** What the run did, step by step, as it happens. Summaries only, never prompt text. */
+  steps: z.array(AgentRunStepSchema),
+  /** Citations by position: the answer's [1] is sources[0]. Null when it named something it never read. */
+  sources: z.array(CitedSourceSchema.nullable()),
 });
 export type ConversationRunDto = z.infer<typeof ConversationRunSchema>;
 
@@ -88,12 +140,17 @@ export const ConversationMessageSchema = z.object({
   drafts: z.array(TaskDraftSchema),
   /** True when the message is older than what the model still sees. */
   compacted: z.boolean(),
+  /** True when the member restored an earlier checkpoint and the model no longer reads it. */
+  rewound: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type ConversationMessageDto = z.infer<typeof ConversationMessageSchema>;
 
 export const ConversationUsageSchema = z.object({
+  /** The model of the latest answer. */
   model: z.string().nullable(),
+  /** The model the next answer will use. */
+  nextModel: z.string().nullable(),
   isMock: z.boolean(),
   /** Tokens the provider reported for this conversation, all turns together. */
   inputTokens: z.number().int(),
@@ -113,6 +170,14 @@ export const ConversationDetailSchema = ConversationSummarySchema.extend({
   compactedCount: z.number().int(),
   messages: z.array(ConversationMessageSchema),
   usage: ConversationUsageSchema,
+  checkpoints: z.array(
+    z.object({
+      id: IdSchema,
+      messageId: IdSchema,
+      label: z.string(),
+      createdAt: z.iso.datetime(),
+    }),
+  ),
 });
 export type ConversationDetailDto = z.infer<typeof ConversationDetailSchema>;
 
@@ -127,3 +192,24 @@ export const ConversationParamsSchema = z
 
 /** How many messages the model sees in full; older ones live on in the notes. */
 export const CONVERSATION_WINDOW = 8;
+
+export const CreateCheckpointRequestSchema = z
+  .object({
+    messageId: IdSchema,
+    label: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .regex(/^[^\p{Cc}]+$/u, 'Label contains invalid characters')
+      .optional(),
+  })
+  .strict();
+export type CreateCheckpointRequest = z.infer<typeof CreateCheckpointRequestSchema>;
+
+export const CheckpointParamsSchema = z
+  .object({ orgId: IdSchema, conversationId: IdSchema, checkpointId: IdSchema })
+  .strict();
+
+/** Answers one member may have waiting at once, across all their conversations. */
+export const MAX_ACTIVE_ANSWERS_PER_MEMBER = 2;

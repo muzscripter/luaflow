@@ -235,7 +235,7 @@ describe('conversations', () => {
     const id = started.json<{ conversation: Conversation }>().conversation.id;
 
     const answered = await waitForAnswer(owner, orgId, id);
-    expect(answered.title).toBe('Demo conversation');
+    expect(answered.title).toBe('Demo: What is left before the summer sale');
     expect(answered.notes).toMatch(/Demo notes/);
     expect(answered.context.event).toEqual({ id: event.id, name: 'Summer sale' });
     expect(answered.messages.map((message) => message.role)).toEqual(['USER', 'ASSISTANT']);
@@ -256,7 +256,7 @@ describe('conversations', () => {
     const second = await waitForAnswer(owner, orgId, id);
     expect(second.messages).toHaveLength(4);
     // A title the model gave is kept; it is not renamed every turn.
-    expect(second.title).toBe('Demo conversation');
+    expect(second.title).toBe('Demo: What is left before the summer sale');
 
     const renamed = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/conversations/${id}`, {
       title: 'Summer sale prep',

@@ -76,6 +76,26 @@ const EnvSchema = z.object({
     .optional()
     .transform((value) => value || undefined),
   ASSISTANT_MODEL: z.string().min(1).max(64).default('claude-opus-5-5'),
+  // Other models members may pick per conversation, comma separated. The default is always offered.
+  ASSISTANT_MODELS: z
+    .string()
+    .optional()
+    .transform((value) =>
+      (value ?? '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
+    )
+    .pipe(
+      z
+        .array(
+          z
+            .string()
+            .max(64)
+            .regex(/^[a-z0-9][a-z0-9.\-]*$/, 'Use model ids like claude-sonnet-5-5'),
+        )
+        .max(8),
+    ),
   // Public origin of this API, used to build the default OAuth redirect URL.
   API_PUBLIC_URL: z.url().optional(),
 
@@ -117,6 +137,8 @@ export interface AppConfig {
     provider: 'anthropic' | 'mock' | 'off';
     apiKey: string | undefined;
     model: string;
+    /** Models a member may pick per conversation, the default first. */
+    models: string[];
   };
   site: { contactInbox: string | undefined; showcaseSource: 'roblox' | 'demo' | 'off' };
 }
@@ -258,6 +280,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       provider: assistantProvider,
       apiKey: env.ANTHROPIC_API_KEY,
       model: env.ASSISTANT_MODEL,
+      models: [...new Set([env.ASSISTANT_MODEL, ...env.ASSISTANT_MODELS])],
     },
     site: { contactInbox: env.CONTACT_INBOX, showcaseSource: env.SHOWCASE_SOURCE },
   };

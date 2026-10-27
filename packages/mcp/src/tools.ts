@@ -6,6 +6,7 @@ import {
   FindingListQuerySchema,
   ProposeTaskUpdateSchema,
   ReleasePlanSchema,
+  WorkPlanSchema,
   FindingStatusSchema,
   IdSchema,
   SeveritySchema,
@@ -20,6 +21,7 @@ import {
   type LiveOpsEventListQuery,
   type ProposeTaskUpdate,
   type ReleasePlan,
+  type WorkPlan,
   type FindingListQuery,
   type ProjectDto,
   type ReleaseDetailDto,
@@ -62,6 +64,7 @@ export interface McpWork {
     plan: EventPlan,
     origin: DraftOrigin,
   ): Promise<TaskDraftDto>;
+  draftWorkPlan(ctx: MembershipContext, plan: WorkPlan, origin: DraftOrigin): Promise<TaskDraftDto>;
 }
 export interface McpProjects {
   list(ctx: MembershipContext): Promise<ProjectDto[]>;
@@ -391,6 +394,16 @@ export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[]
       draft: true,
       run: (caller, args) =>
         deps.work.draftEventPlan(caller.ctx, args as EventPlan, origin(caller)),
+    },
+    {
+      name: 'draft_work_plan',
+      title: 'Draft a work plan',
+      description:
+        'Propose a plan of up to 20 tasks toward one objective inside work that already exists: an experience, a release or a LiveOps event (for example "tasks for the combat team" or "finish the Halloween update"). Give each step a size (SMALL up to half a day, MEDIUM one or two days, LARGE three or more) and the earlier steps it depends on. A person reviews the steps, can leave some out, and accepts the rest in ShipLua; nothing is created until then. Use draft_release_plan only when there is no release yet.',
+      input: WorkPlanSchema,
+      action: 'task.write',
+      draft: true,
+      run: (caller, args) => deps.work.draftWorkPlan(caller.ctx, args as WorkPlan, origin(caller)),
     },
   ];
 }

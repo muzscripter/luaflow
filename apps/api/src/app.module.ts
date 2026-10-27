@@ -1,6 +1,7 @@
 import {
   AgentsService,
   createAgentModel,
+  createModelRoster,
   type AgentModel,
   type AgentScheduler,
 } from '@luaflow/agents';
@@ -497,8 +498,13 @@ class CoreModule {
                 });
               },
             };
+            const settings = {
+              ...deps.config.assistant,
+              apiKey: deps.config.assistant.apiKey ?? null,
+            };
             service = new AgentsService(deps.db, audit, orgs, {
               model,
+              roster: createModelRoster(settings, deps.config.nodeEnv, model),
               tools: buildTools(
                 { work, projects, findings: audits },
                 { appUrl: deps.config.appUrl },

@@ -1,7 +1,9 @@
 'use client';
 
 import type {
+  AiModelsDto,
   ConversationDetailDto,
+  CreateCheckpointRequest,
   ConversationSummaryDto,
   StartConversationRequest,
   UpdateConversationRequest,
@@ -132,3 +134,47 @@ export function displayTitle(conversation: { title: string | null }, firstMessag
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 export const formatTokens = (value: number) => compact.format(value);
+
+export function useAiModels(orgId: string) {
+  return useQuery({
+    queryKey: ['orgs', orgId, 'ai', 'models'],
+    queryFn: () => apiFetch<AiModelsDto>(`/orgs/${orgId}/ai/models`),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Conversation checkpoints: mark where a conversation is, go back to it, or drop the mark. */
+export function useCheckpointMutations(orgId: string, csrfToken: string, conversationId: string) {
+  const queryClient = useQueryClient();
+  const base = `/orgs/${orgId}/conversations/${conversationId}/checkpoints`;
+  const store = ({ conversation }: { conversation: ConversationDetailDto }) => {
+    queryClient.setQueryData(conversationKeys.one(orgId, conversation.id), conversation);
+  };
+  return {
+    mark: useMutation({
+      mutationFn: (body: CreateCheckpointRequest) =>
+        apiFetch<{ conversation: ConversationDetailDto }>(base, {
+          method: 'POST',
+          body,
+          csrfToken,
+        }),
+      onSuccess: store,
+    }),
+    restore: useMutation({
+      mutationFn: (checkpointId: string) =>
+        apiFetch<{ conversation: ConversationDetailDto }>(`${base}/${checkpointId}/restore`, {
+          method: 'POST',
+          csrfToken,
+        }),
+      onSuccess: store,
+    }),
+    remove: useMutation({
+      mutationFn: (checkpointId: string) =>
+        apiFetch<{ conversation: ConversationDetailDto }>(`${base}/${checkpointId}`, {
+          method: 'DELETE',
+          csrfToken,
+        }),
+      onSuccess: store,
+    }),
+  };
+}
