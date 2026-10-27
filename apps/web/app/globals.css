@@ -798,11 +798,11 @@ html[data-theme='light'] .btn-primary:hover {
   background-color: var(--color-brand-hover);
 }
 
-/* Light theme, blue sidebar option: the frame is ShipLua blue and the sidebar reads white on it. */
-html[data-theme='light'][data-sidebar-tone='blue'] .app-frame {
+/* Light theme: the frame is ShipLua blue and the sidebar reads white on it. */
+html[data-theme='light'] .app-frame {
   background: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
 }
-html[data-theme='light'][data-sidebar-tone='blue'] .app-sidebar {
+html[data-theme='light'] .app-sidebar {
   --color-fg: #ffffff;
   --color-fg-2: rgb(255 255 255 / 0.86);
   --color-fg-3: rgb(255 255 255 / 0.72);
