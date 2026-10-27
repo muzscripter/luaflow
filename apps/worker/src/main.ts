@@ -4,7 +4,14 @@ import {
   createAgentModel,
   createModelRoster,
 } from '@luaflow/agents';
-import { AnalyticsMaintenance, AnomaliesService } from '@luaflow/analytics';
+import {
+  AnalyticsMaintenance,
+  AnalyticsQueryService,
+  AnomaliesService,
+  ExperimentsService,
+  analyticsAgentTools,
+  segmentQueryFilter,
+} from '@luaflow/analytics';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
 import { CreditsService, ReferralService } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
@@ -137,7 +144,17 @@ async function main() {
     model: agentModel,
     roster: createModelRoster(agentSettings, config.nodeEnv, agentModel),
     tools: buildTools(
-      { work, projects, findings: audits, insights: memberInsights },
+      {
+        work,
+        projects,
+        findings: audits,
+        insights: memberInsights,
+        analytics: analyticsAgentTools({
+          query: new AnalyticsQueryService(db, policy, { segments: segmentQueryFilter() }),
+          anomalies: new AnomaliesService(db, policy),
+          experiments: new ExperimentsService(db, policy, new AuditLogService(db)),
+        }),
+      },
       {
         appUrl: config.appUrl,
       },

@@ -13,9 +13,11 @@ import {
 } from '@luaflow/assistant';
 import {
   AnalyticsQueryService,
+  analyticsAgentTools,
   segmentQueryFilter,
   AnomaliesService,
   DashboardsService,
+  ExperimentsService,
   SavedAnalysesService,
 } from '@luaflow/analytics';
 import { AuditLogService } from '@luaflow/audit-log';
@@ -684,7 +686,18 @@ class CoreModule {
         },
         {
           provide: MCP,
-          inject: [WORK, PROJECTS, AUDITS, INSIGHTS, EXPERIENCE_CANDIDATES, WORK_SESSIONS],
+          inject: [
+            WORK,
+            PROJECTS,
+            AUDITS,
+            INSIGHTS,
+            EXPERIENCE_CANDIDATES,
+            WORK_SESSIONS,
+            ANALYTICS_QUERY,
+            ANALYTICS_ANOMALIES,
+            AUDIT_LOG,
+            ORGS,
+          ],
           useFactory: (
             work: WorkService,
             projects: ProjectsService,
@@ -692,11 +705,20 @@ class CoreModule {
             insights: InsightsService,
             experiences: ExperienceCandidatesService,
             workLog: WorkSessionsService,
+            query: AnalyticsQueryService,
+            anomalies: AnomaliesService,
+            audit: AuditLogService,
+            orgs: OrgsService,
           ) =>
             new McpServer(work, projects, audits, {
               version: '0.1.0',
               appUrl: deps.config.appUrl,
               insights,
+              analytics: analyticsAgentTools({
+                query,
+                anomalies,
+                experiments: new ExperimentsService(deps.db, orgs, audit),
+              }),
               experiences,
               workLog,
             }),
@@ -791,7 +813,17 @@ class CoreModule {
         },
         {
           provide: AGENTS,
-          inject: [AUDIT_LOG, ORGS, WORK, PROJECTS, AUDITS, INSIGHTS, CREDITS],
+          inject: [
+            AUDIT_LOG,
+            ORGS,
+            WORK,
+            PROJECTS,
+            AUDITS,
+            INSIGHTS,
+            CREDITS,
+            ANALYTICS_QUERY,
+            ANALYTICS_ANOMALIES,
+          ],
           useFactory: (
             audit: AuditLogService,
             orgs: OrgsService,
@@ -800,6 +832,8 @@ class CoreModule {
             audits: AuditsService,
             insights: InsightsService,
             credits: CreditsService,
+            query: AnalyticsQueryService,
+            anomalies: AnomaliesService,
           ) => {
             const model =
               deps.agentModel !== undefined
@@ -838,7 +872,17 @@ class CoreModule {
               model,
               roster: createModelRoster(settings, deps.config.nodeEnv, model),
               tools: buildTools(
-                { work, projects, findings: audits, insights },
+                {
+                  work,
+                  projects,
+                  findings: audits,
+                  insights,
+                  analytics: analyticsAgentTools({
+                    query,
+                    anomalies,
+                    experiments: new ExperimentsService(deps.db, orgs, audit),
+                  }),
+                },
                 { appUrl: deps.config.appUrl },
               ),
               scheduler,

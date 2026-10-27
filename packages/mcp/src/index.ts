@@ -19,6 +19,7 @@ export {
   type McpFindings,
   type McpExperiences,
   type McpWorkLog,
+  type McpAnalytics,
   type McpInsights,
   type McpProjects,
   type McpWork,

@@ -137,6 +137,56 @@ describe('MCP server', () => {
     expect(fetched.json<{ result: { isError?: boolean } }>().result.isError).toBeUndefined();
   });
 
+  it('answers analytics queries and proposes experiments only as drafts', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Obby' });
+    const projectId = created.json<{ project: { id: string } }>().project.id;
+    const read = await newToken(owner, orgId, 'READ');
+    const drafting = await newToken(owner, orgId, 'DRAFT');
+
+    const queried = await toolCall(read.secret, 'query_analytics', {
+      projectId,
+      query: { metric: 'sdk.active_users', from: '2026-10-01', to: '2026-10-07' },
+    });
+    const result = queried.json<{
+      result: { isError?: boolean; structuredContent: { meta: { source: string } } };
+    }>().result;
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.meta.source).toBe('sdk');
+
+    const proposal = {
+      projectId,
+      experiment: {
+        key: 'tutorial_length',
+        name: 'Shorter tutorial',
+        hypothesis: 'Fewer steps keep more new players to day 1.',
+        primaryMetric: 'd1_retention',
+        variants: [
+          { key: 'control', name: 'Current', isControl: true, allocation: 50, value: 8 },
+          { key: 'short', name: 'Five steps', isControl: false, allocation: 50, value: 5 },
+        ],
+      },
+    };
+    const readTools = (await mcp(read.secret, 'tools/list'))
+      .json<{ result: { tools: { name: string }[] } }>()
+      .result.tools.map((tool) => tool.name);
+    expect(readTools).toContain('get_experiment_results');
+    expect(readTools).not.toContain('propose_experiment');
+    const drafted = await toolCall(drafting.secret, 'propose_experiment', proposal);
+    const experiment = drafted.json<{
+      result: { structuredContent: { status: string; description: string } };
+    }>().result.structuredContent;
+    expect(experiment.status).toBe('DRAFT');
+    expect(experiment.description).toContain('Proposed by Claude Code on my laptop');
+
+    const listed = await toolCall(read.secret, 'list_experiments', { projectId });
+    expect(
+      listed.json<{ result: { structuredContent: { items: { key: string }[] } } }>().result
+        .structuredContent.items,
+    ).toEqual([expect.objectContaining({ key: 'tutorial_length' })]);
+  });
+
   it('refuses missing, revoked and foreign-origin requests, and keeps tokens personal', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
