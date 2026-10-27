@@ -24,7 +24,7 @@ export function AppWaves({ className }: { className?: string }) {
     <div
       aria-hidden
       className={cn(
-        'pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden [mask-image:linear-gradient(to_bottom,black_35%,transparent)]',
+        'pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden [mask-image:radial-gradient(ellipse_70%_75%_at_50%_20%,black_35%,transparent_100%)]',
         className,
       )}
     >
@@ -32,13 +32,13 @@ export function AppWaves({ className }: { className?: string }) {
         key={theme}
         className="size-full"
         lightMode={light}
-        horizonColor={light ? '#dbe4ff' : '#0a1a5c'}
-        waveColor={light ? '#6f8dff' : '#1d3fd6'}
-        crestColor={light ? '#c8d6ff' : '#9cc2ff'}
+        horizonColor={light ? '#c9d6ff' : '#0a1a5c'}
+        waveColor={light ? '#3d68ff' : '#1d3fd6'}
+        crestColor={light ? '#a9bdff' : '#9cc2ff'}
         speed={0.18}
         amplitude={2}
         brightness={1}
-        opacity={light ? 0.6 : 0.9}
+        opacity={light ? 0.55 : 0.9}
         grain={0.08}
         quality="low"
         dpr={1}

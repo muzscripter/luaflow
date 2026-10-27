@@ -111,23 +111,25 @@ export function Conversations({
   return (
     <div
       className={cn(
-        'grid grid-cols-1 overflow-hidden lg:grid-cols-[260px_minmax(0,1fr)]',
-        layout === 'page' ? 'h-full min-h-0 bg-bg' : 'min-h-[560px] rounded-lg bg-surface hairline',
+        'grid grid-cols-1 overflow-hidden lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]',
+        layout === 'page' ? 'h-full min-h-0' : 'min-h-[560px] rounded-lg bg-surface hairline',
       )}
     >
       <aside
         aria-label="Conversations"
         className={cn(
           'flex min-h-0 min-w-0 flex-col border-line lg:border-r',
-          layout === 'page' && 'bg-bg-subtle',
           view !== undefined && 'hidden lg:flex',
         )}
       >
-        <div className="space-y-2 border-b border-line p-3">
-          <Button className="w-full justify-start" onClick={() => onSelect('new')}>
-            <Plus aria-hidden />
-            New conversation
-          </Button>
+        <div className="space-y-2 border-b border-line px-3 py-2.5">
+          <div className="flex items-center gap-2">
+            <h2 className="flex-1 text-[13px] font-medium text-fg">Conversations</h2>
+            <Button size="sm" variant="secondary" onClick={() => onSelect('new')}>
+              <Plus aria-hidden />
+              New
+            </Button>
+          </div>
           <div className="relative">
             <Search
               aria-hidden
@@ -142,7 +144,7 @@ export function Conversations({
             />
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {list.isPending ? (
             <div className="space-y-1.5 p-1.5">
               <Skeleton className="h-9 w-full" />
@@ -214,7 +216,7 @@ function ConversationGroup({
   if (items.length === 0) return null;
   return (
     <div className="mb-2">
-      {label ? <p className="px-2.5 pt-1.5 pb-1 text-2xs text-fg-3">{label}</p> : null}
+      {label ? <p className="px-5 pt-2.5 pb-1 text-2xs text-fg-3">{label}</p> : null}
       <ul>
         {items.map((item) => {
           const context = item.context.event ?? item.context.release ?? item.context.project;
@@ -225,24 +227,29 @@ function ConversationGroup({
                 onClick={() => onSelect(item.id)}
                 aria-current={item.id === selectedId ? 'true' : undefined}
                 className={cn(
-                  'w-full rounded-md px-2.5 py-2 text-left hover:bg-surface-2',
-                  item.id === selectedId && 'bg-surface-3',
+                  'flex w-full gap-2.5 py-2.5 pr-3 pl-5 text-left transition-colors hover:bg-surface-2',
+                  item.id === selectedId && 'bg-surface-2',
                 )}
               >
-                <span className="flex items-center gap-1.5">
-                  <span className="min-w-0 flex-1 truncate text-sm text-fg">
-                    {displayTitle(item)}
-                  </span>
+                <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">
                   {item.answering ? (
-                    <Loader2
-                      aria-label="Answering"
-                      className="size-3 shrink-0 animate-spin text-fg-3"
-                    />
-                  ) : null}
+                    <Loader2 aria-label="Answering" className="size-3.5 animate-spin text-fg-2" />
+                  ) : (
+                    <MessageSquare className="size-3.5 text-fg-2" aria-hidden />
+                  )}
                 </span>
-                <span className="mt-0.5 block truncate text-2xs text-fg-3">
-                  {context ? `${context.name}, ` : ''}
-                  {timeAgo(item.lastMessageAt)}
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-2">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-fg">
+                      {displayTitle(item)}
+                    </span>
+                    <span className="shrink-0 text-2xs text-fg-3">
+                      {timeAgo(item.lastMessageAt)}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-fg-3">
+                    {context ? context.name : 'Studio'}
+                  </span>
                 </span>
               </button>
             </li>
