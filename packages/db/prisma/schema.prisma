@@ -221,6 +221,7 @@ model Organization {
   conversations Conversation[]
   projectStates MemberProjectState[]
   preferences   MemberPreference[]
+  docs          Doc[]
 
   memberships       Membership[]
   invitations       Invitation[]
@@ -399,6 +400,7 @@ model Project {
   liveOpsEvents   LiveOpsEvent[]
   conversations   Conversation[]
   memberStates    MemberProjectState[]
+  docs            Doc[]
   agentDefaults   MemberPreference[]
 
   metricObservations MetricObservation[]
@@ -2049,4 +2051,36 @@ model MemberPreference {
 
   @@id([orgId, userId])
   @@map("member_preferences")
+}
+
+// ───────────── Docs: game design documents, case studies and notes ─────────────
+
+enum DocKind {
+  DESIGN
+  CASE_STUDY
+  POSTMORTEM
+  NOTES
+}
+
+/// A studio document the team writes and the assistant may read as data. Plain text with
+/// markdown-style headings; never executed or rendered as HTML.
+model Doc {
+  id          String    @id @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  projectId   String?   @map("project_id") @db.Uuid
+  kind        DocKind
+  title       String    @db.VarChar(120)
+  body        String    @default("")
+  createdById String    @map("created_by_id") @db.Uuid
+  updatedById String    @map("updated_by_id") @db.Uuid
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project Project?     @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: NoAction)
+
+  @@unique([orgId, id])
+  @@index([orgId, archivedAt, updatedAt(sort: Desc)])
+  @@map("docs")
 }

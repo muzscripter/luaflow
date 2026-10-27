@@ -9,6 +9,7 @@ export {
 export { Prisma } from './generated/prisma/client.js';
 export type {
   User,
+  Doc,
   Session,
   Organization,
   Membership,

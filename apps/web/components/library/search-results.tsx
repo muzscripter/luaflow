@@ -5,6 +5,7 @@ import {
   Bot,
   Boxes,
   CalendarRange,
+  FileText,
   ListTodo,
   MessageSquare,
   Rocket,
@@ -24,6 +25,7 @@ const KIND: Record<SearchKind, { label: string; icon: LucideIcon }> = {
   release: { label: 'Releases', icon: Rocket },
   event: { label: 'LiveOps', icon: CalendarRange },
   agent: { label: 'Agents', icon: Bot },
+  doc: { label: 'Docs', icon: FileText },
 };
 
 /** Everything in the studio that matches, grouped by kind in the order the server returns. */

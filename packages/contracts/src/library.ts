@@ -45,6 +45,7 @@ export const SEARCH_KINDS = [
   'release',
   'event',
   'agent',
+  'doc',
 ] as const;
 export const SearchKindSchema = z.enum(SEARCH_KINDS);
 export type SearchKind = z.infer<typeof SearchKindSchema>;

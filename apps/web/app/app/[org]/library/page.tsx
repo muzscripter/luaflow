@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
+import { DocsList } from '@/components/library/docs-list';
 import { LibraryRow } from '@/components/library/library-row';
 import { SearchResults } from '@/components/library/search-results';
 import { EmptyState } from '@/components/states';
@@ -23,6 +24,7 @@ const TABS = [
   { value: 'all', label: 'All' },
   { value: 'conversations', label: 'Conversations' },
   { value: 'experiences', label: 'Experiences' },
+  { value: 'docs', label: 'Docs' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
@@ -59,7 +61,7 @@ function LibraryView() {
     <>
       <PageHeader
         title="Library"
-        description="Your conversations and the experiences you work on. Pin what you come back to."
+        description="Your conversations, the experiences you work on and the studio's docs. Pin what you come back to."
         actions={
           <Button asChild variant="brand">
             <Link href={href('/ai')}>
@@ -83,7 +85,7 @@ function LibraryView() {
             onKeyDown={(event) => {
               if (event.key === 'Escape') setQ('');
             }}
-            placeholder="Search conversations, experiences, tasks, releases, events and agents"
+            placeholder="Search conversations, experiences, docs, tasks, releases and more"
             aria-label="Search the studio"
             maxLength={100}
             className="h-10 pr-10 pl-9"
@@ -103,6 +105,7 @@ function LibraryView() {
             {tab === 'all' ? <AllWork /> : null}
             {tab === 'conversations' ? <AllConversations /> : null}
             {tab === 'experiences' ? <AllExperiences /> : null}
+            {tab === 'docs' ? <DocsList /> : null}
           </>
         )}
       </PageBody>

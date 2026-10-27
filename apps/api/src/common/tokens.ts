@@ -33,3 +33,4 @@ export const ACCESS = Symbol('ACCESS');
 export const REFERRALS = Symbol('REFERRALS');
 export const LIBRARY = Symbol('LIBRARY');
 export const PROFILE = Symbol('PROFILE');
+export const DOCS = Symbol('DOCS');
