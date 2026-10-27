@@ -6,6 +6,9 @@ import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
 
+/** A Roblox user id long enough that random UUIDs and timestamps in stored rows never contain it. */
+const PLAYER = '7319468250';
+
 let t: TestApp;
 beforeAll(async () => {
   t = await startTestApp({}, { jobs: null });
@@ -41,7 +44,7 @@ function send(secret: string, feedback: unknown[], events: unknown[] = []) {
     payload: {
       sdk: { name: 'shiplua-roblox', version: '0.2.0' },
       server: { placeId: '123', placeVersion: 9, build: '1.2.0' },
-      players: { '555': { platform: 'mobile', country: 'US' } },
+      players: { [PLAYER]: { platform: 'mobile', country: 'US' } },
       events,
       feedback,
     },
@@ -51,7 +54,7 @@ function send(secret: string, feedback: unknown[], events: unknown[] = []) {
 const note = (text: string, extra: Record<string, unknown> = {}) => ({
   id: randomUUID(),
   ts: Date.now() - 1_000,
-  userId: '555',
+  userId: PLAYER,
   category: 'Bug',
   text,
   ...extra,
@@ -65,7 +68,7 @@ describe('in-game player feedback', () => {
     const sent = await send(secret, [
       first,
       note('Love the new pets!', { category: 'Praise', rating: 5, properties: { Zone: 'Lobby' } }),
-      { id: randomUUID(), ts: Date.now(), userId: '555', category: 'Bug', text: '   ' },
+      { id: randomUUID(), ts: Date.now(), userId: PLAYER, category: 'Bug', text: '   ' },
     ]);
     expect(sent.statusCode, sent.body).toBe(200);
     const result = sent.json<{
@@ -81,7 +84,7 @@ describe('in-game player feedback', () => {
       tx.playerFeedback.findMany({ where: { orgId, projectId } }),
     );
     expect(stored).toHaveLength(2);
-    expect(JSON.stringify(stored)).not.toContain('555');
+    expect(JSON.stringify(stored)).not.toContain(PLAYER);
 
     const base = `/v1/orgs/${orgId}/projects/${projectId}/game-feedback`;
     const list = await call(t, owner, 'GET', base);
