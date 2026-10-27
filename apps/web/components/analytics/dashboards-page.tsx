@@ -1,13 +1,13 @@
 'use client';
 
 import type { DashboardDto, DashboardWidget } from '@luaflow/contracts';
-import { ChevronLeft, LayoutDashboard, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { LayoutDashboard, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useState, type CSSProperties, type FormEvent } from 'react';
 import { ChartSkeleton } from '@/components/analytics/chart-card';
 import { DashboardWidgetView } from '@/components/analytics/dashboard-widget';
-import { ControlsRow, DateRangeSelect } from '@/components/analytics/date-range-select';
+import { DateRangeSelect } from '@/components/analytics/date-range-select';
 import { AnalyticsDialog, DialogActions, errorText } from '@/components/analytics/dialog';
 import { AnalyticsPageShell } from '@/components/analytics/page-shell';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
@@ -18,10 +18,9 @@ import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
-import { Panel, Tag } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
 import { formText } from '@/lib/form';
-import { plural, timeAgo } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import {
   dashboardKey,
   defaultRange,
@@ -54,7 +53,8 @@ export function DashboardsPage({ projectId }: { orgSlug: string; projectId: stri
         permission="read analytics"
       >
         {(items) => {
-          const open = selected ? items.find((d) => dashboardKey(d) === selected) : undefined;
+          // No list page: the first dashboard (Overview) opens, and tabs switch between them.
+          const open = selected ? items.find((d) => dashboardKey(d) === selected) : items[0];
           if (selected && !open) {
             return (
               <EmptyState
@@ -70,15 +70,22 @@ export function DashboardsPage({ projectId }: { orgSlug: string; projectId: stri
               </EmptyState>
             );
           }
-          return open ? (
-            <DashboardView
-              key={dashboardKey(open)}
-              dashboard={open}
-              projectId={projectId}
-              base={base}
-            />
-          ) : (
-            <DashboardList items={items} projectId={projectId} base={base} />
+          return (
+            <div className="space-y-4">
+              <DashboardTabs items={items} open={open} projectId={projectId} base={base} />
+              {open ? (
+                <DashboardView
+                  key={dashboardKey(open)}
+                  dashboard={open}
+                  projectId={projectId}
+                  base={base}
+                />
+              ) : (
+                <EmptyState icon={LayoutDashboard} title="No dashboards yet">
+                  Create one, then add widgets from Explore queries or metrics.
+                </EmptyState>
+              )}
+            </div>
           );
         }}
       </QueryState>
@@ -86,79 +93,53 @@ export function DashboardsPage({ projectId }: { orgSlug: string; projectId: stri
   );
 }
 
-function DashboardList({
+/** One tab per dashboard, built-in first, with New dashboard at the end. */
+function DashboardTabs({
   items,
+  open,
   projectId,
   base,
 }: {
   items: DashboardDto[];
+  open: DashboardDto | undefined;
   projectId: string;
   base: string;
 }) {
   const { can } = useOrg();
-  const predefined = items.filter((d) => d.predefined);
-  const custom = items.filter((d) => !d.predefined);
-  const row = (d: DashboardDto) => (
-    <li
-      key={dashboardKey(d)}
-      className="relative border-b border-line last:border-b-0 hover:bg-surface-2"
-    >
-      <div className="flex items-center gap-3 px-4 py-3">
-        <LayoutDashboard aria-hidden className="size-4 shrink-0 text-fg-3" />
-        <span className="min-w-0 flex-1">
-          <Link
-            href={`${base}?dashboard=${encodeURIComponent(dashboardKey(d))}`}
-            className="block truncate text-sm text-fg after:absolute after:inset-0"
-          >
-            {d.name}
-          </Link>
-          <span className="text-2xs text-fg-3">
-            {plural(d.widgets.length, 'widget')}
-            {d.predefined ? '' : ` · updated ${timeAgo(d.updatedAt)}`}
-          </span>
-        </span>
-        {d.visibility === 'PRIVATE' ? (
-          <Tag>
-            <Lock aria-hidden className="size-3" />
-            Private
-          </Tag>
-        ) : null}
-      </div>
-    </li>
-  );
+  const ordered = [...items.filter((d) => d.predefined), ...items.filter((d) => !d.predefined)];
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <Panel
-        title="Predefined"
-        description="Read-only, the same for every experience."
-        bodyClassName="p-0"
+    <div className="flex items-end gap-2 border-b border-line">
+      <nav
+        aria-label="Dashboards"
+        className="scrollbar-thin -mb-px flex min-w-0 flex-1 overflow-x-auto"
       >
-        {predefined.length ? (
-          <ul>{predefined.map(row)}</ul>
-        ) : (
-          <p className="px-4 py-4 text-sm text-fg-3">No predefined dashboards.</p>
-        )}
-      </Panel>
-      <Panel
-        title="Custom"
-        description="Built by your studio."
-        actions={
-          can('analytics.save') ? <CreateDashboardDialog projectId={projectId} base={base} /> : null
-        }
-        bodyClassName="p-0"
-      >
-        {custom.length ? (
-          <ul>{custom.map(row)}</ul>
-        ) : (
-          <div className="p-4">
-            <EmptyState icon={LayoutDashboard} title="No custom dashboards yet">
-              {can('analytics.save')
-                ? 'Create one, then add widgets from Explore queries or metrics.'
-                : 'Someone with analytics access can create one for the studio.'}
-            </EmptyState>
-          </div>
-        )}
-      </Panel>
+        {ordered.map((d, index) => {
+          const active = open !== undefined && dashboardKey(d) === dashboardKey(open);
+          const firstCustom = !d.predefined && ordered[index - 1]?.predefined;
+          return (
+            <Link
+              key={dashboardKey(d)}
+              href={`${base}?dashboard=${encodeURIComponent(dashboardKey(d))}`}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex shrink-0 items-center gap-1.5 border-b-2 px-3 pt-1 pb-2 text-[13px] whitespace-nowrap transition-colors',
+                active ? 'border-fg text-fg' : 'border-transparent text-fg-3 hover:text-fg',
+                firstCustom && 'ml-3',
+              )}
+            >
+              {d.visibility === 'PRIVATE' ? (
+                <Lock aria-label="Private" className="size-3 text-fg-3" />
+              ) : null}
+              {d.name}
+            </Link>
+          );
+        })}
+      </nav>
+      {can('analytics.save') ? (
+        <div className="shrink-0 pb-1.5">
+          <CreateDashboardDialog projectId={projectId} base={base} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -200,9 +181,9 @@ function CreateDashboardDialog({ projectId, base }: { projectId: string; base: s
       title="New dashboard"
       description="Give it a name, then add widgets."
       trigger={
-        <Button size="sm" variant="primary">
+        <Button size="sm" variant="ghost">
           <Plus aria-hidden />
-          Create
+          New dashboard
         </Button>
       }
     >
@@ -289,18 +270,12 @@ function DashboardView({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <Link
-            href={base}
-            className="inline-flex items-center gap-1 text-xs text-fg-3 hover:text-fg"
-          >
-            <ChevronLeft aria-hidden className="size-3.5" />
-            All dashboards
-          </Link>
-          <h2 className="mt-1 flex flex-wrap items-center gap-2 text-base font-medium">
-            {dashboard.name}
-            {dashboard.predefined ? <Tag>Predefined</Tag> : null}
-          </h2>
+        <div className="flex min-w-0 items-center gap-3">
+          <h2 className="sr-only">{dashboard.name}</h2>
+          <DateRangeSelect value={range} onChange={setRange} />
+          {dashboard.predefined ? (
+            <span className="text-xs text-fg-3">Built in, the same for every game</span>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {editing ? (
@@ -342,9 +317,6 @@ function DashboardView({
           ) : null}
         </div>
       </div>
-      <ControlsRow>
-        <DateRangeSelect value={range} onChange={setRange} />
-      </ControlsRow>
       {widgets.length === 0 ? (
         <EmptyState icon={LayoutDashboard} title="This dashboard is empty">
           {editing
