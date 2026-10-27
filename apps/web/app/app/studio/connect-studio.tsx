@@ -27,7 +27,8 @@ export function ConnectStudio() {
   const queryClient = useQueryClient();
   const allowed = (orgs.data ?? []).filter((item) => roleCan(item.role, 'studio.connect'));
   const [code, setCode] = useState(formatStudioCode(params.get('code') ?? ''));
-  const [orgId, setOrgId] = useState<string | null>(null);
+  // The "Is this you?" prompt opens this page for the studio it was shown in.
+  const [orgId, setOrgId] = useState<string | null>(params.get('org'));
   const [projectId, setProjectId] = useState<string | null>(null);
   const [done, setDone] = useState<{ project: string; workspace: string } | null>(null);
 

@@ -53,8 +53,8 @@ const FAQ = [
     q: 'Does it work with Rojo and Wally?',
     a: (
       <>
-        Yes. Upload a Rojo project or place file for code reviews, or use the Studio plugin, and
-        your coding agent can reach ShipLua through its MCP server.{' '}
+        Yes. Code reviews run from the Studio plugin on the place you have open, or from an uploaded
+        Rojo project, and your coding agent can reach ShipLua through its MCP server.{' '}
         <Link className="text-fg underline underline-offset-4" href="/docs/exporting-your-place">
           Exporting guide
         </Link>

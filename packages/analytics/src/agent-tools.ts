@@ -2,6 +2,7 @@ import type { SaveExperimentRequest } from '@luaflow/contracts';
 import type { MembershipContext } from '@luaflow/orgs';
 import type { ExperimentsService } from './experimentation/experiments.service.js';
 import type { AnomaliesService } from './query/anomalies.service.js';
+import type { SdkService } from './ingest/sdk.service.js';
 import type { AnalyticsQueryService } from './query/query.service.js';
 
 /**
@@ -12,9 +13,32 @@ export function analyticsAgentTools(services: {
   query: AnalyticsQueryService;
   anomalies: AnomaliesService;
   experiments: ExperimentsService;
+  /** SDK setup state, so an agent can check an install without seeing any key. */
+  sdk?: SdkService;
 }) {
-  const { query, anomalies, experiments } = services;
+  const { query, anomalies, experiments, sdk } = services;
   return {
+    ...(sdk
+      ? {
+          sdkStatus: async (ctx: MembershipContext, projectId: string) => {
+            const { keys, rejections, ...status } = await sdk.status(ctx, projectId);
+            const active = keys.filter((key) => key.revokedAt === null);
+            return {
+              ...status,
+              // Counts only: key labels and prefixes stay on the website.
+              activeKeys: {
+                test: active.filter((key) => key.environment === 'TEST').length,
+                live: active.filter((key) => key.environment === 'LIVE').length,
+              },
+              rejections: rejections.map(({ reason, count, lastAt }) => ({
+                reason,
+                count,
+                lastAt,
+              })),
+            };
+          },
+        }
+      : {}),
     query: query.query.bind(query),
     funnel: query.funnel.bind(query),
     retention: query.retention.bind(query),

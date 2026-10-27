@@ -10,6 +10,7 @@ import {
   OrgParamsSchema,
   ProjectParamsSchema,
   UpdateProjectRequestSchema,
+  type AddableExperienceDto,
   type AiReviewOverviewDto,
   type AuditReportDto,
   type AuditRunDto,
@@ -23,6 +24,7 @@ import {
   type ProjectsLiveResponse,
   type UpdateProjectRequest,
 } from '@luaflow/contracts';
+import type { ConnectionsService } from '@luaflow/connections';
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ProjectsService } from '@luaflow/projects';
 import type { ReviewService } from '@luaflow/review';
@@ -43,7 +45,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { AUDITS, LIVE_STATS, ORGS, PROJECTS, REVIEWS } from '../../common/tokens.js';
+import { AUDITS, CONNECTIONS, LIVE_STATS, ORGS, PROJECTS, REVIEWS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const projectParams = new ZodValidationPipe(ProjectParamsSchema);
@@ -59,6 +61,7 @@ export class ProjectsController {
     @Inject(AUDITS) private readonly audits: AuditsService,
     @Inject(REVIEWS) private readonly reviews: ReviewService,
     @Inject(LIVE_STATS) private readonly liveStats: LiveStatsService | null,
+    @Inject(CONNECTIONS) private readonly connections: ConnectionsService,
   ) {}
 
   @Get('projects')
@@ -68,6 +71,51 @@ export class ProjectsController {
   ): Promise<{ items: ProjectDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.projects.list(ctx) };
+  }
+
+  /**
+   * Games the studio's Roblox connections can read that are not experiences yet. Needs both
+   * adding experiences and reading connections.
+   */
+  @Get('projects/addable')
+  async addable(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<{ items: AddableExperienceDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.orgs.assertAllowed(ctx, 'project.create');
+    const [connections, projects] = await Promise.all([
+      this.connections.list(ctx),
+      this.projects.list(ctx),
+    ]);
+    const known = new Set(projects.map((project) => project.robloxUniverseId).filter(Boolean));
+    const via = new Map<string, string>();
+    for (const connection of connections) {
+      if (connection.status !== 'ACTIVE' && connection.status !== 'DEGRADED') continue;
+      const name = connection.robloxOwner?.name
+        ? `@${connection.robloxOwner.name}`
+        : connection.label;
+      for (const scope of connection.scopes) {
+        if (scope.universeId && !known.has(scope.universeId) && !via.has(scope.universeId)) {
+          via.set(scope.universeId, name);
+        }
+      }
+    }
+    const ids = [...via.keys()].slice(0, 50);
+    const games =
+      this.liveStats && ids.length ? await this.liveStats.lookup(ids) : new Map<string, LiveGame>();
+    return {
+      items: ids.map((universeId) => {
+        const game = games.get(universeId);
+        return {
+          universeId,
+          name: game?.name ?? null,
+          iconUrl: game?.iconUrl ?? null,
+          playing: game?.playing ?? null,
+          via: via.get(universeId) ?? '',
+        };
+      }),
+    };
   }
 
   /** Public Roblox numbers (players now, visits, picture) for the workspace's linked experiences. */

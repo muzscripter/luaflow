@@ -140,7 +140,7 @@ const BASICS: { group: string; items: Feature[] }[] = [
       {
         icon: ScanSearch,
         title: 'Code reviews',
-        body: 'Upload a place or Rojo project and ShipLua checks for broken data saves, session locking, leaked webhooks and remote spam before you ship.',
+        body: 'Press Check this place in the Studio plugin, or upload a Rojo project, and ShipLua checks for broken data saves, session locking, leaked webhooks and remote spam before you ship.',
       },
       {
         icon: Plug,

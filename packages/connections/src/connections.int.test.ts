@@ -98,6 +98,29 @@ async function expectAppError(promise: Promise<unknown>, code: string) {
 }
 
 describe('Roblox OAuth connections', () => {
+  it('links experiences picked on Roblox and remembers the ones not added yet', async () => {
+    const w = await workspace();
+    const sessionId = randomUUID();
+    fake.grantedUniverseIds = ['42', '777'];
+    try {
+      // Started without choosing an experience: the pick on Roblox decides.
+      const { authorizationUrl } = await service.startOAuth(
+        w.ctx,
+        sessionId,
+        { returnTo: `/app/${w.ctx.org.slug}/integrations` },
+        request,
+      );
+      await service.completeOAuth(w.user.id, sessionId, fake.approve(authorizationUrl), request);
+    } finally {
+      fake.grantedUniverseIds = ['42'];
+    }
+    const [connection] = await service.list(w.ctx);
+    expect(connection?.projectIds).toEqual([w.projectId]);
+    expect(
+      connection?.scopes.filter((s) => s.universeId !== null).map((s) => s.universeId),
+    ).toEqual(expect.arrayContaining(['42', '777']));
+  });
+
   it('connects with PKCE, verifies the ID token, and stores tokens encrypted', async () => {
     const { user, ctx, sessionId, approval } = await connectOAuth();
     const result = await service.completeOAuth(user.id, sessionId, approval, request);

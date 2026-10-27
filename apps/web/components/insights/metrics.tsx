@@ -435,8 +435,11 @@ function ProjectAccess({ projectId, fallback }: { projectId: string; fallback: s
     return (
       <>
         {fallback}{' '}
-        <Link href={href('/integrations')} className="text-fg underline underline-offset-4">
-          Open Integrations
+        <Link
+          href={href(`/experiences/${projectId}/integration`)}
+          className="text-fg underline underline-offset-4"
+        >
+          Connect this game
         </Link>
       </>
     );

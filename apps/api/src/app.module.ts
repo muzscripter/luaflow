@@ -686,6 +686,7 @@ class CoreModule {
             const games = gameLookup(deps);
             return new StudioLinkService(deps.db, audit, orgs, {
               webBaseUrl: deps.config.appUrl,
+              matchPrivateAddresses: !deps.config.isProduction,
               experiences: {
                 projectForUniverse: (orgId, universeId) =>
                   projects.findByUniverse(orgId, universeId),
@@ -752,6 +753,7 @@ class CoreModule {
                 query,
                 anomalies,
                 experiments: new ExperimentsService(deps.db, orgs, audit),
+                sdk: new SdkService(deps.db, orgs, audit),
               }),
               experiences,
               workLog,
@@ -915,6 +917,7 @@ class CoreModule {
                     query,
                     anomalies,
                     experiments: new ExperimentsService(deps.db, orgs, audit),
+                    sdk: new SdkService(deps.db, orgs, audit),
                   }),
                 },
                 { appUrl: deps.config.appUrl },

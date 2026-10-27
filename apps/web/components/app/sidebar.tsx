@@ -3,14 +3,26 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  ArrowLeftRight,
+  BookOpen,
   Boxes,
+  Bug,
   Check,
   ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  Activity,
+  LayoutGrid,
+  LifeBuoy,
   LogOut,
+  MonitorSmartphone,
   PanelLeft,
   Plus,
+  Rocket,
   Search,
+  Settings,
   SquarePen,
+  UserPlus,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -21,6 +33,7 @@ import { InboxBadge } from '@/components/trust/inbox-badge';
 import { useInboxUnread } from '@/lib/inbox';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openNewTask } from '@/components/work/new-task-dialog';
+import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
 import { EXPERIENCE_NAV, type ExperienceNavItem } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
@@ -303,8 +316,9 @@ export function SidebarContents({
           </Suspense>
         </nav>
       )}
-      <div className={cn('pb-2.5', rail ? 'flex justify-center px-2' : 'px-2.5')}>
+      <div className={cn('flex items-center gap-1 pb-2.5', rail ? 'flex-col px-2' : 'px-2.5')}>
         <UserMenu rail={rail} />
+        <HelpMenu rail={rail} />
       </div>
     </>
   );
@@ -477,21 +491,23 @@ function ExperiencesNav({
       {projects.map((project) => {
         const target = href(`/experiences/${project.id}`);
         return (
-          <li key={project.id}>
-            <SideLink
-              href={target}
-              label={project.name}
-              icon={
-                <GameIcon
-                  project={project}
-                  className={cn('rounded-[4px] text-[9px]', rail ? 'size-5' : 'size-4')}
-                />
-              }
-              active={pathname.startsWith(target)}
-              rail={rail}
-              onNavigate={onNavigate}
-            />
-          </li>
+          <GameContextMenu key={project.id} project={project}>
+            <li>
+              <SideLink
+                href={target}
+                label={project.name}
+                icon={
+                  <GameIcon
+                    project={project}
+                    className={cn('rounded-[4px] text-[9px]', rail ? 'size-5' : 'size-4')}
+                  />
+                }
+                active={pathname.startsWith(target)}
+                rail={rail}
+                onNavigate={onNavigate}
+              />
+            </li>
+          </GameContextMenu>
         );
       })}
       <li>
@@ -528,9 +544,11 @@ function RailHint({
   return rail ? <Hint label={label}>{children}</Hint> : <>{children}</>;
 }
 
+/** Linear's workspace menu: studio settings and members up top, switching and log out below. */
 function WorkspaceSwitcher({ rail }: { rail: boolean }) {
-  const { org, role } = useOrg();
+  const { org, role, href } = useOrg();
   const orgs = useOrgs();
+  const logout = useLogout();
   return (
     <DropdownMenu.Root>
       <RailHint rail={rail} label={`${org.name}, ${roleLabel(role)}`}>
@@ -554,29 +572,120 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
         </DropdownMenu.Trigger>
       </RailHint>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuContent, 'w-64')}>
-          <DropdownMenu.Label className="px-2 py-1.5 text-2xs font-medium text-fg-3">
-            My studios
-          </DropdownMenu.Label>
-          {(orgs.data ?? []).map((item) => (
-            <DropdownMenu.Item key={item.org.id} asChild className={menuItem}>
-              <Link href={`/app/${item.org.slug}`}>
-                <StudioIcon org={item.org} className="size-5 rounded text-2xs" />
-                <span className="min-w-0 flex-1 truncate">{item.org.name}</span>
-                <span className="text-2xs text-fg-3">{roleLabel(item.role)}</span>
-                {item.org.id === org.id ? (
-                  <Check className="size-3.5 text-fg-2" aria-label="Current studio" />
-                ) : (
-                  <span className="size-3.5" aria-hidden />
-                )}
-              </Link>
-            </DropdownMenu.Item>
-          ))}
+        <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuContent, 'w-60')}>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/settings?tab=studio')}>
+              <Settings className="size-3.5" aria-hidden />
+              Settings
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/team')}>
+              <UserPlus className="size-3.5" aria-hidden />
+              Invite and manage members
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/settings?tab=studio')}>
+              <MonitorSmartphone className="size-3.5" aria-hidden />
+              Roblox Studio plugin
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <DropdownMenu.Sub>
+            <DropdownMenu.SubTrigger className={menuItem}>
+              <ArrowLeftRight className="size-3.5" aria-hidden />
+              <span className="flex-1">Switch studio</span>
+              <ChevronRight className="size-3.5 text-fg-3" aria-hidden />
+            </DropdownMenu.SubTrigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.SubContent sideOffset={4} className={cn(menuContent, 'w-64')}>
+                {(orgs.data ?? []).map((item) => (
+                  <DropdownMenu.Item key={item.org.id} asChild className={menuItem}>
+                    <Link href={`/app/${item.org.slug}`}>
+                      <StudioIcon org={item.org} className="size-5 rounded text-2xs" />
+                      <span className="min-w-0 flex-1 truncate">{item.org.name}</span>
+                      <span className="text-2xs text-fg-3">{roleLabel(item.role)}</span>
+                      {item.org.id === org.id ? (
+                        <Check className="size-3.5 text-fg-2" aria-label="Current studio" />
+                      ) : (
+                        <span className="size-3.5" aria-hidden />
+                      )}
+                    </Link>
+                  </DropdownMenu.Item>
+                ))}
+                <DropdownMenu.Separator className="my-1 h-px bg-line" />
+                <DropdownMenu.Item asChild className={menuItem}>
+                  <Link href="/app/studios">
+                    <LayoutGrid className="size-3.5" aria-hidden />
+                    All studios
+                  </Link>
+                </DropdownMenu.Item>
+                <DropdownMenu.Item asChild className={menuItem}>
+                  <Link href="/app/new">
+                    <Plus className="size-3.5" aria-hidden />
+                    New studio
+                  </Link>
+                </DropdownMenu.Item>
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Sub>
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>
+            <LogOut className="size-3.5" aria-hidden />
+            Log out
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** Linear's "?" menu: help, what's new, status and reporting a problem, in one place. */
+function HelpMenu({ rail }: { rail: boolean }) {
+  const { href } = useOrg();
+  return (
+    <DropdownMenu.Root>
+      <Hint label="Help" side={rail ? 'right' : 'top'}>
+        <DropdownMenu.Trigger className={iconButton}>
+          <CircleHelp aria-hidden className="size-4" />
+          <span className="sr-only">Help</span>
+        </DropdownMenu.Trigger>
+      </Hint>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          side="top"
+          align={rail ? 'start' : 'end'}
+          sideOffset={6}
+          className={cn(menuContent, 'w-56')}
+        >
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/help')}>
+              <LifeBuoy className="size-3.5" aria-hidden />
+              Help and feedback
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href="/docs">
+              <BookOpen className="size-3.5" aria-hidden />
+              Docs
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
+            <Bug className="size-3.5" aria-hidden />
+            Report a problem
+          </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href="/app/new">
-              <Plus className="size-3.5" aria-hidden />
-              New studio
+            <Link href="/changelog">
+              <Rocket className="size-3.5" aria-hidden />
+              What’s new
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href="/status">
+              <Activity className="size-3.5" aria-hidden />
+              Status
             </Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
@@ -627,14 +736,14 @@ function UserMenu({ rail }: { rail: boolean }) {
       </RailHint>
       <DropdownMenu.Portal>
         <DropdownMenu.Content side="top" align="start" sideOffset={6} className={menuContent}>
+          <DropdownMenu.Label className="truncate px-2 py-1.5 text-2xs text-fg-3">
+            {user?.email}
+          </DropdownMenu.Label>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/settings?tab=account')}>Account settings</Link>
+          </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
             <Link href={href('/settings#sessions')}>Sessions and security</Link>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item asChild className={menuItem}>
-            <Link href="/docs">Documentation</Link>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
-            Report a problem
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>

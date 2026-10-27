@@ -10,20 +10,15 @@ import type {
 import { ArrowRight, Check, Loader2, MessageSquare, Plus, Rocket, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
-import { ModelSelector } from '@/components/ai/model-selector';
-import { PromptInput } from '@/components/ai/prompt-input';
-import { SuggestionCard } from '@/components/ai/suggestion';
-import { FormError } from '@/components/app/form-error';
+import type { ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { Glow } from '@/components/glossy/glow';
 import { RUN_STATUS_LABEL } from '@/components/ops/labels';
-import { useStarters } from '@/components/ops/conversations';
-import { PageBody } from '@/components/app/page-header';
+import { PageBody, PageHeader } from '@/components/app/page-header';
+import { PortfolioTable } from '@/components/app/portfolio-table';
+import { useShellLayout } from '@/components/app/shell-layout';
+import { DashCard, Kpi, KpiRow } from '@/components/dash';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
-import { Sparkline } from '@/components/ui/sparkline';
-import { GameCards } from '@/components/app/game-cards';
 import { SetupChecklist } from '@/components/app/setup-checklist';
 import { Signals } from '@/components/insights/signals';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
@@ -31,16 +26,9 @@ import { Avatar, StatusIcon } from '@/components/work/icons';
 import { NewReleaseDialog, ReleaseBar, TargetDate } from '@/components/work/release-parts';
 import { NewTaskDialog } from '@/components/work/new-task-dialog';
 import { DueDate, TaskNumber } from '@/components/work/task-parts';
-import { useActiveProject } from '@/lib/active-project';
 import { isActiveRun, useAgentRuns } from '@/lib/agents';
-import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import {
-  displayTitle,
-  useAiModels,
-  useConversationMutations,
-  useConversations,
-} from '@/lib/conversations';
+import { displayTitle, useConversations } from '@/lib/conversations';
 import { formatNumber, timeAgo } from '@/lib/format';
 import { useMe, useProjects } from '@/lib/queries';
 import {
@@ -101,57 +89,74 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
 
   return (
     <>
-      <header className="relative isolate overflow-hidden">
-        <Glow placement="top" intensity={0.35} className="-z-10" />
-        <div className="mx-auto max-w-3xl px-4 pt-10 pb-8 sm:px-6 lg:pt-16 lg:pb-10">
-          <p className="text-sm text-fg-3">
+      <PageHeader
+        width="wide"
+        title="Home"
+        description={
+          empty ? 'Nothing is planned yet. Add a task or plan a release.' : headline(data)
+        }
+        meta={
+          <span>
             {formatLongDay(data.today)}
-            {firstName ? `, ${firstName}` : ''}
-          </p>
-          <h1 className="mt-2 text-2xl leading-tight font-semibold tracking-[-0.03em] text-balance sm:text-[32px]">
-            {empty ? `${org.name} is set up. What are you building?` : headline(data)}
-          </h1>
-          <HomeComposer />
-        </div>
-      </header>
-      <PageBody className="space-y-10 pt-2 lg:space-y-12 lg:pt-2">
+            {firstName ? ` · Hi, ${firstName}` : ''}
+          </span>
+        }
+        actions={<QuickActions />}
+      />
+      <PageBody width="wide" className="space-y-6">
         <SetupChecklist hasReleases={data.releases.length > 0} />
-        {/* The studio's games come first, like a portfolio; each opens its own menu. */}
-        {active.length > 0 ? (
-          <Section
-            title="Your games"
-            action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
-          >
-            <GameCards projects={active} limit={6} />
-          </Section>
-        ) : null}
         {empty ? null : (
-          <>
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-3 lg:grid-cols-6">
-              <Count label="Open tasks" value={data.counts.open} />
-              <Count label="In progress" value={data.counts.inProgress} />
-              <Count
-                label="Overdue"
-                value={data.counts.overdue}
-                tone={data.counts.overdue > 0 ? 'danger' : undefined}
-              />
-              <Count label="Due this week" value={data.counts.dueThisWeek} />
-              <Count
-                label="Done in 7 days"
-                value={data.counts.doneLast7Days}
-                trend={data.trends.done}
-                trendLabel="done per day, last 28 days"
-              />
-              <Count
-                label="Critical findings"
-                value={data.trends.criticalOpen.at(-1) ?? 0}
-                tone={(data.trends.criticalOpen.at(-1) ?? 0) > 0 ? 'danger' : undefined}
-                trend={data.trends.criticalOpen}
-                trendLabel="open at the end of each day, last 28 days"
-              />
-            </dl>
-            <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
-              <div className="min-w-0 space-y-10 lg:space-y-12">
+          <KpiRow label="Work this week" minTileWidth="9rem">
+            <Kpi label="Open tasks" value={formatNumber(data.counts.open)} href={href('/tasks')} />
+            <Kpi
+              label="In progress"
+              value={formatNumber(data.counts.inProgress)}
+              href={href('/tasks?view=board')}
+            />
+            <Kpi
+              label="Overdue"
+              value={
+                <span className={cn(data.counts.overdue > 0 && 'text-danger')}>
+                  {formatNumber(data.counts.overdue)}
+                </span>
+              }
+              href={href('/tasks')}
+            />
+            <Kpi label="Due this week" value={formatNumber(data.counts.dueThisWeek)} />
+            <Kpi
+              label="Done in 7 days"
+              value={formatNumber(data.counts.doneLast7Days)}
+              {...(data.trends.done.some((v) => v > 0) ? { spark: data.trends.done } : {})}
+              hint="Daily, last 28 days"
+            />
+            <Kpi
+              label="Critical findings"
+              value={
+                <span className={cn((data.trends.criticalOpen.at(-1) ?? 0) > 0 && 'text-danger')}>
+                  {formatNumber(data.trends.criticalOpen.at(-1) ?? 0)}
+                </span>
+              }
+              {...(data.trends.criticalOpen.some((v) => v > 0)
+                ? { spark: data.trends.criticalOpen }
+                : {})}
+              hint="Open, last 28 days"
+            />
+          </KpiRow>
+        )}
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 space-y-6">
+            {/* The studio's games first, like a portfolio; each opens its own menu. */}
+            {active.length > 0 ? (
+              <Section
+                title="Games"
+                action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
+                flush
+              >
+                <PortfolioTable projects={active} />
+              </Section>
+            ) : null}
+            {empty ? null : (
+              <>
                 <Proposals />
                 <Attention items={data.attention} />
                 <Signals
@@ -165,121 +170,38 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
                   )}
                 />
                 <Releases data={data} tasks={tasks.data ?? []} />
-                <ActivityFeed items={data.activity} />
-              </div>
-              <div className="min-w-0 space-y-10">
+              </>
+            )}
+          </div>
+          <div className="min-w-0 space-y-6">
+            {empty ? null : (
+              <>
                 <MyWork tasks={data.myTasks} />
+                <ActivityFeed items={data.activity} />
                 <RecentConversations />
                 <ActiveRuns />
                 <Workload rows={data.workload} />
-              </div>
-            </div>
-          </>
-        )}
+              </>
+            )}
+          </div>
+        </div>
       </PageBody>
     </>
   );
 }
 
-/**
- * The home page's main action: ask ShipLua. It starts a conversation about the experience
- * picked in the sidebar and opens it in the AI workspace.
- */
-function HomeComposer() {
-  const { org, csrfToken, href, can } = useOrg();
-  const router = useRouter();
-  const { start } = useConversationMutations(org.id, csrfToken);
-  const { project } = useActiveProject(org.id);
-  const models = useAiModels(org.id);
-  const [model, setModel] = useState<string | null>(null);
-  const starters = useStarters();
-  if (!can('agent.run.create') || models.data?.provider === 'off') return null;
-  const send = (text: string, extra?: { releaseId?: string; eventId?: string }) =>
-    start.mutate(
-      {
-        text,
-        ...(project ? { projectId: project.id } : {}),
-        ...(extra?.releaseId ? { releaseId: extra.releaseId } : {}),
-        ...(extra?.eventId ? { eventId: extra.eventId } : {}),
-        ...(model ? { model } : {}),
-      },
-      { onSuccess: ({ conversation }) => router.push(href(`/ai?c=${conversation.id}`)) },
-    );
-  return (
-    <div className="mt-6 space-y-3">
-      <PromptInput
-        lit
-        id="home-composer"
-        rows={3}
-        busy={start.isPending}
-        placeholder="What should we work on next?"
-        className="bg-surface/80 shadow-[0_24px_64px_-32px_rgb(47_91_255/0.5)] backdrop-blur"
-        onSend={(text) => send(text)}
-        header={
-          <>
-            <span className="text-fg-4">About</span>
-            <Link
-              href={project ? href(`/experiences/${project.id}`) : href('/experiences')}
-              className="max-w-56 truncate rounded-sm px-1 text-fg-2 hover:bg-surface-2 hover:text-fg"
-              title="Pick another experience in the sidebar"
-            >
-              {project ? `${org.name} / ${project.name}` : `${org.name}, all experiences`}
-            </Link>
-          </>
-        }
-        footer={
-          <ModelSelector
-            models={models.data?.models ?? []}
-            value={model}
-            onChange={setModel}
-            disabled={start.isPending}
-          />
-        }
-      />
-      <FormError
-        message={
-          start.error
-            ? start.error instanceof ApiError
-              ? start.error.body.message
-              : 'That did not work. Try again.'
-            : null
-        }
-      />
-      {starters.length > 0 ? (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {starters.map(({ icon, text, prompt, context, reason }) => (
-            <SuggestionCard
-              key={text}
-              icon={icon}
-              title={text}
-              reason={reason}
-              disabled={start.isPending}
-              onClick={() =>
-                send(prompt ?? text, {
-                  ...(context?.releaseId ? { releaseId: context.releaseId } : {}),
-                  ...(context?.eventId ? { eventId: context.eventId } : {}),
-                })
-              }
-            />
-          ))}
-        </div>
-      ) : null}
-      <QuickActions />
-    </div>
-  );
-}
-
-/** Do it by hand: the three things people start most, beside the AI composer. */
+/** The things people start most, in the page header. */
 function QuickActions() {
   const { href, can } = useOrg();
   const router = useRouter();
+  const layout = useShellLayout();
   return (
-    <div className="flex flex-wrap items-center gap-1 pt-1 text-xs">
+    <>
       {can('task.write') ? (
         <NewTaskDialog
           hotkey={false}
           trigger={
-            <Button size="sm" variant="ghost">
+            <Button size="sm" variant="secondary">
               <Plus aria-hidden />
               New task
             </Button>
@@ -290,20 +212,18 @@ function QuickActions() {
         <NewReleaseDialog
           onCreated={(id) => router.push(href(`/releases/${id}`))}
           trigger={
-            <Button size="sm" variant="ghost">
+            <Button size="sm" variant="secondary">
               <Rocket aria-hidden />
               Plan a release
             </Button>
           }
         />
       ) : null}
-      <Button asChild size="sm" variant="ghost">
-        <Link href={href('/ai')}>
-          <MessageSquare aria-hidden />
-          AI workspace
-        </Link>
+      <Button size="sm" variant="primary" onClick={() => layout.setAiOpen(true)}>
+        <Sparkles aria-hidden />
+        Ask ShipLua
       </Button>
-    </div>
+    </>
   );
 }
 
@@ -320,12 +240,12 @@ function RecentConversations() {
       title="Recent conversations"
       action={<SectionLink href={href('/ai')}>All</SectionLink>}
     >
-      <ul className="border-t border-line">
+      <ul className="divide-y divide-line">
         {items.map((item) => (
-          <li key={item.id} className="border-b border-line">
+          <li key={item.id}>
             <Link
               href={href(`/ai?c=${item.id}`)}
-              className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-2.5 hover:bg-surface"
+              className="flex items-center gap-2.5 px-3 py-2 hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
             >
               {item.answering ? (
                 <Loader2
@@ -355,12 +275,12 @@ function ActiveRuns() {
   if (active.length === 0) return null;
   return (
     <Section title="Running now">
-      <ul className="border-t border-line">
+      <ul className="divide-y divide-line">
         {active.slice(0, 4).map((run) => (
-          <li key={run.id} className="border-b border-line">
+          <li key={run.id}>
             <Link
               href={href(`/operations?tab=runs&run=${run.id}`)}
-              className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-2.5 hover:bg-surface"
+              className="flex items-center gap-2.5 px-3 py-2 hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
             >
               <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-fg-3" />
               <span className="min-w-0 flex-1 truncate text-sm text-fg">
@@ -375,24 +295,33 @@ function ActiveRuns() {
   );
 }
 
-/** A titled block on the briefing: a heading on a rule, no box, so the page reads as one sheet. */
+/** A titled panel on the overview. `flush` lets a table or list run edge to edge. */
 function Section({
   title,
   action,
+  flush,
   children,
 }: {
   title: string;
   action?: ReactNode;
+  flush?: boolean;
   children: ReactNode;
 }) {
+  if (flush) {
+    return (
+      <section className="space-y-2">
+        <header className="flex items-baseline justify-between gap-4 px-0.5">
+          <h2 className="text-[13px] font-medium text-fg">{title}</h2>
+          {action}
+        </header>
+        {children}
+      </section>
+    );
+  }
   return (
-    <section>
-      <header className="mb-3 flex items-baseline justify-between gap-4">
-        <h2 className="text-[15px] font-semibold tracking-tight text-fg">{title}</h2>
-        {action}
-      </header>
+    <DashCard title={title} actions={action} padding="none">
       {children}
-    </section>
+    </DashCard>
   );
 }
 
@@ -405,41 +334,6 @@ function SectionLink({ href, children }: { href: string; children: ReactNode }) 
       {children}
       <ArrowRight className="size-3" aria-hidden />
     </Link>
-  );
-}
-
-function Count({
-  label,
-  value,
-  tone,
-  trend,
-  trendLabel,
-}: {
-  label: string;
-  value: number;
-  tone?: 'danger' | undefined;
-  /** Daily values, oldest first; drawn as a small line under the number. */
-  trend?: number[];
-  trendLabel?: string;
-}) {
-  return (
-    <div className="bg-bg px-4 py-3.5">
-      <dt className="text-xs text-fg-3">{label}</dt>
-      <dd
-        className={cn(
-          'mt-1 text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums',
-          tone === 'danger' && 'text-danger',
-        )}
-      >
-        {formatNumber(value)}
-      </dd>
-      {trend && trend.some((v) => v > 0) ? (
-        <dd className="mt-2" title={trendLabel}>
-          <Sparkline values={trend} />
-          {trendLabel ? <span className="sr-only">{trendLabel}</span> : null}
-        </dd>
-      ) : null}
-    </div>
   );
 }
 
@@ -460,11 +354,13 @@ function Proposals() {
         </SectionLink>
       }
     >
-      <p className="mb-3 flex items-center gap-2 text-xs text-fg-3">
-        <Sparkles className="size-3.5" aria-hidden />
-        Proposed tasks. Nothing reaches the board until you accept it.
-      </p>
-      <DraftList items={pending.slice(0, PROPOSALS_SHOWN)} />
+      <div className="p-3">
+        <p className="mb-3 flex items-center gap-2 text-xs text-fg-3">
+          <Sparkles className="size-3.5" aria-hidden />
+          Proposed tasks. Nothing reaches the board until you accept it.
+        </p>
+        <DraftList items={pending.slice(0, PROPOSALS_SHOWN)} />
+      </div>
     </Section>
   );
 }
@@ -497,20 +393,17 @@ function Attention({ items }: { items: AttentionItemDto[] }) {
   return (
     <Section title="Needs attention">
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 border-t border-line py-4 text-sm text-fg-2">
+        <p className="flex items-center gap-2 px-3 py-3 text-[13px] text-fg-2">
           <Check aria-hidden className="size-4 text-ok" />
           Nothing is overdue, blocked or at risk.
         </p>
       ) : (
-        <ul className="border-t border-line">
+        <ul className="divide-y divide-line">
           {items.map((item) => (
-            <li
-              key={`${item.kind}:${JSON.stringify(item.target)}`}
-              className="border-b border-line"
-            >
+            <li key={`${item.kind}:${JSON.stringify(item.target)}`}>
               <Link
                 href={targetHref(item, href)}
-                className="-mx-2 flex items-start gap-3 rounded-md px-2 py-3 outline-none hover:bg-surface focus-visible:bg-surface"
+                className="flex items-start gap-3 px-3 py-2.5 outline-none hover:bg-surface-2 focus-visible:bg-surface-2"
               >
                 <span
                   aria-hidden
@@ -549,7 +442,7 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
       action={<SectionLink href={href('/releases')}>All releases</SectionLink>}
     >
       {data.releases.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 border-t border-line py-4 text-sm text-fg-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col items-start gap-3 px-3 py-3 text-[13px] text-fg-2 sm:flex-row sm:items-center sm:justify-between">
           No release is planned. Give the next update a date to track how ready it is.
           <NewReleaseDialog
             onCreated={(id) => router.push(href(`/releases/${id}`))}
@@ -557,14 +450,14 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
           />
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 p-3 sm:grid-cols-2">
           {data.releases.map((release) => {
             const r = release.readiness;
             return (
               <li key={release.id}>
                 <Link
                   href={href(`/releases/${release.id}`)}
-                  className="block h-full rounded-lg bg-surface p-4 hairline hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                  className="block h-full rounded-md bg-bg p-3 hairline hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                   <span className="block text-xs text-fg-3">
                     <TargetDate release={release} />
@@ -649,11 +542,9 @@ function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
       action={<SectionLink href={href('/activity')}>All activity</SectionLink>}
     >
       {groups.length === 0 ? (
-        <p className="border-t border-line py-4 text-sm text-fg-3">
-          Task changes and comments show up here.
-        </p>
+        <p className="px-3 py-3 text-[13px] text-fg-3">Task changes and comments show up here.</p>
       ) : (
-        <ol className="border-t border-line">
+        <ol className="divide-y divide-line">
           {groups.map((group) => {
             const [first] = group.items;
             if (!first) return null;
@@ -661,10 +552,7 @@ function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
             const shown = group.items.slice(0, 3);
             const rest = group.items.length - shown.length;
             return (
-              <li
-                key={first.id}
-                className="flex items-start gap-3 border-b border-line py-2.5 text-sm"
-              >
+              <li key={first.id} className="flex items-start gap-3 px-3 py-2.5 text-[13px]">
                 <Avatar name={first.actor.displayName} className="mt-0.5" />
                 <p className="min-w-0 flex-1 text-fg-3">
                   <span className="text-fg-2">{first.actor.displayName ?? 'ShipLua'}</span>{' '}
@@ -713,14 +601,14 @@ function MyWork({ tasks }: { tasks: TaskSummaryDto[] }) {
       action={<SectionLink href={href('/tasks?assignee=me')}>All</SectionLink>}
     >
       {tasks.length === 0 ? (
-        <p className="border-t border-line py-4 text-sm text-fg-3">Nothing assigned to you.</p>
+        <p className="px-3 py-3 text-[13px] text-fg-3">Nothing assigned to you.</p>
       ) : (
-        <ul className="border-t border-line">
+        <ul className="divide-y divide-line">
           {tasks.map((task) => (
-            <li key={task.id} className="border-b border-line">
+            <li key={task.id}>
               <Link
                 href={href(`/tasks?task=${task.number}`)}
-                className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-2.5 hover:bg-surface"
+                className="flex items-center gap-2.5 px-3 py-2 hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
               >
                 <StatusIcon status={task.status} title />
                 <span className="min-w-0 flex-1">
@@ -743,7 +631,7 @@ function Workload({ rows }: { rows: CommandCenterDto['workload'] }) {
   const max = Math.max(...rows.map((row) => row.open), 1);
   return (
     <Section title="Team workload">
-      <div className="space-y-3 border-t border-line pt-3">
+      <div className="space-y-3 p-3">
         {rows.map((row) => (
           <Link
             key={row.userId}

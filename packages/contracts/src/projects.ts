@@ -86,3 +86,18 @@ export const ProjectsLiveResponseSchema = z.object({
   fetchedAt: z.iso.datetime(),
 });
 export type ProjectsLiveResponse = z.infer<typeof ProjectsLiveResponseSchema>;
+
+/**
+ * A Roblox game the studio's connected Roblox accounts can read but that is not an experience yet,
+ * offered as a one-click add.
+ */
+export const AddableExperienceSchema = z.object({
+  universeId: z.string(),
+  /** Roblox's name for the game; null when Roblox did not answer. */
+  name: z.string().nullable(),
+  iconUrl: z.url().nullable(),
+  playing: z.number().int().nullable(),
+  /** The Roblox account that gives access, e.g. "@builder". */
+  via: z.string(),
+});
+export type AddableExperienceDto = z.infer<typeof AddableExperienceSchema>;

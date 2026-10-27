@@ -35,25 +35,26 @@ model User {
   productNews      Boolean    @default(false) @map("product_news")
   onboardedAt      DateTime?  @map("onboarded_at") @db.Timestamptz(3)
 
-  password        PasswordCredential?
-  sessions        Session[]
-  tokens          UserToken[]
-  memberships     Membership[]
-  totpFactor      TotpFactor?
-  recoveryCodes   MfaRecoveryCode[]
-  mfaChallenges   MfaChallenge[]
-  studioTokens    StudioToken[]
-  identities      ExternalIdentity[]
-  agentTokens     AgentToken[]
-  workSessions    WorkSession[]
-  workLogSettings WorkLogSetting[]
-  conversations   Conversation[]
-  referralCode    ReferralCode?
-  productReports  ProductReport[]
-  affectedIssues  KnownIssueAffected[]
-  inboxStates     InboxState[]
-  projectStates   MemberProjectState[]
-  preferences     MemberPreference[]
+  password          PasswordCredential?
+  sessions          Session[]
+  tokens            UserToken[]
+  memberships       Membership[]
+  totpFactor        TotpFactor?
+  recoveryCodes     MfaRecoveryCode[]
+  mfaChallenges     MfaChallenge[]
+  studioTokens      StudioToken[]
+  identities        ExternalIdentity[]
+  agentTokens       AgentToken[]
+  workSessions      WorkSession[]
+  workLogSettings   WorkLogSetting[]
+  conversations     Conversation[]
+  referralCode      ReferralCode?
+  productReports    ProductReport[]
+  affectedIssues    KnownIssueAffected[]
+  inboxStates       InboxState[]
+  projectStates     MemberProjectState[]
+  preferences       MemberPreference[]
+  studioPreferences StudioPreference[]
 
   @@unique([email])
   @@unique([username])
@@ -225,13 +226,14 @@ model Organization {
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  icon          OrgIcon?
-  inviteLinks   InviteLink[]
-  liveOpsEvents LiveOpsEvent[]
-  conversations Conversation[]
-  projectStates MemberProjectState[]
-  preferences   MemberPreference[]
-  docs          Doc[]
+  icon              OrgIcon?
+  inviteLinks       InviteLink[]
+  liveOpsEvents     LiveOpsEvent[]
+  conversations     Conversation[]
+  projectStates     MemberProjectState[]
+  preferences       MemberPreference[]
+  studioPreferences StudioPreference[]
+  docs              Doc[]
 
   memberships          Membership[]
   invitations          Invitation[]
@@ -2184,6 +2186,21 @@ model MemberPreference {
 
   @@id([orgId, userId])
   @@map("member_preferences")
+}
+
+/// A member's Roblox Studio plugin settings in one studio. A row exists only once changed.
+model StudioPreference {
+  orgId      String   @map("org_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  /// Opening a place from another experience in this studio moves the plugin to it.
+  autoSwitch Boolean  @default(true) @map("auto_switch")
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("studio_preferences")
 }
 
 // ───────────── Docs: game design documents, case studies and notes ─────────────

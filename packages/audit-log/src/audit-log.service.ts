@@ -52,6 +52,7 @@ export const AUDIT_ACTIONS = [
   'studio.pairing_approved',
   'studio.pairing_denied',
   'studio.token_revoked',
+  'studio.switched',
   'audit.run.completed',
   'audit.run.failed',
   'audit.ai_review_requested',

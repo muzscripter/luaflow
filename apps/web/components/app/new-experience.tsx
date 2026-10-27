@@ -1,6 +1,6 @@
 'use client';
 
-import type { AuditReportDto, ProjectDto } from '@luaflow/contracts';
+import type { ProjectDto } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -8,7 +8,7 @@ import { Dialog } from 'radix-ui';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
-import { ApiError, apiFetch, apiUpload } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { FormError } from './form-error';
 import { useOrg } from './org-context';
@@ -124,51 +124,4 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
       </Dialog.Portal>
     </Dialog.Root>
   );
-}
-
-/**
- * Creates a clearly named sample experience and runs a real audit of the bundled sample place,
- * so a new workspace can see a full report before exporting its own game.
- */
-export function useLoadSample() {
-  const { org, csrfToken, href } = useOrg();
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const [state, setState] = useState<{ pending: boolean; error: string | null }>({
-    pending: false,
-    error: null,
-  });
-
-  async function load() {
-    setState({ pending: true, error: null });
-    try {
-      const file = await fetch('/samples/sample-shop.rbxlx');
-      if (!file.ok) {
-        throw new Error('The sample place could not be loaded.');
-      }
-      const { project } = await apiFetch<{ project: ProjectDto }>(`/orgs/${org.id}/projects`, {
-        method: 'POST',
-        body: { name: 'Sample shop (example)' },
-        csrfToken,
-      });
-      const report = await apiUpload<AuditReportDto>(
-        `/orgs/${org.id}/projects/${project.id}/audit-runs/upload?format=rbxlx&fileName=sample-shop.rbxlx`,
-        await file.blob(),
-        csrfToken,
-      );
-      queryClient.setQueryData(keys.report(org.id, project.id, report.run.id), report);
-      await queryClient.invalidateQueries({ queryKey: ['orgs', org.id] });
-      router.push(href(`/experiences/${project.id}/audits/${report.run.id}`));
-    } catch (caught) {
-      setState({
-        pending: false,
-        error:
-          caught instanceof ApiError || caught instanceof Error
-            ? caught.message
-            : 'Something went wrong.',
-      });
-    }
-  }
-
-  return { ...state, load };
 }

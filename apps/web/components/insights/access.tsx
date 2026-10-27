@@ -59,10 +59,10 @@ export function AccessDetail({
                 href={
                   row.state === 'needs_universe'
                     ? href(`/experiences/${row.project.id}/settings`)
-                    : href('/integrations')
+                    : href(`/experiences/${row.project.id}/integration`)
                 }
               >
-                {row.state === 'needs_universe' ? 'Open experience settings' : 'Open Integrations'}
+                {row.state === 'needs_universe' ? 'Open experience settings' : 'Connect this game'}
               </Link>
             </Button>
           ) : null}

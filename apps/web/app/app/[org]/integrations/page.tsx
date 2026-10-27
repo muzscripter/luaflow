@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { ConnectionStatus, methodLabel } from '@/components/app/connections';
 import { FormError } from '@/components/app/form-error';
+import { AddableExperiences } from '@/components/app/addable-experiences';
 import { AnalyticsAccessList } from '@/components/insights/access';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -34,7 +35,7 @@ export default function IntegrationsPage() {
     <>
       <PageHeader
         title="Integrations"
-        description="Connect Roblox so ShipLua can read your experiences. Every connection is read-only, and ShipLua never asks for your Roblox password or cookie."
+        description="Give ShipLua read-only access to your games’ Roblox data. This is separate from signing in to ShipLua with Roblox, which only proves who you are. ShipLua never asks for your Roblox password or cookie."
       />
       <PageBody className="space-y-6">
         <Suspense>
@@ -65,8 +66,8 @@ function ReturnBanner() {
     <div role="status" className="flex items-center gap-3 rounded-lg bg-ok/[0.06] p-4 hairline">
       <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden />
       <p className="flex-1 text-sm text-fg">
-        Roblox is connected. ShipLua is checking what it can read now; results appear below in a few
-        seconds.
+        Roblox is connected. Experiences you picked on Roblox are linked; any that aren’t in ShipLua
+        yet are ready to add below.
       </p>
       {dismiss}
     </div>
@@ -85,12 +86,17 @@ function Connections() {
     <QueryState query={connections} permission="view connections" loading={<LoadingState />}>
       {({ items, options }) => {
         const live = items.filter((c) => c.status !== 'REVOKED');
+        const usable = live.filter((c) => c.status === 'ACTIVE' || c.status === 'DEGRADED');
+        const connect =
+          can('connection.create') && options.secretsAvailable ? (
+            <ConnectPanel options={options} projects={projects.data ?? []} connected={usable} />
+          ) : null;
         return (
           <>
             <ServerNotice options={options} />
-            {can('connection.create') && options.secretsAvailable ? (
-              <ConnectPanel options={options} projects={projects.data ?? []} />
-            ) : null}
+            {/* Nothing connected yet: how to connect comes first. Otherwise what is connected does. */}
+            {usable.length === 0 ? connect : null}
+            <AddableExperiences />
             <Panel title="Connections" bodyClassName="p-0">
               {live.length === 0 ? (
                 <EmptyState title="No Roblox connections yet" className="m-4">
@@ -110,16 +116,8 @@ function Connections() {
                 </ul>
               )}
             </Panel>
+            {usable.length > 0 ? connect : null}
             <AnalyticsAccessList />
-            <Panel
-              title="Rojo and GitHub"
-              actions={<span className="font-mono text-2xs text-fg-3">PLANNED</span>}
-            >
-              <p className="text-sm text-fg-2">
-                Audit every push to your repository automatically. Today you can upload a place file
-                or a Rojo project folder from any experience.
-              </p>
-            </Panel>
           </>
         );
       }}
@@ -153,13 +151,15 @@ function ServerNotice({ options }: { options: ConnectionOptionsDto }) {
 function ConnectPanel({
   options,
   projects,
+  connected,
 }: {
   options: ConnectionOptionsDto;
   projects: ProjectDto[];
+  connected: ConnectionDto[];
 }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      {options.oauth ? <OAuthCard projects={projects} /> : null}
+      {options.oauth ? <OAuthCard projects={projects} connected={connected} /> : null}
       {options.apiKey ? <ApiKeyCard projects={projects} /> : null}
     </div>
   );
@@ -173,7 +173,7 @@ function ProjectSelect({ id, projects }: { id: string; projects: ProjectDto[] })
       defaultValue={projects.length === 1 ? projects[0]?.id : ''}
       className="h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline"
     >
-      <option value="">Don’t link yet</option>
+      <option value="">The ones I pick on Roblox</option>
       {projects
         .filter((p) => p.status !== 'ARCHIVED')
         .map((project) => (
@@ -185,7 +185,13 @@ function ProjectSelect({ id, projects }: { id: string; projects: ProjectDto[] })
   );
 }
 
-function OAuthCard({ projects }: { projects: ProjectDto[] }) {
+function OAuthCard({
+  projects,
+  connected,
+}: {
+  projects: ProjectDto[];
+  connected: ConnectionDto[];
+}) {
   const { org, csrfToken, href } = useOrg();
   const start = useMutation({
     mutationFn: (projectId: string) =>
@@ -204,15 +210,23 @@ function OAuthCard({ projects }: { projects: ProjectDto[] }) {
     start.mutate(formText(new FormData(event.currentTarget), 'projectId'));
   }
 
+  const accounts = connected
+    .filter((c) => c.method === 'ROBLOX_OAUTH')
+    .map((c) => (c.robloxOwner?.name ? `@${c.robloxOwner.name}` : c.label));
   return (
     <Panel
-      title="Roblox account"
-      description="Recommended. Sign in on Roblox and choose experiences."
+      title={accounts.length ? 'Pick more experiences or add an account' : 'Roblox account'}
+      description={
+        accounts.length
+          ? `${accounts.join(', ')} ${accounts.length === 1 ? 'is' : 'are'} already connected.`
+          : 'Recommended. Pick your experiences on Roblox.'
+      }
     >
       <form onSubmit={onSubmit} className="space-y-3">
         <p className="text-sm text-fg-2">
-          You’ll go to roblox.com, pick which experiences ShipLua may read, and come straight back.
-          You can remove access from Roblox or here at any time.
+          {accounts.length
+            ? 'Go through Roblox again with the same account to change which experiences ShipLua may read, or sign in as another account or group owner.'
+            : 'You’ll go to roblox.com, pick which experiences ShipLua may read, and come straight back. You can remove access from Roblox or here at any time.'}
         </p>
         <Field label="Link to experience" htmlFor="oauth-project">
           <ProjectSelect id="oauth-project" projects={projects} />
@@ -224,7 +238,7 @@ function OAuthCard({ projects }: { projects: ProjectDto[] }) {
           ) : (
             <LogIn aria-hidden />
           )}
-          Connect with Roblox
+          {accounts.length ? 'Go to Roblox' : 'Connect with Roblox'}
         </Button>
       </form>
     </Panel>
@@ -284,9 +298,41 @@ function ApiKeyCard({ projects }: { projects: ProjectDto[] }) {
         <Field label="Link to experience" htmlFor="key-project">
           <ProjectSelect id="key-project" projects={projects} />
         </Field>
+        <details className="rounded-md bg-bg-subtle px-3 py-2 text-xs text-fg-2 hairline">
+          <summary className="cursor-pointer text-fg">How to make the key</summary>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-4">
+            <li>
+              On the Creator Hub, open{' '}
+              <a
+                href="https://create.roblox.com/dashboard/credentials"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-fg underline underline-offset-4"
+              >
+                Open Cloud, API keys
+              </a>{' '}
+              and create a key. Make it as yourself, or as the group that owns the game.
+            </li>
+            <li>
+              Add the experiences ShipLua should read, and give each only these read permissions:
+              <ul className="mt-1 space-y-0.5 font-mono text-2xs text-fg-3">
+                <li>universe.analytics:read (players, retention, revenue)</li>
+                <li>developer-product:read</li>
+                <li>game-pass:read</li>
+              </ul>
+            </li>
+            <li>Leave every write permission off. ShipLua never needs one.</li>
+            <li>
+              Copy the key and paste it here. Roblox turns a key off after 60 days without use;
+              ShipLua uses it daily, so that only happens if you disconnect it.
+            </li>
+          </ol>
+          <p className="mt-2 text-fg-3">
+            Creator Hub labels can differ slightly from the permission names above.
+          </p>
+        </details>
         <p className="text-xs text-fg-3">
-          Give the key read permissions only. It is encrypted before it is stored and never shown
-          again.
+          The key is encrypted before it is stored and never shown again.
         </p>
         <FormError
           message={error && Object.keys(fieldErrors).length === 0 ? error.message : null}

@@ -59,7 +59,7 @@ export function AnalyticsEmpty({
         <EmptyState
           icon={Cable}
           title="Roblox isn’t connected for this experience"
-          action={action('Go to Integrations', href('/integrations'))}
+          action={action('Connect this game', `${base}/integration`)}
           className={className}
         >
           Roblox metrics are read from the Analytics Query API with a connection that has

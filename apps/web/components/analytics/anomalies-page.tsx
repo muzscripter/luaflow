@@ -69,17 +69,19 @@ export function AnomalyList({ projectId }: { projectId: string }) {
           .sort((a, b) => (a.day === b.day ? b.score - a.score : a.day < b.day ? 1 : -1));
         return (
           <div className="space-y-4">
-            <PillGroup
-              label="Anomaly status"
-              value={status}
-              onChange={setStatus}
-              options={[
-                { value: 'OPEN', label: 'Open', count: count('OPEN') },
-                { value: 'ACKNOWLEDGED', label: 'Acknowledged', count: count('ACKNOWLEDGED') },
-                { value: 'RESOLVED', label: 'Resolved', count: count('RESOLVED') },
-                { value: 'ALL', label: 'All', count: items.length },
-              ]}
-            />
+            {items.length === 0 ? null : (
+              <PillGroup
+                label="Anomaly status"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: 'OPEN', label: 'Open', count: count('OPEN') },
+                  { value: 'ACKNOWLEDGED', label: 'Acknowledged', count: count('ACKNOWLEDGED') },
+                  { value: 'RESOLVED', label: 'Resolved', count: count('RESOLVED') },
+                  { value: 'ALL', label: 'All', count: items.length },
+                ]}
+              />
+            )}
             {shown.length === 0 ? (
               <EmptyState
                 icon={Radar}

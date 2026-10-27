@@ -324,6 +324,11 @@ export const AGENT_READ_TOOLS = [
     detail: 'Conversion and drop-off through steps of SDK events.',
   },
   {
+    name: 'get_sdk_status',
+    label: 'SDK setup',
+    detail: 'Whether the ShipLua SDK is installed and sending events. Never any key.',
+  },
+  {
     name: 'list_anomalies',
     label: 'Anomalies',
     detail: 'Unusual daily values ShipLua detected, with their status.',

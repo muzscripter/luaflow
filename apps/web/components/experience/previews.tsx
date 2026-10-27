@@ -62,24 +62,6 @@ export function TilesPreview() {
   );
 }
 
-export function AlertPreview() {
-  return (
-    <Frame label="Crash rate">
-      <svg viewBox="0 0 300 110" className="h-28 w-full" aria-hidden>
-        <GridLines />
-        <rect x="196" y="10" width="44" height="95" className="fill-danger/10" />
-        <polyline
-          fill="none"
-          className="stroke-brand"
-          strokeWidth="2"
-          points="0,84 40,82 80,86 120,80 160,83 200,78 218,30 240,76 300,80"
-        />
-        <circle cx="218" cy="30" r="4" className="fill-danger" />
-      </svg>
-    </Frame>
-  );
-}
-
 export function ConnectPreview() {
   return (
     <div className="flex h-36 items-center justify-center gap-0">

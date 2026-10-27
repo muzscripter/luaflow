@@ -14,7 +14,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AiToolsPanel } from '@/components/app/ai-tools';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
-import { StudioPluginPanel } from '@/components/app/studio-plugin';
+import { StudioInstallPanel, StudioSessionsPanel } from '@/components/app/studio-plugin';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -75,8 +75,9 @@ function SettingsView() {
           ) : null}
           {tab === 'studio' ? (
             <>
+              <StudioSessionsPanel />
               {can('org.update') ? <WorkspaceSettings /> : <StudioSummary />}
-              <StudioPluginPanel />
+              <StudioInstallPanel />
               <AiToolsPanel />
             </>
           ) : null}
