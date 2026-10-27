@@ -22,3 +22,6 @@ export const LIVE_STATS = Symbol('LIVE_STATS');
 export const AGENT_TOKENS = Symbol('AGENT_TOKENS');
 export const MCP = Symbol('MCP');
 export const AGENTS = Symbol('AGENTS');
+export const INSIGHTS = Symbol('INSIGHTS');
+export const CAMPAIGNS = Symbol('CAMPAIGNS');
+export const ANALYTICS_WEBHOOKS = Symbol('ANALYTICS_WEBHOOKS');

@@ -1,0 +1,697 @@
+import type { RequestMeta } from '@luaflow/audit-log';
+import {
+  AppError,
+  type AdReadinessDto,
+  type AdVerdict,
+  type InsightBenchmarkDto,
+  type InsightMetricDto,
+  type InsightMetricId,
+  type InsightSignalDto,
+  type InsightsOverviewDto,
+  type MetricPointDto,
+  type ReleaseImpactDto,
+} from '@luaflow/contracts';
+import { RobloxApiError, type MetricSeries, type RobloxPort } from '@luaflow/connections';
+import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
+import type { MembershipContext } from '@luaflow/orgs';
+import { uuidv7 } from '@luaflow/security';
+import {
+  analyticsAvailability,
+  HealthUnavailableError,
+  type HealthAuthorizer,
+  type HealthCredentials,
+} from './health.service.js';
+import {
+  BENCHMARKED,
+  METRIC_CATALOG,
+  SERIES_DAYS,
+  asFraction,
+  compareAroundRelease,
+  formatValue,
+  metricInfo,
+  metricRef,
+  summarize,
+  type MetricInfo,
+} from './insights.js';
+
+export interface InsightsScheduler {
+  scheduleRefresh(orgId: string, projectId: string, requestedById: string | null): Promise<void>;
+  /** True while a refresh for the experience is queued or running. */
+  isRefreshing(orgId: string, projectId: string): Promise<boolean>;
+}
+
+export interface InsightsServiceOptions {
+  roblox: RobloxPort | null;
+  credentials: HealthCredentials | null;
+  scheduler: InsightsScheduler;
+  clock?: () => Date;
+}
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+/** Benchmarks change slowly and the API is experimental: read them once a day at most. */
+const BENCHMARK_HOURS = 24;
+/** A member's refresh request within this window of the last read reuses it. */
+const MIN_REFRESH_GAP_MS = 10 * 60_000;
+const RELEASE_WINDOW_DAYS = 7;
+/** Signals look at releases shipped this recently. */
+const SIGNAL_LOOKBACK_DAYS = 14;
+const BENCHMARK_GRANULARITY = 'Benchmark';
+
+/** ShipLua's own bars when Roblox has no benchmark for the game. Shown as rules of thumb. */
+const RULE_OF_THUMB: Partial<Record<InsightMetricId, number>> = {
+  ForwardD1Retention: 0.2,
+  ClientCrashRate15m: 1.5,
+};
+
+const day = (date: Date) => date.toISOString().slice(0, 10);
+
+/**
+ * Roblox analytics for one experience, cached in ShipLua so pages and AI answers never ask
+ * Roblox directly. A worker reads Roblox (on request, or in the daily sweep); everything else
+ * reads the stored observations, each with Roblox's own status and the time it was fetched.
+ */
+export class InsightsService {
+  private readonly clock: () => Date;
+
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly authorizer: HealthAuthorizer,
+    private readonly options: InsightsServiceOptions,
+  ) {
+    this.clock = options.clock ?? (() => new Date());
+  }
+
+  async overview(ctx: MembershipContext, projectId: string): Promise<InsightsOverviewDto> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    return this.read(ctx.org.id, projectId);
+  }
+
+  /** Asks the worker to read Roblox again, unless it did so a few minutes ago. */
+  async requestRefresh(
+    ctx: MembershipContext,
+    projectId: string,
+    request: RequestMeta,
+  ): Promise<InsightsOverviewDto> {
+    await this.authorizer.assertAllowed(ctx, 'health.refresh', {}, request);
+    const orgId = ctx.org.id;
+    const { availability, lastFetch } = await withTenant(this.db, orgId, async (tx) => {
+      const { availability } = await analyticsAvailability(tx, orgId, projectId);
+      const lastFetch = await tx.metricFetch.findFirst({
+        where: { orgId, projectId, kind: 'series' },
+        orderBy: { fetchedAt: 'desc' },
+      });
+      return { availability, lastFetch };
+    });
+    if (availability.state !== 'ready') {
+      throw new AppError('conflict', availability.detail);
+    }
+    const recent =
+      lastFetch && this.clock().getTime() - lastFetch.fetchedAt.getTime() < MIN_REFRESH_GAP_MS;
+    if (!recent && !(await this.options.scheduler.isRefreshing(orgId, projectId))) {
+      await this.options.scheduler.scheduleRefresh(orgId, projectId, ctx.membership.userId);
+    }
+    return this.read(orgId, projectId);
+  }
+
+  /** Worker entry point: reads every metric that is due, then benchmarks once a day. */
+  async refresh(orgId: string, projectId: string, { lastAttempt }: { lastAttempt: boolean }) {
+    const { roblox, credentials } = this.options;
+    const now = this.clock();
+    const state = await withTenant(this.db, orgId, async (tx) => {
+      const project = await tx.project.findFirst({
+        where: { orgId, id: projectId, deletedAt: null },
+      });
+      if (!project) return null;
+      const { availability, connectionId } = await analyticsAvailability(tx, orgId, projectId);
+      const connection = connectionId
+        ? await tx.connection.findFirst({ where: { orgId, id: connectionId } })
+        : null;
+      const fetches = await tx.metricFetch.findMany({ where: { orgId, projectId } });
+      return {
+        universeId: project.robloxUniverseId?.toString() ?? null,
+        availability,
+        connectionId,
+        connectionIsMock: connection?.isMock ?? false,
+        fetches,
+      };
+    });
+    if (!state) return;
+    if (!roblox || !credentials || state.availability.state !== 'ready' || !state.connectionId) {
+      for (const info of METRIC_CATALOG) {
+        await this.recordFetch(orgId, projectId, info.metric, 'OneDay', 'series', {
+          outcome: 'UNAVAILABLE',
+          errorMessage: roblox
+            ? state.availability.detail
+            : 'Roblox is not configured on this server.',
+          isMock: false,
+          start: now,
+          end: now,
+        });
+      }
+      return;
+    }
+    const universeId = state.universeId!;
+    const isMock = state.connectionIsMock || roblox.isMock;
+    const credential = await credentials.getAccessCredential(orgId, state.connectionId);
+    const due = (metric: string, kind: string, hours: number) => {
+      const last = state.fetches.find((f) => f.metric === metric && f.kind === kind);
+      return (
+        !last || last.outcome !== 'OK' || now.getTime() - last.fetchedAt.getTime() >= hours * HOUR
+      );
+    };
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    for (const info of METRIC_CATALOG) {
+      if (!due(info.metric, 'series', info.refreshHours)) continue;
+      const start = new Date(end.getTime() - Math.min(SERIES_DAYS, info.retentionDays) * DAY);
+      try {
+        const series = await credential.use((c) =>
+          roblox.queryMetric(c, universeId, {
+            metric: info.metric,
+            granularity: 'OneDay',
+            startTime: start,
+            endTime: end,
+          }),
+        );
+        const stored = await this.storeSeries(orgId, projectId, info.metric, series, isMock);
+        await this.recordFetch(orgId, projectId, info.metric, 'OneDay', 'series', {
+          outcome: stored > 0 ? 'OK' : 'EMPTY',
+          errorMessage: null,
+          isMock,
+          start,
+          end,
+        });
+      } catch (error) {
+        await this.handleError(error, orgId, projectId, info.metric, 'series', start, end, {
+          lastAttempt,
+          isMock,
+        });
+      }
+    }
+    for (const metric of BENCHMARKED) {
+      if (!due(metric, 'benchmark', BENCHMARK_HOURS)) continue;
+      const start = new Date(end.getTime() - 28 * DAY);
+      try {
+        const result = await credential.use((c) =>
+          roblox.queryBenchmark(c, universeId, {
+            metric,
+            startTime: start,
+            endTime: new Date(end.getTime() - DAY),
+            benchmarkType: 'BENCHMARK_TYPE_SIMILARITY',
+          }),
+        );
+        const rows = result.series
+          .map((s) => ({ percentile: s.percentile, value: s.points.at(-1)?.value }))
+          .filter((r): r is { percentile: string; value: number } => typeof r.value === 'number');
+        await withTenant(this.db, orgId, async (tx) => {
+          await tx.metricObservation.deleteMany({
+            where: { orgId, projectId, metric, granularity: BENCHMARK_GRANULARITY },
+          });
+          for (const row of rows.slice(0, 5)) {
+            await tx.metricObservation.create({
+              data: {
+                id: uuidv7(),
+                orgId,
+                projectId,
+                metric,
+                granularity: BENCHMARK_GRANULARITY,
+                breakdown: `Percentile=${row.percentile}`,
+                bucketTime: end,
+                value: row.value,
+                isMock,
+                fetchedAt: this.clock(),
+              },
+            });
+          }
+        });
+        await this.recordFetch(orgId, projectId, metric, BENCHMARK_GRANULARITY, 'benchmark', {
+          outcome: rows.length > 0 ? 'OK' : 'EMPTY',
+          errorMessage: null,
+          isMock,
+          start,
+          end,
+        });
+      } catch (error) {
+        // Benchmarks are experimental and optional: a failure never fails the refresh.
+        if (error instanceof AppError) throw error;
+        await this.recordFetch(orgId, projectId, metric, BENCHMARK_GRANULARITY, 'benchmark', {
+          outcome: 'ERROR',
+          errorMessage:
+            error instanceof RobloxApiError ? error.message : 'Benchmarks could not be read.',
+          isMock,
+          start,
+          end,
+        });
+      }
+    }
+  }
+
+  /** The daily sweep: every experience that can read analytics and has not been read today. */
+  async refreshDue(enqueue: (orgId: string, projectId: string) => Promise<void>): Promise<number> {
+    const cutoff = new Date(this.clock().getTime() - 20 * HOUR);
+    let queued = 0;
+    let cursor: string | undefined;
+    for (;;) {
+      const orgs = await this.db.organization.findMany({
+        where: { deletedAt: null },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: 500,
+        ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+      });
+      for (const org of orgs) {
+        const due = await withTenant(this.db, org.id, async (tx) => {
+          const ready = await tx.capabilityStatus.findMany({
+            where: { orgId: org.id, capability: 'ANALYTICS_READ', state: 'AVAILABLE' },
+            select: { projectId: true },
+            distinct: ['projectId'],
+            take: 200,
+          });
+          const fresh = await tx.metricFetch.findMany({
+            where: { orgId: org.id, kind: 'series', fetchedAt: { gt: cutoff } },
+            select: { projectId: true },
+            distinct: ['projectId'],
+          });
+          const done = new Set(fresh.map((f) => f.projectId));
+          return ready.map((r) => r.projectId).filter((id) => !done.has(id));
+        });
+        for (const projectId of due) {
+          await enqueue(org.id, projectId);
+          queued++;
+        }
+      }
+      if (orgs.length < 500) return queued;
+      cursor = orgs.at(-1)?.id;
+    }
+  }
+
+  async releaseImpact(ctx: MembershipContext, releaseId: string): Promise<ReleaseImpactDto> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const release = await tx.release.findFirst({
+        where: { orgId, id: releaseId },
+        include: { project: { select: { id: true, name: true } } },
+      });
+      if (!release) throw new AppError('not_found', 'Release not found.');
+      const base = {
+        release: {
+          id: release.id,
+          name: release.name,
+          releasedAt: release.releasedAt?.toISOString() ?? null,
+        },
+        project: release.project,
+        windowDays: RELEASE_WINDOW_DAYS,
+      };
+      if (!release.releasedAt) {
+        return {
+          ...base,
+          unavailable: 'Mark the release as shipped to compare before and after.',
+          isMock: false,
+          rows: [],
+        };
+      }
+      if (!release.project) {
+        return {
+          ...base,
+          unavailable: 'Link the release to an experience to compare its numbers.',
+          isMock: false,
+          rows: [],
+        };
+      }
+      const points = await this.points(tx, orgId, release.project.id);
+      if (points.size === 0) {
+        return {
+          ...base,
+          unavailable:
+            'No Roblox analytics are stored for this experience yet. Refresh them on the Insights page.',
+          isMock: false,
+          rows: [],
+        };
+      }
+      const isMock = await this.anyMock(tx, orgId, release.project.id);
+      const shipped = day(release.releasedAt);
+      return {
+        ...base,
+        unavailable: null,
+        isMock,
+        rows: METRIC_CATALOG.map((info) =>
+          compareAroundRelease(
+            info,
+            release.project!.id,
+            points.get(info.metric) ?? [],
+            shipped,
+            RELEASE_WINDOW_DAYS,
+            release.name,
+          ),
+        ),
+      };
+    });
+  }
+
+  /** Metrics that moved the wrong way after a recent release, from stored data only. */
+  async signals(ctx: MembershipContext): Promise<InsightSignalDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    const since = new Date(this.clock().getTime() - SIGNAL_LOOKBACK_DAYS * DAY);
+    return withTenant(this.db, orgId, async (tx) => {
+      const releases = await tx.release.findMany({
+        where: { orgId, releasedAt: { gte: since }, projectId: { not: null } },
+        include: { project: { select: { id: true, name: true, deletedAt: true } } },
+        orderBy: { releasedAt: 'desc' },
+        take: 10,
+      });
+      const out: InsightSignalDto[] = [];
+      for (const release of releases) {
+        const project = release.project;
+        if (!project || project.deletedAt || !release.releasedAt) continue;
+        const points = await this.points(tx, orgId, project.id);
+        if (points.size === 0) continue;
+        const isMock = await this.anyMock(tx, orgId, project.id);
+        for (const info of METRIC_CATALOG) {
+          const row = compareAroundRelease(
+            info,
+            project.id,
+            points.get(info.metric) ?? [],
+            day(release.releasedAt),
+            RELEASE_WINDOW_DAYS,
+            release.name,
+          );
+          if (row.verdict !== 'worse') continue;
+          out.push({
+            id: `${release.id}:${info.metric}`,
+            level:
+              info.group === 'stability' || info.metric === 'ForwardD1Retention'
+                ? 'warning'
+                : 'info',
+            project: { id: project.id, name: project.name },
+            release: { id: release.id, name: release.name },
+            row,
+            isMock,
+          });
+        }
+      }
+      return out.slice(0, 10);
+    });
+  }
+
+  /**
+   * Whether paid promotion is worth a small test yet, from measured retention and stability.
+   * It never estimates spend, installs, CPI or ROAS: Roblox does not expose them to ShipLua.
+   */
+  async adReadiness(ctx: MembershipContext, projectId: string): Promise<AdReadinessDto> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const overview = await this.read(ctx.org.id, projectId);
+    const byId = new Map(overview.metrics.map((m) => [m.metric, m]));
+    const benchmarks = new Map(overview.benchmarks.map((b) => [b.metric, b]));
+    const check = (metric: InsightMetricId, gate: boolean) => {
+      const info = metricInfo(metric)!;
+      const m = byId.get(metric);
+      const enough = (m?.points.length ?? 0) >= 7;
+      const value = enough ? (m?.recent ?? null) : null;
+      const median = benchmarks.get(metric)?.percentiles.find((p) => p.percentile === '50')?.value;
+      const bar = median ?? (gate ? (RULE_OF_THUMB[metric] ?? null) : null);
+      const barSource = median !== undefined ? 'benchmark' : bar !== null ? 'rule_of_thumb' : null;
+      const passes =
+        value === null || bar === null
+          ? null
+          : info.better === 'higher'
+            ? asFraction(info.unit, value) >= asFraction(info.unit, bar)
+            : value <= bar;
+      const shown = (v: number) => formatValue(info.unit, v);
+      const text =
+        value === null
+          ? `${info.label}: fewer than 7 days of data.`
+          : bar === null
+            ? `${info.label}: ${shown(value)} over the last 7 days.`
+            : `${info.label}: ${shown(value)} over the last 7 days, against ${shown(bar)} ${
+                barSource === 'benchmark'
+                  ? 'for similar experiences (Roblox benchmark, experimental)'
+                  : '(ShipLua rule of thumb)'
+              }.`;
+      return {
+        ref: metricRef(projectId, metric),
+        metric,
+        label: info.label,
+        target: { type: 'metric' as const, projectId, metric },
+        value,
+        unit: info.unit,
+        bar,
+        barSource,
+        passes,
+        text,
+      } satisfies AdReadinessDto['checks'][number];
+    };
+    const crash = check('ClientCrashRate15m', true);
+    const d1 = check('ForwardD1Retention', true);
+    const checks = [
+      crash,
+      d1,
+      check('ForwardD7Retention', false),
+      check('AverageSessionLengthMinutes', false),
+      check('PayingUsersCVR', false),
+    ];
+    let verdict: AdVerdict;
+    let headline: string;
+    if (crash.value === null || d1.value === null) {
+      verdict = 'collect_more_data';
+      headline =
+        'Not enough data yet. ShipLua needs at least 7 days of crash rate and day 1 retention before it says anything about ads.';
+    } else if (crash.passes === false) {
+      verdict = 'fix_stability_first';
+      headline =
+        'Fix stability first. Paid players who crash early rarely come back, so ads would mostly buy crashes.';
+    } else if (d1.passes === false) {
+      verdict = 'fix_onboarding_first';
+      headline =
+        'Fix the first session first. Day 1 retention is below the bar, so most paid players would not return.';
+    } else {
+      verdict = 'small_test';
+      headline =
+        'A small, capped test looks reasonable. Stability and day 1 retention clear the bar; watch the same numbers while it runs.';
+    }
+    return {
+      project: overview.project,
+      verdict,
+      headline,
+      checks,
+      limits: [
+        'Roblox does not give ShipLua ad spend, ad clicks or the players an ad brought in, so ShipLua shows no cost per install or return on ad spend unless you enter a campaign’s spend and results yourself.',
+        'Rewarded video ads shown inside your game earn money; they are not the cost of advertising it. ShipLua keeps the two apart.',
+        'ShipLua never starts, pauses or edits a campaign. Those decisions stay in the Ads Manager.',
+      ],
+      isMock: overview.isMock,
+    };
+  }
+
+  // ───────────── internals ─────────────
+
+  private async read(orgId: string, projectId: string): Promise<InsightsOverviewDto> {
+    const data = await withTenant(this.db, orgId, async (tx) => {
+      const project = await tx.project.findFirst({
+        where: { orgId, id: projectId, deletedAt: null },
+        select: { id: true, name: true },
+      });
+      if (!project) throw new AppError('not_found', 'Experience not found.');
+      const { availability } = await analyticsAvailability(tx, orgId, projectId);
+      const points = await this.points(tx, orgId, projectId);
+      const fetches = await tx.metricFetch.findMany({ where: { orgId, projectId } });
+      const benchmarkRows = await tx.metricObservation.findMany({
+        where: { orgId, projectId, granularity: BENCHMARK_GRANULARITY },
+        orderBy: { breakdown: 'asc' },
+      });
+      const isMock = await this.anyMock(tx, orgId, projectId);
+      return { project, availability, points, fetches, benchmarkRows, isMock };
+    });
+    const refreshing = await this.options.scheduler.isRefreshing(orgId, projectId);
+    let staleAfter: number | null = null;
+    const metrics: InsightMetricDto[] = METRIC_CATALOG.map((info) => {
+      const points = data.points.get(info.metric) ?? [];
+      const fetch = data.fetches.find((f) => f.metric === info.metric && f.kind === 'series');
+      if (fetch) {
+        const next = fetch.fetchedAt.getTime() + info.refreshHours * HOUR;
+        staleAfter = staleAfter === null ? next : Math.min(staleAfter, next);
+      }
+      return {
+        ref: metricRef(projectId, info.metric),
+        metric: info.metric,
+        label: info.label,
+        description: info.description,
+        unit: info.unit,
+        better: info.better,
+        group: info.group,
+        target: { type: 'metric', projectId, metric: info.metric },
+        points,
+        ...summarize(info, points),
+        fetch: fetch
+          ? {
+              outcome: fetch.outcome as 'OK' | 'EMPTY' | 'UNAVAILABLE' | 'ERROR',
+              fetchedAt: fetch.fetchedAt.toISOString(),
+              errorMessage: fetch.errorMessage,
+            }
+          : null,
+      };
+    });
+    const benchmarks: InsightBenchmarkDto[] = [];
+    for (const metric of BENCHMARKED) {
+      const rows = data.benchmarkRows.filter((r) => r.metric === metric);
+      if (rows.length === 0) continue;
+      benchmarks.push({
+        metric,
+        label: metricInfo(metric)!.label,
+        percentiles: rows.map((r) => ({
+          percentile: r.breakdown.replace('Percentile=', ''),
+          value: r.value,
+        })),
+        fetchedAt: rows[0]!.fetchedAt.toISOString(),
+      });
+    }
+    return {
+      project: data.project,
+      availability: data.availability,
+      isMock: data.isMock,
+      refreshing,
+      staleAfter: staleAfter === null ? null : new Date(staleAfter).toISOString(),
+      metrics,
+      benchmarks,
+    };
+  }
+
+  /** Stored daily points per metric, oldest first, whole-experience totals only. */
+  private async points(
+    tx: TransactionClient,
+    orgId: string,
+    projectId: string,
+  ): Promise<Map<string, MetricPointDto[]>> {
+    const since = new Date(this.clock().getTime() - (SERIES_DAYS + 5) * DAY);
+    const rows = await tx.metricObservation.findMany({
+      where: { orgId, projectId, granularity: 'OneDay', breakdown: '', bucketTime: { gte: since } },
+      orderBy: { bucketTime: 'asc' },
+      take: 2000,
+    });
+    const map = new Map<string, MetricPointDto[]>();
+    for (const row of rows) {
+      const list = map.get(row.metric) ?? [];
+      list.push({
+        date: day(row.bucketTime),
+        value: row.value,
+        status: (row.status as MetricPointDto['status']) ?? null,
+      });
+      map.set(row.metric, list);
+    }
+    return map;
+  }
+
+  private async anyMock(tx: TransactionClient, orgId: string, projectId: string) {
+    return (await tx.metricFetch.count({ where: { orgId, projectId, isMock: true } })) > 0;
+  }
+
+  private async storeSeries(
+    orgId: string,
+    projectId: string,
+    metric: string,
+    series: MetricSeries[],
+    isMock: boolean,
+  ): Promise<number> {
+    const total = series.find((s) => s.breakdowns.length === 0) ?? series[0];
+    const points = (total?.points ?? []).filter((p) => !Number.isNaN(Date.parse(p.time)));
+    const fetchedAt = this.clock();
+    await withTenant(this.db, orgId, async (tx) => {
+      for (const point of points.slice(0, 400)) {
+        const bucketTime = new Date(Date.parse(point.time));
+        const data = { value: point.value, status: point.status ?? null, isMock, fetchedAt };
+        await tx.metricObservation.upsert({
+          where: {
+            orgId_projectId_metric_granularity_breakdown_bucketTime: {
+              orgId,
+              projectId,
+              metric,
+              granularity: 'OneDay',
+              breakdown: '',
+              bucketTime,
+            },
+          },
+          create: {
+            id: uuidv7(),
+            orgId,
+            projectId,
+            metric,
+            granularity: 'OneDay',
+            breakdown: '',
+            bucketTime,
+            ...data,
+          },
+          update: data,
+        });
+      }
+    });
+    return points.length;
+  }
+
+  private async recordFetch(
+    orgId: string,
+    projectId: string,
+    metric: string,
+    granularity: string,
+    kind: 'series' | 'benchmark',
+    outcome: {
+      outcome: 'OK' | 'EMPTY' | 'UNAVAILABLE' | 'ERROR';
+      errorMessage: string | null;
+      isMock: boolean;
+      start: Date;
+      end: Date;
+    },
+  ) {
+    const data = {
+      outcome: outcome.outcome,
+      errorMessage: outcome.errorMessage?.slice(0, 500) ?? null,
+      isMock: outcome.isMock,
+      rangeStart: outcome.start,
+      rangeEnd: outcome.end,
+      fetchedAt: this.clock(),
+    };
+    await withTenant(this.db, orgId, (tx) =>
+      tx.metricFetch.upsert({
+        where: {
+          orgId_projectId_metric_granularity_kind: { orgId, projectId, metric, granularity, kind },
+        },
+        create: { id: uuidv7(), orgId, projectId, metric, granularity, kind, ...data },
+        update: data,
+      }),
+    );
+  }
+
+  private async handleError(
+    error: unknown,
+    orgId: string,
+    projectId: string,
+    metric: string,
+    kind: 'series',
+    start: Date,
+    end: Date,
+    { lastAttempt, isMock }: { lastAttempt: boolean; isMock: boolean },
+  ) {
+    if (error instanceof RobloxApiError && (error.status === 429 || error.status >= 500)) {
+      // Roblox is busy or over the data-point budget: let the job runner back off and retry.
+      if (!lastAttempt) throw new HealthUnavailableError(error.message, { cause: error });
+    }
+    const message =
+      error instanceof RobloxApiError
+        ? error.status === 401 || error.status === 403
+          ? 'Roblox refused the request. Reconnect Roblox with the universe.analytics:read permission for this experience.'
+          : error.message
+        : error instanceof AppError
+          ? error.message
+          : 'Roblox analytics could not be read.';
+    await this.recordFetch(orgId, projectId, metric, 'OneDay', kind, {
+      outcome: 'ERROR',
+      errorMessage: message,
+      isMock,
+      start,
+      end,
+    });
+    if (!(error instanceof RobloxApiError) && !(error instanceof AppError)) throw error;
+  }
+}
+
+export type { MetricInfo };

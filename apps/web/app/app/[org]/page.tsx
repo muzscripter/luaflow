@@ -23,6 +23,7 @@ import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { Sparkline } from '@/components/ui/sparkline';
 import { GameCards } from '@/components/app/game-cards';
+import { Signals } from '@/components/insights/signals';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { Avatar, StatusIcon } from '@/components/work/icons';
 import { NewReleaseDialog, ReleaseBar, TargetDate } from '@/components/work/release-parts';
@@ -143,6 +144,16 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               <div className="min-w-0 space-y-10 lg:space-y-12">
                 <Proposals />
                 <Attention items={data.attention} />
+                <Signals
+                  title={(list) => (
+                    <Section
+                      title="Game signals"
+                      action={<SectionLink href={href('/analytics')}>Insights</SectionLink>}
+                    >
+                      {list}
+                    </Section>
+                  )}
+                />
                 <Releases data={data} tasks={tasks.data ?? []} />
                 <ActivityFeed items={data.activity} />
               </div>

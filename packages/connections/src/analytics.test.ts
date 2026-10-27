@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { demoMetric } from './analytics-demo.js';
-import { parseMetricSeries, RobloxHttpAdapter } from './roblox-http.js';
+import { parseBenchmark, parseMetricSeries, RobloxHttpAdapter } from './roblox-http.js';
 import { RobloxApiError } from './roblox-port.js';
 import { FakeRoblox } from './testing/fake-roblox.js';
 
@@ -77,5 +77,46 @@ describe('analytics query', () => {
     });
     const values = memory.map((s) => s.points[0]?.value ?? 0);
     expect(values.at(-1)).toBeGreaterThan(values[0] ?? 0);
+  });
+});
+
+describe('point status and benchmarks', () => {
+  it('keeps a known point status and drops an unknown one', () => {
+    const [series] = parseMetricSeries({
+      values: [
+        {
+          breakdowns: [],
+          dataPoints: [
+            { time: '2026-10-20T00:00:00Z', value: 0.2, status: 'Projected' },
+            { time: '2026-10-21T00:00:00Z', value: 0.3, status: 'Made up' },
+          ],
+        },
+      ],
+    });
+    expect(series?.points).toEqual([
+      { time: '2026-10-20T00:00:00Z', value: 0.2, status: 'Projected' },
+      { time: '2026-10-21T00:00:00Z', value: 0.3 },
+    ]);
+  });
+
+  it('reads percentiles from an experimental benchmark answer', () => {
+    expect(
+      parseBenchmark({
+        result: {
+          objective: 'MAXIMIZE',
+          values: [
+            { breakdownValue: '50', dataPoints: [{ time: '2026-10-20T00:00:00Z', value: 0.21 }] },
+            { breakdownValue: { value: '90' }, dataPoints: [{ time: 'x', value: 'nope' }] },
+          ],
+        },
+      }),
+    ).toEqual({
+      objective: 'MAXIMIZE',
+      series: [
+        { percentile: '50', points: [{ time: '2026-10-20T00:00:00Z', value: 0.21 }] },
+        { percentile: '90', points: [] },
+      ],
+    });
+    expect(() => parseBenchmark({ result: {} })).toThrow(RobloxApiError);
   });
 });

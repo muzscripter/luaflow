@@ -12,7 +12,10 @@ import {
   SeveritySchema,
   TaskListQuerySchema,
   TaskStatusSchema,
+  type AdReadinessDto,
   type CommandCenterDto,
+  type InsightsOverviewDto,
+  type ReleaseImpactDto,
   type CreateTaskDraft,
   type EventPlan,
   type FindingDto,
@@ -69,6 +72,12 @@ export interface McpWork {
 export interface McpProjects {
   list(ctx: MembershipContext): Promise<ProjectDto[]>;
 }
+/** Stored Roblox analytics. Reads only what ShipLua already fetched; never calls Roblox itself. */
+export interface McpInsights {
+  overview(ctx: MembershipContext, projectId: string): Promise<InsightsOverviewDto>;
+  releaseImpact(ctx: MembershipContext, releaseId: string): Promise<ReleaseImpactDto>;
+  adReadiness(ctx: MembershipContext, projectId: string): Promise<AdReadinessDto>;
+}
 export interface McpFindings {
   listFindings(
     ctx: MembershipContext,
@@ -109,6 +118,8 @@ export interface ToolDependencies {
   work: McpWork;
   projects: McpProjects;
   findings: McpFindings;
+  /** Optional so callers without analytics (tests, older setups) still get the other tools. */
+  insights?: McpInsights;
 }
 
 export interface ToolOptions {
@@ -405,6 +416,7 @@ export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[]
       draft: true,
       run: (caller, args) => deps.work.draftWorkPlan(caller.ctx, args as WorkPlan, origin(caller)),
     },
+    ...(deps.insights ? insightTools(deps.insights) : []),
   ];
 }
 
@@ -428,4 +440,62 @@ function stripUnicodePatterns(node: unknown): unknown {
     out[key] = stripUnicodePatterns(value);
   }
   return out;
+}
+
+const METRICS_NOTE =
+  'Numbers come from Roblox analytics that ShipLua stored, with the time they were read. Cite a metric by its ref, for example "metric:<projectId>:DailyActiveUsers". Points marked Projected or NotStatisticallySignificant may still change. A change that lines up with a release shows timing, not a cause: say so. Never estimate ad spend, cost per install or return on ad spend.';
+
+function insightTools(insights: McpInsights): Tool[] {
+  return [
+    {
+      name: 'get_game_metrics',
+      title: 'Game metrics',
+      description: `Daily Roblox analytics for one experience: daily active users, day 1 and day 7 retention, session length, crash rate, revenue and payer conversion, each with the last 7 days against the 7 before, plus experimental Roblox benchmarks for similar experiences when available. ${METRICS_NOTE}`,
+      input: z.object({ projectId: IdSchema }).strict(),
+      action: 'analytics.read',
+      run: async (caller, args) => {
+        const { projectId } = args as { projectId: string };
+        const overview = await insights.overview(caller.ctx, projectId);
+        return {
+          experience: overview.project,
+          availability: overview.availability,
+          isDemoData: overview.isMock,
+          metrics: overview.metrics.map((metric) => ({
+            ref: metric.ref,
+            label: metric.label,
+            target: metric.target,
+            unit: metric.unit,
+            better: metric.better,
+            last7DayAverage: metric.recent,
+            previous7DayAverage: metric.prior,
+            change: metric.change,
+            trend: metric.trend,
+            provisional: metric.tentative,
+            readAt: metric.fetch?.fetchedAt ?? null,
+            readOutcome: metric.fetch?.outcome ?? 'never read',
+            last14Days: metric.points.slice(-14),
+          })),
+          benchmarksExperimental: overview.benchmarks,
+        };
+      },
+    },
+    {
+      name: 'get_release_impact',
+      title: 'Release impact',
+      description: `For a shipped release: each metric over the 7 days before and the 7 days after, with a plain statement of what moved. Needs at least 3 days on each side. ${METRICS_NOTE}`,
+      input: z.object({ releaseId: IdSchema }).strict(),
+      action: 'analytics.read',
+      run: (caller, args) =>
+        insights.releaseImpact(caller.ctx, (args as { releaseId: string }).releaseId),
+    },
+    {
+      name: 'get_ad_readiness',
+      title: 'Advertising readiness',
+      description: `Whether a small paid promotion test is reasonable yet, from measured crash rate and retention against Roblox benchmarks or ShipLua's stated rules of thumb. Answers one of: small test, fix onboarding first, fix stability first, collect more data. It cannot see ad accounts, spend or attribution. ${METRICS_NOTE}`,
+      input: z.object({ projectId: IdSchema }).strict(),
+      action: 'analytics.read',
+      run: (caller, args) =>
+        insights.adReadiness(caller.ctx, (args as { projectId: string }).projectId),
+    },
+  ];
 }

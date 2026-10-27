@@ -285,6 +285,21 @@ export const AGENT_READ_TOOLS = [
     label: 'Event details',
     detail: 'An event with its tasks, promotion plan and deadlines.',
   },
+  {
+    name: 'get_game_metrics',
+    label: 'Game metrics',
+    detail: 'Players, retention, session length, crash rate and revenue from Roblox analytics.',
+  },
+  {
+    name: 'get_release_impact',
+    label: 'Release impact',
+    detail: 'How each metric moved in the week after a release, without claiming a cause.',
+  },
+  {
+    name: 'get_ad_readiness',
+    label: 'Ad readiness',
+    detail: 'Whether a small paid test makes sense yet, from measured retention and stability.',
+  },
 ] as const;
 export type AgentReadTool = (typeof AGENT_READ_TOOLS)[number]['name'];
 export const AGENT_READ_TOOL_NAMES = AGENT_READ_TOOLS.map((tool) => tool.name) as [

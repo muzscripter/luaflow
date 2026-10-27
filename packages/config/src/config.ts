@@ -92,7 +92,7 @@ const EnvSchema = z.object({
           z
             .string()
             .max(64)
-            .regex(/^[a-z0-9][a-z0-9.\-]*$/, 'Use model ids like claude-sonnet-5-5'),
+            .regex(/^[a-z0-9][a-z0-9.-]*$/, 'Use model ids like claude-sonnet-5-5'),
         )
         .max(8),
     ),
@@ -119,6 +119,8 @@ export interface AppConfig {
   appUrl: string;
   /** Public MCP endpoint that Claude Code, Codex and Cursor connect to. */
   mcpUrl: string;
+  /** Base of the public webhook URLs members paste into Creator Hub. */
+  webhookBaseUrl: string;
   mail: { smtpUrl: string | undefined; from: string | undefined; devOutboxDir: string };
   kms: { localDevKey: string | undefined };
   roblox: {
@@ -266,6 +268,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     logLevel: env.LOG_LEVEL,
     appUrl,
     mcpUrl: `${apiPublicUrl}/v1/mcp`,
+    webhookBaseUrl: `${apiPublicUrl}/v1/webhooks`,
     mail: { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, devOutboxDir: env.DEV_MAIL_DIR },
     kms: { localDevKey: env.LOCAL_DEV_KMS_KEY },
     roblox: {

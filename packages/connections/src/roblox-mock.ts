@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type {
+  BenchmarkQuery,
+  BenchmarkResult,
   ApiKeyInfo,
   AuthorizationRequest,
   MetricQuery,
@@ -10,7 +12,7 @@ import type {
   RobloxPort,
   UniverseInfo,
 } from './roblox-port.js';
-import { demoMetric } from './analytics-demo.js';
+import { demoBenchmark, demoMetric } from './analytics-demo.js';
 import { RobloxApiError } from './roblox-port.js';
 
 /** Scopes the mock pretends to grant: the ones ShipLua's OAuth app requests. */
@@ -112,6 +114,14 @@ export class MockRobloxAdapter implements RobloxPort {
     query: MetricQuery,
   ): Promise<MetricSeries[]> {
     return Promise.resolve(demoMetric(universeId, query));
+  }
+
+  queryBenchmark(
+    _credential: RobloxCredential,
+    universeId: string,
+    query: BenchmarkQuery,
+  ): Promise<BenchmarkResult> {
+    return Promise.resolve(demoBenchmark(universeId, query));
   }
 
   private issue(idToken: string | null): OAuthTokens {

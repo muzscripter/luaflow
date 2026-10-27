@@ -54,9 +54,31 @@ export interface MetricQuery {
   filter?: { dimension: string; values: string[]; operation: 'In' | 'NotIn' }[];
 }
 
+/** How Roblox rates a data point. Projected and NotStatisticallySignificant values may change. */
+export type MetricPointStatus = 'Valid' | 'Projected' | 'NotStatisticallySignificant';
+
 export interface MetricSeries {
   breakdowns: { dimension: string; value: string }[];
-  points: { time: string; value: number }[];
+  points: { time: string; value: number; status?: MetricPointStatus }[];
+}
+
+export type BenchmarkType =
+  'BENCHMARK_TYPE_GENRE' | 'BENCHMARK_TYPE_SIMILARITY' | 'BENCHMARK_TYPE_TOP_EXPERIENCES';
+
+/** One Benchmarks API request (experimental; POST /analytics-benchmark/v1/universes/{id}/benchmarks). */
+export interface BenchmarkQuery {
+  metric: string;
+  /** Both ends inclusive; Roblox allows at most 400 days. */
+  startTime: Date;
+  endTime: Date;
+  benchmarkType: BenchmarkType;
+  percentiles?: number[];
+}
+
+export interface BenchmarkResult {
+  /** Whether higher (MAXIMIZE) or lower (MINIMIZE) is better, as Roblox states it. */
+  objective: 'MAXIMIZE' | 'MINIMIZE' | null;
+  series: { percentile: string; points: { time: string; value: number }[] }[];
 }
 
 /** A credential for one Open Cloud call. Never logged, never returned by the API. */
@@ -106,4 +128,10 @@ export interface RobloxPort {
     universeId: string,
     query: MetricQuery,
   ): Promise<MetricSeries[]>;
+  /** Benchmarks API (experimental, may change without notice). Same scope as analytics. */
+  queryBenchmark(
+    credential: RobloxCredential,
+    universeId: string,
+    query: BenchmarkQuery,
+  ): Promise<BenchmarkResult>;
 }

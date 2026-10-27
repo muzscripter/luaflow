@@ -1,0 +1,268 @@
+import { z } from 'zod';
+import { IdSchema } from './common.js';
+import { HealthAvailabilitySchema } from './health.js';
+
+// ───────────── Roblox analytics insights ─────────────
+
+/** Metrics ShipLua reads from the Analytics Query API, by their documented Roblox names. */
+export const INSIGHT_METRICS = [
+  'DailyActiveUsers',
+  'ForwardD1Retention',
+  'ForwardD7Retention',
+  'AverageSessionLengthMinutes',
+  'ClientCrashRate15m',
+  'DailyRevenue',
+  'PayingUsersCVR',
+] as const;
+export const InsightMetricIdSchema = z.enum(INSIGHT_METRICS);
+export type InsightMetricId = z.infer<typeof InsightMetricIdSchema>;
+
+/** Roblox's rating of a data point. Anything but Valid may still change. */
+export const MetricPointStatusSchema = z.enum([
+  'Valid',
+  'Projected',
+  'NotStatisticallySignificant',
+]);
+
+export const MetricPointSchema = z.object({
+  /** UTC day, YYYY-MM-DD. */
+  date: z.string(),
+  value: z.number(),
+  status: MetricPointStatusSchema.nullable(),
+});
+export type MetricPointDto = z.infer<typeof MetricPointSchema>;
+
+/** Where a metric citation opens: the Insights page, on this metric. */
+export const MetricTargetSchema = z.object({
+  type: z.literal('metric'),
+  projectId: IdSchema,
+  metric: z.string(),
+});
+
+export const InsightMetricSchema = z.object({
+  /** "metric:{projectId}:{metric}", so an AI answer can cite it. */
+  ref: z.string(),
+  metric: InsightMetricIdSchema,
+  label: z.string(),
+  description: z.string(),
+  unit: z.enum(['share', 'count', 'minutes', 'robux', 'percent']),
+  /** Which way is good for the game. */
+  better: z.enum(['higher', 'lower']),
+  group: z.enum(['engagement', 'stability', 'monetization']),
+  target: MetricTargetSchema,
+  points: z.array(MetricPointSchema),
+  /** Average of the last 7 days with data, and of the 7 before them. */
+  recent: z.number().nullable(),
+  prior: z.number().nullable(),
+  /** (recent - prior) / prior; null when either side is missing. */
+  change: z.number().nullable(),
+  trend: z.enum(['better', 'worse', 'steady', 'unknown']),
+  /** True when some recent points are Projected or not statistically significant. */
+  tentative: z.boolean(),
+  fetch: z
+    .object({
+      outcome: z.enum(['OK', 'EMPTY', 'UNAVAILABLE', 'ERROR']),
+      fetchedAt: z.iso.datetime(),
+      errorMessage: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type InsightMetricDto = z.infer<typeof InsightMetricSchema>;
+
+/** Benchmarks are an experimental Roblox API; every view of them says so. */
+export const InsightBenchmarkSchema = z.object({
+  metric: InsightMetricIdSchema,
+  label: z.string(),
+  /** e.g. "50" and "90" percentile values for similar experiences. */
+  percentiles: z.array(z.object({ percentile: z.string(), value: z.number() })),
+  fetchedAt: z.iso.datetime(),
+});
+export type InsightBenchmarkDto = z.infer<typeof InsightBenchmarkSchema>;
+
+export const InsightsOverviewSchema = z.object({
+  project: z.object({ id: IdSchema, name: z.string() }),
+  availability: HealthAvailabilitySchema,
+  /** True when any number came from the demo adapter or a demo connection. */
+  isMock: z.boolean(),
+  /** True while a refresh job is queued or running. */
+  refreshing: z.boolean(),
+  /** When the oldest metric is due to be read again, if ever. */
+  staleAfter: z.iso.datetime().nullable(),
+  metrics: z.array(InsightMetricSchema),
+  benchmarks: z.array(InsightBenchmarkSchema),
+});
+export type InsightsOverviewDto = z.infer<typeof InsightsOverviewSchema>;
+
+export const InsightsQuerySchema = z.object({ projectId: IdSchema }).strict();
+
+// ───────────── After a release ─────────────
+
+export const ReleaseImpactRowSchema = InsightMetricSchema.pick({
+  ref: true,
+  metric: true,
+  label: true,
+  unit: true,
+  better: true,
+  target: true,
+}).extend({
+  before: z.number().nullable(),
+  after: z.number().nullable(),
+  change: z.number().nullable(),
+  /** worse/better only when both sides have at least 3 days and the move passes the threshold. */
+  verdict: z.enum(['worse', 'better', 'steady', 'not_enough_data']),
+  daysBefore: z.number().int(),
+  daysAfter: z.number().int(),
+  tentative: z.boolean(),
+  /** A plain sentence about what moved. Never claims a cause. */
+  statement: z.string(),
+});
+export type ReleaseImpactRowDto = z.infer<typeof ReleaseImpactRowSchema>;
+
+export const ReleaseImpactSchema = z.object({
+  release: z.object({ id: IdSchema, name: z.string(), releasedAt: z.iso.datetime().nullable() }),
+  project: z.object({ id: IdSchema, name: z.string() }).nullable(),
+  /** Why there is no comparison, when there is none. */
+  unavailable: z.string().nullable(),
+  windowDays: z.number().int(),
+  isMock: z.boolean(),
+  rows: z.array(ReleaseImpactRowSchema),
+});
+export type ReleaseImpactDto = z.infer<typeof ReleaseImpactSchema>;
+
+/** A deterministic check that found a metric moving after a release. Not a diagnosis. */
+export const InsightSignalSchema = z.object({
+  id: z.string(),
+  level: z.enum(['warning', 'info']),
+  project: z.object({ id: IdSchema, name: z.string() }),
+  release: z.object({ id: IdSchema, name: z.string() }),
+  row: ReleaseImpactRowSchema,
+  isMock: z.boolean(),
+});
+export type InsightSignalDto = z.infer<typeof InsightSignalSchema>;
+
+// ───────────── Advertising readiness ─────────────
+
+export const AdVerdictSchema = z.enum([
+  'small_test',
+  'fix_onboarding_first',
+  'fix_stability_first',
+  'collect_more_data',
+]);
+export type AdVerdict = z.infer<typeof AdVerdictSchema>;
+
+export const AdReadinessSchema = z.object({
+  project: z.object({ id: IdSchema, name: z.string() }),
+  verdict: AdVerdictSchema,
+  headline: z.string(),
+  checks: z.array(
+    z.object({
+      ref: z.string(),
+      metric: InsightMetricIdSchema,
+      label: z.string(),
+      target: MetricTargetSchema,
+      value: z.number().nullable(),
+      unit: InsightMetricSchema.shape.unit,
+      /** What it is compared with, and where that bar came from. */
+      bar: z.number().nullable(),
+      barSource: z.enum(['benchmark', 'rule_of_thumb']).nullable(),
+      passes: z.boolean().nullable(),
+      text: z.string(),
+    }),
+  ),
+  /** Things ShipLua cannot know, said plainly: spend, CPI and ROAS need numbers you enter. */
+  limits: z.array(z.string()),
+  isMock: z.boolean(),
+});
+export type AdReadinessDto = z.infer<typeof AdReadinessSchema>;
+
+// ───────────── Campaign plans (entered by hand) ─────────────
+
+export const CampaignStatusSchema = z.enum(['PLANNED', 'RUNNING', 'ENDED', 'CANCELED']);
+
+const Money = z.number().nonnegative().max(10_000_000).multipleOf(0.01);
+const Count = z.number().int().nonnegative().max(2_000_000_000);
+const Day = z.iso.date();
+
+export const SaveCampaignPlanRequestSchema = z
+  .object({
+    projectId: IdSchema,
+    name: z.string().trim().min(1, 'Give it a name').max(100),
+    goal: z.string().trim().max(500).nullable().optional(),
+    channel: z.string().trim().max(60).nullable().optional(),
+    status: CampaignStatusSchema.optional(),
+    budget: Money.nullable().optional(),
+    currency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/, 'Use a three-letter currency code')
+      .optional(),
+    startsOn: Day.nullable().optional(),
+    endsOn: Day.nullable().optional(),
+    spend: Money.nullable().optional(),
+    impressions: Count.nullable().optional(),
+    clicks: Count.nullable().optional(),
+    plays: Count.nullable().optional(),
+    notes: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict()
+  .refine((v) => !v.startsOn || !v.endsOn || v.startsOn <= v.endsOn, {
+    message: 'The end date is before the start date',
+    path: ['endsOn'],
+  });
+export type SaveCampaignPlanRequest = z.infer<typeof SaveCampaignPlanRequestSchema>;
+
+export const CampaignPlanSchema = z.object({
+  id: IdSchema,
+  project: z.object({ id: IdSchema, name: z.string() }),
+  name: z.string(),
+  goal: z.string().nullable(),
+  channel: z.string().nullable(),
+  status: CampaignStatusSchema,
+  budget: z.number().nullable(),
+  currency: z.string(),
+  startsOn: z.string().nullable(),
+  endsOn: z.string().nullable(),
+  spend: z.number().nullable(),
+  impressions: z.number().int().nullable(),
+  clicks: z.number().int().nullable(),
+  plays: z.number().int().nullable(),
+  notes: z.string().nullable(),
+  /** Worked out only from the numbers entered above; null when one is missing. */
+  derived: z.object({
+    costPerPlay: z.number().nullable(),
+    clickThroughRate: z.number().nullable(),
+  }),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type CampaignPlanDto = z.infer<typeof CampaignPlanSchema>;
+
+// ───────────── Roblox alert webhooks ─────────────
+
+export const SaveAnalyticsWebhookRequestSchema = z
+  .object({
+    projectId: IdSchema,
+    /** The secret entered in Creator Hub when the webhook was made. Stored sealed. */
+    secret: z.string().min(16, 'Use at least 16 characters').max(200),
+  })
+  .strict();
+export type SaveAnalyticsWebhookRequest = z.infer<typeof SaveAnalyticsWebhookRequestSchema>;
+
+export const AnalyticsWebhookSchema = z.object({
+  id: IdSchema,
+  projectId: IdSchema,
+  /** Paste this into Creator Hub as the webhook URL. */
+  url: z.string(),
+  createdAt: z.iso.datetime(),
+  lastReceivedAt: z.iso.datetime().nullable(),
+  recent: z.array(
+    z.object({
+      id: IdSchema,
+      eventType: z.string(),
+      eventTime: z.iso.datetime().nullable(),
+      outcome: z.string(),
+      receivedAt: z.iso.datetime(),
+    }),
+  ),
+});
+export type AnalyticsWebhookDto = z.infer<typeof AnalyticsWebhookSchema>;

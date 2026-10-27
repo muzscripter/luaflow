@@ -1,4 +1,4 @@
-import type { MetricQuery, MetricSeries } from './roblox-port.js';
+import type { BenchmarkQuery, BenchmarkResult, MetricQuery, MetricSeries } from './roblox-port.js';
 
 /**
  * Invented analytics for the mock adapter, so the health page can be tried without a Roblox
@@ -71,7 +71,58 @@ export function demoMetric(universeId: string, query: MetricQuery): MetricSeries
       return [series((_t, i) => 57 + noise(seed, i + 9) * 2.5)];
     case 'PeakConcurrentPlayers':
       return [series((_t, i) => Math.round(220 + noise(seed, i + 3) * 80))];
+    case 'DailyActiveUsers':
+      return [series((t, i) => Math.round((after(t) ? 2050 : 2400) + noise(seed, i + 11) * 260))];
+    case 'ForwardD1Retention':
+      // Day-1 retention is only known a day later, so the newest day has no value yet.
+      return [
+        series((t, i) =>
+          t.getTime() > query.endTime.getTime() - 86_400_000
+            ? null
+            : (after(t) ? 0.19 : 0.23) + noise(seed, i + 21) * 0.02,
+        ),
+      ];
+    case 'ForwardD7Retention':
+      return [
+        series((t, i) =>
+          t.getTime() > query.endTime.getTime() - 7 * 86_400_000
+            ? null
+            : 0.065 + noise(seed, i + 31) * 0.01,
+        ),
+      ];
+    case 'AverageSessionLengthMinutes':
+      return [series((_t, i) => 11.5 + noise(seed, i + 41) * 2)];
+    case 'DailyRevenue':
+      return [series((_t, i) => Math.round(5200 + noise(seed, i + 51) * 1400))];
+    case 'PayingUsersCVR':
+      return [series((_t, i) => 0.011 + noise(seed, i + 61) * 0.003)];
     default:
       return [];
   }
+}
+
+/** Invented percentiles for the demo, so the benchmark view can be tried. Labelled as demo data. */
+export function demoBenchmark(universeId: string, query: BenchmarkQuery): BenchmarkResult {
+  const seed = Number(universeId.slice(-6)) || 7;
+  const base: Record<string, [number, number, 'MAXIMIZE' | 'MINIMIZE']> = {
+    ForwardD1Retention: [0.21, 0.32, 'MAXIMIZE'],
+    ForwardD7Retention: [0.06, 0.11, 'MAXIMIZE'],
+    AverageSessionLengthMinutes: [12, 24, 'MAXIMIZE'],
+    PayingUsersCVR: [0.012, 0.03, 'MAXIMIZE'],
+    ClientCrashRate15m: [1.1, 0.5, 'MINIMIZE'],
+  };
+  const entry = base[query.metric];
+  if (!entry) return { objective: null, series: [] };
+  const [median, strong, objective] = entry;
+  const point = (value: number, i: number) => ({
+    time: query.endTime.toISOString(),
+    value: Math.round(value * (1 + (noise(seed, i) - 0.5) * 0.04) * 1000) / 1000,
+  });
+  return {
+    objective,
+    series: [
+      { percentile: '50', points: [point(median, 1)] },
+      { percentile: objective === 'MAXIMIZE' ? '90' : '10', points: [point(strong, 2)] },
+    ],
+  };
 }

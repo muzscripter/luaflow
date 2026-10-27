@@ -22,7 +22,7 @@ export const ModelIdSchema = z
   .string()
   .trim()
   .max(64)
-  .regex(/^[a-z0-9][a-z0-9.\-]*$/, 'Unknown model');
+  .regex(/^[a-z0-9][a-z0-9.-]*$/, 'Unknown model');
 
 /** One model the member may pick, as the server describes it. */
 export const AiModelOptionSchema = z.object({

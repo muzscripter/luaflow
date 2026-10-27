@@ -3,7 +3,10 @@ import {
   RobloxApiError,
   type ApiKeyInfo,
   type AuthorizationRequest,
+  type BenchmarkQuery,
+  type BenchmarkResult,
   type GrantedScope,
+  type MetricPointStatus,
   type MetricQuery,
   type MetricSeries,
   type OAuthTokens,
@@ -185,6 +188,28 @@ export class RobloxHttpAdapter implements RobloxPort {
     return parseMetricSeries(body.response);
   }
 
+  async queryBenchmark(
+    credential: RobloxCredential,
+    universeId: string,
+    query: BenchmarkQuery,
+  ): Promise<BenchmarkResult> {
+    const body = await this.request(
+      `/analytics-benchmark/v1/universes/${encodeURIComponent(universeId)}/benchmarks`,
+      {
+        method: 'POST',
+        headers: { ...credentialHeaders(credential), 'content-type': 'application/json' },
+        body: JSON.stringify({
+          metric: query.metric,
+          startTime: query.startTime.toISOString(),
+          endTime: query.endTime.toISOString(),
+          benchmarkType: query.benchmarkType,
+          ...(query.percentiles ? { percentiles: query.percentiles } : {}),
+        }),
+      },
+    );
+    return parseBenchmark(body);
+  }
+
   private async tokenRequest(fields: Record<string, string>): Promise<OAuthTokens> {
     const body = (await this.form('/oauth/v1/token', fields)) as Record<string, unknown>;
     const accessToken = body['access_token'];
@@ -281,14 +306,62 @@ export function parseMetricSeries(response: unknown): MetricSeries[] {
         value: String(b.value).slice(0, 100),
       }));
     const points = (Array.isArray(s.dataPoints) ? s.dataPoints : [])
-      .map((p: unknown) => p as { time?: unknown; value?: unknown })
+      .map((p: unknown) => p as { time?: unknown; value?: unknown; status?: unknown })
       .filter(
         (p) =>
           typeof p.time === 'string' && typeof p.value === 'number' && Number.isFinite(p.value),
       )
-      .map((p) => ({ time: String(p.time).slice(0, 40), value: p.value as number }));
+      .map((p) => {
+        const status = POINT_STATUSES.find((known) => known === p.status);
+        return {
+          time: String(p.time).slice(0, 40),
+          value: p.value as number,
+          ...(status ? { status } : {}),
+        };
+      });
     return { breakdowns, points };
   });
+}
+
+const POINT_STATUSES: MetricPointStatus[] = ['Valid', 'Projected', 'NotStatisticallySignificant'];
+
+/** Reads a Benchmarks API answer defensively: the API is experimental and its content untrusted. */
+export function parseBenchmark(body: unknown): BenchmarkResult {
+  const result = ((body as { result?: unknown } | null)?.result ?? body) as {
+    values?: unknown;
+    objective?: unknown;
+  } | null;
+  const values = result?.values;
+  if (!Array.isArray(values)) {
+    throw new RobloxApiError(
+      502,
+      'unexpected_benchmark_response',
+      'Roblox returned benchmarks in an unexpected shape.',
+    );
+  }
+  const objective =
+    result?.objective === 'MAXIMIZE' || result?.objective === 'MINIMIZE' ? result.objective : null;
+  return {
+    objective,
+    series: values.slice(0, 20).map((entry: unknown) => {
+      const e = (entry ?? {}) as { breakdownValue?: unknown; dataPoints?: unknown };
+      // breakdownValue is a percentile label, either bare or as { value }.
+      const raw =
+        typeof e.breakdownValue === 'object' && e.breakdownValue !== null
+          ? (e.breakdownValue as { value?: unknown }).value
+          : e.breakdownValue;
+      const label = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : '';
+      const points = (Array.isArray(e.dataPoints) ? e.dataPoints : [])
+        .map((p: unknown) => p as { time?: unknown; value?: unknown })
+        .filter(
+          (p) =>
+            typeof p.time === 'string' && typeof p.value === 'number' && Number.isFinite(p.value),
+        )
+        .slice(0, 500)
+        .map((p) => ({ time: String(p.time).slice(0, 40), value: p.value as number }));
+      return { percentile: label.slice(0, 40), points };
+    }),
+  };
 }
 
 function credentialHeaders(credential: RobloxCredential): Record<string, string> {

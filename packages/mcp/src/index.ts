@@ -17,6 +17,7 @@ export {
   toolInputSchema,
   type DraftOrigin,
   type McpFindings,
+  type McpInsights,
   type McpProjects,
   type McpWork,
   type Tool,

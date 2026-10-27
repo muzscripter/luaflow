@@ -6,4 +6,25 @@ export {
   type HealthCredentials,
   type HealthScheduler,
   type HealthServiceOptions,
+  analyticsAvailability,
 } from './health.service.js';
+export {
+  InsightsService,
+  type InsightsScheduler,
+  type InsightsServiceOptions,
+} from './insights.service.js';
+export {
+  METRIC_CATALOG,
+  compareAroundRelease,
+  direction,
+  formatValue,
+  metricInfo,
+  summarize,
+} from './insights.js';
+export { CampaignsService } from './campaigns.service.js';
+export {
+  AnalyticsWebhooksService,
+  WEBHOOK_TOLERANCE_SECONDS,
+  verifyRobloxSignature,
+  type WebhookOutcome,
+} from './webhooks.service.js';

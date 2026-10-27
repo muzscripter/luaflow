@@ -5,6 +5,7 @@ import { Check, CircleAlert, ListChecks } from 'lucide-react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { FormError } from '@/components/app/form-error';
+import { AfterRelease } from '@/components/insights/release-impact';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
@@ -279,6 +280,7 @@ function ReleaseView() {
                       ))}
                     </ul>
                   </section>
+                  <AfterRelease release={release} />
                   {release.tasks.length === 0 ? (
                     <EmptyState icon={ListChecks} title="No tasks in this release">
                       Create tasks here, or set the release on existing tasks from their detail
