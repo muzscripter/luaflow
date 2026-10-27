@@ -195,12 +195,21 @@ enum OrgRole {
 }
 
 model Organization {
-  id        String    @id @db.Uuid
-  slug      String    @db.VarChar(48)
-  name      String    @db.VarChar(100)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  id            String    @id @db.Uuid
+  slug          String    @db.VarChar(48)
+  name          String    @db.VarChar(100)
+  /// What the studio makes, shown in the switcher and to invitees.
+  description   String?   @db.VarChar(500)
+  /// The Roblox group that owns the studio's experiences, when there is one.
+  robloxGroupId BigInt?   @map("roblox_group_id")
+  /// Set whenever the icon changes; doubles as the cache key for the icon URL.
+  iconUpdatedAt DateTime? @map("icon_updated_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  icon        OrgIcon?
+  inviteLinks InviteLink[]
 
   memberships       Membership[]
   invitations       Invitation[]
@@ -254,6 +263,40 @@ model Invitation {
   @@unique([tokenHash])
   @@index([orgId, email])
   @@map("invitations")
+}
+
+/// The studio's uploaded icon, small enough to live in the row (at most 512 KiB).
+model OrgIcon {
+  orgId       String   @id @map("org_id") @db.Uuid
+  contentType String   @map("content_type") @db.VarChar(40)
+  bytes       Bytes
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("org_icons")
+}
+
+/// A shareable link that joins whoever opens it at a fixed role. Looked up by token hash before
+/// the workspace is known, so it lives outside row-level security like invitations.
+model InviteLink {
+  id          String    @id @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  role        OrgRole
+  tokenHash   Bytes     @map("token_hash")
+  createdById String    @map("created_by_id") @db.Uuid
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Null means unlimited until it expires or is revoked.
+  maxUses     Int?      @map("max_uses")
+  uses        Int       @default(0)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([orgId, createdAt(sort: Desc)])
+  @@map("invite_links")
 }
 
 enum ActorType {

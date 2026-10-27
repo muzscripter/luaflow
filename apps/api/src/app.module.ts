@@ -214,7 +214,7 @@ class CoreModule {
               deps.db,
               audit,
               new MailInvitationNotifier(deps.mailer, deps.config.appUrl),
-              deps.clock ? { clock: deps.clock } : {},
+              { appUrl: deps.config.appUrl, ...(deps.clock ? { clock: deps.clock } : {}) },
             ),
         },
         {

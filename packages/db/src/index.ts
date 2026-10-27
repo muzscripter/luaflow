@@ -8,6 +8,8 @@ export type {
   Organization,
   Membership,
   Invitation,
+  InviteLink,
+  OrgIcon,
   AuditLog,
   PasswordCredential,
   UserToken,

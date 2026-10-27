@@ -1,8 +1,14 @@
 'use client';
 
-import type { InvitationDto, MemberDto, OrgRoleDto } from '@luaflow/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, UserPlus } from 'lucide-react';
+import type {
+  InvitationDto,
+  InviteLinkCreatedDto,
+  InviteLinkDto,
+  MemberDto,
+  OrgRoleDto,
+} from '@luaflow/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link2, Loader2, UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -10,30 +16,16 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { CopyBlock } from '@/components/ui/copy-field';
+import { Field, Input, Select } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
-import { timeAgo } from '@/lib/format';
+import { plural, timeAgo } from '@/lib/format';
 import { keys, useInvitations, useMe, useMembers } from '@/lib/queries';
 import { formText } from '@/lib/form';
+import { ROLES, roleLabel } from '@/lib/roles';
 
-const ROLES: { role: OrgRoleDto; label: string; description: string }[] = [
-  {
-    role: 'OWNER',
-    label: 'Owner',
-    description: 'Everything, including billing and deleting the workspace.',
-  },
-  { role: 'ADMIN', label: 'Admin', description: 'Manage members, experiences and connections.' },
-  { role: 'DEVELOPER', label: 'Developer', description: 'Run audits and triage findings.' },
-  {
-    role: 'ANALYST',
-    label: 'Analyst',
-    description: 'View everything and decide on recommendations.',
-  },
-  { role: 'VIEWER', label: 'Viewer', description: 'Read-only access.' },
-];
-
-const label = (role: OrgRoleDto) => ROLES.find((r) => r.role === role)?.label ?? role;
+const label = roleLabel;
 
 export default function TeamPage() {
   const { org, can } = useOrg();
@@ -42,10 +34,11 @@ export default function TeamPage() {
     <>
       <PageHeader
         title="Team"
-        description="Who can access this workspace and what each person can do."
+        description="Who can access this studio and what each person can do."
       />
       <PageBody className="space-y-6">
         {can('member.invite') ? <InviteForm /> : null}
+        {can('member.invite') ? <InviteLinks /> : null}
         <Panel title="Members" bodyClassName="p-0">
           <QueryState query={members} loading={<LoadingState />}>
             {(items) => (
@@ -140,7 +133,7 @@ function MemberRow({ member }: { member: MemberDto }) {
             size="sm"
             disabled={remove.isPending}
             onClick={() => {
-              if (window.confirm(`Remove ${member.displayName} from the workspace?`)) {
+              if (window.confirm(`Remove ${member.displayName} from the studio?`)) {
                 remove.mutate();
               }
             }}
@@ -263,6 +256,139 @@ function PendingInvitations() {
           </li>
         ))}
       </ul>
+    </Panel>
+  );
+}
+
+const inviteLinksKey = (orgId: string) => ['orgs', orgId, 'invite-links'] as const;
+
+/** Shareable links for people whose email you do not have, such as a Discord contact. */
+function InviteLinks() {
+  const { org, role: myRole, csrfToken } = useOrg();
+  const queryClient = useQueryClient();
+  const [created, setCreated] = useState<InviteLinkCreatedDto | null>(null);
+  const links = useQuery({
+    queryKey: inviteLinksKey(org.id),
+    queryFn: async () =>
+      (await apiFetch<{ items: InviteLinkDto[] }>(`/orgs/${org.id}/invite-links`)).items,
+  });
+  const create = useMutation({
+    mutationFn: (body: { role: OrgRoleDto; expiresInDays: number; maxUses: number | null }) =>
+      apiFetch<InviteLinkCreatedDto>(`/orgs/${org.id}/invite-links`, {
+        method: 'POST',
+        body,
+        csrfToken,
+      }),
+    onSuccess: async (result) => {
+      setCreated(result);
+      await queryClient.invalidateQueries({ queryKey: inviteLinksKey(org.id) });
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/orgs/${org.id}/invite-links/${id}`, { method: 'DELETE', csrfToken }),
+    onSuccess: async (_data, id) => {
+      if (created?.link.id === id) setCreated(null);
+      await queryClient.invalidateQueries({ queryKey: inviteLinksKey(org.id) });
+    },
+  });
+  const error = create.error instanceof ApiError ? create.error.body.message : null;
+  const myRank = ROLES.findIndex((r) => r.role === myRole);
+  const grantable = ROLES.filter((r, index) => r.role !== 'OWNER' && index >= myRank);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const uses = formText(form, 'maxUses');
+    create.mutate({
+      role: formText(form, 'role') as OrgRoleDto,
+      expiresInDays: Number(formText(form, 'days')),
+      maxUses: uses === '' ? null : Number(uses),
+    });
+  }
+
+  return (
+    <Panel title="Invite links">
+      <p className="text-xs text-fg-3">
+        Anyone with the link can join at the role you pick until it expires, runs out of uses or you
+        revoke it. Send it privately.
+      </p>
+      <form
+        onSubmit={onSubmit}
+        className="mt-3 grid gap-3 sm:grid-cols-[160px_130px_130px_auto] sm:items-end"
+      >
+        <Field label="Role" htmlFor="link-role">
+          <Select id="link-role" name="role" defaultValue="DEVELOPER">
+            {grantable.map((r) => (
+              <option key={r.role} value={r.role}>
+                {r.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Expires after" htmlFor="link-days">
+          <Select id="link-days" name="days" defaultValue="7">
+            <option value="1">1 day</option>
+            <option value="7">7 days</option>
+            <option value="30">30 days</option>
+          </Select>
+        </Field>
+        <Field label="Uses" htmlFor="link-uses">
+          <Select id="link-uses" name="maxUses" defaultValue="1">
+            <option value="1">1 person</option>
+            <option value="5">5 people</option>
+            <option value="25">25 people</option>
+            <option value="">No limit</option>
+          </Select>
+        </Field>
+        <Button type="submit" variant="secondary" className="h-9" disabled={create.isPending}>
+          {create.isPending ? (
+            <Loader2 className="animate-spin" aria-hidden />
+          ) : (
+            <Link2 aria-hidden />
+          )}
+          Create link
+        </Button>
+      </form>
+      <FormError message={error} />
+      {created ? (
+        <div className="mt-4 space-y-1.5">
+          <p className="text-xs text-fg-2">
+            Copy it now. ShipLua keeps only a fingerprint of the link, so it is shown once.
+          </p>
+          <CopyBlock value={created.url} label="invite link" />
+        </div>
+      ) : null}
+      {links.data && links.data.length > 0 ? (
+        <ul className="mt-4 divide-y divide-line border-t border-line">
+          {links.data.map((link) => {
+            const usedUp = link.maxUses !== null && link.uses >= link.maxUses;
+            return (
+              <li key={link.id} className="flex items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-fg">{label(link.role)}</p>
+                  <p className="text-xs text-fg-3">
+                    {usedUp
+                      ? 'Used up'
+                      : link.maxUses === null
+                        ? `${plural(link.uses, 'person', 'people')} joined`
+                        : `${link.uses} of ${link.maxUses} used`}
+                    , expires {timeAgo(link.expiresAt)}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={revoke.isPending}
+                  onClick={() => revoke.mutate(link.id)}
+                >
+                  Revoke
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </Panel>
   );
 }

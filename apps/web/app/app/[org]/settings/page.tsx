@@ -1,10 +1,16 @@
 'use client';
 
-import type { OrgDto, SessionSummary } from '@luaflow/contracts';
+import {
+  ORG_ICON_MAX_BYTES,
+  ORG_ICON_TYPES,
+  type OrgDto,
+  type SessionSummary,
+  type UpdateOrgRequest,
+} from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Monitor } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AiToolsPanel } from '@/components/app/ai-tools';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
 import { StudioPluginPanel } from '@/components/app/studio-plugin';
@@ -12,13 +18,14 @@ import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
+import { StudioIcon } from '@/components/app/studio-icon';
 import { SignInMethodsPanel } from '@/components/app/sign-in-methods';
 import { TwoStepSignIn } from '@/components/app/two-step';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, Textarea } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
-import { ApiError, apiFetch } from '@/lib/api';
+import { ApiError, apiFetch, apiUpload } from '@/lib/api';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { keys, useMe, useSessions } from '@/lib/queries';
 import { formText } from '@/lib/form';
@@ -52,7 +59,7 @@ function WorkspaceSettings() {
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState(false);
   const update = useMutation({
-    mutationFn: (body: { name?: string; slug?: string }) =>
+    mutationFn: (body: UpdateOrgRequest) =>
       apiFetch<{ org: OrgDto }>(`/orgs/${org.id}`, { method: 'PATCH', body, csrfToken }),
     onSuccess: async ({ org: updated }) => {
       await queryClient.invalidateQueries({ queryKey: keys.orgs });
@@ -71,50 +78,167 @@ function WorkspaceSettings() {
     const form = new FormData(event.currentTarget);
     const name = formText(form, 'name');
     const slug = formText(form, 'slug');
-    update.mutate({
+    const description = formText(form, 'description');
+    const group = formText(form, 'robloxGroupId');
+    const body: UpdateOrgRequest = {
       ...(name !== org.name ? { name } : {}),
       ...(slug !== org.slug ? { slug } : {}),
-    });
+      ...(description !== (org.description ?? '')
+        ? { description: description === '' ? null : description }
+        : {}),
+      ...(group !== (org.robloxGroupId ?? '')
+        ? { robloxGroupId: group === '' ? null : group }
+        : {}),
+    };
+    if (Object.keys(body).length === 0) {
+      setSaved(true);
+      return;
+    }
+    update.mutate(body);
   }
 
   return (
-    <Panel title="Workspace">
-      <form onSubmit={onSubmit} className="space-y-4">
-        <FormError
-          message={error && Object.keys(fieldErrors).length === 0 ? error.message : null}
-        />
-        <Field label="Name" htmlFor="org-name" error={fieldErrors.name}>
-          <Input id="org-name" name="name" defaultValue={org.name} required maxLength={80} />
-        </Field>
-        <Field
-          label="URL"
-          htmlFor="org-slug"
-          hint="Changing this changes every link to this workspace."
-          error={fieldErrors.slug}
-        >
-          <Input
-            id="org-slug"
-            name="slug"
-            defaultValue={org.slug}
-            required
-            minLength={3}
-            maxLength={48}
-            className="font-mono text-xs"
+    <Panel title="Studio">
+      <div className="space-y-5">
+        <StudioIconField />
+        <form onSubmit={onSubmit} className="space-y-4">
+          <FormError
+            message={error && Object.keys(fieldErrors).length === 0 ? error.message : null}
           />
-        </Field>
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" disabled={update.isPending}>
-            {update.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-            Save
+          <Field label="Name" htmlFor="org-name" error={fieldErrors.name}>
+            <Input id="org-name" name="name" defaultValue={org.name} required maxLength={80} />
+          </Field>
+          <Field
+            label="Description"
+            htmlFor="org-description"
+            hint="What the studio makes. People you invite see it before they join."
+            error={fieldErrors.description}
+          >
+            <Textarea
+              id="org-description"
+              name="description"
+              defaultValue={org.description ?? ''}
+              maxLength={500}
+              rows={2}
+            />
+          </Field>
+          <Field
+            label="Roblox group ID"
+            htmlFor="org-group"
+            hint="Optional. The number in your group's URL, roblox.com/communities/<ID>/…"
+            error={fieldErrors.robloxGroupId}
+          >
+            <Input
+              id="org-group"
+              name="robloxGroupId"
+              defaultValue={org.robloxGroupId ?? ''}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={18}
+              className="font-mono text-xs sm:w-56"
+            />
+          </Field>
+          <Field
+            label="URL"
+            htmlFor="org-slug"
+            hint="Changing this changes every link to this studio."
+            error={fieldErrors.slug}
+          >
+            <Input
+              id="org-slug"
+              name="slug"
+              defaultValue={org.slug}
+              required
+              minLength={3}
+              maxLength={48}
+              className="font-mono text-xs"
+            />
+          </Field>
+          <div className="flex items-center gap-3">
+            <Button type="submit" variant="primary" disabled={update.isPending}>
+              {update.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+              Save
+            </Button>
+            {saved ? (
+              <span role="status" className="text-xs text-ok">
+                Saved
+              </span>
+            ) : null}
+          </div>
+        </form>
+      </div>
+    </Panel>
+  );
+}
+
+/** Upload or remove the studio icon. Square images look best; it is shown at 28 px. */
+function StudioIconField() {
+  const { org, csrfToken } = useOrg();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const upload = useMutation({
+    mutationFn: (file: File) =>
+      apiUpload<{ org: OrgDto }>(`/orgs/${org.id}/icon`, file, csrfToken, file.type, 'PUT'),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.orgs }),
+    onError: (caught) =>
+      setError(caught instanceof ApiError ? caught.body.message : 'The icon could not be saved.'),
+  });
+  const remove = useMutation({
+    mutationFn: () => apiFetch(`/orgs/${org.id}/icon`, { method: 'DELETE', csrfToken }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.orgs }),
+  });
+
+  function onFile(event: ChangeEvent<HTMLInputElement>) {
+    setError(null);
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!(ORG_ICON_TYPES as readonly string[]).includes(file.type)) {
+      setError('Use a PNG, JPEG or WebP image.');
+      return;
+    }
+    if (file.size > ORG_ICON_MAX_BYTES) {
+      setError('The icon must be 512 KB or smaller.');
+      return;
+    }
+    upload.mutate(file);
+  }
+
+  const busy = upload.isPending || remove.isPending;
+  return (
+    <div className="flex items-center gap-4">
+      <StudioIcon org={org} className="size-12 rounded-lg text-base" />
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="secondary" size="sm" disabled={busy}>
+            <label className="cursor-pointer">
+              {upload.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+              {org.iconUpdatedAt ? 'Change icon' : 'Upload icon'}
+              <input
+                type="file"
+                accept={ORG_ICON_TYPES.join(',')}
+                className="sr-only"
+                onChange={onFile}
+                disabled={busy}
+              />
+            </label>
           </Button>
-          {saved ? (
-            <span role="status" className="text-xs text-ok">
-              Saved
-            </span>
+          {org.iconUpdatedAt ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => remove.mutate()}
+            >
+              Remove
+            </Button>
           ) : null}
         </div>
-      </form>
-    </Panel>
+        <p className="text-xs text-fg-3">Square PNG, JPEG or WebP, up to 512 KB.</p>
+        <FormError message={error} />
+      </div>
+    </div>
   );
 }
 

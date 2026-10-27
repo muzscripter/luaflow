@@ -24,6 +24,8 @@ const STUDIO_ROUTE = /^\/v1\/studio\//;
 /** Bearer-only like the plugin; a browser Origin, if one is sent, must still be ours. */
 const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/audits(\?|$)/;
+const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
+const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
   const { config, logger } = deps;
@@ -56,6 +58,12 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   fastify.addContentTypeParser(
     'application/octet-stream',
     { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES },
+    (_request, body, done) => done(null, body),
+  );
+  // Studio icons are the only image bodies; they are refused on every other route below.
+  fastify.addContentTypeParser(
+    ICON_TYPES,
+    { parseAs: 'buffer', bodyLimit: 512 * 1024 },
     (_request, body, done) => done(null, body),
   );
 
@@ -129,6 +137,9 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     if (contentType.startsWith('application/octet-stream') && !isUploadRoute(request.url)) {
       return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
     }
+    if (isImage(contentType) && !ICON_ROUTE.test(request.url)) {
+      return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
+    }
   });
 
   fastify.addHook('preValidation', async (request, reply) => {
@@ -139,8 +150,9 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     const hasBody = length !== undefined && length !== '0';
     const contentType = request.headers['content-type'] ?? '';
     const isUpload =
-      isUploadRoute(request.url) &&
-      contentType.toLowerCase().startsWith('application/octet-stream');
+      (isUploadRoute(request.url) &&
+        contentType.toLowerCase().startsWith('application/octet-stream')) ||
+      (ICON_ROUTE.test(request.url) && isImage(contentType.toLowerCase()));
     if (hasBody && !isUpload && !contentType.toLowerCase().startsWith('application/json')) {
       return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
     }
@@ -148,6 +160,10 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
 
   await app.init();
   return app;
+}
+
+function isImage(contentType: string): boolean {
+  return ICON_TYPES.some((type) => contentType.startsWith(type));
 }
 
 function isUploadRoute(url: string): boolean {

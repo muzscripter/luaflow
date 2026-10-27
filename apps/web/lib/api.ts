@@ -42,17 +42,18 @@ export async function apiFetch<T>(
   return readResponse<T>(response);
 }
 
-/** Raw file upload. Only the audit upload route accepts octet-stream bodies. */
+/** Raw file upload: audit files as octet-stream, studio icons as their image type. */
 export async function apiUpload<T>(
   path: string,
   body: Blob,
   csrfToken: string,
   contentType = 'application/octet-stream',
+  method: 'POST' | 'PUT' = 'POST',
 ): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_ORIGIN}/v1${path}`, {
-      method: 'POST',
+      method,
       credentials: 'include',
       headers: { 'content-type': contentType, 'x-csrf-token': csrfToken },
       body,
