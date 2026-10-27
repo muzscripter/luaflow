@@ -12,6 +12,7 @@ import {
   ChevronRight,
   CircleHelp,
   Activity,
+  LayoutGrid,
   LifeBuoy,
   LogOut,
   MonitorSmartphone,
@@ -614,6 +615,12 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
                   </DropdownMenu.Item>
                 ))}
                 <DropdownMenu.Separator className="my-1 h-px bg-line" />
+                <DropdownMenu.Item asChild className={menuItem}>
+                  <Link href="/app/studios">
+                    <LayoutGrid className="size-3.5" aria-hidden />
+                    All studios
+                  </Link>
+                </DropdownMenu.Item>
                 <DropdownMenu.Item asChild className={menuItem}>
                   <Link href="/app/new">
                     <Plus className="size-3.5" aria-hidden />
