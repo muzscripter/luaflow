@@ -1,6 +1,6 @@
 'use client';
 
-import { Maximize2, Minus, Plus, Send, X } from 'lucide-react';
+import { Maximize2, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -11,6 +11,7 @@ import { ModelSelector } from '@/components/ai/model-selector';
 import { PromptInput } from '@/components/ai/prompt-input';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { useShellLayout } from '@/components/app/shell-layout';
 import { LogoMark } from '@/components/brand';
 import { LiveSteps, useStarters } from '@/components/ops/conversations';
 import { DraftList } from '@/components/work/task-drafts';
@@ -24,9 +25,9 @@ import {
 } from '@/lib/conversations';
 
 /*
- * The Agent button in the corner of every page, after Linear's floating agent chat: a small
- * conversation about the experience in focus that never takes the page over. It expands into the
- * AI workspace with the same conversation. Hidden on the AI workspace itself.
+ * The agent beside every page, after Linear's agent panel: a conversation about the experience in
+ * focus that sits next to the page instead of over it. The shell opens it from the top bar (⌘J)
+ * and sets its width; it expands into the AI workspace with the same conversation.
  */
 
 const KEY = 'lf:agent-dock';
@@ -38,49 +39,57 @@ const STARTERS = [
   'Help me organize this experience',
 ];
 
-export function AgentDock() {
-  const { org, csrfToken, href, can } = useOrg();
+/** Whether the panel can show here: not on the AI workspace itself, and only when AI is on. */
+export function useAgentPanelAvailable(): boolean {
+  const { org, can } = useOrg();
   const pathname = usePathname();
+  const models = useAiModels(org.id);
+  const onAiPage = /^\/app\/[^/]+\/ai$/.test(pathname);
+  return !onAiPage && can('agent.run.create') && models.data?.provider !== 'off';
+}
+
+export function AgentPanel({ onClose }: { onClose: () => void }) {
+  const { org, csrfToken, href } = useOrg();
+  const { takeAgentPrompt, agentPrompt } = useShellLayout();
   const models = useAiModels(org.id);
   const { project } = useActiveProject(org.id);
   const { start, send } = useConversationMutations(org.id, csrfToken);
   const studio = useStarters();
-  const [open, setOpen] = useState(false);
   const [id, setId] = useState<string | undefined>(undefined);
   const [model, setModel] = useState<string | null>(null);
   const conversation = useConversation(org.id, id);
 
-  // Remembers the open chat on this browser, so moving between pages keeps it.
+  // Remembers the open chat in this tab, so moving between pages keeps it.
   useEffect(() => {
     try {
       const saved = JSON.parse(window.sessionStorage.getItem(KEY) ?? 'null') as {
-        open: boolean;
         id?: string;
       } | null;
-      if (saved) {
-        setOpen(saved.open);
-        setId(saved.id);
-      }
+      if (saved?.id) setId(saved.id);
     } catch {
       // non-essential
     }
   }, []);
   useEffect(() => {
     try {
-      window.sessionStorage.setItem(KEY, JSON.stringify({ open, id }));
+      window.sessionStorage.setItem(KEY, JSON.stringify({ id }));
     } catch {
       // non-essential
     }
-  }, [open, id]);
-
-  const onAiPage = /^\/app\/[^/]+\/ai$/.test(pathname);
-  if (onAiPage || !can('agent.run.create') || models.data?.provider === 'off') return null;
+  }, [id]);
 
   const begin = (text: string) =>
     start.mutate(
       { text, ...(project ? { projectId: project.id } : {}), ...(model ? { model } : {}) },
       { onSuccess: ({ conversation: started }) => setId(started.id) },
     );
+  // A question typed in the command palette starts a new chat here.
+  useEffect(() => {
+    if (agentPrompt === null) return;
+    const text = takeAgentPrompt();
+    if (text) begin(text);
+  }, [agentPrompt]);
+
   const data = conversation.data;
   const live = (data?.messages ?? []).filter((message) => !message.rewound);
   const pending = data?.answering
@@ -95,26 +104,10 @@ export function AgentDock() {
     })),
   ].slice(0, 3);
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-4 z-40 inline-flex h-9 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-sm text-fg shadow-pop transition-colors hover:bg-surface-3 max-lg:hidden"
-      >
-        <Send aria-hidden className="size-3.5 text-brand" />
-        Agent
-      </button>
-    );
-  }
-
   return (
-    <section
-      aria-label="Agent chat"
-      className="fixed right-4 bottom-4 z-40 flex h-[min(600px,calc(100dvh-2rem))] w-[400px] flex-col overflow-hidden rounded-xl bg-surface shadow-pop max-lg:hidden"
-    >
+    <section aria-label="Agent chat" className="flex h-full min-h-0 flex-col bg-bg">
       <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-1.5 pl-3.5">
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
+        <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
           {data ? displayTitle(data, data.messages[0]?.text) : 'New chat'}
         </h2>
         {id ? (
@@ -129,7 +122,7 @@ export function AgentDock() {
         ) : null}
         <Link
           href={href(id ? `/ai?c=${id}` : '/ai')}
-          onClick={() => setOpen(false)}
+          onClick={onClose}
           className="rounded-md p-1.5 text-fg-3 hover:bg-surface-2 hover:text-fg"
         >
           <Maximize2 aria-hidden className="size-3.5" />
@@ -137,22 +130,11 @@ export function AgentDock() {
         </Link>
         <button
           type="button"
-          onClick={() => setOpen(false)}
-          className="rounded-md p-1.5 text-fg-3 hover:bg-surface-2 hover:text-fg"
-        >
-          <Minus aria-hidden className="size-3.5" />
-          <span className="sr-only">Minimize</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            setId(undefined);
-          }}
+          onClick={onClose}
           className="rounded-md p-1.5 text-fg-3 hover:bg-surface-2 hover:text-fg"
         >
           <X aria-hidden className="size-3.5" />
-          <span className="sr-only">Close and start over</span>
+          <span className="sr-only">Close the agent</span>
         </button>
       </header>
 

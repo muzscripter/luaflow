@@ -1,46 +1,47 @@
-import { ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+'use client';
+
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { usePageTrail, type Crumb } from './top-bar';
 
+/**
+ * A page's header: title, a line of description, actions on the right, then optional tabs and a
+ * filter row. Compact, like a Linear view header. Crumbs go to the top bar, which already says
+ * where you are, so they are not repeated here.
+ */
 export function PageHeader({
   title,
   description,
   actions,
   crumbs,
   meta,
+  tabs,
+  filters,
+  width = 'default',
 }: {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
-  crumbs?: { label: string; href: string }[];
+  crumbs?: Crumb[];
   meta?: ReactNode;
+  /** Secondary navigation under the title, e.g. TabsNav. */
+  tabs?: ReactNode;
+  /** A FilterBar or other controls that shape the whole page. */
+  filters?: ReactNode;
+  width?: 'default' | 'wide';
 }) {
+  usePageTrail(title, crumbs);
   return (
     <header className="border-b border-line">
-      <div className="mx-auto max-w-6xl px-4 pt-6 pb-5 sm:px-6 lg:px-8 lg:pt-8">
-        {crumbs?.length ? (
-          <nav aria-label="Breadcrumb" className="mb-3">
-            <ol className="flex flex-wrap items-center gap-1 text-xs text-fg-3">
-              {crumbs.map((crumb) => (
-                <li key={crumb.href} className="flex items-center gap-1">
-                  <Link href={crumb.href} className="hover:text-fg">
-                    {crumb.label}
-                  </Link>
-                  <ChevronRight className="size-3" aria-hidden />
-                </li>
-              ))}
-            </ol>
-          </nav>
-        ) : null}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className={cn(pageWidth(width), 'pt-5', tabs ? 'pb-0' : filters ? 'pb-3' : 'pb-4')}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-[-0.02em]">{title}</h1>
+            <h1 className="truncate text-lg font-semibold tracking-[-0.015em]">{title}</h1>
             {description ? (
-              <p className="mt-1.5 max-w-2xl text-sm text-fg-2">{description}</p>
+              <p className="mt-1 max-w-2xl text-[13px] text-fg-2">{description}</p>
             ) : null}
             {meta ? (
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-3">
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-3">
                 {meta}
               </div>
             ) : null}
@@ -49,15 +50,26 @@ export function PageHeader({
             <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
           ) : null}
         </div>
+        {filters ? <div className="mt-3">{filters}</div> : null}
+        {tabs ? <div className="mt-3">{tabs}</div> : null}
       </div>
     </header>
   );
 }
 
-export function PageBody({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={cn('mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8', className)}>
-      {children}
-    </div>
-  );
+/** Text pages keep a readable measure; analytics and tables use the full panel. */
+export function pageWidth(width: 'default' | 'wide' = 'default') {
+  return cn('mx-auto px-4 sm:px-6', width === 'wide' ? 'max-w-[1600px]' : 'max-w-6xl lg:px-8');
+}
+
+export function PageBody({
+  children,
+  className,
+  width = 'default',
+}: {
+  children: ReactNode;
+  className?: string;
+  width?: 'default' | 'wide';
+}) {
+  return <div className={cn(pageWidth(width), 'py-5 lg:py-6', className)}>{children}</div>;
 }
