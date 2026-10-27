@@ -39,7 +39,8 @@ function LibraryView() {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      if (event.key !== '/' || target?.closest('input, textarea, [contenteditable="true"]')) return;
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       event.preventDefault();
       document.getElementById('library-search')?.focus();
     }

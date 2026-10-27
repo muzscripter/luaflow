@@ -152,7 +152,8 @@ function VerifyFirst({ email, csrfToken }: { email: string; csrfToken: string })
     <div className="mt-6 space-y-4 rounded-md bg-bg-subtle p-4 hairline">
       <p className="text-sm text-fg">Verify your email to join</p>
       <p className="text-sm text-fg-2">
-        We sent a link to {email}. Open it, then come back to this invite link and join.
+        Open the verification link we email to {email}, then come back to this invite link and join.
+        No email? Send it again.
       </p>
       <FormError message={state === 'failed' ? 'The email could not be sent. Try again.' : null} />
       {state === 'sent' ? (
