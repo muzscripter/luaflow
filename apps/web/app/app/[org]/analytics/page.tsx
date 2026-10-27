@@ -175,7 +175,7 @@ function markersFor(labels: string[], shipped: ReleaseDto[], year: number): Char
 function HealthSection({ project, shipped }: { project: ProjectDto; shipped: ReleaseDto[] }) {
   const { org, href } = useOrg();
   const health = useHealth(org.id, project.id);
-  const healthTab = href(`/experiences/${project.id}?tab=health`);
+  const healthTab = href(`/experiences/${project.id}/health`);
   return (
     <QueryState query={health} permission="view game health">
       {(data: HealthOverviewDto) => {
@@ -254,7 +254,7 @@ function GuardianSection({ project }: { project: ProjectDto }) {
             }
             aside={
               <Link
-                href={href(`/experiences/${project.id}?tab=findings`)}
+                href={href(`/experiences/${project.id}/reviews`)}
                 className="text-xs text-fg-3 hover:text-fg"
               >
                 Open findings

@@ -1,0 +1,628 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Boxes,
+  Check,
+  ChevronDown,
+  LogOut,
+  PanelLeft,
+  Plus,
+  Search,
+  SquarePen,
+} from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { DropdownMenu, Tooltip } from 'radix-ui';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { SidebarLibrary } from '@/components/library/sidebar-library';
+import { InboxBadge } from '@/components/trust/inbox-badge';
+import { useInboxUnread } from '@/lib/inbox';
+import { openReportDialog } from '@/components/trust/report-problem';
+import { NewTaskDialog } from '@/components/work/new-task-dialog';
+import { GameIcon } from '@/components/experience/game-icon';
+import { EXPERIENCE_NAV, type ExperienceNavItem } from '@/components/experience/nav';
+import { Kbd } from '@/components/ui/misc';
+import { apiFetch } from '@/lib/api';
+import { cn } from '@/lib/cn';
+import { roleLabel } from '@/lib/roles';
+import { useMe, useOrgs, useProjects } from '@/lib/queries';
+import { NAV_GROUPS, NAV_TOP, type NavItem } from './nav';
+import { useOrg } from './org-context';
+import { useShellLayout } from './shell-layout';
+import { StudioIcon } from './studio-icon';
+
+export const menuItem =
+  'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-[13px] text-fg-2 outline-none data-[highlighted]:bg-surface-3 data-[highlighted]:text-fg';
+export const menuContent =
+  'z-50 min-w-56 rounded-md bg-surface-2 p-1 shadow-[0_12px_32px_rgb(0_0_0/0.5)] hairline data-[state=open]:animate-fade-up';
+const tooltipContent =
+  'z-50 flex items-center gap-2 rounded-md bg-surface-3 px-2 py-1 text-xs text-fg shadow-pop data-[state=delayed-open]:animate-fade-up';
+
+const navLink =
+  'group flex h-7 items-center gap-2.5 rounded-md px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2/70 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent';
+const railLink =
+  'group flex size-8 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-2/70 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent';
+const iconButton =
+  'flex size-7 shrink-0 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent';
+
+/** A label beside an icon-only control. Says the shortcut too when there is one. */
+export function Hint({
+  label,
+  shortcut,
+  side = 'right',
+  children,
+}: {
+  label: string;
+  shortcut?: string;
+  side?: 'right' | 'bottom' | 'top' | 'left';
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content side={side} sideOffset={6} className={tooltipContent}>
+          {label}
+          {shortcut ? <Kbd>{shortcut}</Kbd> : null}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+/** Whether a nav item is the page on screen. "My tasks" and "Tasks" share a path. */
+function useIsActive() {
+  const { href } = useOrg();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  return (item: NavItem) => {
+    const target = href(item.path);
+    if (item.path === '') return pathname === target;
+    if (!pathname.startsWith(target)) return false;
+    if (item.query) {
+      const [key, value] = item.query.split('=');
+      return params.get(key ?? '') === value;
+    }
+    // A plain item steps aside when a sibling with a query is the one on screen.
+    return !(item.path === '/tasks' && params.get('assignee') === 'me');
+  };
+}
+
+/** One row of the menu: icon and label, or only the icon with a tooltip on the rail. */
+function SideLink({
+  href,
+  label,
+  icon,
+  active,
+  rail,
+  onNavigate,
+  badge,
+  muted,
+}: {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  active: boolean;
+  rail: boolean;
+  onNavigate?: (() => void) | undefined;
+  badge?: ReactNode;
+  muted?: boolean;
+}) {
+  if (rail) {
+    return (
+      <Hint label={label}>
+        <Link
+          href={href}
+          onClick={onNavigate}
+          aria-current={active ? 'page' : undefined}
+          aria-label={label}
+          className={cn(railLink, 'relative', active && 'bg-surface-2 text-fg')}
+        >
+          {icon}
+          {badge}
+        </Link>
+      </Hint>
+    );
+  }
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={cn(navLink, muted && 'text-fg-3', active && 'bg-surface-2 text-fg')}
+    >
+      {icon}
+      <span className="flex-1 truncate">{label}</span>
+      {badge}
+    </Link>
+  );
+}
+
+function navIcon(Icon: NavItem['icon'], active: boolean) {
+  return (
+    <Icon
+      aria-hidden
+      className={cn('size-4 shrink-0 text-fg-3 group-hover:text-fg-2', active && 'text-fg')}
+    />
+  );
+}
+
+/** A group heading that folds its items away, remembered on this browser. */
+function useFolded(key: string) {
+  const storageKey = `lf:nav-folded:${key}`;
+  const [folded, setFolded] = useState(false);
+  useEffect(() => {
+    try {
+      setFolded(window.localStorage.getItem(storageKey) === '1');
+    } catch {
+      // non-essential
+    }
+  }, [storageKey]);
+  const toggle = () =>
+    setFolded((value) => {
+      try {
+        window.localStorage.setItem(storageKey, value ? '0' : '1');
+      } catch {
+        // non-essential
+      }
+      return !value;
+    });
+  return [folded, toggle] as const;
+}
+
+/** A folding group in the full sidebar; on the rail, a thin rule and the icons. */
+function Group({
+  id,
+  label,
+  rail,
+  children,
+}: {
+  id: string;
+  label: string;
+  rail: boolean;
+  children: ReactNode;
+}) {
+  const [folded, toggle] = useFolded(id);
+  if (rail) {
+    return (
+      <div role="group" aria-label={label} className="mt-2 border-t border-line pt-2">
+        <ul className="flex flex-col items-center gap-px">{children}</ul>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-4">
+      <button
+        type="button"
+        aria-expanded={!folded}
+        onClick={toggle}
+        className="mb-0.5 flex h-6 items-center gap-1 rounded-sm px-2 text-2xs font-medium text-fg-3 hover:text-fg-2"
+      >
+        {label}
+        <ChevronDown
+          aria-hidden
+          className={cn('size-3 transition-transform', folded && '-rotate-90')}
+        />
+      </button>
+      {folded ? null : <ul className="space-y-px">{children}</ul>}
+    </div>
+  );
+}
+
+/** The game whose pages are on screen, if any: inside a game the sidebar is that game's menu. */
+export function useGameInView(): { projectId: string; base: string; section: string } | null {
+  const { href } = useOrg();
+  const pathname = usePathname();
+  const prefix = href('/experiences/');
+  if (!pathname.startsWith(prefix)) return null;
+  const [projectId, section = ''] = pathname.slice(prefix.length).split('/');
+  if (!projectId) return null;
+  return { projectId, base: `${prefix}${projectId}`, section };
+}
+
+export function SidebarContents({
+  onNavigate,
+  rail = false,
+}: {
+  onNavigate?: () => void;
+  /** The icon-only state. */
+  rail?: boolean;
+}) {
+  const inDrawer = Boolean(onNavigate);
+  const game = useGameInView();
+  const { toggleSidebar, setPaletteOpen } = useShellLayout();
+  return (
+    <>
+      <div
+        className={cn(
+          'flex items-center gap-0.5 pt-2.5',
+          rail ? 'flex-col px-2' : 'px-2.5',
+          inDrawer && 'pr-12',
+        )}
+      >
+        <WorkspaceSwitcher rail={rail} />
+        <Hint label="Search and commands" shortcut="⌘K" side={rail ? 'right' : 'bottom'}>
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate?.();
+              setPaletteOpen(true);
+            }}
+            className={iconButton}
+          >
+            <Search aria-hidden className="size-4" />
+            <span className="sr-only">Search and commands</span>
+          </button>
+        </Hint>
+        <NewTaskDialog
+          hotkey={false}
+          trigger={
+            <button type="button" className={iconButton}>
+              <SquarePen aria-hidden className="size-4" />
+              <span className="sr-only">New task</span>
+            </button>
+          }
+        />
+        {inDrawer ? null : (
+          <Hint label={rail ? 'Expand sidebar' : 'Collapse sidebar'} shortcut="[">
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-pressed={rail}
+              className={cn(iconButton, 'max-lg:hidden')}
+            >
+              <PanelLeft aria-hidden className="size-4" />
+              <span className="sr-only">{rail ? 'Expand sidebar' : 'Collapse sidebar'}</span>
+            </button>
+          </Hint>
+        )}
+      </div>
+      {game ? (
+        <GameNav game={game} onNavigate={onNavigate} rail={rail} />
+      ) : (
+        <nav
+          aria-label="Studio"
+          className={cn(
+            'scrollbar-thin flex-1 overflow-y-auto pt-2 pb-4',
+            rail ? 'px-2' : 'px-2.5',
+          )}
+        >
+          <Suspense>
+            <TopNav onNavigate={onNavigate} rail={rail} />
+            <ExperiencesNav onNavigate={onNavigate} rail={rail} />
+            {NAV_GROUPS.map((group) => (
+              <StudioGroup key={group.label} group={group} onNavigate={onNavigate} rail={rail} />
+            ))}
+            {rail ? null : <SidebarLibrary onNavigate={onNavigate} />}
+          </Suspense>
+        </nav>
+      )}
+      <div className={cn('pb-2.5', rail ? 'flex justify-center px-2' : 'px-2.5')}>
+        <UserMenu rail={rail} />
+      </div>
+    </>
+  );
+}
+
+function StudioGroup({
+  group,
+  onNavigate,
+  rail,
+}: {
+  group: { label: string; items: NavItem[] };
+  onNavigate?: (() => void) | undefined;
+  rail: boolean;
+}) {
+  const { href } = useOrg();
+  const isActive = useIsActive();
+  return (
+    <Group id={group.label} label={group.label} rail={rail}>
+      {group.items.map((item) => {
+        const active = isActive(item);
+        return (
+          <li key={`${item.path}?${item.query ?? ''}`}>
+            <SideLink
+              href={`${href(item.path)}${item.query ? `?${item.query}` : ''}`}
+              label={item.label}
+              icon={navIcon(item.icon, active)}
+              active={active}
+              rail={rail}
+              onNavigate={onNavigate}
+            />
+          </li>
+        );
+      })}
+    </Group>
+  );
+}
+
+/**
+ * One game's own menu, which replaces the studio menu while you are inside that game, like
+ * GameAnalytics. The way back to the studio is the first row.
+ */
+function GameNav({
+  game,
+  onNavigate,
+  rail,
+}: {
+  game: { projectId: string; base: string; section: string };
+  onNavigate?: (() => void) | undefined;
+  rail: boolean;
+}) {
+  const { org, href } = useOrg();
+  const project = useProjects(org.id).data?.find((p) => p.id === game.projectId);
+  const current = game.section === 'audits' ? 'reviews' : game.section;
+  const icon = project ? (
+    <GameIcon project={project} className={'size-6 rounded-md text-2xs'} />
+  ) : (
+    <span aria-hidden className="size-6 shrink-0 rounded-md bg-surface-3" />
+  );
+  return (
+    <nav
+      aria-label="Experience"
+      className={cn('scrollbar-thin flex-1 overflow-y-auto pt-2 pb-4', rail ? 'px-2' : 'px-2.5')}
+    >
+      <ul className={cn(rail && 'flex flex-col items-center gap-px')}>
+        <li>
+          <SideLink
+            href={href()}
+            label="Studio home"
+            icon={<ArrowLeft aria-hidden className="size-4 shrink-0" />}
+            active={false}
+            rail={rail}
+            muted
+            onNavigate={onNavigate}
+          />
+        </li>
+        <li className="mt-2">
+          {rail ? (
+            <Hint label={project?.name ?? 'Game home'}>
+              <Link href={game.base} onClick={onNavigate} className={railLink}>
+                {icon}
+                <span className="sr-only">{project?.name ?? 'Game home'}</span>
+              </Link>
+            </Hint>
+          ) : (
+            <Link
+              href={game.base}
+              onClick={onNavigate}
+              className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-surface-2/70"
+            >
+              {icon}
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
+                {project?.name ?? 'Experience'}
+              </span>
+            </Link>
+          )}
+        </li>
+      </ul>
+      {EXPERIENCE_NAV.map((group) => (
+        <Group key={group.label} id={`game:${group.label}`} label={group.label} rail={rail}>
+          {group.items.map((item: ExperienceNavItem) => {
+            const active = item.slug === current;
+            return (
+              <li key={item.slug || 'home'}>
+                <SideLink
+                  href={item.slug ? `${game.base}/${item.slug}` : game.base}
+                  label={item.label}
+                  icon={navIcon(item.icon, active)}
+                  active={active}
+                  rail={rail}
+                  onNavigate={onNavigate}
+                />
+              </li>
+            );
+          })}
+        </Group>
+      ))}
+    </nav>
+  );
+}
+
+function TopNav({ onNavigate, rail }: { onNavigate?: (() => void) | undefined; rail: boolean }) {
+  const { href } = useOrg();
+  const isActive = useIsActive();
+  return (
+    <ul className={cn('space-y-px', rail && 'flex flex-col items-center gap-px space-y-0')}>
+      {NAV_TOP.map((item) => {
+        const active = isActive(item);
+        return (
+          <li key={item.label}>
+            <SideLink
+              href={`${href(item.path)}${item.query ? `?${item.query}` : ''}`}
+              label={item.label}
+              icon={navIcon(item.icon, active)}
+              active={active}
+              rail={rail}
+              onNavigate={onNavigate}
+              badge={item.path === '/inbox' ? rail ? <InboxDot /> : <InboxBadge /> : undefined}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function InboxDot() {
+  const unread = useInboxUnread().data ?? 0;
+  if (unread === 0) return null;
+  return (
+    <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent">
+      <span className="sr-only">, {unread} unread</span>
+    </span>
+  );
+}
+
+/** Each experience by name. Opening one swaps this menu for that game's own menu. */
+function ExperiencesNav({
+  onNavigate,
+  rail,
+}: {
+  onNavigate?: (() => void) | undefined;
+  rail: boolean;
+}) {
+  const { org, href } = useOrg();
+  const pathname = usePathname();
+  const projects = (useProjects(org.id).data ?? []).filter((p) => p.status === 'ACTIVE');
+  const all = href('/experiences');
+  return (
+    <Group id="Experiences" label="Experiences" rail={rail}>
+      {projects.map((project) => {
+        const target = href(`/experiences/${project.id}`);
+        return (
+          <li key={project.id}>
+            <SideLink
+              href={target}
+              label={project.name}
+              icon={
+                <GameIcon
+                  project={project}
+                  className={cn('rounded-[4px] text-[9px]', rail ? 'size-5' : 'size-4')}
+                />
+              }
+              active={pathname.startsWith(target)}
+              rail={rail}
+              onNavigate={onNavigate}
+            />
+          </li>
+        );
+      })}
+      <li>
+        <SideLink
+          href={all}
+          label={projects.length === 0 ? 'Add your game' : 'All experiences'}
+          icon={
+            projects.length === 0 ? (
+              <Plus aria-hidden className="size-4 shrink-0" />
+            ) : (
+              <Boxes aria-hidden className="size-4 shrink-0" />
+            )
+          }
+          active={pathname === all}
+          rail={rail}
+          muted
+          onNavigate={onNavigate}
+        />
+      </li>
+    </Group>
+  );
+}
+
+function WorkspaceSwitcher({ rail }: { rail: boolean }) {
+  const { org, role } = useOrg();
+  const orgs = useOrgs();
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        title={`${org.name}, ${roleLabel(role)}`}
+        className={cn(
+          'flex items-center gap-2 rounded-md p-1 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
+          rail ? 'mb-1' : 'min-w-0 flex-1',
+        )}
+      >
+        <StudioIcon org={org} className="size-5 rounded text-2xs" />
+        {rail ? (
+          <span className="sr-only">{org.name}: switch studio</span>
+        ) : (
+          <>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
+              {org.name}
+            </span>
+            <ChevronDown className="size-3 shrink-0 text-fg-3" aria-hidden />
+          </>
+        )}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuContent, 'w-64')}>
+          <DropdownMenu.Label className="px-2 py-1.5 text-2xs font-medium text-fg-3">
+            My studios
+          </DropdownMenu.Label>
+          {(orgs.data ?? []).map((item) => (
+            <DropdownMenu.Item key={item.org.id} asChild className={menuItem}>
+              <Link href={`/app/${item.org.slug}`}>
+                <StudioIcon org={item.org} className="size-5 rounded text-2xs" />
+                <span className="min-w-0 flex-1 truncate">{item.org.name}</span>
+                <span className="text-2xs text-fg-3">{roleLabel(item.role)}</span>
+                {item.org.id === org.id ? (
+                  <Check className="size-3.5 text-fg-2" aria-label="Current studio" />
+                ) : (
+                  <span className="size-3.5" aria-hidden />
+                )}
+              </Link>
+            </DropdownMenu.Item>
+          ))}
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href="/app/new">
+              <Plus className="size-3.5" aria-hidden />
+              New studio
+            </Link>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+export function useLogout() {
+  const { csrfToken } = useOrg();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  return async () => {
+    try {
+      await apiFetch('/auth/logout', { method: 'POST', csrfToken });
+    } finally {
+      queryClient.clear();
+      router.replace('/login');
+    }
+  };
+}
+
+function UserMenu({ rail }: { rail: boolean }) {
+  const me = useMe();
+  const { href } = useOrg();
+  const logout = useLogout();
+  const user = me.data?.user;
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        className={cn(
+          'flex items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
+          !rail && 'w-full',
+        )}
+      >
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-2xs font-medium text-fg-2 hairline">
+          {(user?.displayName ?? '?').slice(0, 1).toUpperCase()}
+        </span>
+        {rail ? (
+          <span className="sr-only">{user?.displayName}: account menu</span>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2" title={user?.email}>
+            {user?.displayName}
+          </span>
+        )}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content side="top" align="start" sideOffset={6} className={menuContent}>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/settings#sessions')}>Sessions and security</Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href="/docs">Documentation</Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
+            Report a problem
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>
+            <LogOut className="size-3.5" aria-hidden />
+            Log out
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}

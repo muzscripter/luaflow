@@ -33,7 +33,7 @@ export function stepsFor(
   now = Date.now(),
 ): Step[] {
   const steps: Step[] = [];
-  const page = (tab: string) => `${base}/experiences/${project.id}?tab=${tab}`;
+  const page = (slug: string) => `${base}/experiences/${project.id}/${slug}`;
   const urgent = project.openFindings.CRITICAL + project.openFindings.HIGH;
   if (urgent > 0) {
     steps.push({
@@ -41,7 +41,7 @@ export function stepsFor(
       kind: 'urgent',
       title: `Fix ${urgent} urgent ${urgent === 1 ? 'issue' : 'issues'} in ${project.name}`,
       detail: 'Critical and high findings from the latest audit.',
-      href: page('findings'),
+      href: page('reviews'),
       rank: 0,
     });
   }
@@ -51,7 +51,7 @@ export function stepsFor(
       kind: 'audit',
       title: `Run the first audit of ${project.name}`,
       detail: 'Finds purchase bugs, unsafe remotes and data loss risks in your scripts.',
-      href: `${base}/experiences/${project.id}`,
+      href: page('reviews'),
       rank: 1,
     });
   }
@@ -61,7 +61,7 @@ export function stepsFor(
       kind: 'profile',
       title: `Tell ShipLua about ${project.name}`,
       detail: 'Genre, players and goals, so suggestions fit your game. Takes two minutes.',
-      href: page('assistant'),
+      href: page('settings'),
       rank: 3,
     });
   }
@@ -85,7 +85,7 @@ export function stepsFor(
         kind: 'themes',
         title: `See what players are saying about ${project.name}`,
         detail: `${fresh}${fresh === feedback.items.length && feedback.total > fresh ? '+' : ''} new ${fresh === 1 ? 'comment' : 'comments'} since the last summary.`,
-        href: page('assistant'),
+        href: page('settings'),
         rank: 2,
       });
     }
@@ -113,7 +113,7 @@ export function stepsFor(
             : lastPlan
               ? 'Your last plan is older than your update rhythm.'
               : 'No plan yet for your next update.',
-        href: page('assistant'),
+        href: page('settings'),
         rank: 1,
       });
     }

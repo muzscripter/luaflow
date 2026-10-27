@@ -1,0 +1,169 @@
+'use client';
+
+import type { ProjectDto } from '@luaflow/contracts';
+import { CheckCircle2, CircleDashed, Clock } from 'lucide-react';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
+import { useOrg } from '@/components/app/org-context';
+import { AccessBadge, AccessDetail } from '@/components/insights/access';
+import { DemoDataBadge, LoadingState, PermissionDeniedState } from '@/components/states';
+import { Button } from '@/components/ui/button';
+import { Panel } from '@/components/ui/misc';
+import { timeAgo } from '@/lib/format';
+import { useCapabilities, useConnections } from '@/lib/queries';
+import { useExperience } from '../experience-context';
+import { SectionPage } from '../section';
+import { useSetupStatus } from '../setup-status';
+
+/** Where this game's data comes from, GameAnalytics' Integration tab for Roblox. */
+export function IntegrationPage() {
+  const { project } = useExperience();
+  return (
+    <SectionPage title="Integration">
+      <DataSources />
+      <RobloxConnections project={project} />
+    </SectionPage>
+  );
+}
+
+function SourceRow({
+  title,
+  status,
+  children,
+  action,
+}: {
+  title: string;
+  status: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <li className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:gap-6">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-sm font-medium text-fg">{title}</p>
+          {status}
+        </div>
+        {children ? <div className="mt-1.5 text-sm text-fg-3">{children}</div> : null}
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
+    </li>
+  );
+}
+
+function Plain({ icon: Icon, tone, label }: { icon: typeof Clock; tone: string; label: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${tone}`}>
+      <Icon aria-hidden className="size-3.5" />
+      {label}
+    </span>
+  );
+}
+
+function DataSources() {
+  const { href } = useOrg();
+  const { analytics, studio, studioConnected, pending } = useSetupStatus();
+  if (pending) return <LoadingState />;
+  const lastStudio = studio
+    .map((token) => token.lastUsedAt)
+    .filter((value): value is string => value !== null)
+    .sort()
+    .at(-1);
+  return (
+    <Panel title="Data sources" bodyClassName="p-0">
+      <ul className="divide-y divide-line">
+        <SourceRow
+          title="Roblox analytics"
+          status={analytics.row ? <AccessBadge state={analytics.row.state} /> : null}
+        >
+          {analytics.row ? (
+            <AccessDetail row={analytics.row} compact />
+          ) : (
+            'Players, retention, revenue and performance from Roblox’s Analytics Query API.'
+          )}
+        </SourceRow>
+        <SourceRow
+          title="Studio plugin"
+          status={
+            studioConnected ? (
+              <Plain icon={CheckCircle2} tone="text-ok" label="Signed in" />
+            ) : (
+              <Plain icon={CircleDashed} tone="text-fg-2" label="Not signed in" />
+            )
+          }
+          action={
+            studioConnected ? null : (
+              <Button asChild size="sm">
+                <Link href={`${href('/settings')}?tab=studio`}>Install the plugin</Link>
+              </Button>
+            )
+          }
+        >
+          {studioConnected
+            ? `Last used ${lastStudio ? timeAgo(lastStudio) : 'not yet'}. Scripts reach code reviews straight from Studio.`
+            : 'Sends your scripts for code reviews and keeps this game in sync, without exporting files.'}
+        </SourceRow>
+        <SourceRow
+          title="ShipLua event SDK"
+          status={<Plain icon={Clock} tone="text-fg-3" label="Coming soon" />}
+        >
+          Your own events, such as level complete or shop opened, for funnels and distributions.
+        </SourceRow>
+      </ul>
+    </Panel>
+  );
+}
+
+function RobloxConnections({ project }: { project: ProjectDto }) {
+  const { org, href, can } = useOrg();
+  const allowed = can('connection.read');
+  const connections = useConnections(org.id, allowed);
+  const linked = (connections.data?.items ?? []).filter(
+    (c) => c.status !== 'REVOKED' && c.projectIds.includes(project.id),
+  );
+  const waiting = linked.some((c) => !c.lastVerifiedAt);
+  const capabilities = useCapabilities(org.id, project.id, waiting);
+  if (!allowed) {
+    return <PermissionDeniedState action="view Roblox connections" />;
+  }
+  if (connections.isPending) {
+    return <LoadingState />;
+  }
+  const manage = (
+    <Button asChild variant="ghost" size="sm">
+      <Link href={href('/integrations')}>Manage</Link>
+    </Button>
+  );
+  // Data sources above already says what to do when nothing is connected.
+  if (linked.length === 0) return null;
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Panel
+        title="What Roblox allows"
+        className="lg:col-span-2"
+        description={
+          waiting && !capabilities.data?.length
+            ? 'Checking with Roblox…'
+            : 'Read-only permissions this experience’s connections grant.'
+        }
+        bodyClassName="py-1"
+      >
+        <CapabilityList statuses={capabilities.data ?? []} />
+      </Panel>
+      <Panel title="Connections" actions={manage}>
+        <ul className="space-y-3">
+          {linked.map((connection) => (
+            <li key={connection.id} className="space-y-1">
+              <p className="flex flex-wrap items-center gap-2 text-sm text-fg">
+                {connection.label}
+                {connection.isMock ? <DemoDataBadge label="Demo data" /> : null}
+              </p>
+              <ConnectionStatus status={connection.status} />
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </div>
+  );
+}

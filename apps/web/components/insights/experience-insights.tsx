@@ -52,7 +52,7 @@ export function ExperienceInsights({
 }
 
 /** The suggested questions for this experience, each one click from an answer. */
-function WorthAsking({ project }: { project: ProjectDto }) {
+export function WorthAsking({ project }: { project: ProjectDto }) {
   const { org, can } = useOrg();
   const suggestions = useAiSuggestions(org.id, project.id, can('analytics.read'));
   const items = (suggestions.data ?? []).filter(

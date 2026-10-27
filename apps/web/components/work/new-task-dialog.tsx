@@ -16,6 +16,13 @@ import { useWorkLookups } from './task-parts';
 
 const STATUSES: TaskStatusDto[] = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'IN_REVIEW'];
 
+const NEW_TASK_EVENT = 'lf:new-task';
+
+/** Opens the shell's new-task dialog from anywhere, e.g. the command palette. */
+export function openNewTask() {
+  window.dispatchEvent(new Event(NEW_TASK_EVENT));
+}
+
 /**
  * Creates a task. Opens from its button or with the C key anywhere outside a text field.
  * `defaults` pre-fills the release, experience or status the user came from.
@@ -25,11 +32,14 @@ export function NewTaskDialog({
   trigger,
   onCreated,
   hotkey = true,
+  openEvent = false,
 }: {
   defaults?: Partial<Pick<CreateTaskRequest, 'releaseId' | 'projectId' | 'status' | 'eventId'>>;
   trigger?: ReactNode;
   onCreated?: (number: number) => void;
   hotkey?: boolean;
+  /** Also opens on the `lf:new-task` window event, which the command palette sends. */
+  openEvent?: boolean;
 }) {
   const { org, csrfToken, can } = useOrg();
   const lookups = useWorkLookups();
@@ -54,6 +64,13 @@ export function NewTaskDialog({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [hotkey, allowed]);
+
+  useEffect(() => {
+    if (!openEvent || !allowed) return;
+    const onOpen = () => setOpen(true);
+    window.addEventListener(NEW_TASK_EVENT, onOpen);
+    return () => window.removeEventListener(NEW_TASK_EVENT, onOpen);
+  }, [openEvent, allowed]);
 
   if (!allowed) return null;
 

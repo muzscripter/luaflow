@@ -112,6 +112,42 @@ export const METRIC_CATALOG: readonly MetricInfo[] = [
     watchAt: 0.15,
     lagDays: 0,
   },
+  {
+    metric: 'PeakConcurrentPlayers',
+    label: 'Peak players',
+    description: 'The most players in the game at once on each day.',
+    unit: 'count',
+    better: 'higher',
+    group: 'engagement',
+    retentionDays: 28,
+    refreshHours: 6,
+    watchAt: 0.15,
+    lagDays: 0,
+  },
+  {
+    metric: 'AveragePlayTimeMinutesPerDAU',
+    label: 'Playtime per player',
+    description: 'Minutes played per daily active user, across all of a day’s sessions.',
+    unit: 'minutes',
+    better: 'higher',
+    group: 'engagement',
+    retentionDays: 1460,
+    refreshHours: 12,
+    watchAt: 0.1,
+    lagDays: 0,
+  },
+  {
+    metric: 'ForwardD30Retention',
+    label: 'Day 30 retention',
+    description: 'Share of each day’s new players who came back thirty days later.',
+    unit: 'share',
+    better: 'higher',
+    group: 'engagement',
+    retentionDays: 1460,
+    refreshHours: 24,
+    watchAt: 0.15,
+    lagDays: 30,
+  },
 ];
 
 export const metricInfo = (metric: string) => METRIC_CATALOG.find((m) => m.metric === metric);
@@ -125,8 +161,11 @@ export const BENCHMARKED: readonly InsightMetricId[] = [
   'PayingUsersCVR',
 ];
 
-/** How many days of daily points to keep reading. */
-export const SERIES_DAYS = 35;
+/**
+ * How many days of daily points to keep reading: 90 for standard metrics, so pages can show a
+ * quarter; performance metrics stop at Roblox's 28 days by their retention.
+ */
+export const SERIES_DAYS = 90;
 const STEADY = 0.05;
 const MIN_DAYS = 3;
 
