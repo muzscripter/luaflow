@@ -9,6 +9,25 @@ describe('studio install', () => {
     expect(file).not.toContain('__LUAFLOW_API_BASE__');
   });
 
+  it('fills the site address the plugin checks for updates', () => {
+    expect(pluginFile('https://api.example', 'https://app.example')).toContain(
+      'siteBase = "https://app.example"',
+    );
+    expect(pluginFile('https://api.example', "https://x.example'; rm")).toContain('siteBase = ""');
+  });
+
+  it('removes old and duplicate plugin copies before installing', () => {
+    const windows = windowsInstaller('https://app.example');
+    expect(windows).toContain("$dir = Join-Path $env:LOCALAPPDATA 'Roblox\\Plugins'");
+    expect(windows).toContain("'LuaFlow.rbxmx'");
+    expect(windows).toContain("-Filter 'ShipLua (*).rbxmx'");
+    expect(windows).toContain('Restart Roblox Studio');
+    const mac = macInstaller('https://app.example');
+    expect(mac).toContain('LuaFlow.rbxmx');
+    expect(mac).toContain(`"$dir"/'ShipLua ('*').rbxmx'`);
+    expect(mac).toContain('Restart Roblox Studio');
+  });
+
   it('refuses anything but a plain origin', () => {
     expect(safeOrigin("https://x.example'; rm -rf ~", 'https://ok.example')).toBe(
       'https://ok.example',

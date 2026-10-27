@@ -66,8 +66,13 @@ export function StudioPluginPanel() {
           <div className="space-y-3">
             <CopyLine label="Windows (PowerShell)" value={commands.windows} />
             <CopyLine label="macOS (Terminal)" value={commands.mac} />
+            <p className="text-xs text-fg-3">
+              The command removes old LuaFlow copies, so the plugin never loads twice. Then restart
+              Studio: close every Studio window and open it again. The ShipLua panel opens by
+              itself the first time; after that it is under Plugins → Open ShipLua.
+            </p>
             <p className="flex flex-wrap items-center gap-2 text-xs text-fg-3">
-              <span>Or download the file and drop it in Studio’s Plugins folder.</span>
+              <span>Or download the file and move it into Studio’s Plugins folder.</span>
               <Button asChild size="sm">
                 <a href={commands.download} download>
                   <Download aria-hidden />
@@ -76,8 +81,13 @@ export function StudioPluginPanel() {
               </Button>
             </p>
             <p className="text-xs text-fg-3">
-              Restart Studio, click ShipLua in the Plugins tab, then Connect. You approve the code
-              it shows on this site, so no password or Roblox cookie goes through Studio.
+              Don’t open the downloaded file in Studio or drag it into a place: that adds it to the
+              place as a model instead of installing it. In Studio, Plugins → Plugins Folder opens
+              the right folder.
+            </p>
+            <p className="text-xs text-fg-3">
+              In the panel, click Connect and allow HTTP requests when Studio asks. You approve the
+              code it shows on this site, so no password or Roblox cookie goes through Studio.
             </p>
           </div>
         ) : null}
