@@ -21,6 +21,7 @@ import { InboxBadge } from '@/components/trust/inbox-badge';
 import { useInboxUnread } from '@/lib/inbox';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openNewTask } from '@/components/work/new-task-dialog';
+import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
 import { EXPERIENCE_NAV, type ExperienceNavItem } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
@@ -477,21 +478,23 @@ function ExperiencesNav({
       {projects.map((project) => {
         const target = href(`/experiences/${project.id}`);
         return (
-          <li key={project.id}>
-            <SideLink
-              href={target}
-              label={project.name}
-              icon={
-                <GameIcon
-                  project={project}
-                  className={cn('rounded-[4px] text-[9px]', rail ? 'size-5' : 'size-4')}
-                />
-              }
-              active={pathname.startsWith(target)}
-              rail={rail}
-              onNavigate={onNavigate}
-            />
-          </li>
+          <GameContextMenu key={project.id} project={project}>
+            <li>
+              <SideLink
+                href={target}
+                label={project.name}
+                icon={
+                  <GameIcon
+                    project={project}
+                    className={cn('rounded-[4px] text-[9px]', rail ? 'size-5' : 'size-4')}
+                  />
+                }
+                active={pathname.startsWith(target)}
+                rail={rail}
+                onNavigate={onNavigate}
+              />
+            </li>
+          </GameContextMenu>
         );
       })}
       <li>

@@ -14,6 +14,7 @@ import { timeAgo } from '@/lib/format';
 import { useCapabilities, useConnections } from '@/lib/queries';
 import { useSdkStatus } from '@/lib/sdk-setup';
 import { SdkSetup } from '@/components/experimentation/integration-page';
+import { ConnectRobloxAction } from '../connect-roblox';
 import { useExperience } from '../experience-context';
 import { SectionPage } from '../section';
 import { useSetupStatus } from '../setup-status';
@@ -79,9 +80,10 @@ function DataSources() {
         <SourceRow
           title="Roblox analytics"
           status={analytics.row ? <AccessBadge state={analytics.row.state} /> : null}
+          action={<ConnectRobloxAction row={analytics.row} />}
         >
           {analytics.row ? (
-            <AccessDetail row={analytics.row} compact />
+            <AccessDetail row={analytics.row} />
           ) : (
             'Players, retention, revenue and performance from Roblox’s Analytics Query API.'
           )}

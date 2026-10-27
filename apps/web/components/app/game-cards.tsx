@@ -4,6 +4,7 @@ import type { ProjectDto, ProjectLiveStats, ProjectsLiveResponse } from '@luaflo
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
+import { GameContextMenu } from './game-context-menu';
 import { SEVERITIES, SeverityBadge } from '@/components/ui/severity';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -44,14 +45,16 @@ export function GameCards({ projects, limit }: { projects: ProjectDto[]; limit?:
       )}
     >
       {shown.map((project) => (
-        <li key={project.id} className="flex">
-          <GameCard
-            project={project}
-            stats={stats.get(project.id)}
-            loading={live.isPending}
-            demo={live.data?.isDemo ?? false}
-          />
-        </li>
+        <GameContextMenu key={project.id} project={project}>
+          <li className="flex">
+            <GameCard
+              project={project}
+              stats={stats.get(project.id)}
+              loading={live.isPending}
+              demo={live.data?.isDemo ?? false}
+            />
+          </li>
+        </GameContextMenu>
       ))}
     </ul>
   );

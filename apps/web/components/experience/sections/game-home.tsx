@@ -311,7 +311,7 @@ function ConnectGame() {
           ? row.detail
           : 'Sign in with Roblox and allow analytics reading. The game owner, or a group admin for group games, approves it.',
       done: status.analytics.connected,
-      action: { label: 'Open Integrations', href: href('/integrations') },
+      action: { label: 'Connect this game', href: gameHref('integration') },
     },
     {
       title: 'Install the Studio plugin',

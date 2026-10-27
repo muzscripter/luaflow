@@ -152,15 +152,15 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
   };
 
   return (
-    <section aria-labelledby="setup-title" className="mx-auto max-w-3xl">
-      <header className="mb-3 flex items-center gap-3">
-        <h2 id="setup-title" className="text-[15px] font-semibold tracking-tight">
+    <section aria-labelledby="setup-title">
+      <header className="mb-2 flex items-center gap-3 px-0.5">
+        <h2 id="setup-title" className="text-[13px] font-medium">
           Get set up
         </h2>
         <span className="font-mono text-xs text-fg-3">
           {done} of {steps.length}
         </span>
-        <span className="h-1 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+        <span className="h-1 max-w-48 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
           <span
             className="block h-full rounded-full bg-brand"
             style={{ width: `${(done / steps.length) * 100}%` }}
@@ -169,42 +169,52 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
         <button
           type="button"
           onClick={hide}
-          className="rounded-md p-1 text-fg-3 hover:text-fg"
+          className="ml-auto rounded-md p-1 text-fg-3 hover:text-fg"
           aria-label="Hide setup steps"
         >
           <X className="size-4" aria-hidden />
         </button>
       </header>
-      <ol className="overflow-hidden rounded-lg bg-surface hairline">
-        {steps.map((step, index) => (
-          <li
-            key={step.key}
-            className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0 sm:flex-row sm:items-center"
-          >
-            <span
-              className={cn(
-                'flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs',
-                step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
-              )}
-            >
-              {step.done ? <Check className="size-3.5" aria-label="Done" /> : index + 1}
+      {/* Finished steps fold into one line, so the open ones carry the panel. */}
+      <ol className="overflow-hidden rounded-lg bg-surface text-[13px] hairline shadow-panel">
+        {done > 0 ? (
+          <li className="flex items-center gap-2.5 border-b border-line px-3 py-2 text-fg-3 last:border-b-0">
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-fg text-bg">
+              <Check className="size-3" aria-hidden />
             </span>
-            <div className="min-w-0 flex-1">
-              <p
+            <span className="min-w-0 truncate">
+              Done:{' '}
+              {steps
+                .filter((step) => step.done)
+                .map((step) => step.title)
+                .join(', ')}
+            </span>
+          </li>
+        ) : null}
+        {steps.map((step, index) =>
+          step.done ? null : (
+            <li
+              key={step.key}
+              className="flex flex-col gap-2 border-b border-line px-3 py-2.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-3"
+            >
+              <span
                 className={cn(
-                  'text-sm font-medium',
-                  step.done ? 'text-fg-3 line-through' : 'text-fg',
+                  'flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-2xs',
+                  step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
                 )}
               >
-                {step.title}
-              </p>
-              {step.done ? null : <p className="mt-0.5 text-sm text-fg-3">{step.body}</p>}
-            </div>
-            {step.done ? null : step.action}
-          </li>
-        ))}
+                {step.done ? <Check className="size-3.5" aria-label="Done" /> : index + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-fg">{step.title}</p>
+                <p className="mt-0.5 text-xs text-fg-3">{step.body}</p>
+              </div>
+              {step.action}
+            </li>
+          ),
+        )}
       </ol>
-      <p className="mt-3 flex items-center gap-2 px-1 text-xs text-fg-3">
+      <p className="mt-2 flex items-center gap-2 px-1 text-2xs text-fg-3">
         <UserPlus aria-hidden className="size-3.5" />
         Joining someone else’s studio? Open the invite link they sent you.
       </p>
