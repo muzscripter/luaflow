@@ -98,8 +98,10 @@ function MemberRow({ member }: { member: MemberDto }) {
           <p className="truncate text-sm text-fg">
             {member.displayName}
             {self ? <span className="text-fg-3"> (you)</span> : null}
+            {member.title ? <span className="text-fg-3"> · {member.title}</span> : null}
           </p>
           <p className="truncate text-xs text-fg-3">
+            {member.username ? `@${member.username} · ` : ''}
             {member.email} · joined {timeAgo(member.joinedAt)}
           </p>
           {error ? (

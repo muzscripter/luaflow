@@ -1,10 +1,17 @@
-import type { LibraryService } from '@luaflow/library';
+import { toUserDto } from '@luaflow/identity';
+import type { LibraryService, ProfileService } from '@luaflow/library';
 import {
   LibraryProjectParamsSchema,
   OrgParamsSchema,
   SearchQuerySchema,
   UpdateLibraryProjectRequestSchema,
   UpdateMemberPreferencesRequestSchema,
+  UpdateMembershipProfileRequestSchema,
+  UpdateProfileRequestSchema,
+  type MembershipProfileDto,
+  type UpdateMembershipProfileRequest,
+  type UpdateProfileRequest,
+  type UserDto,
   type LibraryDto,
   type MemberPreferencesDto,
   type ScheduledAgentsDto,
@@ -18,7 +25,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } fr
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { LIBRARY, ORGS } from '../../common/tokens.js';
+import { LIBRARY, ORGS, PROFILE } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
@@ -31,7 +38,36 @@ export class LibraryController {
   constructor(
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(LIBRARY) private readonly library: LibraryService,
+    @Inject(PROFILE) private readonly profile: ProfileService,
   ) {}
+
+  @Patch('auth/profile')
+  async updateProfile(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(UpdateProfileRequestSchema)) body: UpdateProfileRequest,
+  ): Promise<{ user: UserDto }> {
+    return { user: toUserDto(await this.profile.updateProfile(auth.user.id, body)) };
+  }
+
+  @Get('orgs/:orgId/me/membership')
+  async membership(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<{ membership: MembershipProfileDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { membership: await this.profile.membershipProfile(ctx) };
+  }
+
+  @Patch('orgs/:orgId/me/membership')
+  async updateMembership(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(UpdateMembershipProfileRequestSchema))
+    body: UpdateMembershipProfileRequest,
+  ): Promise<{ membership: MembershipProfileDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { membership: await this.profile.updateMembershipProfile(ctx, body) };
+  }
 
   @Get('orgs/:orgId/library')
   async get(

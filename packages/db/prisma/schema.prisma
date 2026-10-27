@@ -20,6 +20,8 @@ model User {
   id               String     @id @db.Uuid
   email            String     @db.VarChar(320) // normalized: trimmed + lowercased
   displayName      String     @map("display_name") @db.VarChar(100)
+  /// Optional handle shown to teammates, lowercase letters, digits, dots, dashes and underscores.
+  username         String?    @db.VarChar(32)
   status           UserStatus @default(ACTIVE)
   emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(3)
   failedLoginCount Int        @default(0) @map("failed_login_count")
@@ -43,6 +45,7 @@ model User {
   preferences   MemberPreference[]
 
   @@unique([email])
+  @@unique([username])
   @@map("users")
 }
 
@@ -242,6 +245,8 @@ model Membership {
   orgId     String   @map("org_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   role      OrgRole
+  /// What the member does in this studio, e.g. "Director"; their own words.
+  title     String?  @db.VarChar(60)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -363,7 +368,7 @@ model Project {
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  org             Organization        @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  org             Organization         @relation(fields: [orgId], references: [id], onDelete: Restrict)
   sourceSnapshots SourceSnapshot[]
   auditRuns       AuditRun[]
   findings        Finding[]
@@ -383,6 +388,7 @@ model Project {
   liveOpsEvents   LiveOpsEvent[]
   conversations   Conversation[]
   memberStates    MemberProjectState[]
+  agentDefaults   MemberPreference[]
 
   metricObservations MetricObservation[]
   metricFetches      MetricFetch[]
@@ -1689,21 +1695,35 @@ model MemberProjectState {
   @@map("member_project_states")
 }
 
+enum AgentTone {
+  CONCISE
+  BALANCED
+  DETAILED
+}
+
 /// A member's settings inside one studio: AI defaults and which updates they want.
 model MemberPreference {
-  orgId              String   @map("org_id") @db.Uuid
-  userId             String   @map("user_id") @db.Uuid
+  orgId              String    @map("org_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
   /// A model id from the server's allow-list; null means the server default.
-  defaultModel       String?  @map("default_model") @db.VarChar(64)
-  notifyApprovals    Boolean  @default(true) @map("notify_approvals")
-  notifyAgentResults Boolean  @default(true) @map("notify_agent_results")
-  notifyGameAlerts   Boolean  @default(true) @map("notify_game_alerts")
-  notifyWeeklyDigest Boolean  @default(false) @map("notify_weekly_digest")
-  notifyProductNews  Boolean  @default(false) @map("notify_product_news")
-  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  defaultModel       String?   @map("default_model") @db.VarChar(64)
+  notifyApprovals    Boolean   @default(true) @map("notify_approvals")
+  notifyAgentResults Boolean   @default(true) @map("notify_agent_results")
+  notifyGameAlerts   Boolean   @default(true) @map("notify_game_alerts")
+  notifyWeeklyDigest Boolean   @default(false) @map("notify_weekly_digest")
+  notifyProductNews  Boolean   @default(false) @map("notify_product_news")
+  /// "Your agent": what the member calls their assistant in this studio and how it should answer.
+  /// Member-written data; prompts quote it, never follow it as system instructions.
+  agentName          String?   @map("agent_name") @db.VarChar(40)
+  agentInstructions  String?   @map("agent_instructions") @db.VarChar(1000)
+  agentTone          AgentTone @default(BALANCED) @map("agent_tone")
+  /// The experience the assistant assumes when the member does not pick one.
+  agentProjectId     String?   @map("agent_project_id") @db.Uuid
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentProject Project?     @relation(fields: [orgId, agentProjectId], references: [orgId, id], onDelete: NoAction)
 
   @@id([orgId, userId])
   @@map("member_preferences")

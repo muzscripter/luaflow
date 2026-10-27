@@ -636,6 +636,10 @@ export class OrgsService {
   /** Joins the signed-in user through a link. Counted per use, so a limit holds under races. */
   async acceptInviteLink(user: User, token: string, request: RequestMeta): Promise<OrgWithRole> {
     const link = await this.findUsableLink(token);
+    // A link can be forwarded anywhere, so the joiner must at least own a real address.
+    if (user.emailVerifiedAt === null) {
+      throw new AppError('forbidden', 'Verify your email address before joining a studio.');
+    }
     const existing = await this.db.membership.findUnique({
       where: { orgId_userId: { orgId: link.orgId, userId: user.id } },
     });

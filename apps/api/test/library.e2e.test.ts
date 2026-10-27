@@ -158,4 +158,63 @@ describe('library, search, scheduled and preferences', () => {
         .statusCode,
     ).toBe(404);
   });
+
+  it('edits the member profile, studio title and their agent', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const project = (
+      await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Tower Run' })
+    ).json<{ project: { id: string } }>().project;
+
+    const profile = await call(t, owner, 'PATCH', '/v1/auth/profile', {
+      displayName: 'Muz Lead',
+      username: 'Muz.Lead',
+    });
+    expect(profile.statusCode, profile.body).toBe(200);
+    expect(profile.json()).toMatchObject({
+      user: { displayName: 'Muz Lead', username: 'muz.lead' },
+    });
+    const other = await signup(t);
+    const taken = await call(t, other, 'PATCH', '/v1/auth/profile', { username: 'muz.lead' });
+    expect(taken.statusCode).toBe(409);
+    expect(
+      (await call(t, other, 'PATCH', '/v1/auth/profile', { username: 'a b' })).statusCode,
+    ).toBe(400);
+
+    const title = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/membership`, {
+      title: 'Director',
+    });
+    expect(title.statusCode, title.body).toBe(200);
+    const members = await call(t, owner, 'GET', `/v1/orgs/${orgId}/members`);
+    expect(members.json()).toMatchObject({
+      items: [{ title: 'Director', username: 'muz.lead' }],
+    });
+    expect(
+      (await call(t, other, 'PATCH', `/v1/orgs/${orgId}/me/membership`, { title: 'Owner' }))
+        .statusCode,
+    ).toBe(404);
+
+    const agent = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/preferences`, {
+      agent: {
+        name: 'Scout',
+        instructions: 'Answer in bullet points.',
+        tone: 'CONCISE',
+        projectId: project.id,
+      },
+    });
+    expect(agent.statusCode, agent.body).toBe(200);
+    expect(agent.json()).toMatchObject({
+      preferences: {
+        agent: { name: 'Scout', tone: 'CONCISE', project: { id: project.id, name: 'Tower Run' } },
+      },
+    });
+    const otherOrg = await createOrg(t, other);
+    const foreign = (
+      await call(t, other, 'POST', `/v1/orgs/${otherOrg}/projects`, { name: 'Theirs' })
+    ).json<{ project: { id: string } }>().project;
+    const crossTenant = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/preferences`, {
+      agent: { projectId: foreign.id },
+    });
+    expect(crossTenant.statusCode).toBe(404);
+  });
 });

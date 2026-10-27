@@ -204,10 +204,18 @@ export class LibraryService {
     const row = await withTenant(this.db, orgId, (tx) =>
       tx.memberPreference.findUnique({
         where: { orgId_userId: { orgId, userId: ctx.membership.userId } },
+        include: { agentProject: { select: { id: true, name: true, deletedAt: true } } },
       }),
     );
+    const project = row?.agentProject && !row.agentProject.deletedAt ? row.agentProject : null;
     return {
       defaultModel: row?.defaultModel ?? null,
+      agent: {
+        name: row?.agentName ?? null,
+        instructions: row?.agentInstructions ?? null,
+        tone: row?.agentTone ?? 'BALANCED',
+        project: project ? { id: project.id, name: project.name } : null,
+      },
       notifications: {
         approvals: row?.notifyApprovals ?? true,
         agentResults: row?.notifyAgentResults ?? true,
@@ -235,7 +243,12 @@ export class LibraryService {
     const orgId = ctx.org.id;
     const userId = ctx.membership.userId;
     const n = input.notifications ?? {};
+    const agent = input.agent ?? {};
     const data = {
+      ...(agent.name !== undefined ? { agentName: agent.name } : {}),
+      ...(agent.instructions !== undefined ? { agentInstructions: agent.instructions } : {}),
+      ...(agent.tone !== undefined ? { agentTone: agent.tone } : {}),
+      ...(agent.projectId !== undefined ? { agentProjectId: agent.projectId } : {}),
       ...(input.defaultModel !== undefined ? { defaultModel: input.defaultModel } : {}),
       ...(n.approvals !== undefined ? { notifyApprovals: n.approvals } : {}),
       ...(n.agentResults !== undefined ? { notifyAgentResults: n.agentResults } : {}),
@@ -243,13 +256,20 @@ export class LibraryService {
       ...(n.weeklyDigest !== undefined ? { notifyWeeklyDigest: n.weeklyDigest } : {}),
       ...(n.productNews !== undefined ? { notifyProductNews: n.productNews } : {}),
     };
-    await withTenant(this.db, orgId, (tx) =>
-      tx.memberPreference.upsert({
+    await withTenant(this.db, orgId, async (tx) => {
+      if (agent.projectId) {
+        const project = await tx.project.findFirst({
+          where: { orgId, id: agent.projectId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!project) throw new AppError('not_found', PROJECT_NOT_FOUND);
+      }
+      await tx.memberPreference.upsert({
         where: { orgId_userId: { orgId, userId } },
         create: { orgId, userId, ...data },
         update: data,
-      }),
-    );
+      });
+    });
     return this.preferences(ctx);
   }
 

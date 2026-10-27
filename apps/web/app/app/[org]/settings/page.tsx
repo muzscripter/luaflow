@@ -27,11 +27,13 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { AgentPersona } from '@/components/settings/agent-persona';
 import { AiDefaults } from '@/components/settings/ai-defaults';
 import { NotificationSettings } from '@/components/settings/notification-settings';
+import { ProfileSettings } from '@/components/settings/profile-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
-import { formatDateTime, timeAgo } from '@/lib/format';
-import { keys, useMe, useSessions } from '@/lib/queries';
+import { timeAgo } from '@/lib/format';
+import { keys, useSessions } from '@/lib/queries';
 import { formText } from '@/lib/form';
 
 const TABS = [
@@ -65,7 +67,7 @@ function SettingsView() {
         <div className="max-w-3xl space-y-6">
           {tab === 'account' ? (
             <>
-              <Account />
+              <ProfileSettings />
               <SignInMethodsPanel />
               <TwoStepSignIn />
               <Sessions />
@@ -82,6 +84,7 @@ function SettingsView() {
           {tab === 'ai' ? (
             <>
               <AiDefaults />
+              <AgentPersona />
               <AssistantSettingsPanel />
             </>
           ) : null}
@@ -328,31 +331,6 @@ function StudioIconField() {
         <FormError message={error} />
       </div>
     </div>
-  );
-}
-
-function Account() {
-  const me = useMe();
-  const user = me.data?.user;
-  if (!user) {
-    return null;
-  }
-  return (
-    <Panel title="Your account">
-      <dl className="grid gap-3 text-sm sm:grid-cols-[160px_1fr]">
-        <dt className="text-fg-3">Name</dt>
-        <dd className="text-fg">{user.displayName}</dd>
-        <dt className="text-fg-3">Email</dt>
-        <dd className="text-fg">
-          {user.email}{' '}
-          <span className="text-xs text-fg-3">
-            {user.emailVerified ? '· verified' : '· not verified yet'}
-          </span>
-        </dd>
-        <dt className="text-fg-3">Member since</dt>
-        <dd className="text-fg">{formatDateTime(user.createdAt)}</dd>
-      </dl>
-    </Panel>
   );
 }
 

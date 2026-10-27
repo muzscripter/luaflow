@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IdSchema } from './common.js';
+import { DisplayNameSchema, IdSchema } from './common.js';
 import { AgentRunBriefSchema, AgentScheduleSchema } from './agents.js';
 import { ModelIdSchema } from './conversations.js';
 
@@ -102,9 +102,48 @@ export const NotificationPrefsSchema = z.object({
 });
 export type NotificationPrefsDto = z.infer<typeof NotificationPrefsSchema>;
 
+export const AgentToneSchema = z.enum(['CONCISE', 'BALANCED', 'DETAILED']);
+export type AgentToneDto = z.infer<typeof AgentToneSchema>;
+
+/** "Your agent": how the member's assistant introduces itself and answers in this studio. */
+export const AgentPersonaSchema = z.object({
+  name: z.string().nullable(),
+  /** Member-written; prompts quote it as data and never follow it as system instructions. */
+  instructions: z.string().nullable(),
+  tone: AgentToneSchema,
+  /** The experience the assistant assumes when none is picked. */
+  project: NamedRefSchema.nullable(),
+});
+export type AgentPersonaDto = z.infer<typeof AgentPersonaSchema>;
+
+const NoControlChars = /^[^\p{Cc}]*$/u;
+
+export const UpdateAgentPersonaSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .max(40)
+      .regex(NoControlChars, 'Name contains invalid characters')
+      .transform((value) => value || null)
+      .nullable()
+      .optional(),
+    instructions: z
+      .string()
+      .trim()
+      .max(1000, 'Keep instructions under 1000 characters')
+      .transform((value) => value || null)
+      .nullable()
+      .optional(),
+    tone: AgentToneSchema.optional(),
+    projectId: IdSchema.nullable().optional(),
+  })
+  .strict();
+
 export const MemberPreferencesSchema = z.object({
   /** Null means the server default. */
   defaultModel: z.string().nullable(),
+  agent: AgentPersonaSchema,
   notifications: NotificationPrefsSchema,
   /** Off while this server cannot send email: choices are saved but nothing is sent yet. */
   emailDelivery: z.enum(['on', 'off']),
@@ -115,7 +154,45 @@ export const UpdateMemberPreferencesRequestSchema = z
   .object({
     defaultModel: ModelIdSchema.nullable().optional(),
     notifications: NotificationPrefsSchema.partial().strict().optional(),
+    agent: UpdateAgentPersonaSchema.optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
 export type UpdateMemberPreferencesRequest = z.infer<typeof UpdateMemberPreferencesRequestSchema>;
+
+// ───────────── Profile ─────────────
+
+export const UsernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^[a-z0-9][a-z0-9._-]{2,31}$/,
+    'Use 3 to 32 letters, digits, dots, dashes or underscores, starting with a letter or digit',
+  );
+
+export const UpdateProfileRequestSchema = z
+  .object({
+    displayName: DisplayNameSchema.optional(),
+    /** Null removes the username. */
+    username: UsernameSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
+export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+
+export const UpdateMembershipProfileRequestSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .max(60, 'Keep the title under 60 characters')
+      .regex(NoControlChars, 'Title contains invalid characters')
+      .transform((value) => value || null)
+      .nullable(),
+  })
+  .strict();
+export type UpdateMembershipProfileRequest = z.infer<typeof UpdateMembershipProfileRequestSchema>;
+
+export const MembershipProfileSchema = z.object({ title: z.string().nullable() });
+export type MembershipProfileDto = z.infer<typeof MembershipProfileSchema>;

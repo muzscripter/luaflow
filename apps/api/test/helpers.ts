@@ -153,3 +153,8 @@ export async function createOrg(t: TestApp, client: Client): Promise<string> {
   }
   return response.json<{ org: { id: string } }>().org.id;
 }
+
+/** Marks a test user's email as verified, as the link in the verification email would. */
+export async function markEmailVerified(t: TestApp, client: Client): Promise<void> {
+  await t.db.user.update({ where: { email: client.email }, data: { emailVerifiedAt: new Date() } });
+}

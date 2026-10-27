@@ -25,6 +25,7 @@ export const UserDtoSchema = z.object({
   id: IdSchema,
   email: z.string(),
   displayName: z.string(),
+  username: z.string().nullable(),
   emailVerified: z.boolean(),
   createdAt: z.iso.datetime(),
 });

@@ -88,6 +88,15 @@ export function JoinStudio() {
     );
   }
 
+  if (!me.data.user.emailVerified) {
+    return (
+      <div>
+        {intro}
+        <VerifyFirst email={me.data.user.email} csrfToken={me.data.csrfToken} />
+      </div>
+    );
+  }
+
   async function join() {
     setPending(true);
     setError(null);
@@ -120,9 +129,42 @@ export function JoinStudio() {
           disabled={pending}
         >
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Join studio
+          Join {studio.orgName}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** Links can be forwarded anywhere, so joining needs an address the person has proven. */
+function VerifyFirst({ email, csrfToken }: { email: string; csrfToken: string }) {
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  async function resend() {
+    setState('sending');
+    try {
+      await apiFetch('/auth/email/resend', { method: 'POST', csrfToken });
+      setState('sent');
+    } catch {
+      setState('failed');
+    }
+  }
+  return (
+    <div className="mt-6 space-y-4 rounded-md bg-bg-subtle p-4 hairline">
+      <p className="text-sm text-fg">Verify your email to join</p>
+      <p className="text-sm text-fg-2">
+        We sent a link to {email}. Open it, then come back to this invite link and join.
+      </p>
+      <FormError message={state === 'failed' ? 'The email could not be sent. Try again.' : null} />
+      {state === 'sent' ? (
+        <p role="status" className="text-xs text-ok">
+          Sent. Check your inbox and spam folder.
+        </p>
+      ) : (
+        <Button variant="secondary" onClick={() => void resend()} disabled={state === 'sending'}>
+          {state === 'sending' ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          Send the link again
+        </Button>
+      )}
     </div>
   );
 }
