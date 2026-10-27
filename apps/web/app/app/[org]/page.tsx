@@ -7,15 +7,7 @@ import type {
   ProjectDto,
   TaskSummaryDto,
 } from '@luaflow/contracts';
-import {
-  ArrowRight,
-  Check,
-  Loader2,
-  MessageSquare,
-  Plus,
-  Rocket,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, Check, Loader2, MessageSquare, Plus, Rocket, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -781,4 +773,3 @@ function Workload({ rows }: { rows: CommandCenterDto['workload'] }) {
     </Section>
   );
 }
-
