@@ -27,13 +27,15 @@ import {
   Activity,
 } from 'lucide-react';
 import { DemoDataBadge } from '@/components/states';
+import { CountUp, type CountFormat } from '@/components/site/fx/count-up';
 import { cn } from '@/lib/cn';
 import { GameIcon, type PreviewGame } from './game';
 
 /*
  * The hero: the ShipLua app as it is laid out now (studio menu, the game's own menu, a compact
- * top bar and the agent beside the page). The studio, tasks and every number except the live
- * player count are illustrative, and the page says so under the frame.
+ * top bar and the agent beside the page). The game's public counts come from Roblox; the studio,
+ * tasks and analytics are illustrative, sized like a top game, and the page says so under the
+ * frame. On load the numbers count up, the chart draws and the agent's steps arrive one by one.
  */
 
 type Icon = typeof House;
@@ -60,33 +62,53 @@ const GAME_NAV: { label: string; icon: Icon; active?: boolean }[] = [
   { label: 'A/B testing', icon: FlaskConical },
 ];
 
-/** Daily active players over two weeks, in thousands; the update ships on day 9. */
-const DAU = [612, 598, 640, 701, 688, 652, 630, 644, 702, 811, 868, 842, 835, 879];
+/** Daily active players over two weeks, in millions; the update ships on day 9. */
+const DAU = [4.62, 4.55, 4.71, 4.9, 4.84, 4.7, 4.66, 4.74, 4.98, 5.42, 5.71, 5.6, 5.58, 5.83];
 const UPDATE_DAY = 9;
 
-/** Four of the Game home KPI tiles, in the app's order; the first tile is the one charted. */
-const METRICS: { label: string; value: string; delta: string; up: boolean; trend: number[] }[] = [
-  { label: 'Daily active users', value: '879K', delta: '+36%', up: true, trend: DAU },
+/**
+ * Four of the Game home KPI tiles, in the app's order; the first tile is the one charted.
+ * `good` colours the change: a crash rate going down is good.
+ */
+const METRICS: {
+  label: string;
+  value: number;
+  format: CountFormat;
+  delta: string;
+  good: boolean;
+  trend: number[];
+}[] = [
+  {
+    label: 'Daily active users',
+    value: 5_830_000,
+    format: 'compact',
+    delta: '+18%',
+    good: true,
+    trend: DAU,
+  },
   {
     label: 'Day 1 retention',
-    value: '31.4%',
-    delta: '+2.1',
-    up: true,
-    trend: [29, 29.4, 28.8, 29.6, 29.1, 30.2, 30.8, 31.4],
+    value: 38.2,
+    format: 'percent',
+    delta: '+1.4',
+    good: true,
+    trend: [36.4, 36.9, 36.5, 37.1, 36.8, 37.6, 38, 38.2],
   },
   {
     label: 'Average session length',
-    value: '24m',
-    delta: '+3%',
-    up: true,
-    trend: [22, 23, 22.5, 23.4, 23, 24, 24],
+    value: 31,
+    format: 'minutes',
+    delta: '+4%',
+    good: true,
+    trend: [29, 30, 29.5, 30.4, 30, 31, 31],
   },
   {
     label: 'Crash rate',
-    value: '0.6%',
-    delta: '+0.2',
-    up: false,
-    trend: [0.4, 0.42, 0.4, 0.41, 0.55, 0.6, 0.6],
+    value: 0.3,
+    format: 'percent',
+    delta: '−0.2',
+    good: true,
+    trend: [0.52, 0.5, 0.49, 0.5, 0.38, 0.32, 0.3],
   },
 ];
 
@@ -97,8 +119,8 @@ const RELEASES = [
 ];
 
 const HEALTH = [
-  { title: 'Client crashes up on version 41.2', dot: 'bg-warn' },
-  { title: 'Server memory steady with server age', dot: 'bg-ok' },
+  { title: 'Client crashes down since version 41.2', dot: 'bg-ok' },
+  { title: 'Server memory climbs on servers over 6 hours', dot: 'bg-warn' },
   { title: 'Server frame rate 59.6 average', dot: 'bg-ok' },
 ];
 
@@ -156,8 +178,8 @@ function NavRow({
 function DauChart() {
   const w = 560;
   const h = 132;
-  const min = 560;
-  const max = 900;
+  const min = 4.3;
+  const max = 6;
   const x = (i: number) => (i / (DAU.length - 1)) * w;
   const y = (v: number) => h - ((v - min) / (max - min)) * h;
   const line = DAU.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
@@ -182,21 +204,35 @@ function DauChart() {
         strokeDasharray="2 3"
         vectorEffect="non-scaling-stroke"
       />
-      <polygon points={area} fill="url(#wp-dau)" />
+      <polygon points={area} fill="url(#wp-dau)" className="site-chart-fill" />
       <polyline
         points={line}
         fill="none"
         stroke="#6f8dff"
         strokeWidth="1.75"
         vectorEffect="non-scaling-stroke"
+        pathLength={1}
+        className="site-chart-line"
       />
     </svg>
   );
 }
 
-function ToolCall({ name, detail }: { name: string; detail: string }) {
+/** Entrance timing for one piece of the hero, in milliseconds after the page loads. */
+function at(ms: number) {
+  return { className: 'site-hero-step', style: { animationDelay: `${ms}ms` } };
+}
+
+function ToolCall({ name, detail, delay }: { name: string; detail: string; delay: number }) {
+  const step = at(delay);
   return (
-    <li className="flex items-center gap-2 rounded-md bg-white/[0.03] px-2 py-1.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]">
+    <li
+      style={step.style}
+      className={cn(
+        step.className,
+        'flex items-center gap-2 rounded-md bg-white/[0.03] px-2 py-1.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]',
+      )}
+    >
       <Check className="size-3 shrink-0 text-ok" aria-hidden />
       <span className="shrink-0 font-mono text-[10.5px] text-fg-2">{name}</span>
       <span className="min-w-0 truncate text-2xs text-fg-4">{detail}</span>
@@ -217,22 +253,34 @@ function AgentPanel({ game }: { game: PreviewGame }) {
         </span>
       </div>
       <div className="flex-1 space-y-2.5 p-3 text-[12.5px]">
-        <p className="ml-auto w-fit max-w-[92%] rounded-lg bg-white/[0.06] px-2.5 py-1.5 leading-5 text-fg">
+        <p
+          style={at(900).style}
+          className={cn(
+            at(900).className,
+            'ml-auto w-fit max-w-[92%] rounded-lg bg-white/[0.06] px-2.5 py-1.5 leading-5 text-fg',
+          )}
+        >
           Get {game.name} ready for Halloween.
         </p>
         <ul className="space-y-1">
-          <ToolCall name="get_game_metrics" detail="14 days, DAU +36%" />
-          <ToolCall name="get_release_impact" detail="Update 41" />
+          <ToolCall name="get_game_metrics" detail="14 days, DAU +18%" delay={1300} />
+          <ToolCall name="get_release_impact" detail="Update 41" delay={1600} />
         </ul>
-        <p className="leading-5 text-fg-2">
+        <p style={at(2000).style} className={cn(at(2000).className, 'leading-5 text-fg-2')}>
           Players are up since Update 41. I drafted the event to start with Update 42, and the work
           it needs.
         </p>
         <ul className="space-y-1">
-          <ToolCall name="draft_event_plan" detail="Halloween Hunt" />
-          <ToolCall name="draft_task ×3" detail="Update 42" />
+          <ToolCall name="draft_event_plan" detail="Halloween Hunt" delay={2400} />
+          <ToolCall name="draft_task ×3" detail="Update 42" delay={2700} />
         </ul>
-        <div className="rounded-lg bg-white/[0.03] p-2.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07)]">
+        <div
+          style={at(3100).style}
+          className={cn(
+            at(3100).className,
+            'rounded-lg bg-white/[0.03] p-2.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07)]',
+          )}
+        >
           <p className="flex items-center gap-1.5 text-2xs text-accent">
             <span aria-hidden className="size-1.5 rounded-full bg-brand" />
             Waiting for approval
@@ -321,22 +369,30 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
                 {game.name}
               </p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-2xs text-fg-3">
-                <span className="flex items-center gap-1.5">
-                  <span aria-hidden className="size-1.5 rounded-full bg-ok" />
-                  4.2K playing now
-                </span>
-                <span className="flex items-center gap-1">
-                  <ThumbsUp className="size-3" aria-hidden />
-                  92%
-                </span>
-                <span className="flex items-center gap-1">
-                  <Star className="size-3" aria-hidden />
-                  1.4M
-                </span>
-                <span className="flex items-center gap-1">
-                  <Eye className="size-3" aria-hidden />
-                  182M
-                </span>
+                {game.playing !== null ? (
+                  <span className="flex items-center gap-1.5">
+                    <span aria-hidden className="size-1.5 rounded-full bg-ok" />
+                    <CountUp value={game.playing} format="compact" delay={300} /> playing now
+                  </span>
+                ) : null}
+                {game.likeRatio !== null ? (
+                  <span className="flex items-center gap-1" title="Likes">
+                    <ThumbsUp className="size-3" aria-hidden />
+                    {Math.round(game.likeRatio * 100)}%
+                  </span>
+                ) : null}
+                {game.favorites !== null ? (
+                  <span className="flex items-center gap-1" title="Favorites">
+                    <Star className="size-3" aria-hidden />
+                    <CountUp value={game.favorites} format="compact" delay={300} />
+                  </span>
+                ) : null}
+                {game.visits !== null ? (
+                  <span className="flex items-center gap-1" title="Visits">
+                    <Eye className="size-3" aria-hidden />
+                    <CountUp value={game.visits} format="compact" delay={300} />
+                  </span>
+                ) : null}
               </p>
             </div>
             <Pin className="size-3.5 text-fg-3" aria-hidden />
@@ -368,17 +424,22 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
               {METRICS.map((metric, index) => (
                 <div
                   key={metric.label}
+                  style={at(450 + index * 90).style}
                   className={cn(
+                    at(0).className,
                     'min-w-0 border-line px-2.5 pt-2 pb-1.5 [&:not(:first-child)]:border-l',
                     index === 0 && 'shadow-[inset_0_-2px_0_#2f5bff]',
                   )}
                 >
                   <p className="truncate text-[10.5px] text-fg-3">{metric.label}</p>
                   <p className="mt-0.5 flex items-baseline gap-1">
-                    <span className="text-[15px] font-medium text-fg tabular-nums">
-                      {metric.value}
-                    </span>
-                    <span className={cn('text-[9.5px]', metric.up ? 'text-ok' : 'text-warn')}>
+                    <CountUp
+                      value={metric.value}
+                      format={metric.format}
+                      delay={450 + index * 90}
+                      className="text-[15px] font-medium text-fg tabular-nums"
+                    />
+                    <span className={cn('text-[9.5px]', metric.good ? 'text-ok' : 'text-warn')}>
                       {metric.delta}
                     </span>
                   </p>

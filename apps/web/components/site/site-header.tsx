@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 const NAV = [
-  { href: '/#what', label: 'Product' },
+  { href: '/features', label: 'Features' },
   { href: '/experiences', label: 'Experiences' },
   { href: '/#agents', label: 'AI agents' },
   { href: '/security', label: 'Security' },

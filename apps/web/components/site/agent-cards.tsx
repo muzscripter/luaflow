@@ -143,7 +143,7 @@ export function AgentCards() {
           Agents read and draft; anything that changes work waits for a person in ShipLua.
         </p>
       </div>
-      <div className="site-reveal mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="site-stagger mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
         <AgentCard
           logo="/logos/claude.svg"
           name="Claude Code"

@@ -1,5 +1,6 @@
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { DemoDataBadge } from '@/components/states';
+import { CountUp } from '@/components/site/fx/count-up';
 import { cn } from '@/lib/cn';
 
 /*
@@ -72,14 +73,14 @@ export function FunnelPreview() {
                   </span>
                 </td>
                 <td className="hidden px-2 py-2.5 font-mono text-fg-3 tabular-nums sm:table-cell">
-                  {row.players.toLocaleString('en')}
+                  <CountUp value={row.players} format="integer" delay={index * 80} />
                 </td>
                 <td className="px-2 py-2.5">
                   <span className="flex items-center gap-2">
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
                       <span
                         className={cn(
-                          'block h-full rounded-full',
+                          'site-bar-grow block h-full rounded-full',
                           index === SELECTED ? 'bg-brand' : 'bg-[#6f8dff]/60',
                         )}
                         style={{ width: pct(row.players, first) }}
