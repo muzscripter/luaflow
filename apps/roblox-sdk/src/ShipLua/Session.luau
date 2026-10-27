@@ -115,18 +115,26 @@ function Session.setContext(self: Session, player: any, context: any): string?
 		return "SetPlayerContext needs a player in this server with a positive UserId"
 	end
 	if type(context) ~= "table" then
-		return "SetPlayerContext expects a table like { platform = \"mobile\" }"
+		return "SetPlayerContext expects a table like { Platform = \"mobile\" }"
 	end
-	for key in context do
-		if key ~= "platform" and key ~= "country" then
+	-- Documented as Platform/Country; lower-case field names are accepted too.
+	local given: { [string]: any } = {}
+	for key, value in context do
+		local name = if key == "Platform" or key == "platform"
+			then "platform"
+			elseif key == "Country" or key == "country" then "country"
+			else nil
+		if name == nil then
 			return `SetPlayerContext: unknown field "{tostring(key)}"`
 		end
+		given[name] = value
 	end
+	context = given
 	if context.platform ~= nil and table.find(Session.PLATFORMS, context.platform) == nil then
-		return `SetPlayerContext: platform must be one of {table.concat(Session.PLATFORMS, ", ")}`
+		return `SetPlayerContext: Platform must be one of {table.concat(Session.PLATFORMS, ", ")}`
 	end
 	if context.country ~= nil and (type(context.country) ~= "string" or string.match(context.country, "^[A-Z][A-Z]$") == nil) then
-		return "SetPlayerContext: country must be a two-letter ISO code such as \"US\""
+		return "SetPlayerContext: Country must be a two-letter ISO code such as \"US\""
 	end
 	local current: Context = self.contexts[userId] or { platform = "unknown" }
 	current.platform = context.platform or current.platform

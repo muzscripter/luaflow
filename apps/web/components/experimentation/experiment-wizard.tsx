@@ -81,7 +81,7 @@ function blankDraft(): Draft {
     valueType: 'NUMBER',
     variants: [
       {
-        key: 'control',
+        key: 'Control',
         name: 'Control',
         isControl: true,
         allocation: a,
@@ -89,7 +89,7 @@ function blankDraft(): Draft {
         valueText: '1',
       },
       {
-        key: 'variant_a',
+        key: 'VariantA',
         name: 'Variant A',
         isControl: false,
         allocation: b,
@@ -139,7 +139,8 @@ function stepIssues(step: number, draft: Draft): Record<string, string> {
   if (step === 0) {
     if (!draft.name.trim()) issues.name = 'Give the experiment a name.';
     if (!CONFIG_KEY_PATTERN.test(draft.key)) {
-      issues.key = 'Use lower_snake_case: 2 to 64 letters, digits or _, starting with a letter.';
+      issues.key =
+        'Use PascalCase like StartingCoins: 2 to 64 letters, digits or _, starting with a letter.';
     }
   }
   if (step === 1) {
@@ -409,7 +410,7 @@ function Basics({ draft, set, issues, locked }: StepProps & { locked: boolean })
           maxLength={64}
           readOnly={locked}
           className="font-mono"
-          placeholder="boss_difficulty"
+          placeholder="BossDifficulty"
           aria-invalid={Boolean(issues.key)}
           onChange={(event) => set({ key: event.target.value, keyTouched: true })}
         />
@@ -642,7 +643,7 @@ function Variants({ draft, set, issues }: StepProps) {
                   error={
                     VARIANT_KEY_PATTERN.test(variant.key)
                       ? undefined
-                      : 'lower_snake_case, starting with a letter'
+                      : 'PascalCase, starting with a letter'
                   }
                 >
                   <Input

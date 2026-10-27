@@ -158,7 +158,10 @@ export type ExperimentStatusDto = z.infer<typeof ExperimentStatusSchema>;
 
 export const ConfigKeySchema = z
   .string()
-  .regex(/^[a-z][a-z0-9_]{1,63}$/, 'Use lower_snake_case, starting with a letter');
+  .regex(
+    /^[A-Za-z][A-Za-z0-9_]{1,63}$/,
+    'Use PascalCase like StartingCoins: letters, digits or _, starting with a letter',
+  );
 
 const JsonValue = z.union([
   z.boolean(),
@@ -170,7 +173,7 @@ const JsonValue = z.union([
 
 export const ExperimentVariantInputSchema = z
   .object({
-    key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+    key: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/),
     name: z.string().trim().min(1).max(100),
     isControl: z.boolean(),
     allocation: z.number().int().min(1).max(100),

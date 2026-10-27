@@ -174,7 +174,7 @@ export const QUICK_START_LUAU = [
   'local Players = game:GetService("Players")',
   'local ShipLua = require(game.ServerScriptService.ShipLua)',
   '',
-  'ShipLua.init({ build = "1.0.0" })',
+  'ShipLua.Init({ Build = "1.0.0" })',
   '',
   'Players.PlayerAdded:Connect(function(player)',
   '\tShipLua:TrackDesign(player, "Tutorial:Complete")',

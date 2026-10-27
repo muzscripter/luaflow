@@ -15,8 +15,8 @@ export const VALUE_TYPE_LABEL: Record<ValueType, string> = {
 
 export const MIN_VARIANTS = 2;
 export const MAX_VARIANTS = 5;
-export const VARIANT_KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
-export const CONFIG_KEY_PATTERN = /^[a-z][a-z0-9_]{1,63}$/;
+export const VARIANT_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+export const CONFIG_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,63}$/;
 
 export interface VariantDraft {
   key: string;
@@ -87,7 +87,7 @@ export function variantIssues(variants: readonly VariantDraft[]): string[] {
     issues.push('Each allocation must be a whole number from 1 to 100.');
   }
   if (variants.some((v) => !VARIANT_KEY_PATTERN.test(v.key))) {
-    issues.push('Variant keys use lower_snake_case and start with a letter.');
+    issues.push('Variant keys use PascalCase and start with a letter.');
   }
   if (new Set(variants.map((v) => v.key)).size !== variants.length) {
     issues.push('Variant keys must be unique.');

@@ -22,6 +22,22 @@ server-only, such as `ServerStorage`), never in `ReplicatedStorage`.
   { "ServerScriptService": { "ShipLua": { "$path": "apps/roblox-sdk/src/ShipLua" } } }
   ```
 
+- **Wally** (once the package is published to the Wally index; until then use Rojo or the
+  model): add it to `[server-dependencies]` in your `wally.toml`, run `wally install`, and map
+  `ServerPackages` into `ServerScriptService` in your Rojo project:
+
+  ```toml
+  [server-dependencies]
+  ShipLua = "shiplua/shiplua@0.1.0"
+  ```
+
+  ```lua
+  local ShipLua = require(game:GetService("ServerScriptService").ServerPackages.ShipLua)
+  ```
+
+  This folder carries its own `wally.toml` and `default.project.json`, so `wally publish` can
+  run from here.
+
 - **Copy**: create a ModuleScript `ShipLua` with the contents of `init.luau`, then one child
   ModuleScript per other file (`Config`, `Events`, `Queue`, `Transport`, `Session`,
   `Monetization`, `Performance`, `Errors`, `Remote`, `Shutdown`).
@@ -45,7 +61,7 @@ ShipLua reads the secret with `HttpService:GetSecret("shiplua_ingest_key")` and 
 in the `Authorization` header (`secret:AddPrefix("Bearer ")`). A Secret cannot be printed and
 cannot go in a request body, so the SDK never sees the raw value.
 
-If no secret is found, `ShipLua.init({ key = "slk_..." })` works too, with a warning on every
+If no secret is found, `ShipLua.Init({ Key = "slk_..." })` works too, with a warning on every
 server start. Use it only for a quick test.
 
 ## Quick start
@@ -56,11 +72,11 @@ A `Script` in `ServerScriptService`:
 local Players = game:GetService("Players")
 local ShipLua = require(game.ServerScriptService.ShipLua)
 
-ShipLua.init({ endpoint = "https://api.example.com", build = "1.4.2" })
+ShipLua.Init({ Endpoint = "https://api.example.com", Build = "1.4.2" })
 
 Players.PlayerAdded:Connect(function(player)
 	ShipLua:TrackFunnelStep(player, "Onboarding", 1, "Joined")
-	local coins = ShipLua:GetConfig(player, "starting_coins", 100)
+	local coins = ShipLua:GetConfig(player, "StartingCoins", 100)
 	ShipLua:TrackResource(player, "Source", "Coins", coins, "Reward", "Starter")
 end)
 ```
@@ -71,7 +87,7 @@ one script; tracking calls made earlier are queued.
 
 ### Studio and test keys
 
-In Studio nothing is sent unless the key is a TEST key or you pass `debug = true`. With a raw key
+In Studio nothing is sent unless the key is a TEST key or you pass `Debug = true`. With a raw key
 the SDK checks the `slk_test_` prefix. With a secret it asks `GET /v1/ingest/ping` which
 environment the key belongs to. Calls are still validated, and problems are printed as warnings,
 so Studio is the place to fix event names. Studio test players with negative UserIds (Local
@@ -81,18 +97,18 @@ Server tests) are not tracked.
 
 | Option                  | Default    | Notes                                                               |
 | ----------------------- | ---------- | ------------------------------------------------------------------- |
-| `endpoint`              | (required) | `https://` URL of the ShipLua API. Filled in for site downloads.    |
-| `key`                   | none       | Fallback when the `shiplua_ingest_key` secret is missing.           |
-| `build`                 | none       | Your build label, 1 to 40 characters. Used by experiment targeting. |
-| `debug`                 | `false`    | Prints what the SDK does; sends from Studio even with a LIVE key.   |
-| `maxQueueSize`          | `2000`     | 100 to 10000 events held in memory.                                 |
-| `flushSeconds`          | `10`       | 5 to 300. A full batch (200 events) goes out sooner.                |
-| `autoTrackSessions`     | `true`     | `session_start` / `session_end` per player.                         |
-| `autoTrackGamePasses`   | `true`     | Purchases from `PromptGamePassPurchaseFinished`.                    |
-| `trackPerformance`      | `false`    | Server FPS and memory, once a minute.                               |
-| `trackErrors`           | `false`    | Server script errors from `ScriptContext.Error`.                    |
-| `remoteConfig`          | `true`     | Resolve configs and experiments for joining players.                |
-| `shutdownBudgetSeconds` | `15`       | 1 to 20 seconds to send the queue on `BindToClose`.                 |
+| `Endpoint`              | (required) | `https://` URL of the ShipLua API. Filled in for site downloads.    |
+| `Key`                   | none       | Fallback when the `shiplua_ingest_key` secret is missing.           |
+| `Build`                 | none       | Your build label, 1 to 40 characters. Used by experiment targeting. |
+| `Debug`                 | `false`    | Prints what the SDK does; sends from Studio even with a LIVE key.   |
+| `MaxQueueSize`          | `2000`     | 100 to 10000 events held in memory.                                 |
+| `FlushSeconds`          | `10`       | 5 to 300. A full batch (200 events) goes out sooner.                |
+| `AutoTrackSessions`     | `true`     | `session_start` / `session_end` per player.                         |
+| `AutoTrackGamePasses`   | `true`     | Purchases from `PromptGamePassPurchaseFinished`.                    |
+| `TrackPerformance`      | `false`    | Server FPS and memory, once a minute.                               |
+| `TrackErrors`           | `false`    | Server script errors from `ScriptContext.Error`.                    |
+| `RemoteConfig`          | `true`     | Resolve configs and experiments for joining players.                |
+| `ShutdownBudgetSeconds` | `15`       | 1 to 20 seconds to send the queue on `BindToClose`.                 |
 
 Unknown options are refused.
 
@@ -186,10 +202,10 @@ ShipLua:TrackError(player, "Shop:Checkout", "inventory full") -- message trimmed
 ShipLua:TrackPerformance("Server:LoadSeconds", 3.8)
 ```
 
-With `trackErrors = true`, server script errors are sent as `Server:ScriptError`: at most 10
+With `TrackErrors = true`, server script errors are sent as `Server:ScriptError`: at most 10
 distinct messages per server per minute, each message once per minute, trimmed to 200
 characters, with player names and UserIds replaced by `<player>`, and no stack trace. With
-`trackPerformance = true`, `Server:FPS` (`workspace:GetRealPhysicsFPS`) and `Server:MemoryMb`
+`TrackPerformance = true`, `Server:FPS` (`workspace:GetRealPhysicsFPS`) and `Server:MemoryMb`
 (`Stats:GetTotalMemoryUsageMb`) are sent once a minute without a player.
 
 ### Player context
@@ -199,7 +215,7 @@ a RemoteEvent your client script fires once. Treat what the client sends as untr
 platform values below are accepted.
 
 ```lua
-ShipLua:SetPlayerContext(player, { platform = "mobile" })
+ShipLua:SetPlayerContext(player, { Platform = "mobile" })
 -- "desktop" | "mobile" | "tablet" | "console" | "vr" | "unknown"
 ```
 
@@ -213,12 +229,12 @@ their session. Reads never yield. Before values arrive, or when ShipLua cannot b
 the server default and then your fallback, so gameplay keeps working.
 
 ```lua
-local coins = ShipLua:GetConfig(player, "starting_coins", 100)
+local coins = ShipLua:GetConfig(player, "StartingCoins", 100)
 
--- "b" when enrolled in that variant; "control" (the default you pass) when not enrolled, the
+-- "Grid" when enrolled in that variant; "Control" (the default you pass) when not enrolled, the
 -- test is off or ShipLua is unreachable.
-local variant = ShipLua:GetVariant(player, "shop_layout", "control")
-if variant == "b" then
+local variant = ShipLua:GetVariant(player, "ShopLayout", "Control")
+if variant == "Grid" then
 	showGridShop(player)
 else
 	showListShop(player)
@@ -232,16 +248,16 @@ end
 
 ### Example: two tutorials, 50/50
 
-Create an experiment with key `tutorial` and variants `control` (50) and `short` (50) in
+Create an experiment with key `Tutorial` and variants `Control` (50) and `Short` (50) in
 ShipLua (any split works, for example 90/10), then start it. Each player is assigned once and
 keeps the same variant in every server and session, because assignment is a stable hash of the
 experiment and the player.
 
 ```lua
 local function startTutorial(player)
-	-- "control" is also what players get if the test is stopped or ShipLua is unreachable.
-	local variant = ShipLua:GetVariant(player, "tutorial", "control")
-	if variant == "short" then
+	-- "Control" is also what players get if the test is stopped or ShipLua is unreachable.
+	local variant = ShipLua:GetVariant(player, "Tutorial", "Control")
+	if variant == "Short" then
 		ShortTutorial.run(player) -- a different ScreenGui, steps, or script
 	else
 		ClassicTutorial.run(player)
@@ -279,7 +295,7 @@ print(ShipLua:GetStats())    -- { queued, dropped, rejected, sent, sending, last
   funnel, error or performance event is dropped first; sessions, purchases and exposures are kept.
   Drops are counted in `GetStats().dropped`.
 - Shutdown: `game:BindToClose` ends open sessions and sends the queue for up to 15 seconds
-  (`shutdownBudgetSeconds`, at most 20).
+  (`ShutdownBudgetSeconds`, at most 20).
 - Timestamps are the game server's clock; the API clamps them to between 7 days ago and 5 minutes
   ahead.
 

@@ -138,7 +138,8 @@ function constraintsOf(draft: Draft): Constraints | null {
 function validate(draft: Draft): Record<string, string> {
   const issues: Record<string, string> = {};
   if (!CONFIG_KEY_PATTERN.test(draft.key)) {
-    issues.key = 'Use lower_snake_case: 2 to 64 letters, digits or _, starting with a letter.';
+    issues.key =
+      'Use PascalCase like StartingCoins: 2 to 64 letters, digits or _, starting with a letter.';
   }
   const constraints = constraintsOf(draft);
   if (
@@ -321,7 +322,7 @@ function ConfigEditor({ projectId, config }: { projectId: string; config?: Remot
                   hint={
                     config
                       ? 'Keys can’t change; your game reads values by key.'
-                      : 'lower_snake_case, e.g. coin_multiplier'
+                      : 'PascalCase, e.g. CoinMultiplier'
                   }
                 >
                   <Input
@@ -330,7 +331,7 @@ function ConfigEditor({ projectId, config }: { projectId: string; config?: Remot
                     readOnly={Boolean(config)}
                     maxLength={64}
                     className="font-mono"
-                    placeholder="coin_multiplier"
+                    placeholder="CoinMultiplier"
                     aria-invalid={Boolean(issues.key)}
                     onChange={(e) => set({ key: e.target.value })}
                   />

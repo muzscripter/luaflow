@@ -14,6 +14,16 @@ describe("Config.resolve", function()
 		expect(config.shutdownBudgetSeconds).toBe(15)
 	end)
 
+	it("takes PascalCase options and refuses the same option twice", function()
+		local config = Config.resolve({ Endpoint = "https://api.example.com", Build = "1.2.0", MaxQueueSize = 500 }) :: any
+		expect(config.endpoint).toBe("https://api.example.com")
+		expect(config.build).toBe("1.2.0")
+		expect(config.maxQueueSize).toBe(500)
+		local twice, problem = Config.resolve({ Endpoint = "https://a.example.com", endpoint = "https://b.example.com" })
+		expect(twice).toBeNil()
+		expect(string.find(problem :: string, "Endpoint", 1, true) ~= nil).toBe(true)
+	end)
+
 	it("needs an endpoint until the download fills one in", function()
 		local config, problem = Config.resolve(nil)
 		expect(config).toBeNil()

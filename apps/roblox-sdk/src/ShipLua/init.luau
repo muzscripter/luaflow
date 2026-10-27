@@ -2,7 +2,7 @@
 -- ShipLua analytics SDK for Roblox game servers.
 --
 --   local ShipLua = require(game.ServerScriptService.ShipLua)
---   ShipLua.init({ endpoint = "https://api.example.com", build = "1.0.0" })
+--   ShipLua.Init({ Endpoint = "https://api.example.com", Build = "1.0.0" })
 --   ShipLua:TrackDesign(player, "Quest:Complete:Dragon")
 --
 -- The ingest key is read from the experience's Secrets store (name "shiplua_ingest_key").
@@ -262,7 +262,7 @@ local function loadAuthorization(config: Config.Config): (any, boolean)
 	if config.key then
 		log(
 			"warn",
-			`Using the key passed to ShipLua.init. Anyone with edit access to this place can read it: store it as the "{Config.SECRET_NAME}" secret instead (Creator Hub > your experience > Secrets).`
+			`Using the key passed to ShipLua.Init. Anyone with edit access to this place can read it: store it as the "{Config.SECRET_NAME}" secret instead (Creator Hub > your experience > Secrets).`
 		)
 		return "Bearer " .. config.key, false
 	end
@@ -424,9 +424,9 @@ end
 -- ───────────── Public API ─────────────
 
 -- Starts ShipLua. Call once, from one server Script. Errors on invalid options.
-function ShipLua.init(options: Config.Options?)
+function ShipLua.Init(options: Config.Options?)
 	if state.config then
-		log("warn", "ShipLua.init was called more than once; the first options stay in use.")
+		log("warn", "ShipLua.Init was called more than once; the first options stay in use.")
 		return
 	end
 	local config, problem = Config.resolve(options)
@@ -572,8 +572,8 @@ function ShipLua.TrackPerformance(self: any, name: string, value: number, proper
 	return tracker:performance(name, value, properties)
 end
 
--- platform: "desktop" | "mobile" | "tablet" | "console" | "vr" | "unknown" (from the client).
-function ShipLua.SetPlayerContext(self: any, player: Player, context: { platform: string?, country: string? }): boolean
+-- Platform: "desktop" | "mobile" | "tablet" | "console" | "vr" | "unknown" (from the client).
+function ShipLua.SetPlayerContext(self: any, player: Player, context: { Platform: string?, Country: string? }): boolean
 	checkSelf(self, "SetPlayerContext")
 	local problem = session:setContext(player, context)
 	if problem then
@@ -642,5 +642,8 @@ function ShipLua.GetStats(self: any): { [string]: any }
 		lastStatus = if transport then transport.lastStatus else nil,
 	}
 end
+
+-- Lower-case alias kept for scripts written against the first preview.
+ShipLua.init = ShipLua.Init
 
 return table.freeze(ShipLua)
