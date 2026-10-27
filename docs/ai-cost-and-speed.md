@@ -39,11 +39,10 @@ Now:
   through those services).
 - Caching also makes replies start sooner, since cached tokens skip most of the prompt work.
 
-### Shorter answers ("caveman" mode, the sensible version)
+### Shorter answers
 
 Output tokens cost 5x input. Both prompts now say: lead with the answer, then only what supports
-it, no preamble and no closing offers. We did not make the AI talk like a caveman; studio owners
-and their teams still need full sentences.
+it, no preamble and no closing offers.
 
 ## Features we looked at
 
