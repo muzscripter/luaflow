@@ -1,0 +1,322 @@
+'use client';
+
+import type { InsightMetricDto, InsightMetricId, InsightsOverviewDto } from '@luaflow/contracts';
+import { RefreshCw } from 'lucide-react';
+import { Suspense, type ReactNode } from 'react';
+import { useOrg } from '@/components/app/org-context';
+import {
+  ChartFrame,
+  DashboardFiltersProvider,
+  FilterBar,
+  Kpi,
+  KpiRow,
+  TrendChart,
+  trendTable,
+  useDashboardFilters,
+  type TrendSeries,
+} from '@/components/dash';
+import { DemoDataBadge } from '@/components/states';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/toaster';
+import { ApiError } from '@/lib/api';
+import { cn } from '@/lib/cn';
+import { timeAgo } from '@/lib/format';
+import {
+  canCompare,
+  chartPoints,
+  lastDays,
+  priorDays,
+  rangeDays,
+  summarize,
+  summarizes,
+  type Range,
+} from '@/lib/game-metrics';
+import { chartValue, formatMetric, useInsights, useRefreshInsights } from '@/lib/insights';
+import { useReleases } from '@/lib/work';
+import { useExperience } from './experience-context';
+import { ConnectAnalyticsButton, useAnalyticsRow } from './section';
+
+/*
+ * The game pages' shared reading of Roblox analytics: one query, the KPI strip, the trend chart,
+ * and the honest states around them. Everything drawn is a day Roblox reported.
+ */
+
+export function useGameInsights() {
+  const { org } = useOrg();
+  const { project } = useExperience();
+  const insights = useInsights(org.id, project.id);
+  const data = insights.data;
+  const metric = (id: InsightMetricId) => data?.metrics.find((m) => m.metric === id);
+  const ready = data?.availability.state === 'ready';
+  const hasData = Boolean(data?.metrics.some((m) => m.points.length > 0));
+  return { insights, data, metric, ready, hasData };
+}
+
+/** Release days for this game, drawn as markers on trend charts. */
+export function useReleaseMarkers(): { x: string; label: string }[] {
+  const { org } = useOrg();
+  const { project } = useExperience();
+  const releases = useReleases(org.id).data ?? [];
+  return releases
+    .filter((r) => r.releasedAt && (r.projectId === null || r.projectId === project.id))
+    .map((r) => ({ x: r.releasedAt!.slice(0, 10), label: r.name }));
+}
+
+/** The range a page can honestly compare, and the delta text that goes with it. */
+export function useMetricWindow(): { range: Range; compare: boolean } {
+  const { range, compare } = useDashboardFilters();
+  return { range, compare: compare && canCompare(range) };
+}
+
+export function metricFormat(metric: Pick<InsightMetricDto, 'unit'>) {
+  // Chart values for shares are already percentages.
+  return (value: number) =>
+    metric.unit === 'share' ? `${value.toFixed(1)}%` : formatMetric(metric.unit, value);
+}
+
+/**
+ * Read state and the "Read again" control, for a page header. Says plainly when the numbers are
+ * the demo adapter's.
+ */
+export function InsightsStatus({ data }: { data: InsightsOverviewDto | undefined }) {
+  const { org, csrfToken, can } = useOrg();
+  const { project } = useExperience();
+  const toast = useToast();
+  const refresh = useRefreshInsights(org.id, csrfToken);
+  if (!data) return null;
+  const lastRead = data.metrics
+    .map((m) => m.fetch?.fetchedAt)
+    .filter((v): v is string => Boolean(v))
+    .sort()
+    .at(-1);
+  return (
+    <span className="flex items-center gap-2 text-2xs text-fg-3">
+      {data.isMock ? <DemoDataBadge label="Demo numbers" /> : null}
+      {lastRead ? <span>Read from Roblox {timeAgo(lastRead)}</span> : null}
+      {data.availability.state === 'ready' && can('health.refresh') ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={refresh.isPending || data.refreshing}
+          onClick={() =>
+            refresh.mutate(project.id, {
+              onError: (error) =>
+                toast({
+                  title: 'Roblox was not read',
+                  description: error instanceof ApiError ? error.body.message : 'Try again.',
+                }),
+            })
+          }
+        >
+          <RefreshCw aria-hidden className={cn(data.refreshing && 'animate-spin')} />
+          {data.refreshing ? 'Reading' : 'Read again'}
+        </Button>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * When the numbers cannot be drawn yet: not connected, still being read, or nothing back from
+ * Roblox. One compact line with the next step, in place of the chart area.
+ */
+export function AnalyticsGate({ children }: { children: ReactNode }) {
+  const { insights, data, ready, hasData } = useGameInsights();
+  const { row } = useAnalyticsRow();
+  if (insights.isPending) {
+    return (
+      <ChartFrame title="Loading Roblox analytics" state="loading" height={220}>
+        {null}
+      </ChartFrame>
+    );
+  }
+  if (insights.isError) {
+    return (
+      <ChartFrame
+        title="Roblox analytics"
+        state="error"
+        stateTitle="The numbers could not be loaded"
+        stateDetail={
+          insights.error instanceof ApiError
+            ? insights.error.body.message
+            : 'Try again in a moment.'
+        }
+      >
+        {null}
+      </ChartFrame>
+    );
+  }
+  if (!ready) {
+    return (
+      <ChartFrame
+        title="Roblox analytics"
+        state="unavailable"
+        stateTitle="Roblox analytics aren’t connected for this game"
+        stateDetail={row?.detail ?? data?.availability.detail}
+        stateAction={<ConnectAnalyticsButton row={row} />}
+        height={160}
+      >
+        {null}
+      </ChartFrame>
+    );
+  }
+  if (!hasData) {
+    return (
+      <ChartFrame
+        title="Roblox analytics"
+        state="empty"
+        stateTitle={
+          data?.refreshing
+            ? 'Reading this game’s analytics from Roblox'
+            : 'Nothing read from Roblox yet'
+        }
+        stateDetail={
+          data?.refreshing
+            ? 'This takes about a minute.'
+            : 'Read it now with “Read again”. ShipLua keeps it fresh every day after that.'
+        }
+        height={160}
+      >
+        {null}
+      </ChartFrame>
+    );
+  }
+  return <>{children}</>;
+}
+
+/** A KPI tile per metric, over the page's range, optionally against the window before. */
+export function MetricKpis({
+  metrics,
+  selected,
+  onSelect,
+}: {
+  metrics: InsightMetricId[];
+  selected?: InsightMetricId;
+  onSelect?: (metric: InsightMetricId) => void;
+}) {
+  const { metric } = useGameInsights();
+  const { range, compare } = useMetricWindow();
+  return (
+    <KpiRow label="Key numbers" minTileWidth="9.5rem">
+      {metrics.map((id) => {
+        const m = metric(id);
+        if (!m) return null;
+        const summary = summarize(m.points, range, summarizes(id));
+        const spark = lastDays(m.points, rangeDays(range));
+        const tentativeFrom = spark.findIndex((p) => p.status !== null && p.status !== 'Valid');
+        const label = summarizes(id) === 'sum' ? `${m.label}, total` : m.label;
+        return (
+          <Kpi
+            key={id}
+            label={label}
+            value={formatMetric(m.unit, summary.value)}
+            tentative={summary.tentative}
+            spark={spark.map((p) => chartValue(m.unit, p.value))}
+            {...(tentativeFrom >= 0 ? { sparkTentativeFrom: tentativeFrom } : {})}
+            {...(compare
+              ? {
+                  delta: {
+                    value: summary.change,
+                    better: m.better,
+                    period: `prior ${rangeDays(range)} days`,
+                  },
+                }
+              : {})}
+            state={summary.value === null ? 'empty' : 'ready'}
+            stateText="No data"
+            {...(onSelect ? { onClick: () => onSelect(id), selected: selected === id } : {})}
+          />
+        );
+      })}
+    </KpiRow>
+  );
+}
+
+/** One or more metrics over the page's range, with releases marked and a table view. */
+export function MetricTrend({
+  metrics,
+  title,
+  subtitle,
+  toolbar,
+  kind = 'line',
+  height = 260,
+}: {
+  metrics: InsightMetricId[];
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  toolbar?: ReactNode;
+  kind?: 'line' | 'area';
+  height?: number;
+}) {
+  const { metric } = useGameInsights();
+  const { range, compare } = useMetricWindow();
+  const markers = useReleaseMarkers();
+  const shown = metrics.map(metric).filter((m): m is InsightMetricDto => Boolean(m));
+  const first = shown[0];
+  if (!first) return null;
+  const series: TrendSeries[] = shown.map((m) => ({
+    id: m.metric,
+    label: m.label,
+    points: chartPoints(m, range),
+  }));
+  const single = shown.length === 1;
+  const prior =
+    compare && single
+      ? {
+          id: 'prior',
+          label: `Prior ${rangeDays(range)} days`,
+          points: priorDays(first.points, rangeDays(range)).map((p) => ({
+            date: p.date,
+            value: chartValue(first.unit, p.value),
+          })),
+        }
+      : undefined;
+  const dates = new Set(series.flatMap((s) => s.points.map((p) => p.date)));
+  const format = metricFormat(first);
+  const empty = series.every((s) => s.points.length === 0);
+  return (
+    <ChartFrame
+      title={title ?? first.label}
+      subtitle={subtitle ?? (single ? first.description : undefined)}
+      toolbar={toolbar}
+      legend={[
+        ...series.map((s) => ({ label: s.label })),
+        ...(prior ? [{ label: prior.label, dashed: true }] : []),
+      ]}
+      table={trendTable(series, {
+        format,
+        caption: `${typeof title === 'string' ? title : first.label} by day`,
+      })}
+      height={height}
+      state={empty ? 'empty' : 'ready'}
+      stateTitle="No days reported in this range"
+    >
+      <TrendChart
+        series={series}
+        {...(prior ? { compare: prior } : {})}
+        kind={kind}
+        markers={markers.filter((m) => dates.has(m.x))}
+        format={format}
+        label={typeof title === 'string' ? title : first.label}
+      />
+    </ChartFrame>
+  );
+}
+
+/**
+ * Range and compare for a game page, inside the page's filter provider. Compare is offered only
+ * when ShipLua stores a full window before the range.
+ */
+export function GameFilterBar({ right }: { right?: ReactNode }) {
+  const { range } = useDashboardFilters();
+  return <FilterBar compare={canCompare(range)} right={right} />;
+}
+
+/** Filters in the URL for a game page; Suspense because they read the search params. */
+export function GameFilters({ children }: { children: ReactNode }) {
+  return (
+    <Suspense>
+      <DashboardFiltersProvider defaultRange="28d">{children}</DashboardFiltersProvider>
+    </Suspense>
+  );
+}

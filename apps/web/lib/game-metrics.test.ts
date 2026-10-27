@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import {
+  canCompare,
+  joinByDate,
+  lastDays,
+  priorDays,
+  revenuePerDailyUser,
+  shiftDay,
+  summarize,
+} from './game-metrics';
+
+const day = (n: number) => shiftDay('2026-10-01', n);
+const series = (values: number[], status: 'Valid' | 'Projected' = 'Valid') =>
+  values.map((value, i) => ({ date: day(i), value, status }));
+
+describe('windows', () => {
+  it('takes calendar days, so a gap does not pull older days in', () => {
+    const points = series([1, 2, 3, 4, 5]).filter((p) => p.value !== 4);
+    expect(lastDays(points, 2).map((p) => p.value)).toEqual([5]);
+    expect(priorDays(series([1, 2, 3, 4]), 2).map((p) => p.value)).toEqual([1, 2]);
+  });
+
+  it('compares only when the stored days cover two windows', () => {
+    expect(canCompare('14d')).toBe(true);
+    expect(canCompare('28d')).toBe(false);
+  });
+});
+
+describe('summarize', () => {
+  it('averages rates and compares with the window before', () => {
+    const points = series([...Array(7).fill(10), ...Array(7).fill(12)]);
+    const result = summarize(points, '7d', 'average');
+    expect(result.value).toBe(12);
+    expect(result.previous).toBe(10);
+    expect(result.change).toBeCloseTo(0.2);
+    expect(result.tentative).toBe(false);
+  });
+
+  it('sums revenue and marks projected days', () => {
+    const points = [
+      ...series(Array(7).fill(5)),
+      ...series([1], 'Projected').map((p) => ({ ...p, date: day(7) })),
+    ];
+    const result = summarize(points, '7d', 'sum');
+    expect(result.value).toBe(31);
+    expect(result.tentative).toBe(true);
+  });
+
+  it('gives no change when the previous window is mostly missing', () => {
+    const result = summarize(series([1, 1, 1, 1, 1, 1, 1, 2]), '7d', 'average');
+    expect(result.previous).toBeNull();
+    expect(result.change).toBeNull();
+  });
+});
+
+describe('derived series', () => {
+  it('divides revenue by players only on days with both', () => {
+    const revenue = series([100, 50, 30]);
+    const dau = series([10, 0]);
+    expect(revenuePerDailyUser(revenue, dau)).toEqual([
+      { date: day(0), value: 10, status: 'Valid' },
+    ]);
+  });
+
+  it('joins series newest first with gaps as null', () => {
+    const rows = joinByDate([
+      { key: 'a', points: [{ date: day(0), value: 1 }] },
+      { key: 'b', points: [{ date: day(1), value: 2 }] },
+    ]);
+    expect(rows).toEqual([
+      { date: day(1), values: { a: null, b: 2 } },
+      { date: day(0), values: { a: 1, b: null } },
+    ]);
+  });
+});

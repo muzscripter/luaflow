@@ -3,29 +3,55 @@
 import { Check, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody } from '@/components/app/page-header';
-import { ExperienceInsights } from '@/components/insights/experience-insights';
+import type { InsightMetricId } from '@luaflow/contracts';
+import { pageWidth } from '@/components/app/page-header';
+import { useLiveStats } from '@/components/app/game-cards';
+import { DashCard, Timeline, type TimelineItem } from '@/components/dash';
+import { AdReadiness } from '@/components/insights/ads';
+import { WorthAsking } from '@/components/insights/experience-insights';
+import { StatusDot } from '@/components/ui/misc';
+import { timeAgo } from '@/lib/format';
+import { useHealth } from '@/lib/queries';
+import { useReleases } from '@/lib/work';
 import { PinButton } from '@/components/library/pin-button';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
-import { roleLabel } from '@/lib/roles';
 import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
 import { ConnectPreview } from '../previews';
+import {
+  AnalyticsGate,
+  GameFilterBar,
+  GameFilters,
+  InsightsStatus,
+  MetricKpis,
+  MetricTrend,
+  useGameInsights,
+} from '../game-metrics';
 import { useSetupStatus } from '../setup-status';
 import { ReviewSummary } from './reviews';
 
-/** The game's front page: who it belongs to, then either how to connect it or its numbers. */
+const KPIS: InsightMetricId[] = [
+  'DailyActiveUsers',
+  'ForwardD1Retention',
+  'ForwardD7Retention',
+  'AverageSessionLengthMinutes',
+  'ClientCrashRate15m',
+  'DailyRevenue',
+  'PayingUsersCVR',
+];
+
+/** The game's front page: who it is, then either how to connect it or its numbers. */
 export function GameHomePage() {
   const { project } = useExperience();
   const status = useSetupStatus();
   return (
-    <>
-      <GameHeader />
-      <PageBody className="space-y-8">
+    <GameFilters>
+      <GameHeader connected={status.analytics.connected} />
+      <PageBody width="wide" className="space-y-6">
         {status.pending ? (
           <LoadingState />
         ) : status.analytics.connected ? (
@@ -35,60 +61,182 @@ export function GameHomePage() {
         )}
         {project.lastAudit ? <ReviewSummary project={project} /> : null}
       </PageBody>
-    </>
+    </GameFilters>
   );
 }
 
-function GameHeader() {
-  const { org, role } = useOrg();
+/** Name, live players and universe on one line; range and read state under it once connected. */
+function GameHeader({ connected }: { connected: boolean }) {
+  const { org } = useOrg();
   const { project, href } = useExperience();
-  const meta: [string, ReactNode][] = [
-    ['Role', roleLabel(role)],
-    ['Studio', org.name],
-    ['Platform', 'Roblox'],
-    ['Universe', project.robloxUniverseId ?? 'Not linked'],
-  ];
+  const { data } = useGameInsights();
+  const live = useLiveStats(org.id).data?.items.find((item) => item.projectId === project.id);
   return (
     <header className="border-b border-line">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-        <GameIcon project={project} className="size-14 rounded-xl text-xl" />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold tracking-[-0.02em]">{project.name}</h1>
-          <dl className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            {meta.map(([label, value]) => (
-              <div key={label} className="flex items-center gap-1.5">
-                <dt className="text-fg-3">{label}</dt>
-                <dd className={cn('text-fg-2', label === 'Universe' && 'font-mono')}>{value}</dd>
+      <div className={cn(pageWidth('wide'), 'pt-5 pb-3')}>
+        <div className="flex items-center gap-3">
+          <GameIcon project={project} className="size-9 rounded-lg text-sm" />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-semibold tracking-[-0.015em]">{project.name}</h1>
+            <dl className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <div className="flex items-center gap-1.5">
+                <dt className="sr-only">Playing now</dt>
+                <dd className="flex items-center gap-1.5 text-fg-2">
+                  <StatusDot tone={live?.playing ? 'ok' : 'idle'} pulse={Boolean(live?.playing)} />
+                  {live?.playing !== null && live?.playing !== undefined
+                    ? `${live.playing.toLocaleString('en')} playing now`
+                    : 'Live players unknown'}
+                </dd>
               </div>
-            ))}
-            {project.status === 'ARCHIVED' ? <dd className="text-warn">Archived</dd> : null}
-          </dl>
+              {live?.visits !== null && live?.visits !== undefined ? (
+                <div className="flex items-center gap-1.5">
+                  <dt className="text-fg-3">Visits</dt>
+                  <dd className="text-fg-2 tabular-nums">{live.visits.toLocaleString('en')}</dd>
+                </div>
+              ) : null}
+              <div className="flex items-center gap-1.5">
+                <dt className="text-fg-3">Universe</dt>
+                <dd className="font-mono text-fg-2">{project.robloxUniverseId ?? 'Not linked'}</dd>
+              </div>
+              {project.status === 'ARCHIVED' ? <dd className="text-warn">Archived</dd> : null}
+            </dl>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <PinButton kind="experience" id={project.id} />
+            <Button asChild variant="ghost" size="sm">
+              <Link href={href('settings')}>
+                <Settings aria-hidden />
+                <span className="sr-only">Game settings</span>
+              </Link>
+            </Button>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <PinButton kind="experience" id={project.id} />
-          <Button asChild variant="ghost" size="sm">
-            <Link href={href('settings')}>
-              <Settings aria-hidden />
-              <span className="sr-only">Game settings</span>
-            </Link>
-          </Button>
-        </div>
+        {connected ? (
+          <div className="mt-4">
+            <GameFilterBar right={<InsightsStatus data={data} />} />
+          </div>
+        ) : null}
       </div>
     </header>
   );
 }
 
-/** Roblox's numbers for this game, with the charted metric kept in the URL for AI citations. */
+/**
+ * Roblox's numbers for this game: a KPI strip that picks the charted metric (kept in the URL so
+ * AI answers can cite it), the chart, then releases, health and questions worth asking.
+ */
 function Numbers() {
   const { project, href } = useExperience();
   const params = useSearchParams();
   const router = useRouter();
+  const { metric } = useGameInsights();
+  const asked = params.get('metric') as InsightMetricId | null;
+  const selected =
+    KPIS.find((id) => id === asked && (metric(id)?.points.length ?? 0) > 0) ??
+    KPIS.find((id) => (metric(id)?.points.length ?? 0) > 0) ??
+    'DailyActiveUsers';
+  const select = (id: InsightMetricId) => {
+    const next = new URLSearchParams(params.toString());
+    next.set('metric', id);
+    router.replace(`${href()}?${next.toString()}`, { scroll: false });
+  };
   return (
-    <ExperienceInsights
-      project={project}
-      selected={params.get('metric')}
-      onSelect={(metric) => router.replace(`${href()}?metric=${metric}`, { scroll: false })}
-    />
+    <AnalyticsGate>
+      <div className="space-y-6">
+        <MetricKpis metrics={KPIS} selected={selected} onSelect={select} />
+        <MetricTrend metrics={[selected]} kind="area" height={280} />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <RecentReleases />
+          <HealthSummary />
+        </div>
+        <WorthAsking project={project} />
+        <AdReadiness project={project} />
+      </div>
+    </AnalyticsGate>
+  );
+}
+
+/** Releases of this game, newest first; each is a marker on the chart above. */
+function RecentReleases() {
+  const { org, href } = useOrg();
+  const { project } = useExperience();
+  const releases = useReleases(org.id);
+  const items = (releases.data ?? [])
+    .filter((r) => r.releasedAt && (r.projectId === null || r.projectId === project.id))
+    .sort((a, b) => (b.releasedAt ?? '').localeCompare(a.releasedAt ?? ''))
+    .slice(0, 5)
+    .map((r) => ({
+      id: r.id,
+      date: r.releasedAt!,
+      title: r.name,
+      tone: 'accent' as const,
+      href: href(`/releases/${r.id}`),
+    }));
+  return (
+    <DashCard
+      title="Releases"
+      description="Shipped updates, marked on the chart."
+      actions={
+        <Link href={href('/releases')} className="text-2xs text-fg-3 hover:text-fg">
+          All releases
+        </Link>
+      }
+    >
+      <Timeline
+        items={items}
+        state={releases.isPending ? 'loading' : items.length === 0 ? 'empty' : 'ready'}
+        stateTitle="No releases shipped yet"
+        stateDetail="Mark a release as shipped and it appears here and on the chart."
+      />
+    </DashCard>
+  );
+}
+
+/** Health alerts from the latest Roblox health read, or a quiet line when there are none. */
+function HealthSummary() {
+  const { org } = useOrg();
+  const { project, href } = useExperience();
+  const health = useHealth(org.id, project.id);
+  const report = health.data?.report;
+  const items = (report?.alerts ?? []).map((alert, index): TimelineItem => ({
+    id: `${alert.check}:${index}`,
+    date: report?.finishedAt ?? report?.createdAt ?? new Date().toISOString(),
+    title: alert.title,
+    detail: alert.advice,
+    tone: alert.severity === 'high' ? 'danger' : alert.severity === 'medium' ? 'warn' : 'idle',
+    href: href('health'),
+  }));
+  return (
+    <DashCard
+      title="Health"
+      description="Crashes, memory and frame rate checks from Roblox."
+      actions={
+        <Link href={href('health')} className="text-2xs text-fg-3 hover:text-fg">
+          Open Health
+        </Link>
+      }
+    >
+      <Timeline
+        items={items}
+        state={
+          health.isPending
+            ? 'loading'
+            : health.isError
+              ? 'error'
+              : !report
+                ? 'empty'
+                : items.length === 0
+                  ? 'empty'
+                  : 'ready'
+        }
+        stateTitle={report ? 'No health alerts' : 'Health not read yet'}
+        stateDetail={
+          report
+            ? `Every check passed on the last read, ${timeAgo(report.createdAt)}.`
+            : 'Open Health to read crash, memory and frame rate data.'
+        }
+      />
+    </DashCard>
   );
 }
 

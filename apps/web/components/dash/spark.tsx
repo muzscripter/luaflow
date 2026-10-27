@@ -37,6 +37,7 @@ export function Spark({
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
       aria-hidden
       className={className}
     >
@@ -46,6 +47,7 @@ export function Spark({
         strokeWidth={1.5}
         strokeLinejoin="round"
         strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
         points={solid.join(' ')}
       />
       {split < values.length ? (
@@ -55,6 +57,7 @@ export function Spark({
           strokeOpacity={0.55}
           strokeWidth={1.5}
           strokeDasharray="2 2"
+          vectorEffect="non-scaling-stroke"
           points={dashed.join(' ')}
         />
       ) : null}

@@ -38,7 +38,7 @@ function KpiValue({ value, tentative }: { value: ReactNode; tentative?: boolean 
   const text = (
     <span
       className={cn(
-        'text-xl leading-7 font-medium tracking-[-0.02em] text-fg tabular-nums',
+        'text-xl leading-7 font-medium tracking-[-0.02em] whitespace-nowrap text-fg tabular-nums',
         tentative && 'underline decoration-fg-4 decoration-dotted underline-offset-4',
       )}
     >
@@ -75,15 +75,22 @@ function KpiBody(props: KpiProps) {
           <Skeleton className="h-6 w-20" />
         </span>
       ) : state === 'ready' ? (
-        <span className="mt-0.5 flex items-end justify-between gap-2">
-          <span className="flex min-w-0 items-baseline gap-2">
+        <>
+          <span className="mt-0.5 flex min-w-0 items-baseline gap-2">
             <KpiValue value={value} tentative={tentative} />
             {delta ? <DeltaBadge {...delta} /> : null}
           </span>
+          {/* Below the value, full width, so narrow tiles never squeeze the number. */}
           {spark ? (
-            <Spark values={spark} tentativeFrom={sparkTentativeFrom} className="mb-1 shrink-0" />
+            <Spark
+              values={spark}
+              tentativeFrom={sparkTentativeFrom}
+              width={160}
+              height={22}
+              className="mt-1.5 block h-[22px] w-full"
+            />
           ) : null}
-        </span>
+        </>
       ) : (
         <span className="mt-0.5 block">
           <span className="text-xl leading-7 text-fg-4" aria-hidden>
