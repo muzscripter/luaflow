@@ -29,6 +29,10 @@ const ACTION_ROLES = {
   'audit.ai_review': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'audit.schedule': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'recommendation.decide': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'ANALYST'],
+  'agent.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  /** Create, change, enable, disable or delete agents. Schedules spend AI budget, so not for developers. */
+  'agent.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  /** Start a run now, or ask the studio a question. */
   'agent.run.create': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'agent.approval.decide.development': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'agent.approval.decide.production': ['OWNER', 'ADMIN'],

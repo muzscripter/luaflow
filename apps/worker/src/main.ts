@@ -1,3 +1,4 @@
+import { AgentsService, PolicyAuthorizer, createAgentModel } from '@luaflow/agents';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
@@ -14,8 +15,11 @@ import {
   QUEUE_NAMES,
   startQueueWorkers,
 } from '@luaflow/jobs';
+import { buildTools } from '@luaflow/mcp';
 import { createLogger } from '@luaflow/observability';
+import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { EnvelopeEncryptor, LocalDevKms } from '@luaflow/security';
+import { WorkService } from '@luaflow/work';
 import { Queue, Worker } from 'bullmq';
 import { handlers } from './handlers.js';
 import { sweep } from './sweep.js';
@@ -29,6 +33,8 @@ const workerCannotActForUsers = {
     Promise.reject(new AppError('forbidden', 'Not available in the worker.')),
 };
 const SWEEP_EVERY_MS = 15 * 60_000;
+/** How often scheduled agents are checked; a period is never started twice. */
+const AGENT_TICK_MS = 5 * 60_000;
 
 async function main() {
   const config = loadConfig();
@@ -76,10 +82,34 @@ async function main() {
     encryptor: kms ? new EnvelopeEncryptor(kms) : null,
     scheduler: { scheduleReview: () => Promise.resolve() },
   });
+  // Agent runs act for a member through the same services a person uses, so those services get a
+  // real policy check here rather than the worker's blanket refusal.
+  const policy = new PolicyAuthorizer();
+  const work = new WorkService(db, new AuditLogService(db), policy);
+  const projects = new ProjectsService(db, new AuditLogService(db), policy);
+  const audits = new AuditsService(db, new AuditLogService(db), policy, projects);
+  const agents = new AgentsService(db, new AuditLogService(db), policy, {
+    model: createAgentModel(
+      { ...config.assistant, apiKey: config.assistant.apiKey ?? null },
+      config.nodeEnv,
+    ),
+    tools: buildTools({ work, projects, findings: audits }, { appUrl: config.appUrl }),
+    scheduler: {
+      scheduleRun: async (orgId, runId, actorId, projectId) => {
+        await jobRuns.enqueue(
+          orgId,
+          'agent.run',
+          { runId },
+          { idempotencyKey: runId, projectId, requestedById: actorId },
+        );
+      },
+    },
+    drafts: work,
+  });
   const runner = new JobRunner(
     db,
     JOBS,
-    handlers({ connections, assistant, health, review }),
+    handlers({ agents, connections, assistant, health, review }),
     logger,
   );
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
@@ -87,9 +117,15 @@ async function main() {
   // Housekeeping runs on one schedule shared by every worker replica.
   const system = new Queue(SYSTEM_QUEUE, { connection, prefix: 'lf' });
   await system.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep' });
+  await system.upsertJobScheduler('agents-tick', { every: AGENT_TICK_MS }, { name: 'agents-tick' });
   const systemWorker = new Worker(
     SYSTEM_QUEUE,
-    async () => {
+    async (job) => {
+      if (job.name === 'agents-tick') {
+        const started = await agents.runDueSchedules();
+        if (started > 0) logger.info({ started }, 'scheduled agent runs started');
+        return;
+      }
       const result = await sweep(db, jobRuns, review);
       logger.info(result, 'maintenance sweep finished');
     },

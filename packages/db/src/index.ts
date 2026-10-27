@@ -29,6 +29,9 @@ export type {
   StudioToken,
   AgentToken,
   TaskDraft,
+  Agent,
+  AgentRun,
+  AgentRunStep,
   HealthReport,
   AiReview,
   Project,
@@ -68,6 +71,11 @@ export {
   AssistantTask,
   StudioPairingStatus,
   IdentityProvider,
+  AgentTemplate,
+  AgentSchedule,
+  AgentTrigger,
+  AgentStepKind,
+  ToolDecision,
 } from './generated/prisma/enums.js';
 export {
   assertRestrictedDatabaseRole,

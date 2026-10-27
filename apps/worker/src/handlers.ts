@@ -1,3 +1,4 @@
+import type { AgentsService } from '@luaflow/agents';
 import { ModelUnavailableError, type AssistantService } from '@luaflow/assistant';
 import type { ConnectionsService } from '@luaflow/connections';
 import { AppError } from '@luaflow/contracts';
@@ -6,6 +7,7 @@ import type { ReviewService } from '@luaflow/review';
 import { PermanentJobError, RetryableJobError, type JobHandlers, type Jobs } from '@luaflow/jobs';
 
 export interface HandlerDependencies {
+  agents: AgentsService;
   connections: ConnectionsService;
   assistant: AssistantService;
   health: HealthService;
@@ -34,6 +36,18 @@ export function handlers(deps: HandlerDependencies): JobHandlers<Jobs> {
     'assistant.run': async ({ orgId, payload, attempt, jobRun }) => {
       try {
         await deps.assistant.executeRun(orgId, payload.runId, {
+          lastAttempt: attempt >= jobRun.maxAttempts,
+        });
+      } catch (error) {
+        if (error instanceof ModelUnavailableError) {
+          throw new RetryableJobError(error.message, { cause: error });
+        }
+        throw error;
+      }
+    },
+    'agent.run': async ({ orgId, payload, attempt, jobRun }) => {
+      try {
+        await deps.agents.executeRun(orgId, payload.runId, {
           lastAttempt: attempt >= jobRun.maxAttempts,
         });
       } catch (error) {
