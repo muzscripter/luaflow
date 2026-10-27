@@ -1,6 +1,6 @@
 import type { AnalyticsAccessRowDto, AnalyticsAccessState } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { projectWhere, type MembershipContext } from '@luaflow/orgs';
 import type { HealthAuthorizer } from './health.service.js';
 
 const NEVER =
@@ -77,7 +77,7 @@ export async function analyticsAccess(
   const orgId = ctx.org.id;
   return withTenant(db, orgId, async (tx) => {
     const projects = await tx.project.findMany({
-      where: { orgId, deletedAt: null, status: 'ACTIVE' },
+      where: { orgId, deletedAt: null, status: 'ACTIVE', ...projectWhere(ctx) },
       orderBy: { createdAt: 'asc' },
       take: 200,
       include: {

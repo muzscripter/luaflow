@@ -24,7 +24,7 @@ import {
   type GameProfile,
   type TransactionClient,
 } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { gameWhere, type MembershipContext } from '@luaflow/orgs';
 import type { Action, AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
 import {
@@ -483,7 +483,7 @@ export class AssistantService {
     await this.authorizer.assertAllowed(ctx, 'assistant.read');
     const rows = await withTenant(this.db, ctx.org.id, (tx) =>
       tx.assistantRun.findMany({
-        where: { orgId: ctx.org.id, project: { deletedAt: null } },
+        where: { orgId: ctx.org.id, project: { deletedAt: null }, ...gameWhere(ctx) },
         orderBy: { createdAt: 'desc' },
         take: limit,
       }),

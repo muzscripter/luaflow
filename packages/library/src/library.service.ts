@@ -11,7 +11,7 @@ import {
   type UpdateMemberPreferencesRequest,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { assertGame, gameWhere, optionalGameWhere, type MembershipContext } from '@luaflow/orgs';
 import { roleCan, type Action } from '@luaflow/policy';
 import { nextRunAt } from './schedule.js';
 import { searchStudio } from './search.js';
@@ -65,12 +65,12 @@ export class LibraryService {
       const [pinnedChats, recentChats] = roleCan(role, 'agent.read')
         ? await Promise.all([
             tx.conversation.findMany({
-              where: { orgId, userId, pinned: true },
+              where: { orgId, userId, pinned: true, ...optionalGameWhere(ctx) },
               orderBy: { lastMessageAt: 'desc' },
               take: PINNED_LIMIT,
             }),
             tx.conversation.findMany({
-              where: { orgId, userId, pinned: false },
+              where: { orgId, userId, pinned: false, ...optionalGameWhere(ctx) },
               orderBy: { lastMessageAt: 'desc' },
               take: RECENT_LIMIT,
             }),
@@ -83,6 +83,7 @@ export class LibraryService {
               userId,
               OR: [{ pinned: true }, { lastOpenedAt: { not: null } }],
               project: { deletedAt: null, status: 'ACTIVE' },
+              ...gameWhere(ctx),
             },
             include: { project: { select: { id: true, name: true } } },
             orderBy: { lastOpenedAt: { sort: 'desc', nulls: 'last' } },
@@ -263,6 +264,7 @@ export class LibraryService {
     };
     await withTenant(this.db, orgId, async (tx) => {
       if (agent.projectId) {
+        assertGame(ctx, agent.projectId);
         const project = await tx.project.findFirst({
           where: { orgId, id: agent.projectId, deletedAt: null },
           select: { id: true },

@@ -55,6 +55,8 @@ model User {
   projectStates     MemberProjectState[]
   preferences       MemberPreference[]
   studioPreferences StudioPreference[]
+  gameAccessLimits  GameAccessLimit[]
+  projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
 
   @@unique([email])
   @@unique([username])
@@ -233,6 +235,8 @@ model Organization {
   projectStates     MemberProjectState[]
   preferences       MemberPreference[]
   studioPreferences StudioPreference[]
+  gameAccessLimits  GameAccessLimit[]
+  projectMembers    ProjectMember[]
   docs              Doc[]
 
   memberships          Membership[]
@@ -416,6 +420,7 @@ model Project {
   liveOpsEvents   LiveOpsEvent[]
   conversations   Conversation[]
   memberStates    MemberProjectState[]
+  members         ProjectMember[]
   docs            Doc[]
   agentDefaults   MemberPreference[]
 
@@ -2201,6 +2206,37 @@ model StudioPreference {
 
   @@id([orgId, userId])
   @@map("studio_preferences")
+}
+
+/// A member limited to the games listed in project_members. No row: the member sees every game.
+/// Owners and admins always see every game, whatever this says.
+model GameAccessLimit {
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("game_access_limits")
+}
+
+/// A member on one game's team. Gives access when the member is limited (GameAccessLimit).
+model ProjectMember {
+  orgId     String   @map("org_id") @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  addedById String?  @map("added_by_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  user    User         @relation("ProjectMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, projectId, userId])
+  @@index([orgId, userId])
+  @@map("project_members")
 }
 
 // ───────────── Docs: game design documents, case studies and notes ─────────────

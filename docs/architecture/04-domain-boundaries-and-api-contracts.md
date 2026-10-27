@@ -29,12 +29,15 @@ Cross-domain rules:
 
 Roles (per organization): `OWNER > ADMIN > DEVELOPER > ANALYST > VIEWER`.
 
+Game teams: an owner or admin can limit any other member to chosen games (`game_access_limits` plus `project_members`). A limited member gets 404 for every other game, and studio-wide lists, agents and MCP tools leave those games out. Owners and admins always see every game.
+
 | Action                                               | OWNER | ADMIN | DEVELOPER | ANALYST | VIEWER |
 | ---------------------------------------------------- | :---: | :---: | :-------: | :-----: | :----: |
 | org.read, project.read, finding.read, analytics.read |   ✓   |   ✓   |     ✓     |    ✓    |   ✓    |
 | org.update (name, slug)                              |   ✓   |   ✓   |           |         |        |
 | org.delete, org.transfer_ownership                   |   ✓   |       |           |         |        |
 | member.invite, member.remove, member.change_role     |   ✓   |  ✓¹   |           |         |        |
+| member.games (limit a member to chosen games)        |   ✓   |   ✓   |           |         |        |
 | project.create, project.archive                      |   ✓   |   ✓   |           |         |        |
 | connection.create, connection.revoke                 |   ✓   |   ✓   |           |         |        |
 | connection.read (metadata only, never secrets)       |   ✓   |   ✓   |     ✓     |         |        |

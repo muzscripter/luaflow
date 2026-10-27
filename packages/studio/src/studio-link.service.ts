@@ -14,7 +14,7 @@ import {
   type StudioTokenDto,
 } from '@luaflow/contracts';
 import { Prisma, withTenant, type DatabaseClient, type StudioToken } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { canSeeGame, gameWhere, type MembershipContext } from '@luaflow/orgs';
 import { roleCan, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { generateToken, hashToken, uuidv7 } from '@luaflow/security';
 
@@ -233,7 +233,8 @@ export class StudioLinkService {
         select: { id: true, name: true },
       }),
     );
-    if (!project) {
+    // Taken off the game's team: the Studio is signed out of it like a removed member.
+    if (!project || !canSeeGame(ctx, project.id)) {
       throw new AppError('unauthenticated', SIGNED_OUT);
     }
     if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS) {
@@ -277,7 +278,9 @@ export class StudioLinkService {
     request: RequestMeta,
   ): Promise<boolean> {
     const { ctx } = principal;
-    if (!roleCan(ctx.membership.role, 'studio.connect')) return false;
+    if (!roleCan(ctx.membership.role, 'studio.connect') || !canSeeGame(ctx, project.id)) {
+      return false;
+    }
     const { autoSwitch } = await this.getPreferences(ctx);
     if (!autoSwitch) return false;
     const orgId = ctx.org.id;
@@ -332,7 +335,7 @@ export class StudioLinkService {
       placeId: pairing.placeId?.toString() ?? null,
       universeId,
       game,
-      match,
+      match: match && canSeeGame(ctx, match.id) ? match : null,
       expiresAt: pairing.expiresAt.toISOString(),
     };
   }
@@ -488,7 +491,7 @@ export class StudioLinkService {
     await this.orgs.assertAllowed(ctx, 'studio.read');
     const orgId = ctx.org.id;
     const rows = await this.db.studioToken.findMany({
-      where: { orgId, revokedAt: null, expiresAt: { gt: this.clock() } },
+      where: { orgId, revokedAt: null, expiresAt: { gt: this.clock() }, ...gameWhere(ctx) },
       include: { user: { select: { id: true, displayName: true } } },
       orderBy: { createdAt: 'desc' },
       take: 200,

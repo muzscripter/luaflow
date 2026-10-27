@@ -60,7 +60,7 @@ import {
   type TaskListQuery,
   type TaskSummaryDto,
 } from '@luaflow/contracts';
-import type { MembershipContext } from '@luaflow/orgs';
+import { assertGame, type MembershipContext } from '@luaflow/orgs';
 import type { Action } from '@luaflow/policy';
 import { z } from 'zod';
 
@@ -229,6 +229,26 @@ export const UNTRUSTED =
  * the only write is a draft that waits for a person.
  */
 export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
+  return allTools(deps, options).map(withGameCheck);
+}
+
+/**
+ * A tool that names a game checks the caller may open it, with the same "not found" a person
+ * gets. Lists already leave out games outside the caller's teams in their services.
+ */
+function withGameCheck(tool: Tool): Tool {
+  return {
+    ...tool,
+    run: (caller, args) => {
+      const projectId =
+        args && typeof args === 'object' ? (args as { projectId?: unknown }).projectId : undefined;
+      if (typeof projectId === 'string' && projectId !== '') assertGame(caller.ctx, projectId);
+      return tool.run(caller, args);
+    },
+  };
+}
+
+function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
   const appUrl = options.appUrl.replace(/\/$/, '');
   const taskLink = (ctx: MembershipContext, number: number) =>
     `${appUrl}/app/${ctx.org.slug}/tasks?task=${number}`;

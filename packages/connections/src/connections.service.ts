@@ -16,7 +16,7 @@ import {
   type DatabaseClient,
   type TransactionClient,
 } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { canSeeGame, type MembershipContext } from '@luaflow/orgs';
 import type { Action, AuthorizationRequest } from '@luaflow/policy';
 import {
   generateToken,
@@ -162,7 +162,10 @@ export class ConnectionsService {
         take: 100,
       }),
     );
-    return rows.map(toDto);
+    return rows.map(toDto).map((dto) => ({
+      ...dto,
+      projectIds: dto.projectIds.filter((id) => canSeeGame(ctx, id)),
+    }));
   }
 
   async capabilitiesForProject(

@@ -19,7 +19,7 @@ import {
   type TransactionClient,
   type WorkSession,
 } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { optionalGameWhere, type MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import type { Authorizer } from './work.service.js';
 
@@ -152,6 +152,7 @@ export class WorkSessionsService {
           orgId,
           userId,
           status: status ? (status.toUpperCase() as Status) : { not: 'ARCHIVED' },
+          ...optionalGameWhere(ctx),
         },
         orderBy: { lastActivityAt: 'desc' },
         take: 100,

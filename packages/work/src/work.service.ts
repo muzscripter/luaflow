@@ -48,7 +48,14 @@ import {
   type TaskDraft,
   type TransactionClient,
 } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import {
+  canSeeOptionalGame,
+  gameWhere,
+  optionalGameWhere,
+  projectWhere,
+  type GameScope,
+  type MembershipContext,
+} from '@luaflow/orgs';
 import type { Action, AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
 import { addDays, fromDateString, resolveToday, toDateString } from './dates.js';
@@ -230,7 +237,7 @@ export class WorkService {
   async listTasks(ctx: MembershipContext, query: TaskListQuery): Promise<TaskSummaryDto[]> {
     await this.authorizer.assertAllowed(ctx, 'task.read');
     const orgId = ctx.org.id;
-    const where: Prisma.TaskWhereInput = { orgId };
+    const where: Prisma.TaskWhereInput = { orgId, ...optionalGameWhere(ctx) };
     if (query.status?.length) where.status = { in: query.status };
     if (query.assignee === 'me') where.assigneeId = ctx.membership.userId;
     else if (query.assignee === 'none') where.assigneeId = null;
@@ -263,7 +270,10 @@ export class WorkService {
 
   async getTask(ctx: MembershipContext, taskId: string): Promise<TaskDetailDto> {
     await this.authorizer.assertAllowed(ctx, 'task.read');
-    return withTenant(this.db, ctx.org.id, (tx) => this.detail(tx, ctx.org.id, taskId));
+    return withTenant(this.db, ctx.org.id, async (tx) => {
+      await this.assertTaskVisible(tx, ctx, taskId);
+      return this.detail(tx, ctx.org.id, taskId);
+    });
   }
 
   /** Looks a task up by its studio number, for links like /tasks/42. */
@@ -271,7 +281,7 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.read');
     return withTenant(this.db, ctx.org.id, async (tx) => {
       const task = await tx.task.findFirst({
-        where: { orgId: ctx.org.id, number },
+        where: { orgId: ctx.org.id, number, ...optionalGameWhere(ctx) },
         select: { id: true },
       });
       if (!task) throw new AppError('not_found', TASK_NOT_FOUND);
@@ -287,7 +297,7 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      await this.validateLinks(tx, orgId, input);
+      await this.validateLinks(tx, ctx, orgId, input);
       const id = await this.insertTask(tx, ctx, {
         title: input.title,
         description: input.description ?? null,
@@ -314,9 +324,11 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const task = await tx.task.findFirst({ where: { id: taskId, orgId } });
+      const task = await tx.task.findFirst({
+        where: { id: taskId, orgId, ...optionalGameWhere(ctx) },
+      });
       if (!task) throw new AppError('not_found', TASK_NOT_FOUND);
-      await this.validateLinks(tx, orgId, input);
+      await this.validateLinks(tx, ctx, orgId, input);
 
       await this.applyTaskUpdate(tx, ctx, task, input);
       return this.detail(tx, orgId, task.id);
@@ -327,7 +339,9 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.delete', {}, request);
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
-      const task = await tx.task.findFirst({ where: { id: taskId, orgId } });
+      const task = await tx.task.findFirst({
+        where: { id: taskId, orgId, ...optionalGameWhere(ctx) },
+      });
       if (!task) throw new AppError('not_found', TASK_NOT_FOUND);
       await tx.task.delete({ where: { id: task.id } });
       await this.audit.record(
@@ -354,7 +368,10 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.comment', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const task = await tx.task.findFirst({ where: { id: taskId, orgId }, select: { id: true } });
+      const task = await tx.task.findFirst({
+        where: { id: taskId, orgId, ...optionalGameWhere(ctx) },
+        select: { id: true },
+      });
       if (!task) throw new AppError('not_found', TASK_NOT_FOUND);
       const comment = await tx.taskComment.create({
         data: { id: uuidv7(), orgId, taskId, authorId: ctx.membership.userId, body: input.body },
@@ -386,7 +403,7 @@ export class WorkService {
     }
     return withTenant(this.db, orgId, async (tx) => {
       const tasks = await tx.task.findMany({
-        where: { orgId, id: { in: [taskId, blockedById] } },
+        where: { orgId, id: { in: [taskId, blockedById] }, ...optionalGameWhere(ctx) },
         select: { id: true, number: true },
       });
       if (tasks.length !== 2) throw new AppError('not_found', TASK_NOT_FOUND);
@@ -425,6 +442,7 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
+      await this.assertTaskVisible(tx, ctx, taskId);
       const removed = await tx.taskDependency.deleteMany({ where: { orgId, taskId, blockedById } });
       if (removed.count === 0) throw new AppError('not_found', 'That link does not exist.');
       const other = await tx.task.findFirst({
@@ -505,7 +523,7 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      await this.validateLinks(tx, orgId, input);
+      await this.validateLinks(tx, ctx, orgId, input);
       if (input.findingId) {
         const finding = await tx.finding.findFirst({
           where: {
@@ -567,7 +585,7 @@ export class WorkService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const rows = await tx.taskDraft.findMany({
-        where: { orgId, status: 'PENDING' },
+        where: { orgId, status: 'PENDING', ...optionalGameWhere(ctx) },
         orderBy: { createdAt: 'desc' },
         take: MAX_PENDING_DRAFTS,
       });
@@ -581,7 +599,7 @@ export class WorkService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const rows = await tx.taskDraft.findMany({
-        where: { orgId, agentRunId },
+        where: { orgId, agentRunId, ...optionalGameWhere(ctx) },
         orderBy: { createdAt: 'asc' },
         take: 50,
       });
@@ -596,7 +614,7 @@ export class WorkService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const rows = await tx.taskDraft.findMany({
-        where: { orgId, agentRunId: { in: agentRunIds } },
+        where: { orgId, agentRunId: { in: agentRunIds }, ...optionalGameWhere(ctx) },
         orderBy: { createdAt: 'asc' },
         take: 500,
       });
@@ -614,7 +632,7 @@ export class WorkService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const task = await tx.task.findFirst({
-        where: { id: input.taskId, orgId },
+        where: { id: input.taskId, orgId, ...optionalGameWhere(ctx) },
         select: { id: true, number: true, title: true, projectId: true },
       });
       if (!task) {
@@ -622,7 +640,7 @@ export class WorkService {
           { path: 'taskId', message: 'Unknown task' },
         ]);
       }
-      await this.validateLinks(tx, orgId, input.changes);
+      await this.validateLinks(tx, ctx, orgId, input.changes);
       await this.assertDraftRoom(tx, orgId);
       return this.saveDraft(tx, ctx, origin, {
         kind: 'TASK_UPDATE',
@@ -645,7 +663,7 @@ export class WorkService {
     const orgId = ctx.org.id;
     assertPlanDependencies(plan.tasks);
     return withTenant(this.db, orgId, async (tx) => {
-      await this.validateLinks(tx, orgId, { projectId: plan.projectId ?? null });
+      await this.validateLinks(tx, ctx, orgId, { projectId: plan.projectId ?? null });
       await this.validatePlanTasks(tx, orgId, plan.tasks);
       await this.assertDraftRoom(tx, orgId);
       return this.saveDraft(tx, ctx, origin, {
@@ -668,7 +686,7 @@ export class WorkService {
     const orgId = ctx.org.id;
     assertPlanDependencies(plan.tasks);
     return withTenant(this.db, orgId, async (tx) => {
-      await this.validateLinks(tx, orgId, {
+      await this.validateLinks(tx, ctx, orgId, {
         projectId: plan.projectId ?? null,
         releaseId: plan.releaseId ?? null,
         ownerId: plan.ownerId ?? null,
@@ -698,7 +716,7 @@ export class WorkService {
     const orgId = ctx.org.id;
     assertPlanDependencies(plan.tasks);
     return withTenant(this.db, orgId, async (tx) => {
-      await this.validateLinks(tx, orgId, {
+      await this.validateLinks(tx, ctx, orgId, {
         projectId: plan.projectId ?? null,
         releaseId: plan.releaseId ?? null,
         eventId: plan.eventId ?? null,
@@ -730,7 +748,10 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
     const orgId = ctx.org.id;
     const peek = await withTenant(this.db, orgId, (tx) =>
-      tx.taskDraft.findFirst({ where: { id: draftId, orgId }, select: { kind: true } }),
+      tx.taskDraft.findFirst({
+        where: { id: draftId, orgId, ...optionalGameWhere(ctx) },
+        select: { kind: true },
+      }),
     );
     if (!peek) throw new AppError('not_found', DRAFT_NOT_FOUND);
     // A plan makes a release or an event too, so it needs that permission as well.
@@ -748,7 +769,7 @@ export class WorkService {
 
       if (draft.kind === 'TASK' || payload === null) {
         // The experience, release or event may have gone since the draft was made.
-        await this.validateLinks(tx, orgId, draft);
+        await this.validateLinks(tx, ctx, orgId, draft);
         let findingId = draft.findingId;
         if (findingId) {
           const taken = await tx.task.findFirst({
@@ -781,13 +802,13 @@ export class WorkService {
             'The task this would change no longer exists. Dismiss it.',
           );
         }
-        await this.validateLinks(tx, orgId, payload.changes);
+        await this.validateLinks(tx, ctx, orgId, payload.changes);
         await this.applyTaskUpdate(tx, ctx, task, payload.changes);
         taskId = task.id;
         decided.taskId = task.id;
       } else if (payload.kind === 'RELEASE_PLAN') {
         const plan = payload.plan;
-        await this.validateLinks(tx, orgId, { projectId: plan.projectId ?? null });
+        await this.validateLinks(tx, ctx, orgId, { projectId: plan.projectId ?? null });
         await this.validatePlanTasks(tx, orgId, plan.tasks);
         const release = await this.insertRelease(
           tx,
@@ -809,7 +830,7 @@ export class WorkService {
         metadata.releaseId = release.id;
       } else if (payload.kind === 'WORK_PLAN') {
         const plan = payload.plan;
-        await this.validateLinks(tx, orgId, {
+        await this.validateLinks(tx, ctx, orgId, {
           projectId: plan.projectId ?? null,
           releaseId: plan.releaseId ?? null,
           eventId: plan.eventId ?? null,
@@ -824,7 +845,7 @@ export class WorkService {
         metadata.steps = created.filter(Boolean).length;
       } else {
         const plan = payload.plan;
-        await this.validateLinks(tx, orgId, {
+        await this.validateLinks(tx, ctx, orgId, {
           projectId: plan.projectId ?? null,
           releaseId: plan.releaseId ?? null,
           ownerId: plan.ownerId ?? null,
@@ -887,6 +908,8 @@ export class WorkService {
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
       const draft = await this.lockPendingDraft(tx, orgId, draftId);
+      if (!canSeeOptionalGame(ctx, draft.projectId))
+        throw new AppError('not_found', DRAFT_NOT_FOUND);
       await tx.taskDraft.update({
         where: { id: draft.id },
         data: { status: 'DISMISSED', decidedById: ctx.membership.userId, decidedAt: this.clock() },
@@ -913,7 +936,7 @@ export class WorkService {
     const today = resolveToday(todayInput, this.clock());
     return withTenant(this.db, orgId, async (tx) => {
       const releases = await tx.release.findMany({
-        where: { orgId },
+        where: { orgId, ...optionalGameWhere(ctx) },
         orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
         take: 200,
       });
@@ -940,7 +963,9 @@ export class WorkService {
     const orgId = ctx.org.id;
     const today = resolveToday(todayInput, this.clock());
     return withTenant(this.db, orgId, async (tx) => {
-      const release = await tx.release.findFirst({ where: { id: releaseId, orgId } });
+      const release = await tx.release.findFirst({
+        where: { id: releaseId, orgId, ...optionalGameWhere(ctx) },
+      });
       if (!release) throw new AppError('not_found', RELEASE_NOT_FOUND);
       return this.releaseDetail(tx, release, today);
     });
@@ -955,7 +980,7 @@ export class WorkService {
     const orgId = ctx.org.id;
     const today = resolveToday(undefined, this.clock());
     return withTenant(this.db, orgId, async (tx) => {
-      await this.validateLinks(tx, orgId, { projectId: input.projectId ?? null });
+      await this.validateLinks(tx, ctx, orgId, { projectId: input.projectId ?? null });
       const release = await this.insertRelease(
         tx,
         ctx,
@@ -981,10 +1006,12 @@ export class WorkService {
     const orgId = ctx.org.id;
     const today = resolveToday(undefined, this.clock());
     return withTenant(this.db, orgId, async (tx) => {
-      const release = await tx.release.findFirst({ where: { id: releaseId, orgId } });
+      const release = await tx.release.findFirst({
+        where: { id: releaseId, orgId, ...optionalGameWhere(ctx) },
+      });
       if (!release) throw new AppError('not_found', RELEASE_NOT_FOUND);
       if (input.projectId !== undefined) {
-        await this.validateLinks(tx, orgId, { projectId: input.projectId });
+        await this.validateLinks(tx, ctx, orgId, { projectId: input.projectId });
       }
       const data: Prisma.ReleaseUncheckedUpdateInput = {};
       if (input.name !== undefined) data.name = input.name;
@@ -1031,7 +1058,7 @@ export class WorkService {
   ): Promise<LiveOpsEventDto[]> {
     await this.authorizer.assertAllowed(ctx, 'liveops.read');
     const orgId = ctx.org.id;
-    const where: Prisma.LiveOpsEventWhereInput = { orgId };
+    const where: Prisma.LiveOpsEventWhereInput = { orgId, ...optionalGameWhere(ctx) };
     if (query.from) where.endsAt = { gte: new Date(query.from) };
     if (query.to) where.startsAt = { lte: new Date(query.to) };
     if (query.projectId) where.projectId = query.projectId;
@@ -1048,7 +1075,14 @@ export class WorkService {
   async getEvent(ctx: MembershipContext, eventId: string): Promise<LiveOpsEventDetailDto> {
     await this.authorizer.assertAllowed(ctx, 'liveops.read');
     const orgId = ctx.org.id;
-    return withTenant(this.db, orgId, (tx) => this.eventDetail(tx, orgId, eventId));
+    return withTenant(this.db, orgId, async (tx) => {
+      const visible = await tx.liveOpsEvent.findFirst({
+        where: { id: eventId, orgId, ...optionalGameWhere(ctx) },
+        select: { id: true },
+      });
+      if (!visible) throw new AppError('not_found', EVENT_NOT_FOUND);
+      return this.eventDetail(tx, orgId, eventId);
+    });
   }
 
   async createEvent(
@@ -1059,7 +1093,7 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      await this.validateLinks(tx, orgId, {
+      await this.validateLinks(tx, ctx, orgId, {
         projectId: input.projectId ?? null,
         releaseId: input.releaseId ?? null,
         ownerId: input.ownerId ?? null,
@@ -1093,9 +1127,11 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const event = await tx.liveOpsEvent.findFirst({ where: { id: eventId, orgId } });
+      const event = await tx.liveOpsEvent.findFirst({
+        where: { id: eventId, orgId, ...optionalGameWhere(ctx) },
+      });
       if (!event) throw new AppError('not_found', EVENT_NOT_FOUND);
-      await this.validateLinks(tx, orgId, {
+      await this.validateLinks(tx, ctx, orgId, {
         projectId: input.projectId ?? null,
         releaseId: input.releaseId ?? null,
         ownerId: input.ownerId ?? null,
@@ -1156,7 +1192,9 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
-      const event = await tx.liveOpsEvent.findFirst({ where: { id: eventId, orgId } });
+      const event = await tx.liveOpsEvent.findFirst({
+        where: { id: eventId, orgId, ...optionalGameWhere(ctx) },
+      });
       if (!event) throw new AppError('not_found', EVENT_NOT_FOUND);
       await tx.task.updateMany({ where: { orgId, eventId }, data: { eventId: null } });
       await tx.conversation.updateMany({ where: { orgId, eventId }, data: { eventId: null } });
@@ -1188,7 +1226,9 @@ export class WorkService {
     const orgId = ctx.org.id;
     const ms = input.days * 86_400_000;
     return withTenant(this.db, orgId, async (tx) => {
-      const event = await tx.liveOpsEvent.findFirst({ where: { id: eventId, orgId } });
+      const event = await tx.liveOpsEvent.findFirst({
+        where: { id: eventId, orgId, ...optionalGameWhere(ctx) },
+      });
       if (!event) throw new AppError('not_found', EVENT_NOT_FOUND);
       if (event.status !== 'PLANNED') {
         throw new AppError('conflict', 'Only planned events can be moved.');
@@ -1276,6 +1316,19 @@ export class WorkService {
       tx,
     );
     return event;
+  }
+
+  /** Throws "not found" for a task in a game outside the member's teams. */
+  private async assertTaskVisible(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    taskId: string,
+  ): Promise<void> {
+    const task = await tx.task.findFirst({
+      where: { id: taskId, orgId: ctx.org.id, ...optionalGameWhere(ctx) },
+      select: { id: true },
+    });
+    if (!task) throw new AppError('not_found', TASK_NOT_FOUND);
   }
 
   private async eventDetail(
@@ -1377,13 +1430,20 @@ export class WorkService {
       const [openTasks, doneLast7Days, releases, findings, events, doneTasks, criticalFindings] =
         await Promise.all([
           tx.task.findMany({
-            where: { orgId, status: { in: [...OPEN_TASK_STATUSES] } },
+            where: { orgId, status: { in: [...OPEN_TASK_STATUSES] }, ...optionalGameWhere(ctx) },
             include: taskInclude,
             take: 5000,
           }),
-          tx.task.count({ where: { orgId, status: 'DONE', completedAt: { gte: weekAgo } } }),
+          tx.task.count({
+            where: {
+              orgId,
+              status: 'DONE',
+              completedAt: { gte: weekAgo },
+              ...optionalGameWhere(ctx),
+            },
+          }),
           tx.release.findMany({
-            where: { orgId, status: { in: ['PLANNED', 'IN_PROGRESS'] } },
+            where: { orgId, status: { in: ['PLANNED', 'IN_PROGRESS'] }, ...optionalGameWhere(ctx) },
             orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
             take: 20,
           }),
@@ -1393,19 +1453,25 @@ export class WorkService {
               severity: 'CRITICAL',
               status: { in: ['OPEN', 'ACKNOWLEDGED'] },
               project: { deletedAt: null, status: 'ACTIVE' },
+              ...gameWhere(ctx),
             },
             include: { project: { select: { name: true } } },
             orderBy: { lastSeenAt: 'desc' },
             take: 20,
           }),
           tx.taskEvent.findMany({
-            where: { orgId },
+            where: { orgId, task: optionalGameWhere(ctx) },
             orderBy: { createdAt: 'desc' },
             take: 15,
             include: { task: { select: { id: true, number: true, title: true } } },
           }),
           tx.task.findMany({
-            where: { orgId, status: 'DONE', completedAt: { gte: trendStart } },
+            where: {
+              orgId,
+              status: 'DONE',
+              completedAt: { gte: trendStart },
+              ...optionalGameWhere(ctx),
+            },
             select: { completedAt: true },
           }),
           // Findings closed before the window never show, so the last point equals today's count.
@@ -1414,6 +1480,7 @@ export class WorkService {
               orgId,
               severity: 'CRITICAL',
               project: { deletedAt: null, status: 'ACTIVE' },
+              ...gameWhere(ctx),
               OR: [
                 { status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
                 { resolvedAt: { gte: trendStart } },
@@ -1424,7 +1491,11 @@ export class WorkService {
         ]);
 
       const releaseTasks = await tx.task.findMany({
-        where: { orgId, releaseId: { in: releases.map((release) => release.id) } },
+        where: {
+          orgId,
+          releaseId: { in: releases.map((release) => release.id) },
+          ...optionalGameWhere(ctx),
+        },
         include: taskInclude,
       });
       const now = this.clock();
@@ -1432,6 +1503,7 @@ export class WorkService {
         where: {
           orgId,
           status: 'PLANNED',
+          ...optionalGameWhere(ctx),
           startsAt: { lte: new Date(now.getTime() + 14 * 86_400_000) },
           endsAt: { gte: new Date(now.getTime() - 14 * 86_400_000) },
         },
@@ -1874,7 +1946,7 @@ export class WorkService {
     tasks: readonly PlanTask[],
   ): Promise<void> {
     for (const assigneeId of new Set(tasks.map((task) => task.assigneeId).filter(Boolean))) {
-      await this.validateLinks(tx, orgId, { assigneeId: assigneeId ?? null });
+      await this.validateLinks(tx, { games: null }, orgId, { assigneeId: assigneeId ?? null });
     }
   }
 
@@ -1931,6 +2003,7 @@ export class WorkService {
 
   private async validateLinks(
     tx: TransactionClient,
+    scope: { games: GameScope },
     orgId: string,
     input: {
       assigneeId?: string | null;
@@ -1953,7 +2026,7 @@ export class WorkService {
     }
     if (input.eventId) {
       const event = await tx.liveOpsEvent.findFirst({
-        where: { orgId, id: input.eventId },
+        where: { orgId, id: input.eventId, ...optionalGameWhere(scope) },
         select: { id: true },
       });
       if (!event) {
@@ -1975,7 +2048,7 @@ export class WorkService {
     }
     if (input.projectId) {
       const project = await tx.project.findFirst({
-        where: { orgId, id: input.projectId, deletedAt: null },
+        where: { orgId, id: input.projectId, deletedAt: null, ...projectWhere(scope) },
         select: { id: true },
       });
       if (!project) {
@@ -1986,7 +2059,7 @@ export class WorkService {
     }
     if (input.releaseId) {
       const release = await tx.release.findFirst({
-        where: { orgId, id: input.releaseId },
+        where: { orgId, id: input.releaseId, ...optionalGameWhere(scope) },
         select: { id: true },
       });
       if (!release) {
