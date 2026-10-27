@@ -87,7 +87,7 @@ export default async function HomePage() {
       status: 'Available',
       title: 'See what players do, and what changed it.',
       body: "Daily players, retention, session length, crash rate and revenue from Roblox's Analytics API, with every update marked on the chart. Funnels and custom events arrive with the ShipLua SDK.",
-      note: 'Example funnel with illustrative numbers.',
+      note: 'Funnels arrive with the ShipLua SDK, in development. Example with illustrative numbers.',
       panel: <FunnelPreview />,
     },
     {
@@ -151,7 +151,7 @@ export default async function HomePage() {
           </div>
           <p className="mt-3 text-center text-xs text-fg-3">
             {heroSource
-              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a ShipLua customer; only its live player count is real.`
+              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a ShipLua customer. Its name and icon come from Roblox; the numbers are illustrative.`
               : 'An example workspace. The studio, game and numbers are fictional.'}
           </p>
         </div>
