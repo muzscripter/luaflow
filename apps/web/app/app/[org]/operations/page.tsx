@@ -1,6 +1,7 @@
 'use client';
 
 import { Bot, ListChecks, Sparkles } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useOrg } from '@/components/app/org-context';
@@ -8,10 +9,10 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { AgentCards } from '@/components/ops/agent-cards';
 import { AgentCreator } from '@/components/ops/agent-creator';
-import { Conversations } from '@/components/ops/conversations';
 import { RunList } from '@/components/ops/run-list';
 import { RunView } from '@/components/ops/run-view';
 import { EmptyState, ErrorState } from '@/components/states';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/misc';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { useAgentRuns, useAgents } from '@/lib/agents';
@@ -26,7 +27,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]['value'];
 
 function OperationsView() {
-  const { org, can } = useOrg();
+  const { org, can, href } = useOrg();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -56,7 +57,7 @@ function OperationsView() {
   return (
     <>
       <PageHeader
-        title="AI Operations"
+        title="Agents and approvals"
         description="Agents and an assistant that read your studio and say what needs a person. They can propose tasks and plans; nothing happens until someone approves it."
         actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
         meta={
@@ -164,12 +165,17 @@ function OperationsView() {
         ) : null}
 
         {tab === 'chat' && provider !== 'off' ? (
-          <Conversations
-            view={chat}
-            onSelect={(view) => go({ c: view ?? null })}
-            onOpenRun={openRun}
-            demo={provider === 'mock'}
-          />
+          <EmptyState
+            icon={Sparkles}
+            title="The assistant has its own workspace now"
+            action={
+              <Button asChild size="sm">
+                <Link href={href(chat ? `/ai?c=${chat}` : '/ai')}>Open the AI workspace</Link>
+              </Button>
+            }
+          >
+            Your conversations, with the sources each answer read and the plans it proposed.
+          </EmptyState>
         ) : null}
       </PageBody>
     </>

@@ -1,7 +1,7 @@
 'use client';
 
 import type { HealthOverviewDto, ProjectDto, ReleaseDto } from '@luaflow/contracts';
-import { BarChart3, Boxes, ShieldCheck } from 'lucide-react';
+import { Boxes, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
@@ -15,6 +15,10 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/field';
 import { severityLabel, SEVERITIES } from '@/components/ui/severity';
 import { formatNumber, plural, timeAgo } from '@/lib/format';
+import { AdReadiness } from '@/components/insights/ads';
+import { AlertWebhook } from '@/components/insights/alerts';
+import { MetricsOverview } from '@/components/insights/metrics';
+import { useActiveProject } from '@/lib/active-project';
 import { useGuardianTrend, useHealth, useProjects } from '@/lib/queries';
 import { useReleases } from '@/lib/work';
 
@@ -36,7 +40,7 @@ function AnalyticsRoute() {
         const active = items.filter((p) => p.status === 'ACTIVE');
         return active.length === 0 ? (
           <>
-            <PageHeader title="Analytics" description={DESCRIPTION} />
+            <PageHeader title="Insights" description={DESCRIPTION} />
             <PageBody>
               <EmptyState
                 icon={Boxes}
@@ -47,8 +51,8 @@ function AnalyticsRoute() {
                   </Button>
                 }
               >
-                Health numbers and Guardian trends belong to one experience. Link a Roblox
-                experience to see them here.
+                Players, retention, revenue and Guardian trends belong to one experience. Link a
+                Roblox experience to see them here.
               </EmptyState>
             </PageBody>
           </>
@@ -61,21 +65,36 @@ function AnalyticsRoute() {
 }
 
 const DESCRIPTION =
-  'Crashes, memory, server speed and Guardian results for one experience, with your releases marked on the same days.';
+  'What Roblox measured for one experience, in plain words first, with your releases marked on the same days.';
 
 function Analytics({ projects }: { projects: ProjectDto[] }) {
   const { org, href } = useOrg();
   const router = useRouter();
   const params = useSearchParams();
-  const requested = params.get('experience');
-  const project = projects.find((p) => p.id === requested) ?? projects[0];
+  const active = useActiveProject(org.id);
+  // Links from AI answers say ?project=…&metric=…; older links say ?experience=….
+  const requested = params.get('project') ?? params.get('experience') ?? active.project?.id;
+  const metric = params.get('metric');
+  // Without a pick, start on a game ShipLua can read numbers for.
+  const project =
+    projects.find((p) => p.id === requested) ??
+    projects.find((p) => p.robloxUniverseId) ??
+    projects[0];
   const releases = useReleases(org.id);
   if (!project) return null;
+  const go = (projectId: string, nextMetric: string | null) =>
+    router.replace(
+      `${href('/analytics')}?project=${projectId}${nextMetric ? `&metric=${nextMetric}` : ''}`,
+      { scroll: false },
+    );
   const select = (
     <Select
       aria-label="Experience"
       value={project.id}
-      onChange={(event) => router.replace(`${href('/analytics')}?experience=${event.target.value}`)}
+      onChange={(event) => {
+        active.setProjectId(event.target.value);
+        go(event.target.value, null);
+      }}
       className="w-full sm:w-56"
     >
       {projects.map((p) => (
@@ -91,14 +110,22 @@ function Analytics({ projects }: { projects: ProjectDto[] }) {
   return (
     <>
       <PageHeader
-        title="Analytics"
+        title="Insights"
         description={DESCRIPTION}
         actions={projects.length > 1 ? select : null}
       />
-      <PageBody className="space-y-10">
+      <PageBody className="space-y-12">
+        <MetricsOverview
+          key={project.id}
+          project={project}
+          shipped={shipped}
+          selected={metric}
+          onSelect={(next) => go(project.id, next)}
+        />
+        <AdReadiness project={project} />
         <HealthSection project={project} shipped={shipped} />
         <GuardianSection project={project} />
-        <NotFromRoblox />
+        <AlertWebhook project={project} />
       </PageBody>
     </>
   );
@@ -165,8 +192,8 @@ function HealthSection({ project, shipped }: { project: ProjectDto; shipped: Rel
         ) : null;
         return (
           <Section
-            title={`${project.name}: game health, last 14 days`}
-            note="Daily values from Roblox's analytics. Dashed lines mark the day a release shipped."
+            title="Performance"
+            note="Crashes, memory and server speed from Roblox's analytics, last 14 days. Dashed lines mark the day a release shipped."
             aside={aside}
           >
             {usable ? (
@@ -253,21 +280,5 @@ function GuardianSection({ project }: { project: ProjectDto }) {
         );
       }}
     </QueryState>
-  );
-}
-
-function NotFromRoblox() {
-  return (
-    <Section title="Not shown here, on purpose">
-      <div className="flex gap-3 border-t border-line py-4 text-sm text-fg-2">
-        <BarChart3 className="mt-0.5 size-4 shrink-0 text-fg-3" aria-hidden />
-        <p className="max-w-2xl">
-          Roblox&apos;s API does not give out retention, revenue by product or in-game player
-          feedback, so ShipLua does not draw them. They are in the Creator Hub, and nothing here is
-          estimated to fill the gap. The numbers above are the ones Roblox reports: crashes, memory,
-          server frame rate and peak players.
-        </p>
-      </div>
-    </Section>
   );
 }

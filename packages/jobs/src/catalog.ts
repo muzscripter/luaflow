@@ -21,6 +21,12 @@ export const JOBS = defineJobs({
     maxAttempts: 4,
     payload: z.object({ reportId: z.uuid() }).strict(),
   },
+  /** Reads an experience's daily Roblox metrics and experimental benchmarks into the cache. */
+  'insights.refresh': {
+    queue: 'connections',
+    maxAttempts: 4,
+    payload: z.object({ projectId: z.uuid() }).strict(),
+  },
   /** Runs one agent run: the step loop with gated tools, on the configured model. */
   'agent.run': {
     queue: 'assistant',

@@ -85,7 +85,7 @@ describe('agents API', () => {
       status: 'SUCCEEDED',
       trigger: 'MANUAL',
       isMock: true,
-      toolCalls: 1,
+      toolCalls: 2,
       proposals: 0,
       drafts: [],
     });
@@ -93,6 +93,8 @@ describe('agents API', () => {
     expect(run.steps.map((s) => [s.kind, s.toolName, s.decision])).toEqual([
       ['MODEL', null, null],
       ['TOOL', 'get_briefing', 'ALLOWED'],
+      ['MODEL', null, null],
+      ['TOOL', 'list_tasks', 'ALLOWED'],
       ['MODEL', null, null],
     ]);
 

@@ -4,6 +4,7 @@ import {
   buildTools,
   toolInputSchema,
   type McpFindings,
+  type McpInsights,
   type McpProjects,
   type McpWork,
   type Tool,
@@ -13,6 +14,8 @@ export interface McpServerOptions {
   version: string;
   /** Base URL of the app, used for links back to tasks. */
   appUrl: string;
+  /** Stored analytics; adds the metric tools when present. */
+  insights?: McpInsights;
 }
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
@@ -54,7 +57,10 @@ export class McpServer {
     findings: McpFindings,
     private readonly options: McpServerOptions,
   ) {
-    this.tools = buildTools({ work, projects, findings }, { appUrl: options.appUrl });
+    this.tools = buildTools(
+      { work, projects, findings, ...(options.insights ? { insights: options.insights } : {}) },
+      { appUrl: options.appUrl },
+    );
   }
 
   async handle(principal: AgentPrincipal, body: unknown): Promise<McpHttpResult> {

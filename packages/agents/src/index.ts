@@ -7,7 +7,8 @@ export {
 } from './agents.service.js';
 export { AnthropicAgentModel, type AnthropicAgentModelOptions } from './anthropic-model.js';
 export { PolicyAuthorizer } from './authorizer.js';
-export { createAgentModel, type AgentModelSettings } from './factory.js';
+export { createAgentModel, createModelRoster, type AgentModelSettings } from './factory.js';
+export { ModelRoster, describeModel, type ModelOption } from './model-roster.js';
 export { MockAgentModel } from './mock-model.js';
 export {
   CONVERSATION_FINISH_TOOL_SPEC,
@@ -35,6 +36,7 @@ export {
   type RunnerCaps,
   type RunnerInput,
   type RunnerResult,
+  type CitedSource,
   type RunnerTool,
   type StepRecord,
 } from './runner.js';

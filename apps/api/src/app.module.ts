@@ -1,6 +1,7 @@
 import {
   AgentsService,
   createAgentModel,
+  createModelRoster,
   type AgentModel,
   type AgentScheduler,
 } from '@luaflow/agents';
@@ -18,7 +19,7 @@ import {
   type DiscoveryScheduler,
   type RobloxPort,
 } from '@luaflow/connections';
-import type { DatabaseClient } from '@luaflow/db';
+import { withTenant, type DatabaseClient } from '@luaflow/db';
 import {
   AccountEmailService,
   GoogleSignIn,
@@ -44,7 +45,14 @@ import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { WorkService } from '@luaflow/work';
-import { HealthService, type HealthScheduler } from '@luaflow/health';
+import {
+  AnalyticsWebhooksService,
+  CampaignsService,
+  HealthService,
+  InsightsService,
+  type HealthScheduler,
+  type InsightsScheduler,
+} from '@luaflow/health';
 import {
   ReviewService,
   createReviewModel,
@@ -71,6 +79,9 @@ import {
   MCP,
   CONTACT,
   HEALTH,
+  INSIGHTS,
+  CAMPAIGNS,
+  ANALYTICS_WEBHOOKS,
   REVIEWS,
   CONNECTIONS,
   DATABASE,
@@ -87,6 +98,7 @@ import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
+import { InsightsModule } from './modules/insights/insights.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
@@ -337,6 +349,80 @@ class CoreModule {
           },
         },
         {
+          provide: INSIGHTS,
+          inject: [ORGS, CONNECTIONS],
+          useFactory: (orgs: OrgsService, connections: ConnectionsService) => {
+            const roblox =
+              deps.roblox !== undefined
+                ? deps.roblox
+                : createRobloxPort(deps.config.roblox, deps.config.nodeEnv);
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: InsightsService | null = null;
+            const inline = new Set<string>();
+            const scheduler: InsightsScheduler = {
+              scheduleRefresh: async (orgId, projectId, requestedById) => {
+                if (jobRuns) {
+                  // One read per experience per ten minutes, however often members ask.
+                  const bucket = Math.floor(Date.now() / 600_000);
+                  await jobRuns.enqueue(
+                    orgId,
+                    'insights.refresh',
+                    { projectId },
+                    { idempotencyKey: `insights:${projectId}:${bucket}`, projectId, requestedById },
+                  );
+                  return;
+                }
+                inline.add(projectId);
+                setImmediate(() => {
+                  service
+                    ?.refresh(orgId, projectId, { lastAttempt: true })
+                    .catch((error: unknown) => {
+                      deps.logger.warn({ err: error, projectId }, 'inline insights refresh failed');
+                    })
+                    .finally(() => inline.delete(projectId));
+                });
+              },
+              isRefreshing: async (orgId, projectId) => {
+                if (!jobRuns) return inline.has(projectId);
+                return withTenant(deps.db, orgId, async (tx) => {
+                  const open = await tx.jobRun.count({
+                    where: {
+                      orgId,
+                      projectId,
+                      type: 'insights.refresh',
+                      status: { in: ['QUEUED', 'RUNNING'] },
+                    },
+                  });
+                  return open > 0;
+                });
+              },
+            };
+            service = new InsightsService(deps.db, orgs, {
+              roblox,
+              credentials: connections,
+              scheduler,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            return service;
+          },
+        },
+        {
+          provide: CAMPAIGNS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new CampaignsService(deps.db, orgs, audit),
+        },
+        {
+          provide: ANALYTICS_WEBHOOKS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new AnalyticsWebhooksService(deps.db, orgs, audit, {
+              encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
+              baseUrl: deps.config.webhookBaseUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
           provide: LIVE_STATS,
           useFactory: () => {
             const games = showcaseGames(deps);
@@ -379,9 +465,18 @@ class CoreModule {
         },
         {
           provide: MCP,
-          inject: [WORK, PROJECTS, AUDITS],
-          useFactory: (work: WorkService, projects: ProjectsService, audits: AuditsService) =>
-            new McpServer(work, projects, audits, { version: '0.1.0', appUrl: deps.config.appUrl }),
+          inject: [WORK, PROJECTS, AUDITS, INSIGHTS],
+          useFactory: (
+            work: WorkService,
+            projects: ProjectsService,
+            audits: AuditsService,
+            insights: InsightsService,
+          ) =>
+            new McpServer(work, projects, audits, {
+              version: '0.1.0',
+              appUrl: deps.config.appUrl,
+              insights,
+            }),
         },
         {
           provide: PROJECTS,
@@ -460,13 +555,14 @@ class CoreModule {
         },
         {
           provide: AGENTS,
-          inject: [AUDIT_LOG, ORGS, WORK, PROJECTS, AUDITS],
+          inject: [AUDIT_LOG, ORGS, WORK, PROJECTS, AUDITS, INSIGHTS],
           useFactory: (
             audit: AuditLogService,
             orgs: OrgsService,
             work: WorkService,
             projects: ProjectsService,
             audits: AuditsService,
+            insights: InsightsService,
           ) => {
             const model =
               deps.agentModel !== undefined
@@ -497,10 +593,15 @@ class CoreModule {
                 });
               },
             };
+            const settings = {
+              ...deps.config.assistant,
+              apiKey: deps.config.assistant.apiKey ?? null,
+            };
             service = new AgentsService(deps.db, audit, orgs, {
               model,
+              roster: createModelRoster(settings, deps.config.nodeEnv, model),
               tools: buildTools(
-                { work, projects, findings: audits },
+                { work, projects, findings: audits, insights },
                 { appUrl: deps.config.appUrl },
               ),
               scheduler,
@@ -526,6 +627,9 @@ class CoreModule {
         ASSISTANT,
         STUDIO,
         HEALTH,
+        INSIGHTS,
+        CAMPAIGNS,
+        ANALYTICS_WEBHOOKS,
         REVIEWS,
         PROJECTS,
         AUDITS,
@@ -559,6 +663,7 @@ export class AppModule {
         McpModule,
         AgentsModule,
         GameHealthModule,
+        InsightsModule,
         PublicModule,
         WorkModule,
       ],

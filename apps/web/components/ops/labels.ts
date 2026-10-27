@@ -65,6 +65,10 @@ export const TOOL_LABEL: Record<string, string> = Object.fromEntries(
   AGENT_READ_TOOLS.map((tool) => [tool.name, tool.label]),
 );
 TOOL_LABEL.draft_task = 'Propose a task';
+TOOL_LABEL.draft_work_plan = 'Propose a plan';
+TOOL_LABEL.draft_release_plan = 'Propose a release plan';
+TOOL_LABEL.draft_event_plan = 'Propose an event plan';
+TOOL_LABEL.propose_task_update = 'Propose a task change';
 TOOL_LABEL.finish_run = 'Finish';
 
 export const SCHEDULE_LABEL: Record<AgentScheduleDto, string> = {

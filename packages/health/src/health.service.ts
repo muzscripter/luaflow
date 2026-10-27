@@ -81,7 +81,7 @@ export class HealthService {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const { availability } = await this.availability(tx, orgId, projectId);
+      const { availability } = await analyticsAvailability(tx, orgId, projectId);
       const latest = await tx.healthReport.findFirst({
         where: { orgId, projectId },
         orderBy: { createdAt: 'desc' },
@@ -100,7 +100,7 @@ export class HealthService {
     const now = this.clock();
     const created = await withTenant(this.db, orgId, async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`health:${projectId}`}, 0))`;
-      const { availability, connectionId } = await this.availability(tx, orgId, projectId);
+      const { availability, connectionId } = await analyticsAvailability(tx, orgId, projectId);
       if (availability.state !== 'ready' || !connectionId) {
         throw new AppError('conflict', availability.detail);
       }
@@ -296,56 +296,57 @@ export class HealthService {
       }),
     );
   }
+}
 
-  private async availability(
-    tx: TransactionClient,
-    orgId: string,
-    projectId: string,
-  ): Promise<{ availability: HealthAvailabilityDto; connectionId: string | null }> {
-    const project = await tx.project.findFirst({
-      where: { orgId, id: projectId, deletedAt: null },
-    });
-    if (!project) {
-      throw new AppError('not_found', 'Experience not found.');
-    }
-    if (project.robloxUniverseId === null) {
-      return {
-        connectionId: null,
-        availability: {
-          state: 'needs_universe',
-          detail: 'Add the Roblox universe ID in this experience’s settings to read its analytics.',
-        },
-      };
-    }
-    const capability = await tx.capabilityStatus.findFirst({
-      where: { orgId, projectId, capability: 'ANALYTICS_READ', state: 'AVAILABLE' },
-      orderBy: { checkedAt: 'desc' },
-    });
-    if (capability) {
-      return {
-        connectionId: capability.connectionId,
-        availability: {
-          state: 'ready',
-          detail: 'Reads crash, memory and frame-rate data from Roblox.',
-        },
-      };
-    }
-    const linked = await tx.projectConnection.count({ where: { orgId, projectId } });
+/** Whether an experience can read Roblox analytics, and through which connection. */
+export async function analyticsAvailability(
+  tx: TransactionClient,
+  orgId: string,
+  projectId: string,
+): Promise<{ availability: HealthAvailabilityDto; connectionId: string | null }> {
+  const project = await tx.project.findFirst({
+    where: { orgId, id: projectId, deletedAt: null },
+  });
+  if (!project) {
+    throw new AppError('not_found', 'Experience not found.');
+  }
+  if (project.robloxUniverseId === null) {
     return {
       connectionId: null,
-      availability:
-        linked > 0
-          ? {
-              state: 'needs_scope',
-              detail:
-                'The linked Roblox connection cannot read analytics. Reconnect it with the analytics permission.',
-            }
-          : {
-              state: 'needs_connection',
-              detail: 'Connect Roblox in Integrations and link it to this experience.',
-            },
+      availability: {
+        state: 'needs_universe',
+        detail: 'Add the Roblox universe ID in this experience’s settings to read its analytics.',
+      },
     };
   }
+  const capability = await tx.capabilityStatus.findFirst({
+    where: { orgId, projectId, capability: 'ANALYTICS_READ', state: 'AVAILABLE' },
+    orderBy: { checkedAt: 'desc' },
+  });
+  if (capability) {
+    return {
+      connectionId: capability.connectionId,
+      availability: {
+        state: 'ready',
+        detail: 'ShipLua can read this experience’s analytics from Roblox.',
+      },
+    };
+  }
+  const linked = await tx.projectConnection.count({ where: { orgId, projectId } });
+  return {
+    connectionId: null,
+    availability:
+      linked > 0
+        ? {
+            state: 'needs_scope',
+            detail:
+              'The linked Roblox connection cannot read analytics. Reconnect it with the analytics permission.',
+          }
+        : {
+            state: 'needs_connection',
+            detail: 'Connect Roblox in Integrations and link it to this experience.',
+          },
+  };
 }
 
 function toDto(row: HealthReport): HealthReportDto {

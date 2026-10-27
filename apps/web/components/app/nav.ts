@@ -1,6 +1,7 @@
 import {
   Activity,
   BarChart3,
+  Bot,
   Boxes,
   Cable,
   CalendarRange,
@@ -28,25 +29,31 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: null,
     items: [
-      { path: '', label: 'Overview', icon: LayoutGrid },
-      { path: '/tasks', label: 'Tasks', icon: ListTodo },
-      { path: '/releases', label: 'Releases', icon: Rocket },
-      { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
-      { path: '/experiences', label: 'Experiences', icon: Boxes },
-      { path: '/operations', label: 'AI Operations', icon: Sparkles },
+      { path: '', label: 'Home', icon: LayoutGrid },
+      { path: '/ai', label: 'AI workspace', icon: Sparkles },
     ],
   },
   {
-    label: 'Games',
+    label: 'Work',
     items: [
+      { path: '/tasks', label: 'Tasks', icon: ListTodo },
+      { path: '/releases', label: 'Releases', icon: Rocket },
+      { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
+    ],
+  },
+  {
+    label: 'Game',
+    items: [
+      { path: '/experiences', label: 'Experiences', icon: Boxes },
+      { path: '/analytics', label: 'Insights', icon: BarChart3 },
       { path: '/audits', label: 'Guardian', icon: ShieldCheck },
-      { path: '/analytics', label: 'Analytics', icon: BarChart3 },
       { path: '/monetization', label: 'Monetization', icon: Coins },
     ],
   },
   {
     label: 'Studio',
     items: [
+      { path: '/operations', label: 'Agents and approvals', icon: Bot },
       { path: '/team', label: 'Team', icon: Users },
       { path: '/activity', label: 'Activity', icon: Activity },
       { path: '/integrations', label: 'Integrations', icon: Cable },
