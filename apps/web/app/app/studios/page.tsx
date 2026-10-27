@@ -4,7 +4,7 @@ import type { OrgWithRole } from '@luaflow/contracts';
 import { ArrowRight, ArrowUpRight, Gamepad2, Plus, Users } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
-import { Wordmark } from '@/components/brand';
+import { LogoMark } from '@/components/brand';
 import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
 import { QueryState } from '@/components/app/query-state';
@@ -26,11 +26,15 @@ const whole = new Intl.NumberFormat('en');
 export default function StudiosPage() {
   const orgs = useOrgs();
   return (
-    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
+    <div className="app-noise relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
       <AppWaves className="h-[560px]" />
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
-        <Link href="/" aria-label="ShipLua home" className="rounded-sm">
-          <Wordmark />
+        <Link
+          href="/"
+          aria-label="ShipLua home"
+          className="flex size-8 items-center justify-center rounded-md hover:bg-surface-2"
+        >
+          <LogoMark className="size-6" />
         </Link>
         <div className="flex items-center gap-1">
           <ThemeToggleButton className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg" />

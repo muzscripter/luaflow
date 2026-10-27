@@ -5,6 +5,7 @@ import type {
   MarketCompareResponse,
   MarketDiscoverResponse,
   MarketFacetsDto,
+  MarketThemesResponse,
   MarketFinderResponse,
   MarketGameDetailDto,
   MarketIntelDto,
@@ -145,6 +146,7 @@ export const discoveryKeys = {
     ['market', 'discover', window, genre] as const,
   finder: (query: string) => ['market', 'finder', query] as const,
   facets: ['market', 'facets'] as const,
+  themes: ['market', 'themes'] as const,
   opportunities: (query: string) => ['market', 'opportunities', query] as const,
   intel: (universeId: string) => ['market', 'intel', universeId] as const,
   compare: (ids: string) => ['market', 'compare', ids] as const,
@@ -180,6 +182,14 @@ export function useMarketFacets() {
   return useQuery({
     queryKey: discoveryKeys.facets,
     queryFn: () => apiFetch<MarketFacetsDto>('/market/facets'),
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useMarketThemes() {
+  return useQuery({
+    queryKey: discoveryKeys.themes,
+    queryFn: () => apiFetch<MarketThemesResponse>('/market/themes'),
     staleTime: 10 * 60_000,
   });
 }

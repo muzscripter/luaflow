@@ -1,5 +1,7 @@
 import type {
   ChartSnapshot,
+  GamePasses,
+  PublicGroup,
   RelatedGame,
   MarketSource,
   PublicGameStats,
@@ -97,6 +99,10 @@ export class DemoMarketSource implements MarketSource {
         favorites: g.base * 300,
         createdAt: new Date(now.getTime() - g.ageDays * DAY_MS),
         updatedAt: new Date(now.getTime() - ((Number(id) % 9) + 1) * DAY_MS),
+        description:
+          Number(id) % 3 === 0
+            ? `A sample game. Community: discord.gg/sample${id.slice(-2)}`
+            : null,
       });
     }
     return Promise.resolve(out);
@@ -137,6 +143,21 @@ export class DemoMarketSource implements MarketSource {
   creatorGames(): Promise<RelatedGame[]> {
     this.calls += 1;
     return Promise.resolve([]);
+  }
+
+  passes(universeId: string): Promise<GamePasses | null> {
+    this.calls += 1;
+    const n = Number(universeId) % 5;
+    const prices = Array.from({ length: n }, (_, i) => [25, 99, 199, 499, 1299][i] ?? 99);
+    return Promise.resolve(this.byId.has(universeId) ? { prices, count: prices.length } : null);
+  }
+
+  group(groupId: string): Promise<PublicGroup | null> {
+    this.calls += 1;
+    return Promise.resolve({
+      memberCount: (Number(groupId) % 8) * 12_000 + 800,
+      description: `Sample group. Follow us at x.com/samplestudio${groupId.slice(-1)}`,
+    });
   }
 
   chart(sortId: string): Promise<ChartSnapshot | null> {

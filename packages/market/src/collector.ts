@@ -11,6 +11,7 @@ import {
   tierFor,
   volatility,
 } from './scoring.js';
+import { median, socialLinks } from './profile.js';
 import {
   MarketRateLimited,
   type ChartSnapshot,
@@ -26,6 +27,8 @@ const SAMPLE_RETENTION_DAYS = 120;
 const CHART_RETENTION_DAYS = 90;
 /** How often one game's related list and one creator's game list are asked for again. */
 const EXPAND_EVERY_MS = 7 * DAY_MS;
+/** Games whose passes and group facts are refreshed per run, most played first. */
+const PROFILES_PER_RUN = 3;
 /** A 24-hour window counts when at least 5 of its 8 three-hour buckets have a reading. */
 const MIN_DAY_BUCKETS = 5;
 
@@ -43,6 +46,7 @@ export interface CollectorResult {
 /**
  * Keeps Market's numbers current, run by the worker every few minutes:
  * 1. reads Roblox's charts every 30 minutes; every game seen joins the tracked set,
+ *    and grows that set from related games and creator lists, and reads passes and groups,
  * 2. samples tracked games that are due, 50 per call, within a call budget,
  * 3. rescores what it sampled and re-tiers it,
  * 4. deletes old samples and chart readings.
@@ -78,6 +82,7 @@ export class MarketCollector {
     try {
       await this.readCharts(result);
       await this.expand(result);
+      await this.profile();
       await this.sampleDue(result, start);
     } catch (error) {
       if (!(error instanceof MarketRateLimited)) throw error;
@@ -219,6 +224,7 @@ export class MarketCollector {
               genre: stats.genre,
               subgenre: stats.subgenre,
               maxPlayers: stats.maxPlayers,
+              links: socialLinks(stats.description, 'game'),
               ...(u.sampledAt === null ? { firstPlaying: stats.playing } : {}),
               ...(newPeak ? { peakPlaying: stats.playing, peakAt: now } : {}),
               ...(thumbs.get(u.universeId) ? { thumbnailUrl: thumbs.get(u.universeId) } : {}),
@@ -525,6 +531,65 @@ export class MarketCollector {
       result.discovered += await this.addTracked(games, 'creator', now);
     }
   }
+
+  /**
+   * Game passes and the owning group's member count and links for the most-played games not
+   * read this week: two calls per game at most, and a group is read once for all its games.
+   */
+  private async profile() {
+    const now = this.clock();
+    const games = await this.db.marketUniverse.findMany({
+      where: {
+        hiddenAt: null,
+        isDemo: this.source.isDemo,
+        sampledAt: { not: null },
+        OR: [
+          { profiledAt: null },
+          { profiledAt: { lt: new Date(now.getTime() - EXPAND_EVERY_MS) } },
+        ],
+      },
+      orderBy: [
+        { avg7: { sort: 'desc', nulls: 'last' } },
+        { playing: { sort: 'desc', nulls: 'last' } },
+      ],
+      select: { universeId: true, creatorType: true, creatorId: true },
+      take: PROFILES_PER_RUN,
+    });
+    const groupsRead = new Set<string>();
+    for (const g of games) {
+      const passes = await this.source.passes(g.universeId).catch(this.nullUnlessLimited);
+      await this.db.marketUniverse.update({
+        where: { universeId: g.universeId },
+        data: {
+          profiledAt: now,
+          ...(passes
+            ? {
+                passCount: passes.count,
+                passMinPrice: passes.prices.length ? Math.min(...passes.prices) : null,
+                passMedianPrice: median(passes.prices),
+                passMaxPrice: passes.prices.length ? Math.max(...passes.prices) : null,
+              }
+            : {}),
+        },
+      });
+      if (g.creatorType !== 'Group' || !g.creatorId || groupsRead.has(g.creatorId)) continue;
+      groupsRead.add(g.creatorId);
+      const group = await this.source.group(g.creatorId).catch(this.nullUnlessLimited);
+      if (!group) continue;
+      await this.db.marketUniverse.updateMany({
+        where: { creatorType: 'Group', creatorId: g.creatorId },
+        data: {
+          groupMembers: group.memberCount,
+          groupLinks: socialLinks(group.description, 'group'),
+        },
+      });
+    }
+  }
+
+  private readonly nullUnlessLimited = (error: unknown): null => {
+    if (error instanceof MarketRateLimited) throw error;
+    return null;
+  };
 
   private readonly skipUnlessLimited = (error: unknown): RelatedGame[] => {
     if (error instanceof MarketRateLimited) throw error;

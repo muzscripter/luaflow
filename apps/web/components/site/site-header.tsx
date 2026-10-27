@@ -23,7 +23,8 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const signedIn = useSessionName() !== null;
+  const session = useSessionName();
+  const signedIn = typeof session === 'string';
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -72,7 +73,14 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto hidden items-center gap-2 lg:flex">
+        <div
+          className={cn(
+            'ml-auto hidden items-center gap-2 transition-opacity duration-200 lg:flex',
+            // Hold the buttons back until we know whether you're signed in, so a signed-in
+            // visitor never sees "Log in" flash first.
+            session === undefined && 'opacity-0',
+          )}
+        >
           {signedIn ? (
             <Button asChild variant="primary" size="md">
               <Link href="/app/studios">Continue to dashboard</Link>
