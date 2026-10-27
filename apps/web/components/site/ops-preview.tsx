@@ -47,26 +47,24 @@ const ATTENTION: { tone: 'danger' | 'warn' | 'idle'; title: string; detail: stri
   },
   {
     tone: 'idle',
-    title: 'Tutorial changes await your approval',
-    detail: 'Proposed by the Analytics agent',
+    title: 'A memory fix awaits your approval',
+    detail: 'Proposed by the Health agent',
   },
 ];
 
 const TONE_DOT = { danger: 'bg-danger', warn: 'bg-warn', idle: 'bg-fg-3' };
 
-/** Day 1 retention, last 14 days, in percent. v1.8 shipped on day 7. */
-const RETENTION = [
-  31.4, 31.0, 31.6, 31.2, 30.9, 31.5, 31.2, 29.6, 28.4, 27.9, 27.5, 27.3, 27.0, 27.1,
-];
+/** Crash rate, last 14 days, in percent of sessions. v1.8 shipped on day 7. */
+const CRASH_RATE = [0.42, 0.4, 0.43, 0.41, 0.39, 0.42, 0.4, 0.7, 0.86, 0.95, 1.0, 1.05, 1.1, 1.1];
 
 function Sparkline() {
   const w = 220;
   const h = 44;
-  const min = 26;
-  const max = 32;
-  const x = (i: number) => (i / (RETENTION.length - 1)) * w;
+  const min = 0.2;
+  const max = 1.3;
+  const x = (i: number) => (i / (CRASH_RATE.length - 1)) * w;
   const y = (v: number) => h - ((v - min) / (max - min)) * h;
-  const points = RETENTION.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const points = CRASH_RATE.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="h-11 w-full" preserveAspectRatio="none" aria-hidden>
       <line
@@ -84,7 +82,7 @@ function Sparkline() {
         strokeWidth="1.5"
         vectorEffect="non-scaling-stroke"
       />
-      <circle cx={x(RETENTION.length - 1)} cy={y(27.1)} r="2.5" className="fill-brand" />
+      <circle cx={x(CRASH_RATE.length - 1)} cy={y(1.1)} r="2.5" className="fill-brand" />
     </svg>
   );
 }
@@ -179,8 +177,8 @@ export function OpsPreview() {
             <p className="font-mono text-2xs text-fg-3">Tue 27 Oct, 09:00</p>
           </div>
           <p className="mt-1 max-w-[62ch] px-1 text-[13px] leading-6 text-fg-2">
-            Harbor Tycoon is steady at 4.2k concurrent. Day 1 retention fell after v1.8, the Combat
-            Update is two tasks from ready, and one change is waiting for your approval.
+            Harbor Tycoon peaked at 4.2k players today. Crash rate rose after v1.8, the Combat
+            Update is two tasks from ready, and one fix is waiting for your approval.
           </p>
 
           <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -244,7 +242,7 @@ export function OpsPreview() {
             >
               <div className="mt-3">
                 <p className="text-[13px] leading-5 text-fg">
-                  Day 1 retention fell from 31.2% to 27.1% after v1.8.
+                  Crash rate rose from 0.4% to 1.1% of sessions after v1.8.
                 </p>
                 <div className="mt-2">
                   <Sparkline />
@@ -255,7 +253,7 @@ export function OpsPreview() {
                   </div>
                 </div>
                 <p className="mt-2 text-2xs leading-4 text-fg-3">
-                  Tutorial completion dropped 9 points in the same window. Correlated, not yet a
+                  Server memory climbs with server age in the same window. Correlated, not yet a
                   proven cause.
                 </p>
               </div>
@@ -272,11 +270,11 @@ export function OpsPreview() {
             >
               <div className="mt-3">
                 <p className="text-[13px] leading-5 text-fg">
-                  Shorten tutorial step 3 and test a skip option on 20% of new players.
+                  Disconnect CombatVFX connections on despawn and pool VFX parts.
                 </p>
                 <p className="mt-1.5 text-2xs leading-4 text-fg-3">
-                  Creates 3 tasks for the gameplay team. Needs owner approval; nothing changes in
-                  the game.
+                  Creates 2 tasks for the combat team. Needs owner approval; nothing changes in the
+                  game.
                 </p>
                 <div aria-hidden className="mt-3 flex gap-2">
                   <span className="inline-flex h-7 items-center rounded-md bg-fg px-2.5 text-xs font-medium text-bg">

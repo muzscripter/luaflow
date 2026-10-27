@@ -10,27 +10,27 @@ import { cn } from '@/lib/cn';
 type StageState = 'done' | 'waiting' | 'pending';
 
 const STAGES: { name: string; state: StageState; note: string }[] = [
-  { name: 'Observe', state: 'done', note: 'Day 1 retention below its 4-week range for 5 days' },
-  { name: 'Investigate', state: 'done', note: 'Compared funnels before and after v1.8' },
-  { name: 'Plan', state: 'done', note: 'Two explanations, one testable this week' },
-  { name: 'Propose', state: 'done', note: '3 tasks and a 20% experiment' },
+  { name: 'Observe', state: 'done', note: 'Crash rate above its 4-week range since v1.8' },
+  { name: 'Investigate', state: 'done', note: 'Compared crashes, memory and Guardian findings' },
+  { name: 'Plan', state: 'done', note: 'One likely cause, checkable this week' },
+  { name: 'Propose', state: 'done', note: '2 tasks and a follow-up run' },
   { name: 'Approve', state: 'waiting', note: 'Waiting for Alex Rivera, studio owner' },
-  { name: 'Execute', state: 'pending', note: 'Create tasks and assign the gameplay team' },
-  { name: 'Verify', state: 'pending', note: 'Check retention 7 days after release' },
+  { name: 'Execute', state: 'pending', note: 'Create tasks and assign the combat team' },
+  { name: 'Verify', state: 'pending', note: 'Check crash rate 3 days after the fix ships' },
   { name: 'Report', state: 'pending', note: 'Summary in the Monday briefing' },
 ];
 
 const EVIDENCE = [
-  ['Day 1 retention', '31.2% to 27.1%', 'Analytics, 14 days'],
-  ['Tutorial completion', '82% to 73%', 'Opt-in game telemetry'],
-  ['Step 3 drop-off', '2.4x previous release', 'Opt-in game telemetry'],
-  ['Changes in v1.8', 'Tutorial step 3 reworked', 'Release notes'],
+  ['Crash rate', '0.4% to 1.1%', 'Roblox analytics, 14 days'],
+  ['Server memory', 'Climbs with server age', 'Roblox analytics'],
+  ['Guardian finding', 'CombatVFX never disconnects', 'Guardian audit of v1.8'],
+  ['Changes in v1.8', 'Combat VFX reworked', 'Release notes'],
 ];
 
 const ACTIONS = [
-  ['Shorten tutorial step 3 to one objective', 'Create task, assign Mia K.'],
-  ['Add a skip option behind a 20% flag', 'Create task, assign Jon R.'],
-  ['Compare retention cohorts after 7 days', 'Schedule a follow-up run'],
+  ['Disconnect CombatVFX connections on despawn', 'Create task, assign Mia K.'],
+  ['Pool VFX parts instead of creating one per hit', 'Create task, assign Jon R.'],
+  ['Re-check crash rate 3 days after the fix', 'Schedule a follow-up run'],
 ];
 
 function StageMarker({ state }: { state: StageState }) {
@@ -43,8 +43,8 @@ function StageMarker({ state }: { state: StageState }) {
   }
   if (state === 'waiting') {
     return (
-      <span className="flex size-5 items-center justify-center rounded-full shadow-[inset_0_0_0_1.5px_var(--color-warn)]">
-        <span className="size-1.5 rounded-full bg-warn" />
+      <span className="flex size-5 items-center justify-center rounded-full shadow-[inset_0_0_0_1.5px_var(--color-brand)]">
+        <span className="size-1.5 rounded-full bg-brand" />
       </span>
     );
   }
@@ -60,8 +60,8 @@ export function AgentRun() {
       className="overflow-hidden rounded-xl bg-surface hairline"
     >
       <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3">
-        <span className="text-[13px] text-fg">Why did Day 1 retention drop?</span>
-        <span className="font-mono text-2xs text-fg-3">Analytics agent, run 214</span>
+        <span className="text-[13px] text-fg">Why did crashes rise after v1.8?</span>
+        <span className="font-mono text-2xs text-fg-3">Health agent, run 214</span>
         <span className="ml-auto">
           <DemoDataBadge />
         </span>
@@ -86,7 +86,7 @@ export function AgentRun() {
                   className={cn(
                     'text-[13px] leading-5',
                     stage.state === 'pending' ? 'text-fg-3' : 'text-fg',
-                    stage.state === 'waiting' && 'text-warn',
+                    stage.state === 'waiting' && 'text-[#9db4ff]',
                   )}
                 >
                   {stage.name}
@@ -109,8 +109,9 @@ export function AgentRun() {
           <section>
             <h4 className="text-2xs font-medium text-fg-3">Conclusion</h4>
             <p className="mt-1.5 max-w-[60ch] text-[13px] leading-6 text-fg">
-              The drop lines up with the reworked tutorial step 3, where drop-off more than doubled.
-              This is a correlation; a 20% experiment would show whether the step is the cause.
+              Crashes rose with the reworked combat VFX: server memory climbs the longer a server
+              runs, and Guardian flags CombatVFX connections that are never cleaned up. This is a
+              correlation; fixing the leak and re-checking crash rate would confirm it.
             </p>
           </section>
 
@@ -145,7 +146,7 @@ export function AgentRun() {
               ))}
             </ul>
             <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-fg-2">
-              <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-warn" />
+              <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand" />
               Needs approval from an owner or admin. No tasks are created and nothing in the game
               changes until someone approves.
             </p>
