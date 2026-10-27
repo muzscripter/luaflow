@@ -1,5 +1,6 @@
 'use client';
 
+import { PLAYBOOK_TOPICS } from '@luaflow/playbook';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/cn';
@@ -26,6 +27,16 @@ export const DOCS_NAV = [
     items: [
       { href: '/docs/ab-testing', label: 'A/B testing' },
       { href: '/docs/remote-configs', label: 'Remote configs' },
+    ],
+  },
+  {
+    group: 'Game design playbook',
+    items: [
+      { href: '/docs/playbook', label: 'Overview' },
+      ...PLAYBOOK_TOPICS.map((topic) => ({
+        href: `/docs/playbook/${topic.id}`,
+        label: topic.title,
+      })),
     ],
   },
   {

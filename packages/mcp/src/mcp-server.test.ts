@@ -154,6 +154,35 @@ describe('McpServer', () => {
     );
   });
 
+  it('serves the design playbook to any member, with links and citable refs', async () => {
+    const { server } = setup();
+    const res = await server.handle(
+      principal('VIEWER', 'READ'),
+      rpc(1, 'tools/call', { name: 'get_playbook', arguments: { query: 'soft pity' } }),
+    );
+    const result = (
+      res.body as {
+        result: {
+          structuredContent: {
+            entries: { ref: string; url: string; onlyFitsGamesWith: string | null }[];
+          };
+        };
+      }
+    ).result;
+    expect(result.structuredContent.entries[0]).toMatchObject({
+      ref: 'playbook:pity-systems',
+      url: 'https://app.example/docs/playbook/rng#pity-systems',
+      onlyFitsGamesWith: 'random-items',
+    });
+    const list = await server.handle(principal('VIEWER', 'READ'), rpc(2, 'tools/list'));
+    const names = (list.body as { result: { tools: { name: string }[] } }).result.tools.map(
+      (tool) => tool.name,
+    );
+    expect(names).toContain('get_playbook');
+    // The per-game check needs analytics wiring this server was not given.
+    expect(names).not.toContain('get_playbook_check');
+  });
+
   it('reports bad arguments and service errors as tool errors', async () => {
     const { server } = setup();
     const bad = await server.handle(

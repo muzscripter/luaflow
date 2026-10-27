@@ -309,6 +309,16 @@ export const AGENT_READ_TOOLS = [
     detail: 'Whether a small paid test makes sense yet, from measured retention and stability.',
   },
   {
+    name: 'get_playbook',
+    label: 'Design playbook',
+    detail: 'Roblox design guidance: first minute, retention, monetization, pity and community.',
+  },
+  {
+    name: 'get_playbook_check',
+    label: 'Playbook check',
+    detail: 'What a game should work on next, from its numbers and the team’s checklist.',
+  },
+  {
     name: 'query_analytics',
     label: 'Analytics queries',
     detail: 'Any catalog metric over a date range, split, filtered or compared, with its source.',

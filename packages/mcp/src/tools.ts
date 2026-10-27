@@ -39,6 +39,8 @@ import {
   TaskListQuerySchema,
   TaskStatusSchema,
   type AdReadinessDto,
+  type PlaybookCheckDto,
+  InsightMetricIdSchema,
   type CommandCenterDto,
   type InsightsOverviewDto,
   type ReleaseImpactDto,
@@ -61,6 +63,20 @@ import {
   type TaskSummaryDto,
 } from '@luaflow/contracts';
 import { assertGame, type MembershipContext } from '@luaflow/orgs';
+import {
+  GAME_TRAITS,
+  PLAYBOOK_CHECKLIST,
+  PLAYBOOK_ETHICS,
+  PLAYBOOK_NOTE,
+  PLAYBOOK_TOPICS,
+  PLAYBOOK_TOPIC_IDS,
+  RETENTION_BARS,
+  entryNeeds,
+  playbookEntry,
+  playbookHref,
+  playbookRef,
+  searchPlaybook,
+} from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
 import { z } from 'zod';
 
@@ -137,6 +153,10 @@ export interface McpInsights {
   releaseImpact(ctx: MembershipContext, releaseId: string): Promise<ReleaseImpactDto>;
   adReadiness(ctx: MembershipContext, projectId: string): Promise<AdReadinessDto>;
 }
+/** The playbook check for one game: stored numbers and the team's answers against the playbook. */
+export interface McpPlaybook {
+  check(ctx: MembershipContext, projectId: string): Promise<PlaybookCheckDto>;
+}
 /**
  * ShipLua SDK and Roblox analytics through the structured query engine (never SQL), plus
  * experiments. The only write is a DRAFT experiment; starting one needs a person.
@@ -209,6 +229,8 @@ export interface ToolDependencies {
   insights?: McpInsights;
   /** Optional for the same reason; analytics query and experiment tools. */
   analytics?: McpAnalytics;
+  /** Optional; the per-game playbook check. The playbook itself needs nothing. */
+  playbook?: McpPlaybook;
   /** Only the MCP server proposes experiences; ShipLua's own agents don't. */
   experiences?: McpExperiences;
   /** Only the MCP server keeps work logs; they belong to the token's owner. */
@@ -531,6 +553,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     },
     ...(deps.experiences ? [experienceTool(deps.experiences, appUrl)] : []),
     ...(deps.insights ? insightTools(deps.insights) : []),
+    ...playbookTools(deps.playbook, appUrl),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
     ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
   ];
@@ -841,4 +864,86 @@ function analyticsTools(
       },
     },
   ];
+}
+
+const PLAYBOOK_FIT =
+  'Only suggest an idea when it fits this game: no crate or pity advice for a game without random rewards, no clan or plaza advice for a solo game, no price ladder for a game that sells nothing unless asked. When an idea could fit with a small change, say how. Cite ideas as "playbook:<id>" and say they are general guidance, not measurements.';
+
+/** The design playbook (always available) and, when wired in, the per-game check. */
+function playbookTools(playbook: McpPlaybook | undefined, appUrl: string): Tool[] {
+  const tools: Tool[] = [
+    {
+      name: 'get_playbook',
+      title: 'Design playbook',
+      description: `ShipLua's Roblox game design playbook: first-minute onboarding, reward loops and retention, solo versus multiplayer, monetization and price ladders, RNG with hard pity, soft pity and rising odds, paid random item rules, and community (Discord, creators, teasers). Filter by topic (${PLAYBOOK_TOPIC_IDS.join(', ')}), by a Roblox metric the idea moves, or by words. With no filter it lists the topics and the retention rules of thumb. ${PLAYBOOK_NOTE} ${PLAYBOOK_FIT} ${PLAYBOOK_ETHICS}`,
+      input: z
+        .object({
+          topic: z.enum(PLAYBOOK_TOPIC_IDS).optional(),
+          metric: InsightMetricIdSchema.optional(),
+          query: z.string().trim().max(200).optional(),
+        })
+        .strict(),
+      action: 'project.read',
+      run: (_caller, args) => {
+        const { topic, metric, query } = args as {
+          topic?: (typeof PLAYBOOK_TOPIC_IDS)[number];
+          metric?: z.infer<typeof InsightMetricIdSchema>;
+          query?: string;
+        };
+        const entries =
+          topic || metric || query ? searchPlaybook({ topic, metric, query, limit: 10 }) : [];
+        return Promise.resolve({
+          noMatch: Boolean(topic || metric || query) && entries.length === 0,
+          note: PLAYBOOK_NOTE,
+          ethics: PLAYBOOK_ETHICS,
+          topics: entries.length ? undefined : PLAYBOOK_TOPICS,
+          retentionRulesOfThumb: entries.length ? undefined : RETENTION_BARS,
+          entries: entries.map((entry) => ({
+            ref: playbookRef(entry.id),
+            topic: entry.topic,
+            title: entry.title,
+            summary: entry.summary,
+            actions: entry.actions,
+            avoid: entry.avoid ?? [],
+            moves: entry.levers,
+            onlyFitsGamesWith: entryNeeds(entry.id) ?? null,
+            example: entry.example ?? null,
+            verifyFirst: entry.verify ?? null,
+            url: `${appUrl}${playbookHref(entry)}`,
+          })),
+        });
+      },
+    },
+  ];
+  if (playbook) {
+    tools.push({
+      name: 'get_playbook_check',
+      title: 'Playbook check',
+      description: `What one game should work on next, from the playbook: which stage it is at (day 1, day 7, pricing, community), its measured retention, conversion and stability against Roblox benchmarks or the playbook's rules of thumb, the team's own checklist answers (what the game has, is missing, or where an idea is not a fit), and up to eight ideas that fit. Unanswered questions are listed: ask the member about them rather than assuming. Ideas the team marked "not a fit" are already left out. Numbers are stored Roblox analytics; quote them with their refs and never estimate missing ones. ${PLAYBOOK_FIT}`,
+      input: z.object({ projectId: IdSchema }).strict(),
+      action: 'analytics.read',
+      run: async (caller, args) => {
+        const check = await playbook.check(caller.ctx, (args as { projectId: string }).projectId);
+        const question = (id: string) =>
+          GAME_TRAITS.find((trait) => trait.id === id)?.question ??
+          PLAYBOOK_CHECKLIST.find((item) => item.id === id)?.question ??
+          id;
+        return {
+          ...check,
+          measured: check.measured.map((signal) => ({
+            ...signal,
+            target: { type: 'metric', projectId: check.project.id, metric: signal.metric },
+          })),
+          ideas: check.ideas.map((idea) => ({
+            ...idea,
+            ref: playbookRef(idea.entry),
+            topic: playbookEntry(idea.entry)?.topic ?? null,
+            url: `${appUrl}${idea.href}`,
+          })),
+          unanswered: check.unanswered.map((id) => ({ id, question: question(id) })),
+        };
+      },
+    });
+  }
+  return tools;
 }

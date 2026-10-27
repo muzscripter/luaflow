@@ -17,6 +17,16 @@ function recognise(node: Record<string, unknown>): CitedSource | null {
     }
     return { ref: node.ref as string, kind: 'metric', label: node.label as string, target };
   }
+  const ref = str(node.ref);
+  const topic = str(node.topic);
+  if (ref?.startsWith('playbook:') && title && topic) {
+    return {
+      ref,
+      kind: 'playbook',
+      label: title,
+      target: { type: 'playbook', topic, id: ref.slice('playbook:'.length) },
+    };
+  }
   if (
     typeof node.number === 'number' &&
     Number.isInteger(node.number) &&

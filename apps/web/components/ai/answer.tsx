@@ -13,6 +13,7 @@ const KIND_LABEL: Record<CitedSourceDto['kind'], string> = {
   finding: 'code review finding',
   experience: 'Experience',
   metric: 'Roblox metric',
+  playbook: 'Playbook idea',
 };
 
 /** Where a cited record opens. Targets come from ShipLua's own records, never from model text. */
@@ -40,6 +41,9 @@ export function sourceHref(
         ? href(`/experiences/${project}${metric ? `?metric=${metric}` : ''}`)
         : undefined;
     }
+    case 'playbook':
+      // The playbook is public guidance, so it opens in the resource center, not the studio.
+      return str(t.topic) && str(t.id) ? `/docs/playbook/${str(t.topic)}#${str(t.id)}` : undefined;
   }
 }
 

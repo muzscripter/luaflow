@@ -21,6 +21,7 @@
     "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
     "@luaflow/orgs": "workspace:*",
+    "@luaflow/playbook": "workspace:*",
     "@luaflow/policy": "workspace:*",
     "@luaflow/security": "workspace:*",
     "zod": "4.6.7"
