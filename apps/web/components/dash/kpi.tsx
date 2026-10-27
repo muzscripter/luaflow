@@ -136,7 +136,13 @@ export function Kpi(props: KpiProps) {
         type="button"
         onClick={onClick}
         aria-pressed={selected ?? false}
-        className={cn(TILE, INTERACTIVE, 'w-full', selectedClass, className)}
+        className={cn(
+          TILE,
+          INTERACTIVE,
+          'flex w-full flex-col justify-start',
+          selectedClass,
+          className,
+        )}
       >
         <KpiBody {...props} />
       </button>

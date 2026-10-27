@@ -3,16 +3,16 @@ import { rangeDays, type Range } from '../components/dash/range';
 import { chartValue } from './insights';
 
 /*
- * Turning the daily Roblox series ShipLua stores (35 days per metric) into what the game pages
- * draw: a window of days, its average against the window before, and the few numbers we can
- * honestly derive from two real series. Nothing here invents a value: a day missing from either
+ * Turning the daily Roblox series ShipLua stores (90 days per metric, 28 for performance ones)
+ * into what the game pages draw: a window of days, its summary against the window before, and
+ * the few numbers we can honestly derive from two real series. Nothing here invents a value: a day missing from either
  * side stays missing.
  */
 
 export { rangeDays, type Range };
 
 /** Days kept per metric by the insights job. */
-export const STORED_DAYS = 35;
+export const STORED_DAYS = 90;
 
 /** Whether a range has a full window of stored days before it to compare against. */
 export const canCompare = (range: Range): boolean => rangeDays(range) * 2 <= STORED_DAYS;
@@ -44,9 +44,14 @@ export const average = (points: { value: number }[]): number | null =>
 export const total = (points: { value: number }[]): number | null =>
   points.length === 0 ? null : points.reduce((sum, p) => sum + p.value, 0);
 
-/** Revenue adds up over days; rates and counts of players are averaged. */
-export const summarizes = (metric: InsightMetricId): 'sum' | 'average' =>
-  metric === 'DailyRevenue' ? 'sum' : 'average';
+export const highest = (points: { value: number }[]): number | null =>
+  points.length === 0 ? null : Math.max(...points.map((p) => p.value));
+
+export type Summary = 'sum' | 'average' | 'max';
+
+/** Revenue adds up over days; a daily peak is read at its highest; the rest are averaged. */
+export const summarizes = (metric: InsightMetricId): Summary =>
+  metric === 'DailyRevenue' ? 'sum' : metric === 'PeakConcurrentPlayers' ? 'max' : 'average';
 
 export interface WindowSummary {
   value: number | null;
@@ -58,15 +63,11 @@ export interface WindowSummary {
   days: number;
 }
 
-export function summarize(
-  points: MetricPointDto[],
-  range: Range,
-  how: 'sum' | 'average',
-): WindowSummary {
+export function summarize(points: MetricPointDto[], range: Range, how: Summary): WindowSummary {
   const days = rangeDays(range);
   const now = lastDays(points, days);
   const before = canCompare(range) ? priorDays(points, days) : [];
-  const pick = how === 'sum' ? total : average;
+  const pick = how === 'sum' ? total : how === 'max' ? highest : average;
   const value = pick(now);
   // A short previous window would compare unlike with unlike.
   const previous = before.length >= Math.ceil(days * 0.8) ? pick(before) : null;
@@ -109,6 +110,31 @@ export function revenuePerDailyUser(
     out.push({
       date: point.date,
       value: point.value / day.value,
+      status: tentative ? 'Projected' : point.status,
+    });
+  }
+  return out;
+}
+
+/**
+ * Hours played each day: Roblox's playtime per daily player times daily players, for days where
+ * Roblox reported both. Derived, so the page labels it as such.
+ */
+export function hoursPlayed(
+  playtimePerPlayer: MetricPointDto[],
+  dau: MetricPointDto[],
+): MetricPointDto[] {
+  const players = new Map(dau.map((p) => [p.date, p]));
+  const out: MetricPointDto[] = [];
+  for (const point of playtimePerPlayer) {
+    const day = players.get(point.date);
+    if (!day) continue;
+    const tentative =
+      (point.status !== null && point.status !== 'Valid') ||
+      (day.status !== null && day.status !== 'Valid');
+    out.push({
+      date: point.date,
+      value: (point.value * day.value) / 60,
       status: tentative ? 'Projected' : point.status,
     });
   }

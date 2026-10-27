@@ -15,7 +15,7 @@ export interface DashboardFilters {
 interface FiltersContextValue extends DashboardFilters {
   setRange: (range: Range) => void;
   setCompare: (compare: boolean) => void;
-  /** Ranges this page offers (e.g. no 35d for Roblox analytics, which keeps 28 days). */
+  /** Ranges this page offers (e.g. only up to 28d for performance metrics). */
   ranges: readonly Range[];
 }
 
@@ -78,7 +78,7 @@ export function useDashboardFilters(): FiltersContextValue {
   return value;
 }
 
-/** A segmented 7d / 14d / 28d / 35d control bound to the dashboard filters. */
+/** A segmented 7d / 14d / 28d / 90d control bound to the dashboard filters. */
 export function DateRangeSelect({ className }: { className?: string }) {
   const { range, ranges, setRange } = useDashboardFilters();
   return (

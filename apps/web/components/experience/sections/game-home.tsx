@@ -27,6 +27,8 @@ import {
   GameFilterBar,
   GameFilters,
   InsightsStatus,
+  BenchmarksCard,
+  HoursPlayedKpi,
   MetricKpis,
   MetricTrend,
   useGameInsights,
@@ -38,12 +40,12 @@ const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
 
 const KPIS: InsightMetricId[] = [
   'DailyActiveUsers',
+  'PeakConcurrentPlayers',
   'ForwardD1Retention',
   'ForwardD7Retention',
   'AverageSessionLengthMinutes',
   'ClientCrashRate15m',
   'DailyRevenue',
-  'PayingUsersCVR',
 ];
 
 /** The game's front page: who it is, then either how to connect it or its numbers. */
@@ -166,11 +168,18 @@ function Numbers() {
   return (
     <AnalyticsGate>
       <div className="space-y-6">
-        <MetricKpis metrics={KPIS} selected={selected} onSelect={select} />
+        <MetricKpis
+          metrics={KPIS}
+          selected={selected}
+          onSelect={select}
+          extra={<HoursPlayedKpi />}
+          minTileWidth="8.5rem"
+        />
         <MetricTrend metrics={[selected]} kind="area" height={280} />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
           <RecentReleases />
           <HealthSummary />
+          <BenchmarksCard />
         </div>
         <WorthAsking project={project} />
         <AdReadiness project={project} />

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   canCompare,
+  hoursPlayed,
   joinByDate,
   lastDays,
   priorDays,
   revenuePerDailyUser,
   shiftDay,
   summarize,
+  summarizes,
 } from './game-metrics';
 
 const day = (n: number) => shiftDay('2026-10-01', n);
@@ -22,7 +24,8 @@ describe('windows', () => {
 
   it('compares only when the stored days cover two windows', () => {
     expect(canCompare('14d')).toBe(true);
-    expect(canCompare('28d')).toBe(false);
+    expect(canCompare('28d')).toBe(true);
+    expect(canCompare('90d')).toBe(false);
   });
 });
 
@@ -46,6 +49,16 @@ describe('summarize', () => {
     expect(result.tentative).toBe(true);
   });
 
+  it('reads a daily peak at its highest day', () => {
+    expect(summarizes('PeakConcurrentPlayers')).toBe('max');
+    const points = ['2026-10-01', '2026-10-02', '2026-10-03'].map((date, i) => ({
+      date,
+      value: [40, 90, 60][i]!,
+      status: null,
+    }));
+    expect(summarize(points, '7d', 'max').value).toBe(90);
+  });
+
   it('gives no change when the previous window is mostly missing', () => {
     const result = summarize(series([1, 1, 1, 1, 1, 1, 1, 2]), '7d', 'average');
     expect(result.previous).toBeNull();
@@ -59,6 +72,12 @@ describe('derived series', () => {
     const dau = series([10, 0]);
     expect(revenuePerDailyUser(revenue, dau)).toEqual([
       { date: day(0), value: 10, status: 'Valid' },
+    ]);
+  });
+
+  it('turns playtime per player into hours played', () => {
+    expect(hoursPlayed(series([30, 60]), series([120]))).toEqual([
+      { date: day(0), value: 60, status: 'Valid' },
     ]);
   });
 

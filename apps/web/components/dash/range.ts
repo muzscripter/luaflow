@@ -1,9 +1,9 @@
 /**
- * Date ranges for dashboards. Roblox keeps analytics for 28 days, so 35d exists only for
- * series LuaFlow stores itself; callers decide which ranges they offer.
+ * Date ranges for dashboards. Roblox keeps performance metrics for 28 days and the rest for
+ * years; ShipLua stores 90 days of the standard ones. Callers decide which ranges they offer.
  */
 
-export const RANGES = ['7d', '14d', '28d', '35d'] as const;
+export const RANGES = ['7d', '14d', '28d', '90d'] as const;
 export type Range = (typeof RANGES)[number];
 export const DEFAULT_RANGE: Range = '28d';
 
@@ -14,7 +14,7 @@ export function isRange(value: unknown): value is Range {
 }
 
 export function rangeDays(range: Range): number {
-  return { '7d': 7, '14d': 14, '28d': 28, '35d': 35 }[range];
+  return { '7d': 7, '14d': 14, '28d': 28, '90d': 90 }[range];
 }
 
 /** "Last 28 days", for labels and screen readers. */

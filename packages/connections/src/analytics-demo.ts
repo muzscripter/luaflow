@@ -96,6 +96,16 @@ export function demoMetric(universeId: string, query: MetricQuery): MetricSeries
       return [series((_t, i) => Math.round(5200 + noise(seed, i + 51) * 1400))];
     case 'PayingUsersCVR':
       return [series((_t, i) => 0.011 + noise(seed, i + 61) * 0.003)];
+    case 'AveragePlayTimeMinutesPerDAU':
+      return [series((_t, i) => 24 + noise(seed, i + 71) * 5)];
+    case 'ForwardD30Retention':
+      return [
+        series((t, i) =>
+          t.getTime() > query.endTime.getTime() - 30 * 86_400_000
+            ? null
+            : 0.021 + noise(seed, i + 81) * 0.004,
+        ),
+      ];
     default:
       return [];
   }

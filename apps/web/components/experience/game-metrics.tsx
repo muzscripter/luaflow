@@ -6,6 +6,7 @@ import { Suspense, useMemo, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import {
   ChartFrame,
+  DashCard,
   DashboardFiltersProvider,
   DataTable,
   dataTableColumns,
@@ -27,6 +28,7 @@ import { timeAgo } from '@/lib/format';
 import {
   canCompare,
   chartPoints,
+  hoursPlayed,
   joinByDate,
   lastDays,
   priorDays,
@@ -193,28 +195,35 @@ export function MetricKpis({
   metrics,
   selected,
   onSelect,
+  extra,
+  minTileWidth = '9.5rem',
 }: {
   metrics: InsightMetricId[];
   selected?: InsightMetricId;
   onSelect?: (metric: InsightMetricId) => void;
+  /** Tiles that are not a stored metric, e.g. a derived number; drawn after the rest. */
+  extra?: ReactNode;
+  minTileWidth?: string;
 }) {
   const { metric } = useGameInsights();
   const { range, compare } = useMetricWindow();
   return (
-    <KpiRow label="Key numbers" minTileWidth="9.5rem">
+    <KpiRow label="Key numbers" minTileWidth={minTileWidth}>
       {metrics.map((id) => {
         const m = metric(id);
         if (!m) return null;
         const summary = summarize(m.points, range, summarizes(id));
         const spark = lastDays(m.points, rangeDays(range));
         const tentativeFrom = spark.findIndex((p) => p.status !== null && p.status !== 'Valid');
-        const label = summarizes(id) === 'sum' ? `${m.label}, total` : m.label;
+        const how = summarizes(id);
+        const label = how === 'sum' ? `${m.label}, total` : m.label;
         return (
           <Kpi
             key={id}
             label={label}
             value={formatMetric(m.unit, summary.value)}
             tentative={summary.tentative}
+            {...(how === 'max' ? { hint: 'Highest day in range' } : {})}
             spark={spark.map((p) => chartValue(m.unit, p.value))}
             {...(tentativeFrom >= 0 ? { sparkTentativeFrom: tentativeFrom } : {})}
             {...(compare
@@ -232,7 +241,114 @@ export function MetricKpis({
           />
         );
       })}
+      {extra}
     </KpiRow>
+  );
+}
+
+/**
+ * Total hours played over the range: Roblox's playtime per daily player times its daily players,
+ * on days where it reported both. Derived, and the tile says so.
+ */
+export function HoursPlayedKpi() {
+  const { metric } = useGameInsights();
+  const { range, compare } = useMetricWindow();
+  const playtime = metric('AveragePlayTimeMinutesPerDAU');
+  const dau = metric('DailyActiveUsers');
+  if (!playtime || !dau) return null;
+  const daily = hoursPlayed(playtime.points, dau.points);
+  const summary = summarize(daily, range, 'sum');
+  const spark = lastDays(daily, rangeDays(range));
+  return (
+    <Kpi
+      label="Hours played, total"
+      value={formatMetric('count', summary.value === null ? null : Math.round(summary.value))}
+      hint="Playtime × daily players"
+      tentative={summary.tentative}
+      spark={spark.map((p) => p.value)}
+      {...(compare
+        ? {
+            delta: {
+              value: summary.change,
+              better: 'higher',
+              period: `prior ${rangeDays(range)} days`,
+            },
+          }
+        : {})}
+      state={summary.value === null ? 'empty' : 'ready'}
+      stateText="Needs playtime and daily players"
+    />
+  );
+}
+
+/**
+ * This game against similar experiences, from Roblox's benchmarks API, which Roblox calls
+ * experimental. Each row places the game's number on a track between the median and the strong
+ * end Roblox gives (90th percentile, or 10th where lower is better).
+ */
+export function BenchmarksCard() {
+  const { data, metric } = useGameInsights();
+  const { range } = useMetricWindow();
+  const rows = (data?.benchmarks ?? []).flatMap((b) => {
+    const m = metric(b.metric);
+    const median = b.percentiles.find((p) => p.percentile === '50')?.value;
+    const strong = b.percentiles.find((p) => p.percentile !== '50');
+    if (!m || median === undefined) return [];
+    const own = summarize(m.points, range, summarizes(b.metric)).value;
+    return [{ b, m, median, strong, own }];
+  });
+  return (
+    <DashCard
+      title="Compared with similar experiences"
+      description="Roblox benchmarks, an experimental API"
+    >
+      {rows.length === 0 ? (
+        <p className="text-xs text-fg-3">
+          Roblox returned no benchmarks for this game yet. They need enough players to compare.
+        </p>
+      ) : (
+        <ul className="space-y-3.5">
+          {rows.map(({ b, m, median, strong, own }) => {
+            const top = Math.max(own ?? 0, median, strong?.value ?? 0) * 1.15 || 1;
+            const at = (v: number) => `${Math.min(Math.max(v / top, 0), 1) * 100}%`;
+            const lowerBetter = m.better === 'lower';
+            const ahead = own !== null && (lowerBetter ? own <= median : own >= median);
+            return (
+              <li key={b.metric} className="text-[13px]">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-fg-2">{b.label}</span>
+                  <span className="shrink-0 text-fg tabular-nums">{formatMetric(m.unit, own)}</span>
+                </div>
+                <div className="relative mt-1.5 h-1.5 rounded-full bg-surface-3" aria-hidden>
+                  {own !== null ? (
+                    <span
+                      className={cn(
+                        'absolute inset-y-0 left-0 rounded-full',
+                        ahead ? 'bg-accent' : 'bg-fg-4',
+                      )}
+                      style={{ width: at(own) }}
+                    />
+                  ) : null}
+                  <span className="absolute -inset-y-1 w-px bg-fg-2" style={{ left: at(median) }} />
+                  {strong ? (
+                    <span
+                      className="absolute -inset-y-1 w-px bg-fg-3"
+                      style={{ left: at(strong.value) }}
+                    />
+                  ) : null}
+                </div>
+                <p className="mt-1 text-2xs text-fg-3 tabular-nums">
+                  Median {formatMetric(m.unit, median)}
+                  {strong
+                    ? ` · ${lowerBetter ? 'best 10%' : 'top 10%'} ${formatMetric(m.unit, strong.value)}`
+                    : ''}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </DashCard>
   );
 }
 

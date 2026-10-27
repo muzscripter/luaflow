@@ -12,7 +12,7 @@ describe('rangeDays', () => {
     expect(rangeDays('7d')).toBe(7);
     expect(rangeDays('14d')).toBe(14);
     expect(rangeDays('28d')).toBe(28);
-    expect(rangeDays('35d')).toBe(35);
+    expect(rangeDays('90d')).toBe(90);
   });
   it('recognises only known ranges', () => {
     expect(isRange('28d')).toBe(true);

@@ -11,6 +11,7 @@ import {
   GameFilterBar,
   GameFilters,
   InsightsStatus,
+  HoursPlayedKpi,
   MetricKpis,
   MetricTrend,
   useGameInsights,
@@ -19,9 +20,12 @@ import { SectionPage } from '../section';
 
 const METRICS: InsightMetricId[] = [
   'DailyActiveUsers',
+  'PeakConcurrentPlayers',
   'ForwardD1Retention',
   'ForwardD7Retention',
+  'ForwardD30Retention',
   'AverageSessionLengthMinutes',
+  'AveragePlayTimeMinutesPerDAU',
 ];
 
 export function EngagementPage() {
@@ -39,19 +43,26 @@ function Engagement() {
   return (
     <SectionPage
       title="Engagement"
-      description="Daily players, day 1 and day 7 retention and session length, as Roblox reports them."
+      description="Daily and peak players, day 1, 7 and 30 retention, and time in game, as Roblox reports them."
       filters={<GameFilterBar right={<InsightsStatus data={data} />} />}
     >
       <AnalyticsGate>
-        <MetricKpis metrics={METRICS} />
-        <MetricTrend metrics={['DailyActiveUsers']} kind="area" height={240} />
+        <MetricKpis metrics={METRICS} extra={<HoursPlayedKpi />} minTileWidth="8.5rem" />
+        <div className="grid gap-6 xl:grid-cols-2">
+          <MetricTrend metrics={['DailyActiveUsers']} kind="area" height={240} />
+          <MetricTrend metrics={['PeakConcurrentPlayers']} kind="area" height={240} />
+        </div>
         <div className="grid gap-6 xl:grid-cols-2">
           <MetricTrend
-            metrics={['ForwardD1Retention', 'ForwardD7Retention']}
+            metrics={['ForwardD1Retention', 'ForwardD7Retention', 'ForwardD30Retention']}
             title="Retention"
-            subtitle="Share of a day’s new players who came back 1 and 7 days later."
+            subtitle="Share of a day’s new players who came back 1, 7 and 30 days later."
           />
-          <MetricTrend metrics={['AverageSessionLengthMinutes']} />
+          <MetricTrend
+            metrics={['AverageSessionLengthMinutes', 'AveragePlayTimeMinutesPerDAU']}
+            title="Time in game"
+            subtitle="Minutes per session, and minutes per daily player across all their sessions."
+          />
         </div>
         <ChartFrame
           title="Retention by cohort"
