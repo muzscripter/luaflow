@@ -1,12 +1,15 @@
 import { createPrismaClient } from '@luaflow/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MarketCollector } from './collector.js';
+import { MarketDiscoveryService } from './discovery.service.js';
 import { MarketService } from './market.service.js';
 import {
   MarketRateLimited,
   type ChartSnapshot,
+  type GamePasses,
   type MarketSource,
   type PublicGameStats,
+  type PublicGroup,
   type PublicVotes,
   type RelatedGame,
 } from './source.js';
@@ -62,6 +65,16 @@ class FakeSource implements MarketSource {
     return Promise.resolve([]);
   }
 
+  passes(): Promise<GamePasses | null> {
+    this.tick();
+    return Promise.resolve({ prices: [50, 400, 100], count: 3 });
+  }
+
+  group(): Promise<PublicGroup | null> {
+    this.tick();
+    return Promise.resolve({ memberCount: 1234, description: 'Socials: discord.gg/growth' });
+  }
+
   history(universeId: string, days: number) {
     const out: { at: Date; playing: number }[] = [];
     for (let t = NOW.getTime() - days * DAY; t < NOW.getTime() - 3_600_000; t += 3 * 3_600_000) {
@@ -90,6 +103,7 @@ class FakeSource implements MarketSource {
         favorites: 5_000,
         createdAt: new Date(NOW.getTime() - 300 * DAY),
         updatedAt: new Date(NOW.getTime() - 2 * DAY),
+        description: 'Follow x.com/growthstudio',
       });
     }
     return Promise.resolve(out);
@@ -191,6 +205,25 @@ describe('market collector and lists', () => {
     const result = await collector.run();
     expect(result.hidden).toBeGreaterThanOrEqual(1);
     await expect(market.game(FALLING)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('reads passes, group facts and social links into the game profile', async () => {
+    const rising = await db.marketUniverse.findUniqueOrThrow({ where: { universeId: RISING } });
+    expect(rising.passCount).toBe(3);
+    expect(rising.passMedianPrice).toBe(100);
+    expect(rising.groupMembers).toBe(1234);
+    const intel = await new MarketDiscoveryService(db, source, { clock: () => NOW }).intel(RISING);
+    expect(intel.profile.links).toEqual([
+      { kind: 'x', url: 'https://x.com/growthstudio', from: 'game' },
+      { kind: 'discord', url: 'https://discord.gg/growth', from: 'group' },
+    ]);
+    expect(intel.profile.communityUrl).toBe('https://www.roblox.com/communities/502');
+    expect(intel.profile.passes).toEqual({
+      count: 3,
+      minPrice: 50,
+      medianPrice: 100,
+      maxPrice: 400,
+    });
   });
 
   it('stops the run when Roblox rate limits', async () => {

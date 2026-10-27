@@ -16,6 +16,20 @@ export interface PublicGameStats {
   favorites: number;
   createdAt: Date | null;
   updatedAt: Date | null;
+  /** The public description, only read for social links; never stored or shown. */
+  description: string | null;
+}
+
+/** Prices in Robux of a game's passes that are for sale. */
+export interface GamePasses {
+  prices: number[];
+  count: number;
+}
+
+/** A Roblox group's public page facts. */
+export interface PublicGroup {
+  memberCount: number;
+  description: string | null;
 }
 
 export interface PublicVotes {
@@ -61,6 +75,10 @@ export interface MarketSource {
   related(universeId: string): Promise<RelatedGame[]>;
   /** Public games of one user or group, newest first. */
   creatorGames(type: 'User' | 'Group', creatorId: string): Promise<RelatedGame[]>;
+  /** Game passes listed for one experience (public, no cookie). */
+  passes(universeId: string): Promise<GamePasses | null>;
+  /** A group's member count and description (public, no cookie). */
+  group(groupId: string): Promise<PublicGroup | null>;
   chart(sortId: string): Promise<ChartSnapshot | null>;
   universeOfPlace(placeId: string): Promise<string | null>;
   /** Demo only: made-up past readings so a fresh dev database has trends to show. */
@@ -100,6 +118,7 @@ const GamesResponse = z.object({
       playing: count,
       visits: count,
       favoritedCount: count,
+      description: z.string().nullish().catch(null),
       genre_l1: z.string().nullish().catch(null),
       genre: z.string().nullish().catch(null),
       genre_l2: z.string().nullish().catch(null),
@@ -175,6 +194,22 @@ const SortContentResponse = z.object({
     .catch([]),
 });
 
+const GamePassesResponse = z.object({
+  gamePasses: z
+    .array(
+      z.object({
+        isForSale: z.boolean().catch(false),
+        price: z.number().int().nonnegative().nullish().catch(null),
+      }),
+    )
+    .catch([]),
+});
+
+const GroupResponse = z.object({
+  memberCount: count,
+  description: z.string().nullish().catch(null),
+});
+
 const UniverseOfPlace = z.object({ universeId: z.number().int().positive().nullable() });
 
 function genreOf(value: string | null | undefined): string | null {
@@ -229,6 +264,7 @@ export class RobloxMarketSource implements MarketSource {
         favorites: g.favoritedCount,
         createdAt: g.created,
         updatedAt: g.updated,
+        description: g.description ? clean(g.description, 4000) : null,
       });
     }
     return out;
@@ -298,6 +334,27 @@ export class RobloxMarketSource implements MarketSource {
         ? [{ universeId: g.id, rootPlaceId: g.rootPlace.id, name: clean(g.name, 200) }]
         : [],
     );
+  }
+
+  async passes(universeId: string): Promise<GamePasses | null> {
+    if (valid([universeId]).length === 0) return null;
+    const body = await this.get(
+      `https://apis.roblox.com/game-passes/v1/universes/${universeId}/game-passes?passView=Full&pageSize=100`,
+      GamePassesResponse,
+    );
+    const prices = body.gamePasses.flatMap((p) =>
+      p.isForSale && p.price !== null && p.price !== undefined ? [p.price] : [],
+    );
+    return { prices, count: prices.length };
+  }
+
+  async group(groupId: string): Promise<PublicGroup | null> {
+    if (valid([groupId]).length === 0) return null;
+    const body = await this.get(`https://groups.roblox.com/v1/groups/${groupId}`, GroupResponse);
+    return {
+      memberCount: body.memberCount,
+      description: body.description ? clean(body.description, 4000) : null,
+    };
   }
 
   async chart(sortId: string): Promise<ChartSnapshot | null> {

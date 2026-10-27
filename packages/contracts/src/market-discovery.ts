@@ -172,7 +172,13 @@ export type MarketDiscoverQuery = z.infer<typeof MarketDiscoverQuerySchema>;
 
 export const MarketDiscoverResponseSchema = z.object({
   sections: z.array(
-    z.object({ key: MarketSectionSchema, games: z.array(MarketCardSchema), total: z.number() }),
+    z.object({
+      key: MarketSectionSchema,
+      games: z.array(MarketCardSchema),
+      total: z.number(),
+      /** Set when our own history is still thin and the row is filled from Roblox's chart. */
+      fallback: z.enum(['roblox-trending', 'roblox-up-and-coming']).nullable(),
+    }),
   ),
   tracked: z.number().int().nonnegative(),
   /** Games with a comparable week of readings, so growth lists are honest about coverage. */
@@ -262,6 +268,76 @@ export const MarketMilestoneSchema = z.object({
   text: z.string(),
 });
 
+export const MARKET_LINK_KINDS = [
+  'discord',
+  'x',
+  'youtube',
+  'tiktok',
+  'twitch',
+  'guilded',
+  'instagram',
+] as const;
+export const MarketSocialLinkSchema = z.object({
+  kind: z.enum(MARKET_LINK_KINDS),
+  url: z.url(),
+  /** Where we found it: the game's or the owning group's public description. */
+  from: z.enum(['game', 'group']),
+});
+export type MarketSocialLink = z.infer<typeof MarketSocialLinkSchema>;
+
+/**
+ * Public contact routes and honest estimates for one game. Estimates are derived from our own
+ * readings and say how; nothing here is Roblox's private revenue or retention data.
+ */
+export const MarketProfileSchema = z.object({
+  robloxUrl: z.url(),
+  /** The owning group's page (where Roblox shows its social links), or the creator profile. */
+  communityUrl: z.url().nullable(),
+  communityMembers: z.number().int().nonnegative().nullable(),
+  links: z.array(MarketSocialLinkSchema),
+  passes: z
+    .object({
+      count: z.number().int().nonnegative(),
+      minPrice: z.number().int().nullable(),
+      medianPrice: z.number().int().nullable(),
+      maxPrice: z.number().int().nullable(),
+    })
+    .nullable(),
+  profiledAt: z.iso.datetime().nullable(),
+  estimates: z.object({
+    /** Average minutes per visit: concurrent players x 1440 / visits per day (Little's law). */
+    visitMinutes: z.number().nullable(),
+    visitBasis: z.enum(['7d', '24h']).nullable(),
+    visitsPerDay: z.number().nullable(),
+    favoritesPer1kVisits: z.number().nullable(),
+    /** Best rank on Roblox's Top Earning chart in the last 7 days, a real revenue signal. */
+    topEarningRank: z.number().int().positive().nullable(),
+  }),
+});
+export type MarketProfileDto = z.infer<typeof MarketProfileSchema>;
+
+export const MarketThemeSchema = z.object({
+  /** Lower-case word from game names ("bike") or a Roblox subgenre ("Obby"). */
+  theme: z.string(),
+  kind: z.enum(['word', 'subgenre']),
+  games: z.number().int().positive(),
+  /** Games with a comparable week of readings, and their combined change. */
+  scored: z.number().int().nonnegative(),
+  change7: z.number().nullable(),
+  avg7: z.number(),
+  /** How many of them are on Roblox's Trending or Up-and-coming charts right now. */
+  onCharts: z.number().int().nonnegative(),
+  top: z.array(
+    z.object({ universeId: z.string(), name: z.string(), iconUrl: z.string().nullable() }),
+  ),
+});
+export type MarketThemeDto = z.infer<typeof MarketThemeSchema>;
+export const MarketThemesResponseSchema = z.object({
+  themes: z.array(MarketThemeSchema),
+  isDemo: z.boolean(),
+});
+export type MarketThemesResponse = z.infer<typeof MarketThemesResponseSchema>;
+
 export const MarketIntelSchema = z.object({
   game: MarketCardSchema,
   /** Hourly averages for the last 7 days, from raw readings. */
@@ -283,6 +359,7 @@ export const MarketIntelSchema = z.object({
       observedAt: z.iso.datetime(),
     }),
   ),
+  profile: MarketProfileSchema,
   isDemo: z.boolean(),
 });
 export type MarketIntelDto = z.infer<typeof MarketIntelSchema>;

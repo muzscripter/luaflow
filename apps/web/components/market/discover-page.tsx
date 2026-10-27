@@ -6,9 +6,10 @@ import {
   type MarketCardDto,
   type MarketDiscoverResponse,
   type MarketSection,
+  type MarketThemeDto,
   type MarketWindow,
 } from '@luaflow/contracts';
-import { ChevronLeft, ChevronRight, Info, Search, Sparkles, TrendingUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, Info, Search, Sparkles, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
@@ -17,7 +18,14 @@ import { ToggleGroup } from '@/components/dash';
 import { EmptyState } from '@/components/states';
 import { Input, Select } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
-import { SECTION_INFO, WINDOW_LABEL, useMarketDiscover, useMarketFacets } from '@/lib/market';
+import {
+  SECTION_INFO,
+  WINDOW_LABEL,
+  useMarketDiscover,
+  useMarketFacets,
+  useMarketThemes,
+} from '@/lib/market';
+import { GameImage, Growth } from './bits';
 import { GameCard, GameCardSkeleton } from './game-card';
 import { MarketMeta, MarketShell } from './shell';
 
@@ -179,6 +187,7 @@ function DiscoverBody({
           featured
         />
       ) : null}
+      <Themes />
       {(
         ['trending', 'fastest', 'rising', 'recent', 'popular', 'gainers', 'drops', 'gems'] as const
       ).map((key) => {
@@ -191,6 +200,7 @@ function DiscoverBody({
             total={s.total}
             window={window}
             genre={genre}
+            fallback={s.fallback}
           />
         ) : null;
       })}
@@ -213,6 +223,7 @@ function Row({
   window,
   genre,
   featured = false,
+  fallback = null,
 }: {
   sectionKey: MarketSection;
   games: MarketCardDto[];
@@ -220,6 +231,7 @@ function Row({
   window: MarketWindow;
   genre: string | null;
   featured?: boolean;
+  fallback?: MarketDiscoverResponse['sections'][number]['fallback'];
 }) {
   const { href } = useOrg();
   const info = SECTION_INFO[sectionKey];
@@ -248,7 +260,17 @@ function Row({
             {info.title}
             <span className="font-mono text-xs font-normal text-fg-3 tabular-nums">{total}</span>
           </h2>
-          <p className="mt-0.5 max-w-2xl text-xs text-fg-3">{info.about}</p>
+          <p className="mt-0.5 max-w-2xl text-xs text-fg-3">
+            {info.about}
+            {fallback ? (
+              <span className="text-fg-2">
+                {' '}
+                Topped up from Roblox&apos;s{' '}
+                {fallback === 'roblox-trending' ? 'Trending' : 'Up-and-coming'} chart while our own
+                history builds.
+              </span>
+            ) : null}
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {games.length > 0 ? (
@@ -318,5 +340,70 @@ function Row({
         </div>
       )}
     </section>
+  );
+}
+
+/** Themes gaining players across several games, e.g. every "bike" game at once. */
+function Themes() {
+  const themes = useMarketThemes();
+  const list = themes.data?.themes ?? [];
+  if (list.length === 0) return null;
+  return (
+    <section aria-labelledby="market-themes">
+      <div className="mb-3">
+        <h2
+          id="market-themes"
+          className="flex items-center gap-1.5 text-base font-semibold tracking-[-0.01em]"
+        >
+          <Flame className="size-4 text-brand" aria-hidden />
+          Trending themes
+        </h2>
+        <p className="mt-0.5 max-w-2xl text-xs text-fg-3">
+          Words and Roblox subgenres shared by three or more tracked games, ranked by their combined
+          week-over-week players and how many are on Roblox&apos;s Trending and Up-and-coming
+          charts.
+        </p>
+      </div>
+      <div className="scrollbar-thin -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+        {list.map((t) => (
+          <ThemeCard key={`${t.kind}:${t.theme}`} theme={t} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ThemeCard({ theme }: { theme: MarketThemeDto }) {
+  const { href } = useOrg();
+  const q = new URLSearchParams({ sort: 'trending' });
+  if (theme.kind === 'word') q.set('q', theme.theme);
+  else q.set('subgenre', theme.theme);
+  return (
+    <Link
+      href={`${href('/market/finder')}?${q.toString()}`}
+      className="group w-[230px] shrink-0 snap-start rounded-xl bg-surface p-3 hairline transition-shadow hover:shadow-pop"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="truncate text-sm font-medium capitalize">
+          {theme.kind === 'word' ? `${theme.theme} games` : theme.theme}
+        </p>
+        <Growth value={theme.change7} className="shrink-0 text-xs" />
+      </div>
+      <p className="mt-0.5 text-2xs text-fg-3">
+        {theme.games} games
+        {theme.onCharts > 0 ? ` · ${theme.onCharts} on Roblox charts` : ''}
+        {theme.change7 === null ? ' · growth once a week is read' : ''}
+      </p>
+      <div className="mt-2 flex -space-x-1.5">
+        {theme.top.map((g) => (
+          <GameImage
+            key={g.universeId}
+            game={{ ...g, thumbnailUrl: null }}
+            wide={false}
+            className="size-8 rounded-md ring-2 ring-surface"
+          />
+        ))}
+      </div>
+    </Link>
   );
 }

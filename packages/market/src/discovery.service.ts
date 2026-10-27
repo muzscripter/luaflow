@@ -18,6 +18,9 @@ import {
   type MarketOpportunitiesQuery,
   type MarketOpportunitiesResponse,
   type MarketOpportunityKind,
+  type MarketProfileDto,
+  type MarketThemeDto,
+  type MarketThemesResponse,
   type MarketStudioCardDto,
   type MarketStudioDetailDto,
   type MarketStudiosQuery,
@@ -27,6 +30,7 @@ import {
 import { Prisma, type DatabaseClient } from '@luaflow/db';
 import { explain } from './explain.js';
 import { gameDto, type MarketUniverseRow } from './market.service.js';
+import { storedLinks, themeWords, visitMinutes } from './profile.js';
 import { MIN_COVERAGE, foundEarly, opportunityScore, percentChange } from './scoring.js';
 import type { MarketSource } from './source.js';
 
@@ -34,6 +38,13 @@ const DAY_MS = 86_400_000;
 const SECTION_SIZE = 12;
 const OPPORTUNITY_PAGE = 12;
 const STUDIO_PAGE = 24;
+/** A discovery row this thin is topped up from Roblox's own chart while our history builds. */
+const THIN_SECTION = 6;
+const SECTION_FALLBACK = {
+  trending: { sortId: 'top-trending', label: 'roblox-trending' },
+  rising: { sortId: 'up-and-coming', label: 'roblox-up-and-coming' },
+} as const;
+const THEME_MIN_GAMES = 3;
 
 const WINDOW_COLUMNS: Record<MarketWindow, { avg: Prisma.Sql; prior: Prisma.Sql }> = {
   '24h': { avg: Prisma.sql`avg_1`, prior: Prisma.sql`prior_1` },
@@ -273,7 +284,21 @@ export class MarketDiscoveryService {
           pageSize: SECTION_SIZE,
         });
         const { rows, total, now } = await this.search(q);
-        return { key, games: rows.map((u) => cardDto(u, now)), total };
+        const games = rows.map((u) => cardDto(u, now));
+        const fallback = key === 'trending' || key === 'rising' ? SECTION_FALLBACK[key] : null;
+        if (!fallback || games.length >= THIN_SECTION) {
+          return { key, games, total, fallback: null };
+        }
+        const extra = await this.chartGames(fallback.sortId, query.genre, SECTION_SIZE);
+        const have = new Set(games.map((g) => g.universeId));
+        const added = extra.filter((u) => !have.has(u.universeId)).map((u) => cardDto(u, now));
+        const merged = [...games, ...added].slice(0, SECTION_SIZE);
+        return {
+          key,
+          games: merged,
+          total: Math.max(total, merged.length),
+          fallback: added.length > 0 ? fallback.label : null,
+        };
       }),
     );
     const scored = await this.db.marketUniverse.count({
@@ -285,6 +310,102 @@ export class MarketDiscoveryService {
       },
     });
     return { sections, scored, ...(await this.meta()) };
+  }
+
+  /** Tracked games on Roblox's latest reading of one chart, in chart order. */
+  private async chartGames(sortId: string, genre: string | undefined, take: number) {
+    const latest = await this.db.marketChartObservation.findFirst({
+      where: { sortId },
+      orderBy: { observedAt: 'desc' },
+      select: { observedAt: true, filters: true },
+    });
+    if (!latest) return [];
+    const entries = await this.db.marketChartObservation.findMany({
+      where: { sortId, filters: latest.filters, observedAt: latest.observedAt, isSponsored: false },
+      orderBy: { rank: 'asc' },
+      select: { universeId: true },
+    });
+    const rows = await this.rowsByIds(entries.map((e) => e.universeId));
+    return rows
+      .filter(
+        (r) =>
+          r.hiddenAt === null &&
+          r.sampledAt !== null &&
+          r.isDemo === this.isDemo &&
+          (!genre || r.genre === genre),
+      )
+      .slice(0, take);
+  }
+
+  /**
+   * Themes gaining players: words shared by game names ("bike") and Roblox subgenres, ranked by
+   * the combined week-over-week change of their games plus how many sit on Roblox's Trending
+   * and Up-and-coming charts now. A theme needs three or more games.
+   */
+  async themes(): Promise<MarketThemesResponse> {
+    const rows = await this.db.marketUniverse.findMany({
+      where: { hiddenAt: null, isDemo: this.isDemo, sampledAt: { not: null }, avg7: { gte: 20 } },
+      select: {
+        universeId: true,
+        name: true,
+        subgenre: true,
+        iconUrl: true,
+        avg7: true,
+        prior7: true,
+        coverage7: true,
+      },
+      orderBy: { avg7: 'desc' },
+      take: 5000,
+    });
+    const onCharts = new Set<string>();
+    for (const sortId of ['top-trending', 'up-and-coming']) {
+      for (const r of await this.chartGames(sortId, undefined, 100)) onCharts.add(r.universeId);
+    }
+    const groups = new Map<string, { kind: 'word' | 'subgenre'; rows: typeof rows }>();
+    const add = (key: string, kind: 'word' | 'subgenre', r: (typeof rows)[number]) => {
+      const g = groups.get(`${kind}:${key}`) ?? { kind, rows: [] };
+      g.rows.push(r);
+      groups.set(`${kind}:${key}`, g);
+    };
+    for (const r of rows) {
+      for (const w of themeWords(r.name)) add(w, 'word', r);
+      if (r.subgenre) add(r.subgenre, 'subgenre', r);
+    }
+    const themes: (MarketThemeDto & { rank: number })[] = [];
+    for (const [key, g] of groups) {
+      // Too few games is noise; a word in a fifth of all games ("sample", "story") says nothing.
+      if (g.rows.length < THEME_MIN_GAMES || g.rows.length > Math.max(10, rows.length / 5)) {
+        continue;
+      }
+      const scored = g.rows.filter(
+        (r) => r.prior7 !== null && r.avg7 !== null && (r.coverage7 ?? 0) >= MIN_COVERAGE,
+      );
+      const now7 = scored.reduce((s, r) => s + (r.avg7 ?? 0), 0);
+      const prior7 = scored.reduce((s, r) => s + (r.prior7 ?? 0), 0);
+      const change7 = scored.length >= 2 && prior7 >= 100 ? percentChange(now7, prior7) : null;
+      const charted = g.rows.filter((r) => onCharts.has(r.universeId)).length;
+      if ((change7 ?? 0) <= 0 && charted < 2) continue;
+      const avg7 = g.rows.reduce((s, r) => s + (r.avg7 ?? 0), 0);
+      themes.push({
+        theme: key.slice(key.indexOf(':') + 1),
+        kind: g.kind,
+        games: g.rows.length,
+        scored: scored.length,
+        change7,
+        avg7: Math.round(avg7),
+        onCharts: charted,
+        top: g.rows
+          .slice(0, 4)
+          .map((r) => ({ universeId: r.universeId, name: r.name, iconUrl: r.iconUrl })),
+        // Growth matters most; chart presence fills in while our history is short.
+        rank: Math.max(0, change7 ?? 0) * Math.log10(avg7 + 10) + charted * 15,
+      });
+    }
+    themes.sort((a, b) => b.rank - a.rank);
+    return {
+      themes: themes.slice(0, 16).map(({ rank: _rank, ...t }) => t),
+      isDemo: this.isDemo,
+    };
   }
 
   async facets(): Promise<MarketFacetsDto> {
@@ -505,8 +626,18 @@ export class MarketDiscoveryService {
       similarRows = [...similarRows, ...more];
     }
     const score = opportunityScore(signalsOf(u), now);
+    const earning = await this.db.marketChartObservation.aggregate({
+      where: {
+        universeId,
+        sortId: 'top-earning',
+        isSponsored: false,
+        observedAt: { gte: new Date(now.getTime() - 7 * DAY_MS) },
+      },
+      _min: { rank: true },
+    });
     return {
       game,
+      profile: this.profileOf(u, earning._min.rank),
       hourly: hourly.map((h) => ({
         at: h.at.toISOString(),
         avg: Math.round(h.avg * 10) / 10,
@@ -526,6 +657,52 @@ export class MarketDiscoveryService {
         observedAt: c.observedAt.toISOString(),
       })),
       isDemo: this.isDemo,
+    };
+  }
+
+  private profileOf(u: MarketUniverseRow, topEarningRank: number | null): MarketProfileDto {
+    const visits7 = toNumber(u.visitsGain7);
+    const visits1 = toNumber(u.visitsGain1);
+    const week = visitMinutes(u.avg7, visits7 === null ? null : visits7 / 7);
+    const day = week === null ? visitMinutes(u.avg1, visits1) : null;
+    const visits = toNumber(u.visits);
+    const favorites = toNumber(u.favorites);
+    const links = [...storedLinks(u.links), ...storedLinks(u.groupLinks)];
+    return {
+      robloxUrl: `https://www.roblox.com/games/${u.rootPlaceId}`,
+      communityUrl:
+        u.creatorId && u.creatorType === 'Group'
+          ? `https://www.roblox.com/communities/${u.creatorId}`
+          : u.creatorId && u.creatorType === 'User'
+            ? `https://www.roblox.com/users/${u.creatorId}/profile`
+            : null,
+      communityMembers: u.groupMembers,
+      links: links.filter((l, i) => links.findIndex((o) => o.url === l.url) === i),
+      passes:
+        u.passCount === null
+          ? null
+          : {
+              count: u.passCount,
+              minPrice: u.passMinPrice,
+              medianPrice: u.passMedianPrice,
+              maxPrice: u.passMaxPrice,
+            },
+      profiledAt: iso(u.profiledAt),
+      estimates: {
+        visitMinutes: week ?? day,
+        visitBasis: week !== null ? '7d' : day !== null ? '24h' : null,
+        visitsPerDay:
+          week !== null && visits7 !== null
+            ? Math.round(visits7 / 7)
+            : day !== null
+              ? visits1
+              : null,
+        favoritesPer1kVisits:
+          visits !== null && favorites !== null && visits >= 10_000
+            ? Math.round((favorites / visits) * 10_000) / 10
+            : null,
+        topEarningRank,
+      },
     };
   }
 

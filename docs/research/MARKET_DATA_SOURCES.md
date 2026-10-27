@@ -85,6 +85,15 @@ Recommendation:
 - If an estimate is added later, show a **wide range** (for example 5x low to high), label it "Model estimate, not Roblox data", show the formula and assumptions on hover, and never sort or alert on it as if it were measured.
 - Do **not** calibrate estimates with customers' private revenue (Analytics Query or Creator Analytics) without explicit, separate consent. Creator Analytics _benchmarks_ must stay confidential under the Terms (section 5).
 
+## 4a. Contact routes, passes and estimates (checked 2026-10-27)
+
+- `GET apis.roblox.com/game-passes/v1/universes/{id}/game-passes?passView=Full&pageSize=100`: public, no cookie. Fields used: `isForSale`, `price`. Read weekly for the three most-played games per run.
+- `GET groups.roblox.com/v1/groups/{id}`: public. Fields used: `memberCount`, `description`.
+- Social-link lists (`games.roblox.com/v1/games/{id}/social-links/list`, `groups.roblox.com/v1/groups/{id}/social-links`) need a signed-in cookie, so they are **not used** (ADR-0007). Market shows only links written into the public game or group description, rebuilt from the handle, plus the group and game pages.
+- Average visit length is an estimate by Little's law: average concurrent players x 1440 / visits gained per day. Rejoins count as visits, so it runs short. Shown as an estimate with its formula.
+- Revenue stays unknown: the honest public signals are Roblox's own Top Earning chart rank and the game pass price list.
+- Open Cloud `GET /cloud/v2/universes/{id}` may carry social links, but whether it reads universes the key's owner does not own is unverified; not used.
+
 ## 5. Terms of Use and legal position
 
 Roblox Terms of Use (effective 1 Nov 2026, read 2026-10-27) [TOU]:
