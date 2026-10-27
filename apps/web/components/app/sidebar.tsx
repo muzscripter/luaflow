@@ -20,7 +20,7 @@ import { SidebarLibrary } from '@/components/library/sidebar-library';
 import { InboxBadge } from '@/components/trust/inbox-badge';
 import { useInboxUnread } from '@/lib/inbox';
 import { openReportDialog } from '@/components/trust/report-problem';
-import { NewTaskDialog } from '@/components/work/new-task-dialog';
+import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameIcon } from '@/components/experience/game-icon';
 import { EXPERIENCE_NAV, type ExperienceNavItem } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
@@ -41,7 +41,7 @@ const tooltipContent =
   'z-50 flex items-center gap-2 rounded-md bg-surface-3 px-2 py-1 text-xs text-fg shadow-pop data-[state=delayed-open]:animate-fade-up';
 
 const navLink =
-  'group flex h-7 items-center gap-2.5 rounded-md px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2/70 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent';
+  'group flex h-7 items-center gap-2.5 rounded-md px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2/70 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const railLink =
   'group flex size-8 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-2/70 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent';
 const iconButton =
@@ -256,15 +256,19 @@ export function SidebarContents({
             <span className="sr-only">Search and commands</span>
           </button>
         </Hint>
-        <NewTaskDialog
-          hotkey={false}
-          trigger={
-            <button type="button" className={iconButton}>
-              <SquarePen aria-hidden className="size-4" />
-              <span className="sr-only">New task</span>
-            </button>
-          }
-        />
+        <Hint label="New task" side={rail ? 'right' : 'bottom'}>
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate?.();
+              openNewTask();
+            }}
+            className={iconButton}
+          >
+            <SquarePen aria-hidden className="size-4" />
+            <span className="sr-only">New task</span>
+          </button>
+        </Hint>
         {inDrawer ? null : (
           <Hint label={rail ? 'Expand sidebar' : 'Collapse sidebar'} shortcut="[">
             <button
@@ -511,30 +515,44 @@ function ExperiencesNav({
   );
 }
 
+/** A tooltip only on the icon rail, where the control has no visible label. */
+function RailHint({
+  rail,
+  label,
+  children,
+}: {
+  rail: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  return rail ? <Hint label={label}>{children}</Hint> : <>{children}</>;
+}
+
 function WorkspaceSwitcher({ rail }: { rail: boolean }) {
   const { org, role } = useOrg();
   const orgs = useOrgs();
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        title={`${org.name}, ${roleLabel(role)}`}
-        className={cn(
-          'flex items-center gap-2 rounded-md p-1 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
-          rail ? 'mb-1' : 'min-w-0 flex-1',
-        )}
-      >
-        <StudioIcon org={org} className="size-5 rounded text-2xs" />
-        {rail ? (
-          <span className="sr-only">{org.name}: switch studio</span>
-        ) : (
-          <>
-            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
-              {org.name}
-            </span>
-            <ChevronDown className="size-3 shrink-0 text-fg-3" aria-hidden />
-          </>
-        )}
-      </DropdownMenu.Trigger>
+      <RailHint rail={rail} label={`${org.name}, ${roleLabel(role)}`}>
+        <DropdownMenu.Trigger
+          className={cn(
+            'flex items-center gap-2 rounded-md p-1 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+            rail ? 'mb-1' : 'min-w-0 flex-1',
+          )}
+        >
+          <StudioIcon org={org} className="size-5 rounded text-2xs" />
+          {rail ? (
+            <span className="sr-only">{org.name}: switch studio</span>
+          ) : (
+            <>
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
+                {org.name}
+              </span>
+              <ChevronDown className="size-3 shrink-0 text-fg-3" aria-hidden />
+            </>
+          )}
+        </DropdownMenu.Trigger>
+      </RailHint>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuContent, 'w-64')}>
           <DropdownMenu.Label className="px-2 py-1.5 text-2xs font-medium text-fg-3">
@@ -588,23 +606,25 @@ function UserMenu({ rail }: { rail: boolean }) {
   const user = me.data?.user;
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        className={cn(
-          'flex items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
-          !rail && 'w-full',
-        )}
-      >
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-2xs font-medium text-fg-2 hairline">
-          {(user?.displayName ?? '?').slice(0, 1).toUpperCase()}
-        </span>
-        {rail ? (
-          <span className="sr-only">{user?.displayName}: account menu</span>
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2" title={user?.email}>
-            {user?.displayName}
+      <RailHint rail={rail} label="Account">
+        <DropdownMenu.Trigger
+          className={cn(
+            'flex items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+            !rail && 'w-full',
+          )}
+        >
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-2xs font-medium text-fg-2 hairline">
+            {(user?.displayName ?? '?').slice(0, 1).toUpperCase()}
           </span>
-        )}
-      </DropdownMenu.Trigger>
+          {rail ? (
+            <span className="sr-only">{user?.displayName}: account menu</span>
+          ) : (
+            <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2" title={user?.email}>
+              {user?.displayName}
+            </span>
+          )}
+        </DropdownMenu.Trigger>
+      </RailHint>
       <DropdownMenu.Portal>
         <DropdownMenu.Content side="top" align="start" sideOffset={6} className={menuContent}>
           <DropdownMenu.Item asChild className={menuItem}>

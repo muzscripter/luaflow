@@ -1,5 +1,5 @@
 import type { ColumnVisibilityState, SortingState } from '@tanstack/react-table';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { readJson, writeJson } from './storage';
 
 export type Density = 'compact' | 'comfortable';
@@ -49,20 +49,23 @@ export function parsePrefs(raw: unknown, defaults: TablePrefs, pageSizes: readon
 export function useTablePrefs(id: string, defaults: TablePrefs, pageSizes: readonly number[]) {
   const key = `lf:table:${id}`;
   const [prefs, setPrefs] = useState<TablePrefs>(defaults);
-  const loaded = useRef(false);
   const initial = useRef({ defaults, pageSizes });
 
   useEffect(() => {
-    const saved = parsePrefs(readJson(key), initial.current.defaults, initial.current.pageSizes);
-    loaded.current = true;
-    setPrefs(saved);
+    setPrefs(parsePrefs(readJson(key), initial.current.defaults, initial.current.pageSizes));
   }, [key]);
 
-  useEffect(() => {
-    if (loaded.current) {
-      writeJson(key, prefs);
-    }
-  }, [key, prefs]);
+  // Saved only when the person changes something, never from a load, so a remount (or React's
+  // double effects in development) cannot overwrite what was saved with the defaults.
+  const update = useCallback(
+    (next: TablePrefs | ((current: TablePrefs) => TablePrefs)) =>
+      setPrefs((current) => {
+        const value = typeof next === 'function' ? next(current) : next;
+        writeJson(key, value);
+        return value;
+      }),
+    [key],
+  );
 
-  return [prefs, setPrefs] as const;
+  return [prefs, update] as const;
 }

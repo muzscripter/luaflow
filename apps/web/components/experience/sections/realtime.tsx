@@ -32,6 +32,8 @@ export function RealtimePage() {
   const dau = metric('DailyActiveUsers');
   const lastDay = dau?.points.at(-1);
   const [samples, setSamples] = useState<Sample[]>([]);
+  // ShipLua's own request failed: say so, rather than blaming Roblox for a missing count.
+  const failed = live.isError && !live.data;
 
   // One reading per refetch; the page keeps the last hour of them.
   useEffect(() => {
@@ -49,8 +51,12 @@ export function RealtimePage() {
       description="Players in your game right now, from Roblox’s public count, read every minute."
       actions={
         <span className="flex items-center gap-2 text-2xs text-fg-3">
-          <StatusDot tone={live.isFetching ? 'accent' : 'ok'} pulse />
-          {live.dataUpdatedAt ? `Updated ${time.format(live.dataUpdatedAt)}` : 'Reading Roblox'}
+          <StatusDot tone={failed ? 'danger' : live.isFetching ? 'accent' : 'ok'} pulse={!failed} />
+          {failed
+            ? 'Couldn’t reach ShipLua'
+            : live.dataUpdatedAt
+              ? `Updated ${time.format(live.dataUpdatedAt)}`
+              : 'Reading Roblox'}
         </span>
       }
     >
@@ -59,19 +65,35 @@ export function RealtimePage() {
           label="Playing now"
           value={stats?.playing?.toLocaleString('en') ?? '—'}
           state={
-            live.isPending ? 'loading' : (stats?.playing ?? null) === null ? 'unavailable' : 'ready'
+            failed
+              ? 'error'
+              : live.isPending
+                ? 'loading'
+                : (stats?.playing ?? null) === null
+                  ? 'unavailable'
+                  : 'ready'
           }
           stateText={
-            project.robloxUniverseId ? 'Roblox did not return a count' : 'Link the universe'
+            failed
+              ? 'ShipLua’s request failed'
+              : project.robloxUniverseId
+                ? 'Roblox did not return a count'
+                : 'Link the universe'
           }
         />
         <Kpi
           label="Visits, all time"
           value={stats?.visits?.toLocaleString('en') ?? '—'}
           state={
-            live.isPending ? 'loading' : (stats?.visits ?? null) === null ? 'unavailable' : 'ready'
+            failed
+              ? 'error'
+              : live.isPending
+                ? 'loading'
+                : (stats?.visits ?? null) === null
+                  ? 'unavailable'
+                  : 'ready'
           }
-          stateText="Roblox did not return visits"
+          stateText={failed ? 'ShipLua’s request failed' : 'Roblox did not return visits'}
         />
         <Kpi
           label="Daily active users, latest day"
@@ -86,11 +108,19 @@ export function RealtimePage() {
         title="Playing now, while this page is open"
         subtitle="One reading a minute. Leave the page open to build the line."
         height={samples.length < 2 ? 96 : 240}
-        state={samples.length < 2 ? 'empty' : 'ready'}
+        state={failed && samples.length < 2 ? 'error' : samples.length < 2 ? 'empty' : 'ready'}
         stateTitle={
-          samples.length === 0 ? 'Waiting for the first reading' : 'Next reading in about a minute'
+          failed
+            ? 'The live count could not be loaded'
+            : samples.length === 0
+              ? 'Waiting for the first reading'
+              : 'Next reading in about a minute'
         }
-        stateDetail="Roblox publishes the live count; ShipLua does not store it between visits."
+        stateDetail={
+          failed
+            ? 'ShipLua’s own request failed, not Roblox. It tries again every minute.'
+            : 'Roblox publishes the live count; ShipLua does not store it between visits.'
+        }
       >
         <TrendChart
           series={[{ id: 'playing', label: 'Playing now', points: samples }]}

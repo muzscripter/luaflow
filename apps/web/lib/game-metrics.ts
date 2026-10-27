@@ -26,10 +26,27 @@ export function lastDays<T extends { date: string }>(points: T[], days: number, 
 }
 
 /** The window of the same length just before the last `days`. */
-export function priorDays<T extends { date: string }>(points: T[], days: number): T[] {
+export function priorDays<T extends { date: string }>(
+  points: T[],
+  days: number,
+  end?: string,
+): T[] {
   if (points.length === 0) return [];
-  const last = points[points.length - 1]!.date;
+  const last = end ?? points[points.length - 1]!.date;
   return lastDays(points, days, shiftDay(last, -days));
+}
+
+/**
+ * The newest day across several series. Charts and tables that show several metrics cut their
+ * window from here, so a metric Roblox reports late (day 30 retention) cannot stretch the range.
+ */
+export function latestDay(series: { points: { date: string }[] }[]): string | undefined {
+  let last: string | undefined;
+  for (const s of series) {
+    const date = s.points.at(-1)?.date;
+    if (date && (!last || date > last)) last = date;
+  }
+  return last;
 }
 
 export function shiftDay(date: string, by: number): string {
@@ -83,8 +100,8 @@ export function summarize(points: MetricPointDto[], range: Range, how: Summary):
 }
 
 /** Points ready for a chart: shares as percentages, and Roblox's status kept per point. */
-export function chartPoints(metric: InsightMetricDto, range: Range) {
-  return lastDays(metric.points, rangeDays(range)).map((p) => ({
+export function chartPoints(metric: InsightMetricDto, range: Range, end?: string) {
+  return lastDays(metric.points, rangeDays(range), end).map((p) => ({
     date: p.date,
     value: chartValue(metric.unit, p.value),
     ...(p.status ? { status: p.status } : {}),

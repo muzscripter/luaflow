@@ -40,7 +40,10 @@ const DEFAULTS: Saved = {
 };
 
 interface ShellLayout extends Saved {
-  /** Sidebar, top bar and AI panel hidden: only the page. Not remembered across visits. */
+  /**
+   * Sidebar, AI panel and banners hidden: the page under its top bar, which keeps the way out.
+   * Not remembered across visits.
+   */
   focus: boolean;
   paletteOpen: boolean;
   /** A question to start in the AI panel, handed over by the palette. */
