@@ -13,5 +13,6 @@ export * from './ai-review.js';
 export * from './site.js';
 export * from './work.js';
 export * from './agents.js';
+export * from './experience-candidates.js';
 export * from './conversations.js';
 export * from './insights.js';
