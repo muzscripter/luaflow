@@ -17,6 +17,7 @@ import {
   LogOut,
   MonitorSmartphone,
   PanelLeft,
+  Radar,
   Plus,
   Rocket,
   Search,
@@ -232,7 +233,8 @@ export function useGameInView(): { projectId: string; base: string; section: str
   const prefix = href('/experiences/');
   if (!pathname.startsWith(prefix)) return null;
   const [projectId, section = ''] = pathname.slice(prefix.length).split('/');
-  if (!projectId) return null;
+  // Game ids are UUIDs; other pages under /experiences (such as /found) keep the studio menu.
+  if (!projectId || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(projectId)) return null;
   return { projectId, base: `${prefix}${projectId}`, section };
 }
 
@@ -511,6 +513,17 @@ function ExperiencesNav({
           </GameContextMenu>
         );
       })}
+      <li>
+        <SideLink
+          href={href('/experiences/found')}
+          label="Found on Roblox"
+          icon={<Radar aria-hidden className="size-4 shrink-0" />}
+          active={pathname === href('/experiences/found')}
+          rail={rail}
+          muted
+          onNavigate={onNavigate}
+        />
+      </li>
       <li>
         <SideLink
           href={all}

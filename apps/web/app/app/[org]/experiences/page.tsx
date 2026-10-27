@@ -11,10 +11,11 @@ import { PendingExperiences } from '@/components/app/pending-experiences';
 import { QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { useProjects } from '@/lib/queries';
-import { Plus } from 'lucide-react';
+import { Plus, Radar } from 'lucide-react';
+import Link from 'next/link';
 
 export default function ExperiencesPage() {
-  const { org } = useOrg();
+  const { org, href } = useOrg();
   const projects = useProjects(org.id);
   return (
     <>
@@ -23,6 +24,12 @@ export default function ExperiencesPage() {
         description="Each Roblox game you run, with its health, insights, releases and code reviews."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="primary">
+              <Link href={href('/experiences/found')}>
+                <Radar aria-hidden />
+                Found on Roblox
+              </Link>
+            </Button>
             <AddFromStudioDialog />
             <NewExperienceDialog
               trigger={
