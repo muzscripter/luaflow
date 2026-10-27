@@ -12,6 +12,7 @@ import { apiFetch } from '@/lib/api';
 import { usePendingCandidates } from '@/lib/experience-candidates';
 import { useProjects } from '@/lib/queries';
 import { installCommands } from '@/lib/studio';
+import { AddableExperiences } from './addable-experiences';
 import { NewExperienceDialog } from './new-experience';
 import { useOrg } from './org-context';
 import { CandidateCard } from './pending-experiences';
@@ -109,6 +110,7 @@ function Waiting({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="mt-6 space-y-5">
+      <AddableExperiences onAdded={open} />
       {pending.length > 0 ? (
         <ul className="space-y-3">
           {pending.map((candidate) => (

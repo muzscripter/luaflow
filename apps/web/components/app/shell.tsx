@@ -11,6 +11,7 @@ import { NewTaskDialog } from '@/components/work/new-task-dialog';
 import { cn } from '@/lib/cn';
 import { CommandPalette } from './command-palette';
 import { ResizeHandle } from './resize-handle';
+import { StudioSignInPrompt } from './studio-sign-in-prompt';
 import {
   AI_DEFAULT,
   AI_MAX,
@@ -169,6 +170,7 @@ function Frame({ children }: { children: ReactNode }) {
       {/* Opened by the palette's "New task", so it works with the sidebar hidden too. */}
       <NewTaskDialog hotkey={false} openEvent trigger={<span hidden />} />
       <ReportProblemDialog />
+      <StudioSignInPrompt />
     </div>
   );
 }

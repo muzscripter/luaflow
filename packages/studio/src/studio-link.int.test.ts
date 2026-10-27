@@ -135,6 +135,34 @@ describe('studio link', () => {
     expect(await service.claimPairing('x'.repeat(43))).toEqual({ status: 'expired' });
   });
 
+  it('offers recent sign-ins from the same public address, never private ones', async () => {
+    const { ctx } = await workspace();
+    const here = { ...request, ipAddress: `2001:db8::${randomUUID().slice(0, 4)}` };
+    const started = await service.startPairing({ placeName: 'Obby' }, here);
+    await service.startPairing({ placeName: 'Elsewhere' }, request);
+    const nearby = await service.nearbyPairings(ctx, here);
+    expect(nearby.map((p) => p.userCode)).toEqual([started.userCode]);
+    expect(nearby[0]?.placeName).toBe('Obby');
+
+    // Viewers cannot connect Studio, so they are not asked.
+    const viewer = await member(ctx.org.id, 'VIEWER');
+    expect(await service.nearbyPairings(viewer, here)).toEqual([]);
+
+    // Behind a misconfigured proxy everyone shares a private address: never match it.
+    const lan = { ...request, ipAddress: '10.0.0.5' };
+    await service.startPairing({ placeName: 'LAN' }, lan);
+    expect(await service.nearbyPairings(ctx, lan)).toEqual([]);
+
+    // Older than ten minutes, or denied: gone.
+    await service.denyPairing(ctx, started.userCode, here);
+    expect(await service.nearbyPairings(ctx, here)).toEqual([]);
+    const late = await service.startPairing({ placeName: 'Late' }, here);
+    now = new Date(now.getTime() + 11 * 60_000);
+    expect((await service.nearbyPairings(ctx, here)).map((p) => p.userCode)).not.toContain(
+      late.userCode,
+    );
+  });
+
   it('follows the member: role changes apply, removal and revocation sign the plugin out', async () => {
     const { ctx, projectId } = await workspace();
     const dev = await member(ctx.org.id, 'DEVELOPER');

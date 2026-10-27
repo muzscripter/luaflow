@@ -1,6 +1,7 @@
 'use client';
 
 import { AddFromStudioDialog } from '@/components/app/add-from-studio';
+import { AddableExperiences } from '@/components/app/addable-experiences';
 import { GameCards } from '@/components/app/game-cards';
 import { NewExperienceDialog } from '@/components/app/new-experience';
 import { NoExperiences } from '@/components/app/no-experiences';
@@ -36,6 +37,7 @@ export default function ExperiencesPage() {
       />
       <PageBody>
         <PendingExperiences />
+        <AddableExperiences className="mb-8" />
         <QueryState query={projects}>
           {(items) => (items.length === 0 ? <NoExperiences /> : <GameCards projects={items} />)}
         </QueryState>

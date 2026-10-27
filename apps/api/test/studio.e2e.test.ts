@@ -175,4 +175,30 @@ describe('Studio plugin API', () => {
     expect((await plugin('DELETE', '/v1/studio/me', token)).statusCode).toBe(204);
     expect((await plugin('GET', '/v1/studio/me', token)).statusCode).toBe(401);
   });
+
+  it('asks "Is this you?" for a nearby sign-in, only inside the workspace', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const stranger = await signup(t);
+    await createOrg(t, stranger);
+    const { userCode } = (
+      await plugin('POST', '/v1/studio/pairings', null, { placeName: 'Nearby Place' })
+    ).json<{ userCode: string }>();
+
+    const nearby = await call(t, owner, 'GET', `/v1/orgs/${orgId}/studio/nearby-pairings`);
+    expect(nearby.statusCode).toBe(200);
+    expect(
+      nearby.json<{ items: { userCode: string }[] }>().items.map((item) => item.userCode),
+    ).toContain(userCode);
+
+    expect(
+      (await call(t, stranger, 'GET', `/v1/orgs/${orgId}/studio/nearby-pairings`)).statusCode,
+    ).toBe(404);
+    expect((await call(t, stranger, 'GET', `/v1/orgs/${orgId}/projects/addable`)).statusCode).toBe(
+      404,
+    );
+    const addable = await call(t, owner, 'GET', `/v1/orgs/${orgId}/projects/addable`);
+    expect(addable.statusCode).toBe(200);
+    expect(addable.json<{ items: unknown[] }>().items).toEqual([]);
+  });
 });

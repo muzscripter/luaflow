@@ -28,6 +28,7 @@ import {
   type StartStudioPairing,
   type StudioLinkDto,
   type StudioPairingClaim,
+  type NearbyStudioPairingDto,
   type StudioPairingInfo,
   type StudioPairingStarted,
   type StudioTokenDto,
@@ -247,6 +248,16 @@ export class StudioController {
   ): Promise<{ pairing: StudioPairingInfo }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { pairing: await this.studio.getPairing(ctx, params.userCode) };
+  }
+
+  @Get('orgs/:orgId/studio/nearby-pairings')
+  async nearby(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<{ items: NearbyStudioPairingDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.studio.nearbyPairings(ctx, meta) };
   }
 
   @Post('orgs/:orgId/studio/pairings/approve')

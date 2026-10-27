@@ -81,6 +81,18 @@ export const StudioPairingInfoSchema = z.object({
 });
 export type StudioPairingInfo = z.infer<typeof StudioPairingInfoSchema>;
 
+/**
+ * A Studio sign-in waiting from the same network as this browser, started in the last few
+ * minutes. The website asks "Is this you?"; the member still compares the code with Studio.
+ */
+export const NearbyStudioPairingSchema = z.object({
+  userCode: z.string(),
+  placeName: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export type NearbyStudioPairingDto = z.infer<typeof NearbyStudioPairingSchema>;
+
 /** Connect to an experience, or add the open game as a new one and connect to it. */
 export const ApproveStudioPairingSchema = z
   .object({

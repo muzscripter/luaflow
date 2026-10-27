@@ -6,6 +6,7 @@ import {
   type ApproveStudioPairing,
   type StartStudioPairing,
   type StudioLinkDto,
+  type NearbyStudioPairingDto,
   type StudioPairingClaim,
   type StudioPairingInfo,
   type StudioPairingStarted,
@@ -50,6 +51,12 @@ export interface StudioLinkOptions {
   clock?: () => Date;
   pairingTtlSeconds?: number;
   tokenTtlDays?: number;
+  /**
+   * Match private and loopback addresses for "Is this you?". Only for local development: behind a
+   * misconfigured proxy every request shares one private address, and the prompt would reach
+   * everyone.
+   */
+  matchPrivateAddresses?: boolean;
 }
 
 /** A plugin request whose token checked out, with the member's current role. */
@@ -65,6 +72,10 @@ export interface StudioPrincipal {
 export const STUDIO_TOKEN_PREFIX = 'lfs_';
 const POLL_INTERVAL_SECONDS = 3;
 const LAST_USED_WRITE_INTERVAL_MS = 5 * 60_000;
+/** How recent a sign-in must be to be offered as "Is this you?". */
+const NEARBY_WINDOW_MS = 10 * 60_000;
+const PRIVATE_ADDRESS =
+  /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1$|f[cd][0-9a-f]{2}:|fe80:|::ffff:(10|127|192\.168)\.)/i;
 const EXPIRED_CODE = 'That code has expired or was already used. Start again from Studio.';
 const SIGNED_OUT = 'This Studio is signed out. Connect it again from the ShipLua plugin.';
 
@@ -118,6 +129,7 @@ export class StudioLinkService {
             placeId: input.placeId ? BigInt(input.placeId) : null,
             universeId: input.universeId ? BigInt(input.universeId) : null,
             ipAddress: request.ipAddress ?? null,
+            createdAt: now,
             expiresAt: new Date(now.getTime() + this.pairingTtlMs),
           },
         });
@@ -285,6 +297,38 @@ export class StudioLinkService {
       match,
       expiresAt: pairing.expiresAt.toISOString(),
     };
+  }
+
+  /**
+   * Sign-ins started from this browser's public address in the last ten minutes, newest first, so
+   * the website can ask "Is this you?" instead of making the member type the code. It only saves
+   * typing: approving still needs the member to confirm the code Studio shows.
+   */
+  async nearbyPairings(
+    ctx: MembershipContext,
+    request: RequestMeta,
+  ): Promise<NearbyStudioPairingDto[]> {
+    if (!roleCan(ctx.membership.role, 'studio.connect')) return [];
+    const ip = request.ipAddress;
+    if (!ip || (!this.options.matchPrivateAddresses && PRIVATE_ADDRESS.test(ip))) return [];
+    const now = this.clock();
+    const rows = await this.db.studioPairing.findMany({
+      where: {
+        status: 'PENDING',
+        ipAddress: ip,
+        expiresAt: { gt: now },
+        createdAt: { gt: new Date(now.getTime() - NEARBY_WINDOW_MS) },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 3,
+      select: { userCode: true, placeName: true, createdAt: true, expiresAt: true },
+    });
+    return rows.map((row) => ({
+      userCode: row.userCode,
+      placeName: row.placeName,
+      createdAt: row.createdAt.toISOString(),
+      expiresAt: row.expiresAt.toISOString(),
+    }));
   }
 
   async approvePairing(
