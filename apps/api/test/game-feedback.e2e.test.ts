@@ -87,11 +87,14 @@ describe('in-game player feedback', () => {
     const list = await call(t, owner, 'GET', base);
     expect(list.statusCode, list.body).toBe(200);
     const body = list.json<GameFeedbackListDto>();
-    expect(body.items.map((i) => i.body)).toEqual([
+    // Notes from one batch share an arrival time, so their order is not part of the contract.
+    expect(body.items.map((i) => i.body).sort()).toEqual([
       'Love the new pets!',
       'The shop button does nothing on my phone',
     ]);
-    expect(body.items[0]).toMatchObject({
+    const praise = body.items.find((i) => i.category === 'Praise');
+    const bug = body.items.find((i) => i.category === 'Bug');
+    expect(praise).toMatchObject({
       category: 'Praise',
       rating: 5,
       platform: 'mobile',
@@ -101,7 +104,7 @@ describe('in-game player feedback', () => {
       status: 'NEW',
       properties: { Zone: 'Lobby' },
     });
-    expect(body.items[0]?.player).toHaveLength(8);
+    expect(praise?.player).toHaveLength(8);
     expect(body.counts).toEqual({ NEW: 2, REVIEWED: 0, ARCHIVED: 0 });
     expect(body.averageRating).toBe(3.5);
     expect(body.retentionDays).toBe(30);
@@ -109,7 +112,7 @@ describe('in-game player feedback', () => {
     const bugs = await call(t, owner, 'GET', `${base}?category=Bug`);
     expect(bugs.json<GameFeedbackListDto>().items).toHaveLength(1);
 
-    const id = body.items[1]?.id ?? '';
+    const id = bug?.id ?? '';
     const reviewed = await call(t, owner, 'PATCH', `${base}/${id}`, { status: 'REVIEWED' });
     expect(reviewed.statusCode, reviewed.body).toBe(200);
     const after = await call(t, owner, 'GET', `${base}?status=REVIEWED`);
