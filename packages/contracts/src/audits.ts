@@ -109,6 +109,8 @@ export const InventorySchema = z.object({
   }),
   remotes: z.array(z.object({ name: z.string(), className: z.string(), path: z.string() })),
   externalHosts: z.array(z.string()),
+  /** What the code shows about playbook questions; missing on audits from before it existed. */
+  playbook: z.array(z.object({ itemId: z.string(), evidence: z.string() })).optional(),
 });
 export type InventoryDto = z.infer<typeof InventorySchema>;
 

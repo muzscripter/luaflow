@@ -1,4 +1,5 @@
 import {
+  PlaybookItemParamsSchema,
   ProjectParamsSchema,
   SetPlaybookAnswerRequestSchema,
   type PlaybookCheckDto,
@@ -6,7 +7,7 @@ import {
 } from '@luaflow/contracts';
 import type { PlaybookService } from '@luaflow/health';
 import type { OrgsService } from '@luaflow/orgs';
-import { Body, Controller, Get, Inject, Param, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Param, Put } from '@nestjs/common';
 import { Auth } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ORGS, PLAYBOOK } from '../../common/tokens.js';
@@ -39,5 +40,16 @@ export class PlaybookController {
   ): Promise<PlaybookCheckDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.playbook.answer(ctx, params.projectId, body);
+  }
+
+  /** Dismisses the AI's suggested answer for one question; the question stays unanswered. */
+  @Delete('suggestions/:itemId')
+  async dismiss(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(PlaybookItemParamsSchema))
+    params: { orgId: string; projectId: string; itemId: string },
+  ): Promise<PlaybookCheckDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.playbook.dismissSuggestion(ctx, params.projectId, params.itemId);
   }
 }

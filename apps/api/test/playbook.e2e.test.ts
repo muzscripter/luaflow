@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   call,
@@ -23,6 +25,8 @@ interface Check {
   measured: { metric: string; ref: string; bar: { source: string } | null }[];
   ideas: { entry: string; topic: string }[];
   answers: Record<string, string>;
+  suggestions: { itemId: string; answer: string; evidence: string; source: string }[];
+  placeScannedAt: string | null;
   unanswered: string[];
   skipped: number;
   note: string;
@@ -178,10 +182,69 @@ describe('playbook API', () => {
         answer: 'YES',
       });
       expect(put.statusCode, url).toBe(404);
+      const dismiss = await call(t, stranger, 'DELETE', `${url}/suggestions/random-items`);
+      expect(dismiss.statusCode, url).toBe(404);
     }
     const check = (
       await call(t, owner, 'GET', `/v1/orgs/${orgId}/projects/${projectId}/playbook`)
     ).json<Check>();
     expect(check.answers).toEqual({});
+  });
+
+  it('suggests answers from the place scan and the AI, which count only once accepted', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const projectId = await experience(owner, orgId);
+    const base = `/v1/orgs/${orgId}/projects/${projectId}/playbook`;
+    const empty = (await call(t, owner, 'GET', base)).json<Check>();
+    expect(empty.suggestions).toEqual([]);
+    expect(empty.placeScannedAt).toBeNull();
+
+    // A finished scan of the place, and an answer the AI's tool suggested.
+    await withTenant(t.db, orgId, async (tx) => {
+      await tx.auditRun.create({
+        data: {
+          id: randomUUID(),
+          orgId,
+          projectId,
+          trigger: 'MANUAL',
+          status: 'SUCCEEDED',
+          ruleSetVersion: 'test',
+          finishedAt: new Date(),
+          inventory: {
+            playbook: [
+              { itemId: 'sells-items', evidence: 'Calls PromptGamePassPurchase in Shop line 2' },
+              { itemId: 'random-items', evidence: 'Rolls with random next to "Egg"' },
+            ],
+          },
+        },
+      });
+      await tx.playbookSuggestion.create({
+        data: {
+          orgId,
+          projectId,
+          itemId: 'random-items',
+          answer: 'NO',
+          evidence: 'The member said there are no eggs',
+          createdById: owner.userId,
+        },
+      });
+    });
+    const suggested = (await call(t, owner, 'GET', base)).json<Check>();
+    expect(suggested.placeScannedAt).not.toBeNull();
+    expect(suggested.answers).toEqual({});
+    expect(suggested.suggestions.map((s) => [s.itemId, s.answer, s.source])).toEqual([
+      ['random-items', 'NO', 'AI'],
+      ['sells-items', 'YES', 'PLACE'],
+    ]);
+
+    // Accepting is answering; it settles the question and the suggestion goes.
+    await call(t, owner, 'PUT', `${base}/answers`, { itemId: 'sells-items', answer: 'YES' });
+    const dismissed = await call(t, owner, 'DELETE', `${base}/suggestions/random-items`);
+    expect(dismissed.statusCode, dismissed.body).toBe(200);
+    const after = dismissed.json<Check>();
+    expect(after.answers).toEqual({ 'sells-items': 'YES' });
+    // With the AI's suggestion dismissed, what the scan saw shows again.
+    expect(after.suggestions.map((s) => [s.itemId, s.source])).toEqual([['random-items', 'PLACE']]);
   });
 });

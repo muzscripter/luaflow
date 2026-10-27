@@ -1,6 +1,10 @@
 'use client';
 
-import type { PlaybookAnswerValueDto, PlaybookCheckDto } from '@luaflow/contracts';
+import type {
+  PlaybookAnswerValueDto,
+  PlaybookCheckDto,
+  PlaybookSuggestionDto,
+} from '@luaflow/contracts';
 import {
   GAME_TRAITS,
   PLAYBOOK_CHECKLIST,
@@ -8,7 +12,7 @@ import {
   playbookEntry,
   type PlaybookCheckItem,
 } from '@luaflow/playbook';
-import { ChevronDown } from 'lucide-react';
+import { Bot, ChevronDown, ScanSearch, Sparkles } from 'lucide-react';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { GameMemoryPanel } from '@/components/playbook/game-memory';
 import { PityCalculator } from '@/components/playbook/pity-calculator';
@@ -16,17 +20,30 @@ import { PriceLadderChecker } from '@/components/playbook/price-ladder';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState, LoadingState } from '@/components/states';
+import { Button } from '@/components/ui/button';
+import { CopyBlock } from '@/components/ui/copy-field';
 import { Panel, Tag } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatMetric } from '@/lib/insights';
-import { usePlaybookCheck, useSetPlaybookAnswer } from '@/lib/playbook';
+import {
+  useDismissPlaybookSuggestion,
+  usePlaybookCheck,
+  useSetPlaybookAnswer,
+} from '@/lib/playbook';
 import { useExperience } from '../experience-context';
 import { SectionPage } from '../section';
 
 const ASK =
   'Using the playbook check for this game, what should we work on next? Only suggest ideas that fit how this game plays, and tie each one to our numbers.';
+
+const FILL =
+  'Fill in the playbook checklist for this game. Read the playbook check and whatever else tells you about the game, suggest answers for the questions you have evidence for, then tell me which questions are still open and how to let you read the place.';
+
+/** For a member's own agent with Roblox's Studio MCP and ShipLua MCP connected. */
+const agentFillPrompt = (projectId: string) =>
+  `Read the Roblox place I have open in Studio with the Roblox Studio MCP: its scripts, shops, rewards, saving and UI. Then, with the ShipLua MCP, call get_playbook_check for projectId ${projectId} and call suggest_playbook_answers for every unanswered question the place gives you real evidence for, with one short sentence of evidence each (script path or what you saw). Skip anything you would be guessing. I will accept or dismiss each suggestion on the game's Playbook page in ShipLua.`;
 
 const BAND_LABEL = {
   below: 'Below the bar',
@@ -86,6 +103,117 @@ function AnswerToggle({
   );
 }
 
+const answerLabel = (value: PlaybookAnswerValueDto, trait: boolean) =>
+  (trait ? TRAIT_OPTIONS : ITEM_OPTIONS).find((option) => option.value === value)?.label ?? value;
+
+/** One suggested answer under its question: where it came from, and accept or dismiss. */
+function SuggestionLine({
+  suggestion,
+  trait,
+  disabled,
+  onAccept,
+  onDismiss,
+}: {
+  suggestion: PlaybookSuggestionDto;
+  trait: boolean;
+  disabled: boolean;
+  onAccept: () => void;
+  onDismiss: () => void;
+}) {
+  const Icon = suggestion.source === 'PLACE' ? ScanSearch : Sparkles;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      <Icon aria-hidden className="size-3.5 shrink-0 text-brand" />
+      <span className="text-fg-2">
+        {suggestion.source === 'PLACE' ? 'Found in your place' : 'AI suggests'}:{' '}
+        <span className="font-medium text-fg">{answerLabel(suggestion.answer, trait)}</span>
+      </span>
+      <span className="min-w-0 basis-full text-fg-3 sm:basis-auto">{suggestion.evidence}</span>
+      {!disabled ? (
+        <span className="flex gap-1">
+          <Button size="sm" variant="ghost" onClick={onAccept}>
+            Accept
+          </Button>
+          {suggestion.source === 'AI' ? (
+            <Button size="sm" variant="ghost" onClick={onDismiss}>
+              Dismiss
+            </Button>
+          ) : null}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** How the checklist gets filled: suggestions waiting, the last place scan, and own-agent help. */
+function FillPanel({
+  data,
+  canAnswer,
+  onAcceptAll,
+}: {
+  data: PlaybookCheckDto;
+  canAnswer: boolean;
+  onAcceptAll: () => void;
+}) {
+  const waiting = data.suggestions.length;
+  return (
+    <Panel
+      title="Fill in the checklist"
+      description={
+        waiting > 0
+          ? `${waiting} suggested ${waiting === 1 ? 'answer is' : 'answers are'} waiting below. They count once you accept them.`
+          : 'ShipLua suggests answers from your place’s code and the AI; you accept each one.'
+      }
+      actions={
+        waiting > 1 && canAnswer ? (
+          <Button size="sm" variant="secondary" onClick={onAcceptAll}>
+            Accept all {waiting}
+          </Button>
+        ) : null
+      }
+    >
+      <ul className="space-y-3 text-sm text-fg-2">
+        <li className="flex gap-2">
+          <ScanSearch aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
+          <span>
+            {data.placeScannedAt
+              ? `Your place was last checked ${new Date(data.placeScannedAt).toLocaleDateString()}. `
+              : 'Your place hasn’t been checked yet. '}
+            Open it in Studio with the ShipLua plugin connected to this game and press{' '}
+            <b className="font-medium text-fg">Check this place</b>: what the code shows (selling
+            items, random rewards, saved progression) appears here as suggestions.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
+          <span>
+            <b className="font-medium text-fg">Fill in with AI</b> reads what ShipLua knows about
+            the game and suggests the rest, then asks you about what it can’t tell.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <Bot aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
+          <details className="group min-w-0 flex-1">
+            <summary className="cursor-pointer list-none">
+              Use your own agent with Roblox’s Studio MCP to read the open place{' '}
+              <span className="text-brand group-open:hidden">Show prompt</span>
+            </summary>
+            <p className="mt-2 text-xs text-fg-3">
+              Connect Roblox’s Studio MCP and ShipLua MCP (Operations page) to Claude Code, Cursor
+              or Codex, open the place in Studio, and paste this:
+            </p>
+            <CopyBlock
+              className="mt-2"
+              value={agentFillPrompt(data.project.id)}
+              label="Prompt for your agent"
+            />
+          </details>
+        </li>
+      </ul>
+    </Panel>
+  );
+}
+
 export function PlaybookPage() {
   const { org } = useOrg();
   const { project } = useExperience();
@@ -94,7 +222,12 @@ export function PlaybookPage() {
     <SectionPage
       title="Playbook"
       description="What to work on next, from your Roblox numbers and proven design ideas. Ideas only show when they fit your game."
-      actions={<AskAiButton question={ASK} projectId={project.id} children="Ask the agent" />}
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <AskAiButton question={FILL} projectId={project.id} children="Fill in with AI" />
+          <AskAiButton question={ASK} projectId={project.id} children="Ask the agent" />
+        </div>
+      }
     >
       <QueryState
         query={check}
@@ -111,7 +244,9 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
   const { org, csrfToken, can } = useOrg();
   const toast = useToast();
   const save = useSetPlaybookAnswer(org.id, data.project.id, csrfToken);
+  const dismiss = useDismissPlaybookSuggestion(org.id, data.project.id, csrfToken);
   const canAnswer = can('project.notes');
+  const suggestion = new Map(data.suggestions.map((item) => [item.itemId, item]));
   const answer = (itemId: string, value: PlaybookAnswerValueDto | null) =>
     save.mutate(
       { itemId, answer: value },
@@ -130,9 +265,31 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
     return trait !== 'NO' && trait !== 'NOT_A_FIT';
   };
   const hiddenCount = PLAYBOOK_CHECKLIST.filter((item) => !fits(item)).length;
+  const suggested = (itemId: string, trait: boolean) => {
+    const item = suggestion.get(itemId);
+    return item && !data.answers[itemId] ? (
+      <SuggestionLine
+        suggestion={item}
+        trait={trait}
+        disabled={!canAnswer}
+        onAccept={() => answer(itemId, item.answer)}
+        onDismiss={() => dismiss.mutate(itemId)}
+      />
+    ) : null;
+  };
+  const acceptAll = async () => {
+    for (const item of data.suggestions) {
+      await save.mutateAsync({ itemId: item.itemId, answer: item.answer }).catch(() => null);
+    }
+  };
+
+  const fill = <FillPanel data={data} canAnswer={canAnswer} onAcceptAll={() => void acceptAll()} />;
+  // Filling in comes first while there is something to accept or no idea fits yet.
+  const fillFirst = data.suggestions.length > 0 || data.ideas.length === 0;
 
   return (
     <>
+      {fillFirst ? fill : null}
       <Panel
         title="Where you are"
         description={data.stageText}
@@ -227,6 +384,8 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
         <p className="mt-4 text-xs leading-5 text-fg-3">{data.note}</p>
       </Panel>
 
+      {fillFirst ? null : fill}
+
       <GameMemoryPanel projectId={data.project.id} />
 
       <Panel
@@ -239,7 +398,10 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
               key={trait.id}
               className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
             >
-              <span className="text-sm text-fg-2">{trait.question}</span>
+              <div className="min-w-0">
+                <span className="text-sm text-fg-2">{trait.question}</span>
+                {suggested(trait.id, true)}
+              </div>
               <AnswerToggle
                 label={trait.question}
                 options={TRAIT_OPTIONS}
@@ -277,7 +439,10 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
                       key={item.id}
                       className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <span className="text-sm text-fg-2">{item.question}</span>
+                      <div className="min-w-0">
+                        <span className="text-sm text-fg-2">{item.question}</span>
+                        {suggested(item.id, false)}
+                      </div>
                       <AnswerToggle
                         label={item.question}
                         options={ITEM_OPTIONS}

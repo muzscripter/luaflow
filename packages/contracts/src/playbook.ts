@@ -19,6 +19,41 @@ export const SetPlaybookAnswerRequestSchema = z
   .strict();
 export type SetPlaybookAnswerRequest = z.infer<typeof SetPlaybookAnswerRequestSchema>;
 
+/** An answer suggested from the place's code (PLACE) or by the AI (AI); a member accepts it. */
+export const PlaybookSuggestionSchema = z.object({
+  itemId: z.string(),
+  answer: PlaybookAnswerValueSchema,
+  evidence: z.string(),
+  source: z.enum(['PLACE', 'AI']),
+  createdAt: z.string().datetime().nullable(),
+});
+export type PlaybookSuggestionDto = z.infer<typeof PlaybookSuggestionSchema>;
+
+export const MAX_PLAYBOOK_SUGGESTIONS = 25;
+
+/** What the AI suggests for questions it has evidence for; each waits for a member. */
+export const SuggestPlaybookAnswersSchema = z
+  .object({
+    answers: z
+      .array(
+        z
+          .object({
+            itemId: PlaybookItemIdSchema,
+            answer: PlaybookAnswerValueSchema,
+            evidence: z.string().trim().min(3).max(300),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_PLAYBOOK_SUGGESTIONS),
+  })
+  .strict();
+export type SuggestPlaybookAnswers = z.infer<typeof SuggestPlaybookAnswersSchema>;
+
+export const PlaybookItemParamsSchema = z
+  .object({ orgId: IdSchema, projectId: IdSchema, itemId: PlaybookItemIdSchema })
+  .strict();
+
 export const PlaybookStageSchema = z.enum(['collect_data', 'day1', 'day7', 'pricing', 'community']);
 
 export const PlaybookCheckSchema = z.object({
@@ -50,6 +85,10 @@ export const PlaybookCheckSchema = z.object({
     }),
   ),
   answers: z.record(z.string(), PlaybookAnswerValueSchema),
+  /** Suggested answers for unanswered questions; they count only once a member accepts them. */
+  suggestions: z.array(PlaybookSuggestionSchema),
+  /** When ShipLua last read the place's scripts (plugin scan or upload), if ever. */
+  placeScannedAt: z.string().datetime().nullable(),
   unanswered: z.array(z.string()),
   have: z.array(z.string()),
   skipped: z.number().int(),

@@ -6,11 +6,22 @@ export function formatStudioCode(input: string): string {
   return letters.length > 4 ? `${letters.slice(0, 4)}-${letters.slice(4)}` : letters;
 }
 
-/** What the settings page shows for installing the plugin from a terminal. */
+/** Where Studio loads local plugins from; the installers write to the same folders. */
+export const PLUGIN_FOLDERS = {
+  windows: '%LOCALAPPDATA%\\Roblox\\Plugins',
+  mac: '~/Documents/Roblox/Plugins',
+};
+
+/**
+ * What the settings page shows for installing the plugin: the file, a command per system, and a
+ * prompt a member can hand their own coding agent (the same text the AI's get_setup_help gives).
+ */
 export function installCommands(origin: string) {
+  const download = `${origin}/studio/ShipLua.rbxmx`;
   return {
     windows: `irm ${origin}/studio/install.ps1 | iex`,
     mac: `curl -fsSL ${origin}/studio/install.sh | sh`,
-    download: `${origin}/studio/ShipLua.rbxmx`,
+    download,
+    agentPrompt: `Install the ShipLua Roblox Studio plugin for me: download ${download} and save it as ShipLua.rbxmx in Roblox Studio's local Plugins folder (${PLUGIN_FOLDERS.windows} on Windows, ${PLUGIN_FOLDERS.mac} on macOS; create the folder if it is missing). Do not open the file in Studio. Then tell me to restart Roblox Studio and press Connect in the ShipLua panel.`,
   };
 }

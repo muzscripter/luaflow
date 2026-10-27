@@ -7,13 +7,12 @@ import { useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { CopyBlock } from '@/components/ui/copy-field';
 import { apiFetch } from '@/lib/api';
 import { usePendingCandidates } from '@/lib/experience-candidates';
 import { useProjects } from '@/lib/queries';
-import { installCommands } from '@/lib/studio';
 import { AddableExperiences } from './addable-experiences';
 import { NewExperienceDialog } from './new-experience';
+import { PluginInstallOptions } from './plugin-install-options';
 import { useOrg } from './org-context';
 import { CandidateCard } from './pending-experiences';
 
@@ -68,8 +67,6 @@ export function AddFromStudioDialog({ trigger }: { trigger?: ReactNode }) {
 function Waiting({ onDone }: { onDone: () => void }) {
   const { org, href } = useOrg();
   const router = useRouter();
-  const [origin, setOrigin] = useState<string | null>(null);
-  useEffect(() => setOrigin(window.location.origin), []);
   const tokens = useStudioTokens(org.id, true);
   const candidates = usePendingCandidates(org.id, true);
   const projects = useProjects(org.id);
@@ -87,7 +84,6 @@ function Waiting({ onDone }: { onDone: () => void }) {
 
   const installed = (tokens.data ?? []).length > 0;
   const pending = candidates.data ?? [];
-  const commands = origin ? installCommands(origin) : null;
   const open = (projectId: string) => {
     onDone();
     router.push(href(`/experiences/${projectId}`));
@@ -122,17 +118,14 @@ function Waiting({ onDone }: { onDone: () => void }) {
         <Step n={1} done={installed} title="Install the ShipLua plugin">
           {installed ? (
             'A Studio is already signed in to this workspace.'
-          ) : commands ? (
-            <div className="mt-2 space-y-2">
-              <p className="text-xs text-fg-3">Windows (PowerShell):</p>
-              <CopyBlock value={commands.windows} label="Windows install command" />
-              <p className="text-xs text-fg-3">Mac (Terminal):</p>
-              <CopyBlock value={commands.mac} label="Mac install command" />
+          ) : (
+            <div className="mt-2 space-y-3">
+              <PluginInstallOptions />
               <p className="text-xs text-fg-3">
                 Then close and reopen Studio. Plugins only load when Studio starts.
               </p>
             </div>
-          ) : null}
+          )}
         </Step>
         <Step n={2} done={false} title="Open your game and press Connect">
           In Studio, open the place you want to add, then press <b>Connect</b> in the ShipLua panel

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildConversationPrompt } from './prompt.js';
+import { buildConversationPrompt, buildPrompt } from './prompt.js';
 
 const base = {
   orgName: 'Studio',
@@ -32,5 +32,30 @@ describe('buildConversationPrompt', () => {
 
   it('leaves the memory out when there is none', () => {
     expect(buildConversationPrompt(base).user).not.toMatch(/keeps about this game/);
+  });
+
+  it('keeps helping when a tool or data is missing, with real setup links', () => {
+    const { system } = buildConversationPrompt(base);
+    expect(system).toMatch(/never stop at "I can’t"/);
+    expect(system).toMatch(/get_setup_help/);
+    expect(system).toMatch(/Studio MCP/);
+    expect(system).toMatch(/suggest_playbook_answers/);
+  });
+});
+
+describe('buildPrompt', () => {
+  it('gives agent runs the same fallback rule', () => {
+    const { system } = buildPrompt({
+      orgName: 'Studio',
+      projectName: 'Garden Rush',
+      template: 'CUSTOM',
+      instructions: '',
+      canPropose: false,
+      trigger: 'MANUAL',
+      question: null,
+      reads: ['get_setup_help'],
+      caps: { maxToolCalls: 12, maxProposals: 4 },
+    });
+    expect(system).toMatch(/never invent a URL/);
   });
 });

@@ -12,6 +12,12 @@ export {
   type McpServerOptions,
 } from './mcp-server.js';
 export {
+  PLUGIN_FOLDERS,
+  ROBLOX_STUDIO_MCP_DOCS,
+  SETUP_TOPICS,
+  pluginInstall,
+} from './setup-help.js';
+export {
   UNTRUSTED,
   buildTools,
   toolInputSchema,
