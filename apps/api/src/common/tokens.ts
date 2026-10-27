@@ -14,6 +14,7 @@ export const ASSISTANT = Symbol('ASSISTANT');
 export const STUDIO = Symbol('STUDIO');
 export const HEALTH = Symbol('HEALTH');
 export const REVIEWS = Symbol('REVIEWS');
+export const FIXES = Symbol('FIXES');
 export const SHOWCASE = Symbol('SHOWCASE');
 export const CONTACT = Symbol('CONTACT');
 export const WORK = Symbol('WORK');

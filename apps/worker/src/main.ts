@@ -19,7 +19,7 @@ import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
 import { HealthService, InsightsService } from '@luaflow/health';
-import { ReviewService, createReviewModel } from '@luaflow/review';
+import { FixService, ReviewService, createReviewModel } from '@luaflow/review';
 import { AppError } from '@luaflow/contracts';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import {
@@ -114,13 +114,20 @@ async function main() {
     credentials: connections,
     scheduler: { scheduleRefresh: () => Promise.resolve() },
   });
+  const reviewModel = createReviewModel(
+    { ...config.assistant, apiKey: config.assistant.apiKey ?? null },
+    config.nodeEnv,
+  );
   const review = new ReviewService(db, new AuditLogService(db), workerCannotActForUsers, {
-    model: createReviewModel(
-      { ...config.assistant, apiKey: config.assistant.apiKey ?? null },
-      config.nodeEnv,
-    ),
+    model: reviewModel,
     encryptor: kms ? new EnvelopeEncryptor(kms) : null,
     scheduler: { scheduleReview: () => Promise.resolve() },
+    meter,
+  });
+  const fixes = new FixService(db, new AuditLogService(db), workerCannotActForUsers, {
+    model: reviewModel,
+    encryptor: kms ? new EnvelopeEncryptor(kms) : null,
+    scheduler: { scheduleFix: () => Promise.resolve() },
     meter,
   });
   const insights = new InsightsService(db, workerCannotActForUsers, {
@@ -197,7 +204,7 @@ async function main() {
   const runner = new JobRunner(
     db,
     JOBS,
-    handlers({ agents, anomalies, connections, assistant, health, insights, review }),
+    handlers({ agents, anomalies, connections, assistant, health, insights, review, fixes }),
     logger,
   );
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
@@ -272,7 +279,10 @@ async function main() {
         if (started > 0) logger.info({ started }, 'scheduled agent runs started');
         return;
       }
-      const result = await sweep(db, jobRuns, review);
+      const result = await sweep(db, jobRuns, {
+        eraseExpired: async (orgId, now) =>
+          (await review.eraseExpired(orgId, now)) + (await fixes.eraseExpired(orgId, now)),
+      });
       const creditHoldsReturned = await credits.sweepExpiredHolds();
       const referralsPaid = await referrals.payDue();
       const analytics = await analyticsUpkeep.run();

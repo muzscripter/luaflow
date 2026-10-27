@@ -15,7 +15,13 @@ export const SUBSCRIPTION_STATUSES = [
 ] as const;
 export type SubscriptionStatusDto = (typeof SUBSCRIPTION_STATUSES)[number];
 
-export const METER_PURPOSES = ['conversation', 'agent_run', 'assistant_run', 'ai_review'] as const;
+export const METER_PURPOSES = [
+  'conversation',
+  'agent_run',
+  'assistant_run',
+  'ai_review',
+  'ai_fix',
+] as const;
 export type MeterPurposeDto = (typeof METER_PURPOSES)[number];
 
 export const CREDIT_PACKS = ['credits_1000', 'credits_3000'] as const;

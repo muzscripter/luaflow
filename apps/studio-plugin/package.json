@@ -1,8 +1,8 @@
 {
   "name": "@luaflow/studio-plugin",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
-  "description": "Roblox Studio plugin: check the open place and ask the assistant from inside Studio",
+  "description": "Roblox Studio plugin: check the open place, ask the assistant and review AI fix suggestions from inside Studio",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",

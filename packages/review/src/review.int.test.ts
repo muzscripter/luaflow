@@ -39,6 +39,7 @@ const model: ReviewModel = {
   model: 'demo',
   review: (r: ReviewRequest) =>
     busy ? Promise.reject(new ModelUnavailableError()) : mock.review(r),
+  suggestFixes: (r: ReviewRequest) => mock.suggestFixes(r),
 };
 const scheduled: string[] = [];
 let now = new Date();
