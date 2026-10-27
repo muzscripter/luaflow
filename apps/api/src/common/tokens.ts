@@ -26,3 +26,4 @@ export const INSIGHTS = Symbol('INSIGHTS');
 export const CAMPAIGNS = Symbol('CAMPAIGNS');
 export const ANALYTICS_WEBHOOKS = Symbol('ANALYTICS_WEBHOOKS');
 export const TRUST = Symbol('TRUST');
+export const INBOX = Symbol('INBOX');

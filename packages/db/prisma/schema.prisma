@@ -41,6 +41,7 @@ model User {
   conversations Conversation[]
   productReports ProductReport[]
   affectedIssues KnownIssueAffected[]
+  inboxStates    InboxState[]
 
   @@unique([email])
   @@map("users")
@@ -1802,4 +1803,19 @@ model Announcement {
 
   @@index([startsAt, endsAt])
   @@map("announcements")
+}
+
+/// Read and archive state of one inbox item for one person. Items themselves are assembled from
+/// announcements, the changelog, report updates and invitations; keys look like "announcement:<id>".
+model InboxState {
+  userId     String    @map("user_id") @db.Uuid
+  itemKey    String    @map("item_key") @db.VarChar(120)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemKey])
+  @@map("inbox_states")
 }

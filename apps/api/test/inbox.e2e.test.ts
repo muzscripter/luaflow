@@ -1,0 +1,113 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
+
+const ADMIN_EMAIL = `e2e-inbox-admin-${randomUUID()}@example.com`;
+
+let t: TestApp;
+let admin: Client;
+beforeAll(async () => {
+  t = await startTestApp({ PLATFORM_ADMIN_EMAILS: ADMIN_EMAIL });
+  admin = await signup(t, ADMIN_EMAIL);
+  await t.db.user.update({ where: { id: admin.userId }, data: { emailVerifiedAt: new Date() } });
+});
+afterAll(async () => {
+  await t.close();
+});
+
+interface Inbox {
+  items: { key: string; kind: string; title: string; read: boolean; archived: boolean }[];
+  unread: number;
+}
+const inbox = async (client: Client) => (await call(t, client, 'GET', '/v1/inbox')).json<Inbox>();
+
+describe('inbox', () => {
+  it('starts with a welcome message and recent product updates', async () => {
+    const someone = await signup(t);
+    const box = await inbox(someone);
+    expect(box.items.map((item) => item.kind)).toContain('WELCOME');
+    expect(box.items.some((item) => item.kind === 'CHANGELOG')).toBe(true);
+    expect(box.unread).toBe(box.items.length);
+    const count = await call(t, someone, 'GET', '/v1/inbox/unread-count');
+    expect(count.json()).toEqual({ unread: box.unread });
+  });
+
+  it('marks items read and archived, per person', async () => {
+    const a = await signup(t);
+    const b = await signup(t);
+    const before = await inbox(a);
+    expect(
+      (await call(t, a, 'POST', '/v1/inbox/mark', { keys: ['welcome'], read: true })).statusCode,
+    ).toBe(204);
+    const after = await inbox(a);
+    expect(after.unread).toBe(before.unread - 1);
+    expect(after.items.find((item) => item.key === 'welcome')?.read).toBe(true);
+    expect((await inbox(b)).items.find((item) => item.key === 'welcome')?.read).toBe(false);
+
+    const changelog = after.items.find((item) => item.kind === 'CHANGELOG');
+    await call(t, a, 'POST', '/v1/inbox/mark', { keys: [changelog?.key], archived: true });
+    const archived = (await inbox(a)).items.find((item) => item.key === changelog?.key);
+    expect(archived).toMatchObject({ archived: true, read: true });
+
+    expect((await call(t, a, 'POST', '/v1/inbox/read-all')).statusCode).toBe(204);
+    expect((await inbox(a)).unread).toBe(0);
+  });
+
+  it('rejects malformed keys and requires a session', async () => {
+    const a = await signup(t);
+    const bad = await call(t, a, 'POST', '/v1/inbox/mark', { keys: ['<script>'], read: true });
+    expect(bad.statusCode).toBe(400);
+    const empty = await call(t, a, 'POST', '/v1/inbox/mark', { keys: ['welcome'] });
+    expect(empty.statusCode).toBe(400);
+    expect((await call(t, null, 'GET', '/v1/inbox')).statusCode).toBe(401);
+  });
+
+  it('delivers announcements, report replies (unread again on a new reply) and invitations', async () => {
+    const tag = randomUUID().slice(0, 8);
+    await call(t, admin, 'POST', '/v1/trust-admin/announcements', {
+      title: `Maintenance ${tag}`,
+      body: 'Short downtime tonight.',
+      level: 'MAINTENANCE',
+      audience: 'SIGNED_IN',
+    });
+    const reporter = await signup(t);
+    const report = (
+      await call(t, reporter, 'POST', '/v1/reports', {
+        kind: 'BUG',
+        title: `Broken ${tag}`,
+        details: 'Something is broken on the board.',
+      })
+    ).json<{ id: string }>();
+    expect((await inbox(reporter)).items.some((item) => item.kind === 'REPORT')).toBe(false);
+
+    await call(t, admin, 'PATCH', `/v1/trust-admin/reports/${report.id}`, {
+      status: 'TRIAGED',
+      reply: 'Looking into it.',
+    });
+    let box = await inbox(reporter);
+    expect(box.items.some((item) => item.title === `Maintenance ${tag}`)).toBe(true);
+    const first = box.items.find((item) => item.kind === 'REPORT');
+    expect(first?.title).toContain(`Broken ${tag}`);
+    await call(t, reporter, 'POST', '/v1/inbox/mark', { keys: [first?.key], read: true });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await call(t, admin, 'PATCH', `/v1/trust-admin/reports/${report.id}`, {
+      status: 'FIXED',
+      reply: 'Fixed in today’s release.',
+    });
+    box = await inbox(reporter);
+    const second = box.items.find((item) => item.kind === 'REPORT');
+    expect(second?.key).not.toBe(first?.key);
+    expect(second?.read).toBe(false);
+
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const invitee = await signup(t);
+    await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, {
+      email: invitee.email,
+      role: 'DEVELOPER',
+    });
+    const invite = (await inbox(invitee)).items.find((item) => item.kind === 'INVITATION');
+    expect(invite?.title).toBe('You are invited to E2E Studio');
+  });
+});

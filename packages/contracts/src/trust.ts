@@ -286,3 +286,75 @@ export const AdminTrustOverviewSchema = z.object({
 export type AdminTrustOverview = z.infer<typeof AdminTrustOverviewSchema>;
 
 export const TrustIdParamsSchema = z.object({ id: IdSchema }).strict();
+
+// ───────────── Inbox ─────────────
+
+export const InboxKindSchema = z.enum([
+  'WELCOME',
+  'ANNOUNCEMENT',
+  'CHANGELOG',
+  'REPORT',
+  'INVITATION',
+]);
+export type InboxKindDto = z.infer<typeof InboxKindSchema>;
+
+/** Places in the dashboard an inbox item can point to; the web app turns them into links. */
+export const InboxTargetSchema = z.enum([
+  'integrations',
+  'settings',
+  'team',
+  'ai',
+  'help',
+  'changelog',
+  'status',
+]);
+export type InboxTargetDto = z.infer<typeof InboxTargetSchema>;
+
+export const InboxItemSchema = z.object({
+  /** Stable key for read state, e.g. "announcement:<id>". */
+  key: z.string(),
+  kind: InboxKindSchema,
+  title: z.string(),
+  /** Short line under the title in the list. */
+  preview: z.string(),
+  /** Plain-text paragraphs. Never HTML. */
+  body: z.array(z.string()),
+  /** Bullet list of changes (changelog entries). */
+  bullets: z.array(z.object({ tag: z.string(), text: z.string() })),
+  /** Steps with a place to go (the welcome message). */
+  actions: z.array(
+    z.object({ label: z.string(), description: z.string(), target: InboxTargetSchema }),
+  ),
+  /** An outside link, for announcements that carry one. */
+  link: z.object({ url: z.string(), label: z.string() }).nullable(),
+  level: AnnouncementLevelSchema.nullable(),
+  from: z.string(),
+  createdAt: z.iso.datetime(),
+  read: z.boolean(),
+  archived: z.boolean(),
+});
+export type InboxItemDto = z.infer<typeof InboxItemSchema>;
+
+export const InboxResponseSchema = z.object({
+  items: z.array(InboxItemSchema),
+  unread: z.number().int().nonnegative(),
+});
+export type InboxResponse = z.infer<typeof InboxResponseSchema>;
+
+const InboxKeySchema = z
+  .string()
+  .min(1)
+  .max(120)
+  .regex(/^[a-z]+(:[\w.-]+)*$/);
+
+export const InboxMarkRequestSchema = z
+  .object({
+    keys: z.array(InboxKeySchema).min(1).max(100),
+    read: z.boolean().optional(),
+    archived: z.boolean().optional(),
+  })
+  .strict()
+  .refine((value) => value.read !== undefined || value.archived !== undefined, {
+    message: 'Say whether to mark read or archived',
+  });
+export type InboxMarkRequest = z.infer<typeof InboxMarkRequestSchema>;

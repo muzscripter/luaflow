@@ -44,7 +44,7 @@ import {
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
-import { TrustService } from '@luaflow/trust';
+import { InboxService, TrustService } from '@luaflow/trust';
 import { WorkService } from '@luaflow/work';
 import {
   AnalyticsWebhooksService,
@@ -80,6 +80,7 @@ import {
   MCP,
   CONTACT,
   TRUST,
+  INBOX,
   HEALTH,
   INSIGHTS,
   CAMPAIGNS,
@@ -457,6 +458,10 @@ class CoreModule {
             }),
         },
         {
+          provide: INBOX,
+          useFactory: () => new InboxService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
           provide: STUDIO,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -652,6 +657,7 @@ class CoreModule {
         MCP,
         CONTACT,
         TRUST,
+        INBOX,
       ],
     };
   }

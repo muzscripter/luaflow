@@ -1,0 +1,275 @@
+import {
+  CHANGELOG,
+  type InboxItemDto,
+  type InboxMarkRequest,
+  type InboxResponse,
+} from '@luaflow/contracts';
+import type { DatabaseClient } from '@luaflow/db';
+
+export interface InboxOptions {
+  clock?: () => Date;
+}
+
+/** The person the inbox belongs to. */
+export interface InboxUser {
+  id: string;
+  email: string;
+  createdAt: Date;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** New accounts still see what shipped in the two weeks before they joined. */
+const BACKFILL_MS = 14 * DAY_MS;
+/** Announcements and report updates older than this drop out of the inbox. */
+const HISTORY_MS = 90 * DAY_MS;
+
+type Draft = Omit<InboxItemDto, 'read' | 'archived'>;
+
+const ROLE_WORD: Record<string, string> = {
+  OWNER: 'an owner',
+  ADMIN: 'an admin',
+  PROJECT_MANAGER: 'a project manager',
+  DEVELOPER: 'a developer',
+  ANALYST: 'an analyst',
+  VIEWER: 'a viewer',
+};
+
+const REPORT_STATUS_WORD: Record<string, string> = {
+  NEW: 'received',
+  TRIAGED: 'looked at',
+  PLANNED: 'planned',
+  FIXED: 'fixed',
+  WONT_FIX: 'not planned for now',
+  DUPLICATE: 'a duplicate of a known issue',
+};
+
+/**
+ * A Linear-style inbox for one person. Items are assembled on read from what already exists
+ * (a welcome note, announcements, the changelog, updates on their reports, pending invitations);
+ * only read and archive state is stored.
+ */
+export class InboxService {
+  private readonly clock: () => Date;
+
+  constructor(
+    private readonly db: DatabaseClient,
+    options: InboxOptions = {},
+  ) {
+    this.clock = options.clock ?? (() => new Date());
+  }
+
+  async list(user: InboxUser): Promise<InboxResponse> {
+    const drafts = await this.drafts(user);
+    const states = await this.db.inboxState.findMany({
+      where: { userId: user.id, itemKey: { in: drafts.map((item) => item.key) } },
+    });
+    const byKey = new Map(states.map((state) => [state.itemKey, state]));
+    const items = drafts
+      .map((item) => {
+        const state = byKey.get(item.key);
+        return { ...item, read: Boolean(state?.readAt), archived: Boolean(state?.archivedAt) };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return { items, unread: items.filter((item) => !item.read && !item.archived).length };
+  }
+
+  async unreadCount(user: InboxUser): Promise<number> {
+    return (await this.list(user)).unread;
+  }
+
+  async mark(userId: string, input: InboxMarkRequest): Promise<void> {
+    const now = this.clock();
+    const fields = {
+      ...(input.read !== undefined ? { readAt: input.read ? now : null } : {}),
+      // Archiving also reads it, like Linear.
+      ...(input.archived !== undefined
+        ? { archivedAt: input.archived ? now : null, ...(input.archived ? { readAt: now } : {}) }
+        : {}),
+    };
+    await this.db.$transaction(
+      [...new Set(input.keys)].map((itemKey) =>
+        this.db.inboxState.upsert({
+          where: { userId_itemKey: { userId, itemKey } },
+          create: { userId, itemKey, ...fields },
+          update: fields,
+        }),
+      ),
+    );
+  }
+
+  async markAllRead(user: InboxUser): Promise<void> {
+    const { items } = await this.list(user);
+    const keys = items.filter((item) => !item.read).map((item) => item.key);
+    for (let i = 0; i < keys.length; i += 100) {
+      await this.mark(user.id, { keys: keys.slice(i, i + 100), read: true });
+    }
+  }
+
+  private async drafts(user: InboxUser): Promise<Draft[]> {
+    const now = this.clock();
+    const historySince = new Date(now.getTime() - HISTORY_MS);
+    const [announcements, reports, invitations] = await Promise.all([
+      this.db.announcement.findMany({
+        where: {
+          startsAt: { lte: now, gte: new Date(user.createdAt.getTime() - BACKFILL_MS) },
+          AND: { startsAt: { gte: historySince } },
+        },
+        orderBy: { startsAt: 'desc' },
+        take: 30,
+      }),
+      this.db.productReport.findMany({
+        where: {
+          userId: user.id,
+          updatedAt: { gte: historySince },
+          OR: [{ reply: { not: null } }, { status: { not: 'NEW' } }],
+        },
+        include: { knownIssue: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 30,
+      }),
+      this.db.invitation.findMany({
+        where: {
+          email: user.email.toLowerCase(),
+          acceptedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        include: { org: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
+    ]);
+
+    const welcome: Draft = {
+      key: 'welcome',
+      kind: 'WELCOME',
+      title: 'Welcome to ShipLua',
+      preview: 'Four steps to get your studio set up.',
+      body: [
+        'ShipLua keeps your Roblox studio’s work in one place: tasks and releases, game numbers from Roblox, Guardian code reviews, and an AI that can read all of it.',
+        'These steps take a few minutes each. Announcements, product updates and replies to your bug reports will land in this inbox.',
+      ],
+      bullets: [],
+      actions: [
+        {
+          label: 'Connect Roblox',
+          description: 'Read your experiences, game passes and daily numbers.',
+          target: 'integrations',
+        },
+        {
+          label: 'Install the Studio plugin',
+          description: 'Run Guardian on your place from inside Roblox Studio.',
+          target: 'settings',
+        },
+        {
+          label: 'Invite your team',
+          description: 'Send an invite or share a link, and pick each person’s role.',
+          target: 'team',
+        },
+        {
+          label: 'Ask the AI',
+          description: 'Ask what to fix first, or plan your next update.',
+          target: 'ai',
+        },
+      ],
+      link: null,
+      level: null,
+      from: 'ShipLua',
+      createdAt: user.createdAt.toISOString(),
+    };
+
+    const changelogSince = new Date(user.createdAt.getTime() - BACKFILL_MS);
+    const changelog: Draft[] = CHANGELOG.filter(
+      (entry) => new Date(`${entry.date}T23:59:59Z`) >= changelogSince,
+    ).map((entry) => ({
+      key: `changelog:${entry.id}`,
+      kind: 'CHANGELOG',
+      title: entry.title,
+      preview: entry.summary,
+      body: [entry.summary],
+      bullets: entry.changes.map((change) => ({ tag: change.tag, text: change.text })),
+      actions: [
+        {
+          label: 'Full changelog',
+          description: 'Every release, newest first.',
+          target: 'changelog',
+        },
+      ],
+      link: null,
+      level: 'NEW',
+      from: 'ShipLua updates',
+      createdAt: new Date(`${entry.date}T12:00:00Z`).toISOString(),
+    }));
+
+    return [
+      welcome,
+      ...changelog,
+      ...announcements.map((row): Draft => ({
+        key: `announcement:${row.id}`,
+        kind: 'ANNOUNCEMENT',
+        title: row.title,
+        preview: row.body,
+        body: [row.body],
+        bullets: [],
+        actions:
+          row.level === 'INCIDENT' || row.level === 'MAINTENANCE'
+            ? [
+                {
+                  label: 'Status page',
+                  description: 'Known issues and workarounds.',
+                  target: 'status',
+                },
+              ]
+            : [],
+        link: row.linkUrl && row.linkLabel ? { url: row.linkUrl, label: row.linkLabel } : null,
+        level: row.level,
+        from: 'ShipLua team',
+        createdAt: row.startsAt.toISOString(),
+      })),
+      ...reports.map((row): Draft => {
+        const status = REPORT_STATUS_WORD[row.status] ?? 'updated';
+        const body = [`Your report “${row.title}” is ${status}.`];
+        if (row.reply) body.push(row.reply);
+        if (row.knownIssue?.published) {
+          body.push(`It is tracked as the known issue “${row.knownIssue.title}”.`);
+        }
+        return {
+          // The update time is part of the key, so a new reply or status shows as unread again.
+          key: `report:${row.id}:${row.updatedAt.getTime()}`,
+          kind: 'REPORT',
+          title: `Update on “${row.title}”`,
+          preview: row.reply ?? `Marked ${status}.`,
+          body,
+          bullets: [],
+          actions: [
+            {
+              label: 'Your reports',
+              description: 'All your reports and their status.',
+              target: 'help',
+            },
+          ],
+          link: null,
+          level: null,
+          from: 'ShipLua team',
+          createdAt: row.updatedAt.toISOString(),
+        };
+      }),
+      ...invitations.map((row): Draft => ({
+        key: `invitation:${row.id}`,
+        kind: 'INVITATION',
+        title: `You are invited to ${row.org.name}`,
+        preview: `Join as ${ROLE_WORD[row.role] ?? 'a member'}.`,
+        body: [
+          `You were invited to join ${row.org.name} as ${ROLE_WORD[row.role] ?? 'a member'}.`,
+          `To accept, open the invitation email we sent to ${user.email}. The link there confirms it is really you. It expires on ${row.expiresAt.toISOString().slice(0, 10)}.`,
+        ],
+        bullets: [],
+        actions: [],
+        link: null,
+        level: null,
+        from: row.org.name,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    ];
+  }
+}
