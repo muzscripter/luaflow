@@ -112,6 +112,7 @@ export interface AgentMeter {
         inputTokens: number;
         outputTokens: number;
         cacheReadTokens?: number;
+        cacheWriteTokens?: number;
         peakInputTokens?: number;
       };
     },
@@ -682,6 +683,7 @@ export class AgentsService {
         model,
         tools,
         gate,
+        sharedSystem: prompt.shared,
         system: prompt.system,
         user: prompt.user,
         ...(turn ? { finishSpec: CONVERSATION_FINISH_TOOL_SPEC } : {}),
@@ -694,6 +696,7 @@ export class AgentsService {
         inputTokens: result.inputTokens,
         outputTokens: result.outputTokens,
         cacheReadTokens: result.cacheReadTokens,
+        cacheWriteTokens: result.cacheWriteTokens,
         peakInputTokens: result.peakInputTokens,
         toolCalls: result.toolCalls,
         proposals: result.proposals,
@@ -1569,12 +1572,13 @@ export class AgentsService {
       inputTokens?: number | null;
       outputTokens?: number | null;
       cacheReadTokens?: number | null;
+      cacheWriteTokens?: number | null;
       peakInputTokens?: number | null;
       toolCalls?: number;
       proposals?: number;
     },
   ): Promise<void> {
-    const { model, sources, cacheReadTokens, ...rest } = data;
+    const { model, sources, cacheReadTokens, cacheWriteTokens, ...rest } = data;
     await withTenant(this.db, orgId, async (tx) => {
       await tx.agentRun.updateMany({
         where: { orgId, id: run.id },
@@ -1598,6 +1602,7 @@ export class AgentsService {
             inputTokens: data.inputTokens ?? 0,
             outputTokens: data.outputTokens ?? 0,
             ...(cacheReadTokens ? { cacheReadTokens } : {}),
+            ...(cacheWriteTokens ? { cacheWriteTokens } : {}),
             ...(data.peakInputTokens ? { peakInputTokens: data.peakInputTokens } : {}),
           },
         });

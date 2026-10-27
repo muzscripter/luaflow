@@ -40,7 +40,22 @@ export class AnthropicAgentModel implements AgentModel {
       response = await this.client.messages.create({
         model: this.model,
         max_tokens: this.maxTokens,
-        system: request.system,
+        // Prompt caching: the shared rules carry their own breakpoint so any run with the same
+        // tools reuses them, and the top-level breakpoint caches the whole conversation so far,
+        // so each later step of this run re-reads its history at the cache-read rate.
+        cache_control: { type: 'ephemeral' },
+        system: [
+          ...(request.sharedSystem
+            ? [
+                {
+                  type: 'text' as const,
+                  text: request.sharedSystem,
+                  cache_control: { type: 'ephemeral' as const },
+                },
+              ]
+            : []),
+          { type: 'text' as const, text: request.system },
+        ],
         messages: request.messages.map(toMessageParam),
         tools: request.tools.map((tool) => ({
           name: tool.name,
@@ -68,9 +83,12 @@ export class AnthropicAgentModel implements AgentModel {
       content,
       stopReason: response.stop_reason,
       model: response.model,
-      inputTokens: response.usage.input_tokens,
+      // input_tokens leaves out cache writes and reads; writes are billed above the input rate,
+      // so they count as input here and are reported again for the surcharge.
+      inputTokens: response.usage.input_tokens + (response.usage.cache_creation_input_tokens ?? 0),
       outputTokens: response.usage.output_tokens,
       cacheReadTokens: response.usage.cache_read_input_tokens ?? null,
+      cacheWriteTokens: response.usage.cache_creation_input_tokens ?? null,
     };
   }
 }

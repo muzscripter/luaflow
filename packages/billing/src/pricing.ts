@@ -1,7 +1,8 @@
 /**
  * Provider list prices in US dollars per million tokens, from Anthropic's model documentation
- * (checked 2026-10-27). Where our source gives no cache-read price, cache reads are priced at
- * the input rate. Unknown models are priced at the most expensive known rate so a new model can
+ * and prompt caching pages (checked 2026-10-27). Cache reads are 0.1x input by default and 0.05x
+ * on Opus 5.5 and Sonnet 5.5; where our source gives no cache-read price, cache reads are priced
+ * at the input rate. Five-minute cache writes cost 1.25x input. Unknown models are priced at the most expensive known rate so a new model can
  * never run below cost by accident.
  */
 interface ModelRate {
@@ -16,13 +17,15 @@ const RATES: Record<string, ModelRate> = {
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 },
   'claude-opus-5': { input: 5, output: 25, cacheRead: 5 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: 5 },
-  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.2 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },
   // Up to 100K prompt tokens; longer prompts use HAIKU_LONG below.
-  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.1 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01 },
 };
 
 const FALLBACK: ModelRate = { input: 10, output: 50, cacheRead: 1 };
-const HAIKU_LONG: ModelRate = { input: 0.5, output: 2.5, cacheRead: 0.5 };
+const HAIKU_LONG: ModelRate = { input: 0.5, output: 2.5, cacheRead: 0.05 };
+/** Five-minute cache writes cost this much more than plain input. */
+const CACHE_WRITE_SURCHARGE = 0.25;
 
 export function rateFor(model: string, peakPromptTokens = 0): ModelRate {
   // Dated ids ("claude-opus-5-5-20261001") and "[1m]" suffixes price as their alias.
@@ -37,6 +40,8 @@ export interface MeteredUsage {
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens?: number;
+  /** Cache writes; already counted in inputTokens, charged the write surcharge on top. */
+  cacheWriteTokens?: number;
   /** The largest single prompt in the job, for models priced by prompt length. */
   peakInputTokens?: number;
 }
@@ -48,7 +53,8 @@ export function costMicros(usage: MeteredUsage): number {
   const micros =
     usage.inputTokens * rate.input +
     usage.outputTokens * rate.output +
-    (usage.cacheReadTokens ?? 0) * rate.cacheRead;
+    (usage.cacheReadTokens ?? 0) * rate.cacheRead +
+    (usage.cacheWriteTokens ?? 0) * rate.input * CACHE_WRITE_SURCHARGE;
   // tokens × $/MTok = micro-dollars.
   return Math.ceil(micros);
 }

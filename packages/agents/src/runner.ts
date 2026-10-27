@@ -61,6 +61,8 @@ export interface RunnerInput {
   tools: RunnerTool[];
   /** Decides each call before it runs. Denials are recorded and fed back; they never fail the run. */
   gate(tool: RunnerTool): GateDecision;
+  /** Rules shared by every run; see StepRequest.sharedSystem. */
+  sharedSystem?: string;
   system: string;
   user: string;
   /** Replaces the default finish_run spec, for conversation answers. */
@@ -75,6 +77,7 @@ export interface RunnerUsage {
   inputTokens: number | null;
   outputTokens: number | null;
   cacheReadTokens: number | null;
+  cacheWriteTokens: number | null;
   /** The largest single prompt, which is what has to fit the context window. */
   peakInputTokens: number | null;
   toolCalls: number;
@@ -124,13 +127,14 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
     inputTokens: null,
     outputTokens: null,
     cacheReadTokens: null,
+    cacheWriteTokens: null,
     peakInputTokens: null,
     toolCalls: 0,
     proposals: 0,
     seen: new Map(),
   };
   const add = (
-    key: 'inputTokens' | 'outputTokens' | 'cacheReadTokens',
+    key: 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens',
     value: number | null | undefined,
   ) => {
     if (value === undefined) return;
@@ -139,14 +143,22 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
 
   for (let step = 0; step < caps.maxModelSteps; step++) {
     const started = now();
-    const result = await input.model.step({ system: input.system, messages, tools: specs });
+    const result = await input.model.step({
+      ...(input.sharedSystem ? { sharedSystem: input.sharedSystem } : {}),
+      system: input.system,
+      messages,
+      tools: specs,
+    });
     usage.model = result.model;
     add('inputTokens', result.inputTokens);
     if (result.inputTokens !== null) {
-      usage.peakInputTokens = Math.max(usage.peakInputTokens ?? 0, result.inputTokens);
+      // Cached tokens still fill the context window, so they count toward the prompt size.
+      const prompt = result.inputTokens + (result.cacheReadTokens ?? 0);
+      usage.peakInputTokens = Math.max(usage.peakInputTokens ?? 0, prompt);
     }
     add('outputTokens', result.outputTokens);
     add('cacheReadTokens', result.cacheReadTokens);
+    add('cacheWriteTokens', result.cacheWriteTokens);
     const text = result.content
       .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
       .map((block) => block.text.trim())
