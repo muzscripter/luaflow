@@ -58,6 +58,7 @@ describe('momentum', () => {
     );
     expect(momentumOf({ ...base, avg7: 130, prior7: 100 })).toBe('emerging');
     expect(momentumOf({ ...base, avg7: 50_000, prior7: 49_000 })).toBe('established');
+    expect(momentumOf({ ...base, avg7: 12_000, prior7: 8_000 })).toBe('emerging');
     expect(momentumOf({ ...base, avg7: 500, prior7: 490 })).toBe('steady');
     expect(momentumOf({ ...base, avg7: 10, prior7: 5 })).toBeNull();
   });

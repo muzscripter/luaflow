@@ -243,12 +243,19 @@ export class MarketCollector {
         new Date(now.getTime() - DAY_MS),
         now,
       );
-      // A first reading may come with history (demo only); roll all of it.
-      await this.rollup(
-        seen.filter((id) => fresh.has(id)),
-        new Date(now.getTime() - SAMPLE_RETENTION_DAYS * DAY_MS),
-        now,
-      );
+      // A first reading may come with history (demo only); roll all of it and take its peak.
+      const firsts = seen.filter((id) => fresh.has(id));
+      await this.rollup(firsts, new Date(now.getTime() - SAMPLE_RETENTION_DAYS * DAY_MS), now);
+      if (this.source.history && firsts.length > 0) {
+        await this.db.$executeRaw`
+          UPDATE market_universes u SET peak_playing = p.playing, peak_at = p.sampled_at
+          FROM (
+            SELECT DISTINCT ON (universe_id) universe_id, playing, sampled_at
+            FROM market_samples WHERE universe_id IN (${Prisma.join(firsts)})
+            ORDER BY universe_id, playing DESC, sampled_at ASC
+          ) p
+          WHERE p.universe_id = u.universe_id`;
+      }
       result.scored += await this.score(seen, now);
     }
   }

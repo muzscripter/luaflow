@@ -46,7 +46,7 @@ export function explain(g: MarketCardDto, now: Date): MarketReasonDto[] {
     });
   }
   if (g.avg7 !== null) {
-    if (g.avg7 >= 10_000) {
+    if (g.avg7 >= 20_000) {
       out.push({
         tone: 'neutral',
         text: `Already popular: ${n(g.avg7)} average players. Growth here is from a large base, not an early find.`,

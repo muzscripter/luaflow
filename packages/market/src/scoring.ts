@@ -173,8 +173,8 @@ export function momentumOf(s: Signals): Momentum | null {
   if (s.avg7 >= 300 && week >= 1.5) return 'breakout';
   if (week <= -0.2) return 'declining';
   if (week >= 0.1 && day !== null && day >= 0.1) return 'accelerating';
-  if (week >= 0.2 && s.avg7 < 5000) return 'emerging';
-  if (s.avg7 >= 10_000) return 'established';
+  if (week >= 0.2 && s.avg7 < 20_000) return 'emerging';
+  if (s.avg7 >= 20_000) return 'established';
   return 'steady';
 }
 
