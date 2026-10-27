@@ -2,7 +2,7 @@
 
 import type { AuditReportDto, FindingDto, SeverityDto } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
@@ -79,8 +79,8 @@ function Report({ report, href }: { report: AuditReportDto; href: (path?: string
         }
         actions={
           <Button asChild variant="secondary">
-            <Link href={`${projectHref}/reviews?upload=1`}>
-              <Upload aria-hidden />
+            <Link href={`${projectHref}/reviews`}>
+              <RefreshCw aria-hidden />
               Review again
             </Link>
           </Button>

@@ -118,15 +118,6 @@ function Connections() {
             </Panel>
             {usable.length > 0 ? connect : null}
             <AnalyticsAccessList />
-            <Panel
-              title="Rojo and GitHub"
-              actions={<span className="font-mono text-2xs text-fg-3">PLANNED</span>}
-            >
-              <p className="text-sm text-fg-2">
-                Audit every push to your repository automatically. Today you can upload a place file
-                or a Rojo project folder from any experience.
-              </p>
-            </Panel>
           </>
         );
       }}
