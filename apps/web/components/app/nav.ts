@@ -31,6 +31,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
       { path: '', label: 'Overview', icon: LayoutGrid },
       { path: '/tasks', label: 'Tasks', icon: ListTodo },
       { path: '/releases', label: 'Releases', icon: Rocket },
+      { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
       { path: '/experiences', label: 'Experiences', icon: Boxes },
       { path: '/operations', label: 'AI Operations', icon: Sparkles },
     ],
@@ -42,11 +43,6 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
       { path: '/analytics', label: 'Analytics', icon: BarChart3 },
       { path: '/monetization', label: 'Monetization', icon: Coins },
     ],
-  },
-  {
-    // Planned areas stay grouped and marked so they never read as working features.
-    label: 'Planned',
-    items: [{ path: '/liveops', label: 'LiveOps', icon: CalendarRange, soon: true }],
   },
   {
     label: 'Studio',

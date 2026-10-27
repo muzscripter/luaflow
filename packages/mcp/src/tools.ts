@@ -1,7 +1,11 @@
 import {
   AGENT_PROPOSE_TOOL,
+  AppError,
   CreateTaskDraftSchema,
+  EventPlanSchema,
   FindingListQuerySchema,
+  ProposeTaskUpdateSchema,
+  ReleasePlanSchema,
   FindingStatusSchema,
   IdSchema,
   SeveritySchema,
@@ -9,7 +13,13 @@ import {
   TaskStatusSchema,
   type CommandCenterDto,
   type CreateTaskDraft,
+  type EventPlan,
   type FindingDto,
+  type LiveOpsEventDetailDto,
+  type LiveOpsEventDto,
+  type LiveOpsEventListQuery,
+  type ProposeTaskUpdate,
+  type ReleasePlan,
   type FindingListQuery,
   type ProjectDto,
   type ReleaseDetailDto,
@@ -33,6 +43,23 @@ export interface McpWork {
   createDraft(
     ctx: MembershipContext,
     input: CreateTaskDraft,
+    origin: DraftOrigin,
+  ): Promise<TaskDraftDto>;
+  listEvents(ctx: MembershipContext, query?: LiveOpsEventListQuery): Promise<LiveOpsEventDto[]>;
+  getEvent(ctx: MembershipContext, eventId: string): Promise<LiveOpsEventDetailDto>;
+  proposeTaskUpdate(
+    ctx: MembershipContext,
+    input: ProposeTaskUpdate,
+    origin: DraftOrigin,
+  ): Promise<TaskDraftDto>;
+  draftReleasePlan(
+    ctx: MembershipContext,
+    plan: ReleasePlan,
+    origin: DraftOrigin,
+  ): Promise<TaskDraftDto>;
+  draftEventPlan(
+    ctx: MembershipContext,
+    plan: EventPlan,
     origin: DraftOrigin,
   ): Promise<TaskDraftDto>;
 }
@@ -98,7 +125,109 @@ export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[]
   const appUrl = options.appUrl.replace(/\/$/, '');
   const taskLink = (ctx: MembershipContext, number: number) =>
     `${appUrl}/app/${ctx.org.slug}/tasks?task=${number}`;
+  const origin = (caller: ToolCaller): DraftOrigin => ({
+    source: caller.source,
+    tokenId: caller.tokenId ?? null,
+    agentRunId: caller.agentRunId ?? null,
+  });
   return [
+    {
+      name: 'get_studio',
+      title: 'Studio',
+      description: `The studio this connection belongs to: its name and description, the Roblox group it is linked to, the role of the member the tool acts for, and its experiences. A connection only ever reads this one studio. ${UNTRUSTED}`,
+      input: z.object({}).strict(),
+      action: 'project.read',
+      run: async (caller) => {
+        const projects = await deps.projects.list(caller.ctx);
+        const { org, membership } = caller.ctx;
+        return {
+          id: org.id,
+          name: org.name,
+          description: org.description ?? null,
+          robloxGroupId: org.robloxGroupId?.toString() ?? null,
+          yourRole: membership.role,
+          url: `${appUrl}/app/${org.slug}`,
+          experiences: projects
+            .filter((project) => project.status === 'ACTIVE')
+            .map((project) => ({
+              id: project.id,
+              name: project.name,
+              robloxUniverseId: project.robloxUniverseId,
+            })),
+        };
+      },
+    },
+    {
+      name: 'get_project_context',
+      title: 'Experience context',
+      description: `Everything a collaborator needs about one experience: the team's notes (goals, requirements, decisions), upcoming releases as milestones, upcoming LiveOps events, blocked tasks and the open urgent and high priority tasks. ${UNTRUSTED}`,
+      input: z.object({ projectId: IdSchema }).strict(),
+      action: 'project.read',
+      run: async (caller, args) => {
+        const { projectId } = args as { projectId: string };
+        const projects = await deps.projects.list(caller.ctx);
+        const project = projects.find((candidate) => candidate.id === projectId);
+        if (!project) {
+          throw new AppError('not_found', 'Experience not found.');
+        }
+        const [releases, events, tasks] = await Promise.all([
+          deps.work.listReleases(caller.ctx),
+          deps.work.listEvents(caller.ctx, { projectId, from: new Date().toISOString() }),
+          deps.work.listTasks(
+            caller.ctx,
+            TaskListQuerySchema.parse({ projectId, status: 'BACKLOG,TODO,IN_PROGRESS,IN_REVIEW' }),
+          ),
+        ]);
+        const brief = (task: TaskSummaryDto) => ({
+          number: task.number,
+          title: task.title,
+          status: task.status,
+          priority: task.priority,
+          assignee: task.assignee?.displayName ?? null,
+          dueDate: task.dueDate,
+          openBlockers: task.openBlockers,
+          url: taskLink(caller.ctx, task.number),
+        });
+        return {
+          experience: {
+            id: project.id,
+            name: project.name,
+            robloxUniverseId: project.robloxUniverseId,
+            openFindings: project.openFindings,
+          },
+          notes: project.notes,
+          milestones: releases
+            .filter(
+              (release) =>
+                release.projectId === projectId &&
+                (release.status === 'PLANNED' || release.status === 'IN_PROGRESS'),
+            )
+            .map((release) => ({
+              id: release.id,
+              name: release.name,
+              targetDate: release.targetDate,
+              status: release.status,
+              readiness: release.readiness,
+            })),
+          events: events.slice(0, 10).map((event) => ({
+            id: event.id,
+            name: event.name,
+            startsAt: event.startsAt,
+            endsAt: event.endsAt,
+            phase: event.phase,
+            readiness: event.readiness,
+          })),
+          blockers: tasks
+            .filter((task) => task.openBlockers > 0)
+            .slice(0, 20)
+            .map(brief),
+          priorities: tasks
+            .filter((task) => task.priority === 'URGENT' || task.priority === 'HIGH')
+            .slice(0, 20)
+            .map(brief),
+        };
+      },
+    },
     {
       name: 'get_briefing',
       title: 'Studio briefing',
@@ -193,6 +322,33 @@ export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[]
       },
     },
     {
+      name: 'list_events',
+      title: 'List LiveOps events',
+      description: `LiveOps events (in-game events, sales, updates with a start and end) with owner, phase, readiness from their prep tasks and the next deadline. Defaults to events that have not ended. ${UNTRUSTED}`,
+      input: z
+        .object({
+          projectId: IdSchema.optional(),
+          includePast: z.boolean().optional(),
+        })
+        .strict(),
+      action: 'liveops.read',
+      run: (caller, args) => {
+        const { projectId, includePast } = args as { projectId?: string; includePast?: boolean };
+        return deps.work.listEvents(caller.ctx, {
+          ...(projectId ? { projectId } : {}),
+          ...(includePast ? {} : { from: new Date().toISOString() }),
+        });
+      },
+    },
+    {
+      name: 'get_event',
+      title: 'Get a LiveOps event',
+      description: `One event with its prep tasks, promotion plan, owner, readiness and review. ${UNTRUSTED}`,
+      input: z.object({ eventId: IdSchema }).strict(),
+      action: 'liveops.read',
+      run: (caller, args) => deps.work.getEvent(caller.ctx, (args as { eventId: string }).eventId),
+    },
+    {
       name: AGENT_PROPOSE_TOOL,
       title: 'Propose a task',
       description:
@@ -201,11 +357,40 @@ export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[]
       action: 'task.write',
       draft: true,
       run: (caller, args) =>
-        deps.work.createDraft(caller.ctx, args as CreateTaskDraft, {
-          source: caller.source,
-          tokenId: caller.tokenId ?? null,
-          agentRunId: caller.agentRunId ?? null,
-        }),
+        deps.work.createDraft(caller.ctx, args as CreateTaskDraft, origin(caller)),
+    },
+    {
+      name: 'propose_task_update',
+      title: 'Propose a task change',
+      description:
+        'Propose changing one task: status, priority, assignee, due date, release or event. Give a one-sentence reason. A person accepts or dismisses it in ShipLua; the task does not change until then. Titles and descriptions are not changed this way.',
+      input: ProposeTaskUpdateSchema,
+      action: 'task.write',
+      draft: true,
+      run: (caller, args) =>
+        deps.work.proposeTaskUpdate(caller.ctx, args as ProposeTaskUpdate, origin(caller)),
+    },
+    {
+      name: 'draft_release_plan',
+      title: 'Draft a release plan',
+      description:
+        'Propose a release (a game update with a target date) with up to 20 tasks. A person who manages releases accepts or dismisses the whole plan in ShipLua; nothing is created until then.',
+      input: ReleasePlanSchema,
+      action: 'task.write',
+      draft: true,
+      run: (caller, args) =>
+        deps.work.draftReleasePlan(caller.ctx, args as ReleasePlan, origin(caller)),
+    },
+    {
+      name: 'draft_event_plan',
+      title: 'Draft a LiveOps event plan',
+      description:
+        'Propose a LiveOps event with its start and end (ISO 8601 with offset), owner, promotion plan and up to 20 prep tasks. A person who manages LiveOps accepts or dismisses it in ShipLua; nothing is created until then. Never propose prices or Robux amounts as facts.',
+      input: EventPlanSchema,
+      action: 'task.write',
+      draft: true,
+      run: (caller, args) =>
+        deps.work.draftEventPlan(caller.ctx, args as EventPlan, origin(caller)),
     },
   ];
 }

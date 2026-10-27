@@ -10,6 +10,7 @@ export { PolicyAuthorizer } from './authorizer.js';
 export { createAgentModel, type AgentModelSettings } from './factory.js';
 export { MockAgentModel } from './mock-model.js';
 export {
+  CONVERSATION_FINISH_TOOL_SPEC,
   FINISH_TOOL,
   FINISH_TOOL_SPEC,
   FinishRunSchema,
@@ -21,7 +22,12 @@ export {
   type StepResult,
   type ToolSpec,
 } from './model-port.js';
-export { buildPrompt, type PromptContext } from './prompt.js';
+export {
+  buildConversationPrompt,
+  buildPrompt,
+  type ConversationPromptContext,
+  type PromptContext,
+} from './prompt.js';
 export {
   DEFAULT_CAPS,
   runAgentLoop,
@@ -33,3 +39,4 @@ export {
   type StepRecord,
 } from './runner.js';
 export { SCHEDULE_INTERVAL_MS, dueBefore, scheduleBucket } from './schedules.js';
+export { contextWindowFor } from './context-window.js';

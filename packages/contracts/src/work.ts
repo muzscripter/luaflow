@@ -69,6 +69,7 @@ export const TaskSummarySchema = z.object({
   labels: z.array(z.string()),
   projectId: IdSchema.nullable(),
   releaseId: IdSchema.nullable(),
+  eventId: IdSchema.nullable(),
   rank: z.number(),
   findingId: IdSchema.nullable(),
   createdByType: z.enum(['USER', 'SYSTEM', 'AGENT']),
@@ -97,6 +98,7 @@ export const TaskEventKindSchema = z.enum([
   'assignee',
   'due_date',
   'release',
+  'event',
   'project',
   'title',
   'description',
@@ -152,6 +154,7 @@ export const CreateTaskRequestSchema = z
     labels: LabelsSchema.optional(),
     projectId: IdSchema.nullable().optional(),
     releaseId: IdSchema.nullable().optional(),
+    eventId: IdSchema.nullable().optional(),
   })
   .strict();
 export type CreateTaskRequest = z.infer<typeof CreateTaskRequestSchema>;
@@ -167,6 +170,7 @@ export const UpdateTaskRequestSchema = z
     labels: LabelsSchema.optional(),
     projectId: IdSchema.nullable().optional(),
     releaseId: IdSchema.nullable().optional(),
+    eventId: IdSchema.nullable().optional(),
     /** Position inside its status column; lower comes first. */
     rank: z.number().finite().optional(),
   })
@@ -186,6 +190,7 @@ export const TaskListQuerySchema = z
     /** A member id, `me`, or `none` for unassigned. */
     assignee: z.union([IdSchema, z.enum(['me', 'none'])]).optional(),
     releaseId: z.union([IdSchema, z.literal('none')]).optional(),
+    eventId: IdSchema.optional(),
     projectId: IdSchema.optional(),
     q: z.string().trim().max(100).optional(),
   })
@@ -287,6 +292,8 @@ export const AttentionItemSchema = z.object({
     'release_at_risk',
     'critical_finding',
     'unassigned_urgent',
+    'event_soon',
+    'event_review',
   ]),
   level: z.enum(['critical', 'warning']),
   title: z.string(),
@@ -295,6 +302,7 @@ export const AttentionItemSchema = z.object({
     z.object({ type: z.literal('task'), taskId: IdSchema, number: z.number().int() }),
     z.object({ type: z.literal('release'), releaseId: IdSchema }),
     z.object({ type: z.literal('finding'), projectId: IdSchema, findingId: IdSchema }),
+    z.object({ type: z.literal('event'), eventId: IdSchema }),
   ]),
 });
 export type AttentionItemDto = z.infer<typeof AttentionItemSchema>;
@@ -337,3 +345,102 @@ export const CommandCenterSchema = z.object({
   ),
 });
 export type CommandCenterDto = z.infer<typeof CommandCenterSchema>;
+
+// ───────────── LiveOps events ─────────────
+
+export const LiveOpsEventStatusSchema = z.enum(['PLANNED', 'COMPLETED', 'CANCELED']);
+export type LiveOpsEventStatusDto = z.infer<typeof LiveOpsEventStatusSchema>;
+
+/** Where an event is in time, worked out from its dates and status. */
+export const LiveOpsPhaseSchema = z.enum(['upcoming', 'live', 'ended', 'completed', 'canceled']);
+export type LiveOpsPhaseDto = z.infer<typeof LiveOpsPhaseSchema>;
+
+const EventNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Name the event')
+  .max(100)
+  .regex(/^[^\p{Cc}]+$/u, 'Name contains invalid characters');
+
+/** Reminder lead times offered in the app, in minutes. */
+export const REMINDER_CHOICES = [60, 1440, 4320] as const;
+
+const EventFieldsSchema = z.object({
+  name: EventNameSchema,
+  description: z.string().trim().max(5000).nullable().optional(),
+  startsAt: z.iso.datetime({ offset: true }),
+  endsAt: z.iso.datetime({ offset: true }),
+  projectId: IdSchema.nullable().optional(),
+  releaseId: IdSchema.nullable().optional(),
+  ownerId: IdSchema.nullable().optional(),
+  promotionPlan: z.string().trim().max(5000).nullable().optional(),
+  remindBeforeMinutes: z.number().int().min(5).max(20_160).nullable().optional(),
+});
+
+export const CreateLiveOpsEventRequestSchema = EventFieldsSchema.strict().refine(
+  (value) => Date.parse(value.endsAt) > Date.parse(value.startsAt),
+  { message: 'The event must end after it starts', path: ['endsAt'] },
+);
+export type CreateLiveOpsEventRequest = z.infer<typeof CreateLiveOpsEventRequestSchema>;
+
+export const UpdateLiveOpsEventRequestSchema = EventFieldsSchema.partial()
+  .extend({
+    status: LiveOpsEventStatusSchema.optional(),
+    review: z.string().trim().max(5000).nullable().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
+export type UpdateLiveOpsEventRequest = z.infer<typeof UpdateLiveOpsEventRequestSchema>;
+
+export const LiveOpsEventSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  description: z.string().nullable(),
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  status: LiveOpsEventStatusSchema,
+  phase: LiveOpsPhaseSchema,
+  project: z.object({ id: IdSchema, name: z.string() }).nullable(),
+  release: z.object({ id: IdSchema, name: z.string() }).nullable(),
+  owner: PersonSchema.nullable(),
+  promotionPlan: z.string().nullable(),
+  review: z.string().nullable(),
+  remindBeforeMinutes: z.number().int().nullable(),
+  remindedAt: z.iso.datetime().nullable(),
+  /** Counted from the tasks linked to the event, like a release's readiness. */
+  readiness: ReleaseReadinessSchema,
+  /** The earliest due date among open linked tasks: the next deadline. */
+  nextDeadline: CalendarDateSchema.nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type LiveOpsEventDto = z.infer<typeof LiveOpsEventSchema>;
+
+export const LiveOpsEventDetailSchema = LiveOpsEventSchema.extend({
+  tasks: z.array(TaskSummarySchema),
+});
+export type LiveOpsEventDetailDto = z.infer<typeof LiveOpsEventDetailSchema>;
+
+export const LiveOpsEventParamsSchema = z.object({ orgId: IdSchema, eventId: IdSchema }).strict();
+
+export const LiveOpsEventListQuerySchema = z
+  .object({
+    /** Only events that end on or after this instant (defaults to everything). */
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    projectId: IdSchema.optional(),
+  })
+  .strict();
+export type LiveOpsEventListQuery = z.infer<typeof LiveOpsEventListQuerySchema>;
+
+/** Moves an event's unfinished tasks' due dates by whole days (the "push to next week" action). */
+export const ShiftEventTasksRequestSchema = z
+  .object({
+    days: z
+      .number()
+      .int()
+      .min(-60)
+      .max(60)
+      .refine((d) => d !== 0, 'Pick a shift'),
+  })
+  .strict();
+export type ShiftEventTasksRequest = z.infer<typeof ShiftEventTasksRequestSchema>;

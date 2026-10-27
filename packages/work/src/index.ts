@@ -1,3 +1,9 @@
-export { WorkService, type WorkServiceOptions, type Authorizer } from './work.service.js';
-export { computeReadiness, buildAttention, releaseRisk } from './insights.js';
+export {
+  WorkService,
+  eventPhase,
+  type WorkServiceOptions,
+  type Authorizer,
+  type DraftOrigin,
+} from './work.service.js';
+export { computeReadiness, buildAttention, eventAttention, releaseRisk } from './insights.js';
 export { resolveToday } from './dates.js';

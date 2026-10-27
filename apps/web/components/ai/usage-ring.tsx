@@ -9,11 +9,13 @@ export function UsageRing({
   used,
   limit,
   unit = 'runs',
+  period = 'this month',
   className,
 }: {
   used: number;
   limit: number;
   unit?: string;
+  period?: string;
   className?: string;
 }) {
   const share = limit > 0 ? Math.min(used / limit, 1) : 0;
@@ -23,7 +25,7 @@ export function UsageRing({
   return (
     <span
       className={cn('inline-flex items-center gap-1.5 text-2xs text-fg-3 tabular-nums', className)}
-      title={`${used} of ${limit} ${unit} used this month`}
+      title={`${used} of ${limit} ${unit} used ${period}`}
     >
       <svg viewBox="0 0 18 18" className="size-4 -rotate-90" aria-hidden>
         <circle cx="9" cy="9" r={radius} fill="none" strokeWidth="2" className="stroke-line" />
@@ -41,7 +43,7 @@ export function UsageRing({
         />
       </svg>
       <span>
-        {used}/{limit} {unit} this month
+        {used}/{limit} {unit} {period}
       </span>
     </span>
   );

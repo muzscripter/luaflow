@@ -247,6 +247,8 @@ function targetHref(item: AttentionItemDto, href: (path?: string) => string): st
       return href(`/releases/${item.target.releaseId}`);
     case 'finding':
       return href(`/experiences/${item.target.projectId}?tab=findings`);
+    case 'event':
+      return href(`/liveops/${item.target.eventId}`);
   }
 }
 
@@ -256,6 +258,8 @@ const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
   release_at_risk: 'Release',
   critical_finding: 'Guardian',
   unassigned_urgent: 'Unassigned',
+  event_soon: 'LiveOps',
+  event_review: 'LiveOps',
 };
 
 function Attention({ items }: { items: AttentionItemDto[] }) {

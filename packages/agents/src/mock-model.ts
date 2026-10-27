@@ -16,6 +16,10 @@ export class MockAgentModel implements AgentModel {
       (message) =>
         message.role === 'assistant' && message.content.some((b) => b.type === 'tool_use'),
     );
+    const finish = request.tools.find((tool) => tool.name === FINISH_TOOL);
+    const conversation = Boolean(
+      (finish?.input_schema.properties as Record<string, unknown> | undefined)?.notes,
+    );
     const first = reads.find((tool) => tool.name === 'get_briefing') ?? reads[0];
     const content: StepResult['content'] =
       !alreadyRead && first
@@ -33,6 +37,12 @@ export class MockAgentModel implements AgentModel {
                 conclusion: `This is placeholder text so you can see how a run looks. The run read ${first ? first.name : 'nothing'} through the same checks a real run uses, and made no claims about your studio. Add an Anthropic API key on the server to get real conclusions.`,
                 confidence: 'low',
                 nextProposals: [],
+                ...(conversation
+                  ? {
+                      title: 'Demo conversation',
+                      notes: 'Demo notes: no AI provider is connected, so nothing was learned.',
+                    }
+                  : {}),
               },
             },
           ];

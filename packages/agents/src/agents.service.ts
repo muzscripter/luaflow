@@ -3,6 +3,13 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AGENT_READ_TOOL_NAMES,
   AppError,
+  CONVERSATION_WINDOW,
+  type ConversationDetailDto,
+  type ConversationListQuery,
+  type ConversationSummaryDto,
+  type SendMessageRequest,
+  type StartConversationRequest,
+  type UpdateConversationRequest,
   type AgentDto,
   type AgentRunDetailDto,
   type AgentRunDto,
@@ -20,6 +27,7 @@ import {
   type AgentRun,
   type AgentRunStep,
   type AgentTrigger,
+  type Conversation,
   type DatabaseClient,
   type TransactionClient,
 } from '@luaflow/db';
@@ -27,8 +35,9 @@ import { toolInputSchema, type Tool } from '@luaflow/mcp';
 import type { MembershipContext } from '@luaflow/orgs';
 import { authorize, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
-import type { AgentModel } from './model-port.js';
-import { buildPrompt } from './prompt.js';
+import { contextWindowFor } from './context-window.js';
+import { CONVERSATION_FINISH_TOOL_SPEC, type AgentModel } from './model-port.js';
+import { buildConversationPrompt, buildPrompt } from './prompt.js';
 import { clip, runAgentLoop, type RunnerCaps, type RunnerTool, type StepRecord } from './runner.js';
 import { dueBefore } from './schedules.js';
 
@@ -55,6 +64,7 @@ export interface AgentScheduler {
 /** The drafts a run proposed, read through the work domain so the usual checks apply. */
 export interface AgentDrafts {
   listDraftsByRun(ctx: MembershipContext, agentRunId: string): Promise<TaskDraftDto[]>;
+  listDraftsByRuns(ctx: MembershipContext, agentRunIds: string[]): Promise<TaskDraftDto[]>;
 }
 
 export interface AgentsServiceOptions {
@@ -78,6 +88,8 @@ const NOT_SET_UP = 'AI operations are not set up on this server.';
 const FAILED_UNEXPECTEDLY = 'The run could not finish. Try again in a minute.';
 const FORMER_MEMBER = 'Former member';
 const QUESTION_SOURCE = 'Ask your studio';
+const CONVERSATION_SOURCE = 'Assistant chat';
+const CONVERSATION_NOT_FOUND = 'Conversation not found.';
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
 
@@ -427,11 +439,27 @@ export class AgentsService {
       await this.finish(orgId, run, { status: 'FAILED', errorMessage: 'This agent was deleted.' });
       return;
     }
+    const turn = run.conversationId ? await this.conversationTurn(orgId, run) : null;
+    if (run.conversationId && !turn) {
+      await this.finish(orgId, run, {
+        status: 'FAILED',
+        errorMessage: 'This conversation was deleted.',
+      });
+      return;
+    }
     const reads: string[] = agent ? agent.reads : [...AGENT_READ_TOOL_NAMES];
-    const canPropose = agent?.canPropose ?? false;
+    // In a conversation the member may ask for plans; offer the proposing tools only when their
+    // role could accept proposals at all, and the gate still decides every call.
+    const canPropose = turn
+      ? authorize({
+          actor: { type: 'agent', agentRunId: run.id, onBehalfOfUserId: run.actorId },
+          role: member.role,
+          action: 'task.write',
+        }).allow
+      : (agent?.canPropose ?? false);
     const caller = {
       ctx,
-      source: agent?.name ?? QUESTION_SOURCE,
+      source: agent?.name ?? (turn ? CONVERSATION_SOURCE : QUESTION_SOURCE),
       agentRunId: run.id,
     };
     const offered = this.tools.filter((tool) =>
@@ -457,17 +485,31 @@ export class AgentsService {
         : ({ allow: false, reason: denialText(decision.reason) } as const);
     };
     const caps = { maxToolCalls: 12, maxProposals: 4, ...this.caps };
-    const prompt = buildPrompt({
-      orgName: org.name,
-      projectName,
-      template: agent?.template ?? 'CUSTOM',
-      instructions: agent?.instructions ?? '',
-      canPropose,
-      trigger: run.trigger,
-      question: run.question,
-      reads: offered.filter((tool) => !tool.draft).map((tool) => tool.name),
-      caps,
-    });
+    const prompt = turn
+      ? buildConversationPrompt({
+          orgName: org.name,
+          role: roleName(member.role),
+          context: turn.context,
+          notes: turn.notes,
+          history: turn.history,
+          compacted: turn.compacted,
+          message: turn.message,
+          needsTitle: turn.needsTitle,
+          reads: offered.filter((tool) => !tool.draft).map((tool) => tool.name),
+          proposes: offered.filter((tool) => tool.draft).map((tool) => tool.name),
+          caps,
+        })
+      : buildPrompt({
+          orgName: org.name,
+          projectName,
+          template: agent?.template ?? 'CUSTOM',
+          instructions: agent?.instructions ?? '',
+          canPropose,
+          trigger: run.trigger,
+          question: run.question,
+          reads: offered.filter((tool) => !tool.draft).map((tool) => tool.name),
+          caps,
+        });
     let index = 0;
     const onStep = async (step: StepRecord) => {
       const stepIndex = index++;
@@ -514,6 +556,7 @@ export class AgentsService {
         gate,
         system: prompt.system,
         user: prompt.user,
+        ...(turn ? { finishSpec: CONVERSATION_FINISH_TOOL_SPEC } : {}),
         caps: this.caps,
         onStep,
       });
@@ -522,6 +565,7 @@ export class AgentsService {
         isMock: model.isMock,
         inputTokens: result.inputTokens,
         outputTokens: result.outputTokens,
+        peakInputTokens: result.peakInputTokens,
         toolCalls: result.toolCalls,
         proposals: result.proposals,
       };
@@ -534,6 +578,9 @@ export class AgentsService {
           confidence: result.answer.confidence.toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH',
           ...usage,
         });
+        if (turn) {
+          await this.recordAnswer(orgId, run, result.answer, turn);
+        }
       } else {
         await this.finish(orgId, run, { status: 'FAILED', errorMessage: result.message, ...usage });
       }
@@ -552,6 +599,386 @@ export class AgentsService {
         throw error;
       }
     }
+  }
+
+  // ───────────── Conversations ─────────────
+
+  /** The member's own conversations in this studio, pinned first, then most recent. */
+  async listConversations(
+    ctx: MembershipContext,
+    query: ConversationListQuery,
+  ): Promise<ConversationSummaryDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    const where: Prisma.ConversationWhereInput = { orgId, userId: ctx.membership.userId };
+    if (query.q) {
+      where.OR = [
+        { title: { contains: query.q, mode: 'insensitive' } },
+        { messages: { some: { text: { contains: query.q, mode: 'insensitive' } } } },
+      ];
+    }
+    return withTenant(this.db, orgId, async (tx) => {
+      const rows = await tx.conversation.findMany({
+        where,
+        orderBy: [{ pinned: 'desc' }, { lastMessageAt: 'desc' }],
+        take: 100,
+      });
+      return this.conversationSummaries(tx, orgId, rows);
+    });
+  }
+
+  async getConversation(
+    ctx: MembershipContext,
+    conversationId: string,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    const { conversation, messages, runs, runsToday } = await withTenant(
+      this.db,
+      orgId,
+      async (tx) => {
+        const conversation = await this.ownConversation(tx, ctx, conversationId);
+        const [messages, runs, runsToday] = await Promise.all([
+          tx.conversationMessage.findMany({
+            where: { orgId, conversationId },
+            orderBy: { createdAt: 'asc' },
+            take: 500,
+          }),
+          tx.agentRun.findMany({ where: { orgId, conversationId }, orderBy: { createdAt: 'asc' } }),
+          this.runsToday(tx, orgId),
+        ]);
+        return { conversation, messages, runs, runsToday };
+      },
+    );
+    const drafts = await this.drafts.listDraftsByRuns(
+      ctx,
+      runs.map((run) => run.id),
+    );
+    const [summary] = await withTenant(this.db, orgId, (tx) =>
+      this.conversationSummaries(tx, orgId, [conversation]),
+    );
+    const runById = new Map(runs.map((run) => [run.id, run]));
+    const visibleFrom = messages.length - CONVERSATION_WINDOW;
+    const last = runs.filter((run) => run.status === 'SUCCEEDED').at(-1) ?? null;
+    const model = last?.model ?? runs.at(-1)?.model ?? null;
+    return {
+      ...summary!,
+      notes: conversation.notes,
+      compactedCount: conversation.compactedCount,
+      messages: messages.map((message, index) => {
+        const run = message.runId ? runById.get(message.runId) : undefined;
+        return {
+          id: message.id,
+          role: message.role,
+          text: message.text,
+          run: run
+            ? {
+                id: run.id,
+                status: run.status,
+                headline: run.headline,
+                confidence: run.confidence,
+                nextProposals: run.nextProposals,
+                errorMessage: run.errorMessage,
+                toolCalls: run.toolCalls,
+                isMock: run.isMock,
+              }
+            : null,
+          drafts:
+            message.role === 'ASSISTANT' && message.runId
+              ? drafts.filter((draft) => draft.agentRunId === message.runId)
+              : [],
+          compacted: index < Math.min(conversation.compactedCount, Math.max(0, visibleFrom)),
+          createdAt: message.createdAt.toISOString(),
+        };
+      }),
+      usage: {
+        model,
+        isMock: runs.some((run) => run.isMock),
+        inputTokens: runs.reduce((sum, run) => sum + (run.inputTokens ?? 0), 0),
+        outputTokens: runs.reduce((sum, run) => sum + (run.outputTokens ?? 0), 0),
+        lastPromptTokens: last?.peakInputTokens ?? null,
+        contextWindow: contextWindowFor(model),
+        runsToday,
+        runsPerDay: this.maxRunsPerDay,
+      },
+    };
+  }
+
+  /** Starts a conversation with its first message; the answer is written by a queued run. */
+  async startConversation(
+    ctx: MembershipContext,
+    input: StartConversationRequest,
+    request: RequestMeta,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
+    this.assertSetUp();
+    const orgId = ctx.org.id;
+    const run = await withTenant(this.db, orgId, async (tx) => {
+      const links = await this.checkConversationLinks(tx, orgId, input);
+      const conversation = await tx.conversation.create({
+        data: {
+          id: uuidv7(),
+          orgId,
+          userId: ctx.membership.userId,
+          projectId: links.projectId ?? null,
+          releaseId: links.releaseId ?? null,
+          eventId: links.eventId ?? null,
+        },
+      });
+      return this.addTurn(tx, ctx, conversation.id, links.projectId ?? null, input.text, request);
+    });
+    await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+    return this.getConversation(ctx, run.conversationId!);
+  }
+
+  async sendMessage(
+    ctx: MembershipContext,
+    conversationId: string,
+    input: SendMessageRequest,
+    request: RequestMeta,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
+    this.assertSetUp();
+    const orgId = ctx.org.id;
+    const run = await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      // One answer at a time, so the history the model sees is never out of order.
+      await tx.$executeRaw`SELECT 1 FROM conversations WHERE id = ${conversation.id}::uuid FOR UPDATE`;
+      const busy = await tx.agentRun.count({
+        where: { orgId, conversationId, status: { in: ['QUEUED', 'RUNNING'] } },
+      });
+      if (busy > 0) {
+        throw new AppError('conflict', 'Wait for the answer before sending another message.');
+      }
+      return this.addTurn(tx, ctx, conversation.id, conversation.projectId, input.text, request);
+    });
+    await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+    return this.getConversation(ctx, conversationId);
+  }
+
+  /** Rename, pin, or change what the conversation is about. */
+  async updateConversation(
+    ctx: MembershipContext,
+    conversationId: string,
+    input: UpdateConversationRequest,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      await this.checkConversationLinks(tx, orgId, input);
+      await tx.conversation.update({
+        where: { id: conversation.id },
+        data: {
+          ...(input.title !== undefined ? { title: input.title, titleSource: 'MANUAL' } : {}),
+          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+          ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+          ...(input.releaseId !== undefined ? { releaseId: input.releaseId } : {}),
+          ...(input.eventId !== undefined ? { eventId: input.eventId } : {}),
+        },
+      });
+    });
+    return this.getConversation(ctx, conversationId);
+  }
+
+  /** Deletes the conversation and its messages. Runs and accepted work stay in the studio. */
+  async deleteConversation(
+    ctx: MembershipContext,
+    conversationId: string,
+    request: RequestMeta,
+  ): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      await tx.conversation.delete({ where: { id: conversation.id } });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'conversation.deleted',
+          targetType: 'conversation',
+          targetId: conversation.id,
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  private async ownConversation(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    conversationId: string,
+  ): Promise<Conversation> {
+    const conversation = await tx.conversation.findFirst({
+      where: { orgId: ctx.org.id, id: conversationId, userId: ctx.membership.userId },
+    });
+    if (!conversation) {
+      throw new AppError('not_found', CONVERSATION_NOT_FOUND);
+    }
+    return conversation;
+  }
+
+  private async addTurn(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    conversationId: string,
+    projectId: string | null,
+    text: string,
+    request: RequestMeta,
+  ): Promise<AgentRun> {
+    const orgId = ctx.org.id;
+    const run = await this.createRun(tx, {
+      orgId,
+      agent: null,
+      projectId,
+      trigger: 'QUESTION',
+      question: clip(text, 1000),
+      actorId: ctx.membership.userId,
+      requestedBy: ctx.membership.userId,
+      request,
+      conversationId,
+    });
+    const now = this.clock();
+    await tx.conversationMessage.create({
+      data: { id: uuidv7(), orgId, conversationId, role: 'USER', text, runId: run.id },
+    });
+    await tx.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: now } });
+    return run;
+  }
+
+  private async checkConversationLinks(
+    tx: TransactionClient,
+    orgId: string,
+    input: { projectId?: string | null; releaseId?: string | null; eventId?: string | null },
+  ): Promise<{ projectId?: string | null; releaseId?: string | null; eventId?: string | null }> {
+    if (input.projectId) await this.checkProject(tx, orgId, input.projectId);
+    if (input.releaseId) {
+      const release = await tx.release.findFirst({
+        where: { orgId, id: input.releaseId },
+        select: { id: true },
+      });
+      if (!release) {
+        throw new AppError('validation_failed', 'That release is not in this studio.', [
+          { path: 'releaseId', message: 'Unknown release' },
+        ]);
+      }
+    }
+    if (input.eventId) {
+      const event = await tx.liveOpsEvent.findFirst({
+        where: { orgId, id: input.eventId },
+        select: { id: true },
+      });
+      if (!event) {
+        throw new AppError('validation_failed', 'That event is not in this studio.', [
+          { path: 'eventId', message: 'Unknown event' },
+        ]);
+      }
+    }
+    return input;
+  }
+
+  private async runsToday(tx: TransactionClient, orgId: string): Promise<number> {
+    const now = this.clock();
+    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    return tx.agentRun.count({ where: { orgId, createdAt: { gte: dayStart } } });
+  }
+
+  private async conversationSummaries(
+    tx: TransactionClient,
+    orgId: string,
+    rows: Conversation[],
+  ): Promise<ConversationSummaryDto[]> {
+    if (rows.length === 0) return [];
+    const ids = (pick: (row: Conversation) => string | null) => [
+      ...new Set(rows.map(pick).filter((v): v is string => v !== null)),
+    ];
+    const [projects, releases, events, busy] = await Promise.all([
+      tx.project.findMany({
+        where: { orgId, id: { in: ids((r) => r.projectId) } },
+        select: { id: true, name: true },
+      }),
+      tx.release.findMany({
+        where: { orgId, id: { in: ids((r) => r.releaseId) } },
+        select: { id: true, name: true },
+      }),
+      tx.liveOpsEvent.findMany({
+        where: { orgId, id: { in: ids((r) => r.eventId) } },
+        select: { id: true, name: true },
+      }),
+      tx.agentRun.findMany({
+        where: {
+          orgId,
+          conversationId: { in: rows.map((row) => row.id) },
+          status: { in: ['QUEUED', 'RUNNING'] },
+        },
+        select: { conversationId: true },
+      }),
+    ]);
+    const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
+    const p = byId(projects);
+    const r = byId(releases);
+    const e = byId(events);
+    const answering = new Set(busy.map((run) => run.conversationId));
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      titleSource: row.titleSource,
+      pinned: row.pinned,
+      context: {
+        project: row.projectId ? (p.get(row.projectId) ?? null) : null,
+        release: row.releaseId ? (r.get(row.releaseId) ?? null) : null,
+        event: row.eventId ? (e.get(row.eventId) ?? null) : null,
+      },
+      answering: answering.has(row.id),
+      lastMessageAt: row.lastMessageAt.toISOString(),
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  /**
+   * Writes a conversation answer: the assistant message, a first title when the member has not
+   * named it, the notes the model kept, and how many old messages the notes now stand in for.
+   */
+  private async recordAnswer(
+    orgId: string,
+    run: AgentRun,
+    answer: { conclusion: string; title?: string | undefined; notes?: string | undefined },
+    plan: { needsTitle: boolean; compacted: number; firstMessage: string },
+  ): Promise<void> {
+    const conversationId = run.conversationId;
+    if (!conversationId) return;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await tx.conversation.findFirst({
+        where: { orgId, id: conversationId },
+      });
+      if (!conversation) return; // deleted while the run was working
+      await tx.conversationMessage.create({
+        data: {
+          id: uuidv7(),
+          orgId,
+          conversationId,
+          role: 'ASSISTANT',
+          text: clip(answer.conclusion.trim() || 'No answer.', 8000),
+          runId: run.id,
+        },
+      });
+      const title =
+        (answer.title ? cleanTitle(answer.title) : null) ?? fallbackTitle(plan.firstMessage);
+      const notes = answer.notes?.trim();
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: {
+          lastMessageAt: this.clock(),
+          ...(title && plan.needsTitle && conversation.titleSource === 'AUTO' && !conversation.title
+            ? { title }
+            : {}),
+          ...(notes ? { notes: clip(notes, 2000) } : {}),
+          compactedCount: Math.max(conversation.compactedCount, plan.compacted),
+        },
+      });
+    });
   }
 
   // ───────────── Triggers ─────────────
@@ -718,17 +1145,14 @@ export class AgentsService {
       requestedBy: string | null;
       request: RequestMeta;
       touchAgent?: boolean;
+      conversationId?: string;
     },
   ): Promise<AgentRun> {
     const now = this.clock();
-    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const today = await tx.agentRun.count({
-      where: { orgId: input.orgId, createdAt: { gte: dayStart } },
-    });
-    if (today >= this.maxRunsPerDay) {
+    if ((await this.runsToday(tx, input.orgId)) >= this.maxRunsPerDay) {
       throw new AppError(
         'plan_limit_reached',
-        `This studio has used its ${this.maxRunsPerDay} agent runs for today.`,
+        `This studio has used its ${this.maxRunsPerDay} AI runs for today. They reset at midnight UTC.`,
       );
     }
     const run = await tx.agentRun.create({
@@ -740,6 +1164,7 @@ export class AgentsService {
         trigger: input.trigger,
         question: input.question,
         actorId: input.actorId,
+        conversationId: input.conversationId ?? null,
         nextProposals: [],
       },
     });
@@ -779,6 +1204,7 @@ export class AgentsService {
       isMock?: boolean;
       inputTokens?: number | null;
       outputTokens?: number | null;
+      peakInputTokens?: number | null;
       toolCalls?: number;
       proposals?: number;
     },
@@ -804,6 +1230,60 @@ export class AgentsService {
         proposals: data.proposals ?? 0,
         isMock: data.isMock ?? false,
       },
+    });
+  }
+
+  /** What the model sees of a conversation for this run: context, notes and the recent window. */
+  private async conversationTurn(orgId: string, run: AgentRun) {
+    return withTenant(this.db, orgId, async (tx) => {
+      const conversation = await tx.conversation.findFirst({
+        where: { orgId, id: run.conversationId! },
+      });
+      if (!conversation) return null;
+      const messages = await tx.conversationMessage.findMany({
+        where: { orgId, conversationId: conversation.id },
+        orderBy: { createdAt: 'asc' },
+        take: 1000,
+      });
+      const at = messages.findIndex(
+        (message) => message.role === 'USER' && message.runId === run.id,
+      );
+      const current = at >= 0 ? messages[at]! : null;
+      const before = at >= 0 ? messages.slice(0, at) : messages;
+      const window = before.slice(-CONVERSATION_WINDOW);
+      const [project, release, event] = await Promise.all([
+        conversation.projectId
+          ? tx.project.findFirst({
+              where: { orgId, id: conversation.projectId, deletedAt: null },
+              select: { id: true, name: true },
+            })
+          : null,
+        conversation.releaseId
+          ? tx.release.findFirst({
+              where: { orgId, id: conversation.releaseId },
+              select: { id: true, name: true },
+            })
+          : null,
+        conversation.eventId
+          ? tx.liveOpsEvent.findFirst({
+              where: { orgId, id: conversation.eventId },
+              select: { id: true, name: true },
+            })
+          : null,
+      ]);
+      return {
+        context: [
+          ...(project ? [{ label: 'experience', ...project }] : []),
+          ...(release ? [{ label: 'release', ...release }] : []),
+          ...(event ? [{ label: 'LiveOps event', ...event }] : []),
+        ],
+        notes: conversation.notes,
+        history: window.map((message) => ({ role: message.role, text: message.text })),
+        compacted: before.length - window.length,
+        message: current?.text ?? run.question ?? '',
+        needsTitle: conversation.titleSource === 'AUTO' && !conversation.title,
+        firstMessage: messages.find((message) => message.role === 'USER')?.text ?? '',
+      };
     });
   }
 
@@ -928,6 +1408,8 @@ export class AgentsService {
       isMock: row.isMock,
       inputTokens: row.inputTokens,
       outputTokens: row.outputTokens,
+      peakInputTokens: row.peakInputTokens,
+      conversationId: row.conversationId,
       toolCalls: row.toolCalls,
       proposals: row.proposals,
       errorMessage: row.errorMessage,
@@ -968,4 +1450,33 @@ function denialText(reason: string): string {
     default:
       return `policy denied it (${reason})`;
   }
+}
+
+const ROLE_NAMES: Record<string, string> = {
+  OWNER: 'Owner',
+  ADMIN: 'Administrator',
+  PROJECT_MANAGER: 'Project manager',
+  DEVELOPER: 'Developer',
+  ANALYST: 'Analyst',
+  VIEWER: 'Viewer',
+};
+
+function roleName(role: string): string {
+  return ROLE_NAMES[role] ?? role;
+}
+
+/** A model-written title, tidied: one line, no quotes or trailing period, at most 80 characters. */
+export function cleanTitle(raw: string): string | null {
+  const title = raw
+    .replace(/[\p{Cc}]+/gu, ' ')
+    .replace(/^["'“”‘’\s]+|["'“”‘’.\s]+$/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return title ? clip(title, 80) : null;
+}
+
+/** A title from the member's first message, for when the model gives none. */
+export function fallbackTitle(text: string): string {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ').slice(0, 8).join(' ');
+  return cleanTitle(words) ?? 'Conversation';
 }

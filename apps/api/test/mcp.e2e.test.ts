@@ -184,4 +184,138 @@ describe('MCP server', () => {
     expect(revoked.statusCode).toBe(204);
     expect((await mcp(secret, 'tools/list')).statusCode).toBe(401);
   });
+
+  it('gives studio and experience context, and plans that only a person with the right role accepts', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const developer = await signup(t);
+    await invite(owner, orgId, developer, 'DEVELOPER');
+    const project = (
+      await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Pet Arena' })
+    ).json<{ project: { id: string } }>().project;
+    await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/projects/${project.id}`, {
+      notes: 'Goal: ship trading before the summer update.',
+    });
+    // Developers may edit notes, not the experience itself.
+    expect(
+      (
+        await call(t, developer, 'PATCH', `/v1/orgs/${orgId}/projects/${project.id}`, {
+          notes: 'Also: fix the lobby.',
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await call(t, developer, 'PATCH', `/v1/orgs/${orgId}/projects/${project.id}`, {
+          name: 'Renamed',
+        })
+      ).statusCode,
+    ).toBe(403);
+    const blocker = (
+      await call(t, owner, 'POST', `/v1/orgs/${orgId}/tasks`, {
+        title: 'Trading UI',
+        projectId: project.id,
+        priority: 'URGENT',
+      })
+    ).json<{ task: { id: string; number: number } }>().task;
+
+    const { secret } = await newToken(developer, orgId, 'DRAFT');
+    const structured = async (name: string, args: Record<string, unknown> = {}) => {
+      const response = await toolCall(secret, name, args);
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<{
+        result: { structuredContent: Record<string, unknown>; isError?: boolean };
+      }>().result;
+    };
+
+    const studio = (await structured('get_studio')).structuredContent;
+    expect(studio).toMatchObject({ yourRole: 'DEVELOPER', experiences: [{ name: 'Pet Arena' }] });
+
+    const context = (await structured('get_project_context', { projectId: project.id }))
+      .structuredContent;
+    expect(context.notes).toBe('Also: fix the lobby.');
+    expect(context.priorities).toEqual([expect.objectContaining({ number: blocker.number })]);
+
+    // A task change waits for a person.
+    const update = (
+      await structured('propose_task_update', {
+        taskId: blocker.id,
+        changes: { status: 'IN_PROGRESS' },
+        reason: 'Work started yesterday.',
+      })
+    ).structuredContent as { id: string; kind: string; targetTask: { number: number } };
+    expect(update).toMatchObject({ kind: 'TASK_UPDATE', targetTask: { number: blocker.number } });
+    const unchanged = await call(t, owner, 'GET', `/v1/orgs/${orgId}/tasks/${blocker.id}`);
+    expect(unchanged.json<{ task: { status: string } }>().task.status).toBe('TODO');
+    const applied = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/task-drafts/${update.id}/accept`,
+      {},
+    );
+    expect(applied.statusCode, applied.body).toBe(201);
+    expect(applied.json<{ task: { status: string } }>().task.status).toBe('IN_PROGRESS');
+
+    // An event plan: a developer may propose it but not accept it; the owner can.
+    const start = new Date(Date.now() + 5 * 86_400_000);
+    const plan = (
+      await structured('draft_event_plan', {
+        name: 'Trading launch weekend',
+        startsAt: start.toISOString(),
+        endsAt: new Date(start.getTime() + 2 * 86_400_000).toISOString(),
+        projectId: project.id,
+        promotionPlan: 'Group shout and a thumbnail swap.',
+        tasks: [{ title: 'Trading tutorial' }, { title: 'Event banner', priority: 'HIGH' }],
+      })
+    ).structuredContent as { id: string; kind: string; status: string };
+    expect(plan).toMatchObject({ kind: 'EVENT_PLAN', status: 'PENDING' });
+    expect(
+      (await call(t, developer, 'POST', `/v1/orgs/${orgId}/task-drafts/${plan.id}/accept`, {}))
+        .statusCode,
+    ).toBe(403);
+    const accepted = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/task-drafts/${plan.id}/accept`,
+      {},
+    );
+    expect(accepted.statusCode, accepted.body).toBe(201);
+    const made = accepted.json<{ draft: { created: { type: string; id: string } }; task: null }>();
+    expect(made.task).toBeNull();
+    expect(made.draft.created.type).toBe('event');
+    const event = await call(
+      t,
+      owner,
+      'GET',
+      `/v1/orgs/${orgId}/liveops/events/${made.draft.created.id}`,
+    );
+    expect(event.json<{ event: { name: string; tasks: unknown[] } }>().event).toMatchObject({
+      name: 'Trading launch weekend',
+      tasks: [expect.anything(), expect.anything()],
+    });
+
+    const events = (await structured('list_events')).structuredContent as { items: unknown[] };
+    expect(events.items).toHaveLength(1);
+
+    // A release plan with an assignee outside the studio is refused up front.
+    const bad = await structured('draft_release_plan', {
+      name: 'Summer update',
+      tasks: [{ title: 'Pets', assigneeId: '01900000-0000-7000-8000-000000000000' }],
+    });
+    expect(bad.isError).toBe(true);
+
+    // A read-only token never sees the proposing tools.
+    const reader = await newToken(developer, orgId, 'READ');
+    const listed = await mcp(reader.secret, 'tools/list');
+    const names = listed
+      .json<{ result: { tools: { name: string }[] } }>()
+      .result.tools.map((tool) => tool.name);
+    expect(names).toEqual(
+      expect.arrayContaining(['get_studio', 'get_project_context', 'list_events']),
+    );
+    expect(names).not.toContain('draft_event_plan');
+    expect(names).not.toContain('propose_task_update');
+  });
 });
