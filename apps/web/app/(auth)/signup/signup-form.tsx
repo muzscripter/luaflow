@@ -6,8 +6,10 @@ import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { SocialSignIn } from '@/components/auth/social-sign-in';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
+import { AccessCodeField, forgetInviteCode } from '@/components/auth/access-code-field';
 import { Field, Input } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
@@ -35,8 +37,10 @@ export function SignupForm() {
           displayName: formText(form, 'displayName'),
           email: formText(form, 'email'),
           password: formText(form, 'password'),
+          accessCode: formText(form, 'accessCode'),
         },
       });
+      forgetInviteCode();
       queryClient.setQueryData(keys.me, auth);
       router.replace(safeNext(params.get('next'), '/app/new'));
     } catch (caught) {
@@ -56,8 +60,11 @@ export function SignupForm() {
   return (
     <div className="animate-fade-up">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Create your account</h1>
-      <p className="mt-2 text-sm text-fg-2">Free during early access. No Roblox login needed.</p>
-      <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
+      <p className="mt-2 text-sm text-fg-2">
+        Free during early access. Your studio, games and team in one place.
+      </p>
+      <SocialSignIn next={safeNext(params.get('next'), '/app/new')} />
+      <form onSubmit={(event) => void onSubmit(event)} className="mt-6 space-y-4">
         <FormError message={error} />
         <Field label="Your name" htmlFor="displayName" error={fieldErrors.displayName}>
           <Input
@@ -66,7 +73,6 @@ export function SignupForm() {
             autoComplete="name"
             required
             maxLength={80}
-            autoFocus
             aria-invalid={Boolean(fieldErrors.displayName)}
           />
         </Field>
@@ -98,6 +104,7 @@ export function SignupForm() {
             aria-describedby={fieldErrors.password ? 'password-error' : undefined}
           />
         </Field>
+        <AccessCodeField error={fieldErrors.accessCode} />
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Creating account…' : 'Create account'}

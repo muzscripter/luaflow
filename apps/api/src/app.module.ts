@@ -1,10 +1,28 @@
 import {
+  AgentsService,
+  createAgentModel,
+  createModelRoster,
+  type AgentModel,
+  type AgentScheduler,
+} from '@luaflow/agents';
+import {
   AssistantService,
   createAssistantModel,
   type AssistantModel,
   type AssistantScheduler,
 } from '@luaflow/assistant';
 import { AuditLogService } from '@luaflow/audit-log';
+import {
+  AccessService,
+  BillingService,
+  CreditsService,
+  PlatformAdminService,
+  ReferralService,
+  StripeHttp,
+  planById,
+  type BillingNotice,
+  type StripePort,
+} from '@luaflow/billing';
 import type { AppConfig } from '@luaflow/config';
 import {
   ConnectionsService,
@@ -12,22 +30,46 @@ import {
   type DiscoveryScheduler,
   type RobloxPort,
 } from '@luaflow/connections';
-import type { DatabaseClient } from '@luaflow/db';
-import { AccountEmailService, IdentityService, MfaService } from '@luaflow/identity';
+import { withTenant, type DatabaseClient } from '@luaflow/db';
+import {
+  AccountEmailService,
+  GoogleSignIn,
+  IdentityService,
+  MfaService,
+  RobloxSignIn,
+  SocialSignInService,
+  type IdentityProviderPort,
+} from '@luaflow/identity';
 import { JOBS, JobRunsService, type JobTransport } from '@luaflow/jobs';
 import type { Logger } from '@luaflow/observability';
-import type { Mailer } from '@luaflow/mailer';
+import {
+  aiPausedEmail,
+  paymentFailedEmail,
+  subscriptionEndedEmail,
+  trialEndingEmail,
+  type Mailer,
+} from '@luaflow/mailer';
 import { OrgsService } from '@luaflow/orgs';
 import {
   ContactService,
   DemoGames,
   RobloxPublicGames,
+  LiveStatsService,
   ShowcaseService,
   type GamesPort,
 } from '@luaflow/site';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
+import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
-import { HealthService, type HealthScheduler } from '@luaflow/health';
+import { WorkService } from '@luaflow/work';
+import {
+  AnalyticsWebhooksService,
+  CampaignsService,
+  HealthService,
+  InsightsService,
+  type HealthScheduler,
+  type InsightsScheduler,
+} from '@luaflow/health';
 import {
   ReviewService,
   createReviewModel,
@@ -48,20 +90,40 @@ import {
   ASSISTANT,
   STUDIO,
   SHOWCASE,
+  LIVE_STATS,
+  AGENT_TOKENS,
+  AGENTS,
+  CREDITS,
+  BILLING,
+  PLATFORM_ADMIN,
+  STRIPE,
+  ACCESS,
+  REFERRALS,
+  MCP,
   CONTACT,
   HEALTH,
+  INSIGHTS,
+  CAMPAIGNS,
+  ANALYTICS_WEBHOOKS,
   REVIEWS,
   CONNECTIONS,
   DATABASE,
   IDENTITY,
+  SOCIAL,
   LOGGER,
   MFA,
   ORGS,
   PROJECTS,
+  WORK,
 } from './common/tokens.js';
+import { AgentsModule } from './modules/agents/agents.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { BillingModule } from './modules/billing/billing.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
+import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
+import { InsightsModule } from './modules/insights/insights.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
@@ -69,6 +131,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { PublicModule } from './modules/public/public.module.js';
+import { WorkModule } from './modules/work/work.module.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -86,10 +149,27 @@ export interface AppDependencies {
   assistantModel?: AssistantModel | null;
   /** Overrides the AI review model chosen from config (tests). */
   reviewModel?: ReviewModel | null;
+  /** Overrides the agent model chosen from config (tests). */
+  agentModel?: AgentModel | null;
+  /** Overrides the Stripe client (tests); null turns payments off. */
+  stripe?: StripePort | null;
   /** Overrides where showcase numbers come from (tests). */
   showcaseGames?: GamesPort;
+  /** Overrides the "Sign in with …" providers chosen from config (tests). */
+  signInProviders?: IdentityProviderPort[];
   /** Injected in tests to control time. */
   clock?: () => Date;
+}
+
+function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
+  if (deps.signInProviders) {
+    return deps.signInProviders;
+  }
+  const { roblox, google } = deps.config.signIn;
+  return [
+    ...(roblox ? [new RobloxSignIn(roblox)] : []),
+    ...(google ? [new GoogleSignIn(google)] : []),
+  ];
 }
 
 function showcaseGames(deps: AppDependencies): GamesPort | null {
@@ -110,6 +190,8 @@ function showcaseGames(deps: AppDependencies): GamesPort | null {
 @Module({})
 class CoreModule {
   static register(deps: AppDependencies): DynamicModule {
+    // Audits start audit agents, and agents read audits: the hook breaks the cycle.
+    const agentsRef: { current: AgentsService | null } = { current: null };
     return {
       module: CoreModule,
       providers: [
@@ -117,6 +199,107 @@ class CoreModule {
         { provide: DATABASE, useValue: deps.db },
         { provide: LOGGER, useValue: deps.logger },
         { provide: AUDIT_LOG, useFactory: () => new AuditLogService(deps.db) },
+        {
+          provide: CREDITS,
+          useFactory: () =>
+            new CreditsService(deps.db, {
+              markup: deps.config.billing.creditMarkup,
+              maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: STRIPE,
+          useFactory: (): StripePort | null => {
+            const stripeConfig = deps.config.billing.stripe;
+            if (deps.stripe !== undefined) return deps.stripe;
+            return stripeConfig ? new StripeHttp(stripeConfig.secretKey) : null;
+          },
+        },
+        {
+          provide: ACCESS,
+          useFactory: () => new AccessService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: REFERRALS,
+          inject: [AUDIT_LOG, CREDITS],
+          useFactory: (audit: AuditLogService, credits: CreditsService) =>
+            new ReferralService(deps.db, audit, credits, {
+              appUrl: deps.config.appUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: PLATFORM_ADMIN,
+          inject: [AUDIT_LOG, CREDITS, STRIPE],
+          useFactory: (
+            audit: AuditLogService,
+            credits: CreditsService,
+            stripe: StripePort | null,
+          ) =>
+            new PlatformAdminService(deps.db, audit, credits, {
+              admins: deps.config.platformAdmins,
+              stripe,
+              appUrl: deps.config.appUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: BILLING,
+          inject: [AUDIT_LOG, ORGS, CREDITS, STRIPE, REFERRALS],
+          useFactory: (
+            audit: AuditLogService,
+            orgs: OrgsService,
+            credits: CreditsService,
+            stripe: StripePort | null,
+            referrals: ReferralService,
+          ) => {
+            const stripeConfig = deps.config.billing.stripe;
+            const appUrl = deps.config.appUrl;
+            const notify = deps.config.billing.emails
+              ? async (notice: BillingNotice) => {
+                  const org = await deps.db.organization.findUnique({
+                    where: { id: notice.orgId },
+                    include: {
+                      memberships: { where: { role: 'OWNER' }, include: { user: true } },
+                    },
+                  });
+                  if (!org) return;
+                  const url = `${appUrl}/app/${org.slug}/billing`;
+                  for (const { user } of org.memberships) {
+                    if (!user.emailVerifiedAt || user.deletedAt) continue;
+                    const base = { to: user.email, orgName: org.name, url };
+                    const mail =
+                      notice.kind === 'payment_failed'
+                        ? paymentFailedEmail({ ...base, graceEndsAt: notice.graceEndsAt })
+                        : notice.kind === 'trial_ending'
+                          ? trialEndingEmail({
+                              ...base,
+                              planName: planById(notice.plan).name,
+                              priceUsd: planById(notice.plan).priceUsdMonthly,
+                              endsAt: notice.endsAt,
+                            })
+                          : notice.kind === 'subscription_ended'
+                            ? subscriptionEndedEmail(base)
+                            : aiPausedEmail(base);
+                    await deps.mailer.send(mail).catch((error: unknown) => {
+                      deps.logger.warn({ err: error, kind: notice.kind }, 'billing email failed');
+                    });
+                  }
+                }
+              : null;
+            return new BillingService(deps.db, audit, orgs, credits, {
+              notify,
+              stripe,
+              webhookSecret: stripeConfig?.webhookSecret ?? null,
+              prices: stripeConfig?.prices ?? {},
+              appUrl: deps.config.appUrl,
+              metering: deps.config.billing.metering,
+              onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+          },
+        },
         {
           provide: MFA,
           inject: [AUDIT_LOG],
@@ -130,12 +313,22 @@ class CoreModule {
         },
         {
           provide: IDENTITY,
-          inject: [AUDIT_LOG, MFA],
-          useFactory: (audit: AuditLogService, mfa: MfaService) =>
+          inject: [AUDIT_LOG, MFA, ACCESS],
+          useFactory: (audit: AuditLogService, mfa: MfaService, access: AccessService) =>
             new IdentityService(deps.db, audit, {
               sessionTtlDays: deps.config.session.ttlDays,
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
+              signupGate: access,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: SOCIAL,
+          inject: [AUDIT_LOG, IDENTITY],
+          useFactory: (audit: AuditLogService, identity: IdentityService) =>
+            new SocialSignInService(deps.db, audit, identity, {
+              providers: signInProviders(deps),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -162,7 +355,7 @@ class CoreModule {
               deps.db,
               audit,
               new MailInvitationNotifier(deps.mailer, deps.config.appUrl),
-              deps.clock ? { clock: deps.clock } : {},
+              { appUrl: deps.config.appUrl, ...(deps.clock ? { clock: deps.clock } : {}) },
             ),
         },
         {
@@ -206,8 +399,8 @@ class CoreModule {
         },
         {
           provide: ASSISTANT,
-          inject: [AUDIT_LOG, ORGS],
-          useFactory: (audit: AuditLogService, orgs: OrgsService) => {
+          inject: [AUDIT_LOG, ORGS, CREDITS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, credits: CreditsService) => {
             const model =
               deps.assistantModel !== undefined
                 ? deps.assistantModel
@@ -240,6 +433,7 @@ class CoreModule {
             service = new AssistantService(deps.db, audit, orgs, {
               model,
               scheduler,
+              meter: deps.config.billing.metering ? credits : null,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -285,6 +479,87 @@ class CoreModule {
           },
         },
         {
+          provide: INSIGHTS,
+          inject: [ORGS, CONNECTIONS],
+          useFactory: (orgs: OrgsService, connections: ConnectionsService) => {
+            const roblox =
+              deps.roblox !== undefined
+                ? deps.roblox
+                : createRobloxPort(deps.config.roblox, deps.config.nodeEnv);
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: InsightsService | null = null;
+            const inline = new Set<string>();
+            const scheduler: InsightsScheduler = {
+              scheduleRefresh: async (orgId, projectId, requestedById) => {
+                if (jobRuns) {
+                  // One read per experience per ten minutes, however often members ask.
+                  const bucket = Math.floor(Date.now() / 600_000);
+                  await jobRuns.enqueue(
+                    orgId,
+                    'insights.refresh',
+                    { projectId },
+                    { idempotencyKey: `insights:${projectId}:${bucket}`, projectId, requestedById },
+                  );
+                  return;
+                }
+                inline.add(projectId);
+                setImmediate(() => {
+                  service
+                    ?.refresh(orgId, projectId, { lastAttempt: true })
+                    .catch((error: unknown) => {
+                      deps.logger.warn({ err: error, projectId }, 'inline insights refresh failed');
+                    })
+                    .finally(() => inline.delete(projectId));
+                });
+              },
+              isRefreshing: async (orgId, projectId) => {
+                if (!jobRuns) return inline.has(projectId);
+                return withTenant(deps.db, orgId, async (tx) => {
+                  const open = await tx.jobRun.count({
+                    where: {
+                      orgId,
+                      projectId,
+                      type: 'insights.refresh',
+                      status: { in: ['QUEUED', 'RUNNING'] },
+                    },
+                  });
+                  return open > 0;
+                });
+              },
+            };
+            service = new InsightsService(deps.db, orgs, {
+              roblox,
+              credentials: connections,
+              scheduler,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            return service;
+          },
+        },
+        {
+          provide: CAMPAIGNS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new CampaignsService(deps.db, orgs, audit),
+        },
+        {
+          provide: ANALYTICS_WEBHOOKS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new AnalyticsWebhooksService(deps.db, orgs, audit, {
+              encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
+              baseUrl: deps.config.webhookBaseUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: LIVE_STATS,
+          useFactory: () => {
+            const games = showcaseGames(deps);
+            return games ? new LiveStatsService(games) : null;
+          },
+        },
+        {
           provide: SHOWCASE,
           useFactory: () => {
             const games = showcaseGames(deps);
@@ -310,15 +585,45 @@ class CoreModule {
             }),
         },
         {
+          provide: AGENT_TOKENS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new AgentTokenService(deps.db, audit, orgs, {
+              mcpUrl: deps.config.mcpUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: MCP,
+          inject: [WORK, PROJECTS, AUDITS, INSIGHTS],
+          useFactory: (
+            work: WorkService,
+            projects: ProjectsService,
+            audits: AuditsService,
+            insights: InsightsService,
+          ) =>
+            new McpServer(work, projects, audits, {
+              version: '0.1.0',
+              appUrl: deps.config.appUrl,
+              insights,
+            }),
+        },
+        {
           provide: PROJECTS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
             new ProjectsService(deps.db, audit, orgs),
         },
         {
-          provide: REVIEWS,
+          provide: WORK,
           inject: [AUDIT_LOG, ORGS],
-          useFactory: (audit: AuditLogService, orgs: OrgsService) => {
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new WorkService(deps.db, audit, orgs, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: REVIEWS,
+          inject: [AUDIT_LOG, ORGS, CREDITS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, credits: CreditsService) => {
             const model =
               deps.reviewModel !== undefined
                 ? deps.reviewModel
@@ -352,6 +657,7 @@ class CoreModule {
               model,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
+              meter: deps.config.billing.metering ? credits : null,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -368,8 +674,76 @@ class CoreModule {
           ) =>
             new AuditsService(deps.db, audit, orgs, projects, {
               reviewer: reviews,
+              onFinished: async (orgId, projectId) => {
+                try {
+                  await agentsRef.current?.onAuditFinished(orgId, projectId);
+                } catch (error) {
+                  deps.logger.warn({ err: error, projectId }, 'audit agents could not start');
+                }
+              },
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
+        },
+        {
+          provide: AGENTS,
+          inject: [AUDIT_LOG, ORGS, WORK, PROJECTS, AUDITS, INSIGHTS, CREDITS],
+          useFactory: (
+            audit: AuditLogService,
+            orgs: OrgsService,
+            work: WorkService,
+            projects: ProjectsService,
+            audits: AuditsService,
+            insights: InsightsService,
+            credits: CreditsService,
+          ) => {
+            const model =
+              deps.agentModel !== undefined
+                ? deps.agentModel
+                : createAgentModel(
+                    { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                    deps.config.nodeEnv,
+                  );
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: AgentsService | null = null;
+            const scheduler: AgentScheduler = {
+              scheduleRun: async (orgId, runId, actorId, projectId) => {
+                if (jobRuns) {
+                  await jobRuns.enqueue(
+                    orgId,
+                    'agent.run',
+                    { runId },
+                    { idempotencyKey: runId, projectId, requestedById: actorId },
+                  );
+                  return;
+                }
+                setImmediate(() => {
+                  service
+                    ?.executeRun(orgId, runId, { lastAttempt: true })
+                    .catch((error: unknown) => {
+                      deps.logger.warn({ err: error, runId }, 'inline agent run failed');
+                    });
+                });
+              },
+            };
+            const settings = {
+              ...deps.config.assistant,
+              apiKey: deps.config.assistant.apiKey ?? null,
+            };
+            service = new AgentsService(deps.db, audit, orgs, {
+              model,
+              roster: createModelRoster(settings, deps.config.nodeEnv, model),
+              tools: buildTools(
+                { work, projects, findings: audits, insights },
+                { appUrl: deps.config.appUrl },
+              ),
+              scheduler,
+              drafts: work,
+              meter: deps.config.billing.metering ? credits : null,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            agentsRef.current = service;
+            return service;
+          },
         },
       ],
       exports: [
@@ -379,16 +753,30 @@ class CoreModule {
         AUDIT_LOG,
         IDENTITY,
         MFA,
+        SOCIAL,
         ACCOUNT_EMAIL,
         ORGS,
         CONNECTIONS,
         ASSISTANT,
         STUDIO,
         HEALTH,
+        INSIGHTS,
+        CAMPAIGNS,
+        ANALYTICS_WEBHOOKS,
         REVIEWS,
         PROJECTS,
         AUDITS,
+        WORK,
         SHOWCASE,
+        LIVE_STATS,
+        AGENT_TOKENS,
+        AGENTS,
+        CREDITS,
+        BILLING,
+        PLATFORM_ADMIN,
+        ACCESS,
+        REFERRALS,
+        MCP,
         CONTACT,
       ],
     };
@@ -410,8 +798,14 @@ export class AppModule {
         ConnectionsModule,
         AssistantModule,
         StudioModule,
+        McpModule,
+        AgentsModule,
+        BillingModule,
+        AdminModule,
         GameHealthModule,
+        InsightsModule,
         PublicModule,
+        WorkModule,
       ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },

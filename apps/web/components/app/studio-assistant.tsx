@@ -11,14 +11,17 @@ import type {
 } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUp,
+  BookOpen,
   Check,
   Copy,
+  History,
   Loader2,
   Map as MapIcon,
-  MessageCircleQuestion,
   MessagesSquare,
   Megaphone,
   Repeat,
+  ShieldCheck,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
@@ -27,16 +30,22 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { ChainOfThought, type ThoughtStep } from '@/components/ai/chain-of-thought';
+import { InlineCitation } from '@/components/ai/inline-citation';
+import { Message } from '@/components/ai/message';
+import { Suggestion, Suggestions } from '@/components/ai/suggestion';
+import { UsageRing } from '@/components/ai/usage-ring';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { Panel, Tag } from '@/components/ui/misc';
+import { ThoughtLine } from '@/components/ui/thought-line';
 import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formText } from '@/lib/form';
-import { timeAgo } from '@/lib/format';
+import { plural, timeAgo } from '@/lib/format';
 import {
   keys,
   useAssistantRuns,
@@ -115,6 +124,7 @@ export function StudioAssistant({ project }: { project: ProjectDto }) {
                 ? { used: settings.data.runsThisMonth, limit: settings.data.monthlyRunLimit }
                 : null
             }
+            model={settings.data?.provider === 'anthropic' ? (settings.data.model ?? null) : null}
           />
         ) : null}
         {runs.isPending ? (
@@ -167,11 +177,13 @@ function AskPanel({
   onStarted,
   demo,
   usage,
+  model,
 }: {
   project: ProjectDto;
   onStarted: (id: string) => void;
   demo: boolean;
   usage: { used: number; limit: number } | null;
+  model: string | null;
 }) {
   const { org, csrfToken, href } = useOrg();
   const queryClient = useQueryClient();
@@ -206,51 +218,64 @@ function AskPanel({
       actions={
         <>
           {demo ? <DemoDataBadge label="Demo answers" /> : null}
-          {usage ? (
-            <span className="text-2xs text-fg-3 tabular-nums">
-              {usage.used}/{usage.limit} this month
-            </span>
-          ) : null}
+          {usage ? <UsageRing used={usage.used} limit={usage.limit} /> : null}
         </>
       }
     >
-      <div className="grid gap-2 sm:grid-cols-2">
-        {TASKS.map(({ task, label, description, icon: Icon }) => (
-          <button
-            key={task}
-            type="button"
-            disabled={start.isPending}
-            onClick={() => start.mutate({ task })}
-            className="flex gap-3 rounded-md bg-bg-subtle p-3 text-left hairline transition-colors hover:bg-surface-2 disabled:opacity-60"
-          >
-            <Icon className="mt-0.5 size-4 shrink-0 text-fg-2" aria-hidden />
-            <span className="min-w-0">
-              <span className="block text-sm text-fg">{label}</span>
-              <span className="block text-xs text-fg-3">{description}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      <form onSubmit={onAsk} className="mt-3 flex flex-col gap-2 sm:flex-row">
+      <form
+        onSubmit={onAsk}
+        className="rounded-xl bg-bg-subtle hairline transition-shadow focus-within:shadow-[0_0_0_1px_var(--color-accent)]"
+      >
         <label htmlFor="assistant-question" className="sr-only">
           Your question
         </label>
-        <Input
+        <textarea
           id="assistant-question"
           value={question}
           maxLength={1000}
+          rows={2}
           onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Or ask anything about this game…"
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder="Ask anything about this game…"
+          className="block w-full resize-none bg-transparent px-3.5 pt-3 text-sm text-fg placeholder:text-fg-3 focus:outline-none"
         />
-        <Button type="submit" disabled={start.isPending || question.trim().length < 3}>
-          {start.isPending ? (
-            <Loader2 className="animate-spin" aria-hidden />
-          ) : (
-            <MessageCircleQuestion aria-hidden />
-          )}
-          Ask
-        </Button>
+        <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2">
+          <span className="truncate pl-1.5 font-mono text-2xs text-fg-3">
+            {model ? `Answers by ${model}` : null}
+          </span>
+          <Button
+            type="submit"
+            size="sm"
+            aria-label="Ask"
+            disabled={start.isPending || question.trim().length < 3}
+          >
+            {start.isPending ? (
+              <Loader2 className="animate-spin" aria-hidden />
+            ) : (
+              <ArrowUp aria-hidden />
+            )}
+            Ask
+          </Button>
+        </div>
       </form>
+      <Suggestions className="mt-3">
+        {TASKS.map(({ task, label, description, icon }) => (
+          <Suggestion
+            key={task}
+            icon={icon}
+            title={description}
+            disabled={start.isPending}
+            onClick={() => start.mutate({ task })}
+          >
+            {label}
+          </Suggestion>
+        ))}
+      </Suggestions>
       <FormError message={start.error instanceof ApiError ? start.error.body.message : null} />
       {noFeedback ? (
         <p className="mt-2 text-xs text-fg-3">
@@ -276,16 +301,38 @@ const EVIDENCE_LABEL: Record<EvidenceRefDto['kind'], string> = {
   previous_plan: 'Earlier plan',
 };
 
-function EvidenceChip({ evidence }: { evidence: EvidenceRefDto }) {
-  return (
-    <span
-      title={evidence.label}
-      className="inline-flex max-w-full items-center gap-1 rounded-sm bg-surface-3 px-1.5 py-0.5 text-2xs text-fg-2 hairline"
-    >
-      <span className="text-fg-3">{EVIDENCE_LABEL[evidence.kind]}</span>
-      <span className="truncate">{evidence.label}</span>
-    </span>
-  );
+/** The steps a run really took, from what it recorded reading. */
+function thoughtSteps(run: AssistantRunDto): ThoughtStep[] {
+  const used = run.inputSummary;
+  if (!used) return [];
+  const steps: ThoughtStep[] = [
+    used.hasProfile
+      ? { icon: BookOpen, label: 'Read your game profile' }
+      : { icon: BookOpen, label: 'No game profile yet', status: 'pending' },
+    used.feedbackItems > 0
+      ? { icon: MessagesSquare, label: `Read ${plural(used.feedbackItems, 'feedback comment')}` }
+      : { icon: MessagesSquare, label: 'No player feedback to read', status: 'pending' },
+    {
+      icon: ShieldCheck,
+      label:
+        used.openFindings > 0
+          ? `Checked ${plural(used.openFindings, 'open finding')}`
+          : 'No open findings',
+      description: used.hasAudit ? 'From the latest audit' : 'No audit uploaded yet',
+    },
+  ];
+  if (used.previousPlans > 0) {
+    steps.push({
+      icon: History,
+      label: `Compared with ${plural(used.previousPlans, 'earlier plan')}`,
+    });
+  }
+  steps.push({
+    icon: Sparkles,
+    label: 'Wrote the answer',
+    description: run.model ?? undefined,
+  });
+  return steps;
 }
 
 function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto }) {
@@ -305,9 +352,18 @@ function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto })
 
   if (run.status === 'QUEUED' || run.status === 'RUNNING') {
     return (
-      <Panel title={taskLabel(run.task)}>
-        <LoadingState label="Reading your game’s data and writing an answer. This takes up to a minute." />
-      </Panel>
+      <div className="space-y-3">
+        <Message from="user">{run.question ?? taskLabel(run.task)}</Message>
+        <Message from="assistant" className="rounded-lg bg-surface px-4 py-4 hairline">
+          <ThoughtLine
+            label={run.status === 'QUEUED' ? 'Waiting for a worker' : 'Reading your game’s data'}
+            collapsible={false}
+            showTimer={false}
+            fontSize={14}
+          />
+          <p className="mt-2 text-xs text-fg-3">This takes up to a minute.</p>
+        </Message>
+      </div>
     );
   }
   if (run.status !== 'SUCCEEDED' || !run.output) {
@@ -319,118 +375,128 @@ function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto })
   }
   const output = run.output;
   const used = run.inputSummary;
+  const steps = thoughtSteps(run);
+  let citation = 0;
 
   return (
-    <article className="rounded-lg bg-surface hairline shadow-panel">
-      <header className="space-y-2 border-b border-line px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-2xs text-fg-3">
-          <span>{taskLabel(run.task)}</span>
-          <span>·</span>
-          <span>{timeAgo(run.createdAt)}</span>
-          {run.isMock ? <DemoDataBadge label="Demo answer" /> : null}
-        </div>
-        {run.question ? <p className="text-sm text-fg-2">“{run.question}”</p> : null}
-        <h2 className="text-base font-medium text-fg">{output.headline}</h2>
-        <p className="text-sm text-fg-2">{output.summary}</p>
-      </header>
-      <div className="space-y-5 p-4">
-        {output.sections.map((section, sectionIndex) => (
-          <section key={sectionIndex}>
-            <h3 className="mb-2 text-2xs font-medium text-fg-3">{section.heading}</h3>
-            <ol className="space-y-3">
-              {section.items.map((item, itemIndex) => (
-                <li key={itemIndex} className="rounded-md bg-bg-subtle p-3 hairline">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="text-sm font-medium text-fg">{item.title}</p>
-                    <span className="flex gap-1">
-                      {item.impact ? <Tag>{item.impact} impact</Tag> : null}
-                      {item.effort ? <Tag>{item.effort} effort</Tag> : null}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm whitespace-pre-line text-fg-2">{item.detail}</p>
-                  <p className="mt-1 text-xs text-fg-3">Why: {item.why}</p>
-                  {item.evidence.length > 0 ? (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {item.evidence.map((evidence, index) => (
-                        <EvidenceChip key={`${evidence.kind}-${index}`} evidence={evidence} />
-                      ))}
+    <div className="space-y-3">
+      <Message from="user">{run.question ?? taskLabel(run.task)}</Message>
+      <article className="rounded-lg bg-surface hairline shadow-panel">
+        <header className="space-y-2 border-b border-line px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2 text-2xs text-fg-3">
+            <span>{taskLabel(run.task)}</span>
+            <span>·</span>
+            <span>{timeAgo(run.createdAt)}</span>
+            {run.isMock ? <DemoDataBadge label="Demo answer" /> : null}
+          </div>
+          <h2 className="text-base font-medium text-fg">{output.headline}</h2>
+          <p className="text-sm text-fg-2">{output.summary}</p>
+          {steps.length > 0 ? <ChainOfThought steps={steps} className="pt-1" /> : null}
+        </header>
+        <div className="space-y-5 p-4">
+          {output.sections.map((section, sectionIndex) => (
+            <section key={sectionIndex}>
+              <h3 className="mb-2 text-2xs font-medium text-fg-3">{section.heading}</h3>
+              <ol className="space-y-3">
+                {section.items.map((item, itemIndex) => (
+                  <li key={itemIndex} className="rounded-md bg-bg-subtle p-3 hairline">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="text-sm font-medium text-fg">{item.title}</p>
+                      <span className="flex gap-1">
+                        {item.impact ? <Tag>{item.impact} impact</Tag> : null}
+                        {item.effort ? <Tag>{item.effort} effort</Tag> : null}
+                      </span>
                     </div>
-                  ) : (
-                    <p className="mt-2 text-2xs text-fg-3">General advice, not from your data.</p>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </section>
-        ))}
-        {output.playerMessage ? (
-          <section>
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-2xs font-medium text-fg-3">For players</h3>
+                    <p className="mt-1 text-sm whitespace-pre-line text-fg-2">{item.detail}</p>
+                    <p className="mt-1 text-xs text-fg-3">
+                      Why: {item.why}
+                      {item.evidence.map((evidence, index) => (
+                        <InlineCitation
+                          key={`${evidence.kind}-${index}`}
+                          index={++citation}
+                          kind={EVIDENCE_LABEL[evidence.kind]}
+                          label={evidence.label}
+                          className="ml-1"
+                        />
+                      ))}
+                    </p>
+                    {item.evidence.length === 0 ? (
+                      <p className="mt-1 text-2xs text-fg-3">General advice, not from your data.</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+          {output.playerMessage ? (
+            <section>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-2xs font-medium text-fg-3">For players</h3>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(output.playerMessage ?? '').then(() => {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    });
+                  }}
+                >
+                  {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                  {copied ? 'Copied' : 'Copy'}
+                </Button>
+              </div>
+              <p className="rounded-md bg-bg-subtle p-3 text-sm whitespace-pre-line text-fg hairline">
+                {output.playerMessage}
+              </p>
+            </section>
+          ) : null}
+          {output.dataGaps.length > 0 ? (
+            <section>
+              <h3 className="mb-1 text-2xs font-medium text-fg-3">Would answer better with</h3>
+              <ul className="list-disc space-y-0.5 pl-5 text-xs text-fg-3">
+                {output.dataGaps.map((gap, index) => (
+                  <li key={index}>{gap}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+        <footer className="flex flex-col gap-2 border-t border-line px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-2xs text-fg-3">
+            {used
+              ? `Based on ${used.feedbackItems} feedback ${used.feedbackItems === 1 ? 'comment' : 'comments'}, ${used.openFindings} open ${used.openFindings === 1 ? 'finding' : 'findings'}${used.hasProfile ? ', your game profile' : ''}${used.hasAudit ? ' and the latest audit' : ''}.`
+              : null}{' '}
+            Suggestions only; nothing in your game was changed.
+          </p>
+          {can('assistant.run') ? (
+            <span className="flex shrink-0 items-center gap-1">
+              <span className="text-2xs text-fg-3">Useful?</span>
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => {
-                  void navigator.clipboard.writeText(output.playerMessage ?? '').then(() => {
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  });
-                }}
+                aria-label="Useful"
+                aria-pressed={run.rating === 1}
+                className={run.rating === 1 ? 'text-ok' : undefined}
+                onClick={() => rate.mutate(run.rating === 1 ? null : 1)}
               >
-                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                {copied ? 'Copied' : 'Copy'}
+                <ThumbsUp aria-hidden />
               </Button>
-            </div>
-            <p className="rounded-md bg-bg-subtle p-3 text-sm whitespace-pre-line text-fg hairline">
-              {output.playerMessage}
-            </p>
-          </section>
-        ) : null}
-        {output.dataGaps.length > 0 ? (
-          <section>
-            <h3 className="mb-1 text-2xs font-medium text-fg-3">Would answer better with</h3>
-            <ul className="list-disc space-y-0.5 pl-5 text-xs text-fg-3">
-              {output.dataGaps.map((gap, index) => (
-                <li key={index}>{gap}</li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-      </div>
-      <footer className="flex flex-col gap-2 border-t border-line px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-2xs text-fg-3">
-          {used
-            ? `Based on ${used.feedbackItems} feedback ${used.feedbackItems === 1 ? 'comment' : 'comments'}, ${used.openFindings} open ${used.openFindings === 1 ? 'finding' : 'findings'}${used.hasProfile ? ', your game profile' : ''}${used.hasAudit ? ' and the latest audit' : ''}.`
-            : null}{' '}
-          Suggestions only; nothing in your game was changed.
-        </p>
-        {can('assistant.run') ? (
-          <span className="flex shrink-0 items-center gap-1">
-            <span className="text-2xs text-fg-3">Useful?</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label="Useful"
-              aria-pressed={run.rating === 1}
-              className={run.rating === 1 ? 'text-ok' : undefined}
-              onClick={() => rate.mutate(run.rating === 1 ? null : 1)}
-            >
-              <ThumbsUp aria-hidden />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label="Not useful"
-              aria-pressed={run.rating === -1}
-              className={run.rating === -1 ? 'text-danger' : undefined}
-              onClick={() => rate.mutate(run.rating === -1 ? null : -1)}
-            >
-              <ThumbsDown aria-hidden />
-            </Button>
-          </span>
-        ) : null}
-      </footer>
-    </article>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label="Not useful"
+                aria-pressed={run.rating === -1}
+                className={run.rating === -1 ? 'text-danger' : undefined}
+                onClick={() => rate.mutate(run.rating === -1 ? null : -1)}
+              >
+                <ThumbsDown aria-hidden />
+              </Button>
+            </span>
+          ) : null}
+        </footer>
+      </article>
+    </div>
   );
 }
 

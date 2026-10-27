@@ -33,8 +33,8 @@ export function PageHeader({
   return (
     <header className="max-w-2xl">
       <p className="t-eyebrow">{eyebrow}</p>
-      <h1 className="t-h2 mt-2 md:text-[2.75rem]">{title}</h1>
-      {lead ? <p className="t-lead mt-4">{lead}</p> : null}
+      <h1 className="t-hero mt-3 motion-safe:animate-fade-up">{title}</h1>
+      {lead ? <p className="t-lead mt-5 max-w-xl text-fg-3">{lead}</p> : null}
     </header>
   );
 }

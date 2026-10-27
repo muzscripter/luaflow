@@ -5,44 +5,67 @@ import type { OrgRole } from './roles.js';
  * Anything not listed here is denied. Keep in sync with docs/architecture/04 §2.
  */
 const ACTION_ROLES = {
-  'org.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'org.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'org.update': ['OWNER', 'ADMIN'],
   'org.delete': ['OWNER'],
   'org.transfer_ownership': ['OWNER'],
-  'member.list': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'member.list': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'member.invite': ['OWNER', 'ADMIN'],
   'member.remove': ['OWNER', 'ADMIN'],
   'member.change_role': ['OWNER', 'ADMIN'],
-  'member.leave': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'member.leave': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'audit_log.read': ['OWNER', 'ADMIN'],
-  'project.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'project.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'project.create': ['OWNER', 'ADMIN'],
   'project.archive': ['OWNER', 'ADMIN'],
+  /** Edit an experience's shared notes (goals, requirements, decisions). */
+  'project.notes': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'connection.read': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'connection.create': ['OWNER', 'ADMIN'],
   'connection.revoke': ['OWNER', 'ADMIN'],
-  'analytics.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
-  'finding.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
-  'finding.transition': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'analytics.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'finding.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'finding.transition': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'audit.run': ['OWNER', 'ADMIN', 'DEVELOPER'],
   /** Sends selected scripts to the AI provider; costs money, so not for analysts. */
   'audit.ai_review': ['OWNER', 'ADMIN', 'DEVELOPER'],
   'audit.schedule': ['OWNER', 'ADMIN', 'DEVELOPER'],
-  'recommendation.decide': ['OWNER', 'ADMIN', 'ANALYST'],
-  'agent.run.create': ['OWNER', 'ADMIN', 'DEVELOPER'],
-  'agent.approval.decide.development': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  'recommendation.decide': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'ANALYST'],
+  'agent.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  /** Create, change, enable, disable or delete agents. Schedules spend AI budget, so not for developers. */
+  'agent.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  /** Start a run now, or ask the studio a question. */
+  'agent.run.create': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
+  'agent.approval.decide.development': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'agent.approval.decide.production': ['OWNER', 'ADMIN'],
+  /** See the plan, credit balances and AI usage. */
+  'billing.read': ['OWNER', 'ADMIN'],
   'billing.manage': ['OWNER'],
   'game_profile.update': ['OWNER', 'ADMIN', 'DEVELOPER'],
-  'feedback.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
-  'feedback.write': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
-  'assistant.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
-  'assistant.run': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
+  'feedback.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'feedback.write': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST'],
+  'assistant.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'assistant.run': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST'],
   'assistant.configure': ['OWNER', 'ADMIN'],
-  'health.refresh': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
-  'studio.read': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'],
-  'studio.connect': ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST'],
+  'health.refresh': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST'],
+  'studio.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  'studio.connect': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST'],
   'studio.manage': ['OWNER', 'ADMIN'],
+  'task.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  /** Create tasks and change their fields, status and dependencies. */
+  'task.write': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
+  'task.delete': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  'task.comment': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST'],
+  'release.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  /** Create, reschedule, ship or cancel releases. Dates are commitments, so not for developers. */
+  'release.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  'liveops.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  /** Create, reschedule, complete or cancel LiveOps events. Like releases, dates are commitments. */
+  'liveops.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  /** Plan advertising campaigns and record their spend and results by hand. */
+  'campaign.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'ANALYST'],
+  /** Set or remove the signing secret for Roblox analytics alert webhooks. */
+  'analytics.webhook.manage': ['OWNER', 'ADMIN'],
 } as const satisfies Record<string, readonly OrgRole[]>;
 
 export type Action = keyof typeof ACTION_ROLES;

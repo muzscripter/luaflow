@@ -94,7 +94,7 @@ function crashByVersion(data: HealthData, alerts: HealthAlertDto[]): boolean {
     severity: ratio >= 2 ? 'high' : 'medium',
     title: `Crashes went up with place version ${latest.version}`,
     detail: `The client crash rate averaged ${round(latest.avg)} on version ${latest.version}, against ${round(previous.avg)} on version ${previous.version} (${round(ratio, 1)}x).`,
-    advice: `Look at what changed in version ${latest.version}: new assets, effects or scripts that use a lot of memory are the usual cause. Run a LuaFlow check on the place and compare crash rates by platform in Creator Hub.`,
+    advice: `Look at what changed in version ${latest.version}: new assets, effects or scripts that use a lot of memory are the usual cause. Run a ShipLua check on the place and compare crash rates by platform in Creator Hub.`,
   });
   return true;
 }
@@ -128,7 +128,7 @@ function memoryByAge(
     return;
   }
   if (buckets.some((b) => b.hours === null || b.value === null)) {
-    gaps.push('Server memory by server age came back with bucket names LuaFlow could not order.');
+    gaps.push('Server memory by server age came back with bucket names ShipLua could not order.');
     return;
   }
   const ordered = [...buckets].sort((a, b) => (a.hours ?? 0) - (b.hours ?? 0));
@@ -160,7 +160,7 @@ function memoryByAge(
       title: 'Server memory keeps growing the longer a server runs',
       detail: `Servers older than ${ordered.at(-1)?.label} use ${round(ratio, 2)}x the memory of servers in their first ${ordered[0]?.label}. Memory that never comes back down usually means a leak.`,
       advice:
-        'Look for connections made per player that are never disconnected, and tables keyed by player that are never cleared. LuaFlow checks flag both.',
+        'Look for connections made per player that are never disconnected, and tables keyed by player that are never cleared. ShipLua checks flag both.',
     });
   }
 }

@@ -18,12 +18,15 @@ import {
   type FindingDto,
   type FindingListQuery,
   type FindingTransitionRequest,
+  type GuardianTrendDto,
   type ProjectDto,
+  type ProjectsLiveResponse,
   type UpdateProjectRequest,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ProjectsService } from '@luaflow/projects';
 import type { ReviewService } from '@luaflow/review';
+import type { LiveGame, LiveStatsService } from '@luaflow/site';
 import {
   Body,
   Controller,
@@ -40,7 +43,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { AUDITS, ORGS, PROJECTS, REVIEWS } from '../../common/tokens.js';
+import { AUDITS, LIVE_STATS, ORGS, PROJECTS, REVIEWS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const projectParams = new ZodValidationPipe(ProjectParamsSchema);
@@ -55,6 +58,7 @@ export class ProjectsController {
     @Inject(PROJECTS) private readonly projects: ProjectsService,
     @Inject(AUDITS) private readonly audits: AuditsService,
     @Inject(REVIEWS) private readonly reviews: ReviewService,
+    @Inject(LIVE_STATS) private readonly liveStats: LiveStatsService | null,
   ) {}
 
   @Get('projects')
@@ -64,6 +68,39 @@ export class ProjectsController {
   ): Promise<{ items: ProjectDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.projects.list(ctx) };
+  }
+
+  /** Public Roblox numbers (players now, visits, picture) for the workspace's linked experiences. */
+  @Get('projects/live')
+  async live(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<ProjectsLiveResponse> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const linked = (await this.projects.list(ctx)).filter(
+      (project) => project.status === 'ACTIVE' && project.robloxUniverseId,
+    );
+    const games = this.liveStats
+      ? await this.liveStats.lookup(linked.map((project) => project.robloxUniverseId ?? ''))
+      : new Map<string, LiveGame>();
+    return {
+      isDemo: this.liveStats?.isDemo ?? false,
+      fetchedAt: new Date().toISOString(),
+      items: linked.map((project) => {
+        const universeId = project.robloxUniverseId ?? '';
+        const game = games.get(universeId);
+        return {
+          projectId: project.id,
+          playing: game?.playing ?? null,
+          visits: game?.visits ?? null,
+          thumbnailUrl: game?.thumbnailUrl ?? null,
+          iconUrl: game?.iconUrl ?? null,
+          url: game
+            ? `https://www.roblox.com/games/${game.rootPlaceId}`
+            : `https://www.roblox.com/games/start?universeId=${universeId}`,
+        };
+      }),
+    };
   }
 
   @Get('audit-runs')
@@ -135,6 +172,15 @@ export class ProjectsController {
   ): Promise<{ items: AuditRunDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.audits.listRuns(ctx, params.projectId) };
+  }
+
+  @Get('projects/:projectId/guardian-trend')
+  async guardianTrend(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+  ): Promise<GuardianTrendDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.audits.trend(ctx, params.projectId);
   }
 
   @Get('projects/:projectId/audit-runs/:auditRunId')

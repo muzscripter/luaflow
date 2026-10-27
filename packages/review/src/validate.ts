@@ -15,7 +15,7 @@ const clip = (text: string, max: number) => {
 /**
  * Model output is untrusted. A finding survives only if it names a check from the list, a
  * script that was sent, and a line that exists in what was sent; its excerpt is then copied
- * from that script by LuaFlow, so the evidence shown is never written by the model.
+ * from that script by ShipLua, so the evidence shown is never written by the model.
  */
 export function validateFindings(
   output: ReviewOutput,

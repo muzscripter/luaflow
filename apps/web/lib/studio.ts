@@ -11,6 +11,6 @@ export function installCommands(origin: string) {
   return {
     windows: `irm ${origin}/studio/install.ps1 | iex`,
     mac: `curl -fsSL ${origin}/studio/install.sh | sh`,
-    download: `${origin}/studio/LuaFlow.rbxmx`,
+    download: `${origin}/studio/ShipLua.rbxmx`,
   };
 }

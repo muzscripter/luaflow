@@ -1,9 +1,17 @@
-export const ORG_ROLES = ['OWNER', 'ADMIN', 'DEVELOPER', 'ANALYST', 'VIEWER'] as const;
+export const ORG_ROLES = [
+  'OWNER',
+  'ADMIN',
+  'PROJECT_MANAGER',
+  'DEVELOPER',
+  'ANALYST',
+  'VIEWER',
+] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
 
 export const ROLE_RANK: Readonly<Record<OrgRole, number>> = Object.freeze({
   OWNER: 50,
   ADMIN: 40,
+  PROJECT_MANAGER: 35,
   DEVELOPER: 30,
   ANALYST: 20,
   VIEWER: 10,

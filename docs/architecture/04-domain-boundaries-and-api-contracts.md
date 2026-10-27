@@ -41,7 +41,9 @@ Roles (per organization): `OWNER > ADMIN > DEVELOPER > ANALYST > VIEWER`.
 | audit.run, audit.schedule                            |   ✓   |   ✓   |     ✓     |         |        |
 | finding.transition                                   |   ✓   |   ✓   |     ✓     |         |        |
 | recommendation.decide                                |   ✓   |   ✓   |           |    ✓    |        |
-| agent.run.create (dev environment)                   |   ✓   |   ✓   |     ✓     |         |        |
+| agent.read (agents, runs, steps)                     |   ✓   |   ✓   |     ✓     |    ✓    |   ✓    |
+| agent.manage (create, schedule, enable, delete)      |   ✓   |   ✓   |           |         |        |
+| agent.run.create (run now, ask the studio)           |   ✓   |   ✓   |     ✓     |         |        |
 | agent.approval.decide (dev environment)              |   ✓   |   ✓   |    ✓²     |         |        |
 | agent.approval.decide (production)                   |   ✓   |   ✓   |           |         |        |
 | billing.manage                                       |   ✓   |       |           |         |        |

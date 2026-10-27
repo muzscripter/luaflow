@@ -15,6 +15,16 @@ describe('loadConfig', () => {
     expect(config.isProduction).toBe(false);
   });
 
+  it('treats blank values as unset', () => {
+    const config = loadConfig({
+      ...base,
+      ROBLOX_ADAPTER: '',
+      ASSISTANT_PROVIDER: ' ',
+      REDIS_URL: '',
+    });
+    expect(config.redisUrl).toBeUndefined();
+  });
+
   it('normalizes origins and splits lists', () => {
     const config = loadConfig({
       ...base,
@@ -113,6 +123,44 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, ASSISTANT_PROVIDER: 'anthropic' })).toThrow(
       /ANTHROPIC_API_KEY/,
     );
+  });
+
+  it('meters AI by default and keeps payments off without a Stripe key', () => {
+    const config = loadConfig(base);
+    expect(config.billing).toMatchObject({
+      metering: true,
+      creditMarkup: 1.5,
+      maxConcurrentJobs: 3,
+      stripe: null,
+    });
+    expect(config.platformAdmins).toEqual([]);
+    expect(
+      loadConfig({ ...base, PLATFORM_ADMIN_EMAILS: 'Owner@Example.com, ops@example.com' })
+        .platformAdmins,
+    ).toEqual(['owner@example.com', 'ops@example.com']);
+  });
+
+  it('refuses live Stripe keys until the owner allows them', () => {
+    const test = loadConfig({
+      ...base,
+      STRIPE_SECRET_KEY: `sk_test_${'x'.repeat(24)}`,
+      STRIPE_PRICE_CREATOR: 'price_creator',
+    });
+    expect(test.billing.stripe).toMatchObject({
+      mode: 'test',
+      prices: { CREATOR: 'price_creator' },
+    });
+    const live = { ...base, STRIPE_SECRET_KEY: `sk_live_${'x'.repeat(24)}` };
+    let message = '';
+    try {
+      loadConfig(live);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/STRIPE_ALLOW_LIVE/);
+    expect(message).not.toContain('x'.repeat(24));
+    expect(loadConfig({ ...live, STRIPE_ALLOW_LIVE: 'true' }).billing.stripe?.mode).toBe('live');
+    expect(() => loadConfig({ ...base, STRIPE_SECRET_KEY: 'nope' })).toThrow(ConfigError);
   });
 
   it('picks the Roblox adapter and never echoes the client secret', () => {

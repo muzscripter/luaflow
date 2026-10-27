@@ -1,6 +1,18 @@
 import { ErrorResponseSchema, type ErrorResponse } from '@luaflow/contracts';
 
-const API_ORIGIN = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
+/**
+ * Where the browser reaches the API. Unset in production, requests stay on the site's own origin
+ * and proxy.ts forwards /v1 to the API, so a missing build variable can never point visitors at
+ * localhost. Local development talks to the API on port 4000.
+ */
+const API_ORIGIN =
+  process.env.NEXT_PUBLIC_API_ORIGIN ??
+  (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4000');
+
+/** Absolute URL of an API route, for full-page navigations (OAuth sign-in starts there). */
+export function apiUrl(path: string): string {
+  return `${API_ORIGIN}/v1${path}`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -37,17 +49,18 @@ export async function apiFetch<T>(
   return readResponse<T>(response);
 }
 
-/** Raw file upload. Only the audit upload route accepts octet-stream bodies. */
+/** Raw file upload: audit files as octet-stream, studio icons as their image type. */
 export async function apiUpload<T>(
   path: string,
   body: Blob,
   csrfToken: string,
   contentType = 'application/octet-stream',
+  method: 'POST' | 'PUT' = 'POST',
 ): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_ORIGIN}/v1${path}`, {
-      method: 'POST',
+      method,
       credentials: 'include',
       headers: { 'content-type': contentType, 'x-csrf-token': csrfToken },
       body,
@@ -61,7 +74,7 @@ export async function apiUpload<T>(
 function networkError() {
   return new ApiError(0, {
     code: 'internal',
-    message: 'LuaFlow could not be reached. Check your connection and try again.',
+    message: 'ShipLua could not be reached. Check your connection and try again.',
   });
 }
 

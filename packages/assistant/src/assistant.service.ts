@@ -61,6 +61,38 @@ export interface AssistantServiceOptions {
   clock?: () => Date;
   /** How many feedback items, at most, go into one prompt. */
   feedbackLimit?: number;
+  /** Holds and charges studio credits around each run (the billing package). */
+  meter?: AssistantMeter | null;
+}
+
+/** The slice of the billing meter assistant runs use; calls join the caller's transaction. */
+export interface AssistantMeter {
+  reserve(
+    tx: TransactionClient,
+    orgId: string,
+    input: { purpose: 'assistant_run'; refId: string; actorUserId?: string | null },
+  ): Promise<void>;
+  settle(
+    tx: TransactionClient,
+    orgId: string,
+    input: {
+      purpose: 'assistant_run';
+      refId: string;
+      usage: {
+        provider: 'anthropic' | 'mock';
+        model: string;
+        inputTokens: number;
+        outputTokens: number;
+      };
+    },
+  ): Promise<{ credits: number }>;
+  release(
+    tx: TransactionClient,
+    orgId: string,
+    purpose: 'assistant_run',
+    refId: string,
+    reason: string,
+  ): Promise<void>;
 }
 
 const DEFAULT_SETTINGS = {
@@ -156,13 +188,14 @@ export function resolvePlan(plan: ModelPlan, refs: Map<string, EvidenceRefDto>):
 
 /**
  * The studio assistant: game profiles, player feedback, and model-written plans grounded in
- * what LuaFlow has stored. The model gets no tools; it can only answer.
+ * what ShipLua has stored. The model gets no tools; it can only answer.
  */
 export class AssistantService {
   private readonly model: AssistantModel | null;
   private readonly scheduler: AssistantScheduler;
   private readonly clock: () => Date;
   private readonly feedbackLimit: number;
+  private readonly meter: AssistantMeter | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -174,6 +207,7 @@ export class AssistantService {
     this.scheduler = options.scheduler;
     this.clock = options.clock ?? (() => new Date());
     this.feedbackLimit = options.feedbackLimit ?? 150;
+    this.meter = options.meter ?? null;
   }
 
   // ───────────── Game profile ─────────────
@@ -404,6 +438,11 @@ export class AssistantService {
           isMock: this.model?.isMock ?? false,
         },
       });
+      await this.meter?.reserve(tx, ctx.org.id, {
+        purpose: 'assistant_run',
+        refId: created.id,
+        actorUserId: ctx.membership.userId,
+      });
       await this.audit.record(
         {
           orgId: ctx.org.id,
@@ -569,12 +608,33 @@ export class AssistantService {
       outputTokens?: number | null;
     },
   ) {
-    await withTenant(this.db, orgId, (tx) =>
-      tx.assistantRun.updateMany({
+    await withTenant(this.db, orgId, async (tx) => {
+      await tx.assistantRun.updateMany({
         where: { orgId, id: runId },
         data: { ...data, finishedAt: this.clock() },
-      }),
-    );
+      });
+      if (!this.meter) return;
+      if (data.model && (data.inputTokens ?? 0) + (data.outputTokens ?? 0) > 0) {
+        await this.meter.settle(tx, orgId, {
+          purpose: 'assistant_run',
+          refId: runId,
+          usage: {
+            provider: data.isMock ? 'mock' : 'anthropic',
+            model: data.model,
+            inputTokens: data.inputTokens ?? 0,
+            outputTokens: data.outputTokens ?? 0,
+          },
+        });
+      } else {
+        await this.meter.release(
+          tx,
+          orgId,
+          'assistant_run',
+          runId,
+          'The run ended before using the model',
+        );
+      }
+    });
   }
 
   private async buildContext(orgId: string, run: AssistantRun): Promise<PromptContext | null> {

@@ -2,7 +2,7 @@
   "name": "@luaflow/worker",
   "version": "0.0.0",
   "private": true,
-  "description": "LuaFlow background worker (BullMQ processors)",
+  "description": "ShipLua background worker (BullMQ processors)",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -14,17 +14,22 @@
     "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
   },
   "dependencies": {
+    "@luaflow/agents": "workspace:*",
     "@luaflow/assistant": "workspace:*",
     "@luaflow/audit-log": "workspace:*",
+    "@luaflow/billing": "workspace:*",
     "@luaflow/config": "workspace:*",
     "@luaflow/connections": "workspace:*",
     "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
     "@luaflow/health": "workspace:*",
     "@luaflow/jobs": "workspace:*",
+    "@luaflow/mcp": "workspace:*",
     "@luaflow/observability": "workspace:*",
+    "@luaflow/projects": "workspace:*",
     "@luaflow/review": "workspace:*",
     "@luaflow/security": "workspace:*",
+    "@luaflow/work": "workspace:*",
     "bullmq": "6.3.12"
   },
   "devDependencies": {

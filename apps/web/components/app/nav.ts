@@ -1,15 +1,18 @@
 import {
   Activity,
   BarChart3,
+  Bot,
   Boxes,
   Cable,
+  CalendarRange,
   Coins,
   CreditCard,
   LayoutGrid,
-  ListChecks,
+  ListTodo,
+  Rocket,
   Settings,
   ShieldCheck,
-  Timer,
+  Sparkles,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -26,26 +29,34 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: null,
     items: [
-      { path: '', label: 'Overview', icon: LayoutGrid },
+      { path: '', label: 'Home', icon: LayoutGrid },
+      { path: '/ai', label: 'AI workspace', icon: Sparkles },
+    ],
+  },
+  {
+    label: 'Work',
+    items: [
+      { path: '/tasks', label: 'Tasks', icon: ListTodo },
+      { path: '/releases', label: 'Releases', icon: Rocket },
+      { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
+    ],
+  },
+  {
+    label: 'Game',
+    items: [
       { path: '/experiences', label: 'Experiences', icon: Boxes },
-    ],
-  },
-  {
-    label: 'Operate',
-    items: [
-      { path: '/audits', label: 'Audits', icon: ShieldCheck },
+      { path: '/analytics', label: 'Insights', icon: BarChart3 },
+      { path: '/audits', label: 'Guardian', icon: ShieldCheck },
       { path: '/monetization', label: 'Monetization', icon: Coins },
-      { path: '/analytics', label: 'Analytics', icon: BarChart3, soon: true },
-      { path: '/operations', label: 'AI Operations', icon: ListChecks, soon: true },
-      { path: '/automations', label: 'Automations', icon: Timer, soon: true },
     ],
   },
   {
-    label: 'Workspace',
+    label: 'Studio',
     items: [
+      { path: '/operations', label: 'Agents and approvals', icon: Bot },
+      { path: '/team', label: 'Team', icon: Users },
       { path: '/activity', label: 'Activity', icon: Activity },
       { path: '/integrations', label: 'Integrations', icon: Cable },
-      { path: '/team', label: 'Team', icon: Users },
       { path: '/billing', label: 'Billing', icon: CreditCard },
       { path: '/settings', label: 'Settings', icon: Settings },
     ],

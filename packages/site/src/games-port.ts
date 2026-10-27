@@ -7,7 +7,13 @@ export interface LiveGame {
   playing: number;
   visits: number;
   iconUrl: string | null;
+  /** Wide 16:9 game picture, when Roblox has one. */
+  thumbnailUrl: string | null;
+  /** Every wide picture Roblox has for the game, in its order, up to MAX_MEDIA. */
+  media: string[];
 }
+
+const MAX_MEDIA = 10;
 
 /** Reads public numbers for a set of experiences. */
 export interface GamesPort {
@@ -37,11 +43,27 @@ const IconsResponse = z.object({
   ),
 });
 
+const ThumbnailsResponse = z.object({
+  data: z.array(
+    z.object({
+      universeId: z.number().int(),
+      thumbnails: z
+        .array(
+          z.object({
+            state: z.string(),
+            imageUrl: z.string().nullable().optional(),
+          }),
+        )
+        .catch([]),
+    }),
+  ),
+});
+
 const ICON_HOST = /^https:\/\/[a-z0-9-]+\.rbxcdn\.com\//;
 
 /**
  * Roblox's public, unauthenticated game endpoints (games.roblox.com/v1/games and
- * thumbnails.roblox.com/v1/games/icons). Not in doc 06, so unverified: responses are parsed
+ * thumbnails.roblox.com/v1/games/icons and multiget/thumbnails). Not in doc 06, so unverified: responses are parsed
  * strictly, treated as untrusted data, and any failure yields no numbers instead of guesses.
  */
 export class RobloxPublicGames implements GamesPort {
@@ -59,11 +81,15 @@ export class RobloxPublicGames implements GamesPort {
       return result;
     }
     const query = ids.join(',');
-    const [games, icons] = await Promise.all([
+    const [games, icons, thumbnails] = await Promise.all([
       this.get(`https://games.roblox.com/v1/games?universeIds=${query}`, GamesResponse),
       this.get(
         `https://thumbnails.roblox.com/v1/games/icons?universeIds=${query}&size=256x256&format=Png&isCircular=false`,
         IconsResponse,
+      ).catch(() => ({ data: [] })),
+      this.get(
+        `https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${query}&countPerUniverse=${MAX_MEDIA}&defaults=true&size=768x432&format=Png&isCircular=false`,
+        ThumbnailsResponse,
       ).catch(() => ({ data: [] })),
     ]);
     const iconFor = new Map(
@@ -71,6 +97,14 @@ export class RobloxPublicGames implements GamesPort {
         .filter((i) => i.state === 'Completed' && i.imageUrl && ICON_HOST.test(i.imageUrl))
         .map((i) => [String(i.targetId), i.imageUrl ?? null]),
     );
+    const mediaFor = new Map<string, string[]>();
+    for (const entry of thumbnails.data) {
+      const urls = entry.thumbnails
+        .filter((t) => t.state === 'Completed' && t.imageUrl && ICON_HOST.test(t.imageUrl))
+        .map((t) => t.imageUrl ?? '')
+        .slice(0, MAX_MEDIA);
+      if (urls.length > 0) mediaFor.set(String(entry.universeId), urls);
+    }
     for (const game of games.data) {
       const id = String(game.id);
       result.set(id, {
@@ -80,6 +114,8 @@ export class RobloxPublicGames implements GamesPort {
         playing: game.playing,
         visits: game.visits,
         iconUrl: iconFor.get(id) ?? null,
+        thumbnailUrl: mediaFor.get(id)?.[0] ?? null,
+        media: mediaFor.get(id) ?? [],
       });
     }
     return result;
@@ -120,6 +156,8 @@ export class DemoGames implements GamesPort {
         playing: 1200 * (index + 1) + 37 * index * index,
         visits: 3_400_000 * (index + 1),
         iconUrl: null,
+        thumbnailUrl: null,
+        media: [],
       });
     });
     return Promise.resolve(result);

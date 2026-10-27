@@ -9,8 +9,9 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 const NAV = [
-  { href: '/#product', label: 'Product' },
-  { href: '/#studio', label: 'Studio plugin' },
+  { href: '/#what', label: 'Product' },
+  { href: '/experiences', label: 'Experiences' },
+  { href: '/#try', label: 'Guardian' },
   { href: '/security', label: 'Security' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
@@ -48,10 +49,10 @@ export function SiteHeader() {
       )}
     >
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-8 px-4 sm:px-6">
-        <Link href="/" className="shrink-0 rounded-sm" aria-label="LuaFlow home">
+        <Link href="/" className="shrink-0 rounded-sm" aria-label="ShipLua home">
           <Wordmark />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {NAV.map((item) => (
             <Link
               key={item.href}
@@ -69,7 +70,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto hidden items-center gap-2 md:flex">
+        <div className="ml-auto hidden items-center gap-2 lg:flex">
           <Button asChild variant="ghost" size="md">
             <Link href="/login">Log in</Link>
           </Button>
@@ -80,7 +81,7 @@ export function SiteHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto md:hidden"
+          className="ml-auto lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -93,12 +94,14 @@ export function SiteHeader() {
         <nav
           id="mobile-nav"
           aria-label="Main"
-          className="border-t border-line px-4 pt-2 pb-4 md:hidden"
+          className="border-t border-line px-4 pt-2 pb-4 lg:hidden"
         >
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              // In-page links (/#section) keep the pathname, so close the menu on the tap itself.
+              onClick={() => setOpen(false)}
               className="block rounded-md px-2 py-2.5 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
             >
               {item.label}

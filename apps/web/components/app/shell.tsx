@@ -1,17 +1,21 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronsUpDown, LogOut, Menu, Plus, X } from 'lucide-react';
+import { Boxes, Check, ChevronsUpDown, LogOut, Menu, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { DropdownMenu, Dialog } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
+import { QuickAsk } from '@/components/ai/quick-ask';
 import { LogoMark } from '@/components/brand';
+import { useActiveProject } from '@/lib/active-project';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { roleLabel } from '@/lib/roles';
 import { useMe, useOrgs } from '@/lib/queries';
 import { NAV_GROUPS } from './nav';
 import { useOrg } from './org-context';
+import { StudioIcon } from './studio-icon';
 import { VerifyEmailBanner } from './verify-banner';
 
 const menuItem =
@@ -21,6 +25,8 @@ const menuContent =
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  // The AI workspace fills the screen exactly, so its composer stays in view under any banner.
+  const fill = /^\/app\/[^/]+\/ai$/.test(usePathname());
   return (
     <div className="flex min-h-dvh">
       <a
@@ -45,7 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className={cn('flex min-w-0 flex-1 flex-col', fill && 'h-dvh')}>
         <div className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-bg/90 px-3 backdrop-blur lg:hidden">
           <button
             type="button"
@@ -56,9 +62,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="sr-only">Open navigation</span>
           </button>
           <LogoMark />
+          <QuickAsk compact hotkey={false} className="ml-auto" />
         </div>
         <VerifyEmailBanner />
-        <main id="main" className="min-w-0 flex-1">
+        <main id="main" className={cn('min-w-0 flex-1', fill && 'flex min-h-0 flex-col')}>
           {children}
         </main>
       </div>
@@ -72,8 +79,12 @@ function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
     <>
-      <div className={cn('p-3', inDrawer && 'pr-12')}>
+      <div className={cn('space-y-1 p-3 pb-2', inDrawer && 'pr-12')}>
         <WorkspaceSwitcher />
+        <ProjectSwitcher />
+      </div>
+      <div className="px-3 pb-3">
+        <QuickAsk hotkey={!inDrawer} onStarted={onNavigate} />
       </div>
       <nav aria-label="Workspace" className="flex-1 overflow-y-auto px-3 pb-4">
         {NAV_GROUPS.map((group, index) => (
@@ -126,27 +137,29 @@ function WorkspaceSwitcher() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger className="flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-surface-2 focus-visible:bg-surface-2">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-3 font-display text-xs font-semibold text-fg hairline">
-          {org.name.slice(0, 1).toUpperCase()}
-        </span>
+        <StudioIcon org={org} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-fg">{org.name}</span>
-          <span className="block text-2xs text-fg-3 capitalize">{role.toLowerCase()}</span>
+          <span className="block text-2xs text-fg-3">{roleLabel(role)}</span>
         </span>
         <ChevronsUpDown className="size-3.5 text-fg-3" aria-hidden />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={6} className={menuContent}>
+        <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuContent, 'w-64')}>
           <DropdownMenu.Label className="px-2 py-1.5 text-2xs font-medium text-fg-3">
-            Workspaces
+            My studios
           </DropdownMenu.Label>
           {(orgs.data ?? []).map((item) => (
             <DropdownMenu.Item key={item.org.id} asChild className={menuItem}>
               <Link href={`/app/${item.org.slug}`}>
-                <span className="flex-1 truncate">{item.org.name}</span>
+                <StudioIcon org={item.org} className="size-5 rounded text-2xs" />
+                <span className="min-w-0 flex-1 truncate">{item.org.name}</span>
+                <span className="text-2xs text-fg-3">{roleLabel(item.role)}</span>
                 {item.org.id === org.id ? (
-                  <Check className="size-3.5 text-fg-2" aria-hidden />
-                ) : null}
+                  <Check className="size-3.5 text-fg-2" aria-label="Current studio" />
+                ) : (
+                  <span className="size-3.5" aria-hidden />
+                )}
               </Link>
             </DropdownMenu.Item>
           ))}
@@ -154,7 +167,65 @@ function WorkspaceSwitcher() {
           <DropdownMenu.Item asChild className={menuItem}>
             <Link href="/app/new">
               <Plus className="size-3.5" aria-hidden />
-              New workspace
+              New studio
+            </Link>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/**
+ * The experience the member is focused on. It sets what the assistant is asked about and is
+ * remembered on this browser; pages still show the whole studio.
+ */
+function ProjectSwitcher() {
+  const { org, href } = useOrg();
+  const { project, projects, setProjectId } = useActiveProject(org.id);
+  if (projects.length === 0) {
+    return (
+      <Link
+        href={href('/experiences')}
+        className="flex h-8 items-center gap-2 rounded-md px-2 text-xs text-fg-3 hover:bg-surface-2 hover:text-fg"
+      >
+        <Plus aria-hidden className="size-3.5" />
+        Add your game
+      </Link>
+    );
+  }
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        aria-label={`Experience: ${project?.name ?? 'All experiences'}`}
+        className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-fg-2 hover:bg-surface-2 hover:text-fg focus-visible:bg-surface-2"
+      >
+        <Boxes aria-hidden className="size-3.5 text-fg-3" />
+        <span className="min-w-0 flex-1 truncate">{project?.name ?? 'All experiences'}</span>
+        <ChevronsUpDown className="size-3 text-fg-3" aria-hidden />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuContent, 'w-64')}>
+          <DropdownMenu.Label className="px-2 py-1.5 text-2xs font-medium text-fg-3">
+            Focus on an experience
+          </DropdownMenu.Label>
+          {[{ id: '', name: 'All experiences' }, ...projects].map((item) => (
+            <DropdownMenu.Item
+              key={item.id || 'all'}
+              className={menuItem}
+              onSelect={() => setProjectId(item.id)}
+            >
+              <span className="min-w-0 flex-1 truncate">{item.name}</span>
+              {(project?.id ?? '') === item.id ? (
+                <Check className="size-3.5 text-fg-2" aria-label="Current" />
+              ) : null}
+            </DropdownMenu.Item>
+          ))}
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/experiences')}>
+              <Plus className="size-3.5" aria-hidden />
+              Add an experience
             </Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

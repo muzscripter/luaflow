@@ -1,8 +1,15 @@
+import {
+  AgentsService,
+  PolicyAuthorizer,
+  createAgentModel,
+  createModelRoster,
+} from '@luaflow/agents';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
+import { CreditsService, ReferralService } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
-import { HealthService } from '@luaflow/health';
+import { HealthService, InsightsService } from '@luaflow/health';
 import { ReviewService, createReviewModel } from '@luaflow/review';
 import { AppError } from '@luaflow/contracts';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
@@ -14,8 +21,11 @@ import {
   QUEUE_NAMES,
   startQueueWorkers,
 } from '@luaflow/jobs';
+import { buildTools } from '@luaflow/mcp';
 import { createLogger } from '@luaflow/observability';
+import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { EnvelopeEncryptor, LocalDevKms } from '@luaflow/security';
+import { WorkService } from '@luaflow/work';
 import { Queue, Worker } from 'bullmq';
 import { handlers } from './handlers.js';
 import { sweep } from './sweep.js';
@@ -29,6 +39,10 @@ const workerCannotActForUsers = {
     Promise.reject(new AppError('forbidden', 'Not available in the worker.')),
 };
 const SWEEP_EVERY_MS = 15 * 60_000;
+/** How often scheduled agents are checked; a period is never started twice. */
+const AGENT_TICK_MS = 5 * 60_000;
+/** How often stored Roblox metrics are checked for staleness; each metric has its own refresh age. */
+const INSIGHTS_TICK_MS = 60 * 60_000;
 
 async function main() {
   const config = loadConfig();
@@ -58,8 +72,18 @@ async function main() {
     { ...config.assistant, apiKey: config.assistant.apiKey ?? null },
     config.nodeEnv,
   );
+  // The worker settles the credit holds the API took when each job was requested.
+  const credits = new CreditsService(db, {
+    markup: config.billing.creditMarkup,
+    maxConcurrentJobs: config.billing.maxConcurrentJobs,
+  });
+  const meter = config.billing.metering ? credits : null;
+  const referrals = new ReferralService(db, new AuditLogService(db), credits, {
+    appUrl: config.appUrl,
+  });
   const assistant = new AssistantService(db, new AuditLogService(db), workerCannotActForUsers, {
     model: assistantModel,
+    meter,
     scheduler: { scheduleRun: () => Promise.resolve() },
   });
   logger.info({ assistant: assistantModel?.provider ?? 'off' }, 'assistant provider');
@@ -75,11 +99,60 @@ async function main() {
     ),
     encryptor: kms ? new EnvelopeEncryptor(kms) : null,
     scheduler: { scheduleReview: () => Promise.resolve() },
+    meter,
+  });
+  const insights = new InsightsService(db, workerCannotActForUsers, {
+    roblox,
+    credentials: connections,
+    // The worker is the one reading Roblox; it never asks itself to.
+    scheduler: {
+      scheduleRefresh: () => Promise.resolve(),
+      isRefreshing: () => Promise.resolve(false),
+    },
+  });
+  // Agent runs act for a member through the same services a person uses, so those services get a
+  // real policy check here rather than the worker's blanket refusal.
+  const policy = new PolicyAuthorizer();
+  const work = new WorkService(db, new AuditLogService(db), policy);
+  const projects = new ProjectsService(db, new AuditLogService(db), policy);
+  const audits = new AuditsService(db, new AuditLogService(db), policy, projects);
+  // Agent tools read stored metrics for a member, so they need the real policy check too.
+  const memberInsights = new InsightsService(db, policy, {
+    roblox: null,
+    credentials: null,
+    scheduler: {
+      scheduleRefresh: () => Promise.resolve(),
+      isRefreshing: () => Promise.resolve(false),
+    },
+  });
+  const agentSettings = { ...config.assistant, apiKey: config.assistant.apiKey ?? null };
+  const agentModel = createAgentModel(agentSettings, config.nodeEnv);
+  const agents = new AgentsService(db, new AuditLogService(db), policy, {
+    model: agentModel,
+    roster: createModelRoster(agentSettings, config.nodeEnv, agentModel),
+    tools: buildTools(
+      { work, projects, findings: audits, insights: memberInsights },
+      {
+        appUrl: config.appUrl,
+      },
+    ),
+    scheduler: {
+      scheduleRun: async (orgId, runId, actorId, projectId) => {
+        await jobRuns.enqueue(
+          orgId,
+          'agent.run',
+          { runId },
+          { idempotencyKey: runId, projectId, requestedById: actorId },
+        );
+      },
+    },
+    drafts: work,
+    meter,
   });
   const runner = new JobRunner(
     db,
     JOBS,
-    handlers({ connections, assistant, health, review }),
+    handlers({ agents, connections, assistant, health, insights, review }),
     logger,
   );
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
@@ -87,11 +160,39 @@ async function main() {
   // Housekeeping runs on one schedule shared by every worker replica.
   const system = new Queue(SYSTEM_QUEUE, { connection, prefix: 'lf' });
   await system.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep' });
+  await system.upsertJobScheduler('agents-tick', { every: AGENT_TICK_MS }, { name: 'agents-tick' });
+  await system.upsertJobScheduler(
+    'insights-tick',
+    { every: INSIGHTS_TICK_MS },
+    { name: 'insights-tick' },
+  );
   const systemWorker = new Worker(
     SYSTEM_QUEUE,
-    async () => {
+    async (job) => {
+      if (job.name === 'insights-tick') {
+        const bucket = Math.floor(Date.now() / INSIGHTS_TICK_MS);
+        const queued = await insights.refreshDue((orgId, projectId) =>
+          jobRuns
+            .enqueue(
+              orgId,
+              'insights.refresh',
+              { projectId },
+              { idempotencyKey: `insights:${projectId}:sweep:${bucket}`, projectId },
+            )
+            .then(() => undefined),
+        );
+        if (queued > 0) logger.info({ queued }, 'insights refreshes queued');
+        return;
+      }
+      if (job.name === 'agents-tick') {
+        const started = await agents.runDueSchedules();
+        if (started > 0) logger.info({ started }, 'scheduled agent runs started');
+        return;
+      }
       const result = await sweep(db, jobRuns, review);
-      logger.info(result, 'maintenance sweep finished');
+      const creditHoldsReturned = await credits.sweepExpiredHolds();
+      const referralsPaid = await referrals.payDue();
+      logger.info({ ...result, creditHoldsReturned, referralsPaid }, 'maintenance sweep finished');
     },
     { connection, prefix: 'lf', concurrency: 1 },
   );

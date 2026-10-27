@@ -13,3 +13,9 @@ test-results
 next-env.d.ts
 .vitest-cache
 .dev-mail/
+
+# Local design review captures
+design/screenshots/
+
+# Local Redis dumps
+*.rdb

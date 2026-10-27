@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type {
+  BenchmarkQuery,
+  BenchmarkResult,
   ApiKeyInfo,
   AuthorizationRequest,
   MetricQuery,
@@ -10,10 +12,10 @@ import type {
   RobloxPort,
   UniverseInfo,
 } from './roblox-port.js';
-import { demoMetric } from './analytics-demo.js';
+import { demoBenchmark, demoMetric } from './analytics-demo.js';
 import { RobloxApiError } from './roblox-port.js';
 
-/** Scopes the mock pretends to grant: the ones LuaFlow's OAuth app requests. */
+/** Scopes the mock pretends to grant: the ones ShipLua's OAuth app requests. */
 const MOCK_SCOPES = [
   'openid',
   'profile',
@@ -103,7 +105,11 @@ export class MockRobloxAdapter implements RobloxPort {
   }
 
   getUniverse(_credential: RobloxCredential, universeId: string): Promise<UniverseInfo> {
-    return Promise.resolve({ id: universeId, displayName: `Demo experience ${universeId}` });
+    return Promise.resolve({
+      id: universeId,
+      displayName: `Demo experience ${universeId}`,
+      owner: { kind: 'user', id: '1' },
+    });
   }
 
   queryMetric(
@@ -112,6 +118,14 @@ export class MockRobloxAdapter implements RobloxPort {
     query: MetricQuery,
   ): Promise<MetricSeries[]> {
     return Promise.resolve(demoMetric(universeId, query));
+  }
+
+  queryBenchmark(
+    _credential: RobloxCredential,
+    universeId: string,
+    query: BenchmarkQuery,
+  ): Promise<BenchmarkResult> {
+    return Promise.resolve(demoBenchmark(universeId, query));
   }
 
   private issue(idToken: string | null): OAuthTokens {

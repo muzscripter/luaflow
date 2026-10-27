@@ -3,5 +3,7 @@ export function safeNext(value: string | null | undefined, fallback = '/app'): s
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
     return fallback;
   }
-  return value.startsWith('/app') || value.startsWith('/invite') ? value : fallback;
+  return value.startsWith('/app') || value.startsWith('/invite') || value === '/join'
+    ? value
+    : fallback;
 }

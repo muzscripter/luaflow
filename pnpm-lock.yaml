@@ -54,12 +54,18 @@ importers:
       '@fastify/rate-limit':
         specifier: 11.2.1
         version: 11.2.1
+      '@luaflow/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
       '@luaflow/assistant':
         specifier: workspace:*
         version: link:../../packages/assistant
       '@luaflow/audit-log':
         specifier: workspace:*
         version: link:../../packages/audit-log
+      '@luaflow/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@luaflow/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -87,6 +93,9 @@ importers:
       '@luaflow/mailer':
         specifier: workspace:*
         version: link:../../packages/mailer
+      '@luaflow/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@luaflow/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -108,6 +117,9 @@ importers:
       '@luaflow/studio':
         specifier: workspace:*
         version: link:../../packages/studio
+      '@luaflow/work':
+        specifier: workspace:*
+        version: link:../../packages/work
       '@nestjs/common':
         specifier: 12.2.0
         version: 12.2.0(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -169,6 +181,9 @@ importers:
       clsx:
         specifier: 2.1.1
         version: 2.1.1
+      lenis:
+        specifier: 1.3.26
+        version: 1.3.26(react@19.3.1)
       lucide-react:
         specifier: 1.61.0
         version: 1.61.0(@types/react@19.3.0)(react@19.3.1)
@@ -196,6 +211,9 @@ importers:
       uqr:
         specifier: 0.1.3
         version: 0.1.3
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@tailwindcss/postcss':
         specifier: 4.3.3
@@ -215,12 +233,18 @@ importers:
 
   apps/worker:
     dependencies:
+      '@luaflow/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
       '@luaflow/assistant':
         specifier: workspace:*
         version: link:../../packages/assistant
       '@luaflow/audit-log':
         specifier: workspace:*
         version: link:../../packages/audit-log
+      '@luaflow/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@luaflow/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -239,15 +263,24 @@ importers:
       '@luaflow/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@luaflow/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@luaflow/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@luaflow/projects':
+        specifier: workspace:*
+        version: link:../../packages/projects
       '@luaflow/review':
         specifier: workspace:*
         version: link:../../packages/review
       '@luaflow/security':
         specifier: workspace:*
         version: link:../../packages/security
+      '@luaflow/work':
+        specifier: workspace:*
+        version: link:../../packages/work
       bullmq:
         specifier: 6.3.12
         version: 6.3.12(ioredis@6.0.0)(pg@8.23.1)
@@ -255,6 +288,39 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+
+  packages/agents:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: 0.133.0
+        version: 0.133.0(zod@4.6.7)
+      '@luaflow/assistant':
+        specifier: workspace:*
+        version: link:../assistant
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/assistant:
     dependencies:
@@ -291,6 +357,24 @@ importers:
       '@luaflow/db':
         specifier: workspace:*
         version: link:../db
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+
+  packages/billing:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security
@@ -398,6 +482,9 @@ importers:
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security
+      jose:
+        specifier: 6.2.12
+        version: 6.2.12
 
   packages/jobs:
     dependencies:
@@ -426,8 +513,32 @@ importers:
         specifier: workspace:*
         version: link:../contracts
       nodemailer:
-        specifier: 10.0.16
-        version: 10.0.16
+        specifier: 10.1.4
+        version: 10.1.4
+
+  packages/mcp:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/observability:
     dependencies:
@@ -559,6 +670,34 @@ importers:
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security
+
+  packages/work:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+    devDependencies:
+      '@luaflow/guardian':
+        specifier: workspace:*
+        version: link:../guardian
+      '@luaflow/projects':
+        specifier: workspace:*
+        version: link:../projects
 
 packages:
 
@@ -3073,6 +3212,20 @@ packages:
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
 
+  lenis@1.3.26:
+    resolution: {integrity: sha512-s/xTCZCxTFvHbAN1OzuhNaN5YPJH2ail0XAkctKW1b+RUAG4nUL5UHLXwNko1h8aEeT2jspBXegMgPJd8zcuag==}
+    peerDependencies:
+      '@nuxt/kit': '>=3.0.0'
+      react: '>=17.0.0'
+      vue: '>=3.0.0'
+    peerDependenciesMeta:
+      '@nuxt/kit':
+        optional: true
+      react:
+        optional: true
+      vue:
+        optional: true
+
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
@@ -3334,8 +3487,8 @@ packages:
     resolution: {integrity: sha512-s+w+rBWnpTMwSFbaE0UXsRlg7hU4FjekKU4eyAih5T8nJuNZT1nNsskXpxmeqSK9UzkBl6UgRlnKc8hz8IEqOw==}
     hasBin: true
 
-  nodemailer@10.0.16:
-    resolution: {integrity: sha512-VL9xKErxN+el77o8eBOuYKUPMyEx7F9hfnDCuiUKJRp9v3wnWMOudYgP/SWbwSHy8rUL4cylobuXtki1LpQS7A==}
+  nodemailer@10.1.4:
+    resolution: {integrity: sha512-EsMnOR2oRv4LGnWvHgcVYkkQ4O2j8KO4WTw6l+PHR4sOXo8SAgIraxtEnGDmotjbhv0hDsu3IuDIFZm8iXwO4A==}
     engines: {node: '>=20.0.0'}
 
   obug@3.0.0:
@@ -6345,6 +6498,10 @@ snapshots:
     dependencies:
       '@keyv/serialize': 1.1.1
 
+  lenis@1.3.26(react@19.3.1):
+    optionalDependencies:
+      react: 19.3.1
+
   levn@0.4.1:
     dependencies:
       prelude-ls: 1.2.1
@@ -6570,7 +6727,7 @@ snapshots:
       detect-libc: 2.1.2
     optional: true
 
-  nodemailer@10.0.16: {}
+  nodemailer@10.1.4: {}
 
   obug@3.0.0: {}
 

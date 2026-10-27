@@ -1,0 +1,668 @@
+-- ShipLua for Roblox Studio: check the open place's scripts and ask the assistant, from a
+-- panel inside Studio. Sign-in uses a short code you approve on the ShipLua website, so the
+-- plugin never sees your password and never asks for your Roblox cookie.
+local Selection = game:GetService("Selection")
+
+local root = script
+local Config = require(root.Config)
+local Api = require(root.Api)
+local Snapshot = require(root.Snapshot)
+local Ui = require(root.Ui)
+
+local SETTING_TOKEN = "ShipLuaToken"
+local SETTING_SERVER = "ShipLuaServer"
+local SETTING_OPENED = "ShipLuaOpenedOnce"
+local POLL_SECONDS = 3
+
+local function server(): string
+	local saved = plugin:GetSetting(SETTING_SERVER)
+	if type(saved) == "string" and saved ~= "" then
+		return saved
+	end
+	return Config.apiBase
+end
+
+local token: string? = nil
+do
+	local saved = plugin:GetSetting(SETTING_TOKEN)
+	if type(saved) == "string" and saved ~= "" then
+		token = saved
+	end
+end
+
+local api = Api.new(server(), function()
+	return token
+end)
+
+local function saveToken(value: string?)
+	token = value
+	plugin:SetSetting(SETTING_TOKEN, value or "")
+end
+
+-- ───────────── Panel ─────────────
+
+local toolbar = plugin:CreateToolbar("ShipLua")
+local toggle = toolbar:CreateButton("ShipLuaPanel", "Open the ShipLua panel: check scripts and ask the assistant", "", "Open ShipLua")
+toggle.ClickableWhenViewportHidden = true
+
+local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 340, 560, 280, 320)
+local widget = plugin:CreateDockWidgetPluginGui("ShipLuaPanel", info)
+widget.Title = "ShipLua"
+widget.Name = "ShipLua"
+
+toggle.Click:Connect(function()
+	widget.Enabled = not widget.Enabled
+end)
+widget:GetPropertyChangedSignal("Enabled"):Connect(function()
+	toggle:SetActive(widget.Enabled)
+end)
+
+-- Open the panel once on the first run, so it is found even if the toolbar button is missed.
+if plugin:GetSetting(SETTING_OPENED) ~= true then
+	plugin:SetSetting(SETTING_OPENED, true)
+	widget.Enabled = true
+end
+
+local body = Instance.new("ScrollingFrame")
+body.Size = UDim2.fromScale(1, 1)
+body.BackgroundColor3 = Ui.theme(Enum.StudioStyleGuideColor.MainBackground)
+body.BorderSizePixel = 0
+body.ScrollBarThickness = 6
+body.CanvasSize = UDim2.new(0, 0, 0, 0)
+body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+body.ScrollingDirection = Enum.ScrollingDirection.Y
+local layout = Instance.new("UIListLayout")
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Padding = UDim.new(0, 8)
+layout.Parent = body
+local padding = Instance.new("UIPadding")
+padding.PaddingLeft = UDim.new(0, 10)
+padding.PaddingRight = UDim.new(0, 14)
+padding.PaddingTop = UDim.new(0, 10)
+padding.PaddingBottom = UDim.new(0, 10)
+padding.Parent = body
+body.Parent = widget
+
+settings().Studio.ThemeChanged:Connect(function()
+	body.BackgroundColor3 = Ui.theme(Enum.StudioStyleGuideColor.MainBackground)
+end)
+
+-- ───────────── State ─────────────
+
+type Link = {
+	org: { id: string, name: string },
+	project: { id: string, name: string },
+	user: { displayName: string },
+	role: string,
+	canAudit: boolean,
+	canAsk: boolean,
+	canReview: boolean?,
+	dashboardUrl: string,
+}
+
+local link: Link? = nil
+local view = "loading" -- loading | signedOut | pairing | home
+local tab = "check" -- check | ask
+local busy = false
+local status: string? = nil
+local errorText: string? = nil
+local pairingCode: string? = nil
+local pairingUrl: string? = nil
+local pairingSerial = 0
+local report: any = nil
+local scriptsByPath: { [string]: LuaSourceContainer } = {}
+local answer: any = nil
+local review: any = nil
+local reviewSerial = 0
+-- Sending scripts to the AI is opt-in and remembered per Studio install.
+local SETTING_AI_REVIEW = "ShipLuaAiReview"
+local aiReview = plugin:GetSetting(SETTING_AI_REVIEW) == true
+
+type Update = { version: string, windows: string?, mac: string? }
+local update: Update? = nil
+
+local render: () -> ()
+
+local function setError(message: string?)
+	errorText = message
+	render()
+end
+
+-- ───────────── Updates ─────────────
+
+local function versionParts(value: string): { number }
+	local parts = {}
+	for part in string.gmatch(value, "%d+") do
+		table.insert(parts, tonumber(part) :: number)
+	end
+	return parts
+end
+
+local function isNewer(remote: string, current: string): boolean
+	local a, b = versionParts(remote), versionParts(current)
+	for index = 1, math.max(#a, #b) do
+		local x, y = a[index] or 0, b[index] or 0
+		if x ~= y then
+			return x > y
+		end
+	end
+	return false
+end
+
+local function checkForUpdate()
+	if string.sub(Config.siteBase, 1, 2) == "__" then
+		return
+	end
+	local latest = Api.getJson(string.gsub(Config.siteBase, "/+$", "") .. "/studio/version")
+	if type(latest) ~= "table" or type(latest.version) ~= "string" then
+		return
+	end
+	if not isNewer(latest.version, Config.version) then
+		return
+	end
+	local install = if type(latest.install) == "table" then latest.install else {}
+	update = {
+		version = latest.version,
+		windows = if type(install.windows) == "string" then install.windows else nil,
+		mac = if type(install.mac) == "string" then install.mac else nil,
+	}
+	render()
+end
+
+local function renderUpdate()
+	local current = update :: Update
+	local card = Ui.card(body, Ui.ACCENT)
+	Ui.text(card, "Update available: v" .. current.version, { bold = true })
+	Ui.text(card, "Run this, then restart Studio:", { size = 12, dim = true })
+	if current.windows then
+		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
+		Ui.copyable(card, current.windows, true)
+	end
+	if current.mac then
+		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })
+		Ui.copyable(card, current.mac, true)
+	end
+end
+
+-- ───────────── Sign in ─────────────
+
+local function checkSignedIn()
+	if not token then
+		view = "signedOut"
+		render()
+		return
+	end
+	local response = api:request("GET", "/studio/me")
+	if response.ok then
+		link = response.body.link
+		view = "home"
+	elseif response.status == 401 then
+		saveToken(nil)
+		view = "signedOut"
+		errorText = response.message
+	else
+		-- Keep the token: the server may just be unreachable right now.
+		view = "signedOut"
+		errorText = response.message
+	end
+	render()
+end
+
+local function startPairing()
+	errorText = nil
+	busy = true
+	render()
+	local placeId = if game.PlaceId > 0 then game.PlaceId else nil
+	local response = api:request("POST", "/studio/pairings", {
+		placeName = string.sub(game.Name, 1, 100),
+		placeId = placeId,
+		pluginVersion = Config.version,
+	})
+	busy = false
+	if not response.ok then
+		setError(response.message)
+		return
+	end
+	pairingCode = response.body.userCode
+	pairingUrl = response.body.verifyUrl
+	view = "pairing"
+	render()
+
+	pairingSerial += 1
+	local serial = pairingSerial
+	local deviceCode = response.body.deviceCode
+	local interval = math.max(response.body.intervalSeconds or POLL_SECONDS, 2)
+	local deadline = os.clock() + (response.body.expiresInSeconds or 600)
+	task.spawn(function()
+		while serial == pairingSerial and os.clock() < deadline do
+			task.wait(interval)
+			if serial ~= pairingSerial then
+				return
+			end
+			local claim = api:request("POST", "/studio/pairings/claim", { deviceCode = deviceCode })
+			if claim.ok and claim.body then
+				local state = claim.body.status
+				if state == "approved" then
+					saveToken(claim.body.token)
+					link = claim.body.link
+					view = "home"
+					pairingCode = nil
+					render()
+					return
+				elseif state == "denied" or state == "expired" then
+					view = "signedOut"
+					pairingCode = nil
+					setError(if state == "denied" then "The code was declined on the website." else "The code expired. Start again.")
+					return
+				end
+			end
+		end
+		if serial == pairingSerial and view == "pairing" then
+			view = "signedOut"
+			pairingCode = nil
+			setError("The code expired. Start again.")
+		end
+	end)
+end
+
+local function signOut()
+	api:request("DELETE", "/studio/me")
+	saveToken(nil)
+	link = nil
+	report = nil
+	review = nil
+	reviewSerial += 1
+	answer = nil
+	view = "signedOut"
+	render()
+end
+
+-- ───────────── Check scripts ─────────────
+
+-- Polls the AI review of one check until it ends; a newer check stops the old poll.
+local function watchReview(runId: string)
+	reviewSerial += 1
+	local serial = reviewSerial
+	review = { status = "QUEUED" }
+	render()
+	for _ = 1, 72 do
+		task.wait(5)
+		if serial ~= reviewSerial then
+			return
+		end
+		local response = api:request("GET", "/studio/audits/" .. runId .. "/ai-review")
+		if serial ~= reviewSerial then
+			return
+		end
+		if response.ok and response.body and response.body.review then
+			review = response.body.review
+			render()
+			if review.status ~= "QUEUED" and review.status ~= "RUNNING" then
+				return
+			end
+		elseif not response.ok and response.status ~= 0 then
+			review = { status = "FAILED", errorMessage = response.message }
+			render()
+			return
+		end
+	end
+	review = { status = "FAILED", errorMessage = "The AI review is taking long. See it on the dashboard later." }
+	render()
+end
+
+local function runAudit()
+	if busy then
+		return
+	end
+	busy = true
+	errorText = nil
+	status = "Reading scripts…"
+	render()
+	local snapshot = Snapshot.collect()
+	if snapshot.error or not snapshot.json then
+		busy = false
+		status = nil
+		setError(snapshot.error)
+		return
+	end
+	scriptsByPath = snapshot.byPath
+	status = "Checking " .. snapshot.scriptCount .. " scripts…"
+	review = nil
+	reviewSerial += 1
+	render()
+	local wantsReview = aiReview and link ~= nil and link.canReview == true
+	local path = if wantsReview then "/studio/audits?aiReview=1" else "/studio/audits"
+	local response = api:request("POST", path, snapshot.json, true)
+	busy = false
+	status = nil
+	if response.status == 401 then
+		saveToken(nil)
+		view = "signedOut"
+		setError(response.message)
+		return
+	end
+	if not response.ok then
+		setError(response.message)
+		return
+	end
+	report = response.body
+	render()
+	if wantsReview and report and report.run then
+		task.spawn(watchReview, report.run.id)
+	end
+end
+
+local function openFinding(finding: any)
+	local path = finding.scriptPath
+	local target = if type(path) == "string" then scriptsByPath[path] else nil
+	if not target then
+		setError("That script is not in the open place any more. Run the check again.")
+		return
+	end
+	local line = if type(finding.line) == "number" then finding.line else 1
+	local opened = pcall(function()
+		plugin:OpenScript(target, line)
+	end)
+	if not opened then
+		Selection:Set({ target })
+	end
+end
+
+-- ───────────── Ask ─────────────
+
+local TASKS = {
+	{ id = "UPDATE_PLAN", label = "Plan my next update" },
+	{ id = "FEEDBACK_THEMES", label = "What are players saying?" },
+	{ id = "MONETIZATION_REVIEW", label = "How can it earn more, fairly?" },
+	{ id = "RETENTION_IDEAS", label = "How do I keep players coming back?" },
+	{ id = "PLAYER_NOTES", label = "Write update notes for players" },
+}
+
+local function ask(taskId: string, question: string?)
+	if busy then
+		return
+	end
+	busy = true
+	errorText = nil
+	answer = nil
+	status = "Thinking… this can take a minute."
+	render()
+	local payload: { [string]: any } = { task = taskId }
+	if question and question ~= "" then
+		payload.question = question
+	end
+	local started = api:request("POST", "/studio/assistant/runs", payload)
+	if not started.ok then
+		busy = false
+		status = nil
+		setError(started.message)
+		return
+	end
+	local runId = started.body.run.id
+	local deadline = os.clock() + 300
+	while os.clock() < deadline do
+		task.wait(2)
+		local polled = api:request("GET", "/studio/assistant/runs/" .. runId)
+		if not polled.ok then
+			busy = false
+			status = nil
+			setError(polled.message)
+			return
+		end
+		local run = polled.body.run
+		if run.status == "SUCCEEDED" and run.output then
+			busy = false
+			status = nil
+			answer = run
+			render()
+			return
+		elseif run.status == "SUCCEEDED" or run.status == "FAILED" or run.status == "CANCELLED" then
+			busy = false
+			status = nil
+			setError(run.errorMessage or "The assistant could not answer this time. Try again.")
+			return
+		end
+	end
+	busy = false
+	status = nil
+	setError("The answer is taking longer than usual. It will appear on the website when it is ready.")
+end
+
+-- ───────────── Views ─────────────
+
+local function header(parent: Instance)
+	Ui.text(parent, "ShipLua", { size = 18, bold = true })
+end
+
+local function renderSignedOut()
+	header(body)
+	Ui.text(body, "Check your scripts for bugs that lose data or money, and ask the assistant about your game without leaving Studio.", { dim = true })
+	Ui.button(body, if busy then "Starting…" else "Connect to ShipLua", function()
+		if not busy then
+			startPairing()
+		end
+	end, { primary = true })
+	Ui.text(body, "You will get a short code to enter on the ShipLua website. No password goes through Studio.", { size = 12, dim = true })
+
+	local advanced = Ui.list(body, 4)
+	Ui.text(advanced, "Server", { size = 12, dim = true })
+	local box = Ui.input(advanced, Config.apiBase)
+	box.Text = server()
+	box.FocusLost:Connect(function()
+		local value = string.gsub(box.Text, "%s", "")
+		if value == "" or value == Config.apiBase then
+			plugin:SetSetting(SETTING_SERVER, "")
+		else
+			plugin:SetSetting(SETTING_SERVER, value)
+		end
+		api = Api.new(server(), function()
+			return token
+		end)
+	end)
+end
+
+local function renderPairing()
+	header(body)
+	Ui.text(body, "Open this page in your browser:", { dim = true })
+	Ui.copyable(body, pairingUrl or "", true)
+	Ui.text(body, "and enter this code:", { dim = true })
+	local code = Ui.text(body, pairingCode or "", { size = 28, bold = true, mono = true, color = Ui.ACCENT })
+	code.TextXAlignment = Enum.TextXAlignment.Center
+	Ui.text(body, "Waiting for you to approve it… This panel updates on its own.", { size = 12, dim = true })
+	Ui.button(body, "Cancel", function()
+		pairingSerial += 1
+		pairingCode = nil
+		view = "signedOut"
+		render()
+	end)
+end
+
+local function renderReport(parent: Instance)
+	local run = report.run
+	local findings = report.findings or {}
+	local summary = Ui.card(parent)
+	if #findings == 0 then
+		Ui.text(summary, "No problems found", { bold = true, color = Ui.ACCENT })
+	else
+		Ui.text(summary, #findings .. (if #findings == 1 then " problem" else " problems") .. " found", { bold = true })
+	end
+	local scanned = if run.source then run.source.scriptCount else 0
+	Ui.text(summary, scanned .. " scripts checked · " .. run.findingsOpened .. " new · " .. run.findingsResolved .. " fixed since last check", { size = 12, dim = true })
+
+	for _, finding in findings do
+		local card = Ui.card(parent, Ui.SEVERITY_COLORS[finding.severity])
+		local tag = Ui.text(card, finding.severity, { size = 11, bold = true, color = Ui.SEVERITY_COLORS[finding.severity] })
+		tag.TextXAlignment = Enum.TextXAlignment.Left
+		Ui.text(card, finding.title, { bold = true })
+		Ui.text(card, finding.description, { size = 13 })
+		if finding.recommendation and finding.recommendation.summary then
+			Ui.text(card, "Fix: " .. finding.recommendation.summary, { size = 13, dim = true })
+		end
+		if finding.scriptPath then
+			local where = finding.scriptPath .. (if finding.line then ":" .. finding.line else "")
+			Ui.button(card, "Open " .. where, function()
+				openFinding(finding)
+			end)
+		end
+	end
+
+	if review then
+		local head = Ui.card(parent, Ui.ACCENT)
+		Ui.text(head, "AI review", { bold = true })
+		if review.status == "QUEUED" or review.status == "RUNNING" then
+			Ui.text(head, "Reading the riskiest scripts. This usually takes a minute or two.", { size = 13, dim = true })
+		elseif review.status == "FAILED" then
+			Ui.text(head, review.errorMessage or "The AI review failed.", { size = 13 })
+		else
+			if review.summary then
+				Ui.text(head, review.summary, { size = 13 })
+			end
+			if review.isMock then
+				Ui.text(head, "Demo review: no AI provider is connected on the server.", { size = 12, dim = true })
+			end
+			Ui.text(head, "Suggestions to check, not proof.", { size = 12, dim = true })
+			for _, item in review.findings or {} do
+				local severity = string.upper(item.severity)
+				local card = Ui.card(parent, Ui.SEVERITY_COLORS[severity])
+				local tag = Ui.text(card, severity .. (if item.confidence == "low" then " · UNSURE" else ""), {
+					size = 11,
+					bold = true,
+					color = Ui.SEVERITY_COLORS[severity],
+				})
+				tag.TextXAlignment = Enum.TextXAlignment.Left
+				Ui.text(card, item.title, { bold = true })
+				Ui.text(card, item.explanation, { size = 13 })
+				Ui.text(card, "Fix: " .. item.fix, { size = 13, dim = true })
+				Ui.button(card, "Open " .. item.scriptPath .. ":" .. item.line, function()
+					openFinding(item)
+				end)
+			end
+		end
+	end
+end
+
+local function renderAnswer(parent: Instance)
+	local output = answer.output
+	local top = Ui.card(parent, Ui.ACCENT)
+	Ui.text(top, output.headline, { bold = true, size = 15 })
+	Ui.text(top, output.summary, { size = 13 })
+	if answer.isMock then
+		Ui.text(top, "Demo answer: no AI provider is connected on the server.", { size = 12, dim = true })
+	end
+	for _, section in output.sections do
+		Ui.text(parent, section.heading, { bold = true })
+		for _, item in section.items do
+			local card = Ui.card(parent)
+			Ui.text(card, item.title, { bold = true, size = 14 })
+			Ui.text(card, item.detail, { size = 13 })
+			Ui.text(card, "Why: " .. item.why, { size = 12, dim = true })
+		end
+	end
+	if output.playerMessage then
+		Ui.text(parent, "Message for players", { bold = true })
+		local box = Ui.copyable(parent, output.playerMessage)
+		box.MultiLine = true
+		box.TextWrapped = true
+		box.AutomaticSize = Enum.AutomaticSize.Y
+	end
+	if #output.dataGaps > 0 then
+		Ui.text(parent, "Would answer better with: " .. table.concat(output.dataGaps, " "), { size = 12, dim = true })
+	end
+	Ui.text(parent, "Suggestions only. Nothing in your game was changed.", { size = 11, dim = true })
+end
+
+local function renderHome()
+	local current = link :: Link
+	local top = Ui.list(body, 2)
+	Ui.text(top, current.project.name, { size = 18, bold = true })
+	Ui.text(top, current.org.name .. " · " .. current.user.displayName, { size = 12, dim = true })
+
+	local tabs = Ui.row(body)
+	Ui.button(tabs, "Check scripts", function()
+		tab = "check"
+		errorText = nil
+		render()
+	end, { width = 110, primary = tab == "check" })
+	Ui.button(tabs, "Ask", function()
+		tab = "ask"
+		errorText = nil
+		render()
+	end, { width = 60, primary = tab == "ask" })
+
+	if tab == "check" then
+		if not current.canAudit then
+			Ui.text(body, "Your role can view results but not run checks. Ask an owner or admin.", { dim = true })
+		else
+			Ui.button(body, if busy then "Working…" else "Check this place", runAudit, { primary = true })
+			Ui.text(body, "Reads scripts and remotes from the open place. Nothing is changed, and the source is not kept after the check.", { size = 12, dim = true })
+			if current.canReview then
+				Ui.button(body, if aiReview then "AI review: on" else "AI review: off", function()
+					aiReview = not aiReview
+					plugin:SetSetting(SETTING_AI_REVIEW, aiReview)
+					render()
+				end, { primary = aiReview })
+				Ui.text(body, "When on, the riskiest server scripts are also sent to Claude with secrets masked, kept encrypted until the review ends, then erased.", { size = 12, dim = true })
+			end
+		end
+		if status then
+			Ui.text(body, status, { dim = true })
+		end
+		if report then
+			renderReport(body)
+		end
+	else
+		if not current.canAsk then
+			Ui.text(body, "Your role cannot ask the assistant. Ask an owner or admin.", { dim = true })
+		else
+			for _, item in TASKS do
+				Ui.button(body, item.label, function()
+					task.spawn(ask, item.id)
+				end)
+			end
+			local box = Ui.input(body, "Or ask anything about your game…", true)
+			Ui.button(body, "Ask", function()
+				local question = box.Text
+				if #question >= 3 then
+					task.spawn(ask, "QUESTION", question)
+				end
+			end, { primary = true })
+		end
+		if status then
+			Ui.text(body, status, { dim = true })
+		end
+		if answer then
+			renderAnswer(body)
+		end
+	end
+
+	local footer = Ui.list(body, 4)
+	Ui.text(footer, "Full history, team and settings:", { size = 12, dim = true })
+	Ui.copyable(footer, current.dashboardUrl)
+	Ui.button(footer, "Sign out of this Studio", signOut)
+end
+
+render = function()
+	Ui.clear(body)
+	if update then
+		renderUpdate()
+	end
+	if errorText then
+		local card = Ui.card(body, Ui.SEVERITY_COLORS.CRITICAL)
+		Ui.text(card, errorText, { size = 13 })
+	end
+	if view == "loading" then
+		header(body)
+		Ui.text(body, "Connecting…", { dim = true })
+	elseif view == "signedOut" then
+		renderSignedOut()
+	elseif view == "pairing" then
+		renderPairing()
+	elseif link then
+		renderHome()
+	end
+	Ui.text(body, "ShipLua plugin v" .. Config.version, { size = 11, dim = true })
+end
+
+render()
+task.spawn(checkSignedIn)
+task.spawn(checkForUpdate)

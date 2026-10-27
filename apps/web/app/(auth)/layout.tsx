@@ -1,22 +1,36 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand';
+import { Card, Header } from '@/components/glossy/glass-card';
+import { Glow } from '@/components/glossy/glow';
 import { Providers } from '@/components/providers';
 
+/**
+ * One glass card on a quiet blue glow, the same light as the homepage hero. Every auth page
+ * (sign up, log in, invites, password reset) sits in the same card so the entrance feels like
+ * one door.
+ */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <Providers>
-      <div className="relative flex min-h-dvh flex-col">
-        <header className="relative mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-          <Link href="/" aria-label="LuaFlow home" className="rounded-sm">
+      <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
+        <Glow placement="top" intensity={0.7} />
+        <header className="flex w-full items-center px-4 py-5 sm:px-8">
+          <Link href="/" aria-label="ShipLua home" className="rounded-sm">
             <Wordmark />
           </Link>
         </header>
         <main
           id="main"
-          className="relative flex flex-1 items-start justify-center px-4 pt-8 pb-16 sm:pt-16"
+          className="flex flex-1 flex-col items-center justify-start px-4 pt-2 pb-12 sm:pt-8"
         >
-          <div className="w-full max-w-sm">{children}</div>
+          <Card className="max-w-[440px]">
+            <Header className="p-6 sm:p-8">{children}</Header>
+          </Card>
+          <p className="mt-6 max-w-sm text-center text-xs leading-5 text-fg-3">
+            Roblox sign-in shares your username and avatar only. ShipLua never asks for a Roblox
+            password or session cookie.
+          </p>
         </main>
       </div>
     </Providers>

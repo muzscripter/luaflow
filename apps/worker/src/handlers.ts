@@ -1,14 +1,17 @@
+import type { AgentsService } from '@luaflow/agents';
 import { ModelUnavailableError, type AssistantService } from '@luaflow/assistant';
 import type { ConnectionsService } from '@luaflow/connections';
 import { AppError } from '@luaflow/contracts';
-import { HealthUnavailableError, type HealthService } from '@luaflow/health';
+import { HealthUnavailableError, type HealthService, type InsightsService } from '@luaflow/health';
 import type { ReviewService } from '@luaflow/review';
 import { PermanentJobError, RetryableJobError, type JobHandlers, type Jobs } from '@luaflow/jobs';
 
 export interface HandlerDependencies {
+  agents: AgentsService;
   connections: ConnectionsService;
   assistant: AssistantService;
   health: HealthService;
+  insights: InsightsService;
   review: ReviewService;
 }
 
@@ -43,9 +46,33 @@ export function handlers(deps: HandlerDependencies): JobHandlers<Jobs> {
         throw error;
       }
     },
+    'agent.run': async ({ orgId, payload, attempt, jobRun }) => {
+      try {
+        await deps.agents.executeRun(orgId, payload.runId, {
+          lastAttempt: attempt >= jobRun.maxAttempts,
+        });
+      } catch (error) {
+        if (error instanceof ModelUnavailableError) {
+          throw new RetryableJobError(error.message, { cause: error });
+        }
+        throw error;
+      }
+    },
     'health.refresh': async ({ orgId, payload, attempt, jobRun }) => {
       try {
         await deps.health.execute(orgId, payload.reportId, {
+          lastAttempt: attempt >= jobRun.maxAttempts,
+        });
+      } catch (error) {
+        if (error instanceof HealthUnavailableError) {
+          throw new RetryableJobError(error.message, { cause: error });
+        }
+        throw error;
+      }
+    },
+    'insights.refresh': async ({ orgId, payload, attempt, jobRun }) => {
+      try {
+        await deps.insights.refresh(orgId, payload.projectId, {
           lastAttempt: attempt >= jobRun.maxAttempts,
         });
       } catch (error) {

@@ -57,6 +57,17 @@ const EnvSchema = z.object({
   // Must match a redirect URL registered on the Roblox OAuth app exactly.
   ROBLOX_OAUTH_REDIRECT_URI: z.url().optional(),
   ROBLOX_API_BASE_URL: z.url().default('https://apis.roblox.com'),
+  // "Sign in with …". Roblox reuses the OAuth client above; each is on when its client is set.
+  // Redirect URLs to register: <API_PUBLIC_URL>/v1/auth/oauth/<roblox|google>/callback
+  ROBLOX_SIGN_IN: booleanString.default(true),
+  GOOGLE_OAUTH_CLIENT_ID: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  GOOGLE_OAUTH_CLIENT_SECRET: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
   // Studio assistant. "anthropic" calls Claude; "mock" returns labelled demo answers for
   // development; "off" hides it. Defaults to anthropic with a key, else mock outside production.
   ASSISTANT_PROVIDER: z.enum(['anthropic', 'mock', 'off']).optional(),
@@ -65,12 +76,61 @@ const EnvSchema = z.object({
     .optional()
     .transform((value) => value || undefined),
   ASSISTANT_MODEL: z.string().min(1).max(64).default('claude-opus-5-5'),
+  // Other models members may pick per conversation, comma separated. The default is always offered.
+  ASSISTANT_MODELS: z
+    .string()
+    .optional()
+    .transform((value) =>
+      (value ?? '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
+    )
+    .pipe(
+      z
+        .array(
+          z
+            .string()
+            .max(64)
+            .regex(/^[a-z0-9][a-z0-9.-]*$/, 'Use model ids like claude-sonnet-5-5'),
+        )
+        .max(8),
+    ),
   // Public origin of this API, used to build the default OAuth redirect URL.
   API_PUBLIC_URL: z.url().optional(),
 
   // Public website: where contact-page messages are forwarded, and where showcase numbers come from.
   CONTACT_INBOX: z.email().optional(),
   SHOWCASE_SOURCE: z.enum(['roblox', 'demo', 'off']).default('roblox'),
+
+  // Credits. With metering on, every hosted AI job holds studio credits before it starts and
+  // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
+  AI_METERING: booleanString.default(true),
+  AI_CREDIT_MARKUP: z.coerce.number().min(1).max(10).default(1.5),
+  AI_MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(50).default(3),
+  // Emails studio owners about failed payments, trial endings and paused AI. Off until the
+  // owner approves sending real customer email.
+  BILLING_EMAILS: booleanString.default(false),
+
+  // Payments (Stripe). Without STRIPE_SECRET_KEY the billing page says payments are off.
+  // Live keys (sk_live_) are refused unless STRIPE_ALLOW_LIVE=true, which only the owner sets.
+  STRIPE_SECRET_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  STRIPE_ALLOW_LIVE: booleanString.default(false),
+  STRIPE_PRICE_CREATOR: z.string().startsWith('price_').optional(),
+  STRIPE_PRICE_STUDIO: z.string().startsWith('price_').optional(),
+  STRIPE_PRICE_STUDIO_PRO: z.string().startsWith('price_').optional(),
+  STRIPE_PRICE_CREDITS_1000: z.string().startsWith('price_').optional(),
+  STRIPE_PRICE_CREDITS_3000: z.string().startsWith('price_').optional(),
+
+  // Platform administrators (the ShipLua team), by verified email. Empty means no /admin access.
+  PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -86,6 +146,10 @@ export interface AppConfig {
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
   logLevel: Env['LOG_LEVEL'];
   appUrl: string;
+  /** Public MCP endpoint that Claude Code, Codex and Cursor connect to. */
+  mcpUrl: string;
+  /** Base of the public webhook URLs members paste into Creator Hub. */
+  webhookBaseUrl: string;
   mail: { smtpUrl: string | undefined; from: string | undefined; devOutboxDir: string };
   kms: { localDevKey: string | undefined };
   roblox: {
@@ -95,12 +159,40 @@ export interface AppConfig {
     redirectUri: string;
     apiBaseUrl: string;
   };
+  /** OAuth clients for "Sign in with …"; null when not configured. */
+  signIn: {
+    roblox: { clientId: string; clientSecret: string; redirectUri: string; baseUrl: string } | null;
+    google: { clientId: string; clientSecret: string; redirectUri: string } | null;
+  };
   assistant: {
     provider: 'anthropic' | 'mock' | 'off';
     apiKey: string | undefined;
     model: string;
+    /** Models a member may pick per conversation, the default first. */
+    models: string[];
   };
   site: { contactInbox: string | undefined; showcaseSource: 'roblox' | 'demo' | 'off' };
+  billing: {
+    metering: boolean;
+    emails: boolean;
+    creditMarkup: number;
+    maxConcurrentJobs: number;
+    /** Null when payments are not set up. */
+    stripe: {
+      secretKey: string;
+      webhookSecret: string | undefined;
+      mode: 'test' | 'live';
+      prices: {
+        CREATOR?: string;
+        STUDIO?: string;
+        STUDIO_PRO?: string;
+        credits_1000?: string;
+        credits_3000?: string;
+      };
+    } | null;
+  };
+  /** Lower-cased emails allowed into /admin (with a verified email and MFA). */
+  platformAdmins: readonly string[];
 }
 
 export class ConfigError extends Error {
@@ -112,7 +204,11 @@ export class ConfigError extends Error {
 }
 
 export function loadConfig(source: Record<string, string | undefined> = process.env): AppConfig {
-  const parsed = EnvSchema.safeParse(source);
+  // `KEY=` in a .env file means "not set", as .env.example tells people to leave optional keys blank.
+  const present = Object.fromEntries(
+    Object.entries(source).filter(([, value]) => value !== undefined && value.trim() !== ''),
+  );
+  const parsed = EnvSchema.safeParse(present);
   if (!parsed.success) {
     throw new ConfigError(
       parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`),
@@ -172,12 +268,64 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (isProduction && robloxAdapter === 'http' && !redirectUri.startsWith('https://')) {
     problems.push('ROBLOX_OAUTH_REDIRECT_URI: must use https in production');
   }
+  const signInRedirect = (provider: string) => `${apiPublicUrl}/v1/auth/oauth/${provider}/callback`;
+  const robloxSignIn =
+    env.ROBLOX_SIGN_IN && env.ROBLOX_OAUTH_CLIENT_ID && env.ROBLOX_OAUTH_CLIENT_SECRET
+      ? {
+          clientId: env.ROBLOX_OAUTH_CLIENT_ID,
+          clientSecret: env.ROBLOX_OAUTH_CLIENT_SECRET,
+          redirectUri: signInRedirect('roblox'),
+          baseUrl: env.ROBLOX_API_BASE_URL,
+        }
+      : null;
+  if (Boolean(env.GOOGLE_OAUTH_CLIENT_ID) !== Boolean(env.GOOGLE_OAUTH_CLIENT_SECRET)) {
+    problems.push('GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET: set both or neither');
+  }
+  const googleSignIn =
+    env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET
+      ? {
+          clientId: env.GOOGLE_OAUTH_CLIENT_ID,
+          clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
+          redirectUri: signInRedirect('google'),
+        }
+      : null;
+  if (isProduction && (robloxSignIn || googleSignIn) && !apiPublicUrl.startsWith('https://')) {
+    problems.push('API_PUBLIC_URL: sign-in with Roblox or Google needs https in production');
+  }
   if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
     problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
+  }
+  const stripeKey = env.STRIPE_SECRET_KEY;
+  const stripeMode =
+    stripeKey?.startsWith('sk_live_') || stripeKey?.startsWith('rk_live_') ? 'live' : 'test';
+  if (stripeKey && !/^(sk|rk)_(test|live)_/.test(stripeKey)) {
+    problems.push('STRIPE_SECRET_KEY: must be a Stripe secret or restricted key');
+  }
+  if (stripeKey && stripeMode === 'live' && !env.STRIPE_ALLOW_LIVE) {
+    problems.push(
+      'STRIPE_SECRET_KEY: live keys charge real cards; set STRIPE_ALLOW_LIVE=true only once the owner has approved production billing',
+    );
+  }
+  if (stripeKey && !env.STRIPE_WEBHOOK_SECRET && isProduction) {
+    problems.push('STRIPE_WEBHOOK_SECRET: required with STRIPE_SECRET_KEY in production');
+  }
+  if (env.STRIPE_WEBHOOK_SECRET && !env.STRIPE_WEBHOOK_SECRET.startsWith('whsec_')) {
+    problems.push('STRIPE_WEBHOOK_SECRET: must start with whsec_');
   }
   if (problems.length > 0) {
     throw new ConfigError(problems);
   }
+  const prices = Object.fromEntries(
+    (
+      [
+        ['CREATOR', env.STRIPE_PRICE_CREATOR],
+        ['STUDIO', env.STRIPE_PRICE_STUDIO],
+        ['STUDIO_PRO', env.STRIPE_PRICE_STUDIO_PRO],
+        ['credits_1000', env.STRIPE_PRICE_CREDITS_1000],
+        ['credits_3000', env.STRIPE_PRICE_CREDITS_3000],
+      ] as const
+    ).filter(([, value]) => value !== undefined),
+  );
 
   return {
     nodeEnv: env.NODE_ENV,
@@ -197,6 +345,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     },
     logLevel: env.LOG_LEVEL,
     appUrl,
+    mcpUrl: `${apiPublicUrl}/v1/mcp`,
+    webhookBaseUrl: `${apiPublicUrl}/v1/webhooks`,
     mail: { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, devOutboxDir: env.DEV_MAIL_DIR },
     kms: { localDevKey: env.LOCAL_DEV_KMS_KEY },
     roblox: {
@@ -206,11 +356,28 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       redirectUri,
       apiBaseUrl: env.ROBLOX_API_BASE_URL,
     },
+    signIn: { roblox: robloxSignIn, google: googleSignIn },
     assistant: {
       provider: assistantProvider,
       apiKey: env.ANTHROPIC_API_KEY,
       model: env.ASSISTANT_MODEL,
+      models: [...new Set([env.ASSISTANT_MODEL, ...env.ASSISTANT_MODELS])],
     },
     site: { contactInbox: env.CONTACT_INBOX, showcaseSource: env.SHOWCASE_SOURCE },
+    billing: {
+      metering: env.AI_METERING,
+      emails: env.BILLING_EMAILS,
+      creditMarkup: env.AI_CREDIT_MARKUP,
+      maxConcurrentJobs: env.AI_MAX_CONCURRENT_JOBS,
+      stripe: stripeKey
+        ? {
+            secretKey: stripeKey,
+            webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+            mode: stripeMode,
+            prices,
+          }
+        : null,
+    },
+    platformAdmins: Object.freeze(env.PLATFORM_ADMIN_EMAILS.map((email) => email.toLowerCase())),
   };
 }

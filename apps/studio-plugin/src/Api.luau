@@ -1,4 +1,4 @@
--- Talks to the LuaFlow API with HttpService. Studio asks you to allow the domain the first time.
+-- Talks to the ShipLua API with HttpService. Studio asks you to allow the domain the first time.
 local HttpService = game:GetService("HttpService")
 
 local Api = {}
@@ -26,9 +26,9 @@ local function messageFrom(status: number, body: any): string
 		return body.message
 	end
 	if status == 0 then
-		return "LuaFlow could not be reached. Check your internet connection and that Studio may use HTTP for this plugin."
+		return "ShipLua could not be reached. Check your internet connection and that Studio may use HTTP for this plugin."
 	end
-	return "LuaFlow answered with an error (" .. tostring(status) .. ")."
+	return "ShipLua answered with an error (" .. tostring(status) .. ")."
 end
 
 -- method: "GET" | "POST" | "DELETE". `raw` sends the body as a gzip-compressed octet stream.
@@ -59,7 +59,7 @@ function Api:request(method: string, path: string, body: any?, raw: boolean?): R
 	if not sent then
 		local text = tostring(result)
 		if string.find(text, "Http requests", 1, true) or string.find(text, "permission", 1, true) then
-			return { ok = false, status = 0, body = nil, message = "Allow HTTP requests for the LuaFlow plugin when Studio asks, then try again." }
+			return { ok = false, status = 0, body = nil, message = "Allow HTTP requests for the ShipLua plugin when Studio asks, then try again." }
 		end
 		return { ok = false, status = 0, body = nil, message = messageFrom(0, nil) }
 	end
@@ -79,6 +79,20 @@ function Api:request(method: string, path: string, body: any?, raw: boolean?): R
 		body = decoded,
 		message = if ok then "" else messageFrom(result.StatusCode, decoded),
 	}
+end
+
+-- Reads a public JSON document outside the API, such as the site's latest plugin version.
+function Api.getJson(url: string): any?
+	local sent, result = pcall(function()
+		return HttpService:RequestAsync({ Url = url, Method = "GET", Headers = { Accept = "application/json" } })
+	end)
+	if not sent or result.StatusCode ~= 200 then
+		return nil
+	end
+	local parsed, value = pcall(function()
+		return HttpService:JSONDecode(result.Body)
+	end)
+	return if parsed then value else nil
 end
 
 return Api

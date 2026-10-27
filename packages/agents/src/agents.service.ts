@@ -1,0 +1,1809 @@
+import { ModelRejectedError, ModelUnavailableError } from '@luaflow/assistant';
+import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
+import {
+  AGENT_READ_TOOL_NAMES,
+  AppError,
+  CONVERSATION_WINDOW,
+  MAX_ACTIVE_ANSWERS_PER_MEMBER,
+  CitedSourceSchema,
+  type AiModelsDto,
+  type CreateCheckpointRequest,
+  type ConversationDetailDto,
+  type ConversationListQuery,
+  type ConversationSummaryDto,
+  type SendMessageRequest,
+  type StartConversationRequest,
+  type UpdateConversationRequest,
+  type AgentDto,
+  type AgentRunDetailDto,
+  type AgentRunDto,
+  type AgentRunListQuery,
+  type AgentRunStepDto,
+  type AskStudioRequest,
+  type CreateAgentRequest,
+  type TaskDraftDto,
+  type UpdateAgentRequest,
+} from '@luaflow/contracts';
+import {
+  Prisma,
+  withTenant,
+  type Agent,
+  type AgentRun,
+  type AgentRunStep,
+  type AgentTrigger,
+  type Conversation,
+  type DatabaseClient,
+  type TransactionClient,
+} from '@luaflow/db';
+import { toolInputSchema, type Tool } from '@luaflow/mcp';
+import type { MembershipContext } from '@luaflow/orgs';
+import { authorize, type Action, type AuthorizationRequest } from '@luaflow/policy';
+import { uuidv7 } from '@luaflow/security';
+import { citeStructured, resolveCitations } from './citations.js';
+import { contextWindowFor } from './context-window.js';
+import { CONVERSATION_FINISH_TOOL_SPEC, type AgentModel } from './model-port.js';
+import { ModelRoster } from './model-roster.js';
+import { buildConversationPrompt, buildPrompt } from './prompt.js';
+import { clip, runAgentLoop, type RunnerCaps, type RunnerTool, type StepRecord } from './runner.js';
+import { dueBefore } from './schedules.js';
+
+/** Policy enforcement point (OrgsService in the API, PolicyAuthorizer in the worker). */
+export interface AgentsAuthorizer {
+  assertAllowed(
+    ctx: MembershipContext,
+    action: Action,
+    extra?: Omit<AuthorizationRequest, 'actor' | 'role' | 'action'>,
+    request?: RequestMeta,
+  ): Promise<void>;
+}
+
+/** Queues a run on the worker; implemented with the job system by the host app. */
+export interface AgentScheduler {
+  scheduleRun(
+    orgId: string,
+    runId: string,
+    actorId: string,
+    projectId: string | null,
+  ): Promise<void>;
+}
+
+/** The drafts a run proposed, read through the work domain so the usual checks apply. */
+export interface AgentDrafts {
+  listDraftsByRun(ctx: MembershipContext, agentRunId: string): Promise<TaskDraftDto[]>;
+  listDraftsByRuns(ctx: MembershipContext, agentRunIds: string[]): Promise<TaskDraftDto[]>;
+}
+
+export interface AgentsServiceOptions {
+  /** Null when no model is configured: agents are shown as unavailable. */
+  model: AgentModel | null;
+  /** Models members may pick per conversation; defaults to just `model`. */
+  roster?: ModelRoster;
+  /** The shared tool set (same as the MCP server). */
+  tools: Tool[];
+  scheduler: AgentScheduler;
+  drafts: AgentDrafts;
+  clock?: () => Date;
+  caps?: Partial<RunnerCaps>;
+  maxAgentsPerOrg?: number;
+  /** Runs one studio may start per UTC day, every trigger counted; bounds AI spend. */
+  maxRunsPerDay?: number;
+  /** Holds and charges studio credits around each run (the billing package). */
+  meter?: AgentMeter | null;
+}
+
+/** The slice of the billing meter runs use; reserve and settle join the caller's transaction. */
+export interface AgentMeter {
+  reserve(
+    tx: TransactionClient,
+    orgId: string,
+    input: { purpose: 'agent_run' | 'conversation'; refId: string; actorUserId?: string | null },
+  ): Promise<void>;
+  settle(
+    tx: TransactionClient,
+    orgId: string,
+    input: {
+      purpose: 'agent_run' | 'conversation';
+      refId: string;
+      usage: {
+        provider: 'anthropic' | 'mock';
+        model: string;
+        inputTokens: number;
+        outputTokens: number;
+        cacheReadTokens?: number;
+        peakInputTokens?: number;
+      };
+    },
+  ): Promise<{ credits: number }>;
+  release(
+    tx: TransactionClient,
+    orgId: string,
+    purpose: 'agent_run' | 'conversation',
+    refId: string,
+    reason: string,
+  ): Promise<void>;
+}
+
+const meterPurpose = (run: { conversationId: string | null }) =>
+  run.conversationId ? ('conversation' as const) : ('agent_run' as const);
+
+const AGENT_NOT_FOUND = 'Agent not found.';
+const RUN_NOT_FOUND = 'Run not found.';
+const PROJECT_NOT_FOUND = 'Experience not found.';
+const NOT_SET_UP = 'AI operations are not set up on this server.';
+const FAILED_UNEXPECTEDLY = 'The run could not finish. Try again in a minute.';
+const FORMER_MEMBER = 'Former member';
+const QUESTION_SOURCE = 'Ask your studio';
+const CONVERSATION_SOURCE = 'Assistant chat';
+const CONVERSATION_NOT_FOUND = 'Conversation not found.';
+
+const MAX_CHECKPOINTS = 20;
+
+const iso = (value: Date | null) => (value ? value.toISOString() : null);
+
+/** Citations as stored on the run; anything malformed is dropped rather than trusted. */
+function parseSources(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    const parsed = CitedSourceSchema.safeParse(item);
+    return parsed.success ? parsed.data : null;
+  });
+}
+
+/**
+ * ShipLua agents: saved recipes (what to read, whether it may propose, when it runs) and their
+ * runs. A run acts for one member and can never do more than that member may; every tool call
+ * is decided by the policy engine and recorded. The only write a run can make is a task draft.
+ */
+export class AgentsService {
+  private readonly clock: () => Date;
+  private readonly model: AgentModel | null;
+  private readonly roster: ModelRoster;
+  private readonly tools: Tool[];
+  private readonly scheduler: AgentScheduler;
+  private readonly drafts: AgentDrafts;
+  private readonly caps: Partial<RunnerCaps>;
+  private readonly maxAgents: number;
+  private readonly maxRunsPerDay: number;
+  private readonly meter: AgentMeter | null;
+
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly audit: AuditLogService,
+    private readonly authorizer: AgentsAuthorizer,
+    options: AgentsServiceOptions,
+  ) {
+    this.clock = options.clock ?? (() => new Date());
+    this.model = options.model;
+    this.roster =
+      options.roster ??
+      new ModelRoster(options.model, options.model ? [options.model.model] : [], () => {
+        throw new Error('Only the default model is configured.');
+      });
+    this.tools = options.tools;
+    this.scheduler = options.scheduler;
+    this.drafts = options.drafts;
+    this.caps = options.caps ?? {};
+    this.maxAgents = options.maxAgentsPerOrg ?? 20;
+    this.maxRunsPerDay = options.maxRunsPerDay ?? 100;
+    this.meter = options.meter ?? null;
+  }
+
+  /** What this server can do, for the UI. */
+  get provider(): 'anthropic' | 'mock' | 'off' {
+    return this.model?.provider ?? 'off';
+  }
+
+  get modelName(): string | null {
+    return this.model?.model ?? null;
+  }
+
+  /** The models a member may pick, as configured on this server. */
+  async models(ctx: MembershipContext): Promise<AiModelsDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    return {
+      provider: this.provider,
+      defaultModel: this.roster.defaultId,
+      models: this.roster.options(),
+    };
+  }
+
+  // ───────────── Agents ─────────────
+
+  async list(ctx: MembershipContext): Promise<AgentDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const rows = await tx.agent.findMany({
+        where: { orgId },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      });
+      return this.agentDtos(tx, orgId, rows);
+    });
+  }
+
+  async get(ctx: MembershipContext, agentId: string): Promise<AgentDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const row = await tx.agent.findFirst({ where: { orgId, id: agentId } });
+      if (!row) {
+        throw new AppError('not_found', AGENT_NOT_FOUND);
+      }
+      const [dto] = await this.agentDtos(tx, orgId, [row]);
+      return dto!;
+    });
+  }
+
+  async create(
+    ctx: MembershipContext,
+    input: CreateAgentRequest,
+    request: RequestMeta,
+  ): Promise<AgentDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
+    if (input.canPropose) {
+      // An agent cannot be handed a power its creator does not have.
+      await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
+    }
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const projectId = await this.checkProject(tx, orgId, input.projectId ?? null);
+      const count = await tx.agent.count({ where: { orgId } });
+      if (count >= this.maxAgents) {
+        throw new AppError(
+          'plan_limit_reached',
+          `This studio already has ${this.maxAgents} agents. Delete one you no longer use.`,
+        );
+      }
+      const id = uuidv7();
+      const row = await tx.agent.create({
+        data: {
+          id,
+          orgId,
+          name: input.name,
+          template: input.template,
+          projectId,
+          instructions: input.instructions,
+          reads: [...input.reads],
+          canPropose: input.canPropose,
+          schedule: input.schedule,
+          enabled: input.enabled ?? true,
+          createdById: ctx.membership.userId,
+        },
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'agent.created',
+          targetType: 'agent',
+          targetId: id,
+          metadata: {
+            template: row.template,
+            schedule: row.schedule,
+            canPropose: row.canPropose,
+            reads: row.reads.length,
+          },
+          request,
+        },
+        tx,
+      );
+      const [dto] = await this.agentDtos(tx, orgId, [row]);
+      return dto!;
+    });
+  }
+
+  async update(
+    ctx: MembershipContext,
+    agentId: string,
+    patch: UpdateAgentRequest,
+    request: RequestMeta,
+  ): Promise<AgentDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
+    if (patch.canPropose) {
+      await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
+    }
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const existing = await tx.agent.findFirst({ where: { orgId, id: agentId } });
+      if (!existing) {
+        throw new AppError('not_found', AGENT_NOT_FOUND);
+      }
+      const data: Prisma.AgentUpdateInput = {};
+      if (patch.name !== undefined) data.name = patch.name;
+      if (patch.instructions !== undefined) data.instructions = patch.instructions;
+      if (patch.reads !== undefined) data.reads = [...patch.reads];
+      if (patch.canPropose !== undefined) data.canPropose = patch.canPropose;
+      if (patch.schedule !== undefined) data.schedule = patch.schedule;
+      if (patch.enabled !== undefined) data.enabled = patch.enabled;
+      if (patch.projectId !== undefined) {
+        const projectId = await this.checkProject(tx, orgId, patch.projectId);
+        data.project = projectId
+          ? { connect: { orgId_id: { orgId, id: projectId } } }
+          : { disconnect: true };
+      }
+      const row = await tx.agent.update({ where: { id: agentId }, data });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'agent.updated',
+          targetType: 'agent',
+          targetId: agentId,
+          metadata: { fields: Object.keys(patch).join(',') },
+          request,
+        },
+        tx,
+      );
+      const [dto] = await this.agentDtos(tx, orgId, [row]);
+      return dto!;
+    });
+  }
+
+  /** Deletes the agent. Its runs stay, without an agent, so history is not lost. */
+  async remove(ctx: MembershipContext, agentId: string, request: RequestMeta): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const { count } = await tx.agent.deleteMany({ where: { orgId, id: agentId } });
+      if (count !== 1) {
+        throw new AppError('not_found', AGENT_NOT_FOUND);
+      }
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'agent.deleted',
+          targetType: 'agent',
+          targetId: agentId,
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  // ───────────── Runs ─────────────
+
+  /** Starts a run of an agent now. It acts for the person who pressed the button. */
+  async runNow(
+    ctx: MembershipContext,
+    agentId: string,
+    request: RequestMeta,
+  ): Promise<AgentRunDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
+    this.assertSetUp();
+    const orgId = ctx.org.id;
+    const run = await withTenant(this.db, orgId, async (tx) => {
+      const agent = await tx.agent.findFirst({ where: { orgId, id: agentId } });
+      if (!agent) {
+        throw new AppError('not_found', AGENT_NOT_FOUND);
+      }
+      return this.createRun(tx, {
+        orgId,
+        agent,
+        projectId: agent.projectId,
+        trigger: 'MANUAL',
+        question: null,
+        actorId: ctx.membership.userId,
+        requestedBy: ctx.membership.userId,
+        request,
+      });
+    });
+    await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+    return this.runDtoFor(orgId, run);
+  }
+
+  /** One question, answered by a run with every read tool and no proposals. */
+  async ask(
+    ctx: MembershipContext,
+    input: AskStudioRequest,
+    request: RequestMeta,
+  ): Promise<AgentRunDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
+    this.assertSetUp();
+    const orgId = ctx.org.id;
+    const run = await withTenant(this.db, orgId, async (tx) => {
+      const projectId = await this.checkProject(tx, orgId, input.projectId ?? null);
+      return this.createRun(tx, {
+        orgId,
+        agent: null,
+        projectId,
+        trigger: 'QUESTION',
+        question: input.question,
+        actorId: ctx.membership.userId,
+        requestedBy: ctx.membership.userId,
+        request,
+      });
+    });
+    await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+    return this.runDtoFor(orgId, run);
+  }
+
+  async listRuns(ctx: MembershipContext, query: AgentRunListQuery): Promise<AgentRunDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const rows = await tx.agentRun.findMany({
+        where: {
+          orgId,
+          ...(query.agentId ? { agentId: query.agentId } : {}),
+          ...(query.status ? { status: query.status } : {}),
+          ...(query.projectId ? { projectId: query.projectId } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      });
+      return this.runDtos(tx, orgId, rows);
+    });
+  }
+
+  async getRun(ctx: MembershipContext, runId: string): Promise<AgentRunDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    const { run, steps } = await withTenant(this.db, orgId, async (tx) => {
+      const row = await tx.agentRun.findFirst({ where: { orgId, id: runId } });
+      if (!row) {
+        throw new AppError('not_found', RUN_NOT_FOUND);
+      }
+      const [dto] = await this.runDtos(tx, orgId, [row]);
+      const stepRows = await tx.agentRunStep.findMany({
+        where: { orgId, runId },
+        orderBy: { index: 'asc' },
+      });
+      return { run: dto!, steps: stepRows.map(stepDto) };
+    });
+    const drafts = await this.drafts.listDraftsByRun(ctx, runId);
+    return { ...run, steps, drafts };
+  }
+
+  /**
+   * Runs one queued run on the worker: claims it, binds the tools to the member it acts for,
+   * loops until the model finishes or a cap is hit, and records every step on the way.
+   */
+  async executeRun(orgId: string, runId: string, options: { lastAttempt: boolean }): Promise<void> {
+    let model = this.model;
+    const started = this.clock();
+    const run = await withTenant(this.db, orgId, async (tx) => {
+      const claimed = await tx.agentRun.updateMany({
+        where: { orgId, id: runId, status: { in: ['QUEUED', 'RUNNING'] } },
+        data: { status: 'RUNNING' },
+      });
+      if (claimed.count === 0) {
+        return null;
+      }
+      await tx.agentRun.updateMany({
+        where: { orgId, id: runId, startedAt: null },
+        data: { startedAt: started },
+      });
+      return tx.agentRun.findFirst({ where: { orgId, id: runId } });
+    });
+    if (!run) {
+      return; // already finished or deleted
+    }
+    if (run.conversationId) {
+      const picked = await withTenant(this.db, orgId, (tx) =>
+        tx.conversation.findFirst({
+          where: { orgId, id: run.conversationId! },
+          select: { model: true },
+        }),
+      );
+      model = this.roster.modelFor(picked?.model);
+    }
+    if (!model) {
+      await this.finish(orgId, run, { status: 'FAILED', errorMessage: NOT_SET_UP });
+      return;
+    }
+    const membership = await this.db.membership.findUnique({
+      where: { orgId_userId: { orgId, userId: run.actorId } },
+      include: { org: true },
+    });
+    if (!membership || membership.org.deletedAt !== null) {
+      await this.finish(orgId, run, {
+        status: 'FAILED',
+        errorMessage: 'The member this run acts for is no longer in the studio.',
+      });
+      return;
+    }
+    const { org, ...member } = membership;
+    const ctx: MembershipContext = { org, membership: member };
+    const { agent, projectName } = await withTenant(this.db, orgId, async (tx) => ({
+      agent: run.agentId ? await tx.agent.findFirst({ where: { orgId, id: run.agentId } }) : null,
+      projectName: run.projectId
+        ? ((
+            await tx.project.findFirst({
+              where: { orgId, id: run.projectId },
+              select: { name: true },
+            })
+          )?.name ?? null)
+        : null,
+    }));
+    if (run.agentId && !agent) {
+      await this.finish(orgId, run, { status: 'FAILED', errorMessage: 'This agent was deleted.' });
+      return;
+    }
+    const turn = run.conversationId ? await this.conversationTurn(orgId, run) : null;
+    if (run.conversationId && !turn) {
+      await this.finish(orgId, run, {
+        status: 'FAILED',
+        errorMessage: 'This conversation was deleted.',
+      });
+      return;
+    }
+    const reads: string[] = agent ? agent.reads : [...AGENT_READ_TOOL_NAMES];
+    // In a conversation the member may ask for plans; offer the proposing tools only when their
+    // role could accept proposals at all, and the gate still decides every call.
+    const canPropose = turn
+      ? authorize({
+          actor: { type: 'agent', agentRunId: run.id, onBehalfOfUserId: run.actorId },
+          role: member.role,
+          action: 'task.write',
+        }).allow
+      : (agent?.canPropose ?? false);
+    const caller = {
+      ctx,
+      source: agent?.name ?? (turn ? CONVERSATION_SOURCE : QUESTION_SOURCE),
+      agentRunId: run.id,
+    };
+    const offered = this.tools.filter((tool) =>
+      tool.draft ? canPropose : reads.includes(tool.name),
+    );
+    const tools: RunnerTool[] = offered.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: toolInputSchema(tool.input),
+      input: tool.input,
+      draft: tool.draft ?? false,
+      run: (args) => tool.run(caller, args),
+      ...(tool.draft ? {} : { cite: citeStructured }),
+    }));
+    const actions = new Map(offered.map((tool) => [tool.name, tool.action] as const));
+    const gate = (tool: RunnerTool) => {
+      const decision = authorize({
+        actor: { type: 'agent', agentRunId: run.id, onBehalfOfUserId: run.actorId },
+        role: member.role,
+        action: actions.get(tool.name) ?? 'agent.read',
+      });
+      return decision.allow
+        ? ({ allow: true } as const)
+        : ({ allow: false, reason: denialText(decision.reason) } as const);
+    };
+    const caps = { maxToolCalls: 12, maxProposals: 4, ...this.caps };
+    const prompt = turn
+      ? buildConversationPrompt({
+          orgName: org.name,
+          role: roleName(member.role),
+          context: turn.context,
+          notes: turn.notes,
+          history: turn.history,
+          compacted: turn.compacted,
+          message: turn.message,
+          needsTitle: turn.needsTitle,
+          reads: offered.filter((tool) => !tool.draft).map((tool) => tool.name),
+          proposes: offered.filter((tool) => tool.draft).map((tool) => tool.name),
+          caps,
+        })
+      : buildPrompt({
+          orgName: org.name,
+          projectName,
+          template: agent?.template ?? 'CUSTOM',
+          instructions: agent?.instructions ?? '',
+          canPropose,
+          trigger: run.trigger,
+          question: run.question,
+          reads: offered.filter((tool) => !tool.draft).map((tool) => tool.name),
+          caps,
+        });
+    let index = 0;
+    const onStep = async (step: StepRecord) => {
+      const stepIndex = index++;
+      await withTenant(this.db, orgId, (tx) =>
+        tx.agentRunStep.create({
+          data: {
+            id: uuidv7(),
+            orgId,
+            runId: run.id,
+            index: stepIndex,
+            kind: step.kind,
+            toolName: step.toolName ?? null,
+            decision: step.decision ?? null,
+            inputSummary:
+              step.inputSummary && Object.keys(step.inputSummary).length > 0
+                ? (step.inputSummary as Prisma.InputJsonObject)
+                : Prisma.DbNull,
+            outputSummary: step.outputSummary ?? null,
+            isError: step.isError,
+            durationMs: step.durationMs,
+          },
+        }),
+      );
+      if (step.decision === 'DENIED') {
+        await this.audit.record({
+          orgId,
+          actor: { type: 'SYSTEM' },
+          action: 'agent_tool.denied',
+          outcome: 'denied',
+          targetType: 'agent_run',
+          targetId: run.id,
+          metadata: {
+            tool: step.toolName ?? '',
+            reason: step.outputSummary ?? '',
+            onBehalfOf: run.actorId,
+          },
+        });
+      }
+    };
+    try {
+      const result = await runAgentLoop({
+        model,
+        tools,
+        gate,
+        system: prompt.system,
+        user: prompt.user,
+        ...(turn ? { finishSpec: CONVERSATION_FINISH_TOOL_SPEC } : {}),
+        caps: this.caps,
+        onStep,
+      });
+      const usage = {
+        model: result.model,
+        isMock: model.isMock,
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+        cacheReadTokens: result.cacheReadTokens,
+        peakInputTokens: result.peakInputTokens,
+        toolCalls: result.toolCalls,
+        proposals: result.proposals,
+      };
+      if (result.outcome === 'finished') {
+        const sources = resolveCitations(result.answer.citations, result.seen);
+        // The reply is saved before the run is marked done, so a client never sees a finished
+        // run without its answer.
+        if (turn) {
+          await this.recordAnswer(orgId, run, result.answer, turn);
+        }
+        await this.finish(orgId, run, {
+          status: 'SUCCEEDED',
+          sources,
+          headline: clip(result.answer.headline.trim() || 'Run finished', 200),
+          conclusion: clip(result.answer.conclusion.trim(), 4000),
+          nextProposals: result.answer.nextProposals.slice(0, 10).map((item) => clip(item, 300)),
+          confidence: result.answer.confidence.toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH',
+          ...usage,
+        });
+      } else {
+        await this.finish(orgId, run, { status: 'FAILED', errorMessage: result.message, ...usage });
+      }
+    } catch (error) {
+      if (error instanceof ModelUnavailableError && !options.lastAttempt) {
+        throw error;
+      }
+      const known = error instanceof ModelUnavailableError || error instanceof ModelRejectedError;
+      await this.finish(orgId, run, {
+        status: 'FAILED',
+        errorMessage: known ? error.message : FAILED_UNEXPECTEDLY,
+        model: model.model,
+        isMock: model.isMock,
+      });
+      if (!known) {
+        throw error;
+      }
+    }
+  }
+
+  // ───────────── Conversations ─────────────
+
+  /** The member's own conversations in this studio, pinned first, then most recent. */
+  async listConversations(
+    ctx: MembershipContext,
+    query: ConversationListQuery,
+  ): Promise<ConversationSummaryDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    const where: Prisma.ConversationWhereInput = { orgId, userId: ctx.membership.userId };
+    if (query.q) {
+      where.OR = [
+        { title: { contains: query.q, mode: 'insensitive' } },
+        { messages: { some: { text: { contains: query.q, mode: 'insensitive' } } } },
+      ];
+    }
+    return withTenant(this.db, orgId, async (tx) => {
+      const rows = await tx.conversation.findMany({
+        where,
+        orderBy: [{ pinned: 'desc' }, { lastMessageAt: 'desc' }],
+        take: 100,
+      });
+      return this.conversationSummaries(tx, orgId, rows);
+    });
+  }
+
+  async getConversation(
+    ctx: MembershipContext,
+    conversationId: string,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    const { conversation, messages, runs, runsToday, steps, checkpoints } = await withTenant(
+      this.db,
+      orgId,
+      async (tx) => {
+        const conversation = await this.ownConversation(tx, ctx, conversationId);
+        const [messages, runs, runsToday, checkpoints] = await Promise.all([
+          tx.conversationMessage.findMany({
+            where: { orgId, conversationId },
+            orderBy: { createdAt: 'asc' },
+            take: 500,
+          }),
+          tx.agentRun.findMany({ where: { orgId, conversationId }, orderBy: { createdAt: 'asc' } }),
+          this.runsToday(tx, orgId),
+          tx.conversationCheckpoint.findMany({
+            where: { orgId, conversationId },
+            orderBy: { createdAt: 'asc' },
+            take: 50,
+          }),
+        ]);
+        const steps = await tx.agentRunStep.findMany({
+          where: { orgId, runId: { in: runs.map((run) => run.id) } },
+          orderBy: [{ runId: 'asc' }, { index: 'asc' }],
+          take: 2000,
+        });
+        return { conversation, messages, runs, runsToday, steps, checkpoints };
+      },
+    );
+    const drafts = await this.drafts.listDraftsByRuns(
+      ctx,
+      runs.map((run) => run.id),
+    );
+    const [summary] = await withTenant(this.db, orgId, (tx) =>
+      this.conversationSummaries(tx, orgId, [conversation]),
+    );
+    const runById = new Map(runs.map((run) => [run.id, run]));
+    const stepsByRun = new Map<string, AgentRunStepDto[]>();
+    for (const step of steps) {
+      const list = stepsByRun.get(step.runId) ?? [];
+      list.push(stepDto(step));
+      stepsByRun.set(step.runId, list);
+    }
+    const live = messages.filter((message) => !message.rewoundAt);
+    const visibleFrom = live.length - CONVERSATION_WINDOW;
+    const liveIndex = new Map(live.map((message, index) => [message.id, index]));
+    const last = runs.filter((run) => run.status === 'SUCCEEDED').at(-1) ?? null;
+    const model = last?.model ?? runs.at(-1)?.model ?? null;
+    return {
+      ...summary!,
+      // The summary is read a moment after the runs; while a run shown here is unfinished the
+      // conversation still counts as answering, so a client polls until both agree.
+      answering:
+        summary!.answering ||
+        runs.some((run) => run.status === 'QUEUED' || run.status === 'RUNNING'),
+      notes: conversation.notes,
+      compactedCount: conversation.compactedCount,
+      messages: messages.map((message) => {
+        const run = message.runId ? runById.get(message.runId) : undefined;
+        return {
+          id: message.id,
+          role: message.role,
+          text: message.text,
+          run: run
+            ? {
+                id: run.id,
+                status: run.status,
+                headline: run.headline,
+                confidence: run.confidence,
+                nextProposals: run.nextProposals,
+                errorMessage: run.errorMessage,
+                toolCalls: run.toolCalls,
+                isMock: run.isMock,
+                model: run.model,
+                inputTokens: run.inputTokens,
+                outputTokens: run.outputTokens,
+                steps: stepsByRun.get(run.id) ?? [],
+                sources: parseSources(run.sources),
+              }
+            : null,
+          drafts:
+            message.role === 'ASSISTANT' && message.runId
+              ? drafts.filter((draft) => draft.agentRunId === message.runId)
+              : [],
+          compacted:
+            !message.rewoundAt &&
+            (liveIndex.get(message.id) ?? 0) <
+              Math.min(conversation.compactedCount, Math.max(0, visibleFrom)),
+          rewound: message.rewoundAt !== null,
+          createdAt: message.createdAt.toISOString(),
+        };
+      }),
+      usage: {
+        model,
+        isMock: runs.some((run) => run.isMock),
+        inputTokens: runs.reduce((sum, run) => sum + (run.inputTokens ?? 0), 0),
+        outputTokens: runs.reduce((sum, run) => sum + (run.outputTokens ?? 0), 0),
+        lastPromptTokens: last?.peakInputTokens ?? null,
+        contextWindow: contextWindowFor(model),
+        nextModel: this.roster.modelFor(conversation.model)?.model ?? null,
+        runsToday,
+        runsPerDay: this.maxRunsPerDay,
+      },
+      checkpoints: checkpoints.map((checkpoint) => ({
+        id: checkpoint.id,
+        messageId: checkpoint.messageId,
+        label: checkpoint.label,
+        createdAt: checkpoint.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  /** Starts a conversation with its first message; the answer is written by a queued run. */
+  async startConversation(
+    ctx: MembershipContext,
+    input: StartConversationRequest,
+    request: RequestMeta,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
+    this.assertSetUp();
+    const orgId = ctx.org.id;
+    const run = await withTenant(this.db, orgId, async (tx) => {
+      const links = await this.checkConversationLinks(tx, orgId, input);
+      this.checkModel(input.model);
+      const conversation = await tx.conversation.create({
+        data: {
+          id: uuidv7(),
+          orgId,
+          userId: ctx.membership.userId,
+          model: input.model ?? null,
+          projectId: links.projectId ?? null,
+          releaseId: links.releaseId ?? null,
+          eventId: links.eventId ?? null,
+        },
+      });
+      return this.addTurn(tx, ctx, conversation.id, links.projectId ?? null, input.text, request);
+    });
+    await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+    return this.getConversation(ctx, run.conversationId!);
+  }
+
+  async sendMessage(
+    ctx: MembershipContext,
+    conversationId: string,
+    input: SendMessageRequest,
+    request: RequestMeta,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
+    this.assertSetUp();
+    const orgId = ctx.org.id;
+    const run = await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      // One answer at a time, so the history the model sees is never out of order.
+      await tx.$executeRaw`SELECT 1 FROM conversations WHERE id = ${conversation.id}::uuid FOR UPDATE`;
+      const busy = await tx.agentRun.count({
+        where: { orgId, conversationId, status: { in: ['QUEUED', 'RUNNING'] } },
+      });
+      if (busy > 0) {
+        throw new AppError('conflict', 'Wait for the answer before sending another message.');
+      }
+      return this.addTurn(tx, ctx, conversation.id, conversation.projectId, input.text, request);
+    });
+    await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+    return this.getConversation(ctx, conversationId);
+  }
+
+  /** Rename, pin, or change what the conversation is about. */
+  async updateConversation(
+    ctx: MembershipContext,
+    conversationId: string,
+    input: UpdateConversationRequest,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      await this.checkConversationLinks(tx, orgId, input);
+      if (input.model) this.checkModel(input.model);
+      await tx.conversation.update({
+        where: { id: conversation.id },
+        data: {
+          ...(input.model !== undefined ? { model: input.model } : {}),
+          ...(input.title !== undefined ? { title: input.title, titleSource: 'MANUAL' } : {}),
+          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+          ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+          ...(input.releaseId !== undefined ? { releaseId: input.releaseId } : {}),
+          ...(input.eventId !== undefined ? { eventId: input.eventId } : {}),
+        },
+      });
+    });
+    return this.getConversation(ctx, conversationId);
+  }
+
+  /** Deletes the conversation and its messages. Runs and accepted work stay in the studio. */
+  async deleteConversation(
+    ctx: MembershipContext,
+    conversationId: string,
+    request: RequestMeta,
+  ): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      await tx.conversation.delete({ where: { id: conversation.id } });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'conversation.deleted',
+          targetType: 'conversation',
+          targetId: conversation.id,
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  /**
+   * Marks the conversation as it stands now (its newest message and notes) so the member can come
+   * back to it. Conversation state only; it never touches tasks, releases or code.
+   */
+  async createCheckpoint(
+    ctx: MembershipContext,
+    conversationId: string,
+    input: CreateCheckpointRequest,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      const latest = await tx.conversationMessage.findFirst({
+        where: { orgId, conversationId, rewoundAt: null },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (!latest || latest.id !== input.messageId) {
+        throw new AppError(
+          'validation_failed',
+          'A checkpoint marks where the conversation is now. Pick the newest message.',
+          [{ path: 'messageId', message: 'Not the newest message' }],
+        );
+      }
+      const count = await tx.conversationCheckpoint.count({ where: { orgId, conversationId } });
+      if (count >= MAX_CHECKPOINTS) {
+        throw new AppError(
+          'plan_limit_reached',
+          `A conversation keeps at most ${MAX_CHECKPOINTS} checkpoints. Remove one first.`,
+        );
+      }
+      const number = count + 1;
+      await tx.conversationCheckpoint.create({
+        data: {
+          id: uuidv7(),
+          orgId,
+          conversationId,
+          messageId: latest.id,
+          label: input.label ?? `Checkpoint ${number}`,
+          notes: conversation.notes,
+          compactedCount: conversation.compactedCount,
+        },
+      });
+    });
+    return this.getConversation(ctx, conversationId);
+  }
+
+  /**
+   * Goes back to a checkpoint: later messages stay visible but the model no longer reads them, and
+   * the notes return to what they were. Proposals made after it stay in Approvals, and anything
+   * already accepted stays done; this is not an undo of studio changes.
+   */
+  async restoreCheckpoint(
+    ctx: MembershipContext,
+    conversationId: string,
+    checkpointId: string,
+    request: RequestMeta,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      await tx.$executeRaw`SELECT 1 FROM conversations WHERE id = ${conversation.id}::uuid FOR UPDATE`;
+      const busy = await tx.agentRun.count({
+        where: { orgId, conversationId, status: { in: ['QUEUED', 'RUNNING'] } },
+      });
+      if (busy > 0) {
+        throw new AppError('conflict', 'Wait for the answer before restoring a checkpoint.');
+      }
+      const checkpoint = await tx.conversationCheckpoint.findFirst({
+        where: { orgId, conversationId, id: checkpointId },
+      });
+      const anchor = checkpoint
+        ? await tx.conversationMessage.findFirst({
+            where: { orgId, conversationId, id: checkpoint.messageId },
+          })
+        : null;
+      if (!checkpoint || !anchor) {
+        throw new AppError('not_found', 'Checkpoint not found.');
+      }
+      const now = this.clock();
+      const later = await tx.conversationMessage.findMany({
+        where: { orgId, conversationId, rewoundAt: null, createdAt: { gt: anchor.createdAt } },
+        select: { id: true },
+      });
+      await tx.conversationMessage.updateMany({
+        where: { orgId, id: { in: later.map((message) => message.id) } },
+        data: { rewoundAt: now },
+      });
+      await tx.conversationCheckpoint.deleteMany({
+        where: { orgId, conversationId, createdAt: { gt: checkpoint.createdAt } },
+      });
+      await tx.conversation.update({
+        where: { id: conversation.id },
+        data: { notes: checkpoint.notes, compactedCount: checkpoint.compactedCount },
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'conversation.checkpoint_restored',
+          targetType: 'conversation',
+          targetId: conversation.id,
+          metadata: { checkpointId, setAside: later.length },
+          request,
+        },
+        tx,
+      );
+    });
+    return this.getConversation(ctx, conversationId);
+  }
+
+  async deleteCheckpoint(
+    ctx: MembershipContext,
+    conversationId: string,
+    checkpointId: string,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      await this.ownConversation(tx, ctx, conversationId);
+      const deleted = await tx.conversationCheckpoint.deleteMany({
+        where: { orgId, conversationId, id: checkpointId },
+      });
+      if (deleted.count === 0) throw new AppError('not_found', 'Checkpoint not found.');
+    });
+    return this.getConversation(ctx, conversationId);
+  }
+
+  private checkModel(model: string | null | undefined): void {
+    if (model && !this.roster.allows(model)) {
+      throw new AppError('validation_failed', 'That model is not available on this server.', [
+        { path: 'model', message: 'Unknown model' },
+      ]);
+    }
+  }
+
+  private async ownConversation(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    conversationId: string,
+  ): Promise<Conversation> {
+    const conversation = await tx.conversation.findFirst({
+      where: { orgId: ctx.org.id, id: conversationId, userId: ctx.membership.userId },
+    });
+    if (!conversation) {
+      throw new AppError('not_found', CONVERSATION_NOT_FOUND);
+    }
+    return conversation;
+  }
+
+  private async addTurn(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    conversationId: string,
+    projectId: string | null,
+    text: string,
+    request: RequestMeta,
+  ): Promise<AgentRun> {
+    const orgId = ctx.org.id;
+    const active = await tx.agentRun.count({
+      where: {
+        orgId,
+        actorId: ctx.membership.userId,
+        conversationId: { not: null },
+        status: { in: ['QUEUED', 'RUNNING'] },
+      },
+    });
+    if (active >= MAX_ACTIVE_ANSWERS_PER_MEMBER) {
+      throw new AppError(
+        'conflict',
+        `You already have ${active} answers being written. Wait for one to finish.`,
+      );
+    }
+    const run = await this.createRun(tx, {
+      orgId,
+      agent: null,
+      projectId,
+      trigger: 'QUESTION',
+      question: clip(text, 1000),
+      actorId: ctx.membership.userId,
+      requestedBy: ctx.membership.userId,
+      request,
+      conversationId,
+    });
+    const now = this.clock();
+    await tx.conversationMessage.create({
+      data: { id: uuidv7(), orgId, conversationId, role: 'USER', text, runId: run.id },
+    });
+    await tx.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: now } });
+    return run;
+  }
+
+  private async checkConversationLinks(
+    tx: TransactionClient,
+    orgId: string,
+    input: { projectId?: string | null; releaseId?: string | null; eventId?: string | null },
+  ): Promise<{ projectId?: string | null; releaseId?: string | null; eventId?: string | null }> {
+    if (input.projectId) await this.checkProject(tx, orgId, input.projectId);
+    if (input.releaseId) {
+      const release = await tx.release.findFirst({
+        where: { orgId, id: input.releaseId },
+        select: { id: true },
+      });
+      if (!release) {
+        throw new AppError('validation_failed', 'That release is not in this studio.', [
+          { path: 'releaseId', message: 'Unknown release' },
+        ]);
+      }
+    }
+    if (input.eventId) {
+      const event = await tx.liveOpsEvent.findFirst({
+        where: { orgId, id: input.eventId },
+        select: { id: true },
+      });
+      if (!event) {
+        throw new AppError('validation_failed', 'That event is not in this studio.', [
+          { path: 'eventId', message: 'Unknown event' },
+        ]);
+      }
+    }
+    return input;
+  }
+
+  private async runsToday(tx: TransactionClient, orgId: string): Promise<number> {
+    const now = this.clock();
+    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    return tx.agentRun.count({ where: { orgId, createdAt: { gte: dayStart } } });
+  }
+
+  private async conversationSummaries(
+    tx: TransactionClient,
+    orgId: string,
+    rows: Conversation[],
+  ): Promise<ConversationSummaryDto[]> {
+    if (rows.length === 0) return [];
+    const ids = (pick: (row: Conversation) => string | null) => [
+      ...new Set(rows.map(pick).filter((v): v is string => v !== null)),
+    ];
+    const [projects, releases, events, busy] = await Promise.all([
+      tx.project.findMany({
+        where: { orgId, id: { in: ids((r) => r.projectId) } },
+        select: { id: true, name: true },
+      }),
+      tx.release.findMany({
+        where: { orgId, id: { in: ids((r) => r.releaseId) } },
+        select: { id: true, name: true },
+      }),
+      tx.liveOpsEvent.findMany({
+        where: { orgId, id: { in: ids((r) => r.eventId) } },
+        select: { id: true, name: true },
+      }),
+      tx.agentRun.findMany({
+        where: {
+          orgId,
+          conversationId: { in: rows.map((row) => row.id) },
+          status: { in: ['QUEUED', 'RUNNING'] },
+        },
+        select: { conversationId: true },
+      }),
+    ]);
+    const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
+    const p = byId(projects);
+    const r = byId(releases);
+    const e = byId(events);
+    const answering = new Set(busy.map((run) => run.conversationId));
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      titleSource: row.titleSource,
+      pinned: row.pinned,
+      context: {
+        project: row.projectId ? (p.get(row.projectId) ?? null) : null,
+        release: row.releaseId ? (r.get(row.releaseId) ?? null) : null,
+        event: row.eventId ? (e.get(row.eventId) ?? null) : null,
+      },
+      model: row.model,
+      answering: answering.has(row.id),
+      lastMessageAt: row.lastMessageAt.toISOString(),
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  /**
+   * Writes a conversation answer: the assistant message, a first title when the member has not
+   * named it, the notes the model kept, and how many old messages the notes now stand in for.
+   */
+  private async recordAnswer(
+    orgId: string,
+    run: AgentRun,
+    answer: { conclusion: string; title?: string | undefined; notes?: string | undefined },
+    plan: { needsTitle: boolean; compacted: number; firstMessage: string },
+  ): Promise<void> {
+    const conversationId = run.conversationId;
+    if (!conversationId) return;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await tx.conversation.findFirst({
+        where: { orgId, id: conversationId },
+      });
+      if (!conversation) return; // deleted while the run was working
+      const saved = await tx.conversationMessage.findFirst({
+        where: { orgId, conversationId, runId: run.id, role: 'ASSISTANT' },
+        select: { id: true },
+      });
+      if (saved) return; // a retried job already saved this answer
+      await tx.conversationMessage.create({
+        data: {
+          id: uuidv7(),
+          orgId,
+          conversationId,
+          role: 'ASSISTANT',
+          text: clip(answer.conclusion.trim() || 'No answer.', 8000),
+          runId: run.id,
+        },
+      });
+      const title =
+        (answer.title ? cleanTitle(answer.title) : null) ?? fallbackTitle(plan.firstMessage);
+      const notes = answer.notes?.trim();
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: {
+          lastMessageAt: this.clock(),
+          ...(title && plan.needsTitle && conversation.titleSource === 'AUTO' && !conversation.title
+            ? { title }
+            : {}),
+          ...(notes ? { notes: clip(notes, 2000) } : {}),
+          compactedCount: Math.max(conversation.compactedCount, plan.compacted),
+        },
+      });
+    });
+  }
+
+  // ───────────── Triggers ─────────────
+
+  /** Starts every scheduled agent whose period has passed. Called from the worker's timer. */
+  async runDueSchedules(now = this.clock()): Promise<number> {
+    let startedRuns = 0;
+    let cursor: string | undefined;
+    for (;;) {
+      const orgs = await this.db.organization.findMany({
+        where: { deletedAt: null },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: 500,
+        ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+      });
+      for (const org of orgs) {
+        startedRuns += await this.runDueSchedulesFor(org.id, now);
+      }
+      if (orgs.length < 500) {
+        return startedRuns;
+      }
+      cursor = orgs.at(-1)?.id;
+    }
+  }
+
+  private async runDueSchedulesFor(orgId: string, now: Date): Promise<number> {
+    if (!this.model) {
+      return 0;
+    }
+    const started: AgentRun[] = [];
+    await withTenant(this.db, orgId, async (tx) => {
+      const candidates = await tx.agent.findMany({
+        where: { orgId, enabled: true, schedule: { not: 'NONE' } },
+        take: 100,
+      });
+      for (const agent of candidates) {
+        const due = dueBefore(agent.schedule, now);
+        if (!due || (agent.lastRunAt && agent.lastRunAt > due)) {
+          continue;
+        }
+        // The claim is atomic, so two worker replicas never start the same period twice.
+        const { count } = await tx.agent.updateMany({
+          where: {
+            id: agent.id,
+            enabled: true,
+            schedule: agent.schedule,
+            OR: [{ lastRunAt: null }, { lastRunAt: { lte: due } }],
+          },
+          data: { lastRunAt: now },
+        });
+        if (count !== 1) {
+          continue;
+        }
+        try {
+          started.push(
+            await this.createRun(tx, {
+              orgId,
+              agent,
+              projectId: agent.projectId,
+              trigger: 'SCHEDULE',
+              question: null,
+              actorId: agent.createdById,
+              requestedBy: null,
+              request: {},
+              touchAgent: false,
+            }),
+          );
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'plan_limit_reached') {
+            break; // this studio is at its daily cap; try again next period
+          }
+          throw error;
+        }
+      }
+    });
+    for (const run of started) {
+      await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+    }
+    return started.length;
+  }
+
+  /** Starts every enabled audit agent that watches this experience. Called after an audit run. */
+  async onAuditFinished(orgId: string, projectId: string): Promise<number> {
+    if (!this.model) {
+      return 0;
+    }
+    const started: AgentRun[] = [];
+    await withTenant(this.db, orgId, async (tx) => {
+      const agents = await tx.agent.findMany({
+        where: {
+          orgId,
+          enabled: true,
+          template: 'AUDIT_ON_UPLOAD',
+          OR: [{ projectId: null }, { projectId }],
+        },
+        take: 20,
+      });
+      for (const agent of agents) {
+        try {
+          started.push(
+            await this.createRun(tx, {
+              orgId,
+              agent,
+              projectId,
+              trigger: 'AUDIT_UPLOAD',
+              question: null,
+              actorId: agent.createdById,
+              requestedBy: null,
+              request: {},
+            }),
+          );
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'plan_limit_reached') {
+            break;
+          }
+          throw error;
+        }
+      }
+    });
+    for (const run of started) {
+      await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+    }
+    return started.length;
+  }
+
+  // ───────────── internals ─────────────
+
+  private assertSetUp(): void {
+    if (!this.model) {
+      throw new AppError('conflict', NOT_SET_UP);
+    }
+  }
+
+  private async checkProject(
+    tx: TransactionClient,
+    orgId: string,
+    projectId: string | null,
+  ): Promise<string | null> {
+    if (!projectId) {
+      return null;
+    }
+    const project = await tx.project.findFirst({
+      where: { orgId, id: projectId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!project) {
+      throw new AppError('validation_failed', PROJECT_NOT_FOUND, [
+        { path: 'projectId', message: 'Unknown experience' },
+      ]);
+    }
+    return project.id;
+  }
+
+  private async createRun(
+    tx: TransactionClient,
+    input: {
+      orgId: string;
+      agent: Agent | null;
+      projectId: string | null;
+      trigger: AgentTrigger;
+      question: string | null;
+      actorId: string;
+      requestedBy: string | null;
+      request: RequestMeta;
+      touchAgent?: boolean;
+      conversationId?: string;
+    },
+  ): Promise<AgentRun> {
+    const now = this.clock();
+    if ((await this.runsToday(tx, input.orgId)) >= this.maxRunsPerDay) {
+      throw new AppError(
+        'plan_limit_reached',
+        `This studio has used its ${this.maxRunsPerDay} AI runs for today. They reset at midnight UTC.`,
+      );
+    }
+    const run = await tx.agentRun.create({
+      data: {
+        id: uuidv7(),
+        orgId: input.orgId,
+        agentId: input.agent?.id ?? null,
+        projectId: input.projectId,
+        trigger: input.trigger,
+        question: input.question,
+        actorId: input.actorId,
+        conversationId: input.conversationId ?? null,
+        nextProposals: [],
+      },
+    });
+    // Credits are held in the same transaction: no credits, no run.
+    await this.meter?.reserve(tx, input.orgId, {
+      purpose: meterPurpose(run),
+      refId: run.id,
+      actorUserId: input.requestedBy ?? input.actorId,
+    });
+    if (input.agent && input.touchAgent !== false) {
+      await tx.agent.update({ where: { id: input.agent.id }, data: { lastRunAt: now } });
+    }
+    await this.audit.record(
+      {
+        orgId: input.orgId,
+        actor: input.requestedBy ? { type: 'USER', userId: input.requestedBy } : { type: 'SYSTEM' },
+        action: 'agent_run.requested',
+        targetType: 'agent_run',
+        targetId: run.id,
+        metadata: {
+          trigger: input.trigger,
+          agentId: input.agent?.id ?? null,
+          onBehalfOf: input.actorId,
+        },
+        request: input.request,
+      },
+      tx,
+    );
+    return run;
+  }
+
+  private async finish(
+    orgId: string,
+    run: AgentRun,
+    data: {
+      status: 'SUCCEEDED' | 'FAILED';
+      headline?: string;
+      conclusion?: string;
+      nextProposals?: string[];
+      confidence?: 'LOW' | 'MEDIUM' | 'HIGH';
+      errorMessage?: string;
+      sources?: unknown[];
+      model?: string | null;
+      isMock?: boolean;
+      inputTokens?: number | null;
+      outputTokens?: number | null;
+      cacheReadTokens?: number | null;
+      peakInputTokens?: number | null;
+      toolCalls?: number;
+      proposals?: number;
+    },
+  ): Promise<void> {
+    const { model, sources, cacheReadTokens, ...rest } = data;
+    await withTenant(this.db, orgId, async (tx) => {
+      await tx.agentRun.updateMany({
+        where: { orgId, id: run.id },
+        data: {
+          ...rest,
+          ...(model !== undefined ? { model } : {}),
+          ...(sources ? { sources: sources as Prisma.InputJsonArray } : {}),
+          finishedAt: this.clock(),
+        },
+      });
+      if (!this.meter) return;
+      const purpose = meterPurpose(run);
+      // Charge what the model measurably used, even on a failed run; otherwise return the hold.
+      if (model && (data.inputTokens ?? 0) + (data.outputTokens ?? 0) > 0) {
+        await this.meter.settle(tx, orgId, {
+          purpose,
+          refId: run.id,
+          usage: {
+            provider: data.isMock ? 'mock' : 'anthropic',
+            model,
+            inputTokens: data.inputTokens ?? 0,
+            outputTokens: data.outputTokens ?? 0,
+            ...(cacheReadTokens ? { cacheReadTokens } : {}),
+            ...(data.peakInputTokens ? { peakInputTokens: data.peakInputTokens } : {}),
+          },
+        });
+      } else {
+        await this.meter.release(
+          tx,
+          orgId,
+          purpose,
+          run.id,
+          'The run ended before using the model',
+        );
+      }
+    });
+    await this.audit.record({
+      orgId,
+      actor: { type: 'SYSTEM' },
+      action: 'agent_run.finished',
+      outcome: data.status === 'SUCCEEDED' ? 'success' : 'failure',
+      targetType: 'agent_run',
+      targetId: run.id,
+      metadata: {
+        status: data.status,
+        trigger: run.trigger,
+        toolCalls: data.toolCalls ?? 0,
+        proposals: data.proposals ?? 0,
+        isMock: data.isMock ?? false,
+      },
+    });
+  }
+
+  /** What the model sees of a conversation for this run: context, notes and the recent window. */
+  private async conversationTurn(orgId: string, run: AgentRun) {
+    return withTenant(this.db, orgId, async (tx) => {
+      const conversation = await tx.conversation.findFirst({
+        where: { orgId, id: run.conversationId! },
+      });
+      if (!conversation) return null;
+      const messages = await tx.conversationMessage.findMany({
+        where: { orgId, conversationId: conversation.id, rewoundAt: null },
+        orderBy: { createdAt: 'asc' },
+        take: 1000,
+      });
+      const at = messages.findIndex(
+        (message) => message.role === 'USER' && message.runId === run.id,
+      );
+      const current = at >= 0 ? messages[at]! : null;
+      const before = at >= 0 ? messages.slice(0, at) : messages;
+      const window = before.slice(-CONVERSATION_WINDOW);
+      const [project, release, event] = await Promise.all([
+        conversation.projectId
+          ? tx.project.findFirst({
+              where: { orgId, id: conversation.projectId, deletedAt: null },
+              select: { id: true, name: true },
+            })
+          : null,
+        conversation.releaseId
+          ? tx.release.findFirst({
+              where: { orgId, id: conversation.releaseId },
+              select: { id: true, name: true },
+            })
+          : null,
+        conversation.eventId
+          ? tx.liveOpsEvent.findFirst({
+              where: { orgId, id: conversation.eventId },
+              select: { id: true, name: true },
+            })
+          : null,
+      ]);
+      return {
+        context: [
+          ...(project ? [{ label: 'experience', ...project }] : []),
+          ...(release ? [{ label: 'release', ...release }] : []),
+          ...(event ? [{ label: 'LiveOps event', ...event }] : []),
+        ],
+        notes: conversation.notes,
+        history: window.map((message) => ({ role: message.role, text: message.text })),
+        compacted: before.length - window.length,
+        message: current?.text ?? run.question ?? '',
+        needsTitle: conversation.titleSource === 'AUTO' && !conversation.title,
+        firstMessage: messages.find((message) => message.role === 'USER')?.text ?? '',
+      };
+    });
+  }
+
+  private runDtoFor(orgId: string, run: AgentRun): Promise<AgentRunDto> {
+    return withTenant(this.db, orgId, async (tx) => (await this.runDtos(tx, orgId, [run]))[0]!);
+  }
+
+  private async names(
+    tx: TransactionClient,
+    orgId: string,
+    ids: { agents: string[]; projects: string[]; users: string[] },
+  ) {
+    const unique = (list: string[]) => [...new Set(list)];
+    const [agents, projects, users] = await Promise.all([
+      tx.agent.findMany({
+        where: { orgId, id: { in: unique(ids.agents) } },
+        select: { id: true, name: true },
+      }),
+      tx.project.findMany({
+        where: { orgId, id: { in: unique(ids.projects) } },
+        select: { id: true, name: true },
+      }),
+      tx.user.findMany({
+        where: { id: { in: unique(ids.users) } },
+        select: { id: true, displayName: true },
+      }),
+    ]);
+    const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
+    return { agents: byId(agents), projects: byId(projects), users: byId(users) };
+  }
+
+  private async agentDtos(
+    tx: TransactionClient,
+    orgId: string,
+    rows: Agent[],
+  ): Promise<AgentDto[]> {
+    if (rows.length === 0) {
+      return [];
+    }
+    const ids = rows.map((row) => row.id);
+    const [lookup, lastRuns, pending] = await Promise.all([
+      this.names(tx, orgId, {
+        agents: [],
+        projects: rows.flatMap((row) => (row.projectId ? [row.projectId] : [])),
+        users: rows.map((row) => row.createdById),
+      }),
+      tx.agentRun.findMany({
+        where: { orgId, agentId: { in: ids } },
+        orderBy: [{ agentId: 'asc' }, { createdAt: 'desc' }],
+        distinct: ['agentId'],
+      }),
+      tx.taskDraft.findMany({
+        where: { orgId, status: 'PENDING', agentRun: { agentId: { in: ids } } },
+        select: { agentRun: { select: { agentId: true } } },
+      }),
+    ]);
+    const lastByAgent = new Map(lastRuns.map((run) => [run.agentId, run]));
+    const pendingByAgent = new Map<string, number>();
+    for (const draft of pending) {
+      const agentId = draft.agentRun?.agentId;
+      if (agentId) pendingByAgent.set(agentId, (pendingByAgent.get(agentId) ?? 0) + 1);
+    }
+    return rows.map((row) => {
+      const last = lastByAgent.get(row.id);
+      return {
+        id: row.id,
+        name: row.name,
+        template: row.template,
+        project: row.projectId ? (lookup.projects.get(row.projectId) ?? null) : null,
+        instructions: row.instructions,
+        reads: row.reads.filter((name): name is AgentDto['reads'][number] =>
+          (AGENT_READ_TOOL_NAMES as readonly string[]).includes(name),
+        ),
+        canPropose: row.canPropose,
+        schedule: row.schedule,
+        enabled: row.enabled,
+        createdBy: lookup.users.get(row.createdById) ?? {
+          id: row.createdById,
+          displayName: FORMER_MEMBER,
+        },
+        lastRun: last
+          ? {
+              id: last.id,
+              status: last.status,
+              headline: last.headline,
+              createdAt: last.createdAt.toISOString(),
+              finishedAt: iso(last.finishedAt),
+            }
+          : null,
+        pendingProposals: pendingByAgent.get(row.id) ?? 0,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    });
+  }
+
+  private async runDtos(
+    tx: TransactionClient,
+    orgId: string,
+    rows: AgentRun[],
+  ): Promise<AgentRunDto[]> {
+    if (rows.length === 0) {
+      return [];
+    }
+    const lookup = await this.names(tx, orgId, {
+      agents: rows.flatMap((row) => (row.agentId ? [row.agentId] : [])),
+      projects: rows.flatMap((row) => (row.projectId ? [row.projectId] : [])),
+      users: rows.map((row) => row.actorId),
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      agent: row.agentId ? (lookup.agents.get(row.agentId) ?? null) : null,
+      project: row.projectId ? (lookup.projects.get(row.projectId) ?? null) : null,
+      trigger: row.trigger,
+      question: row.question,
+      status: row.status,
+      headline: row.headline,
+      conclusion: row.conclusion,
+      nextProposals: row.nextProposals,
+      confidence: row.confidence,
+      model: row.model,
+      isMock: row.isMock,
+      inputTokens: row.inputTokens,
+      outputTokens: row.outputTokens,
+      peakInputTokens: row.peakInputTokens,
+      conversationId: row.conversationId,
+      toolCalls: row.toolCalls,
+      proposals: row.proposals,
+      errorMessage: row.errorMessage,
+      actor: lookup.users.get(row.actorId) ?? { id: row.actorId, displayName: FORMER_MEMBER },
+      createdAt: row.createdAt.toISOString(),
+      startedAt: iso(row.startedAt),
+      finishedAt: iso(row.finishedAt),
+    }));
+  }
+}
+
+function stepDto(row: AgentRunStep): AgentRunStepDto {
+  const summary = row.inputSummary;
+  return {
+    index: row.index,
+    kind: row.kind,
+    toolName: row.toolName,
+    decision: row.decision,
+    inputSummary:
+      summary && typeof summary === 'object' && !Array.isArray(summary)
+        ? (summary as AgentRunStepDto['inputSummary'])
+        : null,
+    outputSummary: row.outputSummary,
+    isError: row.isError,
+    durationMs: row.durationMs,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function denialText(reason: string): string {
+  switch (reason) {
+    case 'role_insufficient':
+      return 'the member this run acts for does not have that permission';
+    case 'actor_not_human':
+      return 'only a person may do that';
+    case 'not_member':
+      return 'the member this run acts for has left the studio';
+    default:
+      return `policy denied it (${reason})`;
+  }
+}
+
+const ROLE_NAMES: Record<string, string> = {
+  OWNER: 'Owner',
+  ADMIN: 'Administrator',
+  PROJECT_MANAGER: 'Project manager',
+  DEVELOPER: 'Developer',
+  ANALYST: 'Analyst',
+  VIEWER: 'Viewer',
+};
+
+function roleName(role: string): string {
+  return ROLE_NAMES[role] ?? role;
+}
+
+/** A model-written title, tidied: one line, no quotes or trailing period, at most 80 characters. */
+export function cleanTitle(raw: string): string | null {
+  const title = raw
+    .replace(/[\p{Cc}]+/gu, ' ')
+    .replace(/^["'“”‘’\s]+|["'“”‘’.\s]+$/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return title ? clip(title, 80) : null;
+}
+
+/** A title from the member's first message, for when the model gives none. */
+export function fallbackTitle(text: string): string {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ').slice(0, 8).join(' ');
+  return cleanTitle(words) ?? 'Conversation';
+}

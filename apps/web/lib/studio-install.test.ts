@@ -1,12 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { installCommands } from './studio';
-import { macInstaller, pluginFile, safeOrigin, windowsInstaller } from './studio-install';
+import {
+  macInstaller,
+  pluginFile,
+  publicOrigin,
+  safeOrigin,
+  windowsInstaller,
+} from './studio-install';
 
 describe('studio install', () => {
   it('fills the API address into the plugin', () => {
     const file = pluginFile('https://api.luaflow.example');
     expect(file).toContain('apiBase = "https://api.luaflow.example"');
     expect(file).not.toContain('__LUAFLOW_API_BASE__');
+  });
+
+  it('fills the site address the plugin checks for updates', () => {
+    expect(pluginFile('https://api.example', 'https://app.example')).toContain(
+      'siteBase = "https://app.example"',
+    );
+    expect(pluginFile('https://api.example', "https://x.example'; rm")).toContain('siteBase = ""');
+  });
+
+  it('removes old and duplicate plugin copies before installing', () => {
+    const windows = windowsInstaller('https://app.example');
+    expect(windows).toContain("$dir = Join-Path $env:LOCALAPPDATA 'Roblox\\Plugins'");
+    expect(windows).toContain("'LuaFlow.rbxmx'");
+    expect(windows).toContain("-Filter 'ShipLua (*).rbxmx'");
+    expect(windows).toContain('Restart Roblox Studio');
+    const mac = macInstaller('https://app.example');
+    expect(mac).toContain('LuaFlow.rbxmx');
+    expect(mac).toContain(`"$dir"/'ShipLua ('*').rbxmx'`);
+    expect(mac).toContain('Restart Roblox Studio');
   });
 
   it('refuses anything but a plain origin', () => {
@@ -19,11 +44,29 @@ describe('studio install', () => {
 
   it('writes installers that only download the plugin into the Plugins folder', () => {
     expect(windowsInstaller('https://app.example')).toContain(
-      "-Uri 'https://app.example/studio/LuaFlow.rbxmx'",
+      "-Uri 'https://app.example/studio/ShipLua.rbxmx'",
     );
     expect(macInstaller('https://app.example')).toContain('Documents/Roblox/Plugins');
     expect(installCommands('https://app.example').windows).toBe(
       'irm https://app.example/studio/install.ps1 | iex',
     );
+  });
+
+  it('uses the forwarded host, not the server address behind a proxy', () => {
+    const behindProxy = new Request('https://localhost:3000/studio/install.ps1', {
+      headers: { host: 'luaflow-web.onrender.com', 'x-forwarded-proto': 'https' },
+    });
+    expect(publicOrigin(behindProxy)).toBe('https://luaflow-web.onrender.com');
+    const forwarded = new Request('http://localhost:3000/x', {
+      headers: {
+        'x-forwarded-host': 'app.example, proxy.internal',
+        'x-forwarded-proto': 'https,http',
+      },
+    });
+    expect(publicOrigin(forwarded)).toBe('https://app.example');
+    const spoofed = new Request('http://localhost:3000/x', {
+      headers: { host: "evil.example'; rm -rf ~" },
+    });
+    expect(publicOrigin(spoofed)).toBe('http://localhost:3000');
   });
 });

@@ -1,6 +1,11 @@
 export { createPrismaClient, type DatabaseClient } from './client.js';
 export { isUniqueViolation, isForeignKeyViolation } from './errors.js';
-export { withTenant, type TenantContext, type TransactionClient } from './tenant.js';
+export {
+  withTenant,
+  withPlatformAdmin,
+  type TenantContext,
+  type TransactionClient,
+} from './tenant.js';
 export { Prisma } from './generated/prisma/client.js';
 export type {
   User,
@@ -8,6 +13,18 @@ export type {
   Organization,
   Membership,
   Invitation,
+  LiveOpsEvent,
+  BillingAccount,
+  CreditBucket,
+  CreditReservation,
+  CreditLedgerEntry,
+  AiUsageEvent,
+  BetaCode,
+  FeatureFlag,
+  Conversation,
+  ConversationMessage,
+  InviteLink,
+  OrgIcon,
   AuditLog,
   PasswordCredential,
   UserToken,
@@ -27,6 +44,11 @@ export type {
   AssistantRun,
   StudioPairing,
   StudioToken,
+  AgentToken,
+  TaskDraft,
+  Agent,
+  AgentRun,
+  AgentRunStep,
   HealthReport,
   AiReview,
   Project,
@@ -35,6 +57,19 @@ export type {
   Finding,
   FindingEvidence,
   FindingStatusChange,
+  Release,
+  Task,
+  TaskComment,
+  TaskDependency,
+  TaskEvent,
+  ExternalIdentity,
+  SignupTicket,
+  CampaignPlan,
+  AnalyticsWebhook,
+  AnalyticsWebhookEvent,
+  MetricObservation,
+  MetricFetch,
+  ConversationCheckpoint,
 } from './generated/prisma/client.js';
 export {
   OrgRole,
@@ -58,6 +93,17 @@ export {
   FeedbackSource,
   AssistantTask,
   StudioPairingStatus,
+  IdentityProvider,
+  AgentTemplate,
+  AgentSchedule,
+  AgentTrigger,
+  AgentStepKind,
+  ToolDecision,
+  BillingPlan,
+  SubscriptionStatus,
+  CreditBucketKind,
+  ReservationStatus,
+  CreditEntryKind,
 } from './generated/prisma/enums.js';
 export {
   assertRestrictedDatabaseRole,

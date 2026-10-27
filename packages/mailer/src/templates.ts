@@ -19,7 +19,7 @@ function layout(heading: string, paragraphs: string[], action: { label: string; 
   return `<!doctype html><html lang="en"><body style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px">
 <tr><td>
-<p style="margin:0 0 24px;font-weight:600;font-size:14px;color:#08090a">LuaFlow</p>
+<p style="margin:0 0 24px;font-weight:600;font-size:14px;color:#08090a">ShipLua</p>
 <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;color:#08090a">${escape(heading)}</h1>
 ${body}
 <p style="margin:24px 0"><a href="${escape(action.url)}" style="display:inline-block;background:#08090a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:6px;font-size:14px">${escape(action.label)}</a></p>
@@ -55,11 +55,11 @@ export function verificationEmail(input: {
   return message(
     'email_verification',
     input.to,
-    'Confirm your email for LuaFlow',
+    'Confirm your email for ShipLua',
     `Confirm your email, ${input.name}`,
     [
       'Confirm this address so we can send you security notices and invitations.',
-      `The link works once and expires in ${hours(input.validForMs)} hours. If you did not create a LuaFlow account, ignore this email.`,
+      `The link works once and expires in ${hours(input.validForMs)} hours. If you did not create a ShipLua account, ignore this email.`,
     ],
     { label: 'Confirm email', url: input.url },
   );
@@ -75,7 +75,7 @@ export function passwordResetEmail(input: {
   return message(
     'password_reset',
     input.to,
-    'Reset your LuaFlow password',
+    'Reset your ShipLua password',
     'Reset your password',
     [
       `Someone asked to reset the password for ${input.to}. If it was you, use the link below. It works once and expires in ${minutes} minutes.`,
@@ -97,8 +97,8 @@ export function invitationEmail(input: {
   return message(
     'invitation',
     input.to,
-    `${input.inviterName} invited you to ${input.orgName} on LuaFlow`,
-    `Join ${input.orgName} on LuaFlow`,
+    `${input.inviterName} invited you to ${input.orgName} on ShipLua`,
+    `Join ${input.orgName} on ShipLua`,
     [
       `${input.inviterName} invited you to join ${input.orgName} as ${/^[aeiou]/.test(role) ? 'an' : 'a'} ${role}.`,
       `Sign in or create an account with this email address to accept. The invitation expires on ${input.expiresAt.toUTCString()}.`,
@@ -126,4 +126,102 @@ export function contactEmail(input: {
 <p style="margin:0 0 16px;font-size:15px;line-height:24px;white-space:pre-wrap">${escape(input.message)}</p>
 <p style="margin:0;font-size:12px;color:#71717a">Reference ${escape(input.id)}</p></body></html>`;
   return { kind: 'contact', to: input.to, subject, text, html };
+}
+
+// ───────────── Billing notices (to studio owners) ─────────────
+
+const day = (date: Date) =>
+  date.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+export function paymentFailedEmail(input: {
+  to: string;
+  orgName: string;
+  graceEndsAt: Date;
+  url: string;
+}) {
+  return message(
+    'billing',
+    input.to,
+    `Payment failed for ${input.orgName} on ShipLua`,
+    'Your last payment did not go through',
+    [
+      `We could not charge the card for ${input.orgName}. Your plan stays on until ${day(input.graceEndsAt)} while you update it.`,
+      'After that the studio moves to the Free plan. Nothing in the studio is deleted: tasks, releases, experiences and history all stay.',
+    ],
+    { label: 'Update payment details', url: input.url },
+  );
+}
+
+export function trialEndingEmail(input: {
+  to: string;
+  orgName: string;
+  planName: string;
+  priceUsd: number;
+  endsAt: Date;
+  url: string;
+}) {
+  return message(
+    'billing',
+    input.to,
+    `Your ShipLua trial ends on ${day(input.endsAt)}`,
+    `Your ${input.planName} trial ends soon`,
+    [
+      `The free trial for ${input.orgName} ends on ${day(input.endsAt)}. Your card will then be charged $${input.priceUsd} a month for ${input.planName}.`,
+      'To avoid the charge, cancel before then from the billing page. Cancelling keeps your studio on the Free plan.',
+    ],
+    { label: 'Review billing', url: input.url },
+  );
+}
+
+export function subscriptionEndedEmail(input: { to: string; orgName: string; url: string }) {
+  return message(
+    'billing',
+    input.to,
+    `${input.orgName} is now on the Free plan`,
+    'Your subscription has ended',
+    [
+      `${input.orgName} is back on the Free plan with its monthly free credits. Purchased credits you still have keep working until they expire.`,
+      'Nothing in the studio was deleted. You can choose a plan again at any time.',
+    ],
+    { label: 'Open billing', url: input.url },
+  );
+}
+
+export function aiPausedEmail(input: { to: string; orgName: string; url: string }) {
+  return message(
+    'billing',
+    input.to,
+    `Hosted AI is on hold for ${input.orgName}`,
+    'Hosted AI is on hold for your studio',
+    [
+      `A payment for ${input.orgName} was disputed, so new hosted AI jobs are paused while it is looked at. Everything else in the studio keeps working and nothing is deleted.`,
+      'If you did not mean to dispute the payment, reply to this email and we will sort it out.',
+    ],
+    { label: 'Open billing', url: input.url },
+  );
+}
+
+export function lowCreditsEmail(input: {
+  to: string;
+  orgName: string;
+  remaining: number;
+  resetsAt: Date;
+  url: string;
+}) {
+  return message(
+    'billing',
+    input.to,
+    `${input.orgName} is running low on AI credits`,
+    'Your studio is running low on AI credits',
+    [
+      `${input.orgName} has ${input.remaining} AI credits left. Included credits reset on ${day(input.resetsAt)}.`,
+      'Tasks, releases and connected AI tools keep working without credits; only hosted AI jobs need them.',
+    ],
+    { label: 'See usage', url: input.url },
+  );
 }

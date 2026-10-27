@@ -4,11 +4,23 @@ import { DisplayNameSchema, EmailSchema, IdSchema } from './common.js';
 // Length bounds only; strength rules are enforced server-side by @luaflow/security.
 const PasswordInputSchema = z.string().min(1).max(128);
 
+/** Blank means none; the server checks the code itself. */
+export const AccessCodeSchema = z
+  .string()
+  .trim()
+  .max(40, 'Check the code and try again')
+  .transform((value) => (value === '' ? undefined : value));
+
+export const SignupModeSchema = z.object({ inviteOnly: z.boolean() });
+export type SignupMode = z.infer<typeof SignupModeSchema>;
+
 export const SignupRequestSchema = z
   .object({
     email: EmailSchema,
     password: PasswordInputSchema,
     displayName: DisplayNameSchema,
+    /** An invite or referral code; required while sign-up is invite-only. */
+    accessCode: AccessCodeSchema.optional(),
   })
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
@@ -102,3 +114,78 @@ export type MfaEnrollment = z.infer<typeof MfaEnrollmentSchema>;
 
 export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;
+
+// ───────────── Sign in with Roblox / Google ─────────────
+
+export const IdentityProviderSchema = z.enum(['roblox', 'google']);
+export type IdentityProviderId = z.infer<typeof IdentityProviderSchema>;
+
+export const IdentityProviderParamsSchema = z.object({ provider: IdentityProviderSchema }).strict();
+
+/** Which sign-in buttons to show. A provider is listed only when its OAuth client is configured. */
+export const AuthProvidersResponseSchema = z.object({
+  providers: z.array(IdentityProviderSchema),
+});
+export type AuthProvidersResponse = z.infer<typeof AuthProvidersResponseSchema>;
+
+/** Relative in-app path to land on after signing in. Anything else falls back to /app. */
+export const NextPathSchema = z
+  .string()
+  .max(256)
+  .regex(/^\/(?!\/)[\w\-./?=&%#]*$/)
+  .catch('/app');
+
+export const OAuthStartQuerySchema = z.object({ next: NextPathSchema.optional() });
+
+export const SignInCallbackQuerySchema = z.object({
+  code: z.string().min(1).max(2048).optional(),
+  state: z.string().min(1).max(256).optional(),
+  error: z.string().max(200).optional(),
+});
+
+export const OAuthLinkResponseSchema = z.object({ url: z.url() });
+export type OAuthLinkResponse = z.infer<typeof OAuthLinkResponseSchema>;
+
+/** Roblox does not share an email, so a first Roblox sign-in asks for one before creating the account. */
+export const FinishSignupRequestSchema = z
+  .object({
+    email: EmailSchema,
+    displayName: DisplayNameSchema,
+    accessCode: AccessCodeSchema.optional(),
+  })
+  .strict();
+export type FinishSignupRequest = z.infer<typeof FinishSignupRequestSchema>;
+
+export const PendingSignupSchema = z.object({
+  provider: IdentityProviderSchema,
+  /** Roblox username, to prefill the name field. */
+  suggestedName: z.string().nullable(),
+});
+export type PendingSignup = z.infer<typeof PendingSignupSchema>;
+
+export const LinkedIdentitySchema = z.object({
+  provider: IdentityProviderSchema,
+  label: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export type LinkedIdentity = z.infer<typeof LinkedIdentitySchema>;
+
+export const SignInMethodsSchema = z.object({
+  hasPassword: z.boolean(),
+  identities: z.array(LinkedIdentitySchema),
+  available: z.array(IdentityProviderSchema),
+});
+export type SignInMethods = z.infer<typeof SignInMethodsSchema>;
+
+/** Error codes the OAuth callback puts on /login?error=… */
+export const OAUTH_ERRORS = {
+  oauth_failed: 'Signing in did not finish. Try again.',
+  oauth_cancelled: 'Sign-in was cancelled.',
+  account_exists:
+    'An account with this email already exists. Log in with your password, then connect this sign-in method from Account settings.',
+  identity_in_use: 'That account is already connected to a different ShipLua user.',
+  account_unavailable: 'This account cannot sign in right now.',
+  signup_expired: 'That sign-up took too long. Start again.',
+} as const;
+export type OAuthErrorCode = keyof typeof OAUTH_ERRORS;

@@ -1,12 +1,13 @@
 'use client';
 
 import type { AiReviewFindingDto, SeverityDto } from '@luaflow/contracts';
-import { ChevronDown, Loader2, Sparkles } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge } from '@/components/states';
 import { CodeBlock } from '@/components/ui/code-block';
 import { SeverityBadge } from '@/components/ui/severity';
+import { ThoughtLine } from '@/components/ui/thought-line';
 import { cn } from '@/lib/cn';
 import { plural } from '@/lib/format';
 import { useAiReview } from '@/lib/queries';
@@ -95,10 +96,24 @@ export function AiReviewPanel({ projectId, runId }: { projectId: string; runId: 
         {review.isMock ? <DemoDataBadge label="Demo review" /> : null}
       </header>
       {working ? (
-        <p role="status" className="flex items-center gap-2 px-4 py-6 text-sm text-fg-2">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-          Reading the riskiest scripts. This usually takes a minute or two.
-        </p>
+        <div className="px-4 py-5">
+          {/* Steps come from the review's real status, never invented progress. */}
+          <ThoughtLine
+            label={review.status === 'QUEUED' ? 'Waiting for a worker' : 'Reviewing scripts'}
+            steps={
+              review.status === 'RUNNING'
+                ? [
+                    'Picked up by a worker',
+                    `Reading the ${plural(review.scriptCount, 'riskiest script')}`,
+                  ]
+                : []
+            }
+            collapsible={false}
+            showTimer={false}
+            fontSize={14}
+          />
+          <p className="mt-2 text-xs text-fg-3">This usually takes a minute or two.</p>
+        </div>
       ) : review.status === 'FAILED' ? (
         <p className="px-4 py-6 text-sm text-danger">{review.errorMessage}</p>
       ) : (

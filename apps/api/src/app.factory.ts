@@ -21,7 +21,15 @@ const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:
  * cross-site request has nothing to ride on; Studio sends no Origin header.
  */
 const STUDIO_ROUTE = /^\/v1\/studio\//;
+/** Bearer-only like the plugin; a browser Origin, if one is sent, must still be ours. */
+const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
+/** Roblox signs the exact body bytes, so this route keeps them; it sends no Origin header. */
+const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
+/** Stripe also signs the exact bytes; it sends no Origin header either. */
+const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/audits(\?|$)/;
+const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
+const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
   const { config, logger } = deps;
@@ -51,9 +59,26 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   // Only JSON request bodies. Form and text/plain bodies are the content types a cross-site
   // page can send without a CORS preflight, so refusing them is part of CSRF defense.
   fastify.removeContentTypeParser('text/plain');
+  // Same strict JSON parsing as Fastify's default, but read as text first so the webhook
+  // routes can check Roblox's and Stripe's signatures over the bytes they were actually sent.
+  const parseJson = fastify.getDefaultJsonParser('error', 'error');
+  fastify.removeContentTypeParser('application/json');
+  fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    const text = typeof body === 'string' ? body : body.toString('utf8');
+    if (ROBLOX_WEBHOOK_ROUTE.test(request.url) || STRIPE_WEBHOOK_ROUTE.test(request.url)) {
+      (request as FastifyRequest & { rawBody?: string }).rawBody = text;
+    }
+    void parseJson(request, text, done);
+  });
   fastify.addContentTypeParser(
     'application/octet-stream',
     { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES },
+    (_request, body, done) => done(null, body),
+  );
+  // Studio icons are the only image bodies; they are refused on every other route below.
+  fastify.addContentTypeParser(
+    ICON_TYPES,
+    { parseAs: 'buffer', bodyLimit: 512 * 1024 },
     (_request, body, done) => done(null, body),
   );
 
@@ -97,6 +122,8 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
           redis: new Redis(config.redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false }),
         }
       : {}),
+    // In development a stopped Redis should not take every route down; production fails closed.
+    skipOnError: !config.isProduction,
     keyGenerator: (request: FastifyRequest) => request.ip,
     errorResponseBuilder: (request, context) => {
       const body: ErrorResponse = {
@@ -116,12 +143,19 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     if (
       UNSAFE_METHODS.has(request.method) &&
       !STUDIO_ROUTE.test(request.url) &&
+      !(MCP_ROUTE.test(request.url) && request.headers.origin === undefined) &&
+      !(ROBLOX_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
+      // Server-to-server from Stripe; authenticated by its signature, not a browser origin.
+      !(STRIPE_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       !isAllowedOrigin(request, config.webOrigins)
     ) {
       return sendError(reply, request, 403, 'csrf_failed', 'Request origin is not allowed.');
     }
     const contentType = (request.headers['content-type'] ?? '').toLowerCase();
     if (contentType.startsWith('application/octet-stream') && !isUploadRoute(request.url)) {
+      return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
+    }
+    if (isImage(contentType) && !ICON_ROUTE.test(request.url)) {
       return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
     }
   });
@@ -134,8 +168,9 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     const hasBody = length !== undefined && length !== '0';
     const contentType = request.headers['content-type'] ?? '';
     const isUpload =
-      isUploadRoute(request.url) &&
-      contentType.toLowerCase().startsWith('application/octet-stream');
+      (isUploadRoute(request.url) &&
+        contentType.toLowerCase().startsWith('application/octet-stream')) ||
+      (ICON_ROUTE.test(request.url) && isImage(contentType.toLowerCase()));
     if (hasBody && !isUpload && !contentType.toLowerCase().startsWith('application/json')) {
       return sendError(reply, request, 415, 'validation_failed', 'Request bodies must be JSON.');
     }
@@ -143,6 +178,10 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
 
   await app.init();
   return app;
+}
+
+function isImage(contentType: string): boolean {
+  return ICON_TYPES.some((type) => contentType.startsWith(type));
 }
 
 function isUploadRoute(url: string): boolean {

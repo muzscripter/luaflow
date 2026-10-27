@@ -7,6 +7,10 @@ export const ShowcaseGameSchema = z.object({
   studio: z.string(),
   url: z.url(),
   iconUrl: z.url().nullable(),
+  /** 16:9 game picture from Roblox; null when there is none. */
+  thumbnailUrl: z.url().nullable(),
+  /** Every wide picture Roblox has for the game (first is thumbnailUrl), at most 10. */
+  media: z.array(z.url()).max(10).default([]),
   /** Players in the game right now; null when Roblox could not be reached. */
   playing: z.number().int().nonnegative().nullable(),
   visits: z.number().int().nonnegative().nullable(),

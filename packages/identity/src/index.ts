@@ -4,6 +4,7 @@ export {
   type AuthenticatedSession,
   type IssuedSession,
   type PendingMfa,
+  type SignupGate,
 } from './identity.service.js';
 export { toUserDto } from './mappers.js';
 export type { Clock } from './clock.js';
@@ -19,3 +20,17 @@ export {
   type SecondFactorMethod,
   type TotpEnrollment,
 } from './mfa.service.js';
+export {
+  SocialSignInService,
+  SocialSignInError,
+  type SocialResult,
+  type SocialSignInOptions,
+} from './social.service.js';
+export {
+  GoogleSignIn,
+  OidcError,
+  RobloxSignIn,
+  type ExternalProfile,
+  type IdentityProviderPort,
+  type OidcClientOptions,
+} from './oidc.js';

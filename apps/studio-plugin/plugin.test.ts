@@ -10,13 +10,14 @@ describe('Studio plugin package', () => {
   it('is a model with the plugin script and its modules', () => {
     const project = parseRobloxXml(Buffer.from(template), 'rbxmx');
     expect(project.scripts.map((s) => `${s.className} ${s.path}`).sort()).toEqual([
-      'ModuleScript LuaFlow.Api',
-      'ModuleScript LuaFlow.Config',
-      'ModuleScript LuaFlow.Snapshot',
-      'ModuleScript LuaFlow.Ui',
-      'Script LuaFlow',
+      'ModuleScript ShipLua.Api',
+      'ModuleScript ShipLua.Config',
+      'ModuleScript ShipLua.Snapshot',
+      'ModuleScript ShipLua.Ui',
+      'Script ShipLua',
     ]);
     expect(template).toContain('__LUAFLOW_API_BASE__');
+    expect(template).toContain('__LUAFLOW_SITE_BASE__');
     expect(template).not.toContain('__LUAFLOW_VERSION__');
   });
 

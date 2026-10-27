@@ -2,8 +2,12 @@ export {
   RobloxApiError,
   type ApiKeyInfo,
   type AuthorizationRequest,
+  type BenchmarkQuery,
+  type BenchmarkResult,
+  type BenchmarkType,
   type GrantedScope,
   type MetricGranularity,
+  type MetricPointStatus,
   type MetricQuery,
   type MetricSeries,
   type OAuthTokens,
@@ -15,6 +19,7 @@ export {
 export {
   RobloxHttpAdapter,
   parseIntrospection,
+  parseBenchmark,
   parseMetricSeries,
   type RobloxHttpOptions,
 } from './roblox-http.js';

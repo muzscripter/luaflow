@@ -6,8 +6,12 @@ import { ShowcaseResponseSchema, type ShowcaseResponse } from '@luaflow/contract
  * nothing to show, so the page simply leaves those sections out.
  */
 export async function getShowcase(): Promise<ShowcaseResponse | null> {
-  const origin =
-    process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
+  const internal = process.env.API_INTERNAL_URL;
+  const origin = internal
+    ? /^https?:\/\//.test(internal)
+      ? internal
+      : `http://${internal}`
+    : (process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000');
   try {
     const response = await fetch(`${origin}/v1/public/showcase`, {
       next: { revalidate: 60 },

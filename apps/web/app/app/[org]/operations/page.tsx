@@ -1,39 +1,191 @@
 'use client';
 
-import { ListChecks } from 'lucide-react';
-import { ComingSoon } from '@/components/app/coming-soon';
+import { Bot, ListChecks, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+import { useOrg } from '@/components/app/org-context';
+import { PageBody, PageHeader } from '@/components/app/page-header';
+import { QueryState } from '@/components/app/query-state';
+import { AgentCards } from '@/components/ops/agent-cards';
+import { AgentCreator } from '@/components/ops/agent-creator';
+import { RunList } from '@/components/ops/run-list';
+import { RunView } from '@/components/ops/run-view';
+import { EmptyState, ErrorState } from '@/components/states';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/misc';
+import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
+import { useAgentRuns, useAgents } from '@/lib/agents';
+import { cn } from '@/lib/cn';
 
-const STAGES = ['Proposed', 'Validated', 'Approved', 'Applied', 'Verified'];
+const TABS = [
+  { value: 'agents', label: 'Agents' },
+  { value: 'runs', label: 'Runs' },
+  { value: 'approvals', label: 'Approvals' },
+  { value: 'chat', label: 'Assistant' },
+] as const;
+type Tab = (typeof TABS)[number]['value'];
+
+function OperationsView() {
+  const { org, can, href } = useOrg();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // Old links to the Ask tab open the assistant.
+  const requested = params.get('tab') === 'ask' ? 'chat' : params.get('tab');
+  const tab: Tab = TABS.find((t) => t.value === requested)?.value ?? 'agents';
+  const runId = params.get('run') ?? undefined;
+  const chat = params.get('c') ?? undefined;
+  const agents = useAgents(org.id);
+  const runs = useAgentRuns(org.id);
+  const drafts = useTaskDrafts(org.id);
+  const provider = agents.data?.provider;
+  const pending = drafts.data ?? [];
+
+  function go(next: { tab?: Tab; run?: string | null; c?: string | null }) {
+    const search = new URLSearchParams(params.toString());
+    if (next.tab) search.set('tab', next.tab);
+    if (next.run === null) search.delete('run');
+    else if (next.run) search.set('run', next.run);
+    if (next.c === null) search.delete('c');
+    else if (next.c) search.set('c', next.c);
+    const query = search.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+  const openRun = (id: string) => go({ tab: 'runs', run: id });
+
+  return (
+    <>
+      <PageHeader
+        title="Agents and approvals"
+        description="Agents and an assistant that read your studio and say what needs a person. They can propose tasks and plans; nothing happens until someone approves it."
+        actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
+        meta={
+          agents.data?.model && provider === 'anthropic' ? (
+            <span className="font-mono">Runs on {agents.data.model}</span>
+          ) : null
+        }
+      />
+      <PageBody className="space-y-4">
+        {provider === 'off' ? (
+          <ErrorState title="AI operations are not set up on this server">
+            An administrator needs to add an Anthropic API key. Tasks, releases and audits keep
+            working without it.
+          </ErrorState>
+        ) : null}
+        <div
+          role="tablist"
+          aria-label="Section"
+          className="inline-flex h-9 rounded-md bg-bg-subtle p-0.5 hairline"
+        >
+          {TABS.map((option) => {
+            const count =
+              option.value === 'approvals' && pending.length > 0 ? pending.length : null;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={tab === option.value}
+                onClick={() => go({ tab: option.value, run: null, c: null })}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-[5px] px-3 text-sm text-fg-3 hover:text-fg',
+                  tab === option.value && 'bg-surface-3 text-fg',
+                )}
+              >
+                {option.label}
+                {count ? (
+                  <span className="rounded-sm bg-accent/[0.15] px-1 font-mono text-2xs text-fg tabular-nums">
+                    {count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+
+        {tab === 'agents' ? (
+          <QueryState query={agents} loading={<Skeleton className="h-48 w-full" />}>
+            {({ items }) =>
+              items.length === 0 ? (
+                <EmptyState
+                  icon={Bot}
+                  title="No agents yet"
+                  action={can('agent.manage') ? <AgentCreator /> : undefined}
+                >
+                  An agent reads what you allow, on the schedule you pick, acting with your role and
+                  never more. Start with a studio watcher or a release guard.
+                </EmptyState>
+              ) : (
+                <AgentCards
+                  agents={items}
+                  onOpenRun={openRun}
+                  onOpenApprovals={() => go({ tab: 'approvals' })}
+                />
+              )
+            }
+          </QueryState>
+        ) : null}
+
+        {tab === 'runs' ? (
+          runId ? (
+            <RunView runId={runId} onBack={() => go({ run: null })} />
+          ) : (
+            <QueryState query={runs} loading={<Skeleton className="h-48 w-full" />}>
+              {(items) =>
+                items.length === 0 ? (
+                  <EmptyState icon={Sparkles} title="No runs yet">
+                    Run an agent, or ask your studio a question. Every run lists what it read and
+                    what it concluded.
+                  </EmptyState>
+                ) : (
+                  <RunList runs={items} onOpen={openRun} />
+                )
+              }
+            </QueryState>
+          )
+        ) : null}
+
+        {tab === 'approvals' ? (
+          pending.length === 0 ? (
+            <EmptyState icon={ListChecks} title="Nothing waiting for you">
+              Tasks an agent or an AI tool proposes land here until someone who can create tasks
+              accepts or dismisses them.
+            </EmptyState>
+          ) : (
+            <section className="rounded-lg bg-surface p-4 hairline">
+              <p className="mb-3 text-xs text-fg-3">
+                {can('task.write')
+                  ? 'Accept a proposal to add it to the board as your task, or dismiss it.'
+                  : 'Someone who can create tasks decides on these.'}
+              </p>
+              <DraftList items={pending} />
+            </section>
+          )
+        ) : null}
+
+        {tab === 'chat' && provider !== 'off' ? (
+          <EmptyState
+            icon={Sparkles}
+            title="The assistant has its own workspace now"
+            action={
+              <Button asChild size="sm">
+                <Link href={href(chat ? `/ai?c=${chat}` : '/ai')}>Open the AI workspace</Link>
+              </Button>
+            }
+          >
+            Your conversations, with the sources each answer read and the plans it proposed.
+          </EmptyState>
+        ) : null}
+      </PageBody>
+    </>
+  );
+}
 
 export default function OperationsPage() {
   return (
-    <>
-      <ComingSoon
-        title="AI Operations"
-        icon={ListChecks}
-        summary="Plans to fix findings and run routine work, written by an AI agent and carried out only after a person on your team approves each change."
-        points={[
-          'Every operation moves through five stages: proposed, validated, approved, applied and verified. Nothing skips a stage.',
-          'Approval is always a person. The agent cannot approve its own work, raise its own permissions or touch a live game without sign-off.',
-          'Changes are validated against a fresh audit before approval and verified by another audit after.',
-          'Prices are never changed automatically.',
-        ]}
-        dependsOn="Roblox connections and the background job system, both in development."
-        today="Each finding already includes a proposed fix you can review and apply in Studio yourself."
-      />
-      <div className="mx-auto -mt-2 max-w-6xl px-4 pb-10 sm:px-6 lg:px-8">
-        <ol
-          aria-label="Operation lifecycle"
-          className="flex flex-wrap items-center gap-2 text-2xs text-fg-3"
-        >
-          {STAGES.map((stage, index) => (
-            <li key={stage} className="flex items-center gap-2">
-              <span className="rounded-sm px-2 py-1 hairline">{stage}</span>
-              {index < STAGES.length - 1 ? <span aria-hidden>→</span> : null}
-            </li>
-          ))}
-        </ol>
-      </div>
-    </>
+    <Suspense>
+      <OperationsView />
+    </Suspense>
   );
 }

@@ -9,6 +9,7 @@ import { LocalDevKms } from '@luaflow/security';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { createApp } from '../src/app.factory.js';
+import type { AppDependencies } from '../src/app.module.js';
 
 export const WEB_ORIGIN = 'http://localhost:3000';
 
@@ -35,7 +36,10 @@ export interface TestApp {
   close: () => Promise<void>;
 }
 
-export async function startTestApp(env: Record<string, string> = {}): Promise<TestApp> {
+export async function startTestApp(
+  env: Record<string, string> = {},
+  deps: Partial<AppDependencies> = {},
+): Promise<TestApp> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error('DATABASE_URL is required for e2e tests');
@@ -63,7 +67,7 @@ export async function startTestApp(env: Record<string, string> = {}): Promise<Te
   const mailer = new MemoryMailer();
   const kms = new LocalDevKms(randomBytes(32).toString('base64'), 'test');
   const jobs = new MemoryTransport();
-  const app = await createApp({ config, db, logger, mailer, kms, jobs });
+  const app = await createApp({ config, db, logger, mailer, kms, jobs, ...deps });
   const http = app.getHttpAdapter().getInstance();
   return {
     app,

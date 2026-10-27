@@ -23,7 +23,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <div className="mx-auto max-w-md p-8">
         <ErrorState
-          title="LuaFlow could not be reached"
+          title="ShipLua could not be reached"
           action={
             <Button size="sm" onClick={() => void me.refetch()}>
               Try again

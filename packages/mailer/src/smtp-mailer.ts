@@ -20,7 +20,7 @@ export class SmtpMailer implements Mailer {
       subject: message.subject,
       text: message.text,
       html: message.html,
-      headers: { 'X-LuaFlow-Kind': message.kind },
+      headers: { 'X-ShipLua-Kind': message.kind },
     });
   }
 }
