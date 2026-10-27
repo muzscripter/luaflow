@@ -10,6 +10,7 @@ export function GET(request: NextRequest) {
   const { windows, mac } = installCommands(publicOrigin(request));
   return Response.json(
     { version: STUDIO_PLUGIN_VERSION, install: { windows, mac } },
-    { headers: { 'cache-control': 'public, max-age=300' } },
+    // The commands carry the request's host, so a shared cache must never keep them.
+    { headers: { 'cache-control': 'no-store' } },
   );
 }
