@@ -39,16 +39,14 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: 'Games',
     items: [
       { path: '/audits', label: 'Guardian', icon: ShieldCheck },
+      { path: '/analytics', label: 'Analytics', icon: BarChart3 },
       { path: '/monetization', label: 'Monetization', icon: Coins },
     ],
   },
   {
     // Planned areas stay grouped and marked so they never read as working features.
     label: 'Planned',
-    items: [
-      { path: '/liveops', label: 'LiveOps', icon: CalendarRange, soon: true },
-      { path: '/analytics', label: 'Analytics', icon: BarChart3, soon: true },
-    ],
+    items: [{ path: '/liveops', label: 'LiveOps', icon: CalendarRange, soon: true }],
   },
   {
     label: 'Studio',

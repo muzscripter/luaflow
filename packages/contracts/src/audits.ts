@@ -210,3 +210,20 @@ export const ScriptCheckResponseSchema = z.object({
   findings: z.array(ScriptCheckFindingSchema),
 });
 export type ScriptCheckResponse = z.infer<typeof ScriptCheckResponseSchema>;
+
+/** Findings per finished audit and what is open now, for the Analytics page. */
+export const GuardianTrendSchema = z.object({
+  /** Finished audits, oldest first, at most 30. */
+  runs: z.array(
+    z.object({
+      id: IdSchema,
+      createdAt: z.iso.datetime(),
+      total: z.number().int(),
+      bySeverity: z.record(SeveritySchema, z.number().int()),
+      scriptCount: z.number().int().nullable(),
+    }),
+  ),
+  openByCategory: z.array(z.object({ category: z.string(), count: z.number().int() })),
+  openBySeverity: z.record(SeveritySchema, z.number().int()),
+});
+export type GuardianTrendDto = z.infer<typeof GuardianTrendSchema>;

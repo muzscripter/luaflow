@@ -18,6 +18,7 @@ import {
   type FindingDto,
   type FindingListQuery,
   type FindingTransitionRequest,
+  type GuardianTrendDto,
   type ProjectDto,
   type ProjectsLiveResponse,
   type UpdateProjectRequest,
@@ -171,6 +172,15 @@ export class ProjectsController {
   ): Promise<{ items: AuditRunDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.audits.listRuns(ctx, params.projectId) };
+  }
+
+  @Get('projects/:projectId/guardian-trend')
+  async guardianTrend(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+  ): Promise<GuardianTrendDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.audits.trend(ctx, params.projectId);
   }
 
   @Get('projects/:projectId/audit-runs/:auditRunId')

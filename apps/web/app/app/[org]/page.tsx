@@ -7,7 +7,7 @@ import type {
   ProjectDto,
   TaskSummaryDto,
 } from '@luaflow/contracts';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -15,7 +15,9 @@ import { useOrg } from '@/components/app/org-context';
 import { PageBody } from '@/components/app/page-header';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
+import { Sparkline } from '@/components/ui/sparkline';
 import { GameCards } from '@/components/app/game-cards';
+import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { Avatar, StatusIcon } from '@/components/work/icons';
 import { NewReleaseDialog, ReleaseBar, TargetDate } from '@/components/work/release-parts';
 import { NewTaskDialog } from '@/components/work/new-task-dialog';
@@ -89,7 +91,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         <h1 className="mt-3 max-w-4xl text-[28px] leading-[1.1] font-semibold tracking-[-0.035em] text-balance sm:text-[40px] lg:text-[46px]">
           {empty ? `${org.name} is set up. Plan the first piece of work.` : headline(data)}
         </h1>
-        <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-5">
+        <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-3 lg:grid-cols-6">
           <Count label="Open tasks" value={data.counts.open} />
           <Count label="In progress" value={data.counts.inProgress} />
           <Count
@@ -98,7 +100,19 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
             tone={data.counts.overdue > 0 ? 'danger' : undefined}
           />
           <Count label="Due this week" value={data.counts.dueThisWeek} />
-          <Count label="Done in 7 days" value={data.counts.doneLast7Days} wide />
+          <Count
+            label="Done in 7 days"
+            value={data.counts.doneLast7Days}
+            trend={data.trends.done}
+            trendLabel="done per day, last 28 days"
+          />
+          <Count
+            label="Critical findings"
+            value={data.trends.criticalOpen.at(-1) ?? 0}
+            tone={(data.trends.criticalOpen.at(-1) ?? 0) > 0 ? 'danger' : undefined}
+            trend={data.trends.criticalOpen}
+            trendLabel="open at the end of each day, last 28 days"
+          />
         </dl>
       </header>
       <PageBody className="space-y-10 lg:space-y-12">
@@ -115,6 +129,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         ) : (
           <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
             <div className="min-w-0 space-y-10 lg:space-y-12">
+              <Proposals />
               <Attention items={data.attention} />
               <Releases data={data} tasks={tasks.data ?? []} />
               <ActivityFeed items={data.activity} />
@@ -167,15 +182,18 @@ function Count({
   label,
   value,
   tone,
-  wide,
+  trend,
+  trendLabel,
 }: {
   label: string;
   value: number;
   tone?: 'danger' | undefined;
-  wide?: boolean;
+  /** Daily values, oldest first; drawn as a small line under the number. */
+  trend?: number[];
+  trendLabel?: string;
 }) {
   return (
-    <div className={cn('bg-bg px-4 py-3.5', wide && 'col-span-2 sm:col-span-1')}>
+    <div className="bg-bg px-4 py-3.5">
       <dt className="text-xs text-fg-3">{label}</dt>
       <dd
         className={cn(
@@ -185,7 +203,39 @@ function Count({
       >
         {formatNumber(value)}
       </dd>
+      {trend && trend.some((v) => v > 0) ? (
+        <dd className="mt-2" title={trendLabel}>
+          <Sparkline values={trend} />
+          {trendLabel ? <span className="sr-only">{trendLabel}</span> : null}
+        </dd>
+      ) : null}
     </div>
+  );
+}
+
+const PROPOSALS_SHOWN = 3;
+
+/** Task proposals from agents and coding tools waiting for a person. Hidden when there are none. */
+function Proposals() {
+  const { org, href } = useOrg();
+  const drafts = useTaskDrafts(org.id);
+  const pending = (drafts.data ?? []).filter((draft) => draft.status === 'PENDING');
+  if (pending.length === 0) return null;
+  return (
+    <Section
+      title="Waiting for you"
+      action={
+        <SectionLink href={href('/operations?tab=approvals')}>
+          {pending.length > PROPOSALS_SHOWN ? `All ${pending.length} proposals` : 'All proposals'}
+        </SectionLink>
+      }
+    >
+      <p className="mb-3 flex items-center gap-2 text-xs text-fg-3">
+        <Sparkles className="size-3.5" aria-hidden />
+        Proposed tasks. Nothing reaches the board until you accept it.
+      </p>
+      <DraftList items={pending.slice(0, PROPOSALS_SHOWN)} />
+    </Section>
   );
 }
 

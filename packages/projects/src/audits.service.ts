@@ -3,12 +3,15 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   LuauBundleSchema,
+  SeveritySchema,
   StudioSnapshotSchema,
   type AuditReportDto,
   type AuditRunDto,
   type FindingDto,
   type FindingListQuery,
   type FindingTransitionRequest,
+  type GuardianTrendDto,
+  type SeverityDto,
   type UploadFormat,
 } from '@luaflow/contracts';
 import {
@@ -79,6 +82,11 @@ const SOURCE_KIND: Record<AuditUpload['format'], SourceKind> = {
 const ACTIVE = ['OPEN', 'ACKNOWLEDGED'] as const;
 const MAX_EXCERPT = 2000;
 const MAX_RUNS_LISTED = 50;
+/** Finished audits shown on the trend chart. */
+const TREND_RUNS = 30;
+
+const emptySeverityCounts = (): Record<SeverityDto, number> =>
+  Object.fromEntries(SeveritySchema.options.map((s) => [s, 0])) as Record<SeverityDto, number>;
 
 const toSeverity = (s: EngineFinding['severity']) => s.toUpperCase() as FindingSeverity;
 const toConfidence = (c: EngineFinding['confidence']) =>
@@ -278,6 +286,55 @@ export class AuditsService {
       });
       const people = await this.peopleFor(runs);
       return runs.map((run) => toAuditRunDto(run, people.get(run.requestedById ?? '') ?? null));
+    });
+  }
+
+  /** Findings per finished audit plus what is open now. Counts only; nothing is projected. */
+  async trend(ctx: MembershipContext, projectId: string): Promise<GuardianTrendDto> {
+    await this.authorizer.assertAllowed(ctx, 'finding.read');
+    return withTenant(this.db, ctx.org.id, async (tx) => {
+      await this.projects.find(tx, ctx.org.id, projectId);
+      const [runs, byCategory, bySeverity] = await Promise.all([
+        tx.auditRun.findMany({
+          where: { projectId, status: 'SUCCEEDED' },
+          orderBy: { createdAt: 'desc' },
+          take: TREND_RUNS,
+          include: { sourceSnapshot: { select: { scriptCount: true } } },
+        }),
+        tx.finding.groupBy({
+          by: ['category'],
+          where: { projectId, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+          _count: { _all: true },
+        }),
+        tx.finding.groupBy({
+          by: ['severity'],
+          where: { projectId, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+          _count: { _all: true },
+        }),
+      ]);
+      return {
+        runs: runs.reverse().map((run) => {
+          const summary = run.summary as AuditReportDto['summary'];
+          const counts = emptySeverityCounts();
+          for (const [severity, count] of Object.entries(summary?.bySeverity ?? {})) {
+            counts[severity.toUpperCase() as SeverityDto] = count;
+          }
+          return {
+            id: run.id,
+            createdAt: run.createdAt.toISOString(),
+            total: summary?.total ?? run.findingsTotal,
+            bySeverity: counts,
+            scriptCount: run.sourceSnapshot?.scriptCount ?? null,
+          };
+        }),
+        openByCategory: byCategory
+          .map((row) => ({ category: row.category, count: row._count._all }))
+          .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category)),
+        openBySeverity: bySeverity.reduce((acc, row) => {
+          acc[row.severity] = row._count._all;
+          return acc;
+        }, emptySeverityCounts()),
+      };
     });
   }
 
