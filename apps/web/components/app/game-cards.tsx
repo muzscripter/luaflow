@@ -113,7 +113,7 @@ function GameCard({
           </p>
           <p className="truncate text-xs text-white/60">
             {project.lastAudit?.finishedAt
-              ? `Audited ${timeAgo(project.lastAudit.finishedAt)}`
+              ? `Reviewed ${timeAgo(project.lastAudit.finishedAt)}`
               : 'No code review yet'}
           </p>
         </div>
