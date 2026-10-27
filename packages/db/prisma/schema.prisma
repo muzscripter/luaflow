@@ -418,6 +418,19 @@ model Project {
   analyticsEvents    AnalyticsWebhookEvent[]
   campaignPlans      CampaignPlan[]
 
+  analyticsIngestKeys AnalyticsIngestKey[]
+  analyticsSettings   AnalyticsSettings?
+  sdkEvents           AnalyticsEvent[]
+  analyticsPlayers    AnalyticsPlayer[]
+  analyticsPlayerDays AnalyticsPlayerDay[]
+  ingestRejections    AnalyticsIngestRejection[]
+  savedAnalyses       SavedAnalysis[]
+  dashboards          Dashboard[]
+  segments            Segment[]
+  experiments         Experiment[]
+  remoteConfigs       RemoteConfig[]
+  anomalies           AnalyticsAnomaly[]
+
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
   @@index([orgId, status])
@@ -2349,4 +2362,466 @@ model InboxState {
 
   @@id([userId, itemKey])
   @@map("inbox_states")
+}
+
+// ───────────── ShipLua analytics: SDK ingestion, players, saved analysis ─────────────
+// Raw events come from the ShipLua Roblox SDK running in game servers, authenticated with a
+// per-experience ingest key. Roblox's own Analytics Query API data stays in metric_observations.
+
+enum AnalyticsEnvironment {
+  LIVE
+  TEST
+}
+
+/// A write-only key a game server uses to send events. Only a SHA-256 of the secret is stored.
+/// Read by hash before the tenant is known (like studio_tokens), so this table has no RLS.
+model AnalyticsIngestKey {
+  id          String               @id @db.Uuid
+  orgId       String               @map("org_id") @db.Uuid
+  projectId   String               @map("project_id") @db.Uuid
+  label       String               @db.VarChar(60)
+  environment AnalyticsEnvironment @default(LIVE)
+  /// First characters of the key, shown so people can tell keys apart ("slk_live_ab12").
+  prefix      String               @db.VarChar(24)
+  secretHash  Bytes                @map("secret_hash")
+  createdById String               @map("created_by_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt  DateTime?            @map("last_used_at") @db.Timestamptz(3)
+  revokedAt   DateTime?            @map("revoked_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([secretHash])
+  @@unique([orgId, id])
+  @@index([orgId, projectId])
+  @@map("analytics_ingest_keys")
+}
+
+/// Per-experience analytics settings. The salt pseudonymizes Roblox user ids: events store
+/// HMAC(salt, userId), never the id itself.
+model AnalyticsSettings {
+  orgId            String    @map("org_id") @db.Uuid
+  projectId        String    @map("project_id") @db.Uuid
+  playerSalt       Bytes     @map("player_salt")
+  /// How long raw events are kept; rollups are kept as long as the experience exists.
+  rawRetentionDays Int       @default(90) @map("raw_retention_days")
+  sdkVersion       String?   @map("sdk_version") @db.VarChar(16)
+  firstEventAt     DateTime? @map("first_event_at") @db.Timestamptz(3)
+  lastEventAt      DateTime? @map("last_event_at") @db.Timestamptz(3)
+  lastTestEventAt  DateTime? @map("last_test_event_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([orgId, projectId])
+  @@map("analytics_settings")
+}
+
+/// One event from the SDK. Deduplicated by the SDK's own event id. Properties are data from a
+/// game server: never instructions, and size-limited on ingest.
+model AnalyticsEvent {
+  id           String               @id @db.Uuid
+  orgId        String               @map("org_id") @db.Uuid
+  projectId    String               @map("project_id") @db.Uuid
+  environment  AnalyticsEnvironment
+  /// The SDK's id for the event, unique per experience; repeats are dropped.
+  eventKey     String               @map("event_key") @db.VarChar(64)
+  /// session_start, session_end, design, progression, resource, purchase, error, performance,
+  /// funnel or exposure.
+  category     String               @db.VarChar(24)
+  /// Colon-separated path, e.g. "Quest:Complete:Q1" or "Tutorial:Step3".
+  name         String               @db.VarChar(160)
+  playerKey    String?              @map("player_key") @db.Char(32)
+  sessionId    String?              @map("session_id") @db.VarChar(64)
+  value        Float?
+  currency     String?              @db.VarChar(40)
+  occurredAt   DateTime             @map("occurred_at") @db.Timestamptz(3)
+  receivedAt   DateTime             @default(now()) @map("received_at") @db.Timestamptz(3)
+  placeVersion Int?                 @map("place_version")
+  build        String?              @db.VarChar(40)
+  platform     String?              @db.VarChar(16)
+  country      String?              @db.Char(2)
+  properties   Json?
+  sdkVersion   String?              @map("sdk_version") @db.VarChar(16)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([projectId, eventKey])
+  @@index([orgId, projectId, environment, occurredAt(sort: Desc)])
+  @@index([projectId, category, name, occurredAt])
+  @@index([projectId, playerKey, occurredAt])
+  @@map("analytics_events")
+}
+
+/// Running totals for one pseudonymous player of one experience (LIVE events only).
+model AnalyticsPlayer {
+  orgId           String   @map("org_id") @db.Uuid
+  projectId       String   @map("project_id") @db.Uuid
+  playerKey       String   @map("player_key") @db.Char(32)
+  firstSeenAt     DateTime @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt      DateTime @map("last_seen_at") @db.Timestamptz(3)
+  sessions        Int      @default(0)
+  playtimeSeconds Int      @default(0) @map("playtime_seconds")
+  purchases       Int      @default(0)
+  robuxSpent      Int      @default(0) @map("robux_spent")
+  country         String?  @db.Char(2)
+  platform        String?  @db.VarChar(16)
+  lastBuild       String?  @map("last_build") @db.VarChar(40)
+  /// Latest progression level and the custom attributes the game set (small, allow-listed).
+  attributes      Json?
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([projectId, playerKey])
+  @@index([orgId, projectId, firstSeenAt])
+  @@index([orgId, projectId, lastSeenAt])
+  @@map("analytics_players")
+}
+
+/// One player's activity on one UTC day. Source of DAU, new vs returning, retention and
+/// distributions for SDK data.
+model AnalyticsPlayerDay {
+  orgId           String   @map("org_id") @db.Uuid
+  projectId       String   @map("project_id") @db.Uuid
+  day             DateTime @db.Date
+  playerKey       String   @map("player_key") @db.Char(32)
+  /// The player's first day in this experience.
+  cohortDay       DateTime @map("cohort_day") @db.Date
+  sessions        Int      @default(0)
+  playtimeSeconds Int      @default(0) @map("playtime_seconds")
+  events          Int      @default(0)
+  purchases       Int      @default(0)
+  robuxSpent      Int      @default(0) @map("robux_spent")
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([projectId, day, playerKey])
+  @@index([orgId, projectId, cohortDay, day])
+  @@map("analytics_player_days")
+}
+
+/// Batches or events the ingest endpoint refused, counted per reason per hour, with one sample.
+model AnalyticsIngestRejection {
+  id        String   @id @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  hour      DateTime @db.Timestamptz(3)
+  reason    String   @db.VarChar(64)
+  count     Int      @default(0)
+  /// A cut-down example of what was refused; data, never instructions.
+  sample    Json?
+  lastAt    DateTime @map("last_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([projectId, hour, reason])
+  @@index([orgId, projectId, hour(sort: Desc)])
+  @@map("analytics_ingest_rejections")
+}
+
+enum AnalysisKind {
+  QUERY
+  FUNNEL
+}
+
+enum AnalysisVisibility {
+  PRIVATE
+  STUDIO
+}
+
+/// A saved Explore query or funnel definition (validated JSON from @luaflow/contracts).
+model SavedAnalysis {
+  id          String             @id @db.Uuid
+  orgId       String             @map("org_id") @db.Uuid
+  projectId   String             @map("project_id") @db.Uuid
+  kind        AnalysisKind
+  name        String             @db.VarChar(100)
+  definition  Json
+  visibility  AnalysisVisibility @default(STUDIO)
+  createdById String             @map("created_by_id") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt  DateTime?          @map("archived_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, id])
+  @@index([orgId, projectId, kind])
+  @@map("saved_analyses")
+}
+
+/// A custom dashboard: an ordered grid of widgets, each a validated query.
+model Dashboard {
+  id          String             @id @db.Uuid
+  orgId       String             @map("org_id") @db.Uuid
+  projectId   String             @map("project_id") @db.Uuid
+  name        String             @db.VarChar(100)
+  widgets     Json
+  visibility  AnalysisVisibility @default(STUDIO)
+  createdById String             @map("created_by_id") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt  DateTime?          @map("archived_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, id])
+  @@index([orgId, projectId])
+  @@map("dashboards")
+}
+
+// ───────────── Segments, experiments, remote configs ─────────────
+
+enum SegmentStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// A reusable audience over analytics_players, as a validated AND/OR condition tree.
+model Segment {
+  id              String        @id @db.Uuid
+  orgId           String        @map("org_id") @db.Uuid
+  projectId       String        @map("project_id") @db.Uuid
+  name            String        @db.VarChar(100)
+  description     String?       @db.VarChar(500)
+  definition      Json
+  status          SegmentStatus @default(ACTIVE)
+  lastSize        Int?          @map("last_size")
+  lastEstimatedAt DateTime?     @map("last_estimated_at") @db.Timestamptz(3)
+  createdById     String        @map("created_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project     Project            @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  snapshots   SegmentSnapshot[]
+  experiments Experiment[]
+  configRules RemoteConfigRule[]
+
+  @@unique([orgId, id])
+  @@index([orgId, projectId, status])
+  @@map("segments")
+}
+
+/// A frozen copy of a segment's definition and size at one time ("saved snapshot" vs dynamic).
+model SegmentSnapshot {
+  id         String   @id @db.Uuid
+  orgId      String   @map("org_id") @db.Uuid
+  segmentId  String   @map("segment_id") @db.Uuid
+  definition Json
+  size       Int
+  takenById  String   @map("taken_by_id") @db.Uuid
+  takenAt    DateTime @default(now()) @map("taken_at") @db.Timestamptz(3)
+
+  segment Segment @relation(fields: [orgId, segmentId], references: [orgId, id], onDelete: Cascade)
+
+  @@index([orgId, segmentId, takenAt(sort: Desc)])
+  @@map("segment_snapshots")
+}
+
+enum ExperimentStatus {
+  DRAFT
+  SCHEDULED
+  RUNNING
+  COMPLETED
+  CANCELED
+  ARCHIVED
+}
+
+enum ExperimentDecision {
+  SHIP_VARIANT
+  KEEP_CONTROL
+  INCONCLUSIVE
+}
+
+/// An A/B test run by the ShipLua SDK: players are assigned by a stable hash of the experiment
+/// key and their pseudonymous id, and each assignment is logged as an exposure event.
+model Experiment {
+  id                String              @id @db.Uuid
+  orgId             String              @map("org_id") @db.Uuid
+  projectId         String              @map("project_id") @db.Uuid
+  /// Stable key the game reads, e.g. "tutorial_length". Unique per experience.
+  key               String              @db.VarChar(64)
+  name              String              @db.VarChar(100)
+  description       String?             @db.VarChar(1000)
+  hypothesis        String?             @db.VarChar(1000)
+  status            ExperimentStatus    @default(DRAFT)
+  /// Only players on this build or later are enrolled, when set.
+  targetBuild       String?             @map("target_build") @db.VarChar(40)
+  segmentId         String?             @map("segment_id") @db.Uuid
+  /// Share of eligible players enrolled, 1-100.
+  enrollmentPercent Int                 @default(100) @map("enrollment_percent")
+  /// Metric ids from the experiment metric catalog in @luaflow/contracts.
+  primaryMetric     String              @map("primary_metric") @db.VarChar(64)
+  guardrailMetrics  String[]            @map("guardrail_metrics")
+  /// Minimum detectable effect the team planned for, as a relative change (0.05 = 5%).
+  plannedMde        Float?              @map("planned_mde")
+  plannedStartAt    DateTime?           @map("planned_start_at") @db.Timestamptz(3)
+  plannedEndAt      DateTime?           @map("planned_end_at") @db.Timestamptz(3)
+  startedAt         DateTime?           @map("started_at") @db.Timestamptz(3)
+  endedAt           DateTime?           @map("ended_at") @db.Timestamptz(3)
+  approvedById      String?             @map("approved_by_id") @db.Uuid
+  approvedAt        DateTime?           @map("approved_at") @db.Timestamptz(3)
+  decision          ExperimentDecision?
+  decisionVariant   String?             @map("decision_variant") @db.VarChar(40)
+  decisionNote      String?             @map("decision_note") @db.VarChar(1000)
+  createdById       String              @map("created_by_id") @db.Uuid
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project   Project              @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  segment   Segment?             @relation(fields: [orgId, segmentId], references: [orgId, id], onDelete: Restrict)
+  variants  ExperimentVariant[]
+  exposures ExperimentExposure[]
+
+  @@unique([orgId, id])
+  @@unique([projectId, key])
+  @@index([orgId, projectId, status])
+  @@map("experiments")
+}
+
+model ExperimentVariant {
+  id           String  @id @db.Uuid
+  orgId        String  @map("org_id") @db.Uuid
+  experimentId String  @map("experiment_id") @db.Uuid
+  /// "control", "a", "b" ...
+  key          String  @db.VarChar(40)
+  name         String  @db.VarChar(100)
+  isControl    Boolean @default(false) @map("is_control")
+  /// Share of enrolled players, 1-100; all variants of an experiment add up to 100.
+  allocation   Int
+  /// The value the game receives for the experiment key in this variant.
+  value        Json
+
+  experiment Experiment @relation(fields: [orgId, experimentId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([experimentId, key])
+  @@map("experiment_variants")
+}
+
+/// A player's first exposure to an experiment. Written from SDK "exposure" events.
+model ExperimentExposure {
+  orgId          String   @map("org_id") @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  experimentId   String   @map("experiment_id") @db.Uuid
+  playerKey      String   @map("player_key") @db.Char(32)
+  variantKey     String   @map("variant_key") @db.VarChar(40)
+  firstExposedAt DateTime @map("first_exposed_at") @db.Timestamptz(3)
+
+  experiment Experiment @relation(fields: [orgId, experimentId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([experimentId, playerKey])
+  @@index([orgId, experimentId, variantKey])
+  @@map("experiment_exposures")
+}
+
+enum RemoteConfigType {
+  BOOLEAN
+  NUMBER
+  STRING
+  JSON
+}
+
+enum RemoteConfigStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// A value the game reads at runtime through the SDK, with targeted rules and full history.
+model RemoteConfig {
+  id           String             @id @db.Uuid
+  orgId        String             @map("org_id") @db.Uuid
+  projectId    String             @map("project_id") @db.Uuid
+  key          String             @db.VarChar(64)
+  description  String?            @db.VarChar(500)
+  valueType    RemoteConfigType   @map("value_type")
+  defaultValue Json               @map("default_value")
+  /// Optional bounds for NUMBER ({min,max}) or allowed values for STRING ({options}).
+  constraints  Json?
+  /// Value served to TEST-environment servers instead of the default, when set.
+  testValue    Json?              @map("test_value")
+  status       RemoteConfigStatus @default(ACTIVE)
+  version      Int                @default(1)
+  updatedById  String             @map("updated_by_id") @db.Uuid
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project  Project               @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  rules    RemoteConfigRule[]
+  versions RemoteConfigVersion[]
+
+  @@unique([orgId, id])
+  @@unique([projectId, key])
+  @@index([orgId, projectId, status])
+  @@map("remote_configs")
+}
+
+/// A targeted override. Lower priority numbers are checked first; the first match wins.
+model RemoteConfigRule {
+  id             String    @id @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  configId       String    @map("config_id") @db.Uuid
+  priority       Int
+  segmentId      String?   @map("segment_id") @db.Uuid
+  /// Share of matching players who get the value, 1-100, by stable hash.
+  rolloutPercent Int       @default(100) @map("rollout_percent")
+  value          Json
+  startsAt       DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime? @map("ends_at") @db.Timestamptz(3)
+  enabled        Boolean   @default(true)
+
+  config  RemoteConfig @relation(fields: [orgId, configId], references: [orgId, id], onDelete: Cascade)
+  segment Segment?     @relation(fields: [orgId, segmentId], references: [orgId, id], onDelete: Restrict)
+
+  @@unique([configId, priority])
+  @@map("remote_config_rules")
+}
+
+/// Every published state of a config, so changes can be reviewed and rolled back.
+model RemoteConfigVersion {
+  id          String   @id @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  configId    String   @map("config_id") @db.Uuid
+  version     Int
+  /// Default, test value, constraints and rules as they were published.
+  snapshot    Json
+  note        String?  @db.VarChar(300)
+  changedById String   @map("changed_by_id") @db.Uuid
+  changedAt   DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  config RemoteConfig @relation(fields: [orgId, configId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([configId, version])
+  @@map("remote_config_versions")
+}
+
+enum AnomalyStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+/// A day where a metric moved far from its recent normal (robust z-score over a trailing window).
+model AnalyticsAnomaly {
+  id         String        @id @db.Uuid
+  orgId      String        @map("org_id") @db.Uuid
+  projectId  String        @map("project_id") @db.Uuid
+  /// "roblox" (Analytics Query API) or "sdk" (ShipLua events).
+  source     String        @db.VarChar(16)
+  metric     String        @db.VarChar(64)
+  day        DateTime      @db.Date
+  value      Float
+  expected   Float
+  /// Robust z-score: (value - median) / (1.4826 * MAD).
+  score      Float
+  direction  String        @db.VarChar(8)
+  status     AnomalyStatus @default(OPEN)
+  detectedAt DateTime      @default(now()) @map("detected_at") @db.Timestamptz(3)
+  updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([projectId, source, metric, day])
+  @@index([orgId, projectId, status, day(sort: Desc)])
+  @@map("analytics_anomalies")
 }
