@@ -127,3 +127,101 @@ export function contactEmail(input: {
 <p style="margin:0;font-size:12px;color:#71717a">Reference ${escape(input.id)}</p></body></html>`;
   return { kind: 'contact', to: input.to, subject, text, html };
 }
+
+// ───────────── Billing notices (to studio owners) ─────────────
+
+const day = (date: Date) =>
+  date.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+export function paymentFailedEmail(input: {
+  to: string;
+  orgName: string;
+  graceEndsAt: Date;
+  url: string;
+}) {
+  return message(
+    'billing',
+    input.to,
+    `Payment failed for ${input.orgName} on ShipLua`,
+    'Your last payment did not go through',
+    [
+      `We could not charge the card for ${input.orgName}. Your plan stays on until ${day(input.graceEndsAt)} while you update it.`,
+      'After that the studio moves to the Free plan. Nothing in the studio is deleted: tasks, releases, experiences and history all stay.',
+    ],
+    { label: 'Update payment details', url: input.url },
+  );
+}
+
+export function trialEndingEmail(input: {
+  to: string;
+  orgName: string;
+  planName: string;
+  priceUsd: number;
+  endsAt: Date;
+  url: string;
+}) {
+  return message(
+    'billing',
+    input.to,
+    `Your ShipLua trial ends on ${day(input.endsAt)}`,
+    `Your ${input.planName} trial ends soon`,
+    [
+      `The free trial for ${input.orgName} ends on ${day(input.endsAt)}. Your card will then be charged $${input.priceUsd} a month for ${input.planName}.`,
+      'To avoid the charge, cancel before then from the billing page. Cancelling keeps your studio on the Free plan.',
+    ],
+    { label: 'Review billing', url: input.url },
+  );
+}
+
+export function subscriptionEndedEmail(input: { to: string; orgName: string; url: string }) {
+  return message(
+    'billing',
+    input.to,
+    `${input.orgName} is now on the Free plan`,
+    'Your subscription has ended',
+    [
+      `${input.orgName} is back on the Free plan with its monthly free credits. Purchased credits you still have keep working until they expire.`,
+      'Nothing in the studio was deleted. You can choose a plan again at any time.',
+    ],
+    { label: 'Open billing', url: input.url },
+  );
+}
+
+export function aiPausedEmail(input: { to: string; orgName: string; url: string }) {
+  return message(
+    'billing',
+    input.to,
+    `Hosted AI is on hold for ${input.orgName}`,
+    'Hosted AI is on hold for your studio',
+    [
+      `A payment for ${input.orgName} was disputed, so new hosted AI jobs are paused while it is looked at. Everything else in the studio keeps working and nothing is deleted.`,
+      'If you did not mean to dispute the payment, reply to this email and we will sort it out.',
+    ],
+    { label: 'Open billing', url: input.url },
+  );
+}
+
+export function lowCreditsEmail(input: {
+  to: string;
+  orgName: string;
+  remaining: number;
+  resetsAt: Date;
+  url: string;
+}) {
+  return message(
+    'billing',
+    input.to,
+    `${input.orgName} is running low on AI credits`,
+    'Your studio is running low on AI credits',
+    [
+      `${input.orgName} has ${input.remaining} AI credits left. Included credits reset on ${day(input.resetsAt)}.`,
+      'Tasks, releases and connected AI tools keep working without credits; only hosted AI jobs need them.',
+    ],
+    { label: 'See usage', url: input.url },
+  );
+}

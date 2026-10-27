@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DevOutboxMailer } from './dev-mailer.js';
-import { invitationEmail, passwordResetEmail, verificationEmail } from './templates.js';
+import {
+  aiPausedEmail,
+  invitationEmail,
+  passwordResetEmail,
+  paymentFailedEmail,
+  trialEndingEmail,
+  verificationEmail,
+} from './templates.js';
 
 describe('email templates', () => {
   it('escapes user-controlled text in HTML', () => {
@@ -62,5 +69,31 @@ describe('DevOutboxMailer', () => {
     expect(await readFile(join(dir, file ?? ''), 'utf8')).toContain('secret-token');
     expect(lines.join('\n')).not.toContain('secret-token');
     expect(lines[0]).toContain('not delivered');
+  });
+
+  it('writes billing notices that never threaten data and escape studio names', () => {
+    const failed = paymentFailedEmail({
+      to: 'o@example.com',
+      orgName: '<b>Studio</b>',
+      graceEndsAt: new Date('2026-11-03T00:00:00Z'),
+      url: 'https://app.example.com/app/s/billing',
+    });
+    expect(failed.kind).toBe('billing');
+    expect(failed.html).not.toContain('<b>Studio');
+    expect(failed.text).toContain('November 3, 2026');
+    expect(failed.text).toContain('Nothing in the studio is deleted');
+    const trial = trialEndingEmail({
+      to: 'o@example.com',
+      orgName: 'Studio',
+      planName: 'Creator',
+      priceUsd: 15,
+      endsAt: new Date('2026-11-03T00:00:00Z'),
+      url: 'https://app.example.com/app/s/billing',
+    });
+    expect(trial.text).toContain('$15 a month');
+    expect(trial.text).toContain('cancel before then');
+    expect(aiPausedEmail({ to: 'o@example.com', orgName: 'S', url: 'https://x' }).text).toContain(
+      'nothing is deleted',
+    );
   });
 });

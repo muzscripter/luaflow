@@ -1,0 +1,842 @@
+import { createHash } from 'node:crypto';
+import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
+import {
+  AppError,
+  CREDIT_PACKS,
+  type BillingOverviewDto,
+  type CheckoutRequest,
+  type CreditPackId,
+  type LedgerEntryDto,
+  type MeterPurposeDto,
+  type UsageSummaryDto,
+} from '@luaflow/contracts';
+import {
+  isUniqueViolation,
+  withTenant,
+  type BillingAccount,
+  type BillingPlan,
+  type DatabaseClient,
+  type Organization,
+  type SubscriptionStatus,
+  type TransactionClient,
+} from '@luaflow/db';
+import type { Action, AuthorizationRequest } from '@luaflow/policy';
+import { uuidv7 } from '@luaflow/security';
+import {
+  PAST_DUE_GRACE_DAYS,
+  PLANS,
+  PROMO_CREDIT_VALIDITY_DAYS,
+  PURCHASED_CREDIT_VALIDITY_DAYS,
+  TOP_UP_PACKS,
+  TRIAL_CREDITS,
+  TRIAL_DAYS,
+  planById,
+} from './catalog.js';
+import { effectivePlan, type CreditsService } from './credits.js';
+import { HOLD_CREDITS, PURPOSE_LABEL } from './pricing.js';
+import { verifyStripeWebhook, type StripeEvent, type StripePort } from './stripe.js';
+
+const DAY_MS = 86_400_000;
+
+/** The caller's verified membership (structurally the orgs package's MembershipContext). */
+export interface BillingMemberContext {
+  readonly org: Organization;
+  readonly membership: { userId: string; role: string };
+}
+
+export interface BillingAuthorizer {
+  assertAllowed(
+    ctx: BillingMemberContext,
+    action: Action,
+    extra?: Omit<AuthorizationRequest, 'actor' | 'role' | 'action'>,
+    request?: RequestMeta,
+  ): Promise<void>;
+}
+
+export type PriceIds = Partial<Record<Exclude<BillingPlan, 'FREE'> | CreditPackId, string>>;
+
+export interface BillingServiceOptions {
+  stripe: StripePort | null;
+  webhookSecret: string | null;
+  prices: PriceIds;
+  /** Base URL of the web app, for checkout return links. */
+  appUrl: string;
+  metering: boolean;
+  /** Emails studio owners about billing events; off unless the owner enables billing emails. */
+  notify?: ((notice: BillingNotice) => Promise<void>) | null;
+  /** Runs in the webhook transaction after a studio's real (non-zero) payment, e.g. referrals. */
+  onPaid?: ((tx: TransactionClient, orgId: string, now: Date) => Promise<void>) | null;
+  clock?: () => Date;
+}
+
+export type BillingNotice =
+  | { kind: 'payment_failed'; orgId: string; graceEndsAt: Date }
+  | { kind: 'trial_ending'; orgId: string; plan: BillingPlan; endsAt: Date }
+  | { kind: 'subscription_ended'; orgId: string }
+  | { kind: 'ai_paused'; orgId: string };
+
+/** Normalizes a typed beta code (case, spaces, dashes) and hashes it; codes are stored hashed. */
+export function hashBetaCode(code: string): string {
+  const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return createHash('sha256').update(normalized).digest('hex');
+}
+
+/**
+ * Plans, balances, checkout and the Stripe webhook. Credits only ever change from a verified
+ * webhook, an admin grant with a reason, a beta code, or the metering in CreditsService —
+ * never from a browser redirect.
+ */
+export class BillingService {
+  private readonly clock: () => Date;
+
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly audit: AuditLogService,
+    private readonly authorizer: BillingAuthorizer,
+    private readonly credits: CreditsService,
+    private readonly options: BillingServiceOptions,
+  ) {
+    this.clock = options.clock ?? (() => new Date());
+  }
+
+  get paymentsEnabled(): boolean {
+    return this.options.stripe !== null;
+  }
+
+  // ───────────────────────────── Reading ─────────────────────────────
+
+  async overview(ctx: BillingMemberContext): Promise<BillingOverviewDto> {
+    await this.authorizer.assertAllowed(ctx, 'billing.read');
+    const orgId = ctx.org.id;
+    const now = this.clock();
+    const { account, balances, held, spent } = await withTenant(this.db, orgId, async (tx) => {
+      const locked = await this.credits.lock(tx, orgId);
+      return {
+        account: locked,
+        balances: await this.credits.balances(tx, orgId),
+        held: await this.credits.heldCredits(tx, orgId),
+        spent: await this.credits.spentThisPeriod(tx, orgId, locked.periodStart),
+      };
+    });
+    const stripe = this.options.stripe;
+    const prices = this.options.prices;
+    return {
+      plan: account.plan,
+      effectivePlan: effectivePlan(account, now),
+      status: account.status,
+      periodStart: account.periodStart.toISOString(),
+      periodEnd: account.periodEnd.toISOString(),
+      cancelAtPeriodEnd: account.cancelAtPeriodEnd,
+      trialEndsAt: account.trialEndsAt?.toISOString() ?? null,
+      trialAvailable: account.trialUsedAt === null && !hasLiveSubscription(account),
+      pastDueSince: account.pastDueSince?.toISOString() ?? null,
+      graceEndsAt: account.pastDueSince
+        ? new Date(account.pastDueSince.getTime() + PAST_DUE_GRACE_DAYS * DAY_MS).toISOString()
+        : null,
+      frozen: account.frozenAt !== null,
+      balances: {
+        monthly: balances.MONTHLY,
+        promo: balances.PROMO,
+        purchased: balances.PURCHASED,
+        held,
+        total: balances.total,
+      },
+      spentThisPeriod: spent,
+      monthlySpendLimit: account.monthlySpendLimit,
+      payments: {
+        enabled: stripe !== null,
+        mode: stripe?.mode ?? null,
+        portal: stripe !== null && account.stripeCustomerId !== null,
+      },
+      plans: PLANS.map((plan) => ({
+        id: plan.id,
+        name: plan.name,
+        priceUsdMonthly: plan.priceUsdMonthly,
+        monthlyCredits: plan.monthlyCredits,
+        summary: plan.summary,
+        purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
+      })),
+      packs: TOP_UP_PACKS.filter((pack): pack is typeof pack & { id: CreditPackId } =>
+        (CREDIT_PACKS as readonly string[]).includes(pack.id),
+      ).map((pack) => ({
+        id: pack.id,
+        credits: pack.credits,
+        priceUsd: pack.priceUsd,
+        purchasable: stripe !== null && Boolean(prices[pack.id]),
+      })),
+      holdEstimates: { ...HOLD_CREDITS },
+      terms: {
+        purchasedValidityDays: PURCHASED_CREDIT_VALIDITY_DAYS,
+        promoValidityDays: PROMO_CREDIT_VALIDITY_DAYS,
+        trialDays: TRIAL_DAYS,
+        trialCredits: TRIAL_CREDITS,
+      },
+      canManage: ctx.membership.role === 'OWNER',
+      metering: this.options.metering,
+    };
+  }
+
+  async usage(ctx: BillingMemberContext, days = 30): Promise<UsageSummaryDto> {
+    await this.authorizer.assertAllowed(ctx, 'billing.read');
+    const orgId = ctx.org.id;
+    const since = new Date(this.clock().getTime() - days * DAY_MS);
+    const rows = await withTenant(this.db, orgId, (tx) =>
+      tx.aiUsageEvent.findMany({
+        where: { orgId, createdAt: { gte: since } },
+        orderBy: { createdAt: 'desc' },
+        take: 1000,
+      }),
+    );
+    const byPurpose = new Map<MeterPurposeDto, { credits: number; jobs: number }>();
+    const byDay = new Map<string, number>();
+    for (const row of rows) {
+      const purpose = row.purpose as MeterPurposeDto;
+      const entry = byPurpose.get(purpose) ?? { credits: 0, jobs: 0 };
+      entry.credits += row.credits;
+      entry.jobs += 1;
+      byPurpose.set(purpose, entry);
+      const day = row.createdAt.toISOString().slice(0, 10);
+      byDay.set(day, (byDay.get(day) ?? 0) + row.credits);
+    }
+    return {
+      events: rows.slice(0, 100).map((row) => ({
+        id: row.id,
+        purpose: row.purpose as MeterPurposeDto,
+        label: PURPOSE_LABEL[row.purpose as MeterPurposeDto] ?? row.purpose,
+        model: row.model,
+        inputTokens: row.inputTokens,
+        outputTokens: row.outputTokens,
+        credits: row.credits,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      byPurpose: [...byPurpose.entries()]
+        .map(([purpose, value]) => ({ purpose, label: PURPOSE_LABEL[purpose], ...value }))
+        .sort((a, b) => b.credits - a.credits),
+      byDay: [...byDay.entries()]
+        .map(([day, credits]) => ({ day, credits }))
+        .sort((a, b) => a.day.localeCompare(b.day)),
+    };
+  }
+
+  async ledger(ctx: BillingMemberContext): Promise<LedgerEntryDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'billing.read');
+    const orgId = ctx.org.id;
+    const rows = await withTenant(this.db, orgId, (tx) =>
+      tx.creditLedgerEntry.findMany({
+        where: { orgId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 100,
+      }),
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      amount: row.amount,
+      balanceAfter: row.balanceAfter,
+      reason: row.reason,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  // ───────────────────────────── Owner actions ─────────────────────────────
+
+  async setSpendLimit(
+    ctx: BillingMemberContext,
+    limit: number | null,
+    request: RequestMeta = {},
+  ): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'billing.manage', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const before = await this.credits.lock(tx, orgId);
+      await tx.billingAccount.update({ where: { orgId }, data: { monthlySpendLimit: limit } });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'billing.spend_limit_changed',
+          targetType: 'billing_account',
+          targetId: orgId,
+          metadata: { from: before.monthlySpendLimit, to: limit },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  async checkout(
+    ctx: BillingMemberContext,
+    input: CheckoutRequest,
+    ownerEmail: string,
+    request: RequestMeta = {},
+  ): Promise<{ url: string }> {
+    await this.authorizer.assertAllowed(ctx, 'billing.manage', {}, request);
+    const stripe = this.requireStripe();
+    const orgId = ctx.org.id;
+    const item = input.kind === 'plan' ? input.plan : input.pack;
+    const price = this.options.prices[item];
+    if (!price) {
+      throw new AppError('conflict', 'That option is not on sale yet.');
+    }
+    const account = await withTenant(this.db, orgId, (tx) => this.credits.lock(tx, orgId));
+    if (input.kind === 'plan' && hasLiveSubscription(account)) {
+      throw new AppError(
+        'conflict',
+        'This studio already has a subscription. Change plans from "Manage payment".',
+      );
+    }
+    if (account.frozenAt) {
+      throw new AppError(
+        'forbidden',
+        'Billing is on hold for this studio. Contact ShipLua support.',
+      );
+    }
+    const customer = await this.ensureCustomer(ctx, account, ownerEmail);
+    const base = `${this.options.appUrl}/app/${ctx.org.slug}/billing`;
+    const session = await stripe.createCheckoutSession({
+      mode: input.kind === 'plan' ? 'subscription' : 'payment',
+      customer,
+      price,
+      orgId,
+      item,
+      // The return page only says "confirming"; credits arrive with the verified webhook.
+      successUrl: `${base}?checkout=returned`,
+      cancelUrl: `${base}?checkout=canceled`,
+      ...(input.kind === 'plan' && account.trialUsedAt === null ? { trialDays: TRIAL_DAYS } : {}),
+      idempotencyKey: `checkout-${uuidv7()}`,
+    });
+    await this.audit.record({
+      orgId,
+      actor: { type: 'USER', userId: ctx.membership.userId },
+      action: 'billing.checkout_started',
+      targetType: 'billing_account',
+      targetId: orgId,
+      metadata: { item, mode: stripe.mode },
+      request,
+    });
+    return { url: session.url };
+  }
+
+  async portal(ctx: BillingMemberContext, request: RequestMeta = {}): Promise<{ url: string }> {
+    await this.authorizer.assertAllowed(ctx, 'billing.manage', {}, request);
+    const stripe = this.requireStripe();
+    const account = await this.db.billingAccount.findUnique({ where: { orgId: ctx.org.id } });
+    if (!account?.stripeCustomerId) {
+      throw new AppError('conflict', 'There is nothing to manage yet: no payment has been made.');
+    }
+    const session = await stripe.createPortalSession({
+      customer: account.stripeCustomerId,
+      returnUrl: `${this.options.appUrl}/app/${ctx.org.slug}/billing`,
+    });
+    await this.audit.record({
+      orgId: ctx.org.id,
+      actor: { type: 'USER', userId: ctx.membership.userId },
+      action: 'billing.portal_opened',
+      targetType: 'billing_account',
+      targetId: ctx.org.id,
+      request,
+    });
+    return session;
+  }
+
+  /** One beta code per studio, ever. Codes are compared by hash; wrong codes say the same thing. */
+  async redeemCode(
+    ctx: BillingMemberContext,
+    code: string,
+    request: RequestMeta = {},
+  ): Promise<{ credits: number; expiresAt: string }> {
+    await this.authorizer.assertAllowed(ctx, 'billing.manage', {}, request);
+    const orgId = ctx.org.id;
+    const now = this.clock();
+    const invalid = new AppError('not_found', 'That code is not valid or has been used up.');
+    const found = await this.db.betaCode.findUnique({ where: { codeHash: hashBetaCode(code) } });
+    if (!found || found.disabledAt || (found.expiresAt && found.expiresAt <= now)) {
+      throw invalid;
+    }
+    const expiresAt = new Date(now.getTime() + PROMO_CREDIT_VALIDITY_DAYS * DAY_MS);
+    try {
+      await withTenant(this.db, orgId, async (tx) => {
+        await this.credits.lock(tx, orgId);
+        const claimed = await tx.betaCode.updateMany({
+          where: { id: found.id, disabledAt: null, uses: { lt: found.maxUses } },
+          data: { uses: { increment: 1 } },
+        });
+        if (claimed.count === 0) throw invalid;
+        await tx.betaRedemption.create({
+          data: {
+            id: uuidv7(),
+            codeId: found.id,
+            orgId,
+            userId: ctx.membership.userId,
+            createdAt: now,
+          },
+        });
+        await this.credits.grant(tx, orgId, {
+          kind: 'PROMO',
+          amount: found.credits,
+          source: `beta:${found.id}`,
+          expiresAt,
+          reason: `Beta code ${found.prefix}…`,
+          actorUserId: ctx.membership.userId,
+        });
+        await this.audit.record(
+          {
+            orgId,
+            actor: { type: 'USER', userId: ctx.membership.userId },
+            action: 'billing.beta_code_redeemed',
+            targetType: 'beta_code',
+            targetId: found.id,
+            metadata: { credits: found.credits },
+            request,
+          },
+          tx,
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new AppError('conflict', 'This studio has already used a beta code.');
+      }
+      throw error;
+    }
+    return { credits: found.credits, expiresAt: expiresAt.toISOString() };
+  }
+
+  // ───────────────────────────── Stripe webhook ─────────────────────────────
+
+  /**
+   * Verifies and applies one Stripe event. Each event is applied once: the stripe_events row
+   * is marked processed in the same transaction as the credit change it caused.
+   */
+  async handleWebhook(rawBody: string, signature: string | undefined): Promise<{ status: string }> {
+    const stripe = this.options.stripe;
+    const secret = this.options.webhookSecret;
+    if (!stripe || !secret) {
+      throw new AppError('not_found', 'Payments are not set up on this server.');
+    }
+    const event = verifyStripeWebhook(rawBody, signature, secret, this.clock());
+    if (event.livemode !== (stripe.mode === 'live')) {
+      // A test event on a live server (or the reverse) is never applied.
+      return { status: 'ignored' };
+    }
+    const seen = await this.db.stripeEvent.findUnique({ where: { id: event.id } });
+    if (seen && (seen.status === 'processed' || seen.status === 'ignored')) {
+      return { status: 'duplicate' };
+    }
+    if (!seen) {
+      await this.db.stripeEvent.createMany({
+        data: [{ id: event.id, type: event.type.slice(0, 64), status: 'processing' }],
+        skipDuplicates: true,
+      });
+    }
+    const object = event.data.object;
+    const customer = stringField(object, 'customer');
+    const account = customer
+      ? await this.db.billingAccount.findUnique({ where: { stripeCustomerId: customer } })
+      : null;
+    if (!account) {
+      await this.markEvent(this.db, event.id, 'ignored', null, 'No studio has this customer.');
+      return { status: 'ignored' };
+    }
+    try {
+      const status = await withTenant(this.db, account.orgId, async (tx) => {
+        // Serialize with other events and jobs for this studio.
+        const locked = await this.credits.lock(tx, account.orgId);
+        const applied = await this.apply(tx, locked, event);
+        await this.markEvent(tx, event.id, applied, account.orgId, null);
+        return applied;
+      });
+      if (status === 'processed') {
+        await this.sendNotice(account, event);
+      }
+      return { status };
+    } catch (error) {
+      const message = error instanceof AppError ? error.message : 'Processing failed';
+      await this.markEvent(this.db, event.id, 'failed', account.orgId, message);
+      throw error;
+    }
+  }
+
+  private async apply(
+    tx: TransactionClient,
+    account: BillingAccount,
+    event: StripeEvent,
+  ): Promise<'processed' | 'ignored' | 'needs_review'> {
+    const object = event.data.object;
+    const orgId = account.orgId;
+    const now = this.clock();
+    switch (event.type) {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
+        if (object.mode === 'subscription') {
+          const subscription = stringField(object, 'subscription');
+          if (subscription && !account.stripeSubscriptionId) {
+            await tx.billingAccount.update({
+              where: { orgId },
+              data: { stripeSubscriptionId: subscription },
+            });
+          }
+          return 'processed';
+        }
+        if (object.payment_status !== 'paid') return 'ignored';
+        const item = stringField(metadataOf(object), 'item');
+        const pack = TOP_UP_PACKS.find((candidate) => candidate.id === item);
+        if (!pack) return 'needs_review';
+        // Only grant what was actually paid for, at the listed price.
+        if (object.currency !== 'usd' || object.amount_total !== pack.priceUsd * 100) {
+          return 'needs_review';
+        }
+        const paymentRef = stringField(object, 'payment_intent');
+        const { created } = await this.credits.grant(tx, orgId, {
+          kind: 'PURCHASED',
+          amount: pack.credits,
+          source: `stripe:${String(object.id)}`,
+          paymentRef,
+          expiresAt: new Date(now.getTime() + PURCHASED_CREDIT_VALIDITY_DAYS * DAY_MS),
+          reason: `Bought ${pack.credits.toLocaleString('en-US')} credits`,
+        });
+        if (created) {
+          await this.options.onPaid?.(tx, orgId, now);
+          await this.audit.record(
+            {
+              orgId,
+              actor: { type: 'SYSTEM' },
+              action: 'billing.credits_purchased',
+              targetType: 'billing_account',
+              targetId: orgId,
+              metadata: { credits: pack.credits, pack: pack.id },
+            },
+            tx,
+          );
+        }
+        return 'processed';
+      }
+
+      case 'customer.subscription.created':
+      case 'customer.subscription.updated':
+      case 'customer.subscription.deleted': {
+        const subscriptionId = String(object.id);
+        if (account.stripeSubscriptionId && account.stripeSubscriptionId !== subscriptionId) {
+          // An older subscription's late event must not overwrite the current one.
+          if (event.type === 'customer.subscription.deleted') return 'ignored';
+        }
+        const plan = this.planForSubscription(object) ?? account.plan;
+        const status =
+          event.type === 'customer.subscription.deleted'
+            ? 'CANCELED'
+            : mapSubscriptionStatus(String(object.status));
+        const period = subscriptionPeriod(object);
+        const trialEnd = numberField(object, 'trial_end');
+        const data = {
+          plan: status === 'CANCELED' ? ('FREE' as const) : plan,
+          status,
+          stripeSubscriptionId: subscriptionId,
+          cancelAtPeriodEnd: object.cancel_at_period_end === true,
+          trialEndsAt: trialEnd ? new Date(trialEnd * 1000) : null,
+          trialUsedAt: account.trialUsedAt ?? (status === 'TRIALING' ? now : null),
+          pastDueSince:
+            status === 'PAST_DUE'
+              ? (account.pastDueSince ?? now)
+              : status === 'ACTIVE'
+                ? null
+                : account.pastDueSince,
+          // Trials start their own window; paid periods move on invoice.paid.
+          ...(status === 'TRIALING' && period
+            ? { periodStart: period.start, periodEnd: period.end }
+            : {}),
+        };
+        const updated = await tx.billingAccount.update({ where: { orgId }, data });
+        if (status === 'TRIALING') {
+          await this.credits.grantMonthly(tx, updated, now);
+        }
+        // An upgrade during an active period adds the difference in included credits now.
+        if (
+          account.status === 'ACTIVE' &&
+          status === 'ACTIVE' &&
+          planById(plan).monthlyCredits > planById(account.plan).monthlyCredits
+        ) {
+          await this.credits.grant(tx, orgId, {
+            kind: 'MONTHLY',
+            amount: planById(plan).monthlyCredits - planById(account.plan).monthlyCredits,
+            source: `upgrade:${subscriptionId}:${updated.periodStart.toISOString()}:${plan}`,
+            expiresAt: updated.periodEnd,
+            reason: `Upgraded to ${planById(plan).name}`,
+          });
+        }
+        if (account.plan !== data.plan || account.status !== status) {
+          await this.audit.record(
+            {
+              orgId,
+              actor: { type: 'SYSTEM' },
+              action: 'billing.subscription_changed',
+              targetType: 'billing_account',
+              targetId: orgId,
+              metadata: {
+                fromPlan: account.plan,
+                toPlan: data.plan,
+                fromStatus: account.status,
+                toStatus: status,
+              },
+            },
+            tx,
+          );
+        }
+        return 'processed';
+      }
+
+      case 'invoice.paid': {
+        const reason = stringField(object, 'billing_reason');
+        if (reason !== 'subscription_create' && reason !== 'subscription_cycle') return 'ignored';
+        if (numberField(object, 'amount_paid') === 0) return 'ignored'; // the $0 trial invoice
+        const line = firstLine(object);
+        const start = numberField(line?.period ?? {}, 'start');
+        const end = numberField(line?.period ?? {}, 'end');
+        if (!start || !end) return 'needs_review';
+        const price = priceIdOf(line);
+        const plan = (price ? this.planForPrice(price) : null) ?? account.plan;
+        const updated = await tx.billingAccount.update({
+          where: { orgId },
+          data: {
+            plan,
+            status: 'ACTIVE',
+            pastDueSince: null,
+            periodStart: new Date(start * 1000),
+            periodEnd: new Date(end * 1000),
+            trialEndsAt: null,
+          },
+        });
+        await this.credits.grantMonthly(tx, updated, now);
+        await this.options.onPaid?.(tx, orgId, now);
+        return 'processed';
+      }
+
+      case 'invoice.payment_failed': {
+        await tx.billingAccount.update({
+          where: { orgId },
+          data: { status: 'PAST_DUE', pastDueSince: account.pastDueSince ?? now },
+        });
+        await this.audit.record(
+          {
+            orgId,
+            actor: { type: 'SYSTEM' },
+            action: 'billing.payment_failed',
+            targetType: 'billing_account',
+            targetId: orgId,
+            metadata: { graceDays: PAST_DUE_GRACE_DAYS },
+          },
+          tx,
+        );
+        return 'processed';
+      }
+
+      case 'charge.refunded':
+      case 'charge.dispute.created': {
+        const paymentRef = stringField(object, 'payment_intent');
+        if (!paymentRef) return 'ignored';
+        const disputed = event.type === 'charge.dispute.created';
+        const result = await this.credits.revokePayment(
+          tx,
+          orgId,
+          paymentRef,
+          disputed ? 'Payment disputed' : 'Payment refunded',
+        );
+        if (disputed) {
+          // Hosted AI pauses; the studio's data, tasks and releases are untouched.
+          await tx.billingAccount.update({
+            where: { orgId },
+            data: { frozenAt: now, frozenReason: 'A payment was disputed' },
+          });
+        }
+        await this.audit.record(
+          {
+            orgId,
+            actor: { type: 'SYSTEM' },
+            action: 'billing.payment_reversed',
+            targetType: 'billing_account',
+            targetId: orgId,
+            metadata: { disputed, revoked: result.revoked, alreadySpent: result.alreadySpent },
+          },
+          tx,
+        );
+        return 'processed';
+      }
+
+      case 'customer.subscription.trial_will_end':
+        // Stripe sends this three days before a trial ends; the notice goes out after commit.
+        return 'processed';
+
+      default:
+        return 'ignored';
+    }
+  }
+
+  /** Best effort: a failed email never fails the webhook (Stripe would retry and double-apply). */
+  private async sendNotice(account: BillingAccount, event: StripeEvent): Promise<void> {
+    const notify = this.options.notify;
+    if (!notify) return;
+    const orgId = account.orgId;
+    const object = event.data.object;
+    let notice: BillingNotice | null = null;
+    switch (event.type) {
+      case 'invoice.payment_failed':
+        if (!account.pastDueSince) {
+          notice = {
+            kind: 'payment_failed',
+            orgId,
+            graceEndsAt: new Date(this.clock().getTime() + PAST_DUE_GRACE_DAYS * DAY_MS),
+          };
+        }
+        break;
+      case 'customer.subscription.trial_will_end': {
+        const end = numberField(object, 'trial_end');
+        if (end) {
+          notice = {
+            kind: 'trial_ending',
+            orgId,
+            plan: this.planForSubscription(object) ?? account.plan,
+            endsAt: new Date(end * 1000),
+          };
+        }
+        break;
+      }
+      case 'customer.subscription.deleted':
+        notice = { kind: 'subscription_ended', orgId };
+        break;
+      case 'charge.dispute.created':
+        notice = { kind: 'ai_paused', orgId };
+        break;
+    }
+    if (!notice) return;
+    try {
+      await notify(notice);
+    } catch {
+      // Logged by the notifier; the event itself is already applied.
+    }
+  }
+
+  // ───────────────────────────── Helpers ─────────────────────────────
+
+  private requireStripe(): StripePort {
+    if (!this.options.stripe) {
+      throw new AppError(
+        'conflict',
+        'Payments are not switched on yet. Your studio keeps its free credits meanwhile.',
+      );
+    }
+    return this.options.stripe;
+  }
+
+  private async ensureCustomer(
+    ctx: BillingMemberContext,
+    account: BillingAccount,
+    email: string,
+  ): Promise<string> {
+    if (account.stripeCustomerId) return account.stripeCustomerId;
+    const created = await this.requireStripe().createCustomer({
+      orgId: ctx.org.id,
+      name: ctx.org.name,
+      email,
+    });
+    // Stripe's idempotency key makes a concurrent second call return the same customer.
+    await this.db.billingAccount.updateMany({
+      where: { orgId: ctx.org.id, stripeCustomerId: null },
+      data: { stripeCustomerId: created.id },
+    });
+    return created.id;
+  }
+
+  private planForPrice(price: string): BillingPlan | null {
+    for (const plan of ['CREATOR', 'STUDIO', 'STUDIO_PRO'] as const) {
+      if (this.options.prices[plan] === price) return plan;
+    }
+    return null;
+  }
+
+  private planForSubscription(object: Record<string, unknown>): BillingPlan | null {
+    const items = (object.items as { data?: unknown[] } | undefined)?.data ?? [];
+    for (const item of items) {
+      const price = priceIdOf(item as Record<string, unknown>);
+      const plan = price ? this.planForPrice(price) : null;
+      if (plan) return plan;
+    }
+    return null;
+  }
+
+  private async markEvent(
+    client: DatabaseClient | TransactionClient,
+    id: string,
+    status: string,
+    orgId: string | null,
+    error: string | null,
+  ): Promise<void> {
+    await client.stripeEvent.update({
+      where: { id },
+      data: { status, orgId, error: error?.slice(0, 500) ?? null, processedAt: this.clock() },
+    });
+  }
+}
+
+function hasLiveSubscription(account: BillingAccount): boolean {
+  return (
+    account.stripeSubscriptionId !== null &&
+    (account.status === 'ACTIVE' || account.status === 'TRIALING' || account.status === 'PAST_DUE')
+  );
+}
+
+function mapSubscriptionStatus(status: string): SubscriptionStatus {
+  switch (status) {
+    case 'trialing':
+      return 'TRIALING';
+    case 'active':
+      return 'ACTIVE';
+    case 'past_due':
+    case 'unpaid':
+      return 'PAST_DUE';
+    case 'canceled':
+    case 'incomplete_expired':
+      return 'CANCELED';
+    default:
+      return 'NONE';
+  }
+}
+
+function stringField(object: unknown, key: string): string | null {
+  const value = (object as Record<string, unknown> | null)?.[key];
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function numberField(object: unknown, key: string): number | null {
+  const value = (object as Record<string, unknown> | null)?.[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function metadataOf(object: Record<string, unknown>): Record<string, unknown> {
+  return (object.metadata as Record<string, unknown> | undefined) ?? {};
+}
+
+function priceIdOf(item: Record<string, unknown> | null | undefined): string | null {
+  if (!item) return null;
+  const price = item.price as Record<string, unknown> | string | undefined;
+  if (typeof price === 'string') return price;
+  if (price && typeof price.id === 'string') return price.id;
+  // Newer invoice line shape: pricing.price_details.price
+  const details = (item.pricing as { price_details?: { price?: string } } | undefined)
+    ?.price_details;
+  return details?.price ?? null;
+}
+
+function firstLine(
+  invoice: Record<string, unknown>,
+): (Record<string, unknown> & { period?: Record<string, unknown> }) | null {
+  const lines = (invoice.lines as { data?: unknown[] } | undefined)?.data ?? [];
+  return (lines[0] as Record<string, unknown> & { period?: Record<string, unknown> }) ?? null;
+}
+
+function subscriptionPeriod(object: Record<string, unknown>): { start: Date; end: Date } | null {
+  const item = ((object.items as { data?: unknown[] } | undefined)?.data ?? [])[0] as
+    Record<string, unknown> | undefined;
+  const start =
+    numberField(object, 'current_period_start') ?? numberField(item, 'current_period_start');
+  const end = numberField(object, 'current_period_end') ?? numberField(item, 'current_period_end');
+  return start && end ? { start: new Date(start * 1000), end: new Date(end * 1000) } : null;
+}

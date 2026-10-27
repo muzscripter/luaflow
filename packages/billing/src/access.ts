@@ -1,0 +1,162 @@
+import { randomBytes } from 'node:crypto';
+import { AppError } from '@luaflow/contracts';
+import type { DatabaseClient, TransactionClient } from '@luaflow/db';
+import { uuidv7 } from '@luaflow/security';
+import { hashBetaCode } from './billing.service.js';
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
+
+/** Platform flag: when on, new accounts need an invite, a referral code or a studio invitation. */
+export const INVITE_ONLY_FLAG = 'invite_only';
+
+export const REFERRAL_RULES = {
+  /** Credits the person who shared the code gets, once the new studio's payment has held. */
+  referrerCredits: 500,
+  /** Credits the new studio gets at the same moment. */
+  referredCredits: 300,
+  /** Days a qualifying payment must stand (no refund, no dispute) before anyone is rewarded. */
+  holdDays: 14,
+  /** Rewards one person can earn; later referrals still reward the new studio. */
+  maxRewardsPerReferrer: 10,
+  /** Sign-ups one code can bring in before they turn into paying studios. */
+  maxPendingPerReferrer: 25,
+} as const;
+
+/** A random code of `length` characters from an alphabet without look-alike letters. */
+export function randomCode(length: number): string {
+  return [...randomBytes(length)]
+    .map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length])
+    .join('');
+}
+
+export function normalizeCode(code: string): string {
+  return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/** Referral codes are stored as shown (REF-XXXXXX) so they can be looked up exactly. */
+function referralLookup(code: string): string | null {
+  const normalized = normalizeCode(code);
+  if (!normalized.startsWith('REF') || normalized.length !== 9) return null;
+  return `REF-${normalized.slice(3)}`;
+}
+
+/**
+ * Decides who may create an account. With invite-only off, anyone may, and a referral code is
+ * recorded if one was given. With it on, the person needs an invite from the ShipLua team, a
+ * member's referral code, or a pending studio invitation sent to their email.
+ */
+export class AccessService {
+  private readonly clock: () => Date;
+
+  constructor(
+    private readonly db: DatabaseClient,
+    options: { clock?: () => Date } = {},
+  ) {
+    this.clock = options.clock ?? (() => new Date());
+  }
+
+  async inviteOnly(client: DatabaseClient | TransactionClient = this.db): Promise<boolean> {
+    const flag = await client.featureFlag.findUnique({ where: { key: INVITE_ONLY_FLAG } });
+    return flag?.enabled ?? false;
+  }
+
+  async admit(
+    tx: TransactionClient,
+    input: { userId: string; email: string; code: string | null },
+  ): Promise<void> {
+    const now = this.clock();
+    const inviteOnly = await this.inviteOnly(tx);
+    const code = input.code?.trim() ?? '';
+
+    if (code) {
+      if (await this.useAccessInvite(tx, input, code, now)) return;
+      if (await this.recordReferral(tx, input, code)) return;
+      throw new AppError('validation_failed', 'That invite code isn’t valid.', [
+        { path: 'accessCode', message: 'Check the code, or leave it blank if you don’t have one' },
+      ]);
+    }
+    if (!inviteOnly) return;
+
+    // Someone a studio invited by email can always join, so studios can bring in their team.
+    const invited = await tx.invitation.findFirst({
+      where: { email: input.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+      select: { id: true },
+    });
+    if (invited) return;
+    throw new AppError('forbidden', 'ShipLua is invite-only right now. Enter your invite code.', [
+      { path: 'accessCode', message: 'An invite code is needed to sign up' },
+    ]);
+  }
+
+  private async useAccessInvite(
+    tx: TransactionClient,
+    input: { userId: string; email: string },
+    code: string,
+    now: Date,
+  ): Promise<boolean> {
+    const invite = await tx.accessInvite.findUnique({ where: { codeHash: hashBetaCode(code) } });
+    if (!invite) return false;
+    const unusable =
+      invite.revokedAt !== null ||
+      (invite.expiresAt !== null && invite.expiresAt <= now) ||
+      (invite.email !== null && invite.email !== input.email);
+    if (unusable) {
+      throw new AppError('validation_failed', 'That invite has expired or isn’t for this email.', [
+        { path: 'accessCode', message: 'Ask for a new invite' },
+      ]);
+    }
+    // Counted with a guard so two sign-ups at once cannot both take the last use.
+    const counted = await tx.accessInvite.updateMany({
+      where: { id: invite.id, revokedAt: null, uses: { lt: invite.maxUses } },
+      data: { uses: { increment: 1 } },
+    });
+    if (counted.count !== 1) {
+      throw new AppError('validation_failed', 'That invite has been used up.', [
+        { path: 'accessCode', message: 'Ask for a new invite' },
+      ]);
+    }
+    await tx.accessInviteUse.create({
+      data: { id: uuidv7(), inviteId: invite.id, userId: input.userId, createdAt: now },
+    });
+    return true;
+  }
+
+  private async recordReferral(
+    tx: TransactionClient,
+    input: { userId: string; email: string },
+    code: string,
+  ): Promise<boolean> {
+    const lookup = referralLookup(code);
+    if (!lookup) return false;
+    const referral = await tx.referralCode.findUnique({
+      where: { code: lookup },
+      include: { user: { select: { status: true, deletedAt: true, email: true } } },
+    });
+    if (
+      !referral ||
+      referral.disabledAt !== null ||
+      referral.user.status !== 'ACTIVE' ||
+      referral.user.deletedAt !== null
+    ) {
+      return false;
+    }
+    if (referral.user.email === input.email) return false;
+    const open = await tx.referral.count({
+      where: { referrerUserId: referral.userId, status: { in: ['PENDING', 'QUALIFIED'] } },
+    });
+    if (open >= REFERRAL_RULES.maxPendingPerReferrer) {
+      throw new AppError('validation_failed', 'That referral code can’t take more sign-ups now.', [
+        { path: 'accessCode', message: 'Ask for an invite instead' },
+      ]);
+    }
+    await tx.referral.create({
+      data: {
+        id: uuidv7(),
+        codeId: referral.id,
+        referrerUserId: referral.userId,
+        referredUserId: input.userId,
+      },
+    });
+    return true;
+  }
+}

@@ -5,7 +5,12 @@ import {
   type AiReviewFindingDto,
   type AiReviewOverviewDto,
 } from '@luaflow/contracts';
-import { withTenant, type AiReview, type DatabaseClient } from '@luaflow/db';
+import {
+  withTenant,
+  type AiReview,
+  type DatabaseClient,
+  type TransactionClient,
+} from '@luaflow/db';
 import { ModelUnavailableError } from '@luaflow/assistant';
 import type { Finding, SourceScript } from '@luaflow/guardian';
 import type { MembershipContext } from '@luaflow/orgs';
@@ -47,6 +52,38 @@ export interface ReviewServiceOptions {
   /** Reviews per workspace per calendar month (UTC). */
   monthlyLimit?: number;
   clock?: () => Date;
+  /** Holds and charges studio credits around each review (the billing package). */
+  meter?: ReviewMeter | null;
+}
+
+/** The slice of the billing meter AI reviews use; calls join the caller's transaction. */
+export interface ReviewMeter {
+  reserve(
+    tx: TransactionClient,
+    orgId: string,
+    input: { purpose: 'ai_review'; refId: string; actorUserId?: string | null },
+  ): Promise<void>;
+  settle(
+    tx: TransactionClient,
+    orgId: string,
+    input: {
+      purpose: 'ai_review';
+      refId: string;
+      usage: {
+        provider: 'anthropic' | 'mock';
+        model: string;
+        inputTokens: number;
+        outputTokens: number;
+      };
+    },
+  ): Promise<{ credits: number }>;
+  release(
+    tx: TransactionClient,
+    orgId: string,
+    purpose: 'ai_review',
+    refId: string,
+    reason: string,
+  ): Promise<void>;
 }
 
 export interface ReviewInput {
@@ -163,6 +200,13 @@ export class ReviewService {
           finishedAt: nothingToReview ? now : null,
         },
       });
+      if (!nothingToReview) {
+        await this.options.meter?.reserve(tx, orgId, {
+          purpose: 'ai_review',
+          refId: id,
+          actorUserId: ctx.membership.userId,
+        });
+      }
       await this.audit.record(
         {
           orgId,
@@ -326,8 +370,8 @@ export class ReviewService {
   ) {
     const now = this.clock();
     const erase = { sealedSource: null, kmsKeyId: null, sourceErasedAt: now, finishedAt: now };
-    await withTenant(this.db, orgId, (tx) =>
-      tx.aiReview.update({
+    await withTenant(this.db, orgId, async (tx) => {
+      await tx.aiReview.update({
         where: { id: reviewId },
         data: outcome.result
           ? {
@@ -342,8 +386,31 @@ export class ReviewService {
               outputTokens: outcome.result.outputTokens,
             }
           : { ...erase, status: 'FAILED', errorMessage: outcome.errorMessage.slice(0, 500) },
-      }),
-    );
+      });
+      const meter = this.options.meter;
+      if (!meter) return;
+      const used = outcome.result;
+      if (used && (used.inputTokens ?? 0) + (used.outputTokens ?? 0) > 0) {
+        await meter.settle(tx, orgId, {
+          purpose: 'ai_review',
+          refId: reviewId,
+          usage: {
+            provider: used.isMock ? 'mock' : 'anthropic',
+            model: used.model,
+            inputTokens: used.inputTokens ?? 0,
+            outputTokens: used.outputTokens ?? 0,
+          },
+        });
+      } else {
+        await meter.release(
+          tx,
+          orgId,
+          'ai_review',
+          reviewId,
+          'The review ended before using the model',
+        );
+      }
+    });
   }
 
   private monthStart(): Date {

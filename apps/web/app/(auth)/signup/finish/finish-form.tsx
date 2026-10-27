@@ -9,6 +9,7 @@ import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { PROVIDER_NAME } from '@/components/auth/social-sign-in';
 import { Button } from '@/components/ui/button';
+import { AccessCodeField, forgetInviteCode } from '@/components/auth/access-code-field';
 import { Field, Input } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
@@ -39,8 +40,13 @@ export function FinishSignupForm() {
     try {
       const auth = await apiFetch<AuthResponse>('/auth/oauth/finish', {
         method: 'POST',
-        body: { displayName: formText(form, 'displayName'), email: formText(form, 'email') },
+        body: {
+          displayName: formText(form, 'displayName'),
+          email: formText(form, 'email'),
+          accessCode: formText(form, 'accessCode'),
+        },
       });
+      forgetInviteCode();
       queryClient.setQueryData(keys.me, auth);
       router.replace(safeNext(params.get('next'), '/app/new'));
     } catch (caught) {
@@ -108,6 +114,7 @@ export function FinishSignupForm() {
             aria-invalid={Boolean(fieldErrors.email)}
           />
         </Field>
+        <AccessCodeField error={fieldErrors.accessCode} />
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Creating account…' : 'Create account'}
