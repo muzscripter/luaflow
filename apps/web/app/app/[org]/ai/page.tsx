@@ -2,9 +2,9 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
+import { AiUnavailable } from '@/components/ai/ai-unavailable';
 import { useOrg } from '@/components/app/org-context';
 import { Conversations } from '@/components/ops/conversations';
-import { ErrorState } from '@/components/states';
 import { Skeleton } from '@/components/ui/misc';
 import { useAgents } from '@/lib/agents';
 
@@ -22,10 +22,7 @@ function Workspace() {
   if (provider === 'off') {
     return (
       <div className="mx-auto max-w-2xl p-6">
-        <ErrorState title="AI is not set up on this server">
-          An administrator needs to add an Anthropic API key. Tasks, releases and audits keep
-          working without it.
-        </ErrorState>
+        <AiUnavailable reason="server" />
       </div>
     );
   }

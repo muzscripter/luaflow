@@ -28,8 +28,8 @@ export const STATUS_LABEL: Record<FindingStatusDto, string> = {
 const STATUS_HELP: Partial<Record<FindingStatusDto, string>> = {
   OPEN: 'Needs attention.',
   ACKNOWLEDGED: 'Someone is working on it.',
-  FALSE_POSITIVE: 'The rule is wrong for this code. Stays dismissed on later audits.',
-  ACCEPTED_RISK: 'Known and accepted. Stays dismissed on later audits.',
+  FALSE_POSITIVE: 'The rule is wrong for this code. Stays dismissed on later reviews.',
+  ACCEPTED_RISK: 'Known and accepted. Stays dismissed on later reviews.',
 };
 
 export function StatusPill({ status }: { status: FindingStatusDto }) {

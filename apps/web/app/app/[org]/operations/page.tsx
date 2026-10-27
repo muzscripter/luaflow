@@ -4,6 +4,7 @@ import { Bot, ListChecks, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
+import { AiUnavailable } from '@/components/ai/ai-unavailable';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
@@ -11,7 +12,7 @@ import { AgentCards } from '@/components/ops/agent-cards';
 import { AgentCreator } from '@/components/ops/agent-creator';
 import { RunList } from '@/components/ops/run-list';
 import { RunView } from '@/components/ops/run-view';
-import { EmptyState, ErrorState } from '@/components/states';
+import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/misc';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
@@ -67,12 +68,7 @@ function OperationsView() {
         }
       />
       <PageBody className="space-y-4">
-        {provider === 'off' ? (
-          <ErrorState title="AI operations are not set up on this server">
-            An administrator needs to add an Anthropic API key. Tasks, releases and audits keep
-            working without it.
-          </ErrorState>
-        ) : null}
+        {provider === 'off' ? <AiUnavailable reason="server" /> : null}
         <div
           role="tablist"
           aria-label="Section"

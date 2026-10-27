@@ -100,7 +100,7 @@ export function ExperienceSettings({ project }: { project: ProjectDto }) {
           <p className="text-sm text-fg-2">
             {archived
               ? 'Restoring makes the experience active again.'
-              : 'Archiving hides the experience from the overview. Audit history and findings are kept.'}
+              : 'Archiving hides the experience from the overview. Code review history and findings are kept.'}
           </p>
           <Button
             className="mt-4"

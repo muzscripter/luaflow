@@ -36,7 +36,7 @@ export function TaskRow({
     <li
       data-task={task.number}
       className={cn(
-        'group flex h-11 items-center gap-2.5 border-b border-line px-3 last:border-b-0 hover:bg-surface-2 sm:px-4',
+        'group flex h-10 items-center gap-2.5 border-b border-line/60 px-3 last:border-b-0 hover:bg-surface-2/70 sm:px-4',
         active && 'bg-surface-2',
       )}
     >
@@ -68,7 +68,7 @@ export function TaskRow({
         type="button"
         onClick={() => onOpen(task)}
         className={cn(
-          'min-w-0 flex-1 truncate text-left text-sm outline-none focus-visible:underline',
+          'min-w-0 flex-1 truncate text-left text-[13px] outline-none focus-visible:underline',
           done ? 'text-fg-3' : 'text-fg',
         )}
       >

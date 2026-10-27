@@ -7,22 +7,24 @@ import type {
   ProjectDto,
   TaskSummaryDto,
 } from '@luaflow/contracts';
-import { ArrowRight, Check, Loader2, MessageSquare, Sparkles, UserPlus } from 'lucide-react';
+import { ArrowRight, Check, Loader2, MessageSquare, Plus, Rocket, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { ModelSelector } from '@/components/ai/model-selector';
-import { Suggestion, Suggestions } from '@/components/ai/suggestion';
+import { PromptInput } from '@/components/ai/prompt-input';
+import { SuggestionCard } from '@/components/ai/suggestion';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Glow } from '@/components/glossy/glow';
 import { RUN_STATUS_LABEL } from '@/components/ops/labels';
-import { Composer, useStarters } from '@/components/ops/conversations';
+import { useStarters } from '@/components/ops/conversations';
 import { PageBody } from '@/components/app/page-header';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { Sparkline } from '@/components/ui/sparkline';
 import { GameCards } from '@/components/app/game-cards';
+import { SetupChecklist } from '@/components/app/setup-checklist';
 import { Signals } from '@/components/insights/signals';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { Avatar, StatusIcon } from '@/components/work/icons';
@@ -113,9 +115,8 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         </div>
       </header>
       <PageBody className="space-y-10 pt-2 lg:space-y-12 lg:pt-2">
-        {empty ? (
-          <FirstSteps hasExperiences={active.length > 0} />
-        ) : (
+        <SetupChecklist hasReleases={data.releases.length > 0} />
+        {empty ? null : (
           <>
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-3 lg:grid-cols-6">
               <Count label="Open tasks" value={data.counts.open} />
@@ -205,45 +206,35 @@ function HomeComposer() {
     );
   return (
     <div className="mt-6 space-y-3">
-      <Composer
+      <PromptInput
+        lit
         id="home-composer"
         rows={3}
         busy={start.isPending}
         placeholder="What should we work on next?"
-        className="bg-surface/80 shadow-[0_20px_60px_-30px_rgb(47_91_255/0.45)] backdrop-blur"
+        className="bg-surface/80 shadow-[0_24px_64px_-32px_rgb(47_91_255/0.5)] backdrop-blur"
         onSend={(text) => send(text)}
-        footer={
+        header={
           <>
-            <span className="inline-flex h-7 max-w-40 items-center truncate rounded-md px-2 text-xs text-fg-3">
-              {project ? project.name : org.name}
-            </span>
-            <ModelSelector
-              models={models.data?.models ?? []}
-              value={model}
-              onChange={setModel}
-              disabled={start.isPending}
-            />
+            <span className="text-fg-4">About</span>
+            <Link
+              href={project ? href(`/experiences/${project.id}`) : href('/experiences')}
+              className="max-w-56 truncate rounded-sm px-1 text-fg-2 hover:bg-surface-2 hover:text-fg"
+              title="Pick another experience in the sidebar"
+            >
+              {project ? `${org.name} / ${project.name}` : `${org.name}, all experiences`}
+            </Link>
           </>
         }
-      />
-      <Suggestions>
-        {starters.map(({ icon, text, prompt, reason, context }) => (
-          <Suggestion
-            key={text}
-            icon={icon}
-            title={reason}
+        footer={
+          <ModelSelector
+            models={models.data?.models ?? []}
+            value={model}
+            onChange={setModel}
             disabled={start.isPending}
-            onClick={() =>
-              send(prompt ?? text, {
-                ...(context?.releaseId ? { releaseId: context.releaseId } : {}),
-                ...(context?.eventId ? { eventId: context.eventId } : {}),
-              })
-            }
-          >
-            {text}
-          </Suggestion>
-        ))}
-      </Suggestions>
+          />
+        }
+      />
       <FormError
         message={
           start.error
@@ -253,6 +244,64 @@ function HomeComposer() {
             : null
         }
       />
+      {starters.length > 0 ? (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {starters.map(({ icon, text, prompt, context, reason }) => (
+            <SuggestionCard
+              key={text}
+              icon={icon}
+              title={text}
+              reason={reason}
+              disabled={start.isPending}
+              onClick={() =>
+                send(prompt ?? text, {
+                  ...(context?.releaseId ? { releaseId: context.releaseId } : {}),
+                  ...(context?.eventId ? { eventId: context.eventId } : {}),
+                })
+              }
+            />
+          ))}
+        </div>
+      ) : null}
+      <QuickActions />
+    </div>
+  );
+}
+
+/** Do it by hand: the three things people start most, beside the AI composer. */
+function QuickActions() {
+  const { href, can } = useOrg();
+  const router = useRouter();
+  return (
+    <div className="flex flex-wrap items-center gap-1 pt-1 text-xs">
+      {can('task.write') ? (
+        <NewTaskDialog
+          hotkey={false}
+          trigger={
+            <Button size="sm" variant="ghost">
+              <Plus aria-hidden />
+              New task
+            </Button>
+          }
+        />
+      ) : null}
+      {can('release.manage') ? (
+        <NewReleaseDialog
+          onCreated={(id) => router.push(href(`/releases/${id}`))}
+          trigger={
+            <Button size="sm" variant="ghost">
+              <Rocket aria-hidden />
+              Plan a release
+            </Button>
+          }
+        />
+      ) : null}
+      <Button asChild size="sm" variant="ghost">
+        <Link href={href('/ai')}>
+          <MessageSquare aria-hidden />
+          AI workspace
+        </Link>
+      </Button>
     </div>
   );
 }
@@ -436,7 +485,7 @@ const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
   overdue_task: 'Overdue',
   blocked_task: 'Blocked',
   release_at_risk: 'Release',
-  critical_finding: 'Guardian',
+  critical_finding: 'Code review',
   unassigned_urgent: 'Unassigned',
   event_soon: 'LiveOps',
   event_review: 'LiveOps',
@@ -550,7 +599,7 @@ function activityText(item: ActivityItemDto): string {
   const data = item.data ?? {};
   switch (item.kind) {
     case 'created':
-      return data.from === 'finding' ? 'made a task from a Guardian finding' : 'created';
+      return data.from === 'finding' ? 'made a task from a code review finding' : 'created';
     case 'status':
       return `moved to ${STATUS_LABEL[data.to as keyof typeof STATUS_LABEL] ?? 'a new status'}`;
     case 'priority':
@@ -722,101 +771,5 @@ function Workload({ rows }: { rows: CommandCenterDto['workload'] }) {
         ))}
       </div>
     </Section>
-  );
-}
-
-function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
-  const { href, can } = useOrg();
-  const router = useRouter();
-  const steps = [
-    {
-      title: 'Add your game',
-      body: 'Link the Roblox experience you run so audits, health and tasks know which game they belong to.',
-      done: hasExperiences,
-      action: (
-        <Button asChild size="sm" variant={hasExperiences ? 'ghost' : 'primary'}>
-          <Link href={href('/experiences')}>
-            {hasExperiences ? 'View experiences' : 'Add an experience'}
-          </Link>
-        </Button>
-      ),
-    },
-    {
-      title: 'Plan the next update',
-      body: 'Give it a name and a target date. ShipLua tracks how ready it is as tasks move.',
-      done: false,
-      action: can('release.manage') ? (
-        <NewReleaseDialog
-          onCreated={(id) => router.push(href(`/releases/${id}`))}
-          trigger={<Button size="sm">New release</Button>}
-        />
-      ) : null,
-    },
-    {
-      title: 'Write down the work',
-      body: 'Add tasks with owners and due dates, or turn Guardian findings into tasks from an audit report.',
-      done: false,
-      action: <NewTaskDialog hotkey={false} trigger={<Button size="sm">New task</Button>} />,
-    },
-    {
-      title: 'Ask ShipLua for a plan',
-      body: 'Describe the update in the box above. ShipLua drafts the tasks with sizes and order, and you pick which ones to keep.',
-      done: false,
-      action: (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => document.getElementById('home-composer')?.focus()}
-        >
-          <Sparkles aria-hidden />
-          Ask
-        </Button>
-      ),
-    },
-    {
-      title: 'Bring in the team',
-      body: 'Invite developers, a project manager or an analyst. Each role sees and changes only what it should.',
-      done: false,
-      action: (
-        <Button asChild size="sm" variant="ghost">
-          <Link href={href('/team')}>
-            Invite people <ArrowRight aria-hidden />
-          </Link>
-        </Button>
-      ),
-    },
-  ];
-  return (
-    <div className="mx-auto max-w-3xl space-y-3">
-      <ol className="overflow-hidden rounded-lg bg-surface hairline">
-        {steps.map((step, index) => (
-          <li
-            key={step.title}
-            className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0 sm:flex-row sm:items-center"
-          >
-            <span
-              className={cn(
-                'flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs',
-                step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
-              )}
-            >
-              {step.done ? <Check className="size-3.5" aria-label="Done" /> : index + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className={cn('text-sm font-medium', step.done ? 'text-fg-3' : 'text-fg')}>
-                {step.title}
-              </p>
-              <p className="mt-0.5 text-sm text-fg-3">{step.body}</p>
-            </div>
-            {step.action}
-          </li>
-        ))}
-      </ol>
-      <p className="flex items-center gap-2 px-1 text-xs text-fg-3">
-        <UserPlus aria-hidden className="size-3.5" />
-        Joining someone else&apos;s studio? Open the invite link they sent you, and it appears in
-        the studio menu.
-      </p>
-    </div>
   );
 }

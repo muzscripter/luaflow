@@ -114,7 +114,7 @@ function SettingsForm({ settings }: { settings: AssistantSettingsDto }) {
       <Toggle
         name="enabled"
         label="Turn on the assistant"
-        description="Members who can run audits or analyse data can ask it questions."
+        description="Members who can run code reviews or analyse data can ask it questions."
         defaultChecked={settings.enabled}
       />
       <Toggle
@@ -125,7 +125,7 @@ function SettingsForm({ settings }: { settings: AssistantSettingsDto }) {
       />
       <Toggle
         name="shareAuditFacts"
-        label="Let it read audit results"
+        label="Let it read code review results"
         description="Script counts, product and pass counts, and open finding titles. Never your script source."
         defaultChecked={settings.shareAuditFacts}
       />

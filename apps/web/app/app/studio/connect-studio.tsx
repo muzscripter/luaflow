@@ -16,6 +16,8 @@ import { formatStudioCode } from '@/lib/studio';
 import { keys, useMe, useOrgs } from '@/lib/queries';
 
 const selectClass = 'h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline';
+/** Select value for "add the open game as a new experience". */
+const ADD_NEW = 'add-new';
 
 /** Approves a sign-in code shown by the ShipLua plugin in Roblox Studio. */
 export function ConnectStudio() {
@@ -37,7 +39,6 @@ export function ConnectStudio() {
     enabled: Boolean(org),
   });
   const active = (projects.data ?? []).filter((p) => p.status === 'ACTIVE');
-  const project = active.find((p) => p.id === projectId) ?? active[0];
   const complete = /^[A-Z]{4}-[A-Z]{4}$/.test(code);
   const pairing = useQuery({
     queryKey: ['studio-pairing', org?.org.id, code],
@@ -50,17 +51,30 @@ export function ConnectStudio() {
     enabled: Boolean(org) && complete,
     retry: false,
   });
+  // The game open in Studio: connect to the experience that has it, or offer to add it.
+  const openGame = pairing.data?.universeId ? pairing.data : null;
+  const gameName = openGame?.game?.name ?? openGame?.placeName ?? 'the open game';
+  const canAdd = Boolean(openGame && !openGame.match && org && roleCan(org.role, 'project.create'));
+  const choice = projectId ?? openGame?.match?.id ?? (canAdd ? ADD_NEW : (active[0]?.id ?? null));
+  const adding = choice === ADD_NEW && canAdd;
+  const project = adding ? undefined : active.find((p) => p.id === choice);
 
   const approve = useMutation({
     mutationFn: () =>
       apiFetch(`/orgs/${org?.org.id}/studio/pairings/approve`, {
         method: 'POST',
-        body: { userCode: code, projectId: project?.id },
+        body: adding
+          ? { userCode: code, addExperience: true }
+          : { userCode: code, projectId: project?.id },
         csrfToken: me.data?.csrfToken,
       }),
     onSuccess: async () => {
-      setDone({ project: project?.name ?? '', workspace: org?.org.name ?? '' });
+      setDone({
+        project: adding ? gameName : (project?.name ?? ''),
+        workspace: org?.org.name ?? '',
+      });
       await queryClient.invalidateQueries({ queryKey: ['orgs', org?.org.id, 'studio'] });
+      await queryClient.invalidateQueries({ queryKey: keys.projects(org?.org.id ?? '') });
     },
   });
   const deny = useMutation({
@@ -77,7 +91,7 @@ export function ConnectStudio() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (complete && project) {
+    if (complete && (project || adding)) {
       approve.mutate();
     }
   }
@@ -158,11 +172,20 @@ export function ConnectStudio() {
                     <p className="flex items-center gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm hairline">
                       <MonitorSmartphone className="size-4 shrink-0 text-fg-2" aria-hidden />
                       <span className="min-w-0 truncate">
-                        {pairing.data.placeName
-                          ? `Studio with “${pairing.data.placeName}” open`
-                          : 'A Studio session'}{' '}
+                        {pairing.data.game
+                          ? `Studio with ${pairing.data.game.name} open`
+                          : pairing.data.placeName
+                            ? `Studio with “${pairing.data.placeName}” open`
+                            : 'A Studio session'}{' '}
                         is waiting.
                       </span>
+                      {pairing.data.game?.iconUrl ? (
+                        <img
+                          src={pairing.data.game.iconUrl}
+                          alt=""
+                          className="ml-auto size-6 shrink-0 rounded"
+                        />
+                      ) : null}
                     </p>
                   ) : null}
                   {allowed.length > 1 ? (
@@ -184,7 +207,7 @@ export function ConnectStudio() {
                       </select>
                     </Field>
                   ) : null}
-                  {projects.data && active.length === 0 ? (
+                  {projects.data && active.length === 0 && !canAdd ? (
                     <p className="text-sm text-fg-2">
                       This workspace has no experiences yet.{' '}
                       <Link
@@ -200,10 +223,13 @@ export function ConnectStudio() {
                       <select
                         id="studio-project"
                         className={selectClass}
-                        value={project?.id ?? ''}
+                        value={choice ?? ''}
                         onChange={(event) => setProjectId(event.target.value)}
                         disabled={!projects.data}
                       >
+                        {canAdd ? (
+                          <option value={ADD_NEW}>Add {gameName} as a new experience</option>
+                        ) : null}
                         {active.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
@@ -212,6 +238,20 @@ export function ConnectStudio() {
                       </select>
                     </Field>
                   )}
+                  {openGame?.match ? (
+                    <p className="text-xs text-fg-3">
+                      {openGame.match.name} already has this game, so it’s picked for you.
+                    </p>
+                  ) : adding ? (
+                    <p className="text-xs text-fg-3">
+                      ShipLua adds {gameName} to {org?.org.name} and connects Studio to it.
+                    </p>
+                  ) : pairing.data && !pairing.data.universeId ? (
+                    <p className="text-xs text-fg-3">
+                      This place isn’t published yet. Publish it once in Studio to add it as its own
+                      experience.
+                    </p>
+                  ) : null}
                   <FormError message={actionError} />
                   <div className="flex gap-2">
                     <Button
@@ -219,7 +259,9 @@ export function ConnectStudio() {
                       variant="primary"
                       size="lg"
                       className="flex-1"
-                      disabled={!complete || !project || !pairing.data || approve.isPending}
+                      disabled={
+                        !complete || !(project || adding) || !pairing.data || approve.isPending
+                      }
                     >
                       {approve.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
                       Connect
