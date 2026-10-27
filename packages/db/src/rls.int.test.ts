@@ -27,6 +27,9 @@ async function org() {
 const RLS_EXEMPT = new Set([
   'agent_tokens',
   'analytics_ingest_keys',
+  'market_chart_observations',
+  'market_samples',
+  'market_universes',
   'audit_logs',
   'beta_redemptions',
   'billing_accounts',

@@ -14,6 +14,7 @@ import {
   Rocket,
   Send,
   Settings,
+  TrendingUp,
   UserPlus,
   Users,
   type LucideIcon,
@@ -35,6 +36,7 @@ export const NAV_TOP: NavItem[] = [
   { path: '/inbox', label: 'Inbox', icon: Inbox },
   { path: '/tasks', label: 'My tasks', icon: CircleUser, query: 'assignee=me' },
   { path: '/ai', label: 'Agent', icon: Send },
+  { path: '/market', label: 'Market', icon: TrendingUp },
 ];
 
 /**

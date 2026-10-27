@@ -2825,3 +2825,86 @@ model AnalyticsAnomaly {
   @@index([orgId, projectId, status, day(sort: Desc)])
   @@map("analytics_anomalies")
 }
+
+/// How often the market collector samples an experience, re-tiered from its 7-day average.
+enum MarketTier {
+  HOT
+  WARM
+  COLD
+  DORMANT
+}
+
+/// A public Roblox experience tracked by Market. Global, not tenant data: names and counts read
+/// from Roblox's public endpoints (untrusted data). Never joined to which studio owns what.
+model MarketUniverse {
+  universeId      String     @id @map("universe_id") @db.VarChar(20)
+  rootPlaceId     String     @map("root_place_id") @db.VarChar(20)
+  name            String     @db.VarChar(200)
+  creatorName     String?    @map("creator_name") @db.VarChar(100)
+  creatorType     String?    @map("creator_type") @db.VarChar(8)
+  genre           String?    @db.VarChar(60)
+  iconUrl         String?    @map("icon_url")
+  robloxCreatedAt DateTime?  @map("roblox_created_at") @db.Timestamptz(3)
+  robloxUpdatedAt DateTime?  @map("roblox_updated_at") @db.Timestamptz(3)
+  playing         Int?
+  visits          BigInt?
+  favorites       BigInt?
+  upVotes         Int?       @map("up_votes")
+  downVotes       Int?       @map("down_votes")
+  tier            MarketTier @default(COLD)
+  /// How the experience entered the tracked set: chart, request or demo.
+  source          String     @db.VarChar(16)
+  isDemo          Boolean    @default(false) @map("is_demo")
+  nextSampleAt    DateTime   @default(now()) @map("next_sample_at") @db.Timestamptz(3)
+  sampledAt       DateTime?  @map("sampled_at") @db.Timestamptz(3)
+  /// Scores from our samples (see MARKET_DATA_SOURCES.md section 6); null until there is data.
+  avg7            Float?     @map("avg_7")
+  prior7          Float?     @map("prior_7")
+  coverage7       Float?     @map("coverage_7")
+  avg28           Float?     @map("avg_28")
+  prior28         Float?     @map("prior_28")
+  volatility      Float?
+  scoredAt        DateTime?  @map("scored_at") @db.Timestamptz(3)
+  /// Set when Roblox stops returning the experience (private or deleted): hidden everywhere.
+  hiddenAt        DateTime?  @map("hidden_at") @db.Timestamptz(3)
+  firstSeenAt     DateTime   @default(now()) @map("first_seen_at") @db.Timestamptz(3)
+
+  samples MarketSample[]
+  charts  MarketChartObservation[]
+
+  @@index([nextSampleAt])
+  @@index([avg7])
+  @@map("market_universes")
+}
+
+/// One reading of an experience's public counts.
+model MarketSample {
+  universeId String   @map("universe_id") @db.VarChar(20)
+  sampledAt  DateTime @map("sampled_at") @db.Timestamptz(3)
+  playing    Int
+  visits     BigInt?
+
+  universe MarketUniverse @relation(fields: [universeId], references: [universeId], onDelete: Cascade)
+
+  @@id([universeId, sampledAt])
+  @@index([sampledAt])
+  @@map("market_samples")
+}
+
+/// An experience's place in a Roblox chart, as observed with these filters at this time.
+model MarketChartObservation {
+  id          String   @id @db.Uuid
+  sortId      String   @map("sort_id") @db.VarChar(64)
+  filters     String   @db.VarChar(120)
+  rank        Int
+  universeId  String   @map("universe_id") @db.VarChar(20)
+  playerCount Int?     @map("player_count")
+  isSponsored Boolean  @map("is_sponsored")
+  observedAt  DateTime @map("observed_at") @db.Timestamptz(3)
+
+  universe MarketUniverse @relation(fields: [universeId], references: [universeId], onDelete: Cascade)
+
+  @@index([sortId, filters, observedAt(sort: Desc)])
+  @@index([universeId, observedAt])
+  @@map("market_chart_observations")
+}

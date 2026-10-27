@@ -1,0 +1,31 @@
+{
+  "name": "@luaflow/market",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Market: public numbers and growth scores for tracked Roblox experiences, read from Roblox's public game endpoints and charts",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts --passWithNoTests"
+  },
+  "dependencies": {
+    "@luaflow/contracts": "workspace:*",
+    "@luaflow/db": "workspace:*",
+    "@luaflow/security": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

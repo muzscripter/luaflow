@@ -99,6 +99,9 @@ importers:
       '@luaflow/mailer':
         specifier: workspace:*
         version: link:../../packages/mailer
+      '@luaflow/market':
+        specifier: workspace:*
+        version: link:../../packages/market
       '@luaflow/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
@@ -284,6 +287,9 @@ importers:
       '@luaflow/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@luaflow/market':
+        specifier: workspace:*
+        version: link:../../packages/market
       '@luaflow/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
@@ -578,6 +584,21 @@ importers:
       nodemailer:
         specifier: 10.1.4
         version: 10.1.4
+
+  packages/market:
+    dependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/mcp:
     dependencies:

@@ -26,4 +26,5 @@
 - [ ] Security findings S-01 and S-02 fixed.
 - [ ] SDK published as a Creator Store model and documented install path verified by someone new.
 - [ ] Load test ingestion at 10× expected volume; check p95 against the ADR 0010 trigger.
+- [ ] Market: lawyer's written read on Roblox Terms 10.b for showing public counts, and a question to Roblox developer relations about polling explore-api and games.roblox.com, before `MARKET_SOURCE=roblox` in production (docs/research/MARKET_DATA_SOURCES.md §5).
 - [ ] Pricing for analytics tiers decided by muz (current Stripe prices are test mode).

@@ -48,3 +48,4 @@ export const ANALYTICS_QUERY = Symbol('ANALYTICS_QUERY');
 export const ANALYTICS_SAVED = Symbol('ANALYTICS_SAVED');
 export const ANALYTICS_DASHBOARDS = Symbol('ANALYTICS_DASHBOARDS');
 export const ANALYTICS_ANOMALIES = Symbol('ANALYTICS_ANOMALIES');
+export const MARKET = Symbol('MARKET');

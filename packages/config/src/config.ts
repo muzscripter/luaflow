@@ -113,6 +113,9 @@ const EnvSchema = z.object({
   // Public website: where contact-page messages are forwarded, and where showcase numbers come from.
   CONTACT_INBOX: z.email().optional(),
   SHOWCASE_SOURCE: z.enum(['roblox', 'demo', 'off']).default('roblox'),
+  // Market: where public numbers for tracked Roblox games come from. Off until turned on, because
+  // the worker then polls Roblox's public endpoints (docs/research/MARKET_DATA_SOURCES.md).
+  MARKET_SOURCE: z.enum(['roblox', 'demo', 'off']).default('off'),
 
   // Credits. With metering on, every hosted AI job holds studio credits before it starts and
   // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
@@ -182,7 +185,11 @@ export interface AppConfig {
     /** Models a member may pick per conversation, the default first. */
     models: string[];
   };
-  site: { contactInbox: string | undefined; showcaseSource: 'roblox' | 'demo' | 'off' };
+  site: {
+    contactInbox: string | undefined;
+    showcaseSource: 'roblox' | 'demo' | 'off';
+    marketSource: 'roblox' | 'demo' | 'off';
+  };
   billing: {
     metering: boolean;
     emails: boolean;
@@ -312,6 +319,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
     problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
   }
+  if (isProduction && env.MARKET_SOURCE === 'demo') {
+    problems.push('MARKET_SOURCE: the demo market is not allowed in production');
+  }
   const stripeKey = env.STRIPE_SECRET_KEY;
   const stripeMode =
     stripeKey?.startsWith('sk_live_') || stripeKey?.startsWith('rk_live_') ? 'live' : 'test';
@@ -380,7 +390,11 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       model: env.ASSISTANT_MODEL,
       models: [...new Set([env.ASSISTANT_MODEL, ...env.ASSISTANT_MODELS])],
     },
-    site: { contactInbox: env.CONTACT_INBOX, showcaseSource: env.SHOWCASE_SOURCE },
+    site: {
+      contactInbox: env.CONTACT_INBOX,
+      showcaseSource: env.SHOWCASE_SOURCE,
+      marketSource: env.MARKET_SOURCE,
+    },
     billing: {
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,

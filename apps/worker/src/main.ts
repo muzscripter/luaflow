@@ -29,10 +29,16 @@ import {
   QUEUE_NAMES,
   startQueueWorkers,
 } from '@luaflow/jobs';
+import {
+  DemoMarketSource,
+  MarketCollector,
+  RobloxMarketSource,
+  type MarketSource,
+} from '@luaflow/market';
 import { buildTools } from '@luaflow/mcp';
 import { createLogger } from '@luaflow/observability';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
-import { EnvelopeEncryptor, LocalDevKms, SecretKeyKms } from '@luaflow/security';
+import { EnvelopeEncryptor, LocalDevKms, SecretKeyKms, uuidv7 } from '@luaflow/security';
 import { WorkService } from '@luaflow/work';
 import { Queue, Worker } from 'bullmq';
 import { handlers } from './handlers.js';
@@ -53,6 +59,8 @@ const AGENT_TICK_MS = 5 * 60_000;
 const INSIGHTS_TICK_MS = 60 * 60_000;
 /** How often experiences are checked for anomaly scans; each runs at most once per UTC day. */
 const ANOMALIES_TICK_MS = 6 * 60 * 60_000;
+// Market sampling: each tick spends at most its call budget, so load on Roblox stays flat.
+const MARKET_TICK_MS = 5 * 60_000;
 
 async function main() {
   const config = loadConfig();
@@ -126,6 +134,15 @@ async function main() {
   // Anomaly scans run as the system for one org at a time; members only read the results.
   const anomalies = new AnomaliesService(db, workerCannotActForUsers);
   const analyticsUpkeep = new AnalyticsMaintenance(db, new AuditLogService(db));
+  const market: MarketSource | null =
+    config.site.marketSource === 'roblox'
+      ? new RobloxMarketSource({ sessionId: uuidv7(), spacingMs: 1500 })
+      : config.site.marketSource === 'demo'
+        ? new DemoMarketSource(config.nodeEnv)
+        : null;
+  const marketCollector = market ? new MarketCollector(db, market) : null;
+  let marketPausedUntil = 0;
+  logger.info({ market: config.site.marketSource }, 'market source');
   // Agent runs act for a member through the same services a person uses, so those services get a
   // real policy check here rather than the worker's blanket refusal.
   const policy = new PolicyAuthorizer();
@@ -197,9 +214,26 @@ async function main() {
     { every: ANOMALIES_TICK_MS },
     { name: 'anomalies-tick' },
   );
+  if (marketCollector) {
+    await system.upsertJobScheduler(
+      'market-tick',
+      { every: MARKET_TICK_MS },
+      { name: 'market-tick' },
+    );
+  } else {
+    await system.removeJobScheduler('market-tick');
+  }
   const systemWorker = new Worker(
     SYSTEM_QUEUE,
     async (job) => {
+      if (job.name === 'market-tick') {
+        if (!marketCollector || Date.now() < marketPausedUntil) return;
+        const result = await marketCollector.run();
+        // Roblox asked us to slow down: skip the next few ticks instead of retrying.
+        if (result.rateLimited) marketPausedUntil = Date.now() + 30 * 60_000;
+        logger.info(result, 'market collector finished');
+        return;
+      }
       if (job.name === 'anomalies-tick') {
         // One job_runs row per experience per UTC day: the idempotency key dedupes later ticks.
         const day = new Date().toISOString().slice(0, 10);

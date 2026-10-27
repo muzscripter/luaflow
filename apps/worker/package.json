@@ -25,6 +25,7 @@
     "@luaflow/db": "workspace:*",
     "@luaflow/health": "workspace:*",
     "@luaflow/jobs": "workspace:*",
+    "@luaflow/market": "workspace:*",
     "@luaflow/mcp": "workspace:*",
     "@luaflow/observability": "workspace:*",
     "@luaflow/projects": "workspace:*",

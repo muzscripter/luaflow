@@ -58,6 +58,12 @@ import {
   trialEndingEmail,
   type Mailer,
 } from '@luaflow/mailer';
+import {
+  DemoMarketSource,
+  MarketService,
+  RobloxMarketSource,
+  type MarketSource,
+} from '@luaflow/market';
 import { OrgsService } from '@luaflow/orgs';
 import {
   ContactService,
@@ -93,7 +99,7 @@ import {
   type ReviewModel,
   type ReviewScheduler,
 } from '@luaflow/review';
-import { EnvelopeEncryptor, type KmsPort } from '@luaflow/security';
+import { EnvelopeEncryptor, uuidv7, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
@@ -112,6 +118,7 @@ import {
   STUDIO,
   EXPERIENCE_CANDIDATES,
   SHOWCASE,
+  MARKET,
   LIVE_STATS,
   AGENT_TOKENS,
   AGENTS,
@@ -165,6 +172,7 @@ import { ConnectionsModule } from './modules/connections/connections.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
+import { MarketModule } from './modules/market/market.module.js';
 import { PublicModule } from './modules/public/public.module.js';
 import { TrustModule } from './modules/trust/trust.module.js';
 import { WorkModule } from './modules/work/work.module.js';
@@ -191,6 +199,8 @@ export interface AppDependencies {
   stripe?: StripePort | null;
   /** Overrides where showcase numbers come from (tests). */
   showcaseGames?: GamesPort;
+  /** Market's public Roblox data; tests pass a fake. */
+  marketSource?: MarketSource;
   /** Overrides how experience auto-setup reads a game's name and icon (tests). */
   gameLookup?: GameLookup;
   /** Overrides the "Sign in with …" providers chosen from config (tests). */
@@ -218,6 +228,19 @@ const NO_GAMES: GameLookup = {
 
 function gameLookup(deps: AppDependencies): GameLookup {
   return deps.gameLookup ?? (deps.config.nodeEnv === 'test' ? NO_GAMES : new RobloxGameLookup());
+}
+
+function marketSource(deps: AppDependencies): MarketSource | null {
+  if (deps.marketSource) return deps.marketSource;
+  switch (deps.config.site.marketSource) {
+    case 'roblox':
+      // The API only turns pasted links into ids; the worker does the polling.
+      return new RobloxMarketSource({ sessionId: uuidv7() });
+    case 'demo':
+      return new DemoMarketSource(deps.config.nodeEnv);
+    default:
+      return null;
+  }
 }
 
 function showcaseGames(deps: AppDependencies): GamesPort | null {
@@ -618,6 +641,10 @@ class CoreModule {
           },
         },
         {
+          provide: MARKET,
+          useFactory: () => new MarketService(deps.db, marketSource(deps)),
+        },
+        {
           provide: SHOWCASE,
           useFactory: () => {
             const games = showcaseGames(deps);
@@ -969,6 +996,7 @@ class CoreModule {
         WORK,
         WORK_SESSIONS,
         SHOWCASE,
+        MARKET,
         LIVE_STATS,
         AGENT_TOKENS,
         AGENTS,
@@ -1019,6 +1047,7 @@ export class AppModule {
         ExperimentationModule,
         AnalyticsModule,
         PublicModule,
+        MarketModule,
         TrustModule,
         WorkModule,
       ],

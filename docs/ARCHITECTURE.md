@@ -134,8 +134,12 @@ from model output.
 | anomaly detection           | daily after the Roblox refresh     | robust z-score (median/MAD, 28-day window, ≥ 14 points, abs(z) ≥ 3.5) → `analytics_anomalies`           |
 | raw event retention         | daily                              | delete `analytics_events` older than `raw_retention_days` in bounded batches                            |
 | experiment schedule         | 15-minute sweep                    | start SCHEDULED experiments at `plannedStartAt` only if a person scheduled them; stop at `plannedEndAt` |
+| `market-tick`               | every 5 minutes, ≤ 40 Roblox calls | read Roblox charts every 30 min, sample due games (tiered 10 min to daily), rescore growth, purge       |
 
 ## 9. Tenant isolation
+
+The `market_*` tables are global: public Roblox numbers with no `org_id`, readable by any
+signed-in person, never joined to a studio's data (so they reveal nothing about who owns what).
 
 Every new table except `analytics_ingest_keys` has `org_id`, composite FKs to `(org_id,
 project_id)` and the standard `tenant_isolation` RLS policy (`app.org_id`). Ingest keys are
@@ -152,3 +156,15 @@ every query. Non-members get 404. Each new route group has a cross-tenant e2e te
 - Roblox quotas: cached metrics are never re-fetched within their refresh window (existing
   `metric_fetches` logic). 429 code 3000 (data-point budget) backs off a full day.
 - AI cost: existing credit metering (`billing`) covers new tools; tool outputs are truncated.
+
+## 11. Market
+
+`packages/market` tracks public Roblox experiences that are not the studio's own. Sources are
+Roblox's public game endpoints and the undocumented explore-api behind roblox.com/charts (no
+cookie, see `docs/research/MARKET_DATA_SOURCES.md`). Games join the tracked set from charts and
+from links people paste. Each sample stores players and visits; scores are means of 3-hour
+buckets, so hot games' extra samples do not outweigh cold ones. "Top rising" is
+`ln((A7+50)/(P7+50))` with at least 70% bucket coverage in both weeks and 100 players. Revenue
+is never shown or estimated; "Top earning" is Roblox's own chart rank. `MARKET_SOURCE` is `off`
+by default and `demo` (labelled sample games) is refused in production. A 429 pauses the
+collector for 30 minutes.

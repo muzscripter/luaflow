@@ -33,6 +33,7 @@
     "@luaflow/jobs": "workspace:*",
     "@luaflow/library": "workspace:*",
     "@luaflow/mailer": "workspace:*",
+    "@luaflow/market": "workspace:*",
     "@luaflow/mcp": "workspace:*",
     "@luaflow/observability": "workspace:*",
     "@luaflow/orgs": "workspace:*",
