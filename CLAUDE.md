@@ -76,6 +76,7 @@ New migration: edit the live schema, then `pnpm --filter @luaflow/db exec prisma
 - Roblox webhooks: `roblox-signature: t=..,v1=..`, HMAC-SHA256 of `t.rawBody`, Base64 (`verifyRobloxWebhookSignature`).
 - Studio MCP is built into Studio, **stdio only**, local; LuaFlow uses its own plugin instead (HttpService to the API with an `lfs_` token from the device-code flow).
 - Analytics Query API metrics used by game health: `ClientCrashRate15m` (by `PlaceVersion`), `MemoryUsageAvg` (by `ServerAgeBucket`, granularity `None`), `OomUnexpectedExits`, `ServerCrashCount`, `ServerFrameRateAvg`, `PeakConcurrentPlayers`. Data kept 28 days; 429 code 3000 = data-point budget.
+- Ad readiness reads `UniqueUsersWithPlaySessions` broken down by `AcquisitionSource` (granularity `None`, 28 days; in Roblox's metrics docs, not doc 06). The source value strings are **unverified**, so `packages/health/src/acquisition.ts` classifies them loosely by words (Home recommendations, ads, search, …).
 - AI review sends selected scripts to Claude only when asked per upload; the sealed copy is erased when the review ends (DB check constraint) or after 24 h (sweep).
 - Claude: `@anthropic-ai/sdk`, default model `claude-opus-5-5`, adaptive thinking, no forced `tool_choice`. Server agent runs use a LuaFlow-owned step loop with policy checks per tool call (ADR-0006); the API-side MCP connector is not used.
 - Mark anything not in doc 06 as unverified and check official docs before building on it. Mock adapters must be labeled and must not start in production.
