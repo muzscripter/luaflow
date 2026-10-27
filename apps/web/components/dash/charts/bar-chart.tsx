@@ -103,7 +103,7 @@ export function BarChart({
             name={s.label}
             fill={seriesColor(i, s.color)}
             maxBarSize={28}
-            radius={stacked ? 0 : horizontal ? [0, 3, 3, 0] : [3, 3, 0, 0]}
+            radius={stacked ? 0 : horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0]}
             isAnimationActive={animate}
             {...(stacked ? { stackId: 'stack' } : {})}
           />

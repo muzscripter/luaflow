@@ -112,11 +112,12 @@ export function ComposedChart({
           name={bar.label}
           fill="var(--color-chart-4)"
           maxBarSize={20}
-          radius={[2, 2, 0, 0]}
+          radius={[6, 6, 0, 0]}
           isAnimationActive={animate}
         />
         <Line
           yAxisId="line"
+          type="monotone"
           dataKey={line.key}
           name={line.label}
           stroke="var(--color-chart-1)"

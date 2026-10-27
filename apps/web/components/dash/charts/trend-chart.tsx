@@ -140,6 +140,7 @@ export function TrendChart({
         {compare ? (
           <Line
             dataKey={COMPARE_KEY}
+            type="monotone"
             name={compare.label}
             stroke={COMPARE_COLOR}
             strokeWidth={1.25}
@@ -152,7 +153,13 @@ export function TrendChart({
         {series.flatMap((s, i) => {
           const keys = trendKeys(i);
           const color = colors[i] ?? 'var(--color-chart-1)';
-          const common = { name: s.label, isAnimationActive: animate, connectNulls: false };
+          const common = {
+            name: s.label,
+            isAnimationActive: animate,
+            connectNulls: false,
+            // Smooth curves, like shadcn charts; monotone never overshoots the real values.
+            type: 'monotone' as const,
+          };
           const settled =
             kind === 'area' ? (
               <Area

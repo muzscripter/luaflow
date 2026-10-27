@@ -5,6 +5,7 @@ import { ArrowRight, ArrowUpRight, Gamepad2, Plus, Users } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand';
+import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
 import { QueryState } from '@/components/app/query-state';
 import { StudioIcon } from '@/components/app/studio-icon';
@@ -26,7 +27,7 @@ export default function StudiosPage() {
   const orgs = useOrgs();
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
-      <div aria-hidden className="app-aura" />
+      <AppWaves className="h-[560px]" />
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
         <Link href="/" aria-label="ShipLua home" className="rounded-sm">
           <Wordmark />
