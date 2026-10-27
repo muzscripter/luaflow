@@ -8,6 +8,19 @@ export function safeOrigin(value: string | undefined, fallback: string): string 
   return SAFE_ORIGIN.test(trimmed) ? trimmed : fallback;
 }
 
+const first = (value: string | null) => value?.split(',')[0]?.trim() || null;
+
+/**
+ * The address people reached the site at. Behind a proxy such as Render's, `nextUrl.origin` is
+ * the server's own listen address (https://localhost:3000), so read the forwarded host instead.
+ */
+export function publicOrigin(request: Request, fallback = 'http://localhost:3000'): string {
+  const url = new URL(request.url);
+  const host = first(request.headers.get('x-forwarded-host')) ?? first(request.headers.get('host'));
+  const proto = first(request.headers.get('x-forwarded-proto')) ?? url.protocol.replace(':', '');
+  return safeOrigin(host ? `${proto}://${host}` : url.origin, fallback);
+}
+
 /** The plugin pointed at an API, and at the site it checks for a newer version of itself. */
 export function pluginFile(apiBase: string, siteBase = ''): string {
   return STUDIO_PLUGIN_TEMPLATE.replace(

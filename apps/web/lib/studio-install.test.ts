@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { installCommands } from './studio';
-import { macInstaller, pluginFile, safeOrigin, windowsInstaller } from './studio-install';
+import {
+  macInstaller,
+  pluginFile,
+  publicOrigin,
+  safeOrigin,
+  windowsInstaller,
+} from './studio-install';
 
 describe('studio install', () => {
   it('fills the API address into the plugin', () => {
@@ -44,5 +50,23 @@ describe('studio install', () => {
     expect(installCommands('https://app.example').windows).toBe(
       'irm https://app.example/studio/install.ps1 | iex',
     );
+  });
+
+  it('uses the forwarded host, not the server address behind a proxy', () => {
+    const behindProxy = new Request('https://localhost:3000/studio/install.ps1', {
+      headers: { host: 'luaflow-web.onrender.com', 'x-forwarded-proto': 'https' },
+    });
+    expect(publicOrigin(behindProxy)).toBe('https://luaflow-web.onrender.com');
+    const forwarded = new Request('http://localhost:3000/x', {
+      headers: {
+        'x-forwarded-host': 'app.example, proxy.internal',
+        'x-forwarded-proto': 'https,http',
+      },
+    });
+    expect(publicOrigin(forwarded)).toBe('https://app.example');
+    const spoofed = new Request('http://localhost:3000/x', {
+      headers: { host: "evil.example'; rm -rf ~" },
+    });
+    expect(publicOrigin(spoofed)).toBe('http://localhost:3000');
   });
 });
