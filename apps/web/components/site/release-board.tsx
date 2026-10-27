@@ -19,12 +19,19 @@ const COLUMNS: { name: string; cards: Card[] }[] = [
     name: 'To do',
     cards: [
       {
-        title: 'Run gameplay regression tests',
+        title: 'Test the update on mobile',
         who: 'QA',
         due: 'Thu',
         label: 'Testing',
         priority: 'high',
-        blockedBy: 'Complete UI integration',
+        blockedBy: 'Wire the event shop UI',
+      },
+      {
+        title: 'Schedule the Halloween event',
+        who: 'AI',
+        due: 'Thu',
+        label: 'LiveOps',
+        priority: 'normal',
       },
     ],
   },
@@ -32,19 +39,19 @@ const COLUMNS: { name: string; cards: Card[] }[] = [
     name: 'In progress',
     cards: [
       {
-        title: 'Finish Yuta animations',
+        title: 'Finish pet idle animations',
         who: 'AS',
         due: 'Wed',
         label: 'Animation',
         priority: 'high',
       },
       {
-        title: 'Complete UI integration',
+        title: 'Wire the event shop UI',
         who: 'JR',
         due: 'Wed',
         label: 'UI',
         priority: 'urgent',
-        blockedBy: 'Finish Yuta animations',
+        blockedBy: 'Finish pet idle animations',
       },
     ],
   },
@@ -52,10 +59,10 @@ const COLUMNS: { name: string; cards: Card[] }[] = [
     name: 'Review',
     cards: [
       {
-        title: 'Optimize combat effects',
+        title: 'Bump Wally packages and rebuild with Rojo',
         who: 'MK',
         due: 'Tue',
-        label: 'Performance',
+        label: 'Build',
         priority: 'normal',
       },
     ],
@@ -64,10 +71,10 @@ const COLUMNS: { name: string; cards: Card[] }[] = [
     name: 'Done',
     cards: [
       {
-        title: 'Resolve inventory replication bug',
+        title: 'Import Halloween assets as models',
         who: 'JR',
         due: 'Mon',
-        label: 'Bug',
+        label: 'Assets',
         priority: 'high',
       },
     ],
@@ -109,13 +116,13 @@ export function ReleaseBoard() {
   const total = COLUMNS.reduce((sum, column) => sum + column.cards.length, 0);
   return (
     <figure
-      aria-label="Sample release board for a combat update"
+      aria-label="Sample release board for a Halloween update"
       className="overflow-hidden rounded-xl bg-surface hairline"
     >
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3">
-        <span className="text-[13px] text-fg">Yugen / Combat Update</span>
+        <span className="text-[13px] text-fg">Update 42 · Halloween</span>
         <span className="text-2xs text-fg-3">Release Fri 30 Oct</span>
-        <span className="text-2xs text-fg-3">{total} of 18 tasks shown</span>
+        <span className="text-2xs text-fg-3">{total} of 14 tasks shown</span>
         <span className="ml-auto">
           <DemoDataBadge />
         </span>
@@ -138,8 +145,8 @@ export function ReleaseBoard() {
         </div>
       </div>
       <p className="border-t border-line px-4 py-2.5 text-xs text-fg-2">
-        Critical path: Yuta animations, then UI integration, then regression tests. No slack left;
-        if animations slip past Wednesday, Friday moves.
+        Critical path: animations, then the shop UI, then mobile testing. The agent drafted the
+        event to start with the update; it waits for your approval.
       </p>
     </figure>
   );

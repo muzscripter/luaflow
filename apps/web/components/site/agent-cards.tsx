@@ -3,13 +3,14 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { GlassFold } from '@/components/site/fx/glass-fold';
-import TiltedCard, { TiltedCardLayer } from '@/components/site/reactbits/TiltedCard';
+import { TiltCard } from '@/components/site/fx/tilt-card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 /*
  * "Built for how you ship games": ShipLua inside Claude Code, Codex and Cursor through the ShipLua
  * MCP server (/v1/mcp). The exact setup lines live in Settings > AI tools, filled in per workspace.
+ * Cards tilt with the light TiltCard; the React Bits one repainted every frame and lagged.
  */
 
 function AgentCard({
@@ -29,25 +30,9 @@ function AgentCard({
   children: ReactNode;
 }) {
   return (
-    <TiltedCard
-      className="aspect-[7/10] w-full"
-      containerWidth="100%"
-      containerHeight="auto"
-      imageWidth="100%"
-      imageHeight="100%"
-      radius={16}
-      rotateAmplitude={8}
-      scaleOnHover={1.03}
-      glare={0.35}
-      shadow={0.6}
-      showTooltip={false}
-      gyroscope={false}
-      altText={name}
-    >
+    <TiltCard className="aspect-[7/10] w-full">
       <div className="absolute inset-0" style={{ background: surface }} />
-      <TiltedCardLayer depth={18} className="flex items-center justify-center px-7 pb-28">
-        {children}
-      </TiltedCardLayer>
+      <div className="absolute inset-0 flex items-center justify-center px-7 pb-28">{children}</div>
       <div
         className={cn(
           'absolute inset-x-7 bottom-7',
@@ -68,20 +53,20 @@ function AgentCard({
           {caption}
         </span>
       </div>
-    </TiltedCard>
+    </TiltCard>
   );
 }
 
 function ClaudeTerminal() {
   return (
-    <div className="w-full max-w-[290px] rounded-xl bg-black/55 p-4 font-mono text-[11px] leading-5 text-white/85 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)] backdrop-blur-md">
+    <div className="w-full max-w-[290px] rounded-xl bg-[#2a120b]/80 p-4 font-mono text-[11px] leading-5 text-white/85 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)]">
       <p className="text-white/50">$ claude</p>
-      <p className="mt-2">&gt; what&rsquo;s blocking the Combat Update?</p>
+      <p className="mt-2">&gt; did Update 41 help retention?</p>
       <p className="mt-2 text-white/60">
-        shiplua · get_release <span className="text-[#7fdca4]">✓</span>
+        shiplua · get_release_impact <span className="text-[#7fdca4]">✓</span>
       </p>
-      <p className="mt-2">2 blocked: YUG-5 waits on YUG-2,</p>
-      <p>YUG-9 waits on QA sign-off.</p>
+      <p className="mt-2">D1 went 29.3% to 31.4% after it</p>
+      <p>shipped. Timing, not proof of cause.</p>
     </div>
   );
 }
@@ -89,15 +74,15 @@ function ClaudeTerminal() {
 function CodexDraft() {
   return (
     <div className="w-full max-w-[290px] rounded-xl bg-white p-4 text-[12px] text-[#111113] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)]">
-      <p className="font-semibold">Fix ProcessReceipt handler</p>
-      <p className="mt-1 text-[11px] text-[#6b6b73]">Shop.server.lua · draft task</p>
-      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#fdecec] px-2 py-0.5 text-[10px] font-medium text-[#b42318]">
-        <span aria-hidden className="size-1.5 rounded-full bg-[#b42318]" />
-        Guardian finding · Critical
+      <p className="font-semibold">Fix trade window on mobile</p>
+      <p className="mt-1 text-[11px] text-[#6b6b73]">TradeUI.client.lua · draft task</p>
+      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#fdf3e6] px-2 py-0.5 text-[10px] font-medium text-[#9a5b00]">
+        <span aria-hidden className="size-1.5 rounded-full bg-[#9a5b00]" />
+        From 14 player reports
       </span>
       <div className="mt-3 space-y-0.5 rounded-md bg-[#f5f5f6] p-2 font-mono text-[10px] leading-4">
-        <p className="text-[#c0262d]">- grant(player)</p>
-        <p className="text-[#13795b]">+ if saved then grant(player) end</p>
+        <p className="text-[#c0262d]">- frame.Size = UDim2.fromOffset(640, 420)</p>
+        <p className="text-[#13795b]">+ frame.Size = UDim2.fromScale(0.9, 0.7)</p>
       </div>
       <div className="mt-3 flex items-center justify-between">
         <span className="font-mono text-[10px] text-[#6b6b73]">shiplua · draft_task</span>
@@ -111,19 +96,19 @@ function CodexDraft() {
 
 function CursorPanel() {
   const findings: [string, string][] = [
-    ['bg-sev-critical', 'Products sold, no receipt handler'],
-    ['bg-sev-high', 'Remote trusts client amount'],
-    ['bg-sev-medium', 'DataStore call without pcall'],
+    ['bg-warn', 'Finish pet idle animations'],
+    ['bg-accent', 'Wire the event shop UI'],
+    ['bg-fg-4', 'Test the update on mobile'],
   ];
   return (
     <div className="w-full max-w-[290px] overflow-hidden rounded-xl bg-[#141416] text-[11px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.9)] ring-1 ring-white/10">
       <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2 text-white/60">
         <span className="size-2 rounded-full bg-white/20" />
-        Shop.server.lua
+        Update 42 · my tasks
       </div>
       <div className="space-y-2 p-3">
         <p className="font-mono text-white/60">
-          shiplua · list_findings <span className="text-[#7fdca4]">✓</span>
+          shiplua · list_tasks <span className="text-[#7fdca4]">✓</span>
         </p>
         <ul className="space-y-1.5">
           {findings.map(([dot, title]) => (
@@ -154,16 +139,15 @@ export function AgentCards() {
       <div className="site-reveal mx-auto max-w-3xl text-center">
         <h2 className="t-hero-2">Built for how you ship games</h2>
         <p className="t-lead mx-auto mt-3 max-w-[52ch]">
-          Your studio&rsquo;s tasks, releases and Guardian findings, inside the coding agent you
-          already use. Agents can read and suggest; anything that changes work waits for a person in
-          ShipLua.
+          Your game&rsquo;s numbers, tasks and releases inside the coding agent you already use.
+          Agents read and draft; anything that changes work waits for a person in ShipLua.
         </p>
       </div>
       <div className="site-reveal mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
         <AgentCard
           logo="/logos/claude.svg"
           name="Claude Code"
-          caption="Ask about your studio from the terminal"
+          caption="Ask how an update did, from the terminal"
           surface="radial-gradient(120% 90% at 30% 10%, #e08a6b, #c96a4f 45%, #8e3f2c)"
         >
           <ClaudeTerminal />
@@ -171,7 +155,7 @@ export function AgentCards() {
         <AgentCard
           logo="/logos/openai.svg"
           name="Codex"
-          caption="Turn Guardian findings into drafted tasks"
+          caption="Turn player reports into drafted tasks"
           surface="radial-gradient(90% 80% at 20% 20%, #8fa8ff, transparent 60%), radial-gradient(90% 80% at 80% 80%, #9b6bff, transparent 60%), #3b4cc0"
         >
           <CodexDraft />
@@ -179,7 +163,7 @@ export function AgentCards() {
         <AgentCard
           logo="/logos/cursor.svg"
           name="Cursor"
-          caption="Your tasks and findings next to the code"
+          caption="Your update's tasks next to the code"
           surface="radial-gradient(100% 80% at 50% 0%, #3a3a40, #1a1a1d 60%, #0e0e10)"
         >
           <CursorPanel />

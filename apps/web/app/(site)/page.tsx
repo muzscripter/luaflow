@@ -2,23 +2,24 @@ import { ArrowRight, ArrowUpRight, Eye, Lock, Play, UserCheck } from 'lucide-rea
 import Link from 'next/link';
 import { LiquidLink } from '@/components/glossy/liquid-button';
 import { AgentCards } from '@/components/site/agent-cards';
-import { AgentRun } from '@/components/site/agent-run';
-import { AuditConsole } from '@/components/site/audit-console';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { Faq } from '@/components/site/faq';
 import { GlassFold } from '@/components/site/fx/glass-fold';
-import { IntegrationsHub } from '@/components/site/integrations-hub';
 import { LogoCloud } from '@/components/site/logo-cloud';
-import { OpsPreview } from '@/components/site/ops-preview';
+import { ExperimentPreview } from '@/components/site/preview/experiment-preview';
+import { FunnelPreview } from '@/components/site/preview/funnel-preview';
+import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game';
+import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { ProductTour, type TourTab } from '@/components/site/product-tour';
 import SpecularButton from '@/components/site/reactbits/SpecularButton';
 import { ReleaseBoard } from '@/components/site/release-board';
-import { ScriptCheckDemo } from '@/components/site/script-check-demo';
 import { Button } from '@/components/ui/button';
-import { getRuleCatalog, getSampleReport } from '@/lib/sample-report';
 import { formatNumber } from '@/lib/format';
 import { getExampleGames } from '@/lib/example-games';
 import { getShowcase } from '@/lib/showcase';
+
+/** The public game the hero workspace is drawn around (Adopt Me!), when Roblox answers. */
+const HERO_UNIVERSE = '383310974';
 
 const PRINCIPLES = [
   {
@@ -40,29 +41,24 @@ const PRINCIPLES = [
 
 const FAQ = [
   {
-    q: 'What does ShipLua connect to?',
+    q: 'Where do the numbers come from?',
+    a: "Roblox's Analytics API gives daily players, retention, session length, crash rate and revenue once you connect with read-only access. Funnels, A/B tests and custom events come from the ShipLua SDK, a small server-side Luau module you add to your game; it is in development.",
+  },
+  {
+    q: 'Can the AI change my game?',
+    a: 'No. Agents read, investigate and draft: tasks, events, experiment rollouts. Anything that changes work or data waits for an owner or admin, and ShipLua cannot edit a live place, product or price.',
+  },
+  {
+    q: 'Does it work with Rojo and Wally?',
     a: (
       <>
-        Roblox through official Open Cloud APIs with read-only scopes you approve, your place files
-        or Rojo folders, and the ShipLua Studio plugin. Discord, GitHub and calendar links are
-        planned.{' '}
+        Yes. Upload a Rojo project or place file for code reviews, or use the Studio plugin, and
+        your coding agent can reach ShipLua through its MCP server.{' '}
         <Link className="text-fg underline underline-offset-4" href="/docs/exporting-your-place">
           Exporting guide
         </Link>
       </>
     ),
-  },
-  {
-    q: 'Can the AI change my game?',
-    a: 'No. Agents read, investigate and propose. Anything that changes work or data needs approval from an owner or admin, and ShipLua has no way to edit a live place, product or price.',
-  },
-  {
-    q: 'Where do the numbers come from?',
-    a: 'From Roblox Open Cloud where it exposes them, such as crash rate, memory and concurrency. Metrics Roblox does not expose, like tutorial funnels, will need an opt-in telemetry module in your game. Sample screens on this page are labelled.',
-  },
-  {
-    q: 'Do you keep my source code?',
-    a: 'No. Uploads are analyzed in memory and discarded. ShipLua keeps the findings with a few lines around each issue, credentials masked.',
   },
   {
     q: 'Do you need my Roblox password or cookie?',
@@ -71,7 +67,6 @@ const FAQ = [
 ];
 
 export default async function HomePage() {
-  const report = getSampleReport();
   const [showcase, examples] = await Promise.all([getShowcase(), getExampleGames()]);
   // Every game the site shows, with Roblox's live public player count; demo data never counts.
   const listed = showcase && !showcase.isDemo ? showcase.games : [];
@@ -80,35 +75,38 @@ export default async function HomePage() {
     ...examples.map((game) => game.playing),
   ];
   const monitoredPlayers = monitored.reduce((total, playing) => total + playing, 0);
-  const ruleCount = getRuleCatalog().length;
+  const heroSource = examples.find((game) => game.universeId === HERO_UNIVERSE);
+  const heroGame: PreviewGame = heroSource
+    ? { name: heroSource.name, iconUrl: heroSource.iconUrl, playing: heroSource.playing }
+    : FALLBACK_GAME;
 
   const tabs: TourTab[] = [
     {
-      id: 'guardian',
-      label: 'Guardian audits',
+      id: 'understand',
+      label: 'Understand',
       status: 'Available',
-      title: 'Find the bugs that cost you players.',
-      body: `${ruleCount} versioned rules for purchases, remotes, data saves and performance, each with the exact line and a fix you can paste.`,
-      note: 'Real Guardian output on a sample shop place. Pick a finding, a script or a severity.',
-      panel: <AuditConsole report={report} />,
+      title: 'See what players do, and what changed it.',
+      body: "Daily players, retention, session length, crash rate and revenue from Roblox's Analytics API, with every update marked on the chart. Funnels and custom events arrive with the ShipLua SDK.",
+      note: 'Funnels arrive with the ShipLua SDK, in development. Example with illustrative numbers.',
+      panel: <FunnelPreview />,
     },
     {
-      id: 'releases',
-      label: 'Releases and tasks',
+      id: 'optimize',
+      label: 'Optimize',
       status: 'In development',
-      title: 'Know on Tuesday when Friday will slip.',
-      body: 'Tasks, owners and dependencies for each update. ShipLua follows the critical path and flags a release at risk early.',
-      note: 'Sample board. The studio and tasks are fictional.',
-      panel: <ReleaseBoard />,
+      title: 'Test the change before everyone gets it.',
+      body: 'Split players between two tutorials, prices or menus with a default fallback, and see which one keeps more of them. Code reviews catch broken purchases and data-save bugs before they ship.',
+      note: 'Example experiment with illustrative numbers.',
+      panel: <ExperimentPreview />,
     },
     {
-      id: 'agents',
-      label: 'AI agents',
+      id: 'operate',
+      label: 'Operate',
       status: 'Available',
-      title: 'Agents that investigate before they suggest.',
-      body: 'Create an agent, schedule it or ask your studio a question. Each run shows what it read, what it concluded and what it wants to do. Agents only read and propose; nothing moves until a person approves it.',
-      note: 'Sample run. The numbers are illustrative.',
-      panel: <AgentRun />,
+      title: 'Ship updates and events on time.',
+      body: 'Tasks, owners and blockers for each update, a LiveOps calendar for events, and agents that draft the busywork. Nothing moves until a person approves it.',
+      note: 'Example board. The studio and tasks are fictional.',
+      panel: <ReleaseBoard />,
     },
   ];
 
@@ -125,8 +123,8 @@ export default async function HomePage() {
         </div>
         <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-28">
           <h1 className="t-hero max-w-[21ch] motion-safe:animate-fade-up">
-            Built for how Roblox studios ship.{' '}
-            <span className="text-fg-3">Audits, releases and AI operations in one place.</span>
+            Understand, optimize and operate your Roblox game.{' '}
+            <span className="text-fg-3">Analytics, live ops and AI agents in one workspace.</span>
           </h1>
           <div className="mt-9 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
             <Button asChild size="lg" className={BRAND_BUTTON}>
@@ -148,11 +146,13 @@ export default async function HomePage() {
         >
           <div className="site-bezel site-rim motion-safe:animate-fade-up motion-safe:[animation-delay:240ms]">
             <div className="site-bezel-inner">
-              <OpsPreview />
+              <WorkspacePreview game={heroGame} />
             </div>
           </div>
           <p className="mt-3 text-center text-xs text-fg-3">
-            A sample workspace. North Pier Studio and Harbor Tycoon are fictional.
+            {heroSource
+              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a ShipLua customer. Its name and icon come from Roblox; every number is illustrative.`
+              : 'An example workspace. The studio, game and numbers are fictional.'}
           </p>
         </div>
       </section>
@@ -173,39 +173,17 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      {/* What it does */}
+      {/* Understand, optimize, operate */}
       <section id="what" className="scroll-mt-14">
         <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
           <div className="site-reveal mx-auto mb-10 max-w-3xl text-center">
-            <h2 className="t-hero-2">What ShipLua does</h2>
+            <h2 className="t-hero-2">One loop for every update</h2>
             <p className="t-lead mx-auto mt-3 max-w-[52ch]">
-              Audits you can run today, and the studio tools we are building around them.
+              Read what players did, try a better version, ship it on time. Then read again.
             </p>
           </div>
           <div className="site-reveal">
             <ProductTour tabs={tabs} />
-          </div>
-        </div>
-      </section>
-
-      {/* Integrations */}
-      <section className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
-        <IntegrationsHub />
-      </section>
-
-      {/* Try it */}
-      <section id="try" className="scroll-mt-14">
-        <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
-          <div className="site-reveal mx-auto mb-12 max-w-3xl text-center">
-            <p className="t-eyebrow">Try Guardian</p>
-            <h2 className="t-hero-2 mt-3">Check a script without signing up.</h2>
-            <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-8 text-fg-3">
-              Paste any Luau script. The same rules run on our servers, answer in milliseconds and
-              keep nothing.
-            </p>
-          </div>
-          <div className="site-reveal site-bezel">
-            <ScriptCheckDemo />
           </div>
         </div>
       </section>
@@ -252,7 +230,7 @@ export default async function HomePage() {
             <div className="site-grain" />
           </div>
           <h2 className="t-hero-2 mx-auto max-w-[16ch]">
-            Ship your next update with ShipLua.{' '}
+            Make your next update the one that sticks.{' '}
             <span className="text-fg-3">Free during early access.</span>
           </h2>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
