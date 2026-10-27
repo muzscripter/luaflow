@@ -102,13 +102,13 @@ import {
   LIVE_STATS,
   AGENT_TOKENS,
   AGENTS,
-  LIBRARY,
   CREDITS,
   BILLING,
   PLATFORM_ADMIN,
   STRIPE,
   ACCESS,
   REFERRALS,
+  LIBRARY,
   MCP,
   CONTACT,
   TRUST,
@@ -130,9 +130,9 @@ import {
   WORK_SESSIONS,
 } from './common/tokens.js';
 import { AgentsModule } from './modules/agents/agents.module.js';
-import { LibraryModule } from './modules/library/library.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
+import { LibraryModule } from './modules/library/library.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
@@ -861,12 +861,12 @@ class CoreModule {
         LIVE_STATS,
         AGENT_TOKENS,
         AGENTS,
-        LIBRARY,
         CREDITS,
         BILLING,
         PLATFORM_ADMIN,
         ACCESS,
         REFERRALS,
+        LIBRARY,
         MCP,
         CONTACT,
         TRUST,
@@ -893,9 +893,9 @@ export class AppModule {
         StudioModule,
         McpModule,
         AgentsModule,
-        LibraryModule,
         BillingModule,
         AdminModule,
+        LibraryModule,
         GameHealthModule,
         InsightsModule,
         PublicModule,

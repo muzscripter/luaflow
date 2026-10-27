@@ -10,10 +10,8 @@ import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
 import { GameHealth } from '@/components/app/game-health';
 import { FeedbackInbox } from '@/components/app/feedback-inbox';
 import { GameProfilePanel } from '@/components/app/studio-assistant';
-import { AdReadiness } from '@/components/insights/ads';
-import { MetricsOverview } from '@/components/insights/metrics';
+import { ExperienceInsights } from '@/components/insights/experience-insights';
 import { MonetizationTable } from '@/components/app/monetization-table';
-import { useReleases } from '@/lib/work';
 import { ExperienceSettings } from '@/components/app/experience-settings';
 import { FindingsExplorer } from '@/components/app/findings-explorer';
 import { useOrg } from '@/components/app/org-context';
@@ -193,28 +191,21 @@ function ExperienceView({ project }: { project: ProjectDto }) {
 
 /** Roblox's numbers, game health and ad readiness for this experience. */
 function ExperienceInsightsTab({ project }: { project: ProjectDto }) {
-  const { org, href } = useOrg();
+  const { href } = useOrg();
   const params = useSearchParams();
   const router = useRouter();
-  const releases = useReleases(org.id);
-  const shipped = (releases.data ?? []).filter(
-    (r) => r.releasedAt !== null && (r.projectId === null || r.projectId === project.id),
-  );
   return (
-    <div className="space-y-12">
-      <MetricsOverview
-        project={project}
-        shipped={shipped}
-        selected={params.get('metric')}
-        onSelect={(metric) =>
-          router.replace(`${href(`/experiences/${project.id}`)}?tab=insights&metric=${metric}`, {
-            scroll: false,
-          })
-        }
-      />
+    <ExperienceInsights
+      project={project}
+      selected={params.get('metric')}
+      onSelect={(metric) =>
+        router.replace(`${href(`/experiences/${project.id}`)}?tab=insights&metric=${metric}`, {
+          scroll: false,
+        })
+      }
+    >
       <GameHealth project={project} />
-      <AdReadiness project={project} />
-    </div>
+    </ExperienceInsights>
   );
 }
 

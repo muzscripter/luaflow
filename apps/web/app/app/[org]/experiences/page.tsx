@@ -1,12 +1,16 @@
 'use client';
 
+import { AddFromStudioDialog } from '@/components/app/add-from-studio';
 import { GameCards } from '@/components/app/game-cards';
 import { NewExperienceDialog } from '@/components/app/new-experience';
 import { NoExperiences } from '@/components/app/no-experiences';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
+import { PendingExperiences } from '@/components/app/pending-experiences';
 import { QueryState } from '@/components/app/query-state';
+import { Button } from '@/components/ui/button';
 import { useProjects } from '@/lib/queries';
+import { Plus } from 'lucide-react';
 
 export default function ExperiencesPage() {
   const { org } = useOrg();
@@ -15,10 +19,23 @@ export default function ExperiencesPage() {
     <>
       <PageHeader
         title="Experiences"
-        description="Each experience keeps its own code review history and findings."
-        actions={<NewExperienceDialog />}
+        description="Each Roblox game you run, with its health, insights, releases and code reviews."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <AddFromStudioDialog />
+            <NewExperienceDialog
+              trigger={
+                <Button variant="secondary">
+                  <Plus aria-hidden />
+                  Add by ID
+                </Button>
+              }
+            />
+          </div>
+        }
       />
       <PageBody>
+        <PendingExperiences />
         <QueryState query={projects}>
           {(items) => (items.length === 0 ? <NoExperiences /> : <GameCards projects={items} />)}
         </QueryState>
