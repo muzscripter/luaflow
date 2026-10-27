@@ -193,6 +193,15 @@ describe('SocialSignInService', () => {
     expect((stolen as SocialSignInError).code).toBe('identity_in_use');
     expect((stolen as SocialSignInError).intent).toBe('link');
 
+    // One Roblox account per ShipLua account: a second one is refused, not added.
+    const second = await rejection(signInWith(roblox, robloxProfile(), { link: userId }));
+    expect((second as SocialSignInError).code).toBe('provider_already_linked');
+    expect((second as SocialSignInError).intent).toBe('link');
+    const methods = await social.methods(userId);
+    expect(methods.identities.filter((i) => i.provider === 'roblox')).toEqual([
+      expect.objectContaining({ subject: profile.subject }),
+    ]);
+
     await social.unlink(userId, 'roblox', request);
     const last = await rejection(social.unlink(userId, 'google', request));
     expect((last as AppError).code).toBe('conflict');

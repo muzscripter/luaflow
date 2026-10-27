@@ -172,6 +172,8 @@ export type PendingSignup = z.infer<typeof PendingSignupSchema>;
 export const LinkedIdentitySchema = z.object({
   provider: IdentityProviderSchema,
   label: z.string().nullable(),
+  /** The provider's id for the person (the Roblox user id). The signed-in user's own data. */
+  subject: z.string(),
   createdAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime().nullable(),
 });
@@ -191,6 +193,8 @@ export const OAUTH_ERRORS = {
   account_exists:
     'An account with this email already exists. Log in with your password, then connect this sign-in method from Account settings.',
   identity_in_use: 'That account is already connected to a different ShipLua user.',
+  provider_already_linked:
+    'Your ShipLua account already has a Roblox account for sign-in. Disconnect it first if you want to switch to another one.',
   account_unavailable: 'This account cannot sign in right now.',
   signup_expired: 'That sign-up took too long. Start again.',
 } as const;

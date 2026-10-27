@@ -268,6 +268,7 @@ export class SocialSignInService {
       identities: identities.map((identity) => ({
         provider: PROVIDER_ID[identity.provider],
         label: identity.label,
+        subject: identity.subject,
         createdAt: identity.createdAt.toISOString(),
         lastUsedAt: identity.lastUsedAt?.toISOString() ?? null,
       })),
@@ -334,6 +335,12 @@ export class SocialSignInService {
       if (owner.userId !== userId) throw new SocialSignInError('identity_in_use', next);
       return;
     }
+    // One account per provider identifies a person; a second one would be a second identity.
+    const current = await this.db.externalIdentity.findUnique({
+      where: { userId_provider: { userId, provider } },
+      select: { id: true },
+    });
+    if (current) throw new SocialSignInError('provider_already_linked', next);
     try {
       await this.db.$transaction(async (tx) => {
         await tx.externalIdentity.create({
@@ -359,8 +366,8 @@ export class SocialSignInService {
         );
       });
     } catch (error) {
-      // Either the identity was linked to someone else meanwhile, or this user already has a
-      // different account from the same provider connected.
+      // Either the identity was linked to someone else meanwhile, or this user connected a
+      // different account from the same provider in another tab.
       if (isUniqueViolation(error)) throw new SocialSignInError('identity_in_use', next);
       throw error;
     }
