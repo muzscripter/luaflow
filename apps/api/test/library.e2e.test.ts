@@ -160,6 +160,8 @@ describe('library, search, scheduled and preferences', () => {
   });
 
   it('edits the member profile, studio title and their agent', async () => {
+    // Usernames are unique across runs on the same database.
+    const suffix = Math.random().toString(36).slice(2, 10);
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const project = (
@@ -168,14 +170,14 @@ describe('library, search, scheduled and preferences', () => {
 
     const profile = await call(t, owner, 'PATCH', '/v1/auth/profile', {
       displayName: 'Muz Lead',
-      username: 'Muz.Lead',
+      username: `Muz.${suffix}`,
     });
     expect(profile.statusCode, profile.body).toBe(200);
     expect(profile.json()).toMatchObject({
-      user: { displayName: 'Muz Lead', username: 'muz.lead' },
+      user: { displayName: 'Muz Lead', username: `muz.${suffix}` },
     });
     const other = await signup(t);
-    const taken = await call(t, other, 'PATCH', '/v1/auth/profile', { username: 'muz.lead' });
+    const taken = await call(t, other, 'PATCH', '/v1/auth/profile', { username: `muz.${suffix}` });
     expect(taken.statusCode).toBe(409);
     expect(
       (await call(t, other, 'PATCH', '/v1/auth/profile', { username: 'a b' })).statusCode,
@@ -187,7 +189,7 @@ describe('library, search, scheduled and preferences', () => {
     expect(title.statusCode, title.body).toBe(200);
     const members = await call(t, owner, 'GET', `/v1/orgs/${orgId}/members`);
     expect(members.json()).toMatchObject({
-      items: [{ title: 'Director', username: 'muz.lead' }],
+      items: [{ title: 'Director', username: `muz.${suffix}` }],
     });
     expect(
       (await call(t, other, 'PATCH', `/v1/orgs/${orgId}/me/membership`, { title: 'Owner' }))
