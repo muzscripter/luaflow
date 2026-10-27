@@ -5,6 +5,7 @@ ShipLua was called LuaFlow during early development; the design documents below 
 ## Operations
 
 - [Founder setup](FOUNDER_SETUP.md): accounts, domain, business and approvals
+- [Company setup](COMPANY_SETUP.md): Florida LLC, EIN, annual report and sales tax
 - [Launch readiness](LAUNCH_READINESS.md): what is verified and what blocks the beta
 - [Deployment setup](DEPLOYMENT_SETUP.md): hosting, domain move, rollback and backups
 - [GitHub security](GITHUB_SECURITY.md): repository settings, secret audit and CI

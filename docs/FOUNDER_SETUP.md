@@ -4,11 +4,9 @@ Everything only the owner can do: accounts, purchases, legal steps and approvals
 tracked in [LAUNCH_READINESS.md](LAUNCH_READINESS.md). Nothing on this page has been done for you
 unless it says so.
 
-## First, one question
+## Jurisdiction
 
-**Which country (and state, if in the US) will the business be registered in?** Company type,
-registration, tax and the right to sell subscriptions all depend on it. The company section below
-stays generic until that is answered.
+Florida, USA. The steps, fees and tax notes are in [COMPANY_SETUP.md](COMPANY_SETUP.md).
 
 ## In order
 
@@ -18,8 +16,8 @@ stays generic until that is answered.
 | 2   | Buy `shiplua.com` (Cloudflare Registrar sells at cost)                                                                                       | Registry price, about the usual .com yearly fee | Not registered as of 27 Oct 2026              |
 | 3   | Move the site to the domain ([DEPLOYMENT_SETUP.md](DEPLOYMENT_SETUP.md))                                                                     | Free                                            | Waiting on 2                                  |
 | 4   | Business email on the domain (see below)                                                                                                     | Free to low                                     | Waiting on 2                                  |
-| 5   | Turn on GitHub Dependabot alerts; decide on a GitHub organization ([GITHUB_SECURITY.md](GITHUB_SECURITY.md))                                 | Free, or $4 per user per month for Team         | To do                                         |
-| 6   | Register the business (see below)                                                                                                            | Depends on jurisdiction                         | Waiting on the question above                 |
+| 5   | Decide on a GitHub organization ([GITHUB_SECURITY.md](GITHUB_SECURITY.md)); Dependabot alerts are already on                                 | Free, or $4 per user per month for Team         | Alerts done 27 Oct                            |
+| 6   | Form ShipLua LLC in Florida ([COMPANY_SETUP.md](COMPANY_SETUP.md))                                                                           | $125 to file, $138.75 yearly report             | To do                                         |
 | 7   | Business bank account                                                                                                                        | Usually free                                    | Waiting on 6                                  |
 | 8   | Stripe account in the business's name and identity verification                                                                              | No monthly fee; per-payment fees                | Waiting on 6 and 7                            |
 | 9   | Review the privacy policy and terms with a lawyer before taking payments                                                                     | Varies                                          | Drafts are live at /privacy and /terms        |
@@ -33,14 +31,11 @@ when someone else needs to send from those addresses. Transactional email (sign-
 stays on the app's existing SMTP provider; when the domain exists, add its SPF, DKIM and DMARC
 records so mail is not marked as spam. Never use the transactional sender for marketing.
 
-## Business registration (generic until the jurisdiction is known)
+## Business registration
 
-What you will need in most places: a business name check, a registered address or agent, a tax
-number (in the US, an EIN from the IRS, which is free), a business bank account, bookkeeping from
-day one, and a written agreement assigning code you and any contractors write to the business.
-Sales tax on software subscriptions varies by country and US state; Stripe Tax can calculate it,
-but whether you must register is a question for an accountant. Get professional advice before
-filing anything.
+See [COMPANY_SETUP.md](COMPANY_SETUP.md): Florida LLC, free EIN, operating agreement, business bank
+account, annual report every January to May, and sales tax notes. Get an accountant to confirm the
+tax points before taking payments.
 
 ## Name and brand
 

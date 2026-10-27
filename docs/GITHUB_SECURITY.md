@@ -14,7 +14,7 @@ State of `muzscripter/luaflow` as read through the GitHub API on 27 October 2026
 | Actions default token       | Read only, cannot approve PRs   | Good                                                                                                      |
 | Allowed actions             | All                             | Consider "GitHub and verified creators only"                                                              |
 | Dependabot updates          | On (npm weekly, Actions weekly) | `.github/dependabot.yml`                                                                                  |
-| Dependabot alerts           | Off                             | Turn on (free): Settings > Code security                                                                  |
+| Dependabot alerts           | On (since 27 Oct)               | Security update PRs also on                                                                               |
 | Secret scanning (GitHub)    | Not on                          | Push protection for private repos needs GitHub Secret Protection (paid); CI runs gitleaks instead         |
 | CI                          | `.github/workflows/ci.yml`      | Format, typecheck, lint, unit and integration tests, build, migration drift check, `pnpm audit`, gitleaks |
 | `SECURITY.md`, `CODEOWNERS` | Added in this change            |                                                                                                           |
@@ -38,7 +38,7 @@ rotating. CI keeps scanning every push with gitleaks.
 
 ## Recommended changes (owner action)
 
-1. **Turn on Dependabot alerts.** Free. Repository > Settings > Code security > Dependabot alerts.
+1. **Dependabot alerts:** done (27 October), with automatic security update PRs.
 2. **Decide on branch protection.** On GitHub Free a private repository cannot protect branches.
    Options:
    - Move the repository into a GitHub organization on the Team plan ($4 per user per month for
