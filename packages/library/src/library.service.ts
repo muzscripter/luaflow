@@ -108,10 +108,15 @@ export class LibraryService {
           })
         ).map((run) => run.conversationId),
       );
+      const firstWords = await this.firstWords(
+        tx,
+        orgId,
+        chats.filter((chat) => !chat.title).map((chat) => chat.id),
+      );
       const chatItem = (chat: (typeof chats)[number]): LibraryItemDto => ({
         kind: 'conversation',
         id: chat.id,
-        title: chat.title ?? 'Untitled conversation',
+        title: chat.title ?? firstWords.get(chat.id) ?? 'Untitled conversation',
         project: chat.projectId
           ? { id: chat.projectId, name: projectNames.get(chat.projectId) ?? 'Experience' }
           : null,
@@ -294,6 +299,24 @@ export class LibraryService {
         update: data,
       });
     });
+  }
+
+  /** What an unnamed conversation is called: the first words the member wrote. */
+  private async firstWords(
+    tx: TransactionClient,
+    orgId: string,
+    conversationIds: string[],
+  ): Promise<Map<string, string>> {
+    if (conversationIds.length === 0) return new Map();
+    const rows = await tx.conversationMessage.findMany({
+      where: { orgId, conversationId: { in: conversationIds }, role: 'USER' },
+      orderBy: { createdAt: 'asc' },
+      distinct: ['conversationId'],
+      select: { conversationId: true, text: true },
+    });
+    return new Map(
+      rows.map((row) => [row.conversationId, row.text.trim().split(/\s+/).slice(0, 8).join(' ')]),
+    );
   }
 
   private async projectNames(
