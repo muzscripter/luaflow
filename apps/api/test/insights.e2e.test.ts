@@ -351,6 +351,29 @@ describe('insights API', () => {
     );
   });
 
+  it('suggests questions from fixed checks, such as a holiday with nothing planned', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const project = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Kart' });
+    const projectId = project.json<{ project: { id: string } }>().project.id;
+    const url = `/v1/orgs/${orgId}/insights/suggestions?today=2026-10-27&projectId=${projectId}`;
+    const before = await call(t, owner, 'GET', url);
+    expect(before.statusCode, before.body).toBe(200);
+    const items = before.json<{ items: { id: string; prompt: string }[] }>().items;
+    expect(items[0]?.id).toBe('season:halloween:2026-10-31');
+    expect(items[0]?.prompt).toContain('Kart');
+
+    await call(t, owner, 'POST', `/v1/orgs/${orgId}/releases`, {
+      name: 'Haunted Kart update',
+      projectId,
+    });
+    const after = (await call(t, owner, 'GET', url)).json<{ items: { id: string }[] }>().items;
+    expect(after.some((item) => item.id.startsWith('season:halloween'))).toBe(false);
+
+    const stranger = await signup(t);
+    expect((await call(t, stranger, 'GET', url)).statusCode).toBe(404);
+  });
+
   it('hides every insights route from other studios', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);

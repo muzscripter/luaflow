@@ -302,3 +302,30 @@ export const AnalyticsAccessRowSchema = z.object({
   checkedAt: z.iso.datetime().nullable(),
 });
 export type AnalyticsAccessRowDto = z.infer<typeof AnalyticsAccessRowSchema>;
+
+// ───────────── Suggestions for a new conversation ─────────────
+
+export const SuggestionsQuerySchema = z
+  .object({ projectId: IdSchema.optional(), today: z.iso.date().optional() })
+  .strict();
+export type SuggestionsQuery = z.infer<typeof SuggestionsQuerySchema>;
+
+/**
+ * Something worth asking the AI about, found by a fixed check over stored data (a season with
+ * nothing planned, a metric that moved, a campaign running while the game is unstable). The
+ * check is plain code; the AI only answers the prompt once a member picks it.
+ */
+export const AiSuggestionSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['season', 'release_signal', 'ads', 'stability']),
+  /** Short text for the chip. */
+  title: z.string(),
+  /** Why it is suggested, one sentence. */
+  reason: z.string(),
+  /** The question sent to the AI when picked. */
+  prompt: z.string(),
+  projectId: IdSchema.nullable(),
+  releaseId: IdSchema.nullable(),
+  eventId: IdSchema.nullable(),
+});
+export type AiSuggestionDto = z.infer<typeof AiSuggestionSchema>;

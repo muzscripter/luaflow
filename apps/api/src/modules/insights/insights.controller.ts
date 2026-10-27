@@ -7,7 +7,10 @@ import {
   ReleaseParamsSchema,
   SaveAnalyticsWebhookRequestSchema,
   SaveCampaignPlanRequestSchema,
+  SuggestionsQuerySchema,
   type AdReadinessDto,
+  type AiSuggestionDto,
+  type SuggestionsQuery,
   type AnalyticsAccessRowDto,
   type AnalyticsWebhookDto,
   type CampaignPlanDto,
@@ -88,6 +91,16 @@ export class InsightsController {
   ): Promise<{ items: AnalyticsAccessRowDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.insights.access(ctx) };
+  }
+
+  @Get('insights/suggestions')
+  async suggestions(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Query(new ZodValidationPipe(SuggestionsQuerySchema)) query: SuggestionsQuery,
+  ): Promise<{ items: AiSuggestionDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.insights.suggestions(ctx, query) };
   }
 
   @Get('insights/signals')

@@ -11,12 +11,14 @@ import {
   type MetricPointDto,
   type ReleaseImpactDto,
   type AnalyticsAccessRowDto,
+  type AiSuggestionDto,
 } from '@luaflow/contracts';
 import { RobloxApiError, type MetricSeries, type RobloxPort } from '@luaflow/connections';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import { analyticsAccess } from './access.js';
+import { buildSuggestions, type SuggestionFacts } from './suggestions.js';
 import {
   analyticsAvailability,
   HealthUnavailableError,
@@ -489,6 +491,100 @@ export class InsightsService {
       ],
       isMock: overview.isMock,
     };
+  }
+
+  /**
+   * Suggested questions for a new conversation, from fixed checks over stored data. Works
+   * without analytics too: the season check needs only the plan calendar.
+   */
+  async suggestions(
+    ctx: MembershipContext,
+    query: { projectId?: string | undefined; today?: string | undefined },
+  ): Promise<AiSuggestionDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    const today = query.today ?? day(this.clock());
+    const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 40 * DAY);
+    const facts = await withTenant(this.db, orgId, async (tx) => {
+      const projects = await tx.project.findMany({
+        where: { orgId, deletedAt: null, status: 'ACTIVE' },
+        select: { id: true, name: true, robloxUniverseId: true },
+        orderBy: { createdAt: 'asc' },
+        take: 200,
+      });
+      const project =
+        projects.find((p) => p.id === query.projectId) ??
+        projects.find((p) => p.robloxUniverseId !== null) ??
+        projects[0] ??
+        null;
+      const scope = project ? { OR: [{ projectId: project.id }, { projectId: null }] } : {};
+      const events = await tx.liveOpsEvent.findMany({
+        where: {
+          orgId,
+          status: 'PLANNED',
+          endsAt: { gte: new Date(`${today}T00:00:00Z`) },
+          startsAt: { lte: horizon },
+          ...scope,
+        },
+        select: { name: true, startsAt: true, endsAt: true },
+        take: 100,
+      });
+      const releases = await tx.release.findMany({
+        where: { orgId, status: { in: ['PLANNED', 'IN_PROGRESS'] }, ...scope },
+        select: { name: true, targetDate: true },
+        take: 100,
+      });
+      const runningCampaigns = project
+        ? await tx.campaignPlan.count({
+            where: { orgId, projectId: project.id, status: 'RUNNING' },
+          })
+        : 0;
+      return {
+        project: project ? { id: project.id, name: project.name } : null,
+        hasUniverse: project?.robloxUniverseId != null,
+        plans: [
+          ...events.map((e) => ({ name: e.name, from: day(e.startsAt), to: day(e.endsAt) })),
+          ...releases.map((r) => {
+            const target = r.targetDate ? day(r.targetDate) : null;
+            return { name: r.name, from: target, to: target };
+          }),
+        ],
+        runningCampaigns,
+      };
+    });
+    const signals = await this.signals(ctx);
+    let crash: SuggestionFacts['crash'] = null;
+    let players: SuggestionFacts['players'] = null;
+    let adVerdict: SuggestionFacts['adVerdict'] = null;
+    if (facts.project && facts.hasUniverse) {
+      const overview = await this.read(orgId, facts.project.id);
+      const pick = (metric: InsightMetricId) => {
+        const found = overview.metrics.find((m) => m.metric === metric && m.points.length > 0);
+        return found ? { trend: found.trend, change: found.change } : null;
+      };
+      crash = pick('ClientCrashRate15m');
+      players = pick('DailyActiveUsers');
+      if (facts.runningCampaigns > 0) {
+        adVerdict = (await this.adReadiness(ctx, facts.project.id)).verdict;
+      }
+    }
+    return buildSuggestions({
+      today,
+      project: facts.project,
+      plans: facts.plans,
+      signals: signals.map((signal) => ({
+        id: signal.id,
+        metricLabel: signal.row.label,
+        statement: signal.row.statement,
+        projectId: signal.project.id,
+        releaseId: signal.release.id,
+        releaseName: signal.release.name,
+      })),
+      crash,
+      players,
+      adVerdict,
+      runningCampaigns: facts.runningCampaigns,
+    });
   }
 
   // ───────────── internals ─────────────
