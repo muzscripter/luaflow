@@ -77,7 +77,14 @@ export default async function HomePage() {
   const monitoredPlayers = monitored.reduce((total, playing) => total + playing, 0);
   const heroSource = examples.find((game) => game.universeId === HERO_UNIVERSE);
   const heroGame: PreviewGame = heroSource
-    ? { name: heroSource.name, iconUrl: heroSource.iconUrl, playing: heroSource.playing }
+    ? {
+        name: heroSource.name,
+        iconUrl: heroSource.iconUrl,
+        playing: heroSource.playing,
+        visits: heroSource.visits,
+        favorites: heroSource.favorites,
+        likeRatio: heroSource.likeRatio,
+      }
     : FALLBACK_GAME;
 
   const tabs: TourTab[] = [
@@ -86,14 +93,14 @@ export default async function HomePage() {
       label: 'Understand',
       status: 'Available',
       title: 'See what players do, and what changed it.',
-      body: "Daily players, retention, session length, crash rate and revenue from Roblox's Analytics API, with every update marked on the chart. Funnels and custom events arrive with the ShipLua SDK.",
-      note: 'Funnels arrive with the ShipLua SDK, in development. Example with illustrative numbers.',
+      body: "Daily players, retention, session length, crash rate and revenue from Roblox's Analytics API, with every update marked on the chart. Funnels and custom events come from the ShipLua SDK.",
+      note: 'Funnels need the ShipLua SDK in your game. Example with illustrative numbers.',
       panel: <FunnelPreview />,
     },
     {
       id: 'optimize',
       label: 'Optimize',
-      status: 'In development',
+      status: 'Available',
       title: 'Test the change before everyone gets it.',
       body: 'Split players between two tutorials, prices or menus with a default fallback, and see which one keeps more of them. Code reviews catch broken purchases and data-save bugs before they ship.',
       note: 'Example experiment with illustrative numbers.',
@@ -144,14 +151,14 @@ export default async function HomePage() {
           id="product"
           className="mx-auto mt-16 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-20"
         >
-          <div className="site-bezel site-rim motion-safe:animate-fade-up motion-safe:[animation-delay:240ms]">
+          <div className="site-bezel site-rim site-hero-rise">
             <div className="site-bezel-inner">
               <WorkspacePreview game={heroGame} />
             </div>
           </div>
           <p className="mt-3 text-center text-xs text-fg-3">
             {heroSource
-              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a ShipLua customer. Its name and icon come from Roblox; every number is illustrative.`
+              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a ShipLua customer. Its name, icon, player count, likes, favorites and visits are live from Roblox; the analytics are illustrative.`
               : 'An example workspace. The studio, game and numbers are fictional.'}
           </p>
         </div>
@@ -202,7 +209,7 @@ export default async function HomePage() {
               Security model <ArrowUpRight className="size-3.5" aria-hidden />
             </Link>
           </div>
-          <ul className="site-reveal grid grid-cols-1 gap-4 md:grid-cols-3">
+          <ul className="site-stagger grid grid-cols-1 gap-4 md:grid-cols-3">
             {PRINCIPLES.map((item) => (
               <li key={item.title} className="site-glass site-spotlight p-6">
                 <item.icon className="size-5 text-fg-2" aria-hidden />

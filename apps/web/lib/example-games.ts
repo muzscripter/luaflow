@@ -13,6 +13,11 @@ export interface ExampleGame {
   studio: string;
   url: string;
   playing: number;
+  /** Lifetime visits and favorites, as Roblox shows them on the game page. */
+  visits: number | null;
+  favorites: number | null;
+  /** Share of thumbs-up votes, 0 to 1, or null when Roblox did not answer. */
+  likeRatio: number | null;
   /** Square 512px game icon from Roblox, when it has one. */
   iconUrl: string | null;
 }
@@ -41,6 +46,8 @@ const Games = z.object({
       rootPlaceId: z.number().int(),
       name: z.string().max(200),
       playing: z.number().int().nonnegative().catch(0),
+      visits: z.number().int().nonnegative().nullable().catch(null),
+      favoritedCount: z.number().int().nonnegative().nullable().catch(null),
     }),
   ),
 });
@@ -51,6 +58,16 @@ const Icons = z.object({
       targetId: z.number().int(),
       state: z.string(),
       imageUrl: z.string().nullable().optional(),
+    }),
+  ),
+});
+
+const Votes = z.object({
+  data: z.array(
+    z.object({
+      id: z.number().int(),
+      upVotes: z.number().int().nonnegative(),
+      downVotes: z.number().int().nonnegative(),
     }),
   ),
 });
@@ -80,13 +97,21 @@ function cleanName(name: string): string {
 export async function getExampleGames(): Promise<ExampleGame[]> {
   const ids = EXAMPLES.map((entry) => entry.universeId).join(',');
   try {
-    const [games, icons] = await Promise.all([
+    const [games, icons, votes] = await Promise.all([
       getJson(`https://games.roblox.com/v1/games?universeIds=${ids}`, Games),
       getJson(
         `https://thumbnails.roblox.com/v1/games/icons?universeIds=${ids}&size=512x512&format=Png&isCircular=false`,
         Icons,
       ).catch(() => ({ data: [] })),
+      getJson(`https://games.roblox.com/v1/games/votes?universeIds=${ids}`, Votes).catch(() => ({
+        data: [],
+      })),
     ]);
+    const likesFor = new Map(
+      votes.data
+        .filter((v) => v.upVotes + v.downVotes > 0)
+        .map((v) => [String(v.id), v.upVotes / (v.upVotes + v.downVotes)]),
+    );
     const iconFor = new Map(
       icons.data
         .filter((i) => i.state === 'Completed' && i.imageUrl && CDN.test(i.imageUrl))
@@ -103,6 +128,9 @@ export async function getExampleGames(): Promise<ExampleGame[]> {
           studio: entry.studio,
           url: `https://www.roblox.com/games/${game.rootPlaceId}`,
           playing: game.playing,
+          visits: game.visits,
+          favorites: game.favoritedCount,
+          likeRatio: likesFor.get(entry.universeId) ?? null,
           iconUrl: iconFor.get(entry.universeId) ?? null,
         },
       ];

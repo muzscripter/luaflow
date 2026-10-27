@@ -5,7 +5,7 @@ const COLUMNS = [
   {
     title: 'Product',
     links: [
-      { href: '/#what', label: 'What ShipLua does' },
+      { href: '/features', label: 'Features' },
       { href: '/#agents', label: 'Coding agents' },
       { href: '/experiences', label: 'Experiences' },
       { href: '/pricing', label: 'Pricing' },
