@@ -1,0 +1,18 @@
+{
+  "name": "@luaflow/roblox-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShipLua analytics SDK for Roblox game servers (Luau)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "node scripts/typecheck.mjs",
+    "lint": "node scripts/lint.mjs",
+    "test": "vitest run --fsModuleCachePath .vitest-cache",
+    "test:luau": "lune run tests/run.luau"
+  },
+  "devDependencies": {
+    "@luaflow/contracts": "workspace:*",
+    "@luaflow/guardian": "workspace:*"
+  }
+}
