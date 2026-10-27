@@ -2,7 +2,12 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EventNameSchema, EventPropertiesSchema, INGEST_KEY_PREFIX } from '@luaflow/contracts';
+import {
+  EventNameSchema,
+  EventPropertiesSchema,
+  FeedbackCategorySchema,
+  INGEST_KEY_PREFIX,
+} from '@luaflow/contracts';
 import { parseRobloxXml, runAudit } from '@luaflow/guardian';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain ESM build script without types
@@ -40,6 +45,14 @@ describe('wire rules shared with the Luau validator', () => {
       expect(EventPropertiesSchema.safeParse(bag).success).toBe(false);
     },
   );
+
+  const categories = fixture('feedback-categories.json');
+  it.each(categories.valid)('FeedbackCategorySchema accepts %j', (category) => {
+    expect(FeedbackCategorySchema.safeParse(category).success).toBe(true);
+  });
+  it.each(categories.invalid)('FeedbackCategorySchema refuses %j', (category) => {
+    expect(FeedbackCategorySchema.safeParse(category).success).toBe(false);
+  });
 
   it('uses the same key prefix as the API', () => {
     expect(files['ShipLua/Config.luau']).toContain(`KEY_PREFIX = "${INGEST_KEY_PREFIX}"`);

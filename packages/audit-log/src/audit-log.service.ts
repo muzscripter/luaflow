@@ -69,6 +69,8 @@ export const AUDIT_ACTIONS = [
   'analytics_webhook.removed',
   'analytics.ingest_key.created',
   'analytics.ingest_key.revoked',
+  'analytics.feedback_retention.changed',
+  'analytics.feedback.deleted',
   'campaign_plan.saved',
   'campaign_plan.deleted',
   'agent_token.created',

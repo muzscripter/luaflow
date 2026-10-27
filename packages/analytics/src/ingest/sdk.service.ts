@@ -16,7 +16,7 @@ import type { Action } from '@luaflow/policy';
 import { generateToken, hashToken, uuidv7 } from '@luaflow/security';
 
 /** The SDK version the dashboard recommends; bump with each apps/roblox-sdk release. */
-export const LATEST_SDK_VERSION = '0.1.0';
+export const LATEST_SDK_VERSION = '0.2.0';
 const PROJECT_NOT_FOUND = 'That experience was not found.';
 const KEY_NOT_FOUND = 'That key was not found.';
 const MAX_ACTIVE_KEYS = 10;

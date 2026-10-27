@@ -40,6 +40,7 @@ export const PROFILE = Symbol('PROFILE');
 export const DOCS = Symbol('DOCS');
 export const ANALYTICS_INGEST = Symbol('ANALYTICS_INGEST');
 export const ANALYTICS_SDK = Symbol('ANALYTICS_SDK');
+export const GAME_FEEDBACK = Symbol('GAME_FEEDBACK');
 export const SEGMENTS = Symbol('SEGMENTS');
 export const EXPERIMENTS = Symbol('EXPERIMENTS');
 export const REMOTE_CONFIGS = Symbol('REMOTE_CONFIGS');

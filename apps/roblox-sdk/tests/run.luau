@@ -11,5 +11,6 @@ require("./remote.spec")
 require("./monetization.spec")
 require("./errors.spec")
 require("./shutdown.spec")
+require("./feedback.spec")
 
 process.exit(if Harness.run() == 0 then 0 else 1)

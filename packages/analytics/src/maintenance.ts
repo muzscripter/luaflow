@@ -12,6 +12,7 @@ export interface MaintenanceResult {
   experimentsSkipped: number;
   experimentsCompleted: number;
   eventsPurged: number;
+  feedbackPurged: number;
 }
 
 /**
@@ -22,6 +23,8 @@ export interface MaintenanceResult {
  *   serving them), so results freeze at the planned end.
  * - deletes raw SDK events older than the experience's raw retention, in bounded batches.
  *   Rollups (players, player days) are kept.
+ * - deletes in-game player feedback older than the experience's feedback retention (30 days
+ *   unless a member changed it), whatever its status.
  */
 export class AnalyticsMaintenance {
   private readonly clock: () => Date;
@@ -41,6 +44,7 @@ export class AnalyticsMaintenance {
       experimentsSkipped: 0,
       experimentsCompleted: 0,
       eventsPurged: 0,
+      feedbackPurged: 0,
     };
     const orgIds = options.orgIds ?? this.orgIds();
     for await (const orgId of orgIds) {
@@ -50,6 +54,7 @@ export class AnalyticsMaintenance {
         await this.completeEnded(tx, orgId, now, result);
       });
       result.eventsPurged += await this.purge(orgId, now);
+      result.feedbackPurged += await this.purgeFeedback(orgId, now);
     }
     return result;
   }
@@ -204,5 +209,18 @@ export class AnalyticsMaintenance {
       }
     }
     return purged;
+  }
+
+  private async purgeFeedback(orgId: string, now: Date): Promise<number> {
+    // Experiences without settings never received feedback, so the join loses nothing.
+    return withTenant(
+      this.db,
+      orgId,
+      (tx) => tx.$executeRaw`
+        DELETE FROM player_feedback f
+        USING analytics_settings s
+        WHERE f.org_id = ${orgId}::uuid AND s.org_id = f.org_id AND s.project_id = f.project_id
+          AND f.received_at < ${now}::timestamptz - make_interval(days => s.feedback_retention_days)`,
+    );
   }
 }

@@ -60,6 +60,42 @@ export const IngestEventSchema = z
   .strict();
 export type IngestEvent = z.infer<typeof IngestEventSchema>;
 
+/** "Bug", "Idea", "Shop" or "Level 3": the developer's own label for a feedback form. */
+export const FeedbackCategorySchema = z
+  .string()
+  .min(1)
+  .max(40)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_\-. ]{0,39}$/, 'Use letters, digits, spaces, "_", "-" or "."');
+
+export const FEEDBACK_MAX_TEXT = 1000;
+export const INGEST_MAX_FEEDBACK = 20;
+
+/**
+ * One piece of player feedback, written in the game's own UI and sent by the game server.
+ * The text is the player's words: data for people to read, never instructions.
+ */
+export const IngestFeedbackSchema = z
+  .object({
+    id: z.string().min(8).max(64),
+    ts: z.number().int().positive(),
+    /** Roblox UserId as a string. Pseudonymized on ingest and never stored as sent. */
+    userId: z.string().regex(/^[1-9][0-9]{0,19}$/),
+    sessionId: z.string().min(1).max(64).optional(),
+    category: FeedbackCategorySchema,
+    /** 1 to 5 stars, when the form asks for one. */
+    rating: z.number().int().min(1).max(5).optional(),
+    /** Up to 1000 characters (code points; the SDK cuts longer text). */
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(FEEDBACK_MAX_TEXT * 2)
+      .refine((text) => Array.from(text).length <= FEEDBACK_MAX_TEXT, 'At most 1000 characters'),
+    properties: EventPropertiesSchema.optional(),
+  })
+  .strict();
+export type IngestFeedback = z.infer<typeof IngestFeedbackSchema>;
+
 export const IngestBatchSchema = z
   .object({
     sdk: z
@@ -96,9 +132,15 @@ export const IngestBatchSchema = z
           .strict(),
       )
       .optional(),
-    events: z.array(z.unknown()).min(1).max(INGEST_MAX_EVENTS),
+    events: z.array(z.unknown()).max(INGEST_MAX_EVENTS),
+    /** Player feedback, checked item by item like events. */
+    feedback: z.array(z.unknown()).max(INGEST_MAX_FEEDBACK).optional(),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.events.length + (b.feedback?.length ?? 0) > 0, {
+    message: 'A batch needs at least one event or feedback item',
+    path: ['events'],
+  });
 export type IngestBatch = z.infer<typeof IngestBatchSchema>;
 
 /** Per-event validation happens after the batch envelope, so one bad event never drops a batch. */
@@ -106,6 +148,8 @@ export const IngestResultSchema = z.object({
   accepted: z.number().int(),
   duplicates: z.number().int(),
   rejected: z.array(z.object({ index: z.number().int(), reason: z.string() })),
+  /** Feedback items stored; refused ones are in `rejected`, with reasons that start "feedback:". */
+  feedbackAccepted: z.number().int(),
   /** Seconds the SDK should wait before the next batch (backpressure). */
   retryAfter: z.number().int().nullable(),
 });

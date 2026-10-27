@@ -21,6 +21,7 @@ export const MODULES = [
   'Errors',
   'Remote',
   'Shutdown',
+  'Feedback',
 ];
 
 export const GENERATED = join(root, '..', 'web', 'lib', 'generated', 'shiplua-sdk.json');

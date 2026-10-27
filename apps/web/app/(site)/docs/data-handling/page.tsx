@@ -67,6 +67,13 @@ export default function DataHandlingPage() {
           cannot recognise every secret, which is why credentials in scripts are reported as
           findings in their own right.
         </p>
+        <h2>Player feedback</h2>
+        <p>
+          Notes players send through your game&apos;s feedback form are stored with a pseudonymous
+          player code, never a Roblox name or id, and names of players in the server are replaced
+          before the note is sent. They are deleted automatically 30 days after they arrive, or
+          after the period your studio picks (7 to 365 days).
+        </p>
         <h2>Deletion</h2>
         <p>
           Self-service deletion of accounts and workspaces is in development. Until it ships, email
