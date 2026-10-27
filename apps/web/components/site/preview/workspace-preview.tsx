@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
+  Cable,
   Check,
   ChevronsUpDown,
   CircleUser,
@@ -15,6 +16,12 @@ import {
   Inbox,
   LayoutDashboard,
   LayoutGrid,
+  Maximize2,
+  PanelLeft,
+  Bell,
+  SquarePen,
+  X,
+  ChevronDown,
   MessageSquareText,
   Repeat,
   Search,
@@ -78,6 +85,13 @@ const GAME_NAV: { group: string; items: { label: string; icon: Icon; soon?: bool
     items: [
       { label: 'Code reviews', icon: ShieldCheck },
       { label: 'Player feedback', icon: MessageSquareText },
+    ],
+  },
+  {
+    group: 'Configure',
+    items: [
+      { label: 'Integration', icon: Cable, soon: true },
+      { label: 'Game settings', icon: Settings },
     ],
   },
 ];
@@ -177,8 +191,13 @@ function Sidebar({ game }: { game: PreviewGame }) {
         <span className="flex size-4 items-center justify-center rounded bg-surface-3 text-[9px] font-semibold text-fg-2">
           P
         </span>
-        <span className="flex-1 truncate text-fg-2">Pier Studio</span>
-        <Search className="size-3.5 text-fg-3" />
+        <span className="truncate text-fg-2">Pier Studio</span>
+        <ChevronDown className="size-3 text-fg-3" />
+        <span className="ml-auto flex items-center gap-2 text-fg-3">
+          <Search className="size-3.5" />
+          <SquarePen className="size-3.5" />
+          <PanelLeft className="size-3.5" />
+        </span>
       </div>
       <div className="p-2">
         <ul className="space-y-px">
@@ -219,7 +238,11 @@ function AgentPanel({ game }: { game: PreviewGame }) {
     <aside className="hidden min-w-0 flex-col border-l border-line bg-bg-subtle/50 xl:flex">
       <div className="flex h-10 items-center gap-2 border-b border-line px-3 text-[12.5px] text-fg-2">
         <Sparkles className="size-3.5 text-accent" aria-hidden />
-        Agent
+        New chat
+        <span className="ml-auto flex items-center gap-2 text-fg-3">
+          <Maximize2 className="size-3" aria-hidden />
+          <X className="size-3.5" aria-hidden />
+        </span>
       </div>
       <div className="flex-1 space-y-3 p-3 text-[12.5px]">
         <p className="ml-auto w-fit max-w-[90%] rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-fg">
@@ -288,7 +311,15 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
               /
             </span>
             <span className="truncate text-fg-2">Game home</span>
-            <span className="ml-auto">
+            <span className="ml-auto flex shrink-0 items-center gap-2.5 text-fg-3">
+              <span className="hidden h-6 w-48 items-center gap-2 rounded-md bg-bg px-2 text-2xs text-fg-4 hairline lg:flex">
+                <Search className="size-3" aria-hidden />
+                Search or jump to…
+                <kbd className="ml-auto font-mono">⌘K</kbd>
+              </span>
+              <Bell className="hidden size-3.5 sm:block" aria-hidden />
+              <Sparkles className="hidden size-3.5 text-[#6f8dff] sm:block" aria-hidden />
+              <Maximize2 className="hidden size-3.5 sm:block" aria-hidden />
               <DemoDataBadge label="Example" />
             </span>
           </div>
