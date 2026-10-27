@@ -38,3 +38,5 @@ export const INBOX = Symbol('INBOX');
 export const LIBRARY = Symbol('LIBRARY');
 export const PROFILE = Symbol('PROFILE');
 export const DOCS = Symbol('DOCS');
+export const ANALYTICS_INGEST = Symbol('ANALYTICS_INGEST');
+export const ANALYTICS_SDK = Symbol('ANALYTICS_SDK');

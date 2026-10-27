@@ -27,6 +27,8 @@ const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
 const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
 /** Stripe also signs the exact bytes; it sends no Origin header either. */
 const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
+/** Game servers running the ShipLua SDK: bearer ingest key only, and Roblox sends no Origin. */
+const INGEST_ROUTE = /^\/v1\/ingest\//;
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/audits(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
 const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -147,6 +149,7 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
       !(ROBLOX_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       // Server-to-server from Stripe; authenticated by its signature, not a browser origin.
       !(STRIPE_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
+      !(INGEST_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       !isAllowedOrigin(request, config.webOrigins)
     ) {
       return sendError(reply, request, 403, 'csrf_failed', 'Request origin is not allowed.');

@@ -119,6 +119,8 @@ import {
   INSIGHTS,
   CAMPAIGNS,
   ANALYTICS_WEBHOOKS,
+  ANALYTICS_INGEST,
+  ANALYTICS_SDK,
   REVIEWS,
   CONNECTIONS,
   DATABASE,
@@ -140,6 +142,8 @@ import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
+import { AnalyticsIngestModule } from './modules/analytics/ingest.module.js';
+import { IngestService, SdkService } from '@luaflow/analytics';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
@@ -582,6 +586,16 @@ class CoreModule {
             }),
         },
         {
+          provide: ANALYTICS_INGEST,
+          useFactory: () => new IngestService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: ANALYTICS_SDK,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new SdkService(deps.db, orgs, audit, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
           provide: LIVE_STATS,
           useFactory: () => {
             const games = showcaseGames(deps);
@@ -864,6 +878,8 @@ class CoreModule {
         INSIGHTS,
         CAMPAIGNS,
         ANALYTICS_WEBHOOKS,
+        ANALYTICS_INGEST,
+        ANALYTICS_SDK,
         REVIEWS,
         PROJECTS,
         AUDITS,
@@ -912,6 +928,7 @@ export class AppModule {
         LibraryModule,
         GameHealthModule,
         InsightsModule,
+        AnalyticsIngestModule,
         PublicModule,
         TrustModule,
         WorkModule,
