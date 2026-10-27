@@ -80,7 +80,7 @@ export function inboxTargetHref(target: InboxTargetDto, href: (path: string) => 
     case 'integrations':
       return href('/integrations');
     case 'settings':
-      return href('/settings');
+      return href('/settings?tab=studio');
     case 'team':
       return href('/team');
     case 'ai':
