@@ -20,6 +20,7 @@ import { COMPARE_MAX, useCompareSet } from '@/lib/market-compare';
 import { MARKET_LIST_INFO, useMarketIntel } from '@/lib/market';
 import { GameImage, Growth, MomentumChip, formatDay, num } from './bits';
 import { GameCard } from './game-card';
+import { ContactCard, EstimatesCard } from './game-profile';
 import { PlayerChart } from './player-chart';
 import { SaveButton } from './save-button';
 import { MarketMeta, MarketShell } from './shell';
@@ -199,6 +200,11 @@ function Intel({ d }: { d: MarketIntelDto }) {
             defaultRange={d.daily.length > 10 ? '30d' : '7d'}
           />
         </section>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <EstimatesCard profile={d.profile} />
+          <ContactCard profile={d.profile} />
+        </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="rounded-xl bg-surface p-4 hairline">

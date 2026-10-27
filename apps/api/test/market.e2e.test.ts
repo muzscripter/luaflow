@@ -110,6 +110,11 @@ describe('market discovery', () => {
     expect((await call(t, person, 'GET', '/v1/market/finder?bogus=1')).statusCode).toBe(400);
     const facets = await call(t, person, 'GET', '/v1/market/facets');
     expect(facets.json<{ genres: { name: string }[] }>().genres.length).toBeGreaterThan(0);
+    const themes = await call(t, person, 'GET', '/v1/market/themes');
+    expect(themes.statusCode, themes.body).toBe(200);
+    expect(themes.json<{ themes: { games: number }[] }>().themes.every((x) => x.games >= 3)).toBe(
+      true,
+    );
   });
 
   it('serves opportunities, intel, compare and studios', async () => {
@@ -127,8 +132,14 @@ describe('market discovery', () => {
     const id = cards.cards[0]?.game.universeId ?? '';
     const intel = await call(t, person, 'GET', `/v1/market/intel/${id}`);
     expect(intel.statusCode, intel.body).toBe(200);
-    const detail = intel.json<{ daily: unknown[]; hourly: unknown[]; milestones: unknown[] }>();
+    const detail = intel.json<{
+      daily: unknown[];
+      hourly: unknown[];
+      milestones: unknown[];
+      profile: { robloxUrl: string; estimates: { visitMinutes: number | null } };
+    }>();
     expect(detail.daily.length).toBeGreaterThan(28);
+    expect(detail.profile.robloxUrl).toMatch(/^https:\/\/www\.roblox\.com\/games\//);
     expect(detail.milestones.length).toBeGreaterThan(0);
 
     const other = cards.cards[1]?.game.universeId ?? id;

@@ -12,6 +12,7 @@ import {
   type MarketDiscoverQuery,
   type MarketDiscoverResponse,
   type MarketFacetsDto,
+  type MarketThemesResponse,
   type MarketFinderQuery,
   type MarketFinderResponse,
   type MarketGameDetailDto,
@@ -90,6 +91,11 @@ export class MarketController {
   @Get('facets')
   facets(@Auth() _auth: RequestAuth): Promise<MarketFacetsDto> {
     return this.discovery.facets();
+  }
+
+  @Get('themes')
+  themes(@Auth() _auth: RequestAuth): Promise<MarketThemesResponse> {
+    return this.discovery.themes();
   }
 
   @Get('opportunities')

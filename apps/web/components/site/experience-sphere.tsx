@@ -46,7 +46,12 @@ export function ExperienceSphere({
   if (mode === 'fallback' || items.length < 4) return <>{fallback}</>;
 
   return (
-    <div className={cn('relative h-[520px] w-full sm:h-[600px]', className)}>
+    <div
+      className={cn(
+        'relative h-[520px] w-full [mask-image:linear-gradient(to_bottom,transparent,black_16%,black_84%,transparent),linear-gradient(to_right,transparent,black_8%,black_92%,transparent)] [mask-composite:intersect] sm:h-[600px]',
+        className,
+      )}
+    >
       {mode === 'sphere' ? (
         <InfiniteMenu
           items={items}

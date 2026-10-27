@@ -3045,6 +3045,16 @@ model MarketUniverse {
   /// When we last asked Roblox for related games and for the creator's other games.
   relatedAt       DateTime?  @map("related_at") @db.Timestamptz(3)
   creatorListedAt DateTime?  @map("creator_listed_at") @db.Timestamptz(3)
+  /// Social links written in the game's public description, and in its owning group's.
+  links           Json?
+  groupLinks      Json?      @map("group_links")
+  groupMembers    Int?       @map("group_members")
+  /// Game passes for sale (count and Robux prices), read weekly from the public endpoint.
+  passCount       Int?       @map("pass_count")
+  passMinPrice    Int?       @map("pass_min_price")
+  passMedianPrice Int?       @map("pass_median_price")
+  passMaxPrice    Int?       @map("pass_max_price")
+  profiledAt      DateTime?  @map("profiled_at") @db.Timestamptz(3)
 
   samples MarketSample[]
   charts  MarketChartObservation[]
