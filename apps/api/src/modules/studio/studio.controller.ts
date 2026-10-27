@@ -48,6 +48,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
+import { aiRateLimit } from '../../common/rate-limits.js';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
@@ -217,7 +218,7 @@ export class StudioController {
   @Public()
   @Post('studio/assistant/runs')
   @HttpCode(202)
-  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: { ...aiRateLimit, max: 10 } })
   async ask(
     @Req() request: FastifyRequest,
     @Body(new ZodValidationPipe(StartAssistantRunSchema)) body: StartAssistantRun,

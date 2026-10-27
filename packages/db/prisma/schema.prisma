@@ -28,19 +28,22 @@ model User {
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  password      PasswordCredential?
-  sessions      Session[]
-  tokens        UserToken[]
-  memberships   Membership[]
-  totpFactor    TotpFactor?
-  recoveryCodes MfaRecoveryCode[]
-  mfaChallenges MfaChallenge[]
-  studioTokens  StudioToken[]
-  identities    ExternalIdentity[]
-  agentTokens   AgentToken[]
-  conversations Conversation[]
-  projectStates MemberProjectState[]
-  preferences   MemberPreference[]
+  password        PasswordCredential?
+  sessions        Session[]
+  tokens          UserToken[]
+  memberships     Membership[]
+  totpFactor      TotpFactor?
+  recoveryCodes   MfaRecoveryCode[]
+  mfaChallenges   MfaChallenge[]
+  studioTokens    StudioToken[]
+  identities      ExternalIdentity[]
+  agentTokens     AgentToken[]
+  workSessions    WorkSession[]
+  workLogSettings WorkLogSetting[]
+  conversations   Conversation[]
+  referralCode    ReferralCode?
+  projectStates   MemberProjectState[]
+  preferences     MemberPreference[]
 
   @@unique([email])
   @@map("users")
@@ -231,8 +234,17 @@ model Organization {
   agentTokens          AgentToken[]
   taskDrafts           TaskDraft[]
   experienceCandidates ExperienceCandidate[]
+  workSessions         WorkSession[]
+  workLogSettings      WorkLogSetting[]
   agents               Agent[]
   agentRuns            AgentRun[]
+
+  billingAccount     BillingAccount?
+  creditBuckets      CreditBucket[]
+  creditReservations CreditReservation[]
+  creditLedger       CreditLedgerEntry[]
+  aiUsageEvents      AiUsageEvent[]
+  betaRedemptions    BetaRedemption[]
 
   @@unique([slug])
   @@map("organizations")
@@ -367,7 +379,7 @@ model Project {
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  org             Organization        @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  org             Organization         @relation(fields: [orgId], references: [id], onDelete: Restrict)
   sourceSnapshots SourceSnapshot[]
   auditRuns       AuditRun[]
   findings        Finding[]
@@ -1215,9 +1227,10 @@ model AgentToken {
   /// can say a client still holds a dead token and needs removing.
   lastRejectedAt DateTime?       @map("last_rejected_at") @db.Timestamptz(3)
 
-  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  drafts TaskDraft[]
+  org          Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  drafts       TaskDraft[]
+  workSessions WorkSession[]
 
   @@unique([tokenHash])
   @@index([orgId, userId, revokedAt])
@@ -1282,6 +1295,64 @@ model TaskDraft {
   @@index([orgId, status, createdAt])
   @@index([agentRunId])
   @@map("task_drafts")
+}
+
+enum WorkSessionStatus {
+  ACTIVE
+  PAUSED
+  DONE
+  ARCHIVED
+}
+
+/// A coding agent's log of one piece of work it does for its owner: the goal, notes as it goes and
+/// what is left. Agents write it directly over MCP (muz's call, 2026-10-27); it never touches tasks.
+/// What is left becomes tasks only when the owner clicks, or turns on "Always allow".
+/// project_id and release_id are checked when written, like task_drafts.
+model WorkSession {
+  id             String            @id @db.Uuid
+  orgId          String            @map("org_id") @db.Uuid
+  /// The person the agent works for; only they see the session.
+  userId         String            @map("user_id") @db.Uuid
+  tokenId        String?           @map("token_id") @db.Uuid
+  projectId      String?           @map("project_id") @db.Uuid
+  releaseId      String?           @map("release_id") @db.Uuid
+  title          String            @db.VarChar(200)
+  goal           String?           @db.VarChar(2000)
+  /// The update this work is for, in the person's words, e.g. "Halloween update" or "v1.4".
+  targetUpdate   String?           @map("target_update") @db.VarChar(100)
+  status         WorkSessionStatus @default(ACTIVE)
+  /// [{at, text}], newest last, capped by the service.
+  notes          Json              @default("[]")
+  /// [{id, text, done, taskId}], capped by the service.
+  remaining      Json              @default("[]")
+  /// The AI tool's token label, e.g. "Claude Code on my laptop".
+  source         String            @db.VarChar(100)
+  lastActivityAt DateTime          @map("last_activity_at") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token AgentToken?  @relation(fields: [tokenId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, id])
+  @@index([orgId, userId, status, lastActivityAt])
+  @@map("work_sessions")
+}
+
+/// One person's work-log choices in one studio.
+model WorkLogSetting {
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// "Always allow": what an agent logs as left to do becomes tasks without a click.
+  autoTasks Boolean  @default(false) @map("auto_tasks")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("work_log_settings")
 }
 
 // ───────────── Agents (AI operations) ─────────────
@@ -1673,6 +1744,317 @@ model CampaignPlan {
   @@unique([orgId, id])
   @@index([orgId, projectId, createdAt(sort: Desc)])
   @@map("campaign_plans")
+}
+
+// ───────────────────────────── Billing, credits and beta ─────────────────────────────
+// Stripe is the source of truth for payments; these tables are the product's entitlement and
+// credit ledger. Every credit change happens inside one transaction that first locks the
+// studio's billing_accounts row (SELECT … FOR UPDATE), so concurrent jobs cannot spend the
+// same credits twice. The ledger is append-only (no UPDATE/DELETE grant for the app role).
+
+enum BillingPlan {
+  FREE
+  CREATOR
+  STUDIO
+  STUDIO_PRO
+}
+
+enum SubscriptionStatus {
+  NONE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+/// One per studio. Outside RLS: Stripe webhooks look it up by customer id before the studio is
+/// known. Every query filters by org_id in code.
+model BillingAccount {
+  orgId                String             @id @map("org_id") @db.Uuid
+  plan                 BillingPlan        @default(FREE)
+  status               SubscriptionStatus @default(NONE)
+  stripeCustomerId     String?            @map("stripe_customer_id") @db.VarChar(64)
+  stripeSubscriptionId String?            @map("stripe_subscription_id") @db.VarChar(64)
+  /// The current monthly allowance window; resets on the billing anniversary.
+  periodStart          DateTime           @map("period_start") @db.Timestamptz(3)
+  periodEnd            DateTime           @map("period_end") @db.Timestamptz(3)
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  trialEndsAt          DateTime?          @map("trial_ends_at") @db.Timestamptz(3)
+  /// Set the first time the studio starts a trial; one trial per studio.
+  trialUsedAt          DateTime?          @map("trial_used_at") @db.Timestamptz(3)
+  pastDueSince         DateTime?          @map("past_due_since") @db.Timestamptz(3)
+  /// Optional cap on credits spent per period, set by the owner.
+  monthlySpendLimit    Int?               @map("monthly_spend_limit")
+  /// Set by a platform admin after a dispute or abuse; hosted AI stops until cleared.
+  frozenAt             DateTime?          @map("frozen_at") @db.Timestamptz(3)
+  frozenReason         String?            @map("frozen_reason") @db.VarChar(200)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([stripeCustomerId])
+  @@unique([stripeSubscriptionId])
+  @@map("billing_accounts")
+}
+
+enum CreditBucketKind {
+  MONTHLY
+  PROMO
+  PURCHASED
+}
+
+/// A grant of credits. Spending draws from MONTHLY, then PROMO, then PURCHASED.
+model CreditBucket {
+  id         String           @id @db.Uuid
+  orgId      String           @map("org_id") @db.Uuid
+  kind       CreditBucketKind
+  granted    Int
+  remaining  Int
+  expiresAt  DateTime?        @map("expires_at") @db.Timestamptz(3)
+  /// Unique per studio so a retried grant (webhook, period rollover, beta code) is a no-op.
+  source     String           @db.VarChar(128)
+  /// The Stripe payment intent for purchased credits, used to claw back on refund or dispute.
+  paymentRef String?          @map("payment_ref") @db.VarChar(64)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, source])
+  @@index([orgId, kind, expiresAt])
+  @@map("credit_buckets")
+}
+
+enum ReservationStatus {
+  HELD
+  SETTLED
+  RELEASED
+}
+
+/// Credits held for one AI job before it runs, settled to the measured cost afterwards.
+model CreditReservation {
+  id          String            @id @db.Uuid
+  orgId       String            @map("org_id") @db.Uuid
+  /// agent_run | conversation | assistant_run | ai_review
+  purpose     String            @db.VarChar(32)
+  refId       String            @map("ref_id") @db.VarChar(64)
+  status      ReservationStatus @default(HELD)
+  held        Int
+  spent       Int               @default(0)
+  /// [{ bucketId, amount }] in the order credits were taken.
+  holds       Json
+  actorUserId String?           @map("actor_user_id") @db.Uuid
+  expiresAt   DateTime          @map("expires_at") @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  settledAt   DateTime?         @map("settled_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, purpose, refId])
+  @@index([orgId, status, expiresAt])
+  @@map("credit_reservations")
+}
+
+enum CreditEntryKind {
+  GRANT
+  RESERVE
+  RELEASE
+  SPEND
+  EXPIRE
+  REVOKE
+  ADJUST
+}
+
+/// Append-only. `amount` is the change to the studio's available credits.
+model CreditLedgerEntry {
+  id            String          @id @db.Uuid
+  orgId         String          @map("org_id") @db.Uuid
+  kind          CreditEntryKind
+  amount        Int
+  balanceAfter  Int             @map("balance_after")
+  bucketId      String?         @map("bucket_id") @db.Uuid
+  reservationId String?         @map("reservation_id") @db.Uuid
+  reason        String          @db.VarChar(200)
+  actorUserId   String?         @map("actor_user_id") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, createdAt(sort: Desc)])
+  @@map("credit_ledger")
+}
+
+/// One per settled AI job: what the provider charged and what the studio paid in credits.
+model AiUsageEvent {
+  id              String   @id @db.Uuid
+  orgId           String   @map("org_id") @db.Uuid
+  reservationId   String?  @map("reservation_id") @db.Uuid
+  purpose         String   @db.VarChar(32)
+  refId           String   @map("ref_id") @db.VarChar(64)
+  /// anthropic | mock
+  provider        String   @db.VarChar(16)
+  model           String   @db.VarChar(64)
+  inputTokens     Int      @default(0) @map("input_tokens")
+  outputTokens    Int      @default(0) @map("output_tokens")
+  cacheReadTokens Int      @default(0) @map("cache_read_tokens")
+  /// Provider list price of the job in millionths of a US dollar.
+  costMicros      BigInt   @default(0) @map("cost_micros")
+  credits         Int      @default(0)
+  /// Credits the job cost beyond what the studio had left; never charged, shown to admins.
+  shortfall       Int      @default(0)
+  actorUserId     String?  @map("actor_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, createdAt(sort: Desc)])
+  @@index([createdAt])
+  @@map("ai_usage_events")
+}
+
+/// Stripe webhook deliveries, keyed by event id so a retried delivery is processed once.
+model StripeEvent {
+  id          String    @id @db.VarChar(64)
+  type        String    @db.VarChar(64)
+  /// processing | processed | ignored | failed
+  status      String    @db.VarChar(16)
+  orgId       String?   @map("org_id") @db.Uuid
+  error       String?   @db.VarChar(500)
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+
+  @@index([status, receivedAt])
+  @@map("stripe_events")
+}
+
+/// A founding-beta invite code. Only a hash of the code is stored.
+model BetaCode {
+  id          String    @id @db.Uuid
+  codeHash    String    @map("code_hash") @db.VarChar(64)
+  /// The first characters, so admins can tell codes apart.
+  prefix      String    @db.VarChar(8)
+  label       String    @db.VarChar(100)
+  credits     Int
+  maxUses     Int       @map("max_uses")
+  uses        Int       @default(0)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  disabledAt  DateTime? @map("disabled_at") @db.Timestamptz(3)
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  redemptions BetaRedemption[]
+
+  @@unique([codeHash])
+  @@map("beta_codes")
+}
+
+/// One beta code per studio. Outside RLS like invitations: the code is checked before the grant.
+model BetaRedemption {
+  id        String   @id @db.Uuid
+  codeId    String   @map("code_id") @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  code BetaCode     @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId])
+  @@map("beta_redemptions")
+}
+
+/// Platform-wide switches set by platform admins, e.g. hosted_ai (emergency stop).
+model FeatureFlag {
+  key         String   @id @db.VarChar(64)
+  enabled     Boolean
+  note        String?  @db.VarChar(200)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("feature_flags")
+}
+
+/// An invite from the ShipLua team that lets someone create an account while sign-up is
+/// invite-only. Only a hash of the code is stored.
+model AccessInvite {
+  id          String    @id @db.Uuid
+  codeHash    String    @map("code_hash") @db.VarChar(64)
+  prefix      String    @db.VarChar(8)
+  label       String    @db.VarChar(100)
+  /// When set, only an account with this email can use the invite.
+  email       String?   @db.VarChar(320)
+  maxUses     Int       @map("max_uses")
+  uses        Int       @default(0)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  usesList AccessInviteUse[]
+
+  @@unique([codeHash])
+  @@map("access_invites")
+}
+
+model AccessInviteUse {
+  id        String   @id @db.Uuid
+  inviteId  String   @map("invite_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  invite AccessInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+  @@index([inviteId])
+  @@map("access_invite_uses")
+}
+
+/// A member's shareable referral code. Stored as typed, since it is meant to be shared.
+model ReferralCode {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  code       String    @db.VarChar(16)
+  disabledAt DateTime? @map("disabled_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  referrals Referral[]
+
+  @@unique([userId])
+  @@unique([code])
+  @@map("referral_codes")
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  REJECTED
+}
+
+/// Someone who signed up with a referral code. Rewards wait for the new studio's first real
+/// payment plus a holding period, so refunded or disputed payments never earn credits.
+model Referral {
+  id              String         @id @db.Uuid
+  codeId          String         @map("code_id") @db.Uuid
+  referrerUserId  String         @map("referrer_user_id") @db.Uuid
+  referredUserId  String         @map("referred_user_id") @db.Uuid
+  status          ReferralStatus @default(PENDING)
+  referredOrgId   String?        @map("referred_org_id") @db.Uuid
+  qualifiedAt     DateTime?      @map("qualified_at") @db.Timestamptz(3)
+  payableAt       DateTime?      @map("payable_at") @db.Timestamptz(3)
+  rewardedAt      DateTime?      @map("rewarded_at") @db.Timestamptz(3)
+  /// Credits the referrer received (0 once they reach the reward limit).
+  referrerCredits Int            @default(0) @map("referrer_credits")
+  note            String?        @db.VarChar(200)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  code ReferralCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+
+  @@unique([referredUserId])
+  @@index([referrerUserId, status])
+  @@index([status, payableAt])
+  @@map("referrals")
 }
 
 enum ExperienceCandidateSource {

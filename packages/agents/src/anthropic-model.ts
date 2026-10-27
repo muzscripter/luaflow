@@ -70,6 +70,7 @@ export class AnthropicAgentModel implements AgentModel {
       model: response.model,
       inputTokens: response.usage.input_tokens,
       outputTokens: response.usage.output_tokens,
+      cacheReadTokens: response.usage.cache_read_input_tokens ?? null,
     };
   }
 }

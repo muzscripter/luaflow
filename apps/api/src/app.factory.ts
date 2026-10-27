@@ -25,6 +25,8 @@ const STUDIO_ROUTE = /^\/v1\/studio\//;
 const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
 /** Roblox signs the exact body bytes, so this route keeps them; it sends no Origin header. */
 const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
+/** Stripe also signs the exact bytes; it sends no Origin header either. */
+const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/audits(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
 const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -58,12 +60,12 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   // page can send without a CORS preflight, so refusing them is part of CSRF defense.
   fastify.removeContentTypeParser('text/plain');
   // Same strict JSON parsing as Fastify's default, but read as text first so the webhook
-  // route can check Roblox's signature over the bytes it was actually sent.
+  // routes can check Roblox's and Stripe's signatures over the bytes they were actually sent.
   const parseJson = fastify.getDefaultJsonParser('error', 'error');
   fastify.removeContentTypeParser('application/json');
   fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
     const text = typeof body === 'string' ? body : body.toString('utf8');
-    if (ROBLOX_WEBHOOK_ROUTE.test(request.url)) {
+    if (ROBLOX_WEBHOOK_ROUTE.test(request.url) || STRIPE_WEBHOOK_ROUTE.test(request.url)) {
       (request as FastifyRequest & { rawBody?: string }).rawBody = text;
     }
     void parseJson(request, text, done);
@@ -143,6 +145,8 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
       !STUDIO_ROUTE.test(request.url) &&
       !(MCP_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       !(ROBLOX_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
+      // Server-to-server from Stripe; authenticated by its signature, not a browser origin.
+      !(STRIPE_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       !isAllowedOrigin(request, config.webOrigins)
     ) {
       return sendError(reply, request, 403, 'csrf_failed', 'Request origin is not allowed.');

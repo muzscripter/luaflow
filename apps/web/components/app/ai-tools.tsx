@@ -11,6 +11,7 @@ import { Check, ExternalLink, Loader2, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { AutoTasksSetting } from '@/components/app/work-log';
 import { QueryState } from '@/components/app/query-state';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -633,6 +634,14 @@ export function AiToolsPanel() {
               )
             }
           </QueryState>
+          <div>
+            <h3 className="mb-1 text-xs text-fg-3">Work log</h3>
+            <p className="mb-2 text-sm text-fg-3">
+              With a token that can propose, your agent logs what you ask it to do on the Work log
+              page, so you can resume or archive it later.
+            </p>
+            <AutoTasksSetting />
+          </div>
           <p className="text-xs text-fg-3">
             Sign-in with OAuth for MCP is not available yet, so every client uses a token you can
             revoke here. Revoking stops the token at once; to tidy up, also remove ShipLua from the

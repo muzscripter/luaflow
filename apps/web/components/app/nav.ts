@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Library,
   ListTodo,
+  NotebookPen,
   Plug,
   Rocket,
   Send,
@@ -45,6 +46,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Workspace',
     items: [
       { path: '/tasks', label: 'Tasks', icon: ListTodo },
+      { path: '/work-log', label: 'Work log', icon: NotebookPen },
       { path: '/releases', label: 'Releases', icon: Rocket },
       { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
       { path: '/library', label: 'Library', icon: Library },
