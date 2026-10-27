@@ -133,10 +133,13 @@ function Frame({ children }: { children: ReactNode }) {
         <div
           id="app-panel"
           className={cn(
-            'flex min-w-0 flex-1 flex-col lg:overflow-y-auto scrollbar-thin',
+            // relative: screen-reader-only text deep in a long page is positioned against this
+            // panel, so it can no longer stretch the window below the app frame.
+            'relative isolate flex min-w-0 flex-1 flex-col lg:overflow-y-auto scrollbar-thin',
             fill && 'h-dvh lg:h-auto',
           )}
         >
+          <div aria-hidden className="app-aura" />
           <TopBar onOpenMenu={() => setMobileOpen(true)} />
           {layout.focus ? null : (
             <>

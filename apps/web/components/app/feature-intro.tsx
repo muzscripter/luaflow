@@ -1,5 +1,6 @@
 import { CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { cn } from '@/lib/cn';
 
 export interface FeatureNote {
@@ -37,8 +38,13 @@ export function FeatureIntro({
           {notice}
         </p>
       ) : null}
-      <section className="overflow-hidden rounded-lg bg-surface hairline shadow-panel">
-        <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-center">
+      <CardSpotlight
+        radius={420}
+        className="overflow-hidden rounded-xl border-0 p-0 shadow-panel"
+        role="region"
+        aria-label={title}
+      >
+        <div className="relative z-20 grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-center">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-[-0.01em] text-fg">{title}</h2>
             <div className="mt-3 max-w-xl space-y-3 text-sm leading-6 text-fg-2">{description}</div>
@@ -63,7 +69,7 @@ export function FeatureIntro({
           ) : null}
         </div>
         {notes?.length ? (
-          <ul className="grid gap-5 border-t border-line px-6 py-5 sm:px-8 md:grid-cols-3">
+          <ul className="relative z-20 grid gap-5 border-t border-line px-6 py-5 sm:px-8 md:grid-cols-3">
             {notes.map((note) => (
               <li key={note.title} className="flex gap-3">
                 <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
@@ -75,7 +81,7 @@ export function FeatureIntro({
             ))}
           </ul>
         ) : null}
-      </section>
+      </CardSpotlight>
     </div>
   );
 }

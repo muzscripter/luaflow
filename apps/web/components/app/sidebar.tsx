@@ -45,6 +45,7 @@ import { NAV_GROUPS, NAV_TOP, type NavItem } from './nav';
 import { useOrg } from './org-context';
 import { useShellLayout } from './shell-layout';
 import { StudioIcon } from './studio-icon';
+import { ThemeMenuItems } from './theme-switch';
 
 export const menuItem =
   'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-[13px] text-fg-2 outline-none data-[highlighted]:bg-surface-3 data-[highlighted]:text-fg';
@@ -745,6 +746,8 @@ function UserMenu({ rail }: { rail: boolean }) {
           <DropdownMenu.Item asChild className={menuItem}>
             <Link href={href('/settings#sessions')}>Sessions and security</Link>
           </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <ThemeMenuItems itemClassName={menuItem} />
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>
             <LogOut className="size-3.5" aria-hidden />
