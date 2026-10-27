@@ -51,7 +51,7 @@ function Layers({ filterId }: { filterId: string }) {
       {/* Specular sheen across the top half. */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-x-2 top-0 h-1/2 rounded-b-[40%] rounded-t-full bg-gradient-to-b from-white/25 to-transparent opacity-70 transition-opacity group-hover/liquid:opacity-100"
+        className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-t-[inherit] bg-gradient-to-b from-white/[0.12] to-transparent opacity-80 transition-opacity group-hover/liquid:opacity-100"
       />
     </>
   );

@@ -4,8 +4,10 @@ import { AppError } from '@luaflow/contracts';
 import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { PROMO_CREDIT_VALIDITY_DAYS } from './catalog.js';
+import { INVITE_ONLY_FLAG, randomCode } from './access.js';
 import { hashBetaCode } from './billing.service.js';
 import type { CreditsService } from './credits.js';
+import type { StripePort } from './stripe.js';
 
 const DAY_MS = 86_400_000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
@@ -18,6 +20,10 @@ export interface PlatformAdmin {
 export interface AdminOptions {
   /** Lower-cased allowlist from PLATFORM_ADMIN_EMAILS. */
   admins: readonly string[];
+  /** Null when payments are not set up; subscription and refund tools then say so. */
+  stripe?: StripePort | null;
+  /** Base URL of the web app, for invite links. */
+  appUrl?: string;
   clock?: () => Date;
 }
 
@@ -29,6 +35,8 @@ export interface AdminOptions {
 export class PlatformAdminService {
   private readonly clock: () => Date;
   private readonly admins: ReadonlySet<string>;
+  private readonly stripe: StripePort | null;
+  private readonly appUrl: string;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -38,6 +46,8 @@ export class PlatformAdminService {
   ) {
     this.clock = options.clock ?? (() => new Date());
     this.admins = new Set(options.admins.map((email) => email.toLowerCase()));
+    this.stripe = options.stripe ?? null;
+    this.appUrl = options.appUrl ?? '';
   }
 
   /**
@@ -275,6 +285,8 @@ export class PlatformAdminService {
       name: org.name,
       createdAt: org.createdAt.toISOString(),
       members: org.memberships.map((membership) => ({
+        id: membership.id,
+        userId: membership.userId,
         email: membership.user.email,
         displayName: membership.user.displayName,
         role: membership.role,
@@ -289,6 +301,8 @@ export class PlatformAdminService {
             frozenReason: account.frozenReason,
             monthlySpendLimit: account.monthlySpendLimit,
             stripeCustomer: account.stripeCustomerId !== null,
+            subscription: account.stripeSubscriptionId !== null,
+            cancelAtPeriodEnd: account.cancelAtPeriodEnd,
           }
         : null,
       ledger: ledger.map((entry) => ({
@@ -550,6 +564,375 @@ export class PlatformAdminService {
         tx,
       );
     });
+  }
+
+  // ───────────────────────────── Studio members ─────────────────────────────
+
+  /** Takes someone out of one studio. Their account and the studio's data are untouched. */
+  async removeMember(
+    admin: PlatformAdmin,
+    orgId: string,
+    membershipId: string,
+    input: { reason: string; confirmSlug: string },
+    request: RequestMeta = {},
+  ): Promise<void> {
+    const org = await this.requireStudio(orgId, input.confirmSlug);
+    await this.db.$transaction(async (tx) => {
+      // Lock the studio's owners so two removals cannot leave it with none.
+      await tx.$queryRaw`SELECT id FROM memberships WHERE org_id = ${org.id}::uuid AND role = 'OWNER' FOR UPDATE`;
+      const target = await tx.membership.findFirst({
+        where: { id: membershipId, orgId: org.id },
+        include: { user: { select: { email: true } } },
+      });
+      if (!target) throw new AppError('not_found', 'That person isn’t in this studio.');
+      if (this.isAdminEmail(target.user.email)) {
+        throw new AppError('forbidden', 'Platform admins can’t be removed from here.');
+      }
+      if (target.role === 'OWNER') {
+        const owners = await tx.membership.count({ where: { orgId: org.id, role: 'OWNER' } });
+        if (owners <= 1) {
+          throw new AppError(
+            'conflict',
+            'This is the studio’s only owner. Suspend their account instead, or add another owner first.',
+          );
+        }
+      }
+      await tx.membership.delete({ where: { id: target.id } });
+      await this.audit.record(
+        {
+          orgId: org.id,
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.member_removed',
+          targetType: 'membership',
+          targetId: target.id,
+          metadata: {
+            targetUserId: target.userId,
+            role: target.role,
+            reason: input.reason.slice(0, 200),
+          },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  // ───────────────────────────── Subscriptions and refunds ─────────────────────────────
+
+  /**
+   * Cancels a studio's subscription in Stripe. The studio's plan changes when Stripe's webhook
+   * confirms it, never from this call alone; its data is never touched.
+   */
+  async cancelSubscription(
+    admin: PlatformAdmin,
+    orgId: string,
+    input: { atPeriodEnd: boolean; reason: string; confirmSlug: string },
+    request: RequestMeta = {},
+  ): Promise<{ status: string; cancelAtPeriodEnd: boolean }> {
+    const stripe = this.requireStripe();
+    const org = await this.requireStudio(orgId, input.confirmSlug);
+    const account = await this.db.billingAccount.findUnique({ where: { orgId: org.id } });
+    if (!account?.stripeSubscriptionId) {
+      throw new AppError('conflict', 'This studio has no subscription to cancel.');
+    }
+    const result = await stripe.cancelSubscription({
+      subscription: account.stripeSubscriptionId,
+      atPeriodEnd: input.atPeriodEnd,
+      idempotencyKey: `admin-cancel-${account.stripeSubscriptionId}-${input.atPeriodEnd ? 'end' : 'now'}`,
+    });
+    await this.audit.record({
+      orgId: org.id,
+      actor: { type: 'USER', userId: admin.userId },
+      action: 'admin.subscription_canceled',
+      targetType: 'billing_account',
+      targetId: org.id,
+      metadata: { atPeriodEnd: input.atPeriodEnd, reason: input.reason.slice(0, 200) },
+      request,
+    });
+    return result;
+  }
+
+  /** The studio's recent Stripe payments, read live from Stripe. */
+  async studioPayments(orgId: string) {
+    const stripe = this.requireStripe();
+    const account = await this.db.billingAccount.findUnique({ where: { orgId } });
+    if (!account?.stripeCustomerId) return [];
+    const payments = await stripe.listPayments(account.stripeCustomerId);
+    return payments
+      .filter((payment) => payment.customer === account.stripeCustomerId)
+      .map((payment) => ({
+        id: payment.id,
+        amount: payment.amount,
+        refunded: payment.refunded,
+        currency: payment.currency,
+        status: payment.status,
+        description: payment.description,
+        createdAt: payment.created.toISOString(),
+      }));
+  }
+
+  /**
+   * Refunds a payment the studio made. Checks with Stripe that the payment belongs to this
+   * studio and that the amount is still refundable. Credits bought with it are taken back when
+   * Stripe's refund webhook arrives, the same way as a refund made in the Stripe dashboard.
+   */
+  async refundPayment(
+    admin: PlatformAdmin,
+    orgId: string,
+    input: { paymentId: string; amountCents: number | null; reason: string; confirmSlug: string },
+    request: RequestMeta = {},
+  ): Promise<{ id: string; amount: number; status: string }> {
+    const stripe = this.requireStripe();
+    const org = await this.requireStudio(orgId, input.confirmSlug);
+    const account = await this.db.billingAccount.findUnique({ where: { orgId: org.id } });
+    if (!account?.stripeCustomerId) throw new AppError('not_found', 'Payment not found.');
+    const payments = await stripe.listPayments(account.stripeCustomerId);
+    const payment = payments.find(
+      (candidate) =>
+        candidate.id === input.paymentId && candidate.customer === account.stripeCustomerId,
+    );
+    if (!payment || payment.status !== 'succeeded') {
+      throw new AppError('not_found', 'Payment not found, or it didn’t go through.');
+    }
+    const refundable = payment.amount - payment.refunded;
+    const amount = input.amountCents ?? refundable;
+    if (refundable <= 0 || amount <= 0 || amount > refundable) {
+      throw new AppError(
+        'validation_failed',
+        `At most ${(refundable / 100).toFixed(2)} ${payment.currency.toUpperCase()} can be refunded.`,
+        [{ path: 'amountCents', message: 'More than what is left to refund' }],
+      );
+    }
+    const refund = await stripe.createRefund({
+      paymentIntent: payment.id,
+      amount: input.amountCents === null ? null : amount,
+      orgId: org.id,
+      // The same payment and amount already refunded can't be refunded twice by a double click.
+      idempotencyKey: `admin-refund-${payment.id}-${payment.refunded}-${amount}`,
+    });
+    await this.audit.record({
+      orgId: org.id,
+      actor: { type: 'USER', userId: admin.userId },
+      action: 'admin.payment_refunded',
+      targetType: 'payment',
+      targetId: payment.id,
+      metadata: { amountCents: refund.amount, reason: input.reason.slice(0, 200) },
+      request,
+    });
+    return refund;
+  }
+
+  // ───────────────────────────── Sign-up access ─────────────────────────────
+
+  async access() {
+    const [flag, invites, referrals] = await Promise.all([
+      this.db.featureFlag.findUnique({ where: { key: INVITE_ONLY_FLAG } }),
+      this.db.accessInvite.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }),
+      this.db.referral.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        include: { code: { select: { code: true, disabledAt: true, id: true } } },
+      }),
+    ]);
+    const userIds = [
+      ...new Set(referrals.flatMap((row) => [row.referrerUserId, row.referredUserId])),
+    ];
+    const users = await this.db.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, email: true },
+    });
+    const emailOf = (id: string) =>
+      users.find((user) => user.id === id)?.email ?? 'Deleted account';
+    const now = this.clock();
+    return {
+      inviteOnly: flag?.enabled ?? false,
+      invites: invites.map((invite) => ({
+        id: invite.id,
+        prefix: invite.prefix,
+        label: invite.label,
+        email: invite.email,
+        uses: invite.uses,
+        maxUses: invite.maxUses,
+        expiresAt: invite.expiresAt?.toISOString() ?? null,
+        active:
+          invite.revokedAt === null &&
+          invite.uses < invite.maxUses &&
+          (invite.expiresAt === null || invite.expiresAt > now),
+        revoked: invite.revokedAt !== null,
+        createdAt: invite.createdAt.toISOString(),
+      })),
+      referrals: referrals.map((row) => ({
+        id: row.id,
+        code: row.code.code,
+        codeId: row.code.id,
+        codeDisabled: row.code.disabledAt !== null,
+        referrer: emailOf(row.referrerUserId),
+        referred: emailOf(row.referredUserId),
+        status: String(row.status),
+        payableAt: row.payableAt?.toISOString() ?? null,
+        referrerCredits: row.referrerCredits,
+        note: row.note,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async setInviteOnly(
+    admin: PlatformAdmin,
+    input: { enabled: boolean; reason: string },
+    request: RequestMeta = {},
+  ): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      await tx.featureFlag.upsert({
+        where: { key: INVITE_ONLY_FLAG },
+        create: {
+          key: INVITE_ONLY_FLAG,
+          enabled: input.enabled,
+          note: input.reason.slice(0, 200),
+          updatedById: admin.userId,
+        },
+        update: {
+          enabled: input.enabled,
+          note: input.reason.slice(0, 200),
+          updatedById: admin.userId,
+        },
+      });
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action: input.enabled ? 'admin.invite_only_on' : 'admin.invite_only_off',
+          targetType: 'feature_flag',
+          targetId: INVITE_ONLY_FLAG,
+          metadata: { reason: input.reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Returns the code and link once; only the code's hash is stored. */
+  async createAccessInvite(
+    admin: PlatformAdmin,
+    input: { label: string; email: string | null; maxUses: number; expiresInDays: number | null },
+    request: RequestMeta = {},
+  ): Promise<{ id: string; code: string; link: string }> {
+    const body = randomCode(8);
+    const code = `INV-${body.slice(0, 4)}-${body.slice(4, 8)}`;
+    const id = uuidv7();
+    const now = this.clock();
+    await this.db.$transaction(async (tx) => {
+      await tx.accessInvite.create({
+        data: {
+          id,
+          codeHash: hashBetaCode(code),
+          prefix: code.slice(0, 8),
+          label: input.label,
+          email: input.email,
+          maxUses: input.email ? 1 : input.maxUses,
+          expiresAt: input.expiresInDays
+            ? new Date(now.getTime() + input.expiresInDays * DAY_MS)
+            : null,
+          createdById: admin.userId,
+          createdAt: now,
+        },
+      });
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.access_invite_created',
+          targetType: 'access_invite',
+          targetId: id,
+          metadata: { label: input.label, forEmail: input.email !== null, maxUses: input.maxUses },
+          request,
+        },
+        tx,
+      );
+    });
+    return { id, code, link: `${this.appUrl}/signup?invite=${encodeURIComponent(code)}` };
+  }
+
+  async revokeAccessInvite(admin: PlatformAdmin, id: string, request: RequestMeta = {}) {
+    await this.db.$transaction(async (tx) => {
+      const updated = await tx.accessInvite.updateMany({
+        where: { id, revokedAt: null },
+        data: { revokedAt: this.clock() },
+      });
+      if (updated.count === 0) throw new AppError('not_found', 'Invite not found or already off.');
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.access_invite_revoked',
+          targetType: 'access_invite',
+          targetId: id,
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Turns a member's referral code off or back on. Existing referrals are not affected. */
+  async setReferralCodeDisabled(
+    admin: PlatformAdmin,
+    codeId: string,
+    input: { disabled: boolean; reason: string },
+    request: RequestMeta = {},
+  ): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      const updated = await tx.referralCode.updateMany({
+        where: { id: codeId },
+        data: { disabledAt: input.disabled ? this.clock() : null },
+      });
+      if (updated.count === 0) throw new AppError('not_found', 'Referral code not found.');
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action: input.disabled ? 'admin.referral_code_disabled' : 'admin.referral_code_enabled',
+          targetType: 'referral_code',
+          targetId: codeId,
+          metadata: { reason: input.reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Stops a referral from paying out. Rewards already paid are not taken back. */
+  async rejectReferral(
+    admin: PlatformAdmin,
+    id: string,
+    input: { reason: string },
+    request: RequestMeta = {},
+  ): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      const updated = await tx.referral.updateMany({
+        where: { id, status: { in: ['PENDING', 'QUALIFIED'] } },
+        data: { status: 'REJECTED', note: input.reason.slice(0, 200) },
+      });
+      if (updated.count === 0) {
+        throw new AppError('conflict', 'Only referrals that haven’t paid out can be rejected.');
+      }
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.referral_rejected',
+          targetType: 'referral',
+          targetId: id,
+          metadata: { reason: input.reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  private requireStripe(): StripePort {
+    if (!this.stripe) {
+      throw new AppError('not_found', 'Payments are not set up on this server.');
+    }
+    return this.stripe;
   }
 
   private async requireStudio(orgId: string, confirmSlug: string) {

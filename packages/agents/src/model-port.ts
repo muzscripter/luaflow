@@ -59,6 +59,8 @@ export const FinishRunSchema = z.object({
   title: z.string().optional(),
   /** Conversations only: the running notes that stand in for older messages. */
   notes: z.string().optional(),
+  /** Refs of records the answer cites, in the order of its [1], [2] markers. */
+  citations: z.array(z.string()).optional(),
 });
 export type FinishRun = z.infer<typeof FinishRunSchema>;
 
@@ -77,6 +79,12 @@ export const FINISH_TOOL_SPEC: ToolSpec = {
         items: { type: 'string' },
         description:
           'Work you would propose as tasks but did not (not allowed, or over the limit). Empty when there is none.',
+      },
+      citations: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'The records your answer relies on, as refs from tool results: "task:<number>", "release:<id>", "event:<id>", "finding:<id>", "experience:<id>" or the "ref" field of a metric. Mark each claim in the text with [1], [2]… in this order. Only cite what a tool returned in this run.',
       },
     },
     required: ['headline', 'conclusion', 'confidence', 'nextProposals'],
@@ -103,6 +111,12 @@ export const CONVERSATION_FINISH_TOOL_SPEC: ToolSpec = {
         items: { type: 'string' },
         description:
           'Work you would propose but did not (not allowed, or over the limit). Empty when there is none.',
+      },
+      citations: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'The records your answer relies on, as refs from tool results: "task:<number>", "release:<id>", "event:<id>", "finding:<id>", "experience:<id>" or the "ref" field of a metric. Mark each claim in the text with [1], [2]… in this order. Only cite what a tool returned in this run.',
       },
       title: {
         type: 'string',

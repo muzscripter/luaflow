@@ -62,6 +62,10 @@ const ACTION_ROLES = {
   'liveops.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   /** Create, reschedule, complete or cancel LiveOps events. Like releases, dates are commitments. */
   'liveops.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  /** Plan advertising campaigns and record their spend and results by hand. */
+  'campaign.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'ANALYST'],
+  /** Set or remove the signing secret for Roblox analytics alert webhooks. */
+  'analytics.webhook.manage': ['OWNER', 'ADMIN'],
 } as const satisfies Record<string, readonly OrgRole[]>;
 
 export type Action = keyof typeof ACTION_ROLES;

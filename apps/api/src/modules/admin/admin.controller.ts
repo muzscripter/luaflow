@@ -1,6 +1,21 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { PlatformAdmin, PlatformAdminService } from '@luaflow/billing';
 import {
+  AdminCancelSubscriptionRequestSchema,
+  AdminCreateAccessInviteRequestSchema,
+  AdminInviteOnlyRequestSchema,
+  AdminMemberParamsSchema,
+  AdminReferralCodeRequestSchema,
+  AdminRefundRequestSchema,
+  AdminRejectReferralRequestSchema,
+  AdminRemoveMemberRequestSchema,
+  type AdminCancelSubscriptionRequest,
+  type AdminCreateAccessInviteRequest,
+  type AdminInviteOnlyRequest,
+  type AdminReferralCodeRequest,
+  type AdminRefundRequest,
+  type AdminRejectReferralRequest,
+  type AdminRemoveMemberRequest,
   AdminCreateBetaCodeRequestSchema,
   AdminFreezeRequestSchema,
   AdminGrantCreditsRequestSchema,
@@ -26,6 +41,8 @@ import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 const idParams = new ZodValidationPipe(AdminIdParamsSchema);
 const search = new ZodValidationPipe(AdminSearchQuerySchema);
 const adminRateLimit = { max: 60, timeWindow: '1 minute', keyGenerator: perIdentityKey };
+/** Money and membership changes: few per minute, so a stuck button can't fire a burst. */
+const moneyRateLimit = { max: 10, timeWindow: '1 minute', keyGenerator: perIdentityKey };
 
 /** Internal tools for the ShipLua team. Every route re-checks admin access on the server. */
 @Controller('admin')
@@ -155,5 +172,118 @@ export class AdminController {
   ): Promise<void> {
     const admin = await this.as(auth);
     await this.admin.disableBetaCode(admin, params.id, meta);
+  }
+  @Post('studios/:id/members/:membershipId/removal')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async removeMember(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(AdminMemberParamsSchema))
+    params: { id: string; membershipId: string },
+    @Body(new ZodValidationPipe(AdminRemoveMemberRequestSchema)) body: AdminRemoveMemberRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.removeMember(admin, params.id, params.membershipId, body, meta);
+  }
+
+  @Post('studios/:id/subscription/cancel')
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async cancelSubscription(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminCancelSubscriptionRequestSchema))
+    body: AdminCancelSubscriptionRequest,
+    @Meta() meta: RequestMeta,
+  ) {
+    const admin = await this.as(auth);
+    return this.admin.cancelSubscription(admin, params.id, body, meta);
+  }
+
+  @Get('studios/:id/payments')
+  async payments(@Auth() auth: RequestAuth, @Param(idParams) params: { id: string }) {
+    await this.as(auth);
+    return { items: await this.admin.studioPayments(params.id) };
+  }
+
+  @Post('studios/:id/refunds')
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async refund(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminRefundRequestSchema)) body: AdminRefundRequest,
+    @Meta() meta: RequestMeta,
+  ) {
+    const admin = await this.as(auth);
+    return { refund: await this.admin.refundPayment(admin, params.id, body, meta) };
+  }
+
+  @Get('access')
+  async access(@Auth() auth: RequestAuth) {
+    await this.as(auth);
+    return this.admin.access();
+  }
+
+  @Put('access/invite-only')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async inviteOnly(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(AdminInviteOnlyRequestSchema)) body: AdminInviteOnlyRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.setInviteOnly(admin, body, meta);
+  }
+
+  @Post('access/invites')
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async createInvite(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(AdminCreateAccessInviteRequestSchema))
+    body: AdminCreateAccessInviteRequest,
+    @Meta() meta: RequestMeta,
+  ) {
+    const admin = await this.as(auth);
+    return this.admin.createAccessInvite(admin, body, meta);
+  }
+
+  @Post('access/invites/:id/revoke')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async revokeInvite(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.revokeAccessInvite(admin, params.id, meta);
+  }
+
+  @Put('referral-codes/:id')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async referralCode(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminReferralCodeRequestSchema)) body: AdminReferralCodeRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.setReferralCodeDisabled(admin, params.id, body, meta);
+  }
+
+  @Post('referrals/:id/reject')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async rejectReferral(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminRejectReferralRequestSchema))
+    body: AdminRejectReferralRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.rejectReferral(admin, params.id, body, meta);
   }
 }

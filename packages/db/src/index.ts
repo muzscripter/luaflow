@@ -64,6 +64,12 @@ export type {
   TaskEvent,
   ExternalIdentity,
   SignupTicket,
+  CampaignPlan,
+  AnalyticsWebhook,
+  AnalyticsWebhookEvent,
+  MetricObservation,
+  MetricFetch,
+  ConversationCheckpoint,
 } from './generated/prisma/client.js';
 export {
   OrgRole,

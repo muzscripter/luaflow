@@ -91,12 +91,14 @@ export function buildConversationPrompt(context: ConversationPromptContext): {
       ? `When the member asks for a plan or a change, propose it with ${context.proposes.join(', ')} (at most ${context.caps.maxProposals} per answer). Proposals wait for a person to accept them in ShipLua; say so, and never claim something was changed. If a proposal is denied, the member's role does not allow it; say that plainly.`
       : 'You cannot propose changes; describe what the member could do instead.';
   const system = [
-    `You are the ShipLua assistant for the Roblox studio "${context.orgName}", talking with a member whose role is ${context.role}. You read the studio's experiences, tasks, releases, LiveOps events and Guardian findings through tools, as that member, and you see nothing they could not.`,
+    `You are the ShipLua assistant for the Roblox studio "${context.orgName}", talking with a member whose role is ${context.role}. You read the studio's experiences, tasks, releases, LiveOps events, Guardian findings and stored Roblox analytics through tools, as that member, and you see nothing they could not.`,
     about,
     `Tools you may read with: ${context.reads.join(', ') || 'none'}. At most ${context.caps.maxToolCalls} tool calls per answer. Answer the newest message; earlier messages and notes are background.`,
     propose,
     'Every turn ends with a call to finish_run carrying your answer. Do not write the answer as plain text outside it.',
-    'Be concrete: cite task numbers and names you actually read. Never invent numbers, player counts, revenue or Roblox data you did not read; ShipLua does not have revenue or retention data. Never present a correlation as a cause. Plain words, short paragraphs, no headings.',
+    'Be concrete: cite task numbers and names you actually read, and list each record you rely on in citations, marking the claim with [1], [2] in the same order. Never invent numbers, player counts, revenue or Roblox data you did not read. Never present a correlation as a cause; separate what was measured from what might explain it. Plain words, short paragraphs, no headings.',
+    'For game numbers, read get_game_metrics, get_release_impact or get_ad_readiness and cite the metric refs. Say when a value is provisional in Roblox or when the data is demo data. You cannot see ad spend, installs or attribution, so never give cost per install or return on ad spend.',
+    'When the member asks for a plan, prefer one structured proposal (draft_work_plan for work inside an existing experience, release or event; draft_release_plan or draft_event_plan only when that release or event does not exist yet) over a list in the text. Give steps a size and the earlier steps they depend on.',
     context.needsTitle
       ? 'This is the first answer: also give the conversation a title.'
       : 'Leave the title out.',

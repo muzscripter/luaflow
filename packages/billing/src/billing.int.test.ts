@@ -31,6 +31,9 @@ const fakeStripe: StripePort = {
     return Promise.resolve({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
   },
   createPortalSession: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/x' }),
+  cancelSubscription: () => Promise.reject(new Error('not used here')),
+  listPayments: () => Promise.resolve([]),
+  createRefund: () => Promise.reject(new Error('not used here')),
 };
 const prices = {
   CREATOR: 'price_creator',

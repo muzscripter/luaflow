@@ -26,13 +26,21 @@ export const CreateAgentTokenRequestSchema = z
   .strict();
 export type CreateAgentTokenRequest = z.infer<typeof CreateAgentTokenRequestSchema>;
 
+/** Revoked and expired tokens stay listed for a while so the page can say what to remove where. */
+export const AgentTokenStatusSchema = z.enum(['ACTIVE', 'REVOKED', 'EXPIRED']);
+export type AgentTokenStatusDto = z.infer<typeof AgentTokenStatusSchema>;
+
 export const AgentTokenSchema = z.object({
   id: IdSchema,
   label: z.string(),
   scope: AgentTokenScopeSchema,
+  status: AgentTokenStatusSchema,
   createdAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime().nullable(),
   expiresAt: z.iso.datetime(),
+  revokedAt: z.iso.datetime().nullable(),
+  /** Last call that sent this token after it stopped working: the client still holds it. */
+  lastRejectedAt: z.iso.datetime().nullable(),
 });
 export type AgentTokenDto = z.infer<typeof AgentTokenSchema>;
 
@@ -56,7 +64,13 @@ export const TaskDraftStatusSchema = z.enum(['PENDING', 'ACCEPTED', 'DISMISSED']
 export type TaskDraftStatusDto = z.infer<typeof TaskDraftStatusSchema>;
 
 /** A new task, changes to one task, or a whole release or event with its tasks. */
-export const TaskDraftKindSchema = z.enum(['TASK', 'TASK_UPDATE', 'RELEASE_PLAN', 'EVENT_PLAN']);
+export const TaskDraftKindSchema = z.enum([
+  'TASK',
+  'TASK_UPDATE',
+  'RELEASE_PLAN',
+  'EVENT_PLAN',
+  'WORK_PLAN',
+]);
 export type TaskDraftKindDto = z.infer<typeof TaskDraftKindSchema>;
 
 /** What a proposed task update may change. Titles and descriptions stay with people. */
@@ -83,7 +97,11 @@ export const ProposeTaskUpdateSchema = z
   .strict();
 export type ProposeTaskUpdate = z.infer<typeof ProposeTaskUpdateSchema>;
 
-/** One task inside a release or event plan. */
+/** How big a plan step is, so a person can see the scope before accepting it. */
+export const PlanSizeSchema = z.enum(['SMALL', 'MEDIUM', 'LARGE']);
+export type PlanSize = z.infer<typeof PlanSizeSchema>;
+
+/** One task (a step) inside a plan. */
 export const PlanTaskSchema = z
   .object({
     title: TaskTitleSchema,
@@ -91,6 +109,10 @@ export const PlanTaskSchema = z
     priority: TaskPrioritySchema.optional(),
     dueDate: CalendarDateSchema.optional(),
     assigneeId: IdSchema.optional(),
+    /** SMALL is up to half a day, MEDIUM one or two days, LARGE three days or more. */
+    size: PlanSizeSchema.optional(),
+    /** Earlier steps this one waits for, by step number (1 is the first task). */
+    dependsOn: z.array(z.number().int().min(1).max(20)).max(5).optional(),
   })
   .strict();
 export type PlanTask = z.infer<typeof PlanTaskSchema>;
@@ -108,6 +130,8 @@ export const ReleasePlanSchema = z
     description: z.string().trim().max(5000).optional(),
     targetDate: CalendarDateSchema.optional(),
     projectId: IdSchema.optional(),
+    /** What the release should achieve, in a sentence. */
+    objective: z.string().trim().max(500).optional(),
     tasks: z.array(PlanTaskSchema).max(20),
   })
   .strict();
@@ -123,6 +147,7 @@ export const EventPlanSchema = z
     releaseId: IdSchema.optional(),
     ownerId: IdSchema.optional(),
     promotionPlan: z.string().trim().max(5000).optional(),
+    objective: z.string().trim().max(500).optional(),
     tasks: z.array(PlanTaskSchema).max(20),
   })
   .strict()
@@ -132,10 +157,24 @@ export const EventPlanSchema = z
   });
 export type EventPlan = z.infer<typeof EventPlanSchema>;
 
+/** Tasks toward one objective, added to work that already exists (an experience, release or event). */
+export const WorkPlanSchema = z
+  .object({
+    name: PlanNameSchema,
+    objective: z.string().trim().min(3).max(500),
+    projectId: IdSchema.optional(),
+    releaseId: IdSchema.optional(),
+    eventId: IdSchema.optional(),
+    tasks: z.array(PlanTaskSchema).min(1).max(20),
+  })
+  .strict();
+export type WorkPlan = z.infer<typeof WorkPlanSchema>;
+
 export const TaskDraftPayloadSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('TASK_UPDATE'), changes: TaskChangesSchema, reason: z.string() }),
   z.object({ kind: z.literal('RELEASE_PLAN'), plan: ReleasePlanSchema }),
   z.object({ kind: z.literal('EVENT_PLAN'), plan: EventPlanSchema }),
+  z.object({ kind: z.literal('WORK_PLAN'), plan: WorkPlanSchema }),
 ]);
 export type TaskDraftPayload = z.infer<typeof TaskDraftPayloadSchema>;
 
@@ -179,6 +218,17 @@ export const TaskDraftSchema = z.object({
   status: TaskDraftStatusSchema,
   proposedBy: z.object({ id: IdSchema, displayName: z.string() }),
   taskNumber: z.number().int().nullable(),
+  /** For an accepted plan: the task each step became, in step order, with its live status. */
+  createdTasks: z.array(
+    z
+      .object({
+        id: IdSchema,
+        number: z.number().int(),
+        title: z.string(),
+        status: TaskStatusSchema,
+      })
+      .nullable(),
+  ),
   createdAt: z.iso.datetime(),
 });
 export type TaskDraftDto = z.infer<typeof TaskDraftSchema>;
@@ -191,6 +241,8 @@ export const AcceptTaskDraftRequestSchema = z
   .object({
     title: TaskTitleSchema.optional(),
     priority: TaskPrioritySchema.optional(),
+    /** For a plan: the step numbers to create (1 is the first task). Leaving it out creates all. */
+    steps: z.array(z.number().int().min(1).max(20)).min(1).max(20).optional(),
   })
   .strict();
 export type AcceptTaskDraftRequest = z.infer<typeof AcceptTaskDraftRequestSchema>;
@@ -241,6 +293,21 @@ export const AGENT_READ_TOOLS = [
     label: 'Event details',
     detail: 'An event with its tasks, promotion plan and deadlines.',
   },
+  {
+    name: 'get_game_metrics',
+    label: 'Game metrics',
+    detail: 'Players, retention, session length, crash rate and revenue from Roblox analytics.',
+  },
+  {
+    name: 'get_release_impact',
+    label: 'Release impact',
+    detail: 'How each metric moved in the week after a release, without claiming a cause.',
+  },
+  {
+    name: 'get_ad_readiness',
+    label: 'Ad readiness',
+    detail: 'Whether a small paid test makes sense yet, from measured retention and stability.',
+  },
 ] as const;
 export type AgentReadTool = (typeof AGENT_READ_TOOLS)[number]['name'];
 export const AGENT_READ_TOOL_NAMES = AGENT_READ_TOOLS.map((tool) => tool.name) as [
@@ -255,6 +322,7 @@ export const AGENT_PROPOSE_TOOLS = [
   'propose_task_update',
   'draft_release_plan',
   'draft_event_plan',
+  'draft_work_plan',
 ] as const;
 
 export const AgentTemplateSchema = z.enum([

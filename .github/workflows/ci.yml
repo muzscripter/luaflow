@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # ops-combined is the branch Render deploys, so it gets the same checks as main.
+    branches: [main, ops-combined]
   pull_request:
 
 permissions:
@@ -59,6 +60,10 @@ jobs:
 
   secret-scan:
     runs-on: ubuntu-latest
+    # gitleaks lists a pull request's commits, which needs read access to pull requests.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
         with:

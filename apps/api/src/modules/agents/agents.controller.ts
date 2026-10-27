@@ -5,6 +5,8 @@ import {
   AgentRunListQuerySchema,
   AgentRunParamsSchema,
   AskStudioRequestSchema,
+  CheckpointParamsSchema,
+  CreateCheckpointRequestSchema,
   ConversationListQuerySchema,
   ConversationParamsSchema,
   SendMessageRequestSchema,
@@ -20,6 +22,8 @@ import {
   type AgentRunListDto,
   type AgentRunListQuery,
   type AskStudioRequest,
+  type AiModelsDto,
+  type CreateCheckpointRequest,
   type ConversationDetailDto,
   type ConversationListQuery,
   type ConversationSummaryDto,
@@ -55,6 +59,8 @@ const agentParams = new ZodValidationPipe(AgentParamsSchema);
 type AgentParams = { orgId: string; agentId: string };
 type ConversationParams = { orgId: string; conversationId: string };
 const conversationParams = new ZodValidationPipe(ConversationParamsSchema);
+type CheckpointParams = ConversationParams & { checkpointId: string };
+const checkpointParams = new ZodValidationPipe(CheckpointParamsSchema);
 
 /** Agents (saved recipes), their runs, and "Ask your studio". Every decision is the service's. */
 @Controller()
@@ -234,5 +240,59 @@ export class AgentsController {
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.agents.deleteConversation(ctx, params.conversationId, meta);
+  }
+
+  @Post('orgs/:orgId/conversations/:conversationId/checkpoints')
+  async createCheckpoint(
+    @Auth() auth: RequestAuth,
+    @Param(conversationParams) params: ConversationParams,
+    @Body(new ZodValidationPipe(CreateCheckpointRequestSchema)) body: CreateCheckpointRequest,
+  ): Promise<{ conversation: ConversationDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      conversation: await this.agents.createCheckpoint(ctx, params.conversationId, body),
+    };
+  }
+
+  @Post('orgs/:orgId/conversations/:conversationId/checkpoints/:checkpointId/restore')
+  async restoreCheckpoint(
+    @Auth() auth: RequestAuth,
+    @Param(checkpointParams) params: CheckpointParams,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ conversation: ConversationDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      conversation: await this.agents.restoreCheckpoint(
+        ctx,
+        params.conversationId,
+        params.checkpointId,
+        meta,
+      ),
+    };
+  }
+
+  @Delete('orgs/:orgId/conversations/:conversationId/checkpoints/:checkpointId')
+  async deleteCheckpoint(
+    @Auth() auth: RequestAuth,
+    @Param(checkpointParams) params: CheckpointParams,
+  ): Promise<{ conversation: ConversationDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      conversation: await this.agents.deleteCheckpoint(
+        ctx,
+        params.conversationId,
+        params.checkpointId,
+      ),
+    };
+  }
+
+  /** The models members may pick for a conversation; only what this server is configured with. */
+  @Get('orgs/:orgId/ai/models')
+  async models(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<AiModelsDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.agents.models(ctx);
   }
 }

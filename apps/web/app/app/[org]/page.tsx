@@ -7,22 +7,38 @@ import type {
   ProjectDto,
   TaskSummaryDto,
 } from '@luaflow/contracts';
-import { ArrowRight, Check, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Loader2, MessageSquare, Sparkles, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ModelSelector } from '@/components/ai/model-selector';
+import { Suggestion, Suggestions } from '@/components/ai/suggestion';
+import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { Glow } from '@/components/glossy/glow';
+import { RUN_STATUS_LABEL } from '@/components/ops/labels';
+import { Composer, useStarters } from '@/components/ops/conversations';
 import { PageBody } from '@/components/app/page-header';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { Sparkline } from '@/components/ui/sparkline';
 import { GameCards } from '@/components/app/game-cards';
+import { Signals } from '@/components/insights/signals';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { Avatar, StatusIcon } from '@/components/work/icons';
 import { NewReleaseDialog, ReleaseBar, TargetDate } from '@/components/work/release-parts';
 import { NewTaskDialog } from '@/components/work/new-task-dialog';
 import { DueDate, TaskNumber } from '@/components/work/task-parts';
+import { useActiveProject } from '@/lib/active-project';
+import { isActiveRun, useAgentRuns } from '@/lib/agents';
+import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import {
+  displayTitle,
+  useAiModels,
+  useConversationMutations,
+  useConversations,
+} from '@/lib/conversations';
 import { formatNumber, timeAgo } from '@/lib/format';
 import { useMe, useProjects } from '@/lib/queries';
 import {
@@ -83,39 +99,73 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
 
   return (
     <>
-      <header className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:px-8 lg:pt-12">
-        <p className="text-sm text-fg-3">
-          {formatLongDay(data.today)}
-          {firstName ? `, ${firstName}` : ''}
-        </p>
-        <h1 className="mt-3 max-w-4xl text-[28px] leading-[1.1] font-semibold tracking-[-0.035em] text-balance sm:text-[40px] lg:text-[46px]">
-          {empty ? `${org.name} is set up. Plan the first piece of work.` : headline(data)}
-        </h1>
-        <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-3 lg:grid-cols-6">
-          <Count label="Open tasks" value={data.counts.open} />
-          <Count label="In progress" value={data.counts.inProgress} />
-          <Count
-            label="Overdue"
-            value={data.counts.overdue}
-            tone={data.counts.overdue > 0 ? 'danger' : undefined}
-          />
-          <Count label="Due this week" value={data.counts.dueThisWeek} />
-          <Count
-            label="Done in 7 days"
-            value={data.counts.doneLast7Days}
-            trend={data.trends.done}
-            trendLabel="done per day, last 28 days"
-          />
-          <Count
-            label="Critical findings"
-            value={data.trends.criticalOpen.at(-1) ?? 0}
-            tone={(data.trends.criticalOpen.at(-1) ?? 0) > 0 ? 'danger' : undefined}
-            trend={data.trends.criticalOpen}
-            trendLabel="open at the end of each day, last 28 days"
-          />
-        </dl>
+      <header className="relative isolate overflow-hidden">
+        <Glow placement="top" intensity={0.35} className="-z-10" />
+        <div className="mx-auto max-w-3xl px-4 pt-10 pb-8 sm:px-6 lg:pt-16 lg:pb-10">
+          <p className="text-sm text-fg-3">
+            {formatLongDay(data.today)}
+            {firstName ? `, ${firstName}` : ''}
+          </p>
+          <h1 className="mt-2 text-2xl leading-tight font-semibold tracking-[-0.03em] text-balance sm:text-[32px]">
+            {empty ? `${org.name} is set up. What are you building?` : headline(data)}
+          </h1>
+          <HomeComposer />
+        </div>
       </header>
-      <PageBody className="space-y-10 lg:space-y-12">
+      <PageBody className="space-y-10 pt-2 lg:space-y-12 lg:pt-2">
+        {empty ? (
+          <FirstSteps hasExperiences={active.length > 0} />
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-3 lg:grid-cols-6">
+              <Count label="Open tasks" value={data.counts.open} />
+              <Count label="In progress" value={data.counts.inProgress} />
+              <Count
+                label="Overdue"
+                value={data.counts.overdue}
+                tone={data.counts.overdue > 0 ? 'danger' : undefined}
+              />
+              <Count label="Due this week" value={data.counts.dueThisWeek} />
+              <Count
+                label="Done in 7 days"
+                value={data.counts.doneLast7Days}
+                trend={data.trends.done}
+                trendLabel="done per day, last 28 days"
+              />
+              <Count
+                label="Critical findings"
+                value={data.trends.criticalOpen.at(-1) ?? 0}
+                tone={(data.trends.criticalOpen.at(-1) ?? 0) > 0 ? 'danger' : undefined}
+                trend={data.trends.criticalOpen}
+                trendLabel="open at the end of each day, last 28 days"
+              />
+            </dl>
+            <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
+              <div className="min-w-0 space-y-10 lg:space-y-12">
+                <Proposals />
+                <Attention items={data.attention} />
+                <Signals
+                  title={(list) => (
+                    <Section
+                      title="Game signals"
+                      action={<SectionLink href={href('/analytics')}>Insights</SectionLink>}
+                    >
+                      {list}
+                    </Section>
+                  )}
+                />
+                <Releases data={data} tasks={tasks.data ?? []} />
+                <ActivityFeed items={data.activity} />
+              </div>
+              <div className="min-w-0 space-y-10">
+                <MyWork tasks={data.myTasks} />
+                <RecentConversations />
+                <ActiveRuns />
+                <Workload rows={data.workload} />
+              </div>
+            </div>
+          </>
+        )}
         {active.length > 0 ? (
           <Section
             title="Your games"
@@ -124,24 +174,154 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
             <GameCards projects={active} limit={6} />
           </Section>
         ) : null}
-        {empty ? (
-          <FirstSteps hasExperiences={active.length > 0} />
-        ) : (
-          <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
-            <div className="min-w-0 space-y-10 lg:space-y-12">
-              <Proposals />
-              <Attention items={data.attention} />
-              <Releases data={data} tasks={tasks.data ?? []} />
-              <ActivityFeed items={data.activity} />
-            </div>
-            <div className="min-w-0 space-y-10">
-              <MyWork tasks={data.myTasks} />
-              <Workload rows={data.workload} />
-            </div>
-          </div>
-        )}
       </PageBody>
     </>
+  );
+}
+
+/**
+ * The home page's main action: ask ShipLua. It starts a conversation about the experience
+ * picked in the sidebar and opens it in the AI workspace.
+ */
+function HomeComposer() {
+  const { org, csrfToken, href, can } = useOrg();
+  const router = useRouter();
+  const { start } = useConversationMutations(org.id, csrfToken);
+  const { project } = useActiveProject(org.id);
+  const models = useAiModels(org.id);
+  const [model, setModel] = useState<string | null>(null);
+  const starters = useStarters();
+  if (!can('agent.run.create') || models.data?.provider === 'off') return null;
+  const send = (text: string, extra?: { releaseId?: string; eventId?: string }) =>
+    start.mutate(
+      {
+        text,
+        ...(project ? { projectId: project.id } : {}),
+        ...(extra?.releaseId ? { releaseId: extra.releaseId } : {}),
+        ...(extra?.eventId ? { eventId: extra.eventId } : {}),
+        ...(model ? { model } : {}),
+      },
+      { onSuccess: ({ conversation }) => router.push(href(`/ai?c=${conversation.id}`)) },
+    );
+  return (
+    <div className="mt-6 space-y-3">
+      <Composer
+        id="home-composer"
+        rows={3}
+        busy={start.isPending}
+        placeholder="What should we work on next?"
+        className="bg-surface/80 shadow-[0_20px_60px_-30px_rgb(47_91_255/0.45)] backdrop-blur"
+        onSend={(text) => send(text)}
+        footer={
+          <>
+            <span className="inline-flex h-7 max-w-40 items-center truncate rounded-md px-2 text-xs text-fg-3">
+              {project ? project.name : org.name}
+            </span>
+            <ModelSelector
+              models={models.data?.models ?? []}
+              value={model}
+              onChange={setModel}
+              disabled={start.isPending}
+            />
+          </>
+        }
+      />
+      <Suggestions>
+        {starters.map(({ icon, text, prompt, reason, context }) => (
+          <Suggestion
+            key={text}
+            icon={icon}
+            title={reason}
+            disabled={start.isPending}
+            onClick={() =>
+              send(prompt ?? text, {
+                ...(context?.releaseId ? { releaseId: context.releaseId } : {}),
+                ...(context?.eventId ? { eventId: context.eventId } : {}),
+              })
+            }
+          >
+            {text}
+          </Suggestion>
+        ))}
+      </Suggestions>
+      <FormError
+        message={
+          start.error
+            ? start.error instanceof ApiError
+              ? start.error.body.message
+              : 'That did not work. Try again.'
+            : null
+        }
+      />
+    </div>
+  );
+}
+
+const CONVERSATIONS_SHOWN = 4;
+
+/** The member's latest conversations. Hidden until there is one. */
+function RecentConversations() {
+  const { org, href } = useOrg();
+  const list = useConversations(org.id, '');
+  const items = (list.data ?? []).slice(0, CONVERSATIONS_SHOWN);
+  if (items.length === 0) return null;
+  return (
+    <Section
+      title="Recent conversations"
+      action={<SectionLink href={href('/ai')}>All</SectionLink>}
+    >
+      <ul className="border-t border-line">
+        {items.map((item) => (
+          <li key={item.id} className="border-b border-line">
+            <Link
+              href={href(`/ai?c=${item.id}`)}
+              className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-2.5 hover:bg-surface"
+            >
+              {item.answering ? (
+                <Loader2
+                  aria-label="Answering"
+                  className="size-3.5 shrink-0 animate-spin text-fg-3"
+                />
+              ) : (
+                <MessageSquare aria-hidden className="size-3.5 shrink-0 text-fg-3" />
+              )}
+              <span className="min-w-0 flex-1 truncate text-sm text-fg">{displayTitle(item)}</span>
+              <time dateTime={item.lastMessageAt} className="shrink-0 text-xs text-fg-3">
+                {timeAgo(item.lastMessageAt)}
+              </time>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** Agent runs still working. Hidden when nothing is running. */
+function ActiveRuns() {
+  const { org, href } = useOrg();
+  const runs = useAgentRuns(org.id);
+  const active = (runs.data ?? []).filter((run) => isActiveRun(run.status) && !run.conversationId);
+  if (active.length === 0) return null;
+  return (
+    <Section title="Running now">
+      <ul className="border-t border-line">
+        {active.slice(0, 4).map((run) => (
+          <li key={run.id} className="border-b border-line">
+            <Link
+              href={href(`/operations?tab=runs&run=${run.id}`)}
+              className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-2.5 hover:bg-surface"
+            >
+              <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-fg-3" />
+              <span className="min-w-0 flex-1 truncate text-sm text-fg">
+                {run.agent?.name ?? run.question ?? 'Question'}
+              </span>
+              <span className="shrink-0 text-xs text-fg-3">{RUN_STATUS_LABEL[run.status]}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -579,6 +759,21 @@ function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
       action: <NewTaskDialog hotkey={false} trigger={<Button size="sm">New task</Button>} />,
     },
     {
+      title: 'Ask ShipLua for a plan',
+      body: 'Describe the update in the box above. ShipLua drafts the tasks with sizes and order, and you pick which ones to keep.',
+      done: false,
+      action: (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => document.getElementById('home-composer')?.focus()}
+        >
+          <Sparkles aria-hidden />
+          Ask
+        </Button>
+      ),
+    },
+    {
       title: 'Bring in the team',
       body: 'Invite developers, a project manager or an analyst. Each role sees and changes only what it should.',
       done: false,
@@ -592,29 +787,36 @@ function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
     },
   ];
   return (
-    <ol className="max-w-3xl overflow-hidden rounded-lg bg-surface hairline">
-      {steps.map((step, index) => (
-        <li
-          key={step.title}
-          className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0 sm:flex-row sm:items-center"
-        >
-          <span
-            className={cn(
-              'flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs',
-              step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
-            )}
+    <div className="mx-auto max-w-3xl space-y-3">
+      <ol className="overflow-hidden rounded-lg bg-surface hairline">
+        {steps.map((step, index) => (
+          <li
+            key={step.title}
+            className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0 sm:flex-row sm:items-center"
           >
-            {step.done ? <Check className="size-3.5" aria-label="Done" /> : index + 1}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className={cn('text-sm font-medium', step.done ? 'text-fg-3' : 'text-fg')}>
-              {step.title}
-            </p>
-            <p className="mt-0.5 text-sm text-fg-3">{step.body}</p>
-          </div>
-          {step.action}
-        </li>
-      ))}
-    </ol>
+            <span
+              className={cn(
+                'flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs',
+                step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
+              )}
+            >
+              {step.done ? <Check className="size-3.5" aria-label="Done" /> : index + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={cn('text-sm font-medium', step.done ? 'text-fg-3' : 'text-fg')}>
+                {step.title}
+              </p>
+              <p className="mt-0.5 text-sm text-fg-3">{step.body}</p>
+            </div>
+            {step.action}
+          </li>
+        ))}
+      </ol>
+      <p className="flex items-center gap-2 px-1 text-xs text-fg-3">
+        <UserPlus aria-hidden className="size-3.5" />
+        Joining someone else&apos;s studio? Open the invite link they sent you, and it appears in
+        the studio menu.
+      </p>
+    </div>
   );
 }

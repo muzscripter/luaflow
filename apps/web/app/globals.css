@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * LuaFlow design tokens.
+ * ShipLua design tokens.
  * Zinc neutrals carry the interface. One cool accent marks focus, links and the single data
  * series in charts; it never decorates. Green, amber and red are reserved for real states, and
  * severity has its own muted scale so a finding level never reads as brand colour.
@@ -25,6 +25,9 @@
   --color-fg-3: #71717a;
   --color-fg-4: #52525b;
   --color-accent: #93a4f4;
+  /* The homepage's cobalt. Only for the primary AI action, the composer focus and its one glow. */
+  --color-brand: #2f5bff;
+  --color-brand-hover: #4a70ff;
   --color-ok: #4cb782;
   --color-warn: #d9a441;
   --color-danger: #e5625e;
@@ -170,5 +173,277 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Marketing site: glossy look (blue light, layered bezels, two-tone headlines). */
+@theme {
+  --color-brand: #2f5bff;
+  --color-brand-hover: #4a70ff;
+  --animate-drift: drift 22s ease-in-out infinite alternate;
+
+  @keyframes drift {
+    from {
+      transform: translate3d(-4%, 0, 0) scale(1);
+    }
+    to {
+      transform: translate3d(4%, 3%, 0) scale(1.08);
+    }
+  }
+}
+
+@layer components {
+  .t-hero {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 5.2vw, 4.25rem);
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.05em;
+  }
+  .t-hero-2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 3.8vw, 3.25rem);
+    line-height: 1.05;
+    font-weight: 700;
+    letter-spacing: -0.045em;
+  }
+  /*
+   * Light behind sections. Stacked radial gradients instead of one blurred blob: smoother
+   * falloff, no filter cost, and a grain layer on top (site-grain) hides colour banding.
+   */
+  .site-smoke {
+    pointer-events: none;
+    position: absolute;
+    background:
+      radial-gradient(closest-side, rgb(76 112 255 / 0.32), transparent),
+      radial-gradient(closest-side, rgb(47 91 255 / 0.22), transparent 85%);
+    background-size:
+      70% 70%,
+      100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .site-aurora {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(42% 38% at 50% -4%, rgb(96 128 255 / 0.34), transparent 70%),
+      radial-gradient(60% 50% at 20% 0%, rgb(47 91 255 / 0.22), transparent 70%),
+      radial-gradient(55% 45% at 85% 6%, rgb(110 80 255 / 0.16), transparent 70%),
+      radial-gradient(90% 70% at 50% 0%, rgb(30 50 140 / 0.25), transparent 75%);
+  }
+  /* Fine noise that dithers dark gradients so they do not band. */
+  .site-grain {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    opacity: 0.06;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* A layered frame: thin outer shell, lit from above, with ambient and key shadows. */
+  .site-bezel {
+    border-radius: 1.5rem;
+    padding: 0.5rem;
+    background:
+      radial-gradient(70% 40% at 50% 0%, rgb(76 112 255 / 0.12), transparent 70%),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02) 40%);
+    box-shadow:
+      inset 0 1px 0 0 rgb(150 180 255 / 0.2),
+      inset 0 0 0 1px rgb(255 255 255 / 0.07),
+      0 1px 2px rgb(0 0 0 / 0.5),
+      0 12px 24px -12px rgb(0 0 0 / 0.7),
+      0 48px 96px -32px rgb(0 0 0 / 0.85),
+      0 80px 160px -60px rgb(47 91 255 / 0.18);
+  }
+  .site-bezel-inner {
+    border-radius: 1.1rem;
+    background: var(--color-bg);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.06),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.04);
+    overflow: hidden;
+  }
+  /* A glass card: for smaller surfaces like plans and status groups. */
+  .site-glass {
+    border-radius: 1.5rem;
+    background:
+      radial-gradient(80% 50% at 50% 0%, rgb(76 112 255 / 0.08), transparent 70%),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015));
+    box-shadow:
+      inset 0 1px 0 0 rgb(150 180 255 / 0.16),
+      inset 0 0 0 1px rgb(255 255 255 / 0.07),
+      0 24px 48px -24px rgb(0 0 0 / 0.8);
+  }
+  /* A hairline that fades out at both ends, for section and footer edges. */
+  .site-rule {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.12), transparent);
+  }
+  .site-collage {
+    transform: perspective(1800px) rotateX(18deg) rotateY(-14deg) rotateZ(6deg);
+    transform-origin: 60% 40%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-collage {
+    transform: rotateZ(4deg);
+  }
+}
+
+/* Marketing site: sections rise into place once, the first time they scroll in. The hidden state
+   only applies after RevealObserver has started (html[data-reveal]), so without JavaScript or with
+   reduced motion everything is simply visible. Nothing runs while scrolling. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-reveal] .site-reveal:not([data-shown]) {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+  html[data-reveal] .site-reveal {
+    transition:
+      opacity 0.7s var(--ease-out),
+      transform 0.7s var(--ease-out);
+  }
+}
+
+/*
+ * Marketing site effects. Spotlight: a border light and a soft fill that follow the pointer
+ * (positions come from PointerTracker), adapted from the 21st.dev "spotlight card".
+ */
+@layer components {
+  .site-spotlight {
+    position: relative;
+    isolation: isolate;
+    --spot-hue: 226;
+  }
+  .site-spotlight::before,
+  .site-spotlight::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 0.3s var(--ease-out);
+  }
+  .site-spotlight::before {
+    z-index: 2;
+    padding: 1px;
+    background-image: radial-gradient(
+      260px 260px at var(--sx, -999px) var(--sy, -999px),
+      hsl(var(--spot-hue) 100% 72% / 0.9),
+      transparent 70%
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .site-spotlight::after {
+    z-index: -1;
+    background-image: radial-gradient(
+      380px 380px at var(--sx, -999px) var(--sy, -999px),
+      hsl(var(--spot-hue) 100% 70% / 0.14),
+      transparent 70%
+    );
+  }
+  .site-spotlight:hover::before,
+  .site-spotlight:hover::after,
+  .site-spotlight-group:hover .site-spotlight::before {
+    opacity: 1;
+  }
+
+  /* A glossy "liquid" primary button: layered blue, lit top, a sheen that sweeps on hover. */
+  .site-liquid {
+    position: relative;
+    overflow: hidden;
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 55%),
+      linear-gradient(to bottom, #3d68ff, #2449e6);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      inset 0 -2px 6px rgb(10 20 90 / 0.45),
+      0 0 0 1px rgb(30 60 220 / 0.9),
+      0 2px 10px -2px rgb(47 91 255 / 0.55),
+      0 0 28px -6px rgb(47 91 255 / 0.6);
+  }
+  .site-liquid::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 30%,
+      rgb(255 255 255 / 0.35) 50%,
+      transparent 70%
+    );
+    transform: translateX(-120%);
+    transition: transform 0.7s var(--ease-out);
+  }
+  .site-liquid:hover::after {
+    transform: translateX(120%);
+  }
+
+  /* The device frame's top edge, lit in brand blue like a screen catching light. */
+  .site-rim {
+    position: relative;
+  }
+  .site-rim::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      to bottom,
+      rgb(110 140 255 / 0.9),
+      rgb(70 100 255 / 0.25) 18%,
+      transparent 45%
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .site-rim::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: -60px 10% auto;
+    height: 120px;
+    z-index: -1;
+    background: radial-gradient(50% 50% at 50% 50%, rgb(61 107 255 / 0.35), transparent 70%);
+  }
+}
+
+@layer components {
+  /* Logo cloud: quiet greyscale marks with the ends faded out. */
+  .site-logo-cloud {
+    mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  }
+}
+
+/* Game marquee: the doubled list slides by half its width, so the loop has no seam. */
+.site-marquee {
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-marquee-track {
+    animation: site-marquee 60s linear infinite;
+  }
+  .site-marquee:hover .site-marquee-track,
+  .site-marquee:focus-within .site-marquee-track {
+    animation-play-state: paused;
+  }
+}
+@keyframes site-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
   }
 }

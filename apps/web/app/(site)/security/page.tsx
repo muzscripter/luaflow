@@ -4,7 +4,7 @@ import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
 export const metadata: Metadata = {
   title: 'Security',
-  description: 'How LuaFlow protects your account, your workspace and your game source.',
+  description: 'How ShipLua protects your account, your workspace and your game source.',
 };
 
 const CONTROLS: { area: string; items: [string, string, 'live' | 'building'][] }[] = [
@@ -78,7 +78,7 @@ const CONTROLS: { area: string; items: [string, string, 'live' | 'building'][] }
       ],
       [
         'Roblox access',
-        'Official OAuth 2.0 with PKCE and scoped Open Cloud API keys, read-only scopes only. Tokens are envelope-encrypted and bound to their workspace, and deleted on disconnect. Available once Roblox approves the LuaFlow app and the managed key service is connected.',
+        'Official OAuth 2.0 with PKCE and scoped Open Cloud API keys, read-only scopes only. Tokens are envelope-encrypted and bound to their workspace, and deleted on disconnect. Available once Roblox approves the ShipLua app and the managed key service is connected.',
         'building',
       ],
     ],
@@ -91,7 +91,7 @@ export default function SecurityPage() {
       <PageHeader
         eyebrow="Security"
         title="Your game is your business. We treat it that way."
-        lead="This page describes what LuaFlow does today and what is still being built. If something here is marked as in development, it is not yet available."
+        lead="This page describes what ShipLua does today and what is still being built. If something here is marked as in development, it is not yet available."
       />
 
       <div className="mt-14 space-y-12">
@@ -129,7 +129,7 @@ export default function SecurityPage() {
       <Prose className="mt-16">
         <h2>Roblox credentials</h2>
         <p>
-          LuaFlow will never ask for your Roblox password or your <code>.ROBLOSECURITY</code>{' '}
+          ShipLua will never ask for your Roblox password or your <code>.ROBLOSECURITY</code>{' '}
           cookie, and it does not use endpoints that require them. A cookie gives full control of an
           account, including Robux and group funds. Any tool that asks for one should be treated as
           compromised.
@@ -140,7 +140,7 @@ export default function SecurityPage() {
         </Callout>
         <h2>Changes to live games</h2>
         <p>
-          Today LuaFlow is read-only: it audits exports you upload. Future features that can change
+          Today ShipLua is read-only: it audits exports you upload. Future features that can change
           a game will require explicit approval from a person in your workspace for every change,
           and automated agents will never be able to approve their own work or raise their own
           permissions. Prices will never be changed automatically.

@@ -11,6 +11,7 @@ local Ui = require(root.Ui)
 
 local SETTING_TOKEN = "ShipLuaToken"
 local SETTING_SERVER = "ShipLuaServer"
+local SETTING_OPENED = "ShipLuaOpenedOnce"
 local POLL_SECONDS = 3
 
 local function server(): string
@@ -41,7 +42,7 @@ end
 -- ───────────── Panel ─────────────
 
 local toolbar = plugin:CreateToolbar("ShipLua")
-local toggle = toolbar:CreateButton("ShipLuaPanel", "Check scripts and ask the ShipLua assistant", "", "ShipLua")
+local toggle = toolbar:CreateButton("ShipLuaPanel", "Open the ShipLua panel: check scripts and ask the assistant", "", "Open ShipLua")
 toggle.ClickableWhenViewportHidden = true
 
 local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 340, 560, 280, 320)
@@ -55,6 +56,12 @@ end)
 widget:GetPropertyChangedSignal("Enabled"):Connect(function()
 	toggle:SetActive(widget.Enabled)
 end)
+
+-- Open the panel once on the first run, so it is found even if the toolbar button is missed.
+if plugin:GetSetting(SETTING_OPENED) ~= true then
+	plugin:SetSetting(SETTING_OPENED, true)
+	widget.Enabled = true
+end
 
 local body = Instance.new("ScrollingFrame")
 body.Size = UDim2.fromScale(1, 1)
@@ -111,11 +118,70 @@ local reviewSerial = 0
 local SETTING_AI_REVIEW = "ShipLuaAiReview"
 local aiReview = plugin:GetSetting(SETTING_AI_REVIEW) == true
 
+type Update = { version: string, windows: string?, mac: string? }
+local update: Update? = nil
+
 local render: () -> ()
 
 local function setError(message: string?)
 	errorText = message
 	render()
+end
+
+-- ───────────── Updates ─────────────
+
+local function versionParts(value: string): { number }
+	local parts = {}
+	for part in string.gmatch(value, "%d+") do
+		table.insert(parts, tonumber(part) :: number)
+	end
+	return parts
+end
+
+local function isNewer(remote: string, current: string): boolean
+	local a, b = versionParts(remote), versionParts(current)
+	for index = 1, math.max(#a, #b) do
+		local x, y = a[index] or 0, b[index] or 0
+		if x ~= y then
+			return x > y
+		end
+	end
+	return false
+end
+
+local function checkForUpdate()
+	if string.sub(Config.siteBase, 1, 2) == "__" then
+		return
+	end
+	local latest = Api.getJson(string.gsub(Config.siteBase, "/+$", "") .. "/studio/version")
+	if type(latest) ~= "table" or type(latest.version) ~= "string" then
+		return
+	end
+	if not isNewer(latest.version, Config.version) then
+		return
+	end
+	local install = if type(latest.install) == "table" then latest.install else {}
+	update = {
+		version = latest.version,
+		windows = if type(install.windows) == "string" then install.windows else nil,
+		mac = if type(install.mac) == "string" then install.mac else nil,
+	}
+	render()
+end
+
+local function renderUpdate()
+	local current = update :: Update
+	local card = Ui.card(body, Ui.ACCENT)
+	Ui.text(card, "Update available: v" .. current.version, { bold = true })
+	Ui.text(card, "Run this, then restart Studio:", { size = 12, dim = true })
+	if current.windows then
+		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
+		Ui.copyable(card, current.windows, true)
+	end
+	if current.mac then
+		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })
+		Ui.copyable(card, current.mac, true)
+	end
 end
 
 -- ───────────── Sign in ─────────────
@@ -577,6 +643,9 @@ end
 
 render = function()
 	Ui.clear(body)
+	if update then
+		renderUpdate()
+	end
 	if errorText then
 		local card = Ui.card(body, Ui.SEVERITY_COLORS.CRITICAL)
 		Ui.text(card, errorText, { size = 13 })
@@ -591,7 +660,9 @@ render = function()
 	elseif link then
 		renderHome()
 	end
+	Ui.text(body, "ShipLua plugin v" .. Config.version, { size = 11, dim = true })
 end
 
 render()
 task.spawn(checkSignedIn)
+task.spawn(checkForUpdate)

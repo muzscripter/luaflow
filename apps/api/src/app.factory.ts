@@ -23,6 +23,9 @@ const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:
 const STUDIO_ROUTE = /^\/v1\/studio\//;
 /** Bearer-only like the plugin; a browser Origin, if one is sent, must still be ours. */
 const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
+/** Roblox signs the exact body bytes, so this route keeps them; it sends no Origin header. */
+const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
+/** Stripe also signs the exact bytes; it sends no Origin header either. */
 const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/audits(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
@@ -56,15 +59,16 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   // Only JSON request bodies. Form and text/plain bodies are the content types a cross-site
   // page can send without a CORS preflight, so refusing them is part of CSRF defense.
   fastify.removeContentTypeParser('text/plain');
-  // Stripe signs the exact bytes it sends, so its webhook keeps the raw body next to the parsed
-  // one. Every other route uses Fastify's strict JSON parser unchanged.
+  // Same strict JSON parsing as Fastify's default, but read as text first so the webhook
+  // routes can check Roblox's and Stripe's signatures over the bytes they were actually sent.
   const parseJson = fastify.getDefaultJsonParser('error', 'error');
   fastify.removeContentTypeParser('application/json');
   fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
-    if (STRIPE_WEBHOOK_ROUTE.test(request.url)) {
-      (request as FastifyRequest & { rawBody?: string }).rawBody = body as string;
+    const text = typeof body === 'string' ? body : body.toString('utf8');
+    if (ROBLOX_WEBHOOK_ROUTE.test(request.url) || STRIPE_WEBHOOK_ROUTE.test(request.url)) {
+      (request as FastifyRequest & { rawBody?: string }).rawBody = text;
     }
-    void parseJson(request, body as string, done);
+    void parseJson(request, text, done);
   });
   fastify.addContentTypeParser(
     'application/octet-stream',
@@ -140,6 +144,7 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
       UNSAFE_METHODS.has(request.method) &&
       !STUDIO_ROUTE.test(request.url) &&
       !(MCP_ROUTE.test(request.url) && request.headers.origin === undefined) &&
+      !(ROBLOX_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       // Server-to-server from Stripe; authenticated by its signature, not a browser origin.
       !(STRIPE_WEBHOOK_ROUTE.test(request.url) && request.headers.origin === undefined) &&
       !isAllowedOrigin(request, config.webOrigins)

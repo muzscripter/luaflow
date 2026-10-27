@@ -14,5 +14,6 @@ export * from './site.js';
 export * from './work.js';
 export * from './agents.js';
 export * from './conversations.js';
+export * from './insights.js';
 export * from './billing.js';
 export * from './admin.js';

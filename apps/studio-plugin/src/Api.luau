@@ -81,4 +81,18 @@ function Api:request(method: string, path: string, body: any?, raw: boolean?): R
 	}
 end
 
+-- Reads a public JSON document outside the API, such as the site's latest plugin version.
+function Api.getJson(url: string): any?
+	local sent, result = pcall(function()
+		return HttpService:RequestAsync({ Url = url, Method = "GET", Headers = { Accept = "application/json" } })
+	end)
+	if not sent or result.StatusCode ~= 200 then
+		return nil
+	end
+	local parsed, value = pcall(function()
+		return HttpService:JSONDecode(result.Body)
+	end)
+	return if parsed then value else nil
+end
+
 return Api

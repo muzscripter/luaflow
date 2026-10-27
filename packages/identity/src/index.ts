@@ -4,6 +4,7 @@ export {
   type AuthenticatedSession,
   type IssuedSession,
   type PendingMfa,
+  type SignupGate,
 } from './identity.service.js';
 export { toUserDto } from './mappers.js';
 export type { Clock } from './clock.js';

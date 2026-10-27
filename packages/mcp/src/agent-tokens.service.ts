@@ -40,7 +40,10 @@ export interface AgentPrincipal {
 }
 
 export const AGENT_TOKEN_PREFIX = 'shiplua_';
-const LAST_USED_WRITE_INTERVAL_MS = 5 * 60_000;
+// Short enough that "Test connection" on the settings page sees a new call within a minute.
+const LAST_USED_WRITE_INTERVAL_MS = 60_000;
+/** How long revoked and expired tokens stay on the settings page. */
+const RECENTLY_ENDED_MS = 14 * 86_400_000;
 const INVALID =
   'This ShipLua token is not valid. Create a new one in ShipLua under Settings, AI tools.';
 
@@ -112,23 +115,27 @@ export class AgentTokenService {
       metadata: { scope: row.scope },
       request,
     });
-    return { token: toDto(row), secret, mcpUrl: this.options.mcpUrl };
+    return { token: toDto(row, now), secret, mcpUrl: this.options.mcpUrl };
   }
 
-  /** Your own tokens in this studio. Nobody else's are listed, admins included. */
+  /**
+   * Your own tokens in this studio. Nobody else's are listed, admins included. Tokens revoked or
+   * expired in the last two weeks are listed too, so a client still sending one can be pointed out.
+   */
   async list(ctx: MembershipContext): Promise<AgentTokenListDto> {
     await this.orgs.assertAllowed(ctx, 'task.read');
+    const now = this.clock();
+    const since = new Date(now.getTime() - RECENTLY_ENDED_MS);
     const rows = await this.db.agentToken.findMany({
       where: {
         orgId: ctx.org.id,
         userId: ctx.membership.userId,
-        revokedAt: null,
-        expiresAt: { gt: this.clock() },
+        OR: [{ revokedAt: null, expiresAt: { gt: since } }, { revokedAt: { gt: since } }],
       },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    return { items: rows.map(toDto), mcpUrl: this.options.mcpUrl };
+    return { items: rows.map((row) => toDto(row, now)), mcpUrl: this.options.mcpUrl };
   }
 
   async revoke(ctx: MembershipContext, tokenId: string, request: RequestMeta): Promise<void> {
@@ -159,13 +166,21 @@ export class AgentTokenService {
       where: { tokenHash: hashToken(token) },
       include: { user: { select: { deletedAt: true, status: true } } },
     });
-    if (
-      !row ||
-      row.revokedAt !== null ||
-      row.expiresAt <= now ||
-      row.user.deletedAt !== null ||
-      row.user.status !== 'ACTIVE'
-    ) {
+    if (!row) {
+      throw new AppError('unauthenticated', INVALID);
+    }
+    if (row.revokedAt !== null || row.expiresAt <= now) {
+      // A client is still sending a dead token. Note it (at most every few minutes) so the
+      // settings page can say which tool to remove it from.
+      if (
+        !row.lastRejectedAt ||
+        now.getTime() - row.lastRejectedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS
+      ) {
+        await this.db.agentToken.update({ where: { id: row.id }, data: { lastRejectedAt: now } });
+      }
+      throw new AppError('unauthenticated', INVALID);
+    }
+    if (row.user.deletedAt !== null || row.user.status !== 'ACTIVE') {
       throw new AppError('unauthenticated', INVALID);
     }
     let ctx: MembershipContext;
@@ -187,13 +202,16 @@ export class AgentTokenService {
   }
 }
 
-function toDto(row: AgentToken): AgentTokenDto {
+function toDto(row: AgentToken, now: Date): AgentTokenDto {
   return {
     id: row.id,
     label: row.label,
     scope: row.scope,
+    status: row.revokedAt ? 'REVOKED' : row.expiresAt <= now ? 'EXPIRED' : 'ACTIVE',
     createdAt: row.createdAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
     expiresAt: row.expiresAt.toISOString(),
+    revokedAt: row.revokedAt?.toISOString() ?? null,
+    lastRejectedAt: row.lastRejectedAt?.toISOString() ?? null,
   };
 }

@@ -212,7 +212,7 @@ describe('runAgentLoop', () => {
 
   it('runs the demo model end to end without proposing anything', async () => {
     const list = tools();
-    const { result, steps } = await run(new MockAgentModel(), { tools: list });
+    const { result, steps } = await run(new MockAgentModel(0), { tools: list });
     expect(result).toMatchObject({ outcome: 'finished', proposals: 0, toolCalls: 1 });
     expect((result as { answer: { headline: string } }).answer.headline).toContain('Demo');
     expect(steps.filter((s) => s.kind === 'TOOL')).toHaveLength(1);

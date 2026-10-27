@@ -33,7 +33,20 @@ export interface IdentityServiceOptions {
   /** When set, accounts with a confirmed factor get a challenge instead of a session. */
   secondFactor?: SecondFactor;
   mfaChallengeTtlMs?: number;
+  /** Decides whether a new account may be created (invite-only sign-up, referrals). */
+  signupGate?: SignupGate;
   clock?: Clock;
+}
+
+/**
+ * Runs inside the sign-up transaction, after the user row exists. Throwing refuses the sign-up
+ * and rolls the account back, so an invite is only used up by an account that was created.
+ */
+export interface SignupGate {
+  admit(
+    tx: TransactionClient,
+    input: { userId: string; email: string; code: string | null },
+  ): Promise<void>;
 }
 
 /** Password step passed but a second factor is required before a session is issued. */
@@ -100,6 +113,11 @@ export class IdentityService {
             displayName: input.displayName,
             password: { create: { hash: passwordHash } },
           },
+        });
+        await this.options.signupGate?.admit(tx, {
+          userId: user.id,
+          email: user.email,
+          code: input.accessCode ?? null,
         });
         const issued = await this.createSession(tx, user, request);
         await this.audit.record(
@@ -307,6 +325,7 @@ export class IdentityService {
       displayName: string;
       emailVerified: boolean;
       identity: { provider: 'ROBLOX' | 'GOOGLE'; subject: string; label: string | null };
+      accessCode?: string | null;
     },
     request: RequestMeta,
   ): Promise<IssuedSession> {
@@ -330,6 +349,11 @@ export class IdentityService {
               },
             },
           },
+        });
+        await this.options.signupGate?.admit(tx, {
+          userId: user.id,
+          email: user.email,
+          code: input.accessCode ?? null,
         });
         const issued = await this.createSession(tx, user, request);
         await this.audit.record(

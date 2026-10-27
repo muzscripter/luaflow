@@ -10,6 +10,35 @@ export interface StripePort {
   createCustomer(input: { orgId: string; name: string; email: string }): Promise<{ id: string }>;
   createCheckoutSession(input: CheckoutSessionInput): Promise<{ id: string; url: string }>;
   createPortalSession(input: { customer: string; returnUrl: string }): Promise<{ url: string }>;
+  /** Ends a subscription now, or at the end of the paid period. */
+  cancelSubscription(input: {
+    subscription: string;
+    atPeriodEnd: boolean;
+    idempotencyKey: string;
+  }): Promise<{ status: string; cancelAtPeriodEnd: boolean }>;
+  /** The customer's most recent payments, newest first. */
+  listPayments(customer: string): Promise<StripePayment[]>;
+  /** Refunds all of a payment (amount null) or part of it, in cents. */
+  createRefund(input: {
+    paymentIntent: string;
+    amount: number | null;
+    orgId: string;
+    idempotencyKey: string;
+  }): Promise<{ id: string; amount: number; status: string }>;
+}
+
+export interface StripePayment {
+  /** The payment intent id. */
+  id: string;
+  customer: string | null;
+  /** Cents actually received. */
+  amount: number;
+  /** Cents already refunded. */
+  refunded: number;
+  currency: string;
+  status: string;
+  description: string | null;
+  created: Date;
 }
 
 export interface CheckoutSessionInput {
@@ -90,21 +119,87 @@ export class StripeHttp implements StripePort {
     });
   }
 
+  async cancelSubscription(input: {
+    subscription: string;
+    atPeriodEnd: boolean;
+    idempotencyKey: string;
+  }) {
+    const path = `/subscriptions/${encodeURIComponent(input.subscription)}`;
+    const result = input.atPeriodEnd
+      ? await this.post<{ status: string; cancel_at_period_end: boolean }>(
+          path,
+          { cancel_at_period_end: 'true' },
+          input.idempotencyKey,
+        )
+      : await this.request<{ status: string; cancel_at_period_end: boolean }>('DELETE', path);
+    return { status: result.status, cancelAtPeriodEnd: result.cancel_at_period_end };
+  }
+
+  async listPayments(customer: string): Promise<StripePayment[]> {
+    const query = new URLSearchParams({ customer, limit: '20' });
+    query.append('expand[]', 'data.latest_charge');
+    const page = await this.request<{ data: RawPaymentIntent[] }>(
+      'GET',
+      `/payment_intents?${query.toString()}`,
+    );
+    return page.data.map((intent) => ({
+      id: intent.id,
+      customer: intent.customer,
+      amount: intent.amount_received,
+      refunded:
+        typeof intent.latest_charge === 'object' && intent.latest_charge
+          ? intent.latest_charge.amount_refunded
+          : 0,
+      currency: intent.currency,
+      status: intent.status,
+      description: intent.description,
+      created: new Date(intent.created * 1000),
+    }));
+  }
+
+  async createRefund(input: {
+    paymentIntent: string;
+    amount: number | null;
+    orgId: string;
+    idempotencyKey: string;
+  }) {
+    const form: Record<string, string> = {
+      payment_intent: input.paymentIntent,
+      reason: 'requested_by_customer',
+      'metadata[org_id]': input.orgId,
+    };
+    if (input.amount !== null) form.amount = String(input.amount);
+    return this.post<{ id: string; amount: number; status: string }>(
+      '/refunds',
+      form,
+      input.idempotencyKey,
+    );
+  }
+
   private async post<T>(
     path: string,
     form: Record<string, string>,
     idempotencyKey?: string,
   ): Promise<T> {
+    return this.request<T>('POST', path, form, idempotencyKey);
+  }
+
+  private async request<T>(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    form?: Record<string, string>,
+    idempotencyKey?: string,
+  ): Promise<T> {
     let response: Response;
     try {
       response = await this.fetchImpl(`${API}${path}`, {
-        method: 'POST',
+        method,
         headers: {
           authorization: `Bearer ${this.secretKey}`,
-          'content-type': 'application/x-www-form-urlencoded',
+          ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
           ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
         },
-        body: new URLSearchParams(form).toString(),
+        ...(form ? { body: new URLSearchParams(form).toString() } : {}),
         signal: AbortSignal.timeout(15_000),
       });
     } catch {
@@ -121,6 +216,17 @@ export class StripeHttp implements StripePort {
     }
     return body;
   }
+}
+
+interface RawPaymentIntent {
+  id: string;
+  customer: string | null;
+  amount_received: number;
+  currency: string;
+  status: string;
+  description: string | null;
+  created: number;
+  latest_charge: string | { amount_refunded: number } | null;
 }
 
 // ───────────────────────────── Webhooks ─────────────────────────────
