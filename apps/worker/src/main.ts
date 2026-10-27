@@ -5,6 +5,7 @@ import {
   createModelRoster,
 } from '@luaflow/agents';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
+import { CreditsService, ReferralService } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
@@ -71,8 +72,18 @@ async function main() {
     { ...config.assistant, apiKey: config.assistant.apiKey ?? null },
     config.nodeEnv,
   );
+  // The worker settles the credit holds the API took when each job was requested.
+  const credits = new CreditsService(db, {
+    markup: config.billing.creditMarkup,
+    maxConcurrentJobs: config.billing.maxConcurrentJobs,
+  });
+  const meter = config.billing.metering ? credits : null;
+  const referrals = new ReferralService(db, new AuditLogService(db), credits, {
+    appUrl: config.appUrl,
+  });
   const assistant = new AssistantService(db, new AuditLogService(db), workerCannotActForUsers, {
     model: assistantModel,
+    meter,
     scheduler: { scheduleRun: () => Promise.resolve() },
   });
   logger.info({ assistant: assistantModel?.provider ?? 'off' }, 'assistant provider');
@@ -88,6 +99,7 @@ async function main() {
     ),
     encryptor: kms ? new EnvelopeEncryptor(kms) : null,
     scheduler: { scheduleReview: () => Promise.resolve() },
+    meter,
   });
   const insights = new InsightsService(db, workerCannotActForUsers, {
     roblox,
@@ -135,6 +147,7 @@ async function main() {
       },
     },
     drafts: work,
+    meter,
   });
   const runner = new JobRunner(
     db,
@@ -177,7 +190,9 @@ async function main() {
         return;
       }
       const result = await sweep(db, jobRuns, review);
-      logger.info(result, 'maintenance sweep finished');
+      const creditHoldsReturned = await credits.sweepExpiredHolds();
+      const referralsPaid = await referrals.payDue();
+      logger.info({ ...result, creditHoldsReturned, referralsPaid }, 'maintenance sweep finished');
     },
     { connection, prefix: 'lf', concurrency: 1 },
   );

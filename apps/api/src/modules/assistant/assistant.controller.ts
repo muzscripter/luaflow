@@ -22,7 +22,9 @@ import {
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
+import { aiRateLimit } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ASSISTANT, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -132,6 +134,7 @@ export class AssistantController {
 
   @Post('orgs/:orgId/projects/:projectId/assistant/runs')
   @HttpCode(202)
+  @RouteConfig({ rateLimit: aiRateLimit })
   async start(
     @Auth() auth: RequestAuth,
     @Param(projectParams) params: ProjectParams,

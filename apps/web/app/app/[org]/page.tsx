@@ -255,7 +255,7 @@ function HomeComposer() {
       />
       {starters.length > 0 ? (
         <div className="grid gap-2 sm:grid-cols-2">
-          {starters.map(({ icon, text, context, reason }) => (
+          {starters.map(({ icon, text, prompt, context, reason }) => (
             <SuggestionCard
               key={text}
               icon={icon}
@@ -263,7 +263,7 @@ function HomeComposer() {
               reason={reason}
               disabled={start.isPending}
               onClick={() =>
-                send(text, {
+                send(prompt ?? text, {
                   ...(context?.releaseId ? { releaseId: context.releaseId } : {}),
                   ...(context?.eventId ? { eventId: context.eventId } : {}),
                 })
