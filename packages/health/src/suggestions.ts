@@ -1,4 +1,4 @@
-import type { AiSuggestionDto } from '@luaflow/contracts';
+import type { AdVerdict, AiSuggestionDto } from '@luaflow/contracts';
 import { covers, upcomingSeasons } from './seasons.js';
 
 export interface SuggestionFacts {
@@ -17,8 +17,7 @@ export interface SuggestionFacts {
   /** For the focused experience, when analytics are stored. */
   crash: { trend: 'better' | 'worse' | 'steady' | 'unknown'; change: number | null } | null;
   players: { trend: 'better' | 'worse' | 'steady' | 'unknown'; change: number | null } | null;
-  adVerdict:
-    'small_test' | 'fix_onboarding_first' | 'fix_stability_first' | 'collect_more_data' | null;
+  adVerdict: AdVerdict | null;
   runningCampaigns: number;
 }
 
@@ -69,13 +68,13 @@ export function buildSuggestions(facts: SuggestionFacts): AiSuggestionDto[] {
     break;
   }
 
-  if (facts.runningCampaigns > 0 && facts.adVerdict === 'fix_stability_first') {
+  if (facts.runningCampaigns > 0 && facts.adVerdict === 'lower_ad_spend') {
     out.push({
-      id: `ads:stability:${projectId ?? 'studio'}`,
+      id: `ads:lower:${projectId ?? 'studio'}`,
       kind: 'ads',
-      title: 'Hold ad spend until crashes are fixed?',
-      reason: `A campaign is marked running while ${game}’s crash rate is above the bar.`,
-      prompt: `We have a campaign running, but ${game}'s crash rate is above the bar ShipLua uses. Should we pause spend in the ads manager until it is fixed? Use the measured crash rate and say which fixes would matter most. You cannot see ad spend or results unless we entered them.`,
+      title: 'Home is sending players: lower the ad budget?',
+      reason: `Home recommendations bring more of ${game}’s new players than ads while a campaign is running.`,
+      prompt: `Home recommendations bring clearly more new players to ${game} than ads, and a campaign is marked running. Should we lower ad spend, and by how much per step? Use the acquisition mix, say how to check after each cut, and say what you cannot tell without our spend numbers.`,
       projectId,
       releaseId: null,
       eventId: null,

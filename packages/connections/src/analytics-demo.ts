@@ -23,6 +23,16 @@ function steps(query: MetricQuery): Date[] {
   return out;
 }
 
+const DEMO_SOURCES: [string, number][] = [
+  ['Continue play', 52_000],
+  ['Home recommendations', 18_400],
+  ['Sponsored ads', 6_900],
+  ['Search', 4_100],
+  ['Friends', 3_300],
+  ['Search ads', 1_200],
+  ['Other', 900],
+];
+
 export function demoMetric(universeId: string, query: MetricQuery): MetricSeries[] {
   const seed = Number(universeId.slice(-6)) || 7;
   const releaseAt = query.endTime.getTime() - 2 * 86_400_000;
@@ -39,6 +49,20 @@ export function demoMetric(universeId: string, query: MetricQuery): MetricSeries
   const after = (t: Date) => t.getTime() >= releaseAt;
 
   switch (query.metric) {
+    case 'UniqueUsersWithPlaySessions':
+      if (query.breakdown?.includes('AcquisitionSource')) {
+        // Demo mix only; Roblox's real source names come back as-is from the API.
+        return DEMO_SOURCES.map(([source, base], i) => ({
+          breakdowns: [{ dimension: 'AcquisitionSource', value: source }],
+          points: [
+            {
+              time: query.startTime.toISOString(),
+              value: Math.round(base * (0.85 + noise(seed, i) * 0.3)),
+            },
+          ],
+        }));
+      }
+      return [series((_t, i) => 4200 + noise(seed, i) * 600)];
     case 'ClientCrashRate15m':
       if (query.breakdown?.includes('PlaceVersion')) {
         return [
