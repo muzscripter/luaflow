@@ -32,7 +32,7 @@ import {
 import { buildTools } from '@luaflow/mcp';
 import { createLogger } from '@luaflow/observability';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
-import { EnvelopeEncryptor, LocalDevKms } from '@luaflow/security';
+import { EnvelopeEncryptor, LocalDevKms, SecretKeyKms } from '@luaflow/security';
 import { WorkService } from '@luaflow/work';
 import { Queue, Worker } from 'bullmq';
 import { handlers } from './handlers.js';
@@ -68,9 +68,12 @@ async function main() {
   const connection = { url: config.redisUrl, maxRetriesPerRequest: null };
   const transport = new BullMqTransport(connection);
   const jobRuns = new JobRunsService(db, transport, JOBS);
-  const kms = config.kms.localDevKey
-    ? new LocalDevKms(config.kms.localDevKey, config.nodeEnv)
-    : null;
+  const kms =
+    config.kms.secretKeys.length > 0
+      ? new SecretKeyKms(config.kms.secretKeys)
+      : config.kms.localDevKey
+        ? new LocalDevKms(config.kms.localDevKey, config.nodeEnv)
+        : null;
   const roblox = createRobloxPort(config.roblox, config.nodeEnv);
   const connections = new ConnectionsService(db, new AuditLogService(db), workerCannotActForUsers, {
     roblox,

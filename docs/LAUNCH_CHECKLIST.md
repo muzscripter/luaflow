@@ -19,7 +19,7 @@
 
 ## Before public launch
 
-- [ ] Production KMS adapter (MFA, API-key connections, Roblox analytics in prod).
+- [ ] `SHIPLUA_KMS_KEYS` set on Render (MFA, Roblox connections, Roblox analytics in prod); managed KMS later.
 - [ ] SMTP configured (invites, anomaly emails).
 - [ ] Roblox OAuth app reviewed and published (10-user cap otherwise).
 - [ ] Privacy policy and terms legally reviewed, including player data processing and erasure.

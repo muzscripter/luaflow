@@ -88,7 +88,8 @@ These are pre-existing and are fixed in a separate hardening PR, not mixed into 
 
 ## 4. Open items
 
-- Production KMS adapter still missing (blocks MFA, API-key connections and Roblox analytics in
-  production). Ingestion does not depend on it.
+- Production key service: `SecretKeyKms` (master keys in the `SHIPLUA_KMS_KEYS` Render secret,
+  separate from the database, rotation by key id). A managed KMS remains the stronger option
+  later. Ingestion does not depend on it.
 - SMTP not configured in production (no anomaly emails yet).
 - Legal review of privacy policy for player data processing before public launch.

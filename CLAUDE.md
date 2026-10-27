@@ -4,14 +4,15 @@ LuaFlow is a commercial, multi-tenant operations platform for Roblox studios (In
 
 ## Status
 
-| Phase | Scope                                                                                        | State                             |
-| ----- | -------------------------------------------------------------------------------------------- | --------------------------------- |
-| 1     | Monorepo, database, auth, orgs, security foundations                                         | **Done**                          |
-| 2     | Projects, Roblox OAuth + API-key connections, capability discovery, mailer, MFA, RLS, worker | **Done** (no AWS KMS adapter yet) |
-| 4     | Guardian rules (incl. data saves, session locks, leaks, remote spam) and opt-in AI review    | **Done**                          |
-| 5     | Studio assistant, feedback inbox, game health from the Analytics Query API                   | **Done** (first slice)            |
-| 8     | Studio plugin with device-code sign-in (replaces the desktop companion, decided by muz)      | **Done**, untested in real Studio |
-| 3,6,7 | Ingestion, billing, supervised agent                                                         | Planned (doc 07)                  |
+| Phase | Scope                                                                                                                                                                      | State                                           |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 1     | Monorepo, database, auth, orgs, security foundations                                                                                                                       | **Done**                                        |
+| 2     | Projects, Roblox OAuth + API-key connections, capability discovery, mailer, MFA, RLS, worker                                                                               | **Done** (prod key service: `SHIPLUA_KMS_KEYS`) |
+| 4     | Guardian rules (incl. data saves, session locks, leaks, remote spam) and opt-in AI review                                                                                  | **Done**                                        |
+| 5     | Studio assistant, feedback inbox, game health from the Analytics Query API                                                                                                 | **Done** (first slice)                          |
+| 8     | Studio plugin with device-code sign-in (replaces the desktop companion, decided by muz)                                                                                    | **Done**, untested in real Studio               |
+| A     | Analytics platform: Luau SDK, ingestion, query engine, dashboards, funnels, retention, segments, A/B tests, remote configs, anomalies, AI/MCP tools (docs/ARCHITECTURE.md) | **Built**, SDK untested in real Roblox servers  |
+| 3,6,7 | Billing and agents built since (see docs); place ingestion planned (doc 07)                                                                                                | Partly built                                    |
 
 ## Layout
 
@@ -19,7 +20,8 @@ LuaFlow is a commercial, multi-tenant operations platform for Roblox studios (In
 - `apps/worker`: BullMQ consumers and the 15-minute maintenance sweep. Job state lives in Postgres `job_runs` (ADR-0004); Redis messages carry only `{orgId, jobRunId}`.
 - `apps/web`: Next.js 16 shell, Tailwind 4 tokens in `app/globals.css`, page states in `components/states`.
 - `packages/*`: framework-free domain and infrastructure packages, each exported only through `src/index.ts`:
-  `config`, `contracts` (zod schemas + `AppError`), `security`, `observability`, `db` (Prisma), `policy`, `audit-log`, `identity` (sessions, email flows, MFA), `orgs`, `projects`, `guardian`, `mailer`, `jobs`, `connections` (Roblox OAuth/API keys and analytics queries behind `RobloxPort`), `assistant` (Claude plans from stored data), `health` (crash/memory/FPS checks), `review` (AI script review), `studio` (plugin sign-in tokens), `library` (a member's pinned and recent work, studio search, scheduled agents, per-studio preferences and profile), `site` (homepage showcase with live Roblox numbers from the list in `packages/site/src/entries.ts`, and the write-only contact inbox).
+  `config`, `contracts` (zod schemas + `AppError`), `security`, `observability`, `db` (Prisma), `policy`, `audit-log`, `identity` (sessions, email flows, MFA), `orgs`, `projects`, `guardian`, `mailer`, `jobs`, `connections` (Roblox OAuth/API keys and analytics queries behind `RobloxPort`), `assistant` (Claude plans from stored data), `health` (crash/memory/FPS checks), `review` (AI script review), `studio` (plugin sign-in tokens), `library` (a member's pinned and recent work, studio search, scheduled agents, per-studio preferences and profile), `analytics` (SDK ingestion with `slk_` keys, metric catalog and query engine, dashboards, anomalies, segments, experiments, remote configs and the runtime resolver; ADRs 0010, 0011), `site` (homepage showcase with live Roblox numbers from the list in `packages/site/src/entries.ts`, and the write-only contact inbox).
+- `apps/roblox-sdk`: ShipLua Luau SDK for game servers (events, sessions, purchases, `GetConfig`, `GetVariant`); `scripts/build.mjs` writes the model and `apps/web/lib/generated/shiplua-sdk.json`.
 - `apps/studio-plugin`: Luau sources of the Roblox Studio plugin; `scripts/build.mjs` writes the .rbxmx template into `apps/web/lib/generated`. Users install it with the one-line command on Settings.
 - Live Prisma schema: `packages/db/prisma/schema.prisma`. Target schema for all phases: `docs/architecture/schema.target.prisma`. Move models from target to live only when code uses them.
 
@@ -38,7 +40,7 @@ pnpm --filter @luaflow/web dev       # web on :3000
 pnpm --filter @luaflow/worker dev    # background jobs (needs REDIS_URL)
 ```
 
-Local secrets: `LOCAL_DEV_KMS_KEY` (`openssl rand -base64 32`) enables MFA and connections; without it they report "unavailable". It is refused in production, which needs a managed KMS adapter (not built yet). Without `ROBLOX_OAUTH_CLIENT_ID`/`_SECRET` the API uses the mock Roblox adapter, whose connections are flagged `isMock` and badged as demo data in the UI; it is refused in production. Dev mail is written to `DEV_MAIL_DIR` instead of being sent.
+Local secrets: `LOCAL_DEV_KMS_KEY` (`openssl rand -base64 32`) enables MFA and connections; without it they report "unavailable". It is refused in production, which uses `SHIPLUA_KMS_KEYS` (base64 32-byte keys, newest first; docs/deploy/render.md). Without `ROBLOX_OAUTH_CLIENT_ID`/`_SECRET` the API uses the mock Roblox adapter, whose connections are flagged `isMock` and badged as demo data in the UI; it is refused in production. Dev mail is written to `DEV_MAIL_DIR` instead of being sent.
 
 New migration: edit the live schema, then `pnpm --filter @luaflow/db exec prisma migrate dev --create-only --name <name>`, review the SQL, add hand-written SQL below the generated part, apply. CI fails on drift (`migrate:diff-check`).
 

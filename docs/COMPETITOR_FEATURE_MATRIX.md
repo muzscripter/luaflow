@@ -8,15 +8,15 @@ marked), `docs/ROBLOX_API_CAPABILITIES.md` (Roblox), `docs/research/REPO_AUDIT.m
 
 ## Onboarding, orgs and setup
 
-| Capability                                         | GameAnalytics                | Roblox Creator Hub | ShipLua                                                 | Priority |
-| -------------------------------------------------- | ---------------------------- | ------------------ | ------------------------------------------------------- | -------- |
-| Sign-up with role selection (personalization only) | Yes                          | n/a                | Building (onboarding thread)                            | P0       |
-| Join / create org / explore demo                   | Yes (create skippable)       | Groups             | Building (onboarding thread)                            | P0       |
-| Org → studio → game hierarchy                      | Org → Studio → Game          | Group → Experience | Org → Experience                                        | Done     |
-| Roles at org and game level                        | Owner/Admin/Viewer per level | Group roles        | 6 org roles; per-experience access Proposed             | P1       |
-| Game keys + "waiting for first event"              | Keys, live feed              | n/a                | Building (ingest keys, SDK status stages)               | P0       |
-| Separate test/sandbox data                         | Sandbox keys                 | n/a                | Building (TEST keys, debugger only)                     | P0       |
-| Roblox account connection                          | No                           | Native             | Done (OAuth + API key; prod needs KMS adapter: Blocked) | P0       |
+| Capability                                         | GameAnalytics                | Roblox Creator Hub | ShipLua                                                         | Priority |
+| -------------------------------------------------- | ---------------------------- | ------------------ | --------------------------------------------------------------- | -------- |
+| Sign-up with role selection (personalization only) | Yes                          | n/a                | Building (onboarding thread)                                    | P0       |
+| Join / create org / explore demo                   | Yes (create skippable)       | Groups             | Building (onboarding thread)                                    | P0       |
+| Org → studio → game hierarchy                      | Org → Studio → Game          | Group → Experience | Org → Experience                                                | Done     |
+| Roles at org and game level                        | Owner/Admin/Viewer per level | Group roles        | 6 org roles; per-experience access Proposed                     | P1       |
+| Game keys + "waiting for first event"              | Keys, live feed              | n/a                | Building (ingest keys, SDK status stages)                       | P0       |
+| Separate test/sandbox data                         | Sandbox keys                 | n/a                | Building (TEST keys, debugger only)                             | P0       |
+| Roblox account connection                          | No                           | Native             | Done (OAuth + API key; prod key service via `SHIPLUA_KMS_KEYS`) | P0       |
 
 ## Analytics
 
