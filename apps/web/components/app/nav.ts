@@ -4,10 +4,12 @@ import {
   Bot,
   Boxes,
   Cable,
+  CalendarClock,
   CalendarRange,
   Coins,
   CreditCard,
   LayoutGrid,
+  Library,
   ListTodo,
   Rocket,
   Settings,
@@ -31,6 +33,8 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { path: '', label: 'Home', icon: LayoutGrid },
       { path: '/ai', label: 'AI workspace', icon: Sparkles },
+      { path: '/library', label: 'Library', icon: Library },
+      { path: '/scheduled', label: 'Scheduled', icon: CalendarClock },
     ],
   },
   {

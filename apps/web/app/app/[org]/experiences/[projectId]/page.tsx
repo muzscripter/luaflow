@@ -16,6 +16,7 @@ import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { UploadAudit } from '@/components/app/upload-audit';
+import { PinButton } from '@/components/library/pin-button';
 import {
   DemoDataBadge,
   EmptyState,
@@ -27,6 +28,7 @@ import { Panel } from '@/components/ui/misc';
 import { SEVERITIES, SeverityMeter, severityBar, severityLabel } from '@/components/ui/severity';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatDateTime, plural, timeAgo } from '@/lib/format';
+import { useRememberExperience } from '@/lib/library';
 import {
   keys,
   useCapabilities,
@@ -71,7 +73,8 @@ function Experience() {
 }
 
 function ExperienceView({ project }: { project: ProjectDto }) {
-  const { href, can } = useOrg();
+  const { org, csrfToken, href, can } = useOrg();
+  useRememberExperience(org.id, csrfToken, project.id);
   const params = useSearchParams();
   const requested = params.get('tab') as Tab | null;
   const tab: Tab = requested && TABS.includes(requested) ? requested : 'overview';
@@ -95,16 +98,19 @@ function ExperienceView({ project }: { project: ProjectDto }) {
           </>
         }
         actions={
-          can('audit.run') && project.lastAudit ? (
-            <Button
-              variant="primary"
-              onClick={() => setUploadOpen((v) => !v)}
-              aria-expanded={uploadOpen}
-            >
-              <Upload aria-hidden />
-              New audit
-            </Button>
-          ) : null
+          <>
+            <PinButton kind="experience" id={project.id} />
+            {can('audit.run') && project.lastAudit ? (
+              <Button
+                variant="primary"
+                onClick={() => setUploadOpen((v) => !v)}
+                aria-expanded={uploadOpen}
+              >
+                <Upload aria-hidden />
+                New audit
+              </Button>
+            ) : null}
+          </>
         }
       />
       <div className="border-b border-line">

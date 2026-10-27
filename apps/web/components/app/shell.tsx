@@ -5,9 +5,10 @@ import { Boxes, Check, ChevronsUpDown, LogOut, Menu, Plus, X } from 'lucide-reac
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { DropdownMenu, Dialog } from 'radix-ui';
-import { useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { QuickAsk } from '@/components/ai/quick-ask';
 import { LogoMark } from '@/components/brand';
+import { SidebarLibrary } from '@/components/library/sidebar-library';
 import { useActiveProject } from '@/lib/active-project';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -123,6 +124,9 @@ function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
             </ul>
           </div>
         ))}
+        <Suspense>
+          <SidebarLibrary onNavigate={onNavigate} />
+        </Suspense>
       </nav>
       <div className="border-t border-line p-3">
         <UserMenu />
