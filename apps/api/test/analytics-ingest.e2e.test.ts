@@ -184,6 +184,36 @@ describe('SDK ingestion', () => {
     expect((await send(created.secret, sessionEvents())).statusCode).toBe(401);
   });
 
+  it('resolves remote configs for joining players with the ingest key', async () => {
+    const owner = await signup(t);
+    const { orgId, projectId } = await experience(owner);
+    const { secret } = await key(owner, orgId, projectId, 'LIVE');
+    const config = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects/${projectId}/configs`, {
+      key: 'max_pets',
+      valueType: 'NUMBER',
+      defaultValue: 3,
+    });
+    expect(config.statusCode, config.body).toBe(201);
+    const resolve = (payload: unknown, auth: string | null = secret) =>
+      t.http.inject({
+        method: 'POST',
+        url: '/v1/ingest/resolve',
+        headers: {
+          'content-type': 'application/json',
+          ...(auth ? { authorization: `Bearer ${auth}` } : {}),
+        },
+        payload: payload as Record<string, unknown>,
+      });
+    const ok = await resolve({ userIds: ['555', '556'], build: '1.0.0' });
+    expect(ok.statusCode, ok.body).toBe(200);
+    const body = ok.json<{ defaults: Record<string, unknown>; players: Record<string, unknown> }>();
+    expect(body.defaults).toEqual({ max_pets: 3 });
+    expect(Object.keys(body.players).sort()).toEqual(['555', '556']);
+    expect((await resolve({ userIds: ['555'] }, null)).statusCode).toBe(401);
+    expect((await resolve({ userIds: ['abc'] })).statusCode).toBe(400);
+    expect((await resolve({ userIds: ['1'], extra: true })).statusCode).toBe(400);
+  });
+
   it('hides another studio’s experience', async () => {
     const owner = await signup(t);
     const { orgId, projectId } = await experience(owner);

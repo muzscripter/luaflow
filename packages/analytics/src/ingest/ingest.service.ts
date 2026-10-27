@@ -8,6 +8,7 @@ import {
 } from '@luaflow/contracts';
 import { Prisma, withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import { hashToken, uuidv7 } from '@luaflow/security';
+import { playerKey } from '../hashing.js';
 import { normalizeBatch, rollUp, type NormalizedEvent, type Rejection } from './normalize.js';
 
 const SIGNED_OUT = 'This ingest key is not valid.';
@@ -85,6 +86,22 @@ export class IngestService {
       projectId: row.projectId,
       environment: row.environment,
     };
+  }
+
+  /**
+   * Player keys for Roblox user ids, for the runtime resolver. The ids are hashed with the
+   * experience salt and never stored by this call.
+   */
+  async playersFor(
+    principal: IngestPrincipal,
+    userIds: readonly string[],
+  ): Promise<{ userId: string; playerKey: string }[]> {
+    const { orgId, projectId } = principal;
+    const settings = await withTenant(this.db, orgId, (tx) => ensureSettings(tx, orgId, projectId));
+    return [...new Set(userIds)].map((userId) => ({
+      userId,
+      playerKey: playerKey(settings.playerSalt, userId),
+    }));
   }
 
   async ingest(principal: IngestPrincipal, batch: IngestBatch): Promise<IngestResultDto> {
