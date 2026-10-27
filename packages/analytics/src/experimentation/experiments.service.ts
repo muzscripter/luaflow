@@ -539,7 +539,7 @@ function keyConflict(error: unknown): unknown {
  * Variants override the remote config with the same key, so their values must fit its type.
  * Experiments on a key with no config are allowed (the game reads the value directly).
  */
-async function checkVariantValues(
+export async function checkVariantValues(
   tx: TransactionClient,
   orgId: string,
   projectId: string,

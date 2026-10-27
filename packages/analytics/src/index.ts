@@ -43,3 +43,4 @@ export {
 export type { ExperimentationAuthorizer } from './experimentation/access.js';
 export * from './query/index.js';
 export { segmentQueryFilter } from './experimentation/segment-filter.js';
+export { AnalyticsMaintenance, type MaintenanceResult } from './maintenance.js';

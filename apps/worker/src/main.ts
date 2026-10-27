@@ -4,7 +4,7 @@ import {
   createAgentModel,
   createModelRoster,
 } from '@luaflow/agents';
-import { AnomaliesService } from '@luaflow/analytics';
+import { AnalyticsMaintenance, AnomaliesService } from '@luaflow/analytics';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
 import { CreditsService, ReferralService } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
@@ -115,6 +115,7 @@ async function main() {
   });
   // Anomaly scans run as the system for one org at a time; members only read the results.
   const anomalies = new AnomaliesService(db, workerCannotActForUsers);
+  const analyticsUpkeep = new AnalyticsMaintenance(db, new AuditLogService(db));
   // Agent runs act for a member through the same services a person uses, so those services get a
   // real policy check here rather than the worker's blanket refusal.
   const policy = new PolicyAuthorizer();
@@ -218,7 +219,11 @@ async function main() {
       const result = await sweep(db, jobRuns, review);
       const creditHoldsReturned = await credits.sweepExpiredHolds();
       const referralsPaid = await referrals.payDue();
-      logger.info({ ...result, creditHoldsReturned, referralsPaid }, 'maintenance sweep finished');
+      const analytics = await analyticsUpkeep.run();
+      logger.info(
+        { ...result, creditHoldsReturned, referralsPaid, ...analytics },
+        'maintenance sweep finished',
+      );
     },
     { connection, prefix: 'lf', concurrency: 1 },
   );
