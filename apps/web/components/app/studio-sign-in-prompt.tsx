@@ -71,7 +71,7 @@ export function StudioSignInPrompt() {
     <div
       role="dialog"
       aria-labelledby="studio-prompt-title"
-      className="fixed right-4 bottom-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-lg bg-surface p-4 text-[13px] hairline shadow-[0_8px_24px_-8px_rgb(0_0_0/0.6)] sm:right-6 sm:bottom-6"
+      className="fixed right-4 bottom-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-lg bg-surface p-4 text-[13px] hairline shadow-pop sm:right-6 sm:bottom-6"
     >
       <div className="flex items-start gap-3">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-fg-2">

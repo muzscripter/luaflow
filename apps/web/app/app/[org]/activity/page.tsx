@@ -138,7 +138,7 @@ export default function ActivityPage() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const tab = (TAB_LABELS.find((t) => t.value === params.get('tab'))?.value ?? 'all') as Tab;
+  const tab = (TAB_LABELS.find((t) => t.value === params.get('tab'))?.value ?? 'all');
   const person = params.get('person') ?? 'everyone';
   const [search, setSearch] = useState('');
   // Filters live in the URL so a filtered view can be shared or reloaded.

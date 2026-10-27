@@ -52,7 +52,10 @@ export function Toaster({ children }: { children: ReactNode }) {
               actionLabel={entry.undo ? 'Undo' : ''}
               onAction={entry.undo}
               duration={entry.duration ?? (entry.undo ? 5000 : 3000)}
-              className="shadow-[0_8px_24px_-8px_rgb(0_0_0/0.7)]"
+              background="var(--color-tip)"
+              color="var(--color-tip-fg)"
+              fuseColor="var(--color-accent)"
+              className="shadow-pop"
               onClose={(reason) => {
                 if (reason !== 'action') entry.commit?.();
                 remove(entry.id);

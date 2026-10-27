@@ -73,7 +73,7 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[12vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-lg bg-surface p-6 shadow-[0_24px_64px_rgb(0_0_0/0.6)] hairline">
+        <Dialog.Content className="fixed top-[12vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-lg bg-surface p-6 shadow-pop hairline">
           <Dialog.Title className="font-display text-lg font-semibold tracking-tight">
             New experience
           </Dialog.Title>

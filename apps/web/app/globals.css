@@ -254,6 +254,13 @@
  * a calm paper white with the same cobalt. Charts, severity and states are retuned for contrast
  * on each background rather than reused.
  */
+/* Syntax colours for code excerpts; the light theme darkens them for contrast. */
+:root {
+  --code-keyword: rgb(196 181 253 / 0.8);
+  --code-string: #a5c8a0;
+  --code-number: #d8b98a;
+}
+
 html[data-theme='dark'] {
   color-scheme: dark;
   --color-frame: #04050a;
@@ -288,6 +295,9 @@ html[data-theme='light'] {
   --color-surface-3: #e7eaf3;
   /* Tooltips stay dark on a light page, as in Untitled UI. */
   --color-tip: #111421;
+  --code-keyword: #6d4fd8;
+  --code-string: #3c7a35;
+  --code-number: #9a6412;
   --color-tip-fg: #ffffff;
   --color-line: #e2e6ef;
   --color-line-strong: #cfd5e2;

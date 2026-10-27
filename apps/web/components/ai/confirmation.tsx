@@ -24,7 +24,7 @@ export function Confirmation({
     <div
       className={cn(
         'rounded-md bg-bg-subtle p-3 hairline',
-        'shadow-[inset_2px_0_0_0_var(--color-accent,#93a4f4)]',
+        'shadow-[inset_2px_0_0_0_var(--color-accent)]',
         className,
       )}
     >
