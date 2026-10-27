@@ -7,7 +7,7 @@ import type {
   ProjectDto,
   TaskSummaryDto,
 } from '@luaflow/contracts';
-import { ArrowRight, Check, Loader2, MessageSquare, Sparkles, UserPlus } from 'lucide-react';
+import { ArrowRight, Check, Loader2, MessageSquare, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -23,11 +23,11 @@ import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { Sparkline } from '@/components/ui/sparkline';
 import { GameCards } from '@/components/app/game-cards';
+import { SetupChecklist } from '@/components/app/setup-checklist';
 import { Signals } from '@/components/insights/signals';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { Avatar, StatusIcon } from '@/components/work/icons';
 import { NewReleaseDialog, ReleaseBar, TargetDate } from '@/components/work/release-parts';
-import { NewTaskDialog } from '@/components/work/new-task-dialog';
 import { DueDate, TaskNumber } from '@/components/work/task-parts';
 import { useActiveProject } from '@/lib/active-project';
 import { isActiveRun, useAgentRuns } from '@/lib/agents';
@@ -113,9 +113,8 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         </div>
       </header>
       <PageBody className="space-y-10 pt-2 lg:space-y-12 lg:pt-2">
-        {empty ? (
-          <FirstSteps hasExperiences={active.length > 0} />
-        ) : (
+        <SetupChecklist hasReleases={data.releases.length > 0} />
+        {empty ? null : (
           <>
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line hairline sm:grid-cols-3 lg:grid-cols-6">
               <Count label="Open tasks" value={data.counts.open} />
@@ -722,101 +721,5 @@ function Workload({ rows }: { rows: CommandCenterDto['workload'] }) {
         ))}
       </div>
     </Section>
-  );
-}
-
-function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
-  const { href, can } = useOrg();
-  const router = useRouter();
-  const steps = [
-    {
-      title: 'Add your game',
-      body: 'Link the Roblox experience you run so audits, health and tasks know which game they belong to.',
-      done: hasExperiences,
-      action: (
-        <Button asChild size="sm" variant={hasExperiences ? 'ghost' : 'primary'}>
-          <Link href={href('/experiences')}>
-            {hasExperiences ? 'View experiences' : 'Add an experience'}
-          </Link>
-        </Button>
-      ),
-    },
-    {
-      title: 'Plan the next update',
-      body: 'Give it a name and a target date. ShipLua tracks how ready it is as tasks move.',
-      done: false,
-      action: can('release.manage') ? (
-        <NewReleaseDialog
-          onCreated={(id) => router.push(href(`/releases/${id}`))}
-          trigger={<Button size="sm">New release</Button>}
-        />
-      ) : null,
-    },
-    {
-      title: 'Write down the work',
-      body: 'Add tasks with owners and due dates, or turn Guardian findings into tasks from an audit report.',
-      done: false,
-      action: <NewTaskDialog hotkey={false} trigger={<Button size="sm">New task</Button>} />,
-    },
-    {
-      title: 'Ask ShipLua for a plan',
-      body: 'Describe the update in the box above. ShipLua drafts the tasks with sizes and order, and you pick which ones to keep.',
-      done: false,
-      action: (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => document.getElementById('home-composer')?.focus()}
-        >
-          <Sparkles aria-hidden />
-          Ask
-        </Button>
-      ),
-    },
-    {
-      title: 'Bring in the team',
-      body: 'Invite developers, a project manager or an analyst. Each role sees and changes only what it should.',
-      done: false,
-      action: (
-        <Button asChild size="sm" variant="ghost">
-          <Link href={href('/team')}>
-            Invite people <ArrowRight aria-hidden />
-          </Link>
-        </Button>
-      ),
-    },
-  ];
-  return (
-    <div className="mx-auto max-w-3xl space-y-3">
-      <ol className="overflow-hidden rounded-lg bg-surface hairline">
-        {steps.map((step, index) => (
-          <li
-            key={step.title}
-            className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0 sm:flex-row sm:items-center"
-          >
-            <span
-              className={cn(
-                'flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs',
-                step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
-              )}
-            >
-              {step.done ? <Check className="size-3.5" aria-label="Done" /> : index + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className={cn('text-sm font-medium', step.done ? 'text-fg-3' : 'text-fg')}>
-                {step.title}
-              </p>
-              <p className="mt-0.5 text-sm text-fg-3">{step.body}</p>
-            </div>
-            {step.action}
-          </li>
-        ))}
-      </ol>
-      <p className="flex items-center gap-2 px-1 text-xs text-fg-3">
-        <UserPlus aria-hidden className="size-3.5" />
-        Joining someone else&apos;s studio? Open the invite link they sent you, and it appears in
-        the studio menu.
-      </p>
-    </div>
   );
 }
