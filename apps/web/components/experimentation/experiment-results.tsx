@@ -147,6 +147,24 @@ export function ResultsView({
           <p className="text-sm leading-6 text-fg-2">{data.summary}</p>
         </div>
 
+        {data.caveats.length > 0 ? (
+          <div className="rounded-md bg-bg-subtle px-3 py-2.5 hairline">
+            <h3 className="text-xs font-medium text-fg-2">Before you trust this result</h3>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm leading-6 text-fg-2">
+              {data.caveats.map((caveat) => (
+                <li key={caveat}>{caveat}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {data.suggestedDecision ? (
+          <p className="text-sm leading-6 text-fg-2">
+            <span className="font-medium text-fg">What the numbers support: </span>
+            {data.suggestedDecision.reason} You make the call below.
+          </p>
+        ) : null}
+
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <caption className="sr-only">{metric.label} by variant</caption>

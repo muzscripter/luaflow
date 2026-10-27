@@ -68,6 +68,8 @@ const DESCRIBE: Record<string, string> = {
   'experiment.started': 'started an A/B test',
   'experiment.stopped': 'stopped an A/B test',
   'experiment.decided': 'picked an A/B test winner',
+  'experiment.proposal_accepted': 'accepted an AI-drafted A/B test',
+  'experiment.proposal_dismissed': 'dismissed an AI-drafted A/B test',
   'remote_config.created': 'created a remote config',
   'remote_config.updated': 'changed a remote config',
   'remote_config.rolled_back': 'rolled back a remote config',

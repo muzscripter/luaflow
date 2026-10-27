@@ -2769,6 +2769,12 @@ model Experiment {
   decision          ExperimentDecision?
   decisionVariant   String?             @map("decision_variant") @db.VarChar(40)
   decisionNote      String?             @map("decision_note") @db.VarChar(1000)
+  /// Set when an AI (a ShipLua agent or an MCP token) drafted it: who to credit.
+  proposedBy        String?             @map("proposed_by") @db.VarChar(100)
+  /// True until a person accepts the AI draft; it cannot be scheduled or started before.
+  proposalPending   Boolean             @default(false) @map("proposal_pending")
+  /// The playbook idea the draft tests, e.g. "first-sixty-seconds".
+  playbookRef       String?             @map("playbook_ref") @db.VarChar(80)
   createdById       String              @map("created_by_id") @db.Uuid
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)

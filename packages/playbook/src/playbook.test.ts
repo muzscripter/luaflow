@@ -9,6 +9,8 @@ import {
   reviewPriceLadder,
   searchPlaybook,
   simulatePity,
+  EXPERIMENT_TEMPLATES,
+  experimentIdeas,
   type MetricReading,
 } from './index.js';
 
@@ -186,5 +188,31 @@ describe('searchPlaybook', () => {
       ),
     ).toBe(true);
     expect(searchPlaybook({ query: 'zzzz' })).toEqual([]);
+  });
+});
+
+describe('experiment ideas', () => {
+  it('only tests real entries, on two or more metrics', () => {
+    for (const template of EXPERIMENT_TEMPLATES) {
+      expect(playbookEntry(template.entry)).toBeDefined();
+      expect(template.guardrailMetrics).not.toContain(template.primaryMetric);
+      expect(template.key).toMatch(/^[A-Z][A-Za-z0-9]{1,63}$/);
+    }
+  });
+
+  it('follows the check: weak day 1 gives first-minute tests, no pity test without random items', () => {
+    const check = checkGame({
+      metrics: [reading('ForwardD1Retention', 0.1)],
+      answers: { 'random-items': 'NO' },
+    });
+    const ideas = experimentIdeas(check);
+    expect(ideas.length).toBeGreaterThan(0);
+    expect(ideas.every((idea) => idea.primaryMetric === 'd1_retention')).toBe(true);
+    expect(ideas.map((idea) => idea.entry)).not.toContain('pity-systems');
+    expect(ideas[0]?.ref).toMatch(/^playbook:/);
+  });
+
+  it('offers nothing when the check has no ideas', () => {
+    expect(experimentIdeas({ ideas: [] })).toEqual([]);
   });
 });

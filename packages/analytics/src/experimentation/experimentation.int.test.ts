@@ -517,6 +517,111 @@ describe('experiments', () => {
     expect(results.verdict).toBe('variant_better');
     expect(results.srm.mismatch).toBe(false);
     expect(results.summary).toContain('randomized');
+    // Still running: a person decides at the end, so no suggestion yet.
+    expect(results.suggestedDecision).toBeNull();
+  });
+
+  it('keeps AI drafts waiting until a person accepts or dismisses them', async () => {
+    const { ctx, orgId, projectId } = await workspace();
+    const proposal = { proposedBy: 'ShipLua assistant', playbookRef: 'first-sixty-seconds' };
+    const draft = await experiments.create(ctx, projectId, experimentInput(), request, proposal);
+    expect(draft).toMatchObject({
+      status: 'DRAFT',
+      proposalPending: true,
+      proposedBy: 'ShipLua assistant',
+      playbookRef: 'first-sixty-seconds',
+    });
+    expect(
+      await code(experiments.transition(ctx, projectId, draft.id, { action: 'start' }, request)),
+    ).toBe('conflict');
+    const accepted = await experiments.acceptProposal(ctx, projectId, draft.id, request);
+    expect(accepted.proposalPending).toBe(false);
+    expect(accepted.proposedBy).toBe('ShipLua assistant');
+    expect(await code(experiments.acceptProposal(ctx, projectId, draft.id, request))).toBe(
+      'conflict',
+    );
+    const started = await experiments.transition(
+      ctx,
+      projectId,
+      draft.id,
+      { action: 'start' },
+      request,
+    );
+    expect(started.status).toBe('RUNNING');
+
+    const other = await experiments.create(
+      ctx,
+      projectId,
+      experimentInput({ key: 'starter_offer' }),
+      request,
+      { proposedBy: 'Claude Code', playbookRef: null },
+    );
+    await experiments.dismissProposal(ctx, projectId, other.id, request);
+    expect(await code(experiments.get(ctx, projectId, other.id))).toBe('not_found');
+    // A person's own draft is not a proposal and cannot be dismissed this way.
+    const own = await experiments.create(
+      ctx,
+      projectId,
+      experimentInput({ key: 'own_test' }),
+      request,
+    );
+    expect(own.proposalPending).toBe(false);
+    expect(await code(experiments.dismissProposal(ctx, projectId, own.id, request))).toBe(
+      'conflict',
+    );
+
+    const actions = await withTenant(db, orgId, (tx) =>
+      tx.auditLog.findMany({
+        where: { orgId, targetId: { in: [draft.id, other.id] } },
+        select: { action: true },
+      }),
+    );
+    expect(actions.map((a) => a.action)).toEqual(
+      expect.arrayContaining(['experiment.proposal_accepted', 'experiment.proposal_dismissed']),
+    );
+  });
+
+  it('sizes a test from the last 28 days of player days', async () => {
+    const { ctx, orgId, projectId } = await workspace();
+    const empty = await experiments.plan(ctx, projectId, {
+      primaryMetric: 'd1_retention',
+      plannedMde: 0.1,
+      variants: 2,
+      enrollmentPercent: 100,
+    });
+    expect(empty).toMatchObject({ requiredPerVariant: null, estimatedDays: null, reach28d: 0 });
+
+    const d0 = new Date(daysAgo(10).toISOString().slice(0, 10) + 'T00:00:00Z');
+    const rows = Array.from({ length: 240 }, (_, i) => ({ key: pk(), returned: i % 4 === 0 }));
+    await withTenant(db, orgId, (tx) =>
+      tx.analyticsPlayerDay.createMany({
+        data: rows.flatMap((p) => [
+          { orgId, projectId, day: d0, playerKey: p.key, cohortDay: d0, sessions: 1 },
+          ...(p.returned
+            ? [
+                {
+                  orgId,
+                  projectId,
+                  day: new Date(d0.getTime() + DAY),
+                  playerKey: p.key,
+                  cohortDay: d0,
+                  sessions: 1,
+                },
+              ]
+            : []),
+        ]),
+      }),
+    );
+    const plan = await experiments.plan(ctx, projectId, {
+      primaryMetric: 'd1_retention',
+      plannedMde: 0.5,
+      variants: 2,
+      enrollmentPercent: 100,
+    });
+    expect(plan.baseline.users).toBe(240);
+    expect(plan.baseline.mean).toBeCloseTo(0.25, 9);
+    expect(plan.reach28d).toBe(240);
+    expect(plan.requiredPerVariant).toBeGreaterThan(0);
   });
 });
 

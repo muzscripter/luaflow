@@ -1,7 +1,9 @@
 'use client';
 
 import type { ExperimentDto } from '@luaflow/contracts';
-import { Pencil } from 'lucide-react';
+import { playbookEntry } from '@luaflow/playbook';
+import { Loader2, Pencil, Sparkles } from 'lucide-react';
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
@@ -69,7 +71,9 @@ function ExperimentView({ experiment, onEdit }: { experiment: ExperimentDto; onE
   const { href, can } = useOrg();
   const [action, setAction] = useState<TransitionAction | null>(null);
   const status = EXPERIMENT_STATUS[experiment.status];
-  const transitions = can('experiment.launch') ? allowedTransitions(experiment) : [];
+  // An AI draft is accepted first; only then can it be scheduled or started.
+  const transitions =
+    can('experiment.launch') && !experiment.proposalPending ? allowedTransitions(experiment) : [];
   const editable =
     can('experiment.manage') &&
     (experiment.status === 'DRAFT' || experiment.status === 'SCHEDULED');
@@ -118,6 +122,7 @@ function ExperimentView({ experiment, onEdit }: { experiment: ExperimentDto; onE
         }
       />
       <PageBody width="wide" className="space-y-6">
+        {experiment.proposalPending ? <ProposalPanel experiment={experiment} /> : null}
         {!can('experiment.launch') && experiment.status !== 'ARCHIVED' ? (
           <p className="text-xs text-fg-3">
             Starting, stopping and deciding need an owner, admin or project manager.
@@ -165,6 +170,15 @@ function Overview({ experiment }: { experiment: ExperimentDto }) {
           : 'Not scheduled',
     ],
     ['Players exposed', formatNumber(experiment.exposures)],
+    ...(experiment.playbookRef
+      ? ([['Playbook idea', <PlaybookIdea key="idea" entry={experiment.playbookRef} />]] as [
+          string,
+          ReactNode,
+        ][])
+      : []),
+    ...(experiment.proposedBy
+      ? ([['Drafted by', `${experiment.proposedBy} (AI)`]] as [string, ReactNode][])
+      : []),
     ...(experiment.approvedBy
       ? ([['Started by', experiment.approvedBy]] as [string, ReactNode][])
       : []),
@@ -183,6 +197,87 @@ function Overview({ experiment }: { experiment: ExperimentDto }) {
         ))}
       </dl>
     </Panel>
+  );
+}
+
+function PlaybookIdea({ entry }: { entry: string }) {
+  const { projectId } = useParams<{ projectId: string }>();
+  const { href } = useOrg();
+  return (
+    <Link
+      href={href(`/experiences/${projectId}/playbook`)}
+      className="text-fg underline-offset-2 hover:underline"
+    >
+      {playbookEntry(entry)?.title ?? entry}
+    </Link>
+  );
+}
+
+/** An AI-drafted test waits here until a person accepts it as their draft or dismisses it. */
+function ProposalPanel({ experiment }: { experiment: ExperimentDto }) {
+  const { org, csrfToken, can, href } = useOrg();
+  const { projectId } = useParams<{ projectId: string }>();
+  const router = useRouter();
+  const toast = useToast();
+  const { acceptProposal, dismissProposal } = useExperimentationMutations(
+    org.id,
+    projectId,
+    csrfToken,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const busy = acceptProposal.isPending || dismissProposal.isPending;
+  return (
+    <section aria-labelledby="proposal-heading" className="rounded-lg bg-surface p-4 hairline">
+      <h2 id="proposal-heading" className="flex items-center gap-2 text-sm font-semibold text-fg">
+        <Sparkles aria-hidden className="size-3.5 text-fg-3" />
+        Proposed by AI
+      </h2>
+      <p className="mt-0.5 mb-3 text-xs text-fg-3">
+        {experiment.proposedBy} drafted this test. Check the variants, metric and dates, edit
+        anything that does not fit the game, then accept it as your draft. Nothing reaches players
+        until someone with release rights starts it.
+        {can('experiment.manage') ? '' : ' Someone who can manage experiments decides on it.'}
+      </p>
+      <FormError message={error} />
+      {can('experiment.manage') ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              acceptProposal.mutate(experiment.id, {
+                onSuccess: () => toast({ title: 'Accepted as your draft' }),
+                onError: (caught) =>
+                  setError(readApiError(caught, 'The draft was not accepted.').message),
+              });
+            }}
+          >
+            {acceptProposal.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+            Accept draft
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              dismissProposal.mutate(experiment.id, {
+                onSuccess: () => {
+                  toast({ title: 'Proposal dismissed', description: experiment.name });
+                  router.replace(href(`/experiences/${projectId}/experiments`));
+                },
+                onError: (caught) =>
+                  setError(readApiError(caught, 'The draft was not dismissed.').message),
+              });
+            }}
+          >
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

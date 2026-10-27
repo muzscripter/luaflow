@@ -167,18 +167,44 @@ describe('MCP server', () => {
           { key: 'short', name: 'Five steps', isControl: false, allocation: 50, value: 5 },
         ],
       },
+      playbookRef: 'playbook:first-sixty-seconds',
     };
     const readTools = (await mcp(read.secret, 'tools/list'))
       .json<{ result: { tools: { name: string }[] } }>()
       .result.tools.map((tool) => tool.name);
     expect(readTools).toContain('get_experiment_results');
+    expect(readTools).toContain('plan_experiment');
     expect(readTools).not.toContain('propose_experiment');
+    const sized = await toolCall(read.secret, 'plan_experiment', {
+      projectId,
+      plan: { primaryMetric: 'd1_retention', plannedMde: 0.1 },
+    });
+    expect(
+      sized.json<{ result: { structuredContent: { estimatedDays: number | null } } }>().result
+        .structuredContent,
+    ).toMatchObject({ estimatedDays: null });
+    const unknownIdea = await toolCall(drafting.secret, 'propose_experiment', {
+      ...proposal,
+      playbookRef: 'playbook:not-a-real-idea',
+    });
+    expect(unknownIdea.json<{ result: { isError?: boolean } }>().result.isError).toBe(true);
     const drafted = await toolCall(drafting.secret, 'propose_experiment', proposal);
     const experiment = drafted.json<{
-      result: { structuredContent: { status: string; description: string } };
+      result: {
+        structuredContent: {
+          status: string;
+          proposedBy: string;
+          proposalPending: boolean;
+          playbookRef: string | null;
+        };
+      };
     }>().result.structuredContent;
-    expect(experiment.status).toBe('DRAFT');
-    expect(experiment.description).toContain('Proposed by Claude Code on my laptop');
+    expect(experiment).toMatchObject({
+      status: 'DRAFT',
+      proposedBy: 'Claude Code on my laptop',
+      proposalPending: true,
+      playbookRef: 'first-sixty-seconds',
+    });
 
     const listed = await toolCall(read.secret, 'list_experiments', { projectId });
     expect(
