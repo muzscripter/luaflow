@@ -2,7 +2,6 @@ import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   type AdReadinessDto,
-  type AdVerdict,
   type InsightBenchmarkDto,
   type InsightMetricDto,
   type InsightMetricId,
@@ -17,6 +16,7 @@ import { RobloxApiError, type MetricSeries, type RobloxPort } from '@luaflow/con
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import { gameWhere, optionalGameWhere, projectWhere, type MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
+import { adviseFromMix, buildMix } from './acquisition.js';
 import { analyticsAccess } from './access.js';
 import { buildSuggestions, type SuggestionFacts } from './suggestions.js';
 import {
@@ -61,6 +61,14 @@ const RELEASE_WINDOW_DAYS = 7;
 /** Signals look at releases shipped this recently. */
 const SIGNAL_LOOKBACK_DAYS = 14;
 const BENCHMARK_GRANULARITY = 'Benchmark';
+/**
+ * New players per acquisition source over the window, stored as one row per source. Its fetch is
+ * recorded as a 'series' under its own granularity; the metric is not in the catalog, so it never
+ * shows up as a chart.
+ */
+const ACQUISITION_METRIC = 'UniqueUsersWithPlaySessions';
+const ACQUISITION_GRANULARITY = 'Acquisition';
+const ACQUISITION_DAYS = 28;
 
 /** ShipLua's own bars when Roblox has no benchmark for the game. Shown as rules of thumb. */
 const RULE_OF_THUMB: Partial<Record<InsightMetricId, number>> = {
@@ -253,6 +261,86 @@ export class InsightsService {
         });
       }
     }
+    if (due(ACQUISITION_METRIC, 'series', BENCHMARK_HOURS)) {
+      const start = new Date(end.getTime() - ACQUISITION_DAYS * DAY);
+      try {
+        const series = await credential.use((c) =>
+          roblox.queryMetric(c, universeId, {
+            metric: ACQUISITION_METRIC,
+            granularity: 'None',
+            startTime: start,
+            endTime: end,
+            breakdown: ['AcquisitionSource'],
+          }),
+        );
+        const rows = series
+          .map((s) => ({
+            source: s.breakdowns.find((b) => b.dimension === 'AcquisitionSource')?.value ?? '',
+            players: s.points.reduce((sum, p) => sum + p.value, 0),
+          }))
+          .filter((row) => row.source !== '');
+        await withTenant(this.db, orgId, async (tx) => {
+          await tx.metricObservation.deleteMany({
+            where: {
+              orgId,
+              projectId,
+              metric: ACQUISITION_METRIC,
+              granularity: ACQUISITION_GRANULARITY,
+            },
+          });
+          for (const row of rows.slice(0, 40)) {
+            await tx.metricObservation.create({
+              data: {
+                id: uuidv7(),
+                orgId,
+                projectId,
+                metric: ACQUISITION_METRIC,
+                granularity: ACQUISITION_GRANULARITY,
+                breakdown: `AcquisitionSource=${row.source}`.slice(0, 300),
+                bucketTime: end,
+                value: row.players,
+                isMock,
+                fetchedAt: this.clock(),
+              },
+            });
+          }
+        });
+        await this.recordFetch(
+          orgId,
+          projectId,
+          ACQUISITION_METRIC,
+          ACQUISITION_GRANULARITY,
+          'series',
+          {
+            outcome: rows.length > 0 ? 'OK' : 'EMPTY',
+            errorMessage: null,
+            isMock,
+            start,
+            end,
+          },
+        );
+      } catch (error) {
+        // Like benchmarks, the acquisition mix is optional: a failure never fails the refresh.
+        if (error instanceof AppError) throw error;
+        await this.recordFetch(
+          orgId,
+          projectId,
+          ACQUISITION_METRIC,
+          ACQUISITION_GRANULARITY,
+          'series',
+          {
+            outcome: 'ERROR',
+            errorMessage:
+              error instanceof RobloxApiError
+                ? error.message
+                : 'Acquisition sources could not be read.',
+            isMock,
+            start,
+            end,
+          },
+        );
+      }
+    }
   }
 
   /** The daily sweep: every experience that can read analytics and has not been read today. */
@@ -405,8 +493,9 @@ export class InsightsService {
   }
 
   /**
-   * Whether paid promotion is worth a small test yet, from measured retention and stability.
-   * It never estimates spend, installs, CPI or ROAS: Roblox does not expose them to ShipLua.
+   * What to do about the ad budget, from where new players come from (Roblox acquisition
+   * sources): Home recommendations versus ads. Retention is shown next to it as context. It
+   * never estimates spend, installs, CPI or ROAS: Roblox does not expose them to ShipLua.
    */
   async adReadiness(ctx: MembershipContext, projectId: string): Promise<AdReadinessDto> {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
@@ -451,45 +540,43 @@ export class InsightsService {
         text,
       } satisfies AdReadinessDto['checks'][number];
     };
-    const crash = check('ClientCrashRate15m', true);
-    const d1 = check('ForwardD1Retention', true);
-    const checks = [
-      crash,
-      d1,
-      check('ForwardD7Retention', false),
-      check('AverageSessionLengthMinutes', false),
-      check('PayingUsersCVR', false),
-    ];
-    let verdict: AdVerdict;
-    let headline: string;
-    if (crash.value === null || d1.value === null) {
-      verdict = 'collect_more_data';
-      headline =
-        'Not enough data yet. ShipLua needs at least 7 days of crash rate and day 1 retention before it says anything about ads.';
-    } else if (crash.passes === false) {
-      verdict = 'fix_stability_first';
-      headline =
-        'Fix stability first. Paid players who crash early rarely come back, so ads would mostly buy crashes.';
-    } else if (d1.passes === false) {
-      verdict = 'fix_onboarding_first';
-      headline =
-        'Fix the first session first. Day 1 retention is below the bar, so most paid players would not return.';
-    } else {
-      verdict = 'small_test';
-      headline =
-        'A small, capped test looks reasonable. Stability and day 1 retention clear the bar; watch the same numbers while it runs.';
-    }
+    const checks = [check('ForwardD1Retention', true), check('ForwardD7Retention', false)];
+    const rows = await withTenant(this.db, ctx.org.id, (tx) =>
+      tx.metricObservation.findMany({
+        where: {
+          orgId: ctx.org.id,
+          projectId,
+          metric: ACQUISITION_METRIC,
+          granularity: ACQUISITION_GRANULARITY,
+        },
+      }),
+    );
+    const mix =
+      rows.length > 0
+        ? buildMix(
+            rows.map((row) => ({
+              source: row.breakdown.replace('AcquisitionSource=', ''),
+              players: row.value,
+            })),
+            ACQUISITION_DAYS,
+            rows[0]!.fetchedAt,
+          )
+        : null;
+    const { verdict, headline, advice } = adviseFromMix(mix, overview.project.name);
     return {
       project: overview.project,
       verdict,
       headline,
+      mix,
+      advice,
       checks,
       limits: [
-        'Roblox does not give ShipLua ad spend, ad clicks or the players an ad brought in, so ShipLua shows no cost per install or return on ad spend unless you enter a campaign’s spend and results yourself.',
+        'Roblox gives ShipLua where players came from, but not your ad spend, so ShipLua shows no cost per install or return on ad spend unless you enter a campaign’s spend yourself.',
+        'Spend advice is a rule of thumb from the mix, not a forecast: check the mix again after every change.',
         'Rewarded video ads shown inside your game earn money; they are not the cost of advertising it. ShipLua keeps the two apart.',
         'ShipLua never starts, pauses or edits a campaign. Those decisions stay in the Ads Manager.',
       ],
-      isMock: overview.isMock,
+      isMock: overview.isMock || rows.some((row) => row.isMock),
     };
   }
 

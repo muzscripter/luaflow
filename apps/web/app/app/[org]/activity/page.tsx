@@ -1,11 +1,15 @@
 'use client';
 
 import type { AuditLogEntry } from '@luaflow/contracts';
-import { ScrollText } from 'lucide-react';
+import { ScrollText, Search } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState, PermissionDeniedState } from '@/components/states';
+import { Input, Select } from '@/components/ui/field';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { useActivity, useMembers } from '@/lib/queries';
@@ -78,40 +82,186 @@ const DESCRIBE: Record<string, string> = {
   'authz.denied': 'was denied an action',
 };
 
+type Tab = 'all' | 'work' | 'games' | 'team' | 'connections' | 'ai' | 'problems';
+
+/** Which tab an entry belongs to, from its action's prefix. Failed actions also show in Problems. */
+const TAB_PREFIXES: Record<Exclude<Tab, 'all' | 'problems'>, string[]> = {
+  work: ['task.', 'task_draft.', 'release.', 'liveops_event.', 'work_session.', 'work_log.'],
+  games: [
+    'project.',
+    'experience_candidate.',
+    'audit.',
+    'finding.',
+    'experiment.',
+    'remote_config.',
+    'segment.',
+    'analytics.',
+  ],
+  team: ['org.'],
+  connections: ['connection.', 'studio.'],
+  ai: ['agent.', 'agent_run.', 'agent_tool.', 'agent_token.', 'billing.'],
+};
+
+function inTab(entry: AuditLogEntry, tab: Tab): boolean {
+  if (tab === 'all') return true;
+  if (tab === 'problems') return entry.outcome !== 'success' || entry.action === 'authz.denied';
+  return TAB_PREFIXES[tab].some((prefix) => entry.action.startsWith(prefix));
+}
+
+const TAB_LABELS: { value: Tab; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'work', label: 'Tasks and releases' },
+  { value: 'games', label: 'Games' },
+  { value: 'team', label: 'Team' },
+  { value: 'connections', label: 'Roblox and Studio' },
+  { value: 'ai', label: 'Agents' },
+  { value: 'problems', label: 'Failed or denied' },
+];
+
+const dayHeading = new Intl.DateTimeFormat('en', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+});
+
+function dayLabel(iso: string): string {
+  const date = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return dayHeading.format(date);
+}
+
 export default function ActivityPage() {
   const { org, can } = useOrg();
   const allowed = can('audit_log.read');
   const activity = useActivity(org.id, allowed);
   const members = useMembers(org.id);
   const names = new Map((members.data ?? []).map((m) => [m.userId, m.displayName]));
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const tab = TAB_LABELS.find((t) => t.value === params.get('tab'))?.value ?? 'all';
+  const person = params.get('person') ?? 'everyone';
+  const [search, setSearch] = useState('');
+  // Filters live in the URL so a filtered view can be shared or reloaded.
+  const setParam = (key: string, value: string, empty: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (value === empty) next.delete(key);
+    else next.set(key, value);
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
 
   return (
     <>
       <PageHeader
-        title="Activity"
-        description="An append-only record of changes in this workspace. Entries cannot be edited or deleted."
+        title="Team activity"
+        description="Everything that changed in this studio, newest first. Entries can't be edited or deleted."
       />
       <PageBody>
         {!allowed ? (
           <PermissionDeniedState action="view the activity log" />
         ) : (
           <QueryState query={activity}>
-            {({ items }) =>
-              items.length === 0 ? (
-                <EmptyState icon={ScrollText} title="No activity yet" />
-              ) : (
-                <ol className="overflow-hidden rounded-lg bg-surface hairline">
-                  {items.map((entry) => (
-                    <Entry key={entry.id} entry={entry} actor={actorName(entry, names)} />
-                  ))}
-                </ol>
-              )
-            }
+            {({ items }) => {
+              const filtered = items.filter((entry) => {
+                if (!inTab(entry, tab)) return false;
+                if (person === 'agents' && entry.actorType === 'USER') return false;
+                if (person !== 'everyone' && person !== 'agents' && entry.actorUserId !== person)
+                  return false;
+                if (!search.trim()) return true;
+                const text = `${actorName(entry, names)} ${describe(entry)} ${entry.action}`;
+                return text.toLowerCase().includes(search.trim().toLowerCase());
+              });
+              const counts = new Map(
+                TAB_LABELS.map((t) => [t.value, items.filter((e) => inTab(e, t.value)).length]),
+              );
+              const days: { label: string; entries: AuditLogEntry[] }[] = [];
+              for (const entry of filtered) {
+                const label = dayLabel(entry.createdAt);
+                const last = days.at(-1);
+                if (last?.label === label) last.entries.push(entry);
+                else days.push({ label, entries: [entry] });
+              }
+              return (
+                <div className="space-y-4">
+                  <SegmentedTabs
+                    label="Kind of activity"
+                    tabs={TAB_LABELS.map((t) => ({
+                      ...t,
+                      count: t.value === 'all' ? null : (counts.get(t.value) ?? 0) || null,
+                    }))}
+                    value={tab}
+                    onChange={(value) => setParam('tab', value, 'all')}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="relative min-w-56 flex-1 sm:max-w-xs">
+                      <span className="sr-only">Search activity</span>
+                      <Search
+                        aria-hidden
+                        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-3"
+                      />
+                      <Input
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Search activity"
+                        className="h-8 pl-8 text-[13px]"
+                      />
+                    </label>
+                    <Select
+                      aria-label="Who"
+                      value={person}
+                      onChange={(event) => setParam('person', event.target.value, 'everyone')}
+                      className="w-48 [&_select]:h-8 [&_select]:text-[13px]"
+                    >
+                      <option value="everyone">Everyone</option>
+                      <option value="agents">Agents and ShipLua</option>
+                      {(members.data ?? []).map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.displayName}
+                        </option>
+                      ))}
+                    </Select>
+                    <span className="ml-auto text-xs text-fg-3">
+                      {filtered.length === items.length
+                        ? `${items.length} entries`
+                        : `${filtered.length} of ${items.length} entries`}
+                    </span>
+                  </div>
+                  {items.length === 0 ? (
+                    <EmptyState icon={ScrollText} title="No activity yet">
+                      Changes to tasks, games, the team and connections show up here.
+                    </EmptyState>
+                  ) : filtered.length === 0 ? (
+                    <EmptyState icon={ScrollText} title="Nothing matches these filters">
+                      Try another tab, or clear the search.
+                    </EmptyState>
+                  ) : (
+                    days.map((day) => (
+                      <section key={day.label} aria-label={day.label}>
+                        <h2 className="mb-2 px-1 text-xs font-medium text-fg-3">{day.label}</h2>
+                        <ol className="overflow-hidden rounded-xl bg-surface hairline shadow-panel">
+                          {day.entries.map((entry) => (
+                            <Entry key={entry.id} entry={entry} actor={actorName(entry, names)} />
+                          ))}
+                        </ol>
+                      </section>
+                    ))
+                  )}
+                </div>
+              );
+            }}
           </QueryState>
         )}
       </PageBody>
     </>
   );
+}
+
+function describe(entry: AuditLogEntry): string {
+  return DESCRIBE[entry.action] ?? entry.action.replaceAll(/[._]/g, ' ');
 }
 
 function actorName(entry: AuditLogEntry, names: Map<string, string>) {
@@ -125,7 +275,7 @@ function actorName(entry: AuditLogEntry, names: Map<string, string>) {
 }
 
 function Entry({ entry, actor }: { entry: AuditLogEntry; actor: string }) {
-  const description = DESCRIBE[entry.action] ?? entry.action.replaceAll(/[._]/g, ' ');
+  const description = describe(entry);
   const meta = entry.metadata ?? {};
   const lower = (value: unknown) =>
     typeof value === 'string' ? value.toLowerCase().replaceAll('_', ' ') : null;
@@ -143,10 +293,16 @@ function Entry({ entry, actor }: { entry: AuditLogEntry; actor: string }) {
       <span
         aria-hidden
         className={cn(
-          'mt-1.5 size-1.5 shrink-0 rounded-full',
-          entry.outcome === 'success' ? 'bg-fg-3' : 'bg-danger',
+          'flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-medium',
+          entry.outcome === 'success'
+            ? entry.actorType === 'USER'
+              ? 'bg-surface-3 text-fg-2'
+              : 'bg-brand/15 text-accent'
+            : 'bg-danger/15 text-danger',
         )}
-      />
+      >
+        {actor.slice(0, 1).toUpperCase()}
+      </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-fg-2">
           <span className="text-fg">{actor}</span> {description}

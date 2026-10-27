@@ -191,7 +191,7 @@ export function NewReleaseDialog({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[10vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-lg bg-surface shadow-[0_24px_64px_rgb(0_0_0/0.6)] hairline">
+        <Dialog.Content className="fixed top-[10vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-lg bg-surface shadow-pop hairline">
           <form onSubmit={(event) => void onSubmit(event)} noValidate>
             <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
               <div>
@@ -221,12 +221,7 @@ export function NewReleaseDialog({
               </Field>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Target date" htmlFor="release-date" error={fieldErrors.targetDate}>
-                  <Input
-                    id="release-date"
-                    name="targetDate"
-                    type="date"
-                    className="[color-scheme:dark]"
-                  />
+                  <Input id="release-date" name="targetDate" type="date" />
                 </Field>
                 <Field label="Experience" htmlFor="release-project" error={fieldErrors.projectId}>
                   <Select id="release-project" name="projectId" defaultValue="">

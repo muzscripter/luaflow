@@ -134,7 +134,7 @@ export function NewTaskDialog({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[8vh] left-1/2 z-50 max-h-[86dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-[0_24px_64px_rgb(0_0_0/0.6)] hairline">
+        <Dialog.Content className="fixed top-[8vh] left-1/2 z-50 max-h-[86dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-pop hairline">
           <form onSubmit={(event) => void onSubmit(event)} noValidate>
             <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
               <div>
@@ -202,7 +202,7 @@ export function NewTaskDialog({
                   </Select>
                 </Field>
                 <Field label="Due date" htmlFor="task-due" error={fieldErrors.dueDate}>
-                  <Input id="task-due" name="dueDate" type="date" className="[color-scheme:dark]" />
+                  <Input id="task-due" name="dueDate" type="date" />
                 </Field>
                 <Field label="Release" htmlFor="task-release" error={fieldErrors.releaseId}>
                   <Select

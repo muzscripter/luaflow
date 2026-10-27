@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Eye, Settings, Star, ThumbsUp } from 'lucide-react';
+import { Check, Eye, Loader2, Settings, Star, ThumbsUp } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
@@ -18,6 +18,7 @@ import { useReleases } from '@/lib/work';
 import { PinButton } from '@/components/library/pin-button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { cn } from '@/lib/cn';
 import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
@@ -331,8 +332,15 @@ function ConnectGame() {
   const next = steps.find((step) => !step.done);
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
-      <section className="rounded-lg bg-surface p-6 hairline shadow-panel sm:p-8">
-        <h2 className="text-lg font-semibold tracking-[-0.01em]">Let’s get your game connected</h2>
+      <CardSpotlight
+        radius={420}
+        role="region"
+        aria-labelledby="connect-game-title"
+        className="rounded-xl border-0 p-6 shadow-panel sm:p-8 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-20"
+      >
+        <h2 id="connect-game-title" className="text-lg font-semibold tracking-[-0.01em]">
+          Let’s get your game connected
+        </h2>
         <p className="mt-2 max-w-xl text-sm leading-6 text-fg-2">
           A few steps and this page fills with your players, retention, revenue and game health,
           read from Roblox.
@@ -376,23 +384,25 @@ function ConnectGame() {
             </li>
           ))}
         </ol>
-      </section>
+      </CardSpotlight>
       <aside className="space-y-4">
-        <div className="relative overflow-hidden rounded-lg bg-bg-subtle hairline">
+        <div className="relative overflow-hidden rounded-xl bg-bg-subtle shadow-panel">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgb(47_91_255/0.16),transparent_60%)]"
           />
           <ConnectPreview />
         </div>
-        <section className="rounded-lg bg-surface p-4 hairline">
+        <section className="rounded-xl bg-surface p-4 hairline shadow-panel">
           <h2 className="text-sm font-medium">Integration</h2>
-          <p className="mt-3 flex items-center gap-2 rounded-md bg-brand/[0.08] px-3 py-2 text-sm text-fg-2 ring-1 ring-brand/25">
-            <span
-              aria-hidden
-              className="size-3 animate-spin rounded-full border-2 border-brand/30 border-t-brand"
-            />
-            Waiting for Roblox analytics…
+          <p
+            role="status"
+            className="mt-3 flex items-center gap-2.5 rounded-md bg-brand/[0.08] px-3 py-2 text-sm text-fg-2 ring-1 ring-brand/25"
+          >
+            <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-brand" />
+            {row?.state === 'not_checked'
+              ? 'Checking what Roblox lets ShipLua read…'
+              : 'Waiting for Roblox analytics…'}
           </p>
           <Link
             href={gameHref('integration')}

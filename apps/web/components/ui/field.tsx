@@ -9,7 +9,7 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 const control =
-  'w-full rounded-md bg-bg-subtle px-3 text-sm text-fg hairline placeholder:text-fg-3 transition-shadow focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_rgb(147_164_244/0.15)] aria-[invalid=true]:shadow-[inset_0_0_0_1px_var(--color-danger)] disabled:opacity-60';
+  'w-full rounded-md bg-bg-subtle px-3 text-sm text-fg hairline placeholder:text-fg-3 transition-shadow focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_color-mix(in_srgb,var(--color-accent)_18%,transparent)] aria-[invalid=true]:shadow-[inset_0_0_0_1px_var(--color-danger)] disabled:opacity-60';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(control, 'h-9', className)} {...props} />;

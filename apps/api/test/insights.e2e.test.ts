@@ -139,13 +139,14 @@ describe('insights API', () => {
       `/v1/orgs/${orgId}/insights/ad-readiness?projectId=${projectId}`,
     );
     expect(readiness.statusCode, readiness.body).toBe(200);
-    const advice = readiness.json<{ verdict: string; limits: string[] }>();
-    expect([
-      'small_test',
-      'fix_onboarding_first',
-      'fix_stability_first',
-      'collect_more_data',
-    ]).toContain(advice.verdict);
+    const advice = readiness.json<{
+      verdict: string;
+      limits: string[];
+      mix: { totalPlayers: number; groups: { group: string }[] } | null;
+    }>();
+    // The demo adapter returns a mix led by Home recommendations.
+    expect(advice.mix?.groups[0]?.group).toBe('home');
+    expect(advice.verdict).toBe('lower_ad_spend');
     expect(advice.limits.join(' ')).toMatch(/return on ad spend/i);
   });
 

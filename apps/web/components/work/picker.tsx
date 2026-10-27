@@ -55,7 +55,7 @@ export function Picker<T extends string>({
           align={align}
           sideOffset={4}
           onClick={(event) => event.stopPropagation()}
-          className="z-50 max-h-80 min-w-48 overflow-y-auto rounded-md bg-surface-2 p-1 shadow-[0_12px_32px_rgb(0_0_0/0.5)] hairline"
+          className="z-50 max-h-80 min-w-48 overflow-y-auto rounded-md bg-surface-2 p-1 shadow-pop hairline"
         >
           {options.map((option) => (
             <DropdownMenu.Item

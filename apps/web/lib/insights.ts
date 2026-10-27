@@ -60,6 +60,14 @@ export function useAnalyticsAccess(orgId: string, enabled = true) {
     queryFn: async () =>
       (await apiFetch<{ items: AnalyticsAccessRowDto[] }>(`/orgs/${orgId}/insights/access`)).items,
     enabled,
+    // Right after connecting, Roblox access is checked in the background; ask again every few
+    // seconds until it has been, so the page turns connected without a refresh. Gives up after
+    // about two minutes and Integrations' "Check again" takes over.
+    refetchInterval: (query) =>
+      query.state.data?.some((row) => row.state === 'not_checked') &&
+      query.state.dataUpdateCount < 50
+        ? 2500
+        : false,
   });
 }
 

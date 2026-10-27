@@ -1,0 +1,82 @@
+'use client';
+
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { THEME_KEY as KEY } from './theme-script';
+
+/*
+ * The dashboard's light or dark look, chosen per browser. The choice is stored in localStorage
+ * and applied to <html data-theme> before first paint by THEME_SCRIPT (see app/layout.tsx), so
+ * the page never flashes the wrong colours. The marketing site has no data-theme and stays dark.
+ */
+
+export type ThemeChoice = 'system' | 'light' | 'dark';
+export type Theme = 'light' | 'dark';
+
+const EVENT = 'lf:theme';
+
+function readChoice(): ThemeChoice {
+  try {
+    const value = window.localStorage.getItem(KEY);
+    return value === 'light' || value === 'system' ? value : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function resolve(choice: ThemeChoice): Theme {
+  if (choice !== 'system') return choice;
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+function subscribe(onChange: () => void) {
+  const media = window.matchMedia('(prefers-color-scheme: light)');
+  window.addEventListener(EVENT, onChange);
+  window.addEventListener('storage', onChange);
+  media.addEventListener('change', onChange);
+  return () => {
+    window.removeEventListener(EVENT, onChange);
+    window.removeEventListener('storage', onChange);
+    media.removeEventListener('change', onChange);
+  };
+}
+
+export function useTheme(): {
+  choice: ThemeChoice;
+  theme: Theme;
+  setChoice: (choice: ThemeChoice) => void;
+} {
+  const choice = useSyncExternalStore(subscribe, readChoice, () => 'dark' as const);
+  const theme = useSyncExternalStore(
+    subscribe,
+    () => resolve(readChoice()),
+    () => 'dark' as const,
+  );
+  const setChoice = useCallback((next: ThemeChoice) => {
+    try {
+      window.localStorage.setItem(KEY, next);
+    } catch {
+      // Storage off: the choice lasts for this page only.
+    }
+    document.documentElement.dataset.theme = resolve(next);
+    window.dispatchEvent(new Event(EVENT));
+  }, []);
+  return { choice, theme, setChoice };
+}
+
+/**
+ * Keeps <html data-theme> in step while a dashboard page is open, and removes it on the way out
+ * so the marketing site keeps its own look after a client-side navigation.
+ */
+export function ThemeController() {
+  const { theme } = useTheme();
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  useEffect(
+    () => () => {
+      delete document.documentElement.dataset.theme;
+    },
+    [],
+  );
+  return null;
+}

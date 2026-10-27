@@ -69,7 +69,9 @@ export function CohortTable({
                   <td
                     key={d}
                     className="rounded-sm px-2 py-1.5 text-right text-fg tabular-nums"
-                    style={{ backgroundColor: `rgb(147 164 244 / ${heatAlpha(value, max)})` }}
+                    style={{
+                      backgroundColor: `color-mix(in srgb, var(--color-accent) ${Math.round(heatAlpha(value, max) * 100)}%, transparent)`,
+                    }}
                   >
                     {format(value)}
                   </td>
@@ -104,7 +106,7 @@ export function CohortTable({
           className="h-2 w-24 rounded-sm"
           style={{
             background:
-              'linear-gradient(to right, rgb(147 164 244 / 0.08), rgb(147 164 244 / 0.7))',
+              'linear-gradient(to right, color-mix(in srgb, var(--color-accent) 8%, transparent), color-mix(in srgb, var(--color-accent) 70%, transparent))',
           }}
         />
         <span>Higher</span>

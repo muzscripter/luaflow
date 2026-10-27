@@ -145,18 +145,73 @@ export type InsightSignalDto = z.infer<typeof InsightSignalSchema>;
 
 // ───────────── Advertising readiness ─────────────
 
+/**
+ * What to do about paid ads, from where new players come from (Roblox's acquisition sources):
+ * when Home recommendations already bring more players than ads, spend can come down.
+ */
 export const AdVerdictSchema = z.enum([
-  'small_test',
-  'fix_onboarding_first',
-  'fix_stability_first',
+  /** Home recommendations bring clearly more new players than ads: lower spend step by step. */
+  'lower_ad_spend',
+  /** Ads and organic discovery both pull their weight: keep the budget, watch the mix. */
+  'keep_ad_spend',
+  /** Ads bring most new players and Home has not picked the game up: keep a capped budget. */
+  'ads_carry_growth',
+  /** No ad traffic and little discovery: a small capped test can give the algorithm data. */
+  'try_small_test',
+  /** No ad traffic and Home already brings players: no need to pay yet. */
+  'skip_ads',
+  /** Too few new players in the window to read the mix. */
   'collect_more_data',
+  /** Roblox has not returned acquisition sources for this game (yet). */
+  'no_source_data',
 ]);
 export type AdVerdict = z.infer<typeof AdVerdictSchema>;
+
+export const AcquisitionGroupSchema = z.enum([
+  'home',
+  'ads',
+  'search',
+  'charts',
+  'friends',
+  'other',
+]);
+export type AcquisitionGroup = z.infer<typeof AcquisitionGroupSchema>;
+
+export const AcquisitionMixSchema = z.object({
+  /** Length of the window read from Roblox, in days. */
+  days: z.number().int(),
+  /** New-player sources only: returning players (Continue play) are left out. */
+  totalPlayers: z.number(),
+  groups: z.array(
+    z.object({
+      group: AcquisitionGroupSchema,
+      label: z.string(),
+      players: z.number(),
+      share: z.number(),
+    }),
+  ),
+  /** Each source exactly as Roblox named it, with ShipLua's group. */
+  sources: z.array(
+    z.object({
+      source: z.string(),
+      label: z.string(),
+      group: AcquisitionGroupSchema.or(z.literal('returning')),
+      players: z.number(),
+    }),
+  ),
+  fetchedAt: z.iso.datetime(),
+});
+export type AcquisitionMixDto = z.infer<typeof AcquisitionMixSchema>;
 
 export const AdReadinessSchema = z.object({
   project: z.object({ id: IdSchema, name: z.string() }),
   verdict: AdVerdictSchema,
   headline: z.string(),
+  /** Where new players came from over the window, or null before Roblox returned it. */
+  mix: AcquisitionMixSchema.nullable(),
+  /** Concrete next steps for the ad budget, each a rule of thumb ShipLua says it is. */
+  advice: z.array(z.string()),
+  /** Context next to the mix (retention), never a gate on the verdict. */
   checks: z.array(
     z.object({
       ref: z.string(),

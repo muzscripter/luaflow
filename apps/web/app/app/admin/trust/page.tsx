@@ -585,12 +585,7 @@ function AnnouncementForm({ onDone }: { onDone: () => void }) {
           </Select>
         </Field>
         <Field label="Ends" htmlFor="ann-ends" error={fieldErrors.endsAt} hint="Optional.">
-          <Input
-            id="ann-ends"
-            name="endsAt"
-            type="datetime-local"
-            className="[color-scheme:dark]"
-          />
+          <Input id="ann-ends" name="endsAt" type="datetime-local" />
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">

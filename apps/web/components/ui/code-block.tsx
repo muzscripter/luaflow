@@ -3,10 +3,10 @@ import { tokenizeLuau, type TokenKind } from '@/lib/luau-highlight';
 
 /** Quiet syntax colours: structure in brightness, strings and numbers in two muted hues. */
 const TOKEN: Record<TokenKind, string> = {
-  keyword: 'text-[#c4b5fd]/80',
+  keyword: 'text-(--code-keyword)',
   builtin: 'text-fg',
-  string: 'text-[#a5c8a0]',
-  number: 'text-[#d8b98a]',
+  string: 'text-(--code-string)',
+  number: 'text-(--code-number)',
   comment: 'text-fg-3 italic',
   text: '',
 };
@@ -45,7 +45,7 @@ export function CodeBlock({
                 key={number}
                 className={cn(
                   'flex w-max min-w-full pr-4',
-                  active && 'bg-white/[0.035] shadow-[inset_2px_0_0_var(--color-fg-3)]',
+                  active && 'bg-fg/[0.04] shadow-[inset_2px_0_0_var(--color-fg-3)]',
                 )}
               >
                 <span

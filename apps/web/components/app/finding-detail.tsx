@@ -227,7 +227,7 @@ function TriageMenu({
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
           disabled={mutation.isPending}
-          className="inline-flex h-7 items-center gap-2 rounded-md bg-surface-3 px-2.5 text-xs hairline hover:bg-[#22252a] disabled:opacity-60"
+          className="inline-flex h-7 items-center gap-2 rounded-md bg-surface-3 px-2.5 text-xs hairline hover:bg-surface-2 disabled:opacity-60"
         >
           {mutation.isPending ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
           <StatusPill status={finding.status} />
@@ -238,7 +238,7 @@ function TriageMenu({
           <DropdownMenu.Content
             align="start"
             sideOffset={6}
-            className="z-50 w-72 rounded-md bg-surface-2 p-1 shadow-[0_12px_32px_rgb(0_0_0/0.5)] hairline"
+            className="z-50 w-72 rounded-md bg-surface-2 p-1 shadow-pop hairline"
           >
             {options.map((status) => (
               <DropdownMenu.Item

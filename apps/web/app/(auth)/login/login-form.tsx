@@ -9,6 +9,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { oauthErrorMessage, SocialSignIn } from '@/components/auth/social-sign-in';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
+import { CodeInput } from '@/components/ui/code-input';
 import { Field, Input } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
@@ -173,19 +174,30 @@ function SecondFactorStep({
       <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
         <FormError message={error} />
         <Field label={useRecovery ? 'Recovery code' : 'Code'} htmlFor="code">
-          <Input
-            key={useRecovery ? 'recovery' : 'totp'}
-            id="code"
-            name="code"
-            required
-            autoFocus
-            autoComplete="one-time-code"
-            spellCheck={false}
-            className="font-mono tracking-widest"
-            {...(useRecovery
-              ? { placeholder: 'xxxxx-xxxxx', maxLength: 16 }
-              : { inputMode: 'numeric' as const, pattern: '[0-9 ]{6,7}', maxLength: 7 })}
-          />
+          {useRecovery ? (
+            <Input
+              key="recovery"
+              id="code"
+              name="code"
+              required
+              autoFocus
+              autoComplete="one-time-code"
+              spellCheck={false}
+              placeholder="xxxxx-xxxxx"
+              maxLength={16}
+              className="font-mono tracking-widest"
+            />
+          ) : (
+            <CodeInput
+              key="totp"
+              id="code"
+              name="code"
+              groups={[3, 3]}
+              placeholder="000000"
+              required
+              autoFocus
+            />
+          )}
         </Field>
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}

@@ -1,5 +1,6 @@
 import { AlertTriangle, Lock, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { cn } from '@/lib/cn';
 
 /** Standard page states. Every data view renders exactly one of these or its content. */
@@ -39,24 +40,27 @@ export function EmptyState({
   action?: ReactNode;
   className?: string;
 }) {
+  // A spotlight card: a soft light and a field of dots follow the pointer, so an empty view
+  // still feels alive. Content sits above the light (relative z-20), as in the source.
   return (
-    <div
+    <CardSpotlight
+      radius={280}
       className={cn(
-        'flex flex-col items-center rounded-lg bg-bg-subtle px-6 py-12 hairline text-center',
+        'flex flex-col items-center overflow-hidden rounded-xl bg-bg-subtle px-6 py-12 text-center shadow-panel',
         className,
       )}
     >
       {Icon ? (
-        <div className="mb-4 flex size-10 items-center justify-center rounded-lg bg-surface-2 hairline">
-          <Icon className="size-4.5 text-fg-2" aria-hidden />
+        <div className="relative z-20 mb-4 flex size-10 items-center justify-center rounded-lg bg-surface-2 shadow-panel">
+          <Icon className="size-4.5 text-accent" aria-hidden />
         </div>
       ) : null}
-      <h2 className="text-sm font-medium text-fg">{title}</h2>
+      <h2 className="relative z-20 text-sm font-medium text-fg">{title}</h2>
       {children ? (
-        <div className="mt-1.5 max-w-sm text-sm leading-6 text-fg-3">{children}</div>
+        <div className="relative z-20 mt-1.5 max-w-sm text-sm leading-6 text-fg-3">{children}</div>
       ) : null}
-      {action ? <div className="mt-5">{action}</div> : null}
-    </div>
+      {action ? <div className="relative z-20 mt-5">{action}</div> : null}
+    </CardSpotlight>
   );
 }
 
@@ -106,7 +110,7 @@ export function PermissionDeniedState({ action }: { action: string }) {
 /** Shown wherever data comes from a mock adapter or sample, never live Roblox data. */
 export function DemoDataBadge({ label = 'Sample data' }: { label?: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-accent/[0.08] px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-fg-2 shadow-[inset_0_0_0_1px_rgb(147_164_244/0.25)]">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-accent/[0.08] px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent)_25%,transparent)]">
       <span className="size-1 rounded-full bg-accent" aria-hidden />
       {label}
     </span>

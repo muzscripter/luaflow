@@ -3,6 +3,9 @@
  * numbers, no values that could be mistaken for anyone's real data.
  */
 
+import { RobloxMark } from '@/components/auth/social-sign-in';
+import { LogoMark } from '@/components/brand';
+
 const grid = 'stroke-line';
 
 function Frame({ label, children }: { label: string; children: React.ReactNode }) {
@@ -62,19 +65,28 @@ export function TilesPreview() {
   );
 }
 
-export function ConnectPreview() {
+/**
+ * Roblox to ShipLua: the two real marks joined by a line with light running along it while the
+ * connection is waiting. With reduced motion the light holds still in the middle.
+ */
+export function ConnectPreview({ live = true }: { live?: boolean }) {
   return (
-    <div className="flex h-36 items-center justify-center gap-0">
-      <span className="flex size-14 items-center justify-center rounded-xl bg-surface-3 text-xs font-semibold text-fg-2 hairline">
-        Roblox
+    <div className="flex h-40 items-center justify-center">
+      <figure className="flex flex-col items-center gap-2">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-surface-2 text-fg shadow-panel">
+          <RobloxMark className="size-7" />
+        </span>
+        <figcaption className="text-2xs text-fg-3">Roblox</figcaption>
+      </figure>
+      <span aria-hidden className="relative mx-3 mb-6 h-px w-20 overflow-hidden bg-line-strong">
+        {live ? <span className="connect-beam absolute inset-y-0 w-8" /> : null}
       </span>
-      <span
-        aria-hidden
-        className="h-px w-16 bg-gradient-to-r from-line-strong via-brand to-line-strong"
-      />
-      <span className="flex size-14 items-center justify-center rounded-xl bg-brand/15 text-xs font-semibold text-fg ring-1 ring-brand/40">
-        ShipLua
-      </span>
+      <figure className="flex flex-col items-center gap-2">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-brand/12 shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-brand)_45%,transparent),0_8px_28px_-8px_color-mix(in_oklab,var(--color-brand)_55%,transparent)]">
+          <LogoMark className="size-8" />
+        </span>
+        <figcaption className="text-2xs text-fg-3">ShipLua</figcaption>
+      </figure>
     </div>
   );
 }

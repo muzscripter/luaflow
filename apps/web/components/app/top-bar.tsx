@@ -26,6 +26,7 @@ import {
 import { GameIcon } from '@/components/experience/game-icon';
 import { experienceSectionLabel } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
+import { ThemeToggleButton } from './theme-switch';
 import { cn } from '@/lib/cn';
 import { useInboxUnread } from '@/lib/inbox';
 import { useProjects } from '@/lib/queries';
@@ -95,7 +96,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
     () => 'Ctrl ',
   );
   return (
-    <div className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-1 border-b border-line bg-bg/90 px-2 backdrop-blur sm:px-3">
+    <div className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-1 border-b border-line bg-bg/70 px-2 backdrop-blur-md sm:px-3">
       <button type="button" onClick={onOpenMenu} className={cn(barButton, 'lg:hidden')}>
         <Menu className="size-4" aria-hidden />
         <span className="sr-only">Open navigation</span>
@@ -154,6 +155,9 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             </Hint>
           </>
         ) : null}
+        <Hint label="Light or dark" side="bottom">
+          <ThemeToggleButton className={cn(barButton, 'max-sm:hidden')} />
+        </Hint>
         <Hint label={focus ? 'Leave focus mode' : 'Focus mode'} shortcut={`${mod}\\`} side="bottom">
           <button
             type="button"

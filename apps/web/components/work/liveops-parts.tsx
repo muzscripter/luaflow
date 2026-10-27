@@ -91,7 +91,7 @@ export function NewEventDialog({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[6vh] left-1/2 z-50 max-h-[88vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-[0_24px_64px_rgb(0_0_0/0.6)] hairline">
+        <Dialog.Content className="fixed top-[6vh] left-1/2 z-50 max-h-[88vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-pop hairline">
           <form onSubmit={(event) => void onSubmit(event)} noValidate>
             <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
               <div>
@@ -126,7 +126,6 @@ export function NewEventDialog({
                     name="startsAt"
                     type="datetime-local"
                     defaultValue={toLocalInput(start.toISOString())}
-                    className="[color-scheme:dark]"
                   />
                 </Field>
                 <Field label="Ends" htmlFor="event-end" error={fieldErrors.endsAt}>
@@ -135,7 +134,6 @@ export function NewEventDialog({
                     name="endsAt"
                     type="datetime-local"
                     defaultValue={toLocalInput(end.toISOString())}
-                    className="[color-scheme:dark]"
                   />
                 </Field>
                 <Field label="Owner" htmlFor="event-owner" error={fieldErrors.ownerId}>
@@ -245,27 +243,44 @@ export function EventCalendar({ events }: { events: LiveOpsEventDto[] }) {
   });
   const weeks = days.slice(35).some((day) => day.inMonth) ? 6 : 5;
 
+  const tone = (phase: LiveOpsEventDto['phase']) =>
+    phase === 'live'
+      ? 'bg-brand/15 text-fg before:bg-brand'
+      : phase === 'upcoming'
+        ? 'bg-accent/[0.08] text-fg-2 before:bg-accent/60'
+        : 'bg-surface-2/60 text-fg-3 before:bg-fg-4';
+
   return (
-    <section aria-label="Calendar" className="hidden rounded-lg bg-surface hairline md:block">
-      <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-        <h2 className="text-sm font-medium text-fg">{monthName.format(first)}</h2>
-        <div className="flex items-center gap-1">
-          {offset !== 0 ? (
-            <Button variant="ghost" size="sm" onClick={() => setOffset(0)}>
-              Today
-            </Button>
-          ) : null}
+    <section
+      aria-label="Calendar"
+      className="hidden overflow-hidden rounded-xl bg-surface hairline shadow-panel md:block"
+    >
+      <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-fg">
+            {monthName.format(first)}
+          </h2>
+          <span className="text-xs text-fg-3">
+            {days.filter((d) => d.inMonth && d.events.length > 0).length} days with events
+          </span>
+        </div>
+        <div className="flex items-center gap-1 rounded-md bg-surface-2 p-0.5 hairline">
           <Button
             variant="ghost"
             size="icon"
+            className="size-7"
             aria-label="Previous month"
             onClick={() => setOffset((value) => value - 1)}
           >
             <ChevronLeft aria-hidden />
           </Button>
+          <Button variant="ghost" size="sm" disabled={offset === 0} onClick={() => setOffset(0)}>
+            Today
+          </Button>
           <Button
             variant="ghost"
             size="icon"
+            className="size-7"
             aria-label="Next month"
             onClick={() => setOffset((value) => value + 1)}
           >
@@ -273,9 +288,9 @@ export function EventCalendar({ events }: { events: LiveOpsEventDto[] }) {
           </Button>
         </div>
       </div>
-      <div className="grid grid-cols-7 border-b border-line text-2xs text-fg-3">
-        {WEEKDAYS.map((name) => (
-          <div key={name} className="px-2 py-1.5">
+      <div className="grid grid-cols-7 border-y border-line bg-bg-subtle/60 text-2xs font-medium tracking-wide text-fg-3 uppercase">
+        {WEEKDAYS.map((name, index) => (
+          <div key={name} className={cn('px-3 py-2', index >= 5 && 'text-fg-4')}>
             {name}
           </div>
         ))}
@@ -285,17 +300,19 @@ export function EventCalendar({ events }: { events: LiveOpsEventDto[] }) {
           <div
             key={dayKey(day.date)}
             className={cn(
-              'min-h-24 border-line p-1.5',
+              'group/day min-h-28 border-line p-2 transition-colors hover:bg-surface-2/40',
               index % 7 !== 6 && 'border-r',
               index < (weeks - 1) * 7 && 'border-b',
-              !day.inMonth && 'bg-bg/40',
+              index % 7 >= 5 && 'bg-bg-subtle/40',
+              !day.inMonth && 'bg-bg-subtle/70',
+              day.today && 'bg-brand/[0.05]',
             )}
           >
             <p
               className={cn(
-                'mb-1 text-2xs tabular-nums',
+                'mb-1.5 inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums',
                 day.today
-                  ? 'inline-flex size-5 items-center justify-center rounded-full bg-accent font-medium text-white'
+                  ? 'bg-brand font-semibold text-white shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-brand)_22%,transparent)]'
                   : day.inMonth
                     ? 'text-fg-2'
                     : 'text-fg-4',
@@ -303,19 +320,15 @@ export function EventCalendar({ events }: { events: LiveOpsEventDto[] }) {
             >
               {day.date.getDate()}
             </p>
-            <ul className="space-y-0.5">
+            <ul className="space-y-1">
               {day.events.slice(0, 3).map((event) => (
                 <li key={event.id}>
                   <Link
                     href={href(`/liveops/${event.id}`)}
                     title={event.name}
                     className={cn(
-                      'block truncate rounded-sm px-1.5 py-0.5 text-2xs hover:bg-surface-3',
-                      event.phase === 'live'
-                        ? 'bg-accent/20 text-fg'
-                        : event.phase === 'upcoming'
-                          ? 'bg-surface-2 text-fg-2'
-                          : 'text-fg-3',
+                      'relative block truncate rounded-md py-1 pr-1.5 pl-3 text-2xs font-medium transition-[filter] before:absolute before:inset-y-1 before:left-1 before:w-0.5 before:rounded-full hover:brightness-125',
+                      tone(event.phase),
                     )}
                   >
                     {event.name}
@@ -323,11 +336,22 @@ export function EventCalendar({ events }: { events: LiveOpsEventDto[] }) {
                 </li>
               ))}
               {day.events.length > 3 ? (
-                <li className="px-1.5 text-2xs text-fg-3">{day.events.length - 3} more</li>
+                <li className="px-1.5 text-2xs text-fg-3">+{day.events.length - 3} more</li>
               ) : null}
             </ul>
           </div>
         ))}
+      </div>
+      <div className="flex items-center gap-4 border-t border-line px-4 py-2 text-2xs text-fg-3">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2 rounded-full bg-brand" /> Live
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2 rounded-full bg-accent/60" /> Upcoming
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2 rounded-full bg-fg-4" /> Ended
+        </span>
       </div>
     </section>
   );

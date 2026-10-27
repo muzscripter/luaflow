@@ -17,6 +17,7 @@ import {
   LogOut,
   MonitorSmartphone,
   PanelLeft,
+  Radar,
   Plus,
   Rocket,
   Search,
@@ -45,13 +46,14 @@ import { NAV_GROUPS, NAV_TOP, type NavItem } from './nav';
 import { useOrg } from './org-context';
 import { useShellLayout } from './shell-layout';
 import { StudioIcon } from './studio-icon';
+import { ThemeMenuItems } from './theme-switch';
 
 export const menuItem =
   'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-[13px] text-fg-2 outline-none data-[highlighted]:bg-surface-3 data-[highlighted]:text-fg';
 export const menuContent =
-  'z-50 min-w-56 rounded-md bg-surface-2 p-1 shadow-[0_12px_32px_rgb(0_0_0/0.5)] hairline data-[state=open]:animate-fade-up';
+  'z-50 min-w-56 rounded-md bg-surface-2 p-1 shadow-pop hairline data-[state=open]:animate-fade-up';
 const tooltipContent =
-  'z-50 flex items-center gap-2 rounded-md bg-surface-3 px-2 py-1 text-xs text-fg shadow-pop data-[state=delayed-open]:animate-fade-up';
+  'z-50 flex items-center gap-2 rounded-md bg-tip px-2 py-1 text-xs text-tip-fg shadow-pop data-[state=delayed-open]:animate-fade-up';
 
 const navLink =
   'group flex h-7 items-center gap-2.5 rounded-md px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2/70 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
@@ -231,7 +233,8 @@ export function useGameInView(): { projectId: string; base: string; section: str
   const prefix = href('/experiences/');
   if (!pathname.startsWith(prefix)) return null;
   const [projectId, section = ''] = pathname.slice(prefix.length).split('/');
-  if (!projectId) return null;
+  // Game ids are UUIDs; other pages under /experiences (such as /found) keep the studio menu.
+  if (!projectId || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(projectId)) return null;
   return { projectId, base: `${prefix}${projectId}`, section };
 }
 
@@ -512,6 +515,17 @@ function ExperiencesNav({
       })}
       <li>
         <SideLink
+          href={href('/experiences/found')}
+          label="Found on Roblox"
+          icon={<Radar aria-hidden className="size-4 shrink-0" />}
+          active={pathname === href('/experiences/found')}
+          rail={rail}
+          muted
+          onNavigate={onNavigate}
+        />
+      </li>
+      <li>
+        <SideLink
           href={all}
           label={projects.length === 0 ? 'Add your game' : 'All experiences'}
           icon={
@@ -745,6 +759,8 @@ function UserMenu({ rail }: { rail: boolean }) {
           <DropdownMenu.Item asChild className={menuItem}>
             <Link href={href('/settings#sessions')}>Sessions and security</Link>
           </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <ThemeMenuItems itemClassName={menuItem} />
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>
             <LogOut className="size-3.5" aria-hidden />

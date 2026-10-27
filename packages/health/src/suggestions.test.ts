@@ -59,11 +59,11 @@ describe('buildSuggestions', () => {
       players: { trend: 'better', change: 0.3 },
     });
     expect(growing.find((s) => s.kind === 'ads')?.title).toMatch(/same ad budget/);
-    const unstable = buildSuggestions({
+    const homeLed = buildSuggestions({
       ...base,
       runningCampaigns: 1,
-      adVerdict: 'fix_stability_first',
+      adVerdict: 'lower_ad_spend',
     });
-    expect(unstable.find((s) => s.kind === 'ads')?.title).toMatch(/Hold ad spend/);
+    expect(homeLed.find((s) => s.kind === 'ads')?.title).toMatch(/lower the ad budget/);
   });
 });

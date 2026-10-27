@@ -1,18 +1,20 @@
 'use client';
 
 import type {
+  AcquisitionGroup,
   AdReadinessDto,
   AdVerdict,
   CampaignPlanDto,
   ProjectDto,
   SaveCampaignPlanRequest,
 } from '@luaflow/contracts';
-import { Check, Megaphone, Minus, Plus, X } from 'lucide-react';
+import { Megaphone, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
+import { InfoTip } from '@/components/dash/hint';
 import { DemoDataBadge, EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
@@ -23,16 +25,33 @@ import { useAdReadiness, useCampaignPlanMutations, useCampaignPlans } from '@/li
 import { InsightSection } from './metrics';
 
 const verdictText: Record<AdVerdict, { title: string; tone: string }> = {
-  small_test: { title: 'Ready for a small test', tone: 'text-ok' },
-  fix_onboarding_first: { title: 'Fix the first session first', tone: 'text-warn' },
-  fix_stability_first: { title: 'Fix crashes first', tone: 'text-danger' },
-  collect_more_data: { title: 'Not enough data yet', tone: 'text-fg-2' },
+  lower_ad_spend: { title: 'Lower ad spend', tone: 'text-ok' },
+  keep_ad_spend: { title: 'Keep the budget as it is', tone: 'text-fg' },
+  ads_carry_growth: { title: 'Ads carry growth for now', tone: 'text-warn' },
+  try_small_test: { title: 'Try a small ad test', tone: 'text-accent' },
+  skip_ads: { title: 'No need to pay for players yet', tone: 'text-ok' },
+  collect_more_data: { title: 'Not enough players yet', tone: 'text-fg-2' },
+  no_source_data: { title: 'Waiting for acquisition data', tone: 'text-fg-2' },
 };
 
+/** One colour per acquisition group: Home and organic sources from the chart scale, paid ads in amber so they stand apart. */
+const GROUP_COLOR: Record<AcquisitionGroup, string> = {
+  home: 'var(--color-chart-1)',
+  ads: 'var(--color-warn)',
+  search: 'var(--color-chart-2)',
+  charts: 'var(--color-chart-3)',
+  friends: 'var(--color-chart-4)',
+  other: 'var(--color-chart-5)',
+};
+
+const whole = new Intl.NumberFormat('en');
+const pct = (share: number) => `${Math.round(share * 100)}%`;
+
 /**
- * Whether paying for players makes sense yet, from measured retention and stability only.
- * ShipLua has no ad account access: it never starts, pauses or changes a campaign, and never
- * shows cost per install or return on ad spend it cannot measure.
+ * Should the game run ads, and how much: read from where new players come from. When Home
+ * recommendations already bring more players than ads, spend can come down. ShipLua has no ad
+ * account access: it never starts, pauses or changes a campaign, and never shows cost per
+ * install or return on ad spend it cannot measure.
  */
 export function AdReadiness({ project }: { project: ProjectDto }) {
   const { org } = useOrg();
@@ -40,8 +59,8 @@ export function AdReadiness({ project }: { project: ProjectDto }) {
   return (
     <InsightSection
       id="ads"
-      title="Advertising readiness"
-      note="Before paying for players: does the game keep the ones it already gets?"
+      title="Ads and acquisition"
+      note="Where new players come from, and what that means for your ad budget."
     >
       <QueryState query={readiness} permission="read analytics">
         {(data) => <Readiness data={data} project={project} />}
@@ -53,61 +72,123 @@ export function AdReadiness({ project }: { project: ProjectDto }) {
 
 function Readiness({ data, project }: { data: AdReadinessDto; project: ProjectDto }) {
   const verdict = verdictText[data.verdict];
-  const measured = data.checks.some((check) => check.value !== null);
+  const { mix } = data;
   return (
-    <div className="rounded-lg bg-surface hairline">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
+    <div className="overflow-hidden rounded-xl bg-surface hairline shadow-panel">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3.5">
         <div className="min-w-0">
-          <p className={cn('text-sm font-semibold', verdict.tone)}>{verdict.title}</p>
-          <p className="mt-0.5 max-w-2xl text-sm text-fg-2">
-            {data.headline.replace(/^Not enough data yet\.\s*/, '')}
+          <p className={cn('text-[15px] font-semibold tracking-[-0.01em]', verdict.tone)}>
+            {verdict.title}
           </p>
+          <p className="mt-1 max-w-2xl text-sm text-fg-2">{data.headline}</p>
         </div>
         <div className="flex items-center gap-2">
           {data.isMock ? <DemoDataBadge label="Demo numbers" /> : null}
-          {measured ? (
+          {mix ? (
             <AskAiButton
               projectId={project.id}
-              question={`Is ${project.name} ready for a small paid promotion test? Use the measured retention and crash numbers, say which bars come from Roblox benchmarks and which are rules of thumb, and tell me what to fix first if it is not ready.`}
+              question={`Look at where ${project.name}'s new players come from (Home recommendations versus ads) and tell me whether to lower, keep or raise ad spend, by how much per step, and how to check the result. Say what you cannot know without our spend numbers.`}
             >
               Ask why
             </AskAiButton>
           ) : null}
         </div>
       </div>
-      <ul className={cn('divide-y divide-line', !measured && 'hidden')}>
-        {data.checks.map((check) => (
-          <li key={check.metric} className="flex gap-3 px-4 py-2.5 text-sm">
-            <span className="mt-0.5" aria-hidden>
-              {check.passes === true ? (
-                <Check className="size-4 text-ok" />
-              ) : check.passes === false ? (
-                <X className="size-4 text-danger" />
-              ) : (
-                <Minus className="size-4 text-fg-3" />
-              )}
-            </span>
-            <span className="sr-only">
-              {check.passes === true
-                ? 'Passes'
-                : check.passes === false
-                  ? 'Below the bar'
-                  : 'No data'}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-fg-2">{check.text}</p>
+      {mix && mix.totalPlayers > 0 ? (
+        <div className="grid gap-6 border-b border-line px-4 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-xs text-fg-3">
+              {whole.format(Math.round(mix.totalPlayers))} new players in the last {mix.days} days,
+              by source
+              <InfoTip title="Where this comes from">
+                Roblox’s Analytics Query API: unique players by acquisition source. Players who came
+                back through Continue play are left out, so the shares are new players only.
+              </InfoTip>
+            </p>
+            <div
+              className="mt-2 flex h-3 overflow-hidden rounded-full bg-surface-2"
+              role="img"
+              aria-label={mix.groups.map((g) => `${g.label} ${pct(g.share)}`).join(', ')}
+            >
+              {mix.groups.map((g) => (
+                <span
+                  key={g.group}
+                  style={{ width: `${g.share * 100}%`, background: GROUP_COLOR[g.group] }}
+                  className="h-full first:rounded-l-full last:rounded-r-full"
+                />
+              ))}
             </div>
-          </li>
-        ))}
-      </ul>
-      <div className="border-t border-line px-4 py-3">
-        <p className="text-xs font-medium text-fg-3">What this cannot tell you</p>
-        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-fg-3">
+            <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-3">
+              {mix.groups.map((g) => (
+                <li key={g.group} className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ background: GROUP_COLOR[g.group] }}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-fg-2">{g.label}</span>
+                  <span className="text-fg tabular-nums">{pct(g.share)}</span>
+                </li>
+              ))}
+            </ul>
+            <details className="mt-3 text-xs text-fg-3">
+              <summary className="cursor-pointer select-none hover:text-fg-2">
+                Every source as Roblox names it
+              </summary>
+              <ul className="mt-2 space-y-1">
+                {mix.sources.map((source) => (
+                  <li key={source.source} className="flex justify-between gap-3 tabular-nums">
+                    <span>
+                      {source.label}
+                      {source.group === 'returning' ? ' (returning players, not counted)' : ''}
+                    </span>
+                    <span>{whole.format(Math.round(source.players))}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </div>
+          {data.advice.length > 0 ? (
+            <div className="rounded-lg bg-bg-subtle p-3 hairline">
+              <p className="text-xs font-medium text-fg">What to do with the budget</p>
+              <ol className="mt-2 space-y-2 text-[13px] leading-5 text-fg-2">
+                {data.advice.map((line, index) => (
+                  <li key={line} className="flex gap-2">
+                    <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-brand/15 text-2xs font-medium text-accent">
+                      {index + 1}
+                    </span>
+                    {line}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+        </div>
+      ) : data.advice.length > 0 ? (
+        <ul className="list-disc space-y-1 border-b border-line px-4 py-3 pl-8 text-sm text-fg-2">
+          {data.advice.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+      {data.checks.some((check) => check.value !== null) ? (
+        <div className="flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-4 py-2.5 text-xs text-fg-3">
+          <span className="font-medium text-fg-2">For context</span>
+          {data.checks.map((check) => (
+            <span key={check.metric}>{check.text}</span>
+          ))}
+        </div>
+      ) : null}
+      <details className="px-4 py-3">
+        <summary className="cursor-pointer text-xs font-medium text-fg-3 select-none hover:text-fg-2">
+          What this cannot tell you
+        </summary>
+        <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-fg-3">
           {data.limits.map((limit) => (
             <li key={limit}>{limit}</li>
           ))}
         </ul>
-      </div>
+      </details>
     </div>
   );
 }

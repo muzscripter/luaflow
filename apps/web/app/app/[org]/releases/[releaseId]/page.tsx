@@ -133,7 +133,7 @@ function Settings({ release }: { release: ReleaseDetailDto }) {
         id="release-date-edit"
         type="date"
         defaultValue={release.targetDate ?? ''}
-        className="[color-scheme:dark]"
+
         onChange={(event) => save({ targetDate: event.target.value || null })}
       />
       <label className="block text-xs text-fg-3" htmlFor="release-status-edit">

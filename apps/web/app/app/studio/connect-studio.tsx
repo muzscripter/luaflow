@@ -10,7 +10,8 @@ import { useState, type FormEvent } from 'react';
 import { Wordmark } from '@/components/brand';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { CodeInput } from '@/components/ui/code-input';
+import { Field } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatStudioCode } from '@/lib/studio';
 import { keys, useMe, useOrgs } from '@/lib/queries';
@@ -157,16 +158,18 @@ export function ConnectStudio() {
                     htmlFor="studio-code"
                     error={lookupError ?? undefined}
                   >
-                    <Input
+                    <CodeInput
                       id="studio-code"
-                      value={code}
-                      onChange={(event) => setCode(formatStudioCode(event.target.value))}
+                      groups={[4, 4]}
+                      size="md"
+                      numeric={false}
+                      normalize={(raw) => formatStudioCode(raw).replace('-', '')}
+                      value={code.replace('-', '')}
+                      onChange={(raw) => setCode(formatStudioCode(raw))}
                       required
                       autoFocus={!code}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="BKFW-QPTM"
-                      className="font-mono text-base tracking-[0.2em] uppercase"
+                      invalid={Boolean(lookupError)}
+                      aria-describedby={lookupError ? 'studio-code-error' : undefined}
                     />
                   </Field>
                   {pairing.data ? (
