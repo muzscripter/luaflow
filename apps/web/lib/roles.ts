@@ -20,7 +20,7 @@ export const ROLES: { role: OrgRoleDto; label: string; description: string }[] =
   {
     role: 'DEVELOPER',
     label: 'Developer',
-    description: 'Work on tasks, run audits and triage findings.',
+    description: 'Work on tasks, run code reviews and triage findings.',
   },
   {
     role: 'ANALYST',

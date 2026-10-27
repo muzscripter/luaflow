@@ -25,8 +25,8 @@ export default function MonetizationPage() {
             );
             return audited.length === 0 ? (
               <EmptyState icon={Coins} title="No reviewed experiences">
-                Run an audit to see which developer products and game passes your scripts use and
-                whether purchases are handled safely.
+                Run a code review from the Studio plugin to see which developer products and game
+                passes your scripts use and whether purchases are handled safely.
               </EmptyState>
             ) : (
               <MonetizationTable projects={audited} />

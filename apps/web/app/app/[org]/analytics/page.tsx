@@ -263,8 +263,7 @@ function GuardianSection({ project }: { project: ProjectDto }) {
           >
             {data.runs.length === 0 ? (
               <EmptyState icon={ShieldCheck} title="No finished code review yet">
-                Upload an export of this experience, or review it from the Studio plugin, and the
-                trend starts here.
+                Press Check this place in the Studio plugin and the trend starts here.
               </EmptyState>
             ) : (
               <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
