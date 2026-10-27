@@ -198,7 +198,7 @@ function ScheduledRow({ item, checkEvery }: { item: ScheduledAgentDto; checkEver
                 { onSettled: () => void refresh() },
               )
             }
-            className="h-7 w-32 text-xs"
+            className="w-36"
           >
             {SCHEDULES.map((schedule) => (
               <option key={schedule} value={schedule}>

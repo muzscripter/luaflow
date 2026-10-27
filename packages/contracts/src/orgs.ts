@@ -82,6 +82,9 @@ export const MemberDtoSchema = z.object({
   userId: IdSchema,
   email: z.string(),
   displayName: z.string(),
+  username: z.string().nullable(),
+  /** What the member does in this studio, in their words. */
+  title: z.string().nullable(),
   role: OrgRoleSchema,
   joinedAt: z.iso.datetime(),
 });

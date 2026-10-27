@@ -108,10 +108,15 @@ export class LibraryService {
           })
         ).map((run) => run.conversationId),
       );
+      const firstWords = await this.firstWords(
+        tx,
+        orgId,
+        chats.filter((chat) => !chat.title).map((chat) => chat.id),
+      );
       const chatItem = (chat: (typeof chats)[number]): LibraryItemDto => ({
         kind: 'conversation',
         id: chat.id,
-        title: chat.title ?? 'Untitled conversation',
+        title: chat.title ?? firstWords.get(chat.id) ?? 'Untitled conversation',
         project: chat.projectId
           ? { id: chat.projectId, name: projectNames.get(chat.projectId) ?? 'Experience' }
           : null,
@@ -204,10 +209,18 @@ export class LibraryService {
     const row = await withTenant(this.db, orgId, (tx) =>
       tx.memberPreference.findUnique({
         where: { orgId_userId: { orgId, userId: ctx.membership.userId } },
+        include: { agentProject: { select: { id: true, name: true, deletedAt: true } } },
       }),
     );
+    const project = row?.agentProject && !row.agentProject.deletedAt ? row.agentProject : null;
     return {
       defaultModel: row?.defaultModel ?? null,
+      agent: {
+        name: row?.agentName ?? null,
+        instructions: row?.agentInstructions ?? null,
+        tone: row?.agentTone ?? 'BALANCED',
+        project: project ? { id: project.id, name: project.name } : null,
+      },
       notifications: {
         approvals: row?.notifyApprovals ?? true,
         agentResults: row?.notifyAgentResults ?? true,
@@ -235,7 +248,12 @@ export class LibraryService {
     const orgId = ctx.org.id;
     const userId = ctx.membership.userId;
     const n = input.notifications ?? {};
+    const agent = input.agent ?? {};
     const data = {
+      ...(agent.name !== undefined ? { agentName: agent.name } : {}),
+      ...(agent.instructions !== undefined ? { agentInstructions: agent.instructions } : {}),
+      ...(agent.tone !== undefined ? { agentTone: agent.tone } : {}),
+      ...(agent.projectId !== undefined ? { agentProjectId: agent.projectId } : {}),
       ...(input.defaultModel !== undefined ? { defaultModel: input.defaultModel } : {}),
       ...(n.approvals !== undefined ? { notifyApprovals: n.approvals } : {}),
       ...(n.agentResults !== undefined ? { notifyAgentResults: n.agentResults } : {}),
@@ -243,13 +261,20 @@ export class LibraryService {
       ...(n.weeklyDigest !== undefined ? { notifyWeeklyDigest: n.weeklyDigest } : {}),
       ...(n.productNews !== undefined ? { notifyProductNews: n.productNews } : {}),
     };
-    await withTenant(this.db, orgId, (tx) =>
-      tx.memberPreference.upsert({
+    await withTenant(this.db, orgId, async (tx) => {
+      if (agent.projectId) {
+        const project = await tx.project.findFirst({
+          where: { orgId, id: agent.projectId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!project) throw new AppError('not_found', PROJECT_NOT_FOUND);
+      }
+      await tx.memberPreference.upsert({
         where: { orgId_userId: { orgId, userId } },
         create: { orgId, userId, ...data },
         update: data,
-      }),
-    );
+      });
+    });
     return this.preferences(ctx);
   }
 
@@ -274,6 +299,24 @@ export class LibraryService {
         update: data,
       });
     });
+  }
+
+  /** What an unnamed conversation is called: the first words the member wrote. */
+  private async firstWords(
+    tx: TransactionClient,
+    orgId: string,
+    conversationIds: string[],
+  ): Promise<Map<string, string>> {
+    if (conversationIds.length === 0) return new Map();
+    const rows = await tx.conversationMessage.findMany({
+      where: { orgId, conversationId: { in: conversationIds }, role: 'USER' },
+      orderBy: { createdAt: 'asc' },
+      distinct: ['conversationId'],
+      select: { conversationId: true, text: true },
+    });
+    return new Map(
+      rows.map((row) => [row.conversationId, row.text.trim().split(/\s+/).slice(0, 8).join(' ')]),
+    );
   }
 
   private async projectNames(
