@@ -5,11 +5,10 @@ const COLUMNS = [
   {
     title: 'Product',
     links: [
-      { href: '/#ai-operations', label: 'AI operations' },
-      { href: '/#studio', label: 'Studio management' },
-      { href: '/#liveops', label: 'LiveOps' },
-      { href: '/#guardian', label: 'Guardian audits' },
-      { href: '/#status', label: 'What’s available' },
+      { href: '/#what', label: 'What ShipLua does' },
+      { href: '/#try', label: 'Try Guardian' },
+      { href: '/#agents', label: 'Coding agents' },
+      { href: '/experiences', label: 'Experiences' },
       { href: '/pricing', label: 'Pricing' },
     ],
   },
@@ -26,6 +25,8 @@ const COLUMNS = [
     links: [
       { href: '/security', label: 'Security model' },
       { href: '/docs/data-handling', label: 'Data handling' },
+      { href: '/privacy', label: 'Privacy policy' },
+      { href: '/terms', label: 'Terms of service' },
       { href: '/contact', label: 'Contact' },
     ],
   },
