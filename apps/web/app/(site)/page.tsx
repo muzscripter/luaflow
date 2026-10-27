@@ -6,6 +6,7 @@ import { BRAND_BUTTON } from '@/components/site/cta';
 import { Faq } from '@/components/site/faq';
 import { GlassFold } from '@/components/site/fx/glass-fold';
 import { LogoCloud } from '@/components/site/logo-cloud';
+import { RevenuePreview } from '@/components/site/preview/revenue-preview';
 import { ExperimentPreview } from '@/components/site/preview/experiment-preview';
 import { FunnelPreview } from '@/components/site/preview/funnel-preview';
 import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game';
@@ -191,6 +192,40 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal">
             <ProductTour tabs={tabs} />
+          </div>
+        </div>
+      </section>
+
+      {/* Robux */}
+      <section id="revenue" className="scroll-mt-14">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+          <div className="site-reveal">
+            <h2 className="t-hero-2 max-w-[14ch]">Earn more Robux from the players you have.</h2>
+            <p className="t-lead mt-4 max-w-[46ch]">
+              See Robux per day and who pays, straight from Roblox, with every update on the chart.
+            </p>
+            <ul className="site-stagger mt-8 space-y-4 text-sm leading-6 text-fg-2">
+              <li>
+                <span className="font-medium text-fg">Know what moved revenue.</span> Each release
+                is marked, so a jump after the trading board or a dip after a price change is plain
+                to see.
+              </li>
+              <li>
+                <span className="font-medium text-fg">Test prices before everyone sees them.</span>{' '}
+                Split players between two bundles or game pass prices and keep the one that earns
+                more without hurting retention.
+              </li>
+              <li>
+                <span className="font-medium text-fg">Catch broken purchases.</span> Code reviews
+                flag purchase handlers that can lose a player&rsquo;s Robux before you ship.
+              </li>
+            </ul>
+          </div>
+          <div className="site-reveal">
+            <RevenuePreview />
+            <p className="mt-3 text-center text-xs text-fg-3">
+              Example Monetization page with illustrative numbers.
+            </p>
           </div>
         </div>
       </section>

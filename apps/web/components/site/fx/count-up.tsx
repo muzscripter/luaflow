@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react';
  * write textContent directly; React never re-renders while it counts.
  */
 
-export type CountFormat = 'compact' | 'integer' | 'percent' | 'minutes';
+export type CountFormat = 'compact' | 'integer' | 'decimal' | 'percent' | 'minutes';
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const integer = new Intl.NumberFormat('en-US');
@@ -19,6 +19,8 @@ export function formatCount(value: number, format: CountFormat, decimals = 1): s
       return compact.format(value);
     case 'integer':
       return integer.format(Math.round(value));
+    case 'decimal':
+      return value.toFixed(decimals);
     case 'percent':
       return `${value.toFixed(decimals)}%`;
     case 'minutes':

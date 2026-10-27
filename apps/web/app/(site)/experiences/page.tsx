@@ -1,7 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ExperienceGrid } from '@/components/site/experience-grid';
 import { ExperienceSphere } from '@/components/site/experience-sphere';
 import { CountUp } from '@/components/site/fx/count-up';
 import { GameMarquee } from '@/components/site/game-marquee';
@@ -33,25 +32,16 @@ export default async function ExperiencesPage() {
               duration={1800}
               className="font-medium text-fg tabular-nums"
             />{' '}
-            people are playing these {examples.length} games this minute. Drag the sphere to look
-            around. They are public Roblox games shown as examples, not ShipLua customers.
+            people are playing these {examples.length} games right now. Drag the sphere to look
+            around. Public Roblox games, shown as examples, not ShipLua customers.
           </p>
         ) : null}
       </div>
 
       {examples.length > 0 ? (
-        <>
-          <section className="site-reveal pt-6 pb-10 md:pb-16">
-            <ExperienceSphere games={examples} fallback={<GameMarquee games={examples} />} />
-          </section>
-          <section className="mx-auto max-w-[1200px] px-4 pb-20 sm:px-6 md:pb-28">
-            <div className="site-reveal mb-8 flex flex-wrap items-end justify-between gap-3">
-              <h2 className="t-h2">Most played this minute</h2>
-              <p className="text-xs text-fg-4">Live from Roblox, refreshed every two minutes</p>
-            </div>
-            <ExperienceGrid games={examples} />
-          </section>
-        </>
+        <section className="pt-6 pb-16 md:pb-24">
+          <ExperienceSphere games={examples} fallback={<GameMarquee games={examples} />} />
+        </section>
       ) : (
         <div className="mx-auto max-w-[1200px] px-4 pb-12 sm:px-6">
           <div className="rounded-xl bg-surface px-6 py-14 text-center hairline">
