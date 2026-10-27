@@ -42,3 +42,4 @@ export {
 } from './experimentation/resolver.js';
 export type { ExperimentationAuthorizer } from './experimentation/access.js';
 export * from './query/index.js';
+export { segmentQueryFilter } from './experimentation/segment-filter.js';

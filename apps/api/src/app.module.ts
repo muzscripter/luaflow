@@ -13,6 +13,7 @@ import {
 } from '@luaflow/assistant';
 import {
   AnalyticsQueryService,
+  segmentQueryFilter,
   AnomaliesService,
   DashboardsService,
   SavedAnalysesService,
@@ -863,7 +864,10 @@ class CoreModule {
           provide: ANALYTICS_QUERY,
           inject: [ORGS],
           useFactory: (orgs: OrgsService) =>
-            new AnalyticsQueryService(deps.db, orgs, deps.clock ? { clock: deps.clock } : {}),
+            new AnalyticsQueryService(deps.db, orgs, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              segments: segmentQueryFilter(deps.clock),
+            }),
         },
         {
           provide: ANALYTICS_SAVED,

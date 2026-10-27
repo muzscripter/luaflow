@@ -167,6 +167,63 @@ describe('analytics query API', () => {
     expect(anomalies.json<{ items: unknown[] }>().items).toEqual([]);
   });
 
+  it('filters SDK metrics to a segment', async () => {
+    const owner = await signup(t);
+    const { orgId, projectId, base } = await experience(owner);
+    await seed(orgId, projectId);
+    const keys = await withTenant(t.db, orgId, async (tx) => {
+      const rows = await tx.analyticsEvent.findMany({
+        where: { orgId, projectId, category: 'session_start' },
+        select: { playerKey: true },
+      });
+      const payer = await tx.analyticsEvent.findFirstOrThrow({
+        where: { orgId, projectId, category: 'purchase' },
+        select: { playerKey: true },
+      });
+      await tx.analyticsPlayer.createMany({
+        data: rows.map((r) => ({
+          orgId,
+          projectId,
+          playerKey: r.playerKey!,
+          firstSeenAt: new Date('2026-10-10T10:00:00Z'),
+          lastSeenAt: new Date(),
+          robuxSpent: r.playerKey === payer.playerKey ? 80 : 0,
+          purchases: r.playerKey === payer.playerKey ? 1 : 0,
+        })),
+      });
+      return rows.length;
+    });
+    expect(keys).toBe(2);
+    const segment = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/projects/${projectId}/segments`,
+      {
+        name: 'Payers',
+        definition: {
+          type: 'group',
+          op: 'and',
+          conditions: [{ type: 'condition', field: 'is_payer', operator: 'eq', value: true }],
+        },
+      },
+    );
+    expect(segment.statusCode, segment.body).toBe(201);
+    const segmentId = segment.json<{ segment: { id: string } }>().segment.id;
+    const filtered = await call(t, owner, 'POST', `${base}/query`, { ...query, segmentId });
+    expect(filtered.statusCode, filtered.body).toBe(200);
+    expect(
+      filtered
+        .json<{ series: { points: { value: number }[] }[] }>()
+        .series[0]?.points.map((p) => p.value),
+    ).toEqual([1, 0]);
+    const unknown = await call(t, owner, 'POST', `${base}/query`, {
+      ...query,
+      segmentId: uuidv7(),
+    });
+    expect(unknown.statusCode).toBe(404);
+  });
+
   it('returns 404 to other studios, even for their own org with this experience', async () => {
     const owner = await signup(t);
     const { orgId, projectId, base } = await experience(owner);
