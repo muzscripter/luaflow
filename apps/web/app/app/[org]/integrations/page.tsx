@@ -1,7 +1,12 @@
 'use client';
 
-import type { ConnectionDto, ConnectionOptionsDto, ProjectDto } from '@luaflow/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type {
+  ConnectionDto,
+  ConnectionOptionsDto,
+  ProjectDto,
+  SignInMethods,
+} from '@luaflow/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, KeyRound, Loader2, LogIn, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -16,7 +21,7 @@ import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
-import { Panel } from '@/components/ui/misc';
+import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
 import { timeAgo } from '@/lib/format';
@@ -35,7 +40,7 @@ export default function IntegrationsPage() {
     <>
       <PageHeader
         title="Integrations"
-        description="Give ShipLua read-only access to your games’ Roblox data. This is separate from signing in to ShipLua with Roblox, which only proves who you are. ShipLua never asks for your Roblox password or cookie."
+        description="Give ShipLua read-only access to your games’ Roblox data. Accounts and keys here only read game data. Signing in is separate: each ShipLua account has one Roblox account for that, set in Account settings. ShipLua never asks for your Roblox password or cookie."
       />
       <PageBody className="space-y-6">
         <Suspense>
@@ -225,7 +230,7 @@ function OAuthCard({
       <form onSubmit={onSubmit} className="space-y-3">
         <p className="text-sm text-fg-2">
           {accounts.length
-            ? 'Go through Roblox again with the same account to change which experiences ShipLua may read, or sign in as another account or group owner.'
+            ? 'Go through Roblox again with the same account to change which experiences ShipLua may read, or connect another account or group owner for data only. That never changes how you sign in.'
             : 'You’ll go to roblox.com, pick which experiences ShipLua may read, and come straight back. You can remove access from Roblox or here at any time.'}
         </p>
         <Field label="Link to experience" htmlFor="oauth-project">
@@ -392,6 +397,16 @@ function ConnectionRow({
       apiFetch(`/orgs/${org.id}/connections/${connection.id}`, { method: 'DELETE', csrfToken }),
     onSettled: refresh,
   });
+  const methods = useQuery({
+    queryKey: keys.signInMethods,
+    queryFn: () => apiFetch<SignInMethods>('/auth/methods'),
+  });
+  // The same Roblox account this member signs in with, granting data access as well.
+  const isYourSignIn =
+    connection.robloxOwner !== null &&
+    (methods.data?.identities ?? []).some(
+      (i) => i.provider === 'roblox' && i.subject === connection.robloxOwner?.userId,
+    );
   const error = check.error ?? link.error ?? revoke.error;
   const linked = projects.filter((p) => connection.projectIds.includes(p.id));
   const unlinked = projects.filter(
@@ -405,6 +420,7 @@ function ConnectionRow({
           <p className="flex flex-wrap items-center gap-2 text-sm text-fg">
             <span className="truncate">{connection.label}</span>
             {connection.isMock ? <DemoDataBadge label="Demo data" /> : null}
+            {isYourSignIn ? <Tag>Your sign-in account</Tag> : null}
           </p>
           <p className="mt-0.5 text-xs text-fg-3">
             {methodLabel(connection.method)}

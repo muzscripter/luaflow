@@ -92,7 +92,7 @@ export function ConnectRobloxAction({
           ) : (
             <LogIn aria-hidden />
           )}
-          {existing ? 'Another Roblox account' : 'Connect with Roblox'}
+          {existing ? 'Use a different Roblox account' : 'Connect with Roblox'}
         </Button>
       </div>
       <FormError

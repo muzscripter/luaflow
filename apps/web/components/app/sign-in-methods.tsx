@@ -51,7 +51,10 @@ export function SignInMethodsPanel() {
 
   return (
     <section id="sign-in" className="scroll-mt-16">
-      <Panel title="Sign-in methods" description="Ways you can log in to this account.">
+      <Panel
+        title="Sign-in methods"
+        description="One ShipLua account, more than one way in. Your email and your Roblox account both open this same account, and you can link one Roblox account to it. To switch to another, disconnect this one first."
+      >
         <FormError message={error} />
         {connected && connected in PROVIDER_NAME && !error ? (
           <p role="status" className="mb-3 text-sm text-ok">
@@ -93,7 +96,7 @@ export function SignInMethodsPanel() {
                         <p className="text-fg">{PROVIDER_NAME[provider]}</p>
                         <p className="truncate text-xs text-fg-3">
                           {identity
-                            ? `${identity.label ?? 'Connected'}${identity.lastUsedAt ? `, last used ${timeAgo(identity.lastUsedAt)}` : ''}`
+                            ? `${identity.label ? (provider === 'roblox' ? `@${identity.label}` : identity.label) : 'Connected'}${identity.lastUsedAt ? `, last used ${timeAgo(identity.lastUsedAt)}` : ''}`
                             : 'Not connected'}
                         </p>
                       </div>
