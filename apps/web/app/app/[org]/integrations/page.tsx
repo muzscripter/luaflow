@@ -298,9 +298,41 @@ function ApiKeyCard({ projects }: { projects: ProjectDto[] }) {
         <Field label="Link to experience" htmlFor="key-project">
           <ProjectSelect id="key-project" projects={projects} />
         </Field>
+        <details className="rounded-md bg-bg-subtle px-3 py-2 text-xs text-fg-2 hairline">
+          <summary className="cursor-pointer text-fg">How to make the key</summary>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-4">
+            <li>
+              On the Creator Hub, open{' '}
+              <a
+                href="https://create.roblox.com/dashboard/credentials"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-fg underline underline-offset-4"
+              >
+                Open Cloud, API keys
+              </a>{' '}
+              and create a key. Make it as yourself, or as the group that owns the game.
+            </li>
+            <li>
+              Add the experiences ShipLua should read, and give each only these read permissions:
+              <ul className="mt-1 space-y-0.5 font-mono text-2xs text-fg-3">
+                <li>universe.analytics:read (players, retention, revenue)</li>
+                <li>developer-product:read</li>
+                <li>game-pass:read</li>
+              </ul>
+            </li>
+            <li>Leave every write permission off. ShipLua never needs one.</li>
+            <li>
+              Copy the key and paste it here. Roblox turns a key off after 60 days without use;
+              ShipLua uses it daily, so that only happens if you disconnect it.
+            </li>
+          </ol>
+          <p className="mt-2 text-fg-3">
+            Creator Hub labels can differ slightly from the permission names above.
+          </p>
+        </details>
         <p className="text-xs text-fg-3">
-          Give the key read permissions only. It is encrypted before it is stored and never shown
-          again.
+          The key is encrypted before it is stored and never shown again.
         </p>
         <FormError
           message={error && Object.keys(fieldErrors).length === 0 ? error.message : null}

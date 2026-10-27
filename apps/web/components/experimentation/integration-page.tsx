@@ -1,13 +1,24 @@
 'use client';
 
 import type { AnalyticsEnvironmentDto, IngestKeyDto, SdkStatusDto } from '@luaflow/contracts';
-import { AlertTriangle, Check, KeyRound, Loader2, Plus, RefreshCw, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  KeyRound,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Dialog } from 'radix-ui';
 import { Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { useShellLayout } from '@/components/app/shell-layout';
+import { useExperience } from '@/components/experience/experience-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -175,6 +186,40 @@ function CopyLine({ label, value }: { label: string; value: string }) {
   );
 }
 
+/**
+ * Setup with the agent: it walks through the steps and checks the install with the SDK status
+ * tool. The key itself goes into Roblox Secrets by hand, never into the chat.
+ */
+function AgentSetup() {
+  const layout = useShellLayout();
+  const { project } = useExperience();
+  return (
+    <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="font-medium text-fg">
+          Prefer a guide? Let ShipLua’s agent walk you through it
+        </p>
+        <p className="mt-0.5 text-fg-3">
+          It explains each step and checks whether events arrive. Store the ingest key in Roblox
+          Secrets yourself; don’t paste it into the chat or any AI tool.
+        </p>
+      </div>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() =>
+          layout.askAgent(
+            `Walk me through setting up the ShipLua SDK for ${project.name}, one step at a time. After I say a step is done, check the SDK status and tell me what you see. Don't ask me for the ingest key; I'll store it in Roblox Secrets myself.`,
+          )
+        }
+      >
+        <Sparkles aria-hidden />
+        Set up with the agent
+      </Button>
+    </div>
+  );
+}
+
 function SetupSteps({ status, onCreate }: { status: SdkStatusDto; onCreate: () => void }) {
   const { can } = useOrg();
   const keys = activeKeys(status.keys);
@@ -186,6 +231,7 @@ function SetupSteps({ status, onCreate }: { status: SdkStatusDto; onCreate: () =
       description="Five steps, about ten minutes. The status on the right updates as events arrive."
       bodyClassName="p-0"
     >
+      <AgentSetup />
       <ol>
         <Step number={1} title="Create an ingest key" done={hasKey}>
           <p>
