@@ -1,4 +1,5 @@
 import type { AssistantTaskDto as AssistantTask, EvidenceRefDto } from '@luaflow/contracts';
+import { PLAYBOOK_PRIMER } from '@luaflow/playbook';
 
 export interface PromptProfile {
   genre: string | null;
@@ -154,5 +155,5 @@ export function buildPrompt(ctx: PromptContext): BuiltPrompt {
   if (ctx.question) {
     body += `\n\nStudio question: ${ctx.question}`;
   }
-  return { system: SYSTEM, user: body, refs };
+  return { system: `${SYSTEM}\n\n${PLAYBOOK_PRIMER}`, user: body, refs };
 }

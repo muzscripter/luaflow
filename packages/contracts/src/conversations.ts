@@ -49,7 +49,7 @@ export type AiModelsDto = z.infer<typeof AiModelsSchema>;
 /** A record an answer cites. Only records the run's tools returned can be cited. */
 export const CitedSourceSchema = z.object({
   ref: z.string(),
-  kind: z.enum(['task', 'release', 'event', 'finding', 'experience', 'metric']),
+  kind: z.enum(['task', 'release', 'event', 'finding', 'experience', 'metric', 'playbook']),
   label: z.string(),
   target: z.record(z.string(), z.union([z.string(), z.number()])),
 });

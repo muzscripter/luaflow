@@ -6,6 +6,7 @@ import {
   type McpFindings,
   type McpExperiences,
   type McpWorkLog,
+  type McpPlaybook,
   type McpAnalytics,
   type McpInsights,
   type McpProjects,
@@ -25,6 +26,8 @@ export interface McpServerOptions {
   experiences?: McpExperiences;
   /** The work log; adds start_work, update_work, list_work and get_work when present. */
   workLog?: McpWorkLog;
+  /** The per-game playbook check; adds get_playbook_check when present. */
+  playbook?: McpPlaybook;
 }
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
@@ -77,6 +80,7 @@ export class McpServer {
         ...(options.analytics ? { analytics: options.analytics } : {}),
         ...(options.experiences ? { experiences: options.experiences } : {}),
         ...(options.workLog ? { workLog: options.workLog } : {}),
+        ...(options.playbook ? { playbook: options.playbook } : {}),
       },
       { appUrl: options.appUrl },
     );
