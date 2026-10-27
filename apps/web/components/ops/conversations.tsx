@@ -345,6 +345,11 @@ function ContextBar({
 }) {
   const lookups = useWorkLookups();
   const select = 'w-auto max-w-44 [&>select]:h-7 [&>select]:text-xs';
+  // Only offer a release or event when there is one to pick, so a new studio sees one choice.
+  const releases = lookups.releases.filter(
+    (r) => r.status === 'PLANNED' || r.status === 'IN_PROGRESS' || r.id === value.releaseId,
+  );
+  const events = lookups.events.filter((e) => e.status === 'PLANNED' || e.id === value.eventId);
   return (
     <div
       className="flex flex-wrap items-center gap-1.5"
@@ -364,40 +369,38 @@ function ContextBar({
           </option>
         ))}
       </Select>
-      <Select
-        aria-label="Release"
-        value={value.releaseId}
-        disabled={disabled}
-        onChange={(event) => onChange({ ...value, releaseId: event.target.value })}
-        className={select}
-      >
-        <option value="">No release</option>
-        {lookups.releases
-          .filter(
-            (r) => r.status === 'PLANNED' || r.status === 'IN_PROGRESS' || r.id === value.releaseId,
-          )
-          .map((release) => (
+      {releases.length > 0 ? (
+        <Select
+          aria-label="Release"
+          value={value.releaseId}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...value, releaseId: event.target.value })}
+          className={select}
+        >
+          <option value="">No release</option>
+          {releases.map((release) => (
             <option key={release.id} value={release.id}>
               {release.name}
             </option>
           ))}
-      </Select>
-      <Select
-        aria-label="LiveOps event"
-        value={value.eventId}
-        disabled={disabled}
-        onChange={(event) => onChange({ ...value, eventId: event.target.value })}
-        className={select}
-      >
-        <option value="">No event</option>
-        {lookups.events
-          .filter((e) => e.status === 'PLANNED' || e.id === value.eventId)
-          .map((event) => (
+        </Select>
+      ) : null}
+      {events.length > 0 ? (
+        <Select
+          aria-label="LiveOps event"
+          value={value.eventId}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...value, eventId: event.target.value })}
+          className={select}
+        >
+          <option value="">No event</option>
+          {events.map((event) => (
             <option key={event.id} value={event.id}>
               {event.name}
             </option>
           ))}
-      </Select>
+        </Select>
+      ) : null}
     </div>
   );
 }
