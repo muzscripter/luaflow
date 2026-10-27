@@ -269,6 +269,15 @@ export function useExperimentationMutations(orgId: string, projectId: string, cs
         ),
       onSuccess: invalidate,
     }),
+    acceptProposal: useMutation({
+      mutationFn: async (id: string) =>
+        unwrap<ExperimentDto>(await send(`/experiments/${id}/accept`, 'POST', {}), 'experiment'),
+      onSuccess: invalidate,
+    }),
+    dismissProposal: useMutation({
+      mutationFn: (id: string) => send(`/experiments/${id}/dismiss`, 'POST', {}),
+      onSuccess: invalidate,
+    }),
     decide: useMutation({
       mutationFn: async ({
         id,

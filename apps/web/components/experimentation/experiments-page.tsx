@@ -11,7 +11,7 @@ import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
-import { Skeleton } from '@/components/ui/misc';
+import { Skeleton, Tag } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
 import {
@@ -193,12 +193,13 @@ function ExperimentTable({ experiments, base }: { experiments: ExperimentDto[]; 
                 </Link>
               </td>
               <td className={cn(td, 'font-mono text-xs text-fg-2')}>{experiment.key}</td>
-              <td className={td}>
+              <td className={cn(td, 'whitespace-nowrap')}>
                 <StatusChip
                   tone={status.tone}
                   label={status.label}
                   pulse={experiment.status === 'RUNNING'}
                 />
+                {experiment.proposalPending ? <Tag className="ml-1.5">AI draft</Tag> : null}
               </td>
               <td className={cn(td, 'font-mono text-xs text-fg-2')}>
                 {experiment.targetBuild ?? 'Any'}
@@ -255,11 +256,14 @@ function ExperimentCards({ experiments, base }: { experiments: ExperimentDto[]; 
               >
                 {experiment.name}
               </Link>
-              <StatusChip
-                tone={status.tone}
-                label={status.label}
-                pulse={experiment.status === 'RUNNING'}
-              />
+              <span className="flex shrink-0 items-center gap-1.5">
+                {experiment.proposalPending ? <Tag>AI draft</Tag> : null}
+                <StatusChip
+                  tone={status.tone}
+                  label={status.label}
+                  pulse={experiment.status === 'RUNNING'}
+                />
+              </span>
             </div>
             <p className="truncate font-mono text-xs text-fg-3">{experiment.key}</p>
             <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-2">

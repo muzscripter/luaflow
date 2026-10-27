@@ -4,6 +4,8 @@ import {
   ExperimentMetricSchema,
   type ExperimentDto,
   type ExperimentMetric,
+  type ExperimentPlanDto,
+  type ExperimentPlanRequest,
   type ExperimentResultsDto,
   type ExperimentStatusDto,
   type SaveExperimentRequest,
@@ -29,6 +31,7 @@ import {
 import { orderVariants } from './assignment.js';
 import { checkValue, type ConfigConstraints } from './config-values.js';
 import { computeResults, type VariantAggregate } from './results.js';
+import { estimatePlan, loadBaseline } from './plan.js';
 
 type ExperimentRow = Prisma.ExperimentGetPayload<{
   include: { variants: true; segment: { select: { id: true; name: true } } };
@@ -63,6 +66,8 @@ export function nextStatus(current: Status, action: TransitionAction): Status | 
 }
 
 const NOT_FOUND = 'Experiment not found.';
+/** AI drafts waiting per experience, so an agent cannot flood the list. */
+export const MAX_PENDING_PROPOSALS = 20;
 const INCLUDE = {
   variants: true,
   segment: { select: { id: true, name: true } },
@@ -129,6 +134,8 @@ export class ExperimentsService {
     projectId: string,
     input: SaveExperimentRequest,
     request: RequestMeta,
+    /** Set when an AI drafts it: it then waits for a person to accept it. */
+    proposal?: { proposedBy: string; playbookRef: string | null },
   ): Promise<ExperimentDto> {
     await this.authorizer.assertAllowed(ctx, 'experiment.manage', {}, request);
     checkDates(input);
@@ -136,13 +143,37 @@ export class ExperimentsService {
     try {
       return await withTenant(this.db, orgId, async (tx) => {
         await requireProject(tx, orgId, projectId);
+        if (proposal) {
+          const pending = await tx.experiment.count({
+            where: { orgId, projectId, proposalPending: true },
+          });
+          if (pending >= MAX_PENDING_PROPOSALS) {
+            throw new AppError(
+              'conflict',
+              `This experience already has ${MAX_PENDING_PROPOSALS} AI-drafted tests waiting. Accept or dismiss some first.`,
+            );
+          }
+        }
         if (input.segmentId) {
           await requireUsableSegment(tx, orgId, projectId, input.segmentId, 'segmentId');
         }
         await checkVariantValues(tx, orgId, projectId, input.key, input.variants);
         const id = uuidv7();
         await tx.experiment.create({
-          data: { id, orgId, projectId, ...fields(input), createdById: ctx.membership.userId },
+          data: {
+            id,
+            orgId,
+            projectId,
+            ...fields(input),
+            ...(proposal
+              ? {
+                  proposedBy: proposal.proposedBy.slice(0, 100),
+                  proposalPending: true,
+                  playbookRef: proposal.playbookRef,
+                }
+              : {}),
+            createdById: ctx.membership.userId,
+          },
         });
         await this.writeVariants(tx, orgId, id, input.variants);
         await this.record(
@@ -150,7 +181,7 @@ export class ExperimentsService {
           ctx,
           'experiment.created',
           id,
-          { projectId, key: input.key },
+          { projectId, key: input.key, proposedBy: proposal?.proposedBy.slice(0, 100) ?? null },
           request,
         );
         const row = await this.find(tx, orgId, projectId, id);
@@ -226,6 +257,12 @@ export class ExperimentsService {
         throw new AppError(
           'conflict',
           `A ${existing.status.toLowerCase()} experiment cannot ${input.action}.`,
+        );
+      }
+      if (existing.proposalPending && (input.action === 'schedule' || input.action === 'start')) {
+        throw new AppError(
+          'conflict',
+          'An AI drafted this test. Review and accept it before scheduling or starting it.',
         );
       }
       const data: Prisma.ExperimentUpdateManyMutationInput = { status: to };
@@ -355,6 +392,84 @@ export class ExperimentsService {
     });
   }
 
+  /**
+   * A person accepts an AI draft: it becomes an ordinary draft they own. Starting it is still a
+   * separate step with `experiment.launch`.
+   */
+  async acceptProposal(
+    ctx: MembershipContext,
+    projectId: string,
+    experimentId: string,
+    request: RequestMeta,
+  ): Promise<ExperimentDto> {
+    await this.authorizer.assertAllowed(ctx, 'experiment.manage', {}, request);
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const existing = await this.find(tx, orgId, projectId, experimentId);
+      const updated = await tx.experiment.updateMany({
+        where: { orgId, id: existing.id, proposalPending: true },
+        data: { proposalPending: false },
+      });
+      if (updated.count !== 1) {
+        throw new AppError('conflict', 'This test is not waiting to be accepted.');
+      }
+      await this.record(
+        tx,
+        ctx,
+        'experiment.proposal_accepted',
+        existing.id,
+        { projectId, key: existing.key },
+        request,
+      );
+      const row = await this.find(tx, orgId, projectId, existing.id);
+      const [dto] = await this.toDtos(tx, orgId, [row]);
+      return dto as ExperimentDto;
+    });
+  }
+
+  /** Dismissing an AI draft deletes it: it never reached players, so there is nothing to keep. */
+  async dismissProposal(
+    ctx: MembershipContext,
+    projectId: string,
+    experimentId: string,
+    request: RequestMeta,
+  ): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'experiment.manage', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const existing = await this.find(tx, orgId, projectId, experimentId);
+      const removed = await tx.experiment.deleteMany({
+        where: { orgId, id: existing.id, proposalPending: true, status: 'DRAFT' },
+      });
+      if (removed.count !== 1) {
+        throw new AppError('conflict', 'This test is not waiting to be accepted.');
+      }
+      await this.record(
+        tx,
+        ctx,
+        'experiment.proposal_dismissed',
+        existing.id,
+        { projectId, key: existing.key, proposedBy: existing.proposedBy },
+        request,
+      );
+    });
+  }
+
+  /** How many players and days a test would need, from the last 28 days of SDK data. */
+  async plan(
+    ctx: MembershipContext,
+    projectId: string,
+    input: ExperimentPlanRequest,
+  ): Promise<ExperimentPlanDto> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    const now = this.now();
+    return withTenant(this.db, orgId, async (tx) => {
+      await requireProject(tx, orgId, projectId);
+      return estimatePlan(input, await loadBaseline(tx, orgId, projectId, now));
+    });
+  }
+
   async results(
     ctx: MembershipContext,
     projectId: string,
@@ -376,6 +491,8 @@ export class ExperimentsService {
           guardrailMetrics: MetricList.catch([]).parse(row.guardrailMetrics),
           plannedMde: row.plannedMde,
           variants: orderVariants(row.variants),
+          startedAt: row.startedAt,
+          endedAt: row.endedAt,
         },
         aggregates,
         now,
@@ -487,6 +604,9 @@ export class ExperimentsService {
         value: v.value,
       })),
       exposures: counts.get(row.id) ?? 0,
+      proposedBy: row.proposedBy,
+      proposalPending: row.proposalPending,
+      playbookRef: row.playbookRef,
       createdById: row.createdById,
       updatedAt: row.updatedAt.toISOString(),
     }));

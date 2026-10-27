@@ -6,6 +6,8 @@ import {
   type AnalyticsQuery,
   type AnomalyDto,
   type ExperimentDto,
+  type ExperimentPlanDto,
+  type ExperimentPlanRequest,
   type ExperimentResultsDto,
   type FunnelQuery,
   type FunnelResultDto,
@@ -77,6 +79,7 @@ import {
   searchPlaybook,
 } from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
+import { experimentPlanningTools } from './experiment-tools.js';
 import { z } from 'zod';
 
 /** What the tools read and write. Every call goes through the services' own authorization. */
@@ -175,12 +178,20 @@ export interface McpAnalytics {
     projectId: string,
     experimentId: string,
   ): Promise<ExperimentResultsDto>;
+  /** Always a DRAFT that waits for a person to accept it. */
   draftExperiment(
     ctx: MembershipContext,
     projectId: string,
     input: SaveExperimentRequest,
     origin: DraftOrigin,
+    playbookRef?: string | null,
   ): Promise<ExperimentDto>;
+  /** Players and days a test needs, from recent SDK traffic. */
+  planExperiment(
+    ctx: MembershipContext,
+    projectId: string,
+    input: ExperimentPlanRequest,
+  ): Promise<ExperimentPlanDto>;
   /** ShipLua SDK setup state for an experience, without key labels, prefixes or samples. */
   sdkStatus?(ctx: MembershipContext, projectId: string): Promise<unknown>;
 }
@@ -554,6 +565,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     ...(deps.insights ? insightTools(deps.insights) : []),
     ...playbookTools(deps.playbook),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
+    ...(deps.analytics ? experimentPlanningTools(deps.analytics, deps.playbook) : []),
     ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
   ];
 }
@@ -838,7 +850,7 @@ function analyticsTools(
     {
       name: 'get_experiment_results',
       title: 'Experiment results',
-      description: `Per-variant results with 95% confidence intervals, lift against control, a sample-ratio check, guardrails and the verdict ShipLua computed. Report the verdict as given: "collecting" or "no detectable difference" are answers, not failures. ${ANALYTICS_NOTE}`,
+      description: `Per-variant results with 95% confidence intervals, lift against control, a sample-ratio check, guardrails, the verdict ShipLua computed, caveats, and (once the test ended) the decision the numbers support. Report the verdict and every caveat as given: "collecting" or "no detectable difference" are answers, not failures. Never call a difference significant, or a variant a winner, unless the verdict says so, and never recommend stopping a running test early because it looks good. The suggested decision is for a person to make. ${ANALYTICS_NOTE}`,
       input: z.object({ projectId: IdSchema, experimentId: IdSchema }).strict(),
       action: 'analytics.read',
       run: (caller, args) => {
@@ -850,16 +862,36 @@ function analyticsTools(
       name: 'propose_experiment',
       title: 'Propose an experiment',
       description:
-        'Create an A/B test as a DRAFT: a key (the remote config key the game reads), a hypothesis, 2 to 5 variants with exactly one control and allocations adding up to 100, a primary metric and guardrails. Nothing reaches players: a person with release rights reviews it and starts it in ShipLua. Base it on numbers you fetched, and say which.',
-      input: z.object({ projectId: IdSchema, experiment: SaveExperimentRequestSchema }).strict(),
+        'Draft an A/B test for a person to accept: a key (the remote config key the game reads), a hypothesis, 2 to 5 variants with exactly one control and allocations adding up to 100, a primary metric, guardrails, plannedMde and a plannedEndAt from plan_experiment. When it tests a playbook idea, pass its playbookRef ("playbook:<id>") and only for an idea that fits this game. Nothing reaches players: a person accepts the draft, and someone with release rights starts it. Base it on numbers you fetched, say which, and tell the member it waits for them on the Experiments page.',
+      input: z
+        .object({
+          projectId: IdSchema,
+          experiment: SaveExperimentRequestSchema,
+          playbookRef: z
+            .string()
+            .regex(/^playbook:[a-z0-9-]{1,70}$/)
+            .refine((ref) => playbookEntry(ref.slice('playbook:'.length)) !== undefined, {
+              message: 'Unknown playbook idea',
+            })
+            .nullable()
+            .default(null),
+        })
+        .strict(),
       action: 'experiment.manage',
       draft: true,
       run: (caller, args) => {
-        const { projectId, experiment } = args as {
+        const { projectId, experiment, playbookRef } = args as {
           projectId: string;
           experiment: SaveExperimentRequest;
+          playbookRef: string | null;
         };
-        return analytics.draftExperiment(caller.ctx, projectId, experiment, origin(caller));
+        return analytics.draftExperiment(
+          caller.ctx,
+          projectId,
+          experiment,
+          origin(caller),
+          playbookRef?.slice('playbook:'.length) ?? null,
+        );
       },
     },
   ];

@@ -353,6 +353,16 @@ export const AGENT_READ_TOOLS = [
     label: 'Experiment results',
     detail: 'Per-variant results with confidence intervals, sample-ratio check and verdict.',
   },
+  {
+    name: 'plan_experiment',
+    label: 'Experiment sizing',
+    detail: 'Players and days an A/B test needs, from recent traffic.',
+  },
+  {
+    name: 'get_experiment_ideas',
+    label: 'Experiment ideas',
+    detail: 'A/B tests drawn from playbook ideas that fit the game, with run times.',
+  },
 ] as const;
 export type AgentReadTool = (typeof AGENT_READ_TOOLS)[number]['name'];
 export const AGENT_READ_TOOL_NAMES = AGENT_READ_TOOLS.map((tool) => tool.name) as [

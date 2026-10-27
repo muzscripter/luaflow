@@ -49,3 +49,10 @@ export {
   type LadderReview,
   type PriceBandId,
 } from './pricing.js';
+export {
+  EXPERIMENT_TEMPLATES,
+  experimentIdeas,
+  experimentTemplate,
+  type ExperimentIdea,
+  type ExperimentTemplate,
+} from './experiments.js';

@@ -132,6 +132,8 @@ export const AUDIT_ACTIONS = [
   'experiment.canceled',
   'experiment.archived',
   'experiment.decided',
+  'experiment.proposal_accepted',
+  'experiment.proposal_dismissed',
   'remote_config.created',
   'remote_config.updated',
   'remote_config.archived',

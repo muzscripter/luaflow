@@ -4,10 +4,13 @@ import {
   ExperimentDecisionRequestSchema,
   ExperimentListQuerySchema,
   ExperimentParamsSchema,
+  ExperimentPlanRequestSchema,
   ExperimentTransitionRequestSchema,
   ProjectParamsSchema,
   SaveExperimentRequestSchema,
   type ExperimentDto,
+  type ExperimentPlanDto,
+  type ExperimentPlanRequest,
   type ExperimentResultsDto,
   type ExperimentStatusDto,
   type SaveExperimentRequest,
@@ -56,6 +59,18 @@ export class ExperimentsController {
   ): Promise<{ experiment: ExperimentDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { experiment: await this.experiments.create(ctx, params.projectId, body, meta) };
+  }
+
+  /** Players and days a test would need, from recent traffic. Read-only, so POST only for the body. */
+  @Post('plan')
+  @HttpCode(200)
+  async plan(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+    @Body(new ZodValidationPipe(ExperimentPlanRequestSchema)) body: ExperimentPlanRequest,
+  ): Promise<ExperimentPlanDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.experiments.plan(ctx, params.projectId, body);
   }
 
   @Get(':experimentId')
@@ -136,6 +151,40 @@ export class ExperimentsController {
         meta,
       ),
     };
+  }
+
+  /** A person accepts an AI-drafted test; it then is an ordinary draft. */
+  @Post(':experimentId/accept')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: WRITE_LIMIT })
+  async accept(
+    @Auth() auth: RequestAuth,
+    @Param(experimentParams) params: ExperimentParams,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ experiment: ExperimentDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      experiment: await this.experiments.acceptProposal(
+        ctx,
+        params.projectId,
+        params.experimentId,
+        meta,
+      ),
+    };
+  }
+
+  /** Dismissing an AI-drafted test deletes it. */
+  @Post(':experimentId/dismiss')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: WRITE_LIMIT })
+  async dismiss(
+    @Auth() auth: RequestAuth,
+    @Param(experimentParams) params: ExperimentParams,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ ok: true }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.experiments.dismissProposal(ctx, params.projectId, params.experimentId, meta);
+    return { ok: true };
   }
 
   @Get(':experimentId/results')

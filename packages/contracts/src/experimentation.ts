@@ -263,6 +263,12 @@ export const ExperimentSchema = z.object({
     }),
   ),
   exposures: z.number().int(),
+  /** Who drafted it when an AI did (agent name or token label); null for a person's own. */
+  proposedBy: z.string().nullable(),
+  /** An AI draft waits for a person to accept it before it can be scheduled or started. */
+  proposalPending: z.boolean(),
+  /** The playbook idea it tests, when there is one. */
+  playbookRef: z.string().nullable(),
   createdById: IdSchema,
   updatedAt: z.iso.datetime(),
 });
@@ -326,10 +332,53 @@ export const ExperimentResultsSchema = z.object({
   ]),
   /** Plain explanation of the verdict, never claiming more than the numbers show. */
   summary: z.string(),
+  /** Limits on how far the verdict can be trusted: early peeks, short runs, many variants. */
+  caveats: z.array(z.string()),
+  /**
+   * Once the test has ended, the decision the numbers support; null while it runs or when the
+   * data cannot support one (too few players, sample ratio mismatch). A person still decides.
+   */
+  suggestedDecision: z
+    .object({
+      decision: z.enum(['SHIP_VARIANT', 'KEEP_CONTROL', 'INCONCLUSIVE']),
+      variantKey: z.string().nullable(),
+      reason: z.string(),
+    })
+    .nullable(),
   computedAt: z.iso.datetime(),
   isDemo: z.boolean(),
 });
 export type ExperimentResultsDto = z.infer<typeof ExperimentResultsSchema>;
+
+/** Inputs for sizing a test before it is drafted: how many players and days it needs. */
+export const ExperimentPlanRequestSchema = z
+  .object({
+    primaryMetric: ExperimentMetricSchema,
+    /** Smallest relative change worth detecting (0.1 = 10%). */
+    plannedMde: z.number().min(0.005).max(1),
+    variants: z.number().int().min(2).max(5).default(2),
+    enrollmentPercent: z.number().int().min(1).max(100).default(100),
+  })
+  .strict();
+export type ExperimentPlanRequest = z.infer<typeof ExperimentPlanRequestSchema>;
+
+export const ExperimentPlanSchema = z.object({
+  primaryMetric: ExperimentMetricSchema,
+  plannedMde: z.number(),
+  variants: z.number().int(),
+  enrollmentPercent: z.number().int(),
+  /** The metric over the last 28 days of ShipLua SDK data, per player; null without data. */
+  baseline: z.object({ mean: z.number().nullable(), users: z.number().int() }),
+  /** Players per variant for 80% power at alpha 0.05; null when the baseline is too thin. */
+  requiredPerVariant: z.number().int().nullable(),
+  /** Distinct players the last 28 days would have enrolled; the basis for the run time. */
+  reach28d: z.number().int(),
+  /** Days the test should run at recent traffic, at least 7; null when 28 days are not enough. */
+  estimatedDays: z.number().int().nullable(),
+  /** Plain explanation of the estimate and its limits. */
+  summary: z.string(),
+});
+export type ExperimentPlanDto = z.infer<typeof ExperimentPlanSchema>;
 
 export const ExperimentParamsSchema = z
   .object({ orgId: IdSchema, projectId: IdSchema, experimentId: IdSchema })
