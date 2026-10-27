@@ -1,7 +1,9 @@
 'use client';
 
 import type { TaskDraftDto } from '@luaflow/contracts';
+import { ListChecks } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { StatusIcon } from '@/components/work/icons';
 import { cn } from '@/lib/cn';
@@ -20,6 +22,88 @@ export interface PlanStep {
 }
 
 const SIZE_LABEL = { SMALL: 'Small', MEDIUM: 'Medium', LARGE: 'Large' } as const;
+
+/** "6 steps: 3 small, 2 medium, 1 large. 2 depend on others." Only sizes the plan gave. */
+export function planScope(steps: PlanStep[]): string {
+  const sizes = (['SMALL', 'MEDIUM', 'LARGE'] as const)
+    .map((size) => [size, steps.filter((step) => step.size === size).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([size, count]) => `${count} ${SIZE_LABEL[size].toLowerCase()}`);
+  const linked = steps.filter((step) => (step.dependsOn ?? []).length > 0).length;
+  return [
+    `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}${sizes.length ? `: ${sizes.join(', ')}` : ''}.`,
+    linked > 0 ? `${linked} ${linked === 1 ? 'depends' : 'depend'} on others.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+export type PlanState = 'review' | 'accepted' | 'dismissed';
+
+const STATE_LABEL: Record<PlanState, { text: string; tone: string }> = {
+  review: { text: 'Waiting for review', tone: 'text-accent' },
+  accepted: { text: 'Accepted', tone: 'text-ok' },
+  dismissed: { text: 'Dismissed', tone: 'text-fg-3' },
+};
+
+/**
+ * A structured plan from an AI tool: what it is for, how big it is, its steps, and the review
+ * controls. Nothing in it becomes real work until a person accepts it.
+ */
+export function Plan({
+  kind,
+  title,
+  objective,
+  meta,
+  state,
+  requester,
+  children,
+  actions,
+  className,
+}: {
+  kind: ReactNode;
+  title: ReactNode;
+  objective?: ReactNode;
+  /** Scope and dates, one line. */
+  meta?: ReactNode;
+  state: PlanState;
+  /** Who proposed it and when. */
+  requester?: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  const s = STATE_LABEL[state];
+  return (
+    <article
+      className={cn(
+        'overflow-hidden rounded-lg bg-surface hairline shadow-panel',
+        state === 'review' && 'gloss edge-lit',
+        className,
+      )}
+    >
+      <header className="px-3.5 pt-3">
+        <p className="flex items-center gap-1.5 text-2xs text-fg-3">
+          <ListChecks aria-hidden className="size-3.5" />
+          <span className="min-w-0 flex-1 truncate">{kind}</span>
+          <span className={s.tone}>{s.text}</span>
+        </p>
+        <h3 className="mt-1.5 text-sm font-medium text-fg">{title}</h3>
+        {objective ? <p className="mt-1 text-xs text-fg-2">{objective}</p> : null}
+        {meta ? <p className="mt-1 text-2xs text-fg-3">{meta}</p> : null}
+      </header>
+      <div className="px-3.5 pb-3">{children}</div>
+      {actions || requester ? (
+        <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-bg-subtle/60 px-3.5 py-2">
+          {requester ? (
+            <p className="min-w-0 flex-1 truncate text-2xs text-fg-3">{requester}</p>
+          ) : null}
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        </footer>
+      ) : null}
+    </article>
+  );
+}
 
 export function PlanSteps({
   steps,
