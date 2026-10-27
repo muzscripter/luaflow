@@ -31,6 +31,8 @@ export function toMemberDto(membership: Membership & { user: User }): MemberDto 
     userId: membership.userId,
     email: membership.user.email,
     displayName: membership.user.displayName,
+    username: membership.user.username,
+    title: membership.title,
     role: membership.role,
     joinedAt: membership.createdAt.toISOString(),
   };

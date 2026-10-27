@@ -3,6 +3,7 @@ import {
   call,
   createOrg,
   lastMailToken,
+  markEmailVerified,
   signup,
   startTestApp,
   WEB_ORIGIN,
@@ -140,7 +141,13 @@ describe('invite links', () => {
     expect(preview.statusCode).toBe(200);
     expect(preview.json()).toMatchObject({ orgName: 'E2E Studio', role: 'DEVELOPER' });
 
+    // Links can be forwarded, so joining needs a verified email.
+    const unverified = await signup(t);
+    const refused = await call(t, unverified, 'POST', '/v1/invite-links/accept', { token });
+    expect(refused.statusCode).toBe(403);
+
     const first = await signup(t);
+    await markEmailVerified(t, first);
     const joined = await call(t, first, 'POST', '/v1/invite-links/accept', { token });
     expect(joined.statusCode, joined.body).toBe(200);
     expect(joined.json()).toMatchObject({ org: { id: orgId }, role: 'DEVELOPER' });
@@ -150,10 +157,12 @@ describe('invite links', () => {
     );
 
     const second = await signup(t);
+    await markEmailVerified(t, second);
     expect((await call(t, second, 'POST', '/v1/invite-links/accept', { token })).statusCode).toBe(
       200,
     );
     const third = await signup(t);
+    await markEmailVerified(t, third);
     expect((await call(t, third, 'POST', '/v1/invite-links/accept', { token })).statusCode).toBe(
       404,
     );
@@ -177,6 +186,7 @@ describe('invite links', () => {
       (await call(t, owner, 'DELETE', `/v1/orgs/${orgId}/invite-links/${link.id}`)).statusCode,
     ).toBe(204);
     const person = await signup(t);
+    await markEmailVerified(t, person);
     const response = await call(t, person, 'POST', '/v1/invite-links/accept', {
       token: tokenOf(url),
     });
