@@ -39,6 +39,8 @@ model User {
   identities    ExternalIdentity[]
   agentTokens   AgentToken[]
   conversations Conversation[]
+  productReports ProductReport[]
+  affectedIssues KnownIssueAffected[]
 
   @@unique([email])
   @@map("users")
@@ -228,6 +230,7 @@ model Organization {
   taskDrafts        TaskDraft[]
   agents            Agent[]
   agentRuns         AgentRun[]
+  productReports    ProductReport[]
 
   @@unique([slug])
   @@map("organizations")
@@ -1662,4 +1665,141 @@ model CampaignPlan {
   @@unique([orgId, id])
   @@index([orgId, projectId, createdAt(sort: Desc)])
   @@map("campaign_plans")
+}
+
+// ───────────── Trust: reports, known issues, announcements ─────────────
+// Platform-wide tables, not tenant data: a report belongs to the person who filed it, and known
+// issues and announcements are written by the ShipLua team. Every read filters in code (reporters
+// see only their own reports; triage requires a platform admin).
+
+enum ReportKind {
+  BUG
+  FEEDBACK
+  IDEA
+}
+
+enum ReportStatus {
+  NEW
+  TRIAGED
+  PLANNED
+  FIXED
+  WONT_FIX
+  DUPLICATE
+}
+
+enum KnownIssueStatus {
+  INVESTIGATING
+  IDENTIFIED
+  FIXING
+  MONITORING
+  RESOLVED
+}
+
+enum KnownIssueArea {
+  DASHBOARD
+  AI
+  STUDIO_PLUGIN
+  ROBLOX_CONNECTION
+  INSIGHTS
+  GUARDIAN
+  BILLING
+  SIGN_IN
+  WEBSITE
+  OTHER
+}
+
+enum AnnouncementLevel {
+  NEW
+  INFO
+  MAINTENANCE
+  INCIDENT
+}
+
+enum AnnouncementAudience {
+  PUBLIC
+  SIGNED_IN
+}
+
+/// A bug report, feedback or idea sent from the dashboard by a signed-in person.
+model ProductReport {
+  id           String       @id @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  /// Studio the person was in when they wrote it; kept only if they were a member.
+  studioId     String?      @map("studio_id") @db.Uuid
+  kind         ReportKind
+  title        String       @db.VarChar(140)
+  details      String       @db.Text
+  page         String?      @db.VarChar(300)
+  browser      String?      @db.VarChar(80)
+  allowContact Boolean      @default(false) @map("allow_contact")
+  status       ReportStatus @default(NEW)
+  /// Shown to the reporter.
+  reply        String?      @db.VarChar(2000)
+  /// Private to the team.
+  teamNote     String?      @map("team_note") @db.VarChar(2000)
+  knownIssueId String?      @map("known_issue_id") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studio     Organization? @relation(fields: [studioId], references: [id], onDelete: SetNull)
+  knownIssue KnownIssue?   @relation(fields: [knownIssueId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([knownIssueId])
+  @@map("product_reports")
+}
+
+/// A problem the team has confirmed, shown on the public status page while it matters.
+model KnownIssue {
+  id         String           @id @db.Uuid
+  title      String           @db.VarChar(140)
+  summary    String           @db.VarChar(2000)
+  workaround String?          @db.VarChar(1000)
+  status     KnownIssueStatus @default(INVESTIGATING)
+  area       KnownIssueArea   @default(OTHER)
+  published  Boolean          @default(true)
+  resolvedAt DateTime?        @map("resolved_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  reports  ProductReport[]
+  affected KnownIssueAffected[]
+
+  @@index([published, status, updatedAt(sort: Desc)])
+  @@map("known_issues")
+}
+
+/// "I'm affected too" from a signed-in person. One per person per issue.
+model KnownIssueAffected {
+  issueId   String   @map("issue_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issue KnownIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, userId])
+  @@index([userId])
+  @@map("known_issue_affected")
+}
+
+/// A short message from the team, shown as a banner between its start and end time.
+model Announcement {
+  id          String               @id @db.Uuid
+  title       String               @db.VarChar(120)
+  body        String               @db.VarChar(1000)
+  level       AnnouncementLevel    @default(INFO)
+  audience    AnnouncementAudience @default(SIGNED_IN)
+  linkUrl     String?              @map("link_url") @db.VarChar(500)
+  linkLabel   String?              @map("link_label") @db.VarChar(40)
+  startsAt    DateTime             @default(now()) @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime?            @map("ends_at") @db.Timestamptz(3)
+  createdById String               @map("created_by_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([startsAt, endsAt])
+  @@map("announcements")
 }

@@ -58,6 +58,10 @@ export type {
   MetricObservation,
   MetricFetch,
   ConversationCheckpoint,
+  ProductReport,
+  KnownIssue,
+  KnownIssueAffected,
+  Announcement,
 } from './generated/prisma/client.js';
 export {
   OrgRole,

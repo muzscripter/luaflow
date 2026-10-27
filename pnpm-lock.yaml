@@ -114,6 +114,9 @@ importers:
       '@luaflow/studio':
         specifier: workspace:*
         version: link:../../packages/studio
+      '@luaflow/trust':
+        specifier: workspace:*
+        version: link:../../packages/trust
       '@luaflow/work':
         specifier: workspace:*
         version: link:../../packages/work
@@ -643,6 +646,18 @@ importers:
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+
+  packages/trust:
+    dependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security

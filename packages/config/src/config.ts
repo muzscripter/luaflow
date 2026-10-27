@@ -102,6 +102,9 @@ const EnvSchema = z.object({
   // Public website: where contact-page messages are forwarded, and where showcase numbers come from.
   CONTACT_INBOX: z.email().optional(),
   SHOWCASE_SOURCE: z.enum(['roblox', 'demo', 'off']).default('roblox'),
+
+  // Platform administrators (the ShipLua team), by verified email. Empty means no /admin access.
+  PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -143,6 +146,8 @@ export interface AppConfig {
     models: string[];
   };
   site: { contactInbox: string | undefined; showcaseSource: 'roblox' | 'demo' | 'off' };
+  /** Lower-cased emails allowed into the team's tools (each also needs a verified email). */
+  platformAdmins: readonly string[];
 }
 
 export class ConfigError extends Error {
@@ -286,5 +291,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       models: [...new Set([env.ASSISTANT_MODEL, ...env.ASSISTANT_MODELS])],
     },
     site: { contactInbox: env.CONTACT_INBOX, showcaseSource: env.SHOWCASE_SOURCE },
+    platformAdmins: Object.freeze(env.PLATFORM_ADMIN_EMAILS.map((email) => email.toLowerCase())),
   };
 }

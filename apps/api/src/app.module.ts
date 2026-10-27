@@ -44,6 +44,7 @@ import {
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
+import { TrustService } from '@luaflow/trust';
 import { WorkService } from '@luaflow/work';
 import {
   AnalyticsWebhooksService,
@@ -78,6 +79,7 @@ import {
   AGENTS,
   MCP,
   CONTACT,
+  TRUST,
   HEALTH,
   INSIGHTS,
   CAMPAIGNS,
@@ -106,6 +108,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { PublicModule } from './modules/public/public.module.js';
+import { TrustModule } from './modules/trust/trust.module.js';
 import { WorkModule } from './modules/work/work.module.js';
 
 export interface AppDependencies {
@@ -446,6 +449,14 @@ class CoreModule {
             }),
         },
         {
+          provide: TRUST,
+          useFactory: () =>
+            new TrustService(deps.db, {
+              admins: deps.config.platformAdmins,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
           provide: STUDIO,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -640,6 +651,7 @@ class CoreModule {
         AGENTS,
         MCP,
         CONTACT,
+        TRUST,
       ],
     };
   }
@@ -665,6 +677,7 @@ export class AppModule {
         GameHealthModule,
         InsightsModule,
         PublicModule,
+        TrustModule,
         WorkModule,
       ],
       providers: [
