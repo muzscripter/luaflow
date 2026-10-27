@@ -1,6 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { motion } from 'motion/react';
+import { useId, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 export interface SegmentedTab<T extends string> {
@@ -28,12 +29,13 @@ export function SegmentedTabs<T extends string>({
   label?: string;
   className?: string;
 }) {
+  const pill = useId();
   return (
     <div
       role="tablist"
       aria-label={label}
       className={cn(
-        'inline-flex h-9 max-w-full overflow-x-auto rounded-md bg-bg-subtle p-0.5 hairline',
+        'isolate inline-flex h-9 max-w-full overflow-x-auto rounded-md bg-bg-subtle p-0.5 hairline',
         className,
       )}
     >
@@ -45,10 +47,18 @@ export function SegmentedTabs<T extends string>({
           aria-selected={value === tab.value}
           onClick={() => onChange(tab.value)}
           className={cn(
-            'inline-flex shrink-0 items-center gap-1.5 rounded-[5px] px-3 text-sm text-fg-3 hover:text-fg [&_svg]:size-3.5',
-            value === tab.value && 'bg-surface-3 text-fg',
+            'relative inline-flex shrink-0 items-center gap-1.5 rounded-[5px] px-3 text-sm text-fg-3 transition-colors hover:text-fg [&_svg]:size-3.5',
+            value === tab.value && 'text-fg',
           )}
         >
+          {value === tab.value ? (
+            // The selected pill slides between tabs instead of jumping.
+            <motion.span
+              layoutId={pill}
+              transition={{ type: 'spring', bounce: 0.15, duration: 0.35 }}
+              className="absolute inset-0 -z-10 rounded-[5px] bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line)]"
+            />
+          ) : null}
           {tab.icon}
           {tab.label}
           {tab.count ? (

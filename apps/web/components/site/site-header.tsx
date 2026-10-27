@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Wordmark } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { useSessionName } from './use-session-name';
 
 const NAV = [
   { href: '/features', label: 'Features' },
@@ -22,6 +23,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const signedIn = useSessionName() !== null;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -71,12 +73,20 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto hidden items-center gap-2 lg:flex">
-          <Button asChild variant="ghost" size="md">
-            <Link href="/login">Log in</Link>
-          </Button>
-          <Button asChild variant="primary" size="md">
-            <Link href="/signup">Get started</Link>
-          </Button>
+          {signedIn ? (
+            <Button asChild variant="primary" size="md">
+              <Link href="/app/studios">Continue to dashboard</Link>
+            </Button>
+          ) : (
+            <>
+              <Button asChild variant="ghost" size="md">
+                <Link href="/login">Log in</Link>
+              </Button>
+              <Button asChild variant="primary" size="md">
+                <Link href="/signup">Get started</Link>
+              </Button>
+            </>
+          )}
         </div>
         <Button
           variant="ghost"
@@ -107,14 +117,20 @@ export function SiteHeader() {
               {item.label}
             </Link>
           ))}
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button asChild variant="secondary" size="lg">
-              <Link href="/login">Log in</Link>
+          {signedIn ? (
+            <Button asChild variant="primary" size="lg" className="mt-3 w-full">
+              <Link href="/app/studios">Continue to dashboard</Link>
             </Button>
-            <Button asChild variant="primary" size="lg">
-              <Link href="/signup">Get started</Link>
-            </Button>
-          </div>
+          ) : (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Button asChild variant="secondary" size="lg">
+                <Link href="/login">Log in</Link>
+              </Button>
+              <Button asChild variant="primary" size="lg">
+                <Link href="/signup">Get started</Link>
+              </Button>
+            </div>
+          )}
         </nav>
       ) : null}
     </header>

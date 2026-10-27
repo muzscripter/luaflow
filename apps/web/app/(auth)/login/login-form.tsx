@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { CodeInput } from '@/components/ui/code-input';
 import { Field, Input } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
-import { keys } from '@/lib/queries';
+import { keys, useMe } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
 
@@ -23,6 +23,8 @@ export function LoginForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(() => oauthErrorMessage(params.get('error')));
   const [challenge, setChallenge] = useState<string | null>(null);
+  const me = useMe();
+  const [switching, setSwitching] = useState(false);
 
   // Signing in with Roblox or Google on an account with two-step sign-in comes back here with
   // the challenge in the fragment, which no server or log sees. Read it once, then drop it.
@@ -74,6 +76,41 @@ export function LoginForm() {
           setError(message ?? null);
         }}
       />
+    );
+  }
+
+  // Already signed in on this browser: offer to carry on instead of asking for a password again.
+  if (me.data && !switching) {
+    const auth = me.data;
+    return (
+      <div className="animate-fade-up">
+        <h1 className="font-display text-2xl font-semibold tracking-tight">Welcome back</h1>
+        <p className="mt-2 text-sm text-fg-2">
+          You're signed in as <span className="text-fg">{auth.user.displayName}</span> (
+          {auth.user.email}).
+        </p>
+        <Button asChild variant="primary" size="lg" className="mt-6 w-full">
+          <Link href={safeNext(params.get('next'))}>Continue</Link>
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          className="mt-2 w-full"
+          disabled={pending}
+          onClick={() => {
+            setPending(true);
+            void apiFetch('/auth/logout', { method: 'POST', csrfToken: auth.csrfToken })
+              .catch(() => undefined)
+              .finally(() => {
+                queryClient.setQueryData(keys.me, null);
+                setSwitching(true);
+                setPending(false);
+              });
+          }}
+        >
+          Use a different account
+        </Button>
+      </div>
     );
   }
 

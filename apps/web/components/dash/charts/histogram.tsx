@@ -79,7 +79,7 @@ export function Histogram({
           name={countLabel}
           fill="var(--color-chart-1)"
           fillOpacity={0.85}
-          radius={[2, 2, 0, 0]}
+          radius={[4, 4, 0, 0]}
           isAnimationActive={animate}
         />
       </RBarChart>
