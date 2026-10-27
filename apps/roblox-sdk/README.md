@@ -215,7 +215,9 @@ the server default and then your fallback, so gameplay keeps working.
 ```lua
 local coins = ShipLua:GetConfig(player, "starting_coins", 100)
 
-local variant = ShipLua:GetVariant(player, "shop_layout") -- "b", or nil when not enrolled
+-- "b" when enrolled in that variant; "control" (the default you pass) when not enrolled, the
+-- test is off or ShipLua is unreachable.
+local variant = ShipLua:GetVariant(player, "shop_layout", "control")
 if variant == "b" then
 	showGridShop(player)
 else
@@ -227,6 +229,29 @@ if ShipLua:WaitForConfig(player, 3) then
 	-- values are in
 end
 ```
+
+### Example: two tutorials, 50/50
+
+Create an experiment with key `tutorial` and variants `control` (50) and `short` (50) in
+ShipLua (any split works, for example 90/10), then start it. Each player is assigned once and
+keeps the same variant in every server and session, because assignment is a stable hash of the
+experiment and the player.
+
+```lua
+local function startTutorial(player)
+	-- "control" is also what players get if the test is stopped or ShipLua is unreachable.
+	local variant = ShipLua:GetVariant(player, "tutorial", "control")
+	if variant == "short" then
+		ShortTutorial.run(player) -- a different ScreenGui, steps, or script
+	else
+		ClassicTutorial.run(player)
+	end
+end
+```
+
+The variant decides anything server code controls: which UI to clone into `PlayerGui`, which
+steps to run, a number such as reward size. Results compare day 1 retention (or the metric you
+chose) between the groups, with confidence intervals and a sample-ratio check.
 
 `GetVariant` logs an `exposure` event (name = experiment key, `properties.variant` = the variant)
 the first time it is called for a player and experiment. Call it where the player actually sees

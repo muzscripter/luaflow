@@ -589,10 +589,16 @@ function ShipLua.GetConfig(self: any, player: Player, key: string, fallback: any
 	return if remote then remote:get(player, key, fallback) else fallback
 end
 
-function ShipLua.GetVariant(self: any, player: Player, experimentKey: string): string?
+-- The player's variant, or `default` (nil when omitted) when the player is not enrolled, the test
+-- is not running, or ShipLua has not answered yet. Never yields, so a game always has a value.
+function ShipLua.GetVariant(self: any, player: Player, experimentKey: string, default: string?): string?
 	checkSelf(self, "GetVariant")
 	local remote = state.remote
-	return if remote then remote:variant(player, experimentKey) else nil
+	local variant = if remote then remote:variant(player, experimentKey) else nil
+	if variant == nil then
+		return default
+	end
+	return variant
 end
 
 function ShipLua.IsConfigReady(self: any, player: Player): boolean
