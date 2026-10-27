@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { CodeBlock } from '@/components/site/code-block';
+import { MCP_TOOL_GROUPS } from '@/components/site/mcp-guide';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
 export const metadata: Metadata = { title: 'AI, MCP and editors' };
@@ -34,6 +35,41 @@ export default function AiTools() {
           Guardian findings, game metrics, analytics queries, funnels, retention, anomalies and
           experiments. A read token only reads; a drafting token can also propose tasks and draft
           experiments for a person to accept.
+        </p>
+
+        <h2>Set it up</h2>
+        <ol>
+          <li>
+            In ShipLua, open <strong>Settings &gt; AI tools</strong> and create a personal token.
+            Pick read-only, or drafting if the agent should propose tasks, events and experiments.
+          </li>
+          <li>
+            Copy the one-line setup for your agent and run it in your terminal, or paste it into
+            your editor&rsquo;s MCP settings.
+          </li>
+          <li>
+            Ask in plain words. The agent chooses the tools; you can also name one, for example
+            &ldquo;use get_retention for the last 28 days&rdquo;.
+          </li>
+        </ol>
+
+        <h2>The tools</h2>
+        {MCP_TOOL_GROUPS.map((group) => (
+          <div key={group.title}>
+            <h3>{group.title}</h3>
+            <p>
+              {group.tools.map((tool, index) => (
+                <span key={tool}>
+                  {index > 0 ? ', ' : null}
+                  <code>{tool}</code>
+                </span>
+              ))}
+            </p>
+          </div>
+        ))}
+        <p>
+          Drafting tools need a drafting token and a developer role. Everything they make waits in
+          ShipLua for a person to accept it. Tokens can be revoked at any time.
         </p>
 
         <h2>Studio and Rojo workflows</h2>

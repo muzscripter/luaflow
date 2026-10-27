@@ -844,6 +844,12 @@ html[data-theme='light'] .app-sidebar {
   }
 }
 
+/* Brave lags on big animated blurs, so reveals there only fade and slide. */
+html[data-browser='brave'] .site-reveal,
+html[data-browser='brave'] .site-stagger > * {
+  filter: none !important;
+}
+
 /*
  * The inbox look, everywhere in the dashboard: one grainy page with the blue light at the top,
  * and panels that are a faint translucent tint over it instead of solid slabs, like the
