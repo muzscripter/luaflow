@@ -2,11 +2,14 @@
 
 import type { InsightMetricDto, InsightMetricId, InsightsOverviewDto } from '@luaflow/contracts';
 import { RefreshCw } from 'lucide-react';
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, useMemo, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import {
   ChartFrame,
   DashboardFiltersProvider,
+  DataTable,
+  dataTableColumns,
+  formatShortDate,
   FilterBar,
   Kpi,
   KpiRow,
@@ -24,6 +27,7 @@ import { timeAgo } from '@/lib/format';
 import {
   canCompare,
   chartPoints,
+  joinByDate,
   lastDays,
   priorDays,
   rangeDays,
@@ -297,6 +301,9 @@ export function MetricTrend({
         kind={kind}
         markers={markers.filter((m) => dates.has(m.x))}
         format={format}
+        {...(first.unit === 'share' || first.unit === 'percent'
+          ? { axisFormat: (v: number) => `${Math.round(v)}%` }
+          : {})}
         label={typeof title === 'string' ? title : first.label}
       />
     </ChartFrame>
@@ -318,5 +325,71 @@ export function GameFilters({ children }: { children: ReactNode }) {
     <Suspense>
       <DashboardFiltersProvider defaultRange="28d">{children}</DashboardFiltersProvider>
     </Suspense>
+  );
+}
+
+interface DayRow {
+  date: string;
+  values: Record<string, number | null>;
+}
+
+const NO_ROWS: DayRow[] = [];
+
+/** The page's metrics day by day, newest first: the exact numbers behind the charts. */
+export function DailyMetricsTable({
+  id,
+  metrics,
+  label = 'Day by day',
+}: {
+  id: string;
+  metrics: InsightMetricId[];
+  label?: string;
+}) {
+  const { metric, insights } = useGameInsights();
+  const { range } = useMetricWindow();
+  const shown = metrics.map(metric).filter((m): m is InsightMetricDto => Boolean(m));
+  const key = shown.map((m) => m.metric).join(',');
+  const columns = useMemo(() => {
+    const col = dataTableColumns<DayRow>();
+    return col.columns([
+      col.accessor('date', {
+        header: 'Day',
+        cell: (info) => formatShortDate(info.getValue()),
+      }),
+      ...shown.map((m) =>
+        col.accessor((row) => row.values[m.metric] ?? null, {
+          id: m.metric,
+          header: m.label,
+          meta: { numeric: true, empty: '—' },
+          cell: (info) => {
+            const value = info.getValue();
+            return value === null ? '—' : formatMetric(m.unit, value);
+          },
+        }),
+      ),
+    ]);
+    // The metric list is the only input; shown is rebuilt from it each render.
+  }, [key]);
+  const rows = useMemo(
+    () =>
+      shown.length === 0
+        ? NO_ROWS
+        : joinByDate(
+            shown.map((m) => ({ key: m.metric, points: lastDays(m.points, rangeDays(range)) })),
+          ),
+    [key, range, insights.dataUpdatedAt],
+  );
+  return (
+    <DataTable
+      id={id}
+      label={label}
+      columns={columns}
+      data={rows}
+      getRowId={(row) => row.date}
+      defaultSorting={[{ id: 'date', desc: true }]}
+      defaultPageSize={10}
+      state={insights.isPending ? 'loading' : rows.length === 0 ? 'empty' : 'ready'}
+      stateTitle="No days reported in this range"
+    />
   );
 }

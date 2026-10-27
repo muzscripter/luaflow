@@ -1,63 +1,75 @@
 'use client';
 
+import type { InsightMetricId } from '@luaflow/contracts';
 import Link from 'next/link';
-import { FeatureIntro } from '@/components/app/feature-intro';
+import { ChartFrame } from '@/components/dash';
 import { Button } from '@/components/ui/button';
 import { useExperience } from '../experience-context';
-import { CohortPreview } from '../previews';
 import {
-  BuildingNote,
-  ConnectAnalyticsButton,
-  SectionPage,
-  analyticsNotice,
-  useAnalyticsRow,
-} from '../section';
+  AnalyticsGate,
+  DailyMetricsTable,
+  GameFilterBar,
+  GameFilters,
+  InsightsStatus,
+  MetricKpis,
+  MetricTrend,
+  useGameInsights,
+} from '../game-metrics';
+import { SectionPage } from '../section';
+
+const METRICS: InsightMetricId[] = [
+  'DailyActiveUsers',
+  'ForwardD1Retention',
+  'ForwardD7Retention',
+  'AverageSessionLengthMinutes',
+];
 
 export function EngagementPage() {
-  const { href } = useExperience();
-  const { row, connected } = useAnalyticsRow();
   return (
-    <SectionPage title="Engagement">
-      <FeatureIntro
-        notice={analyticsNotice(row)}
-        title="Find out who comes back, and for how long"
-        description={
-          <>
-            <p>
-              Day 1, day 7 and day 30 retention, average session length, playtime per player and
-              daily-to-monthly stickiness, from Roblox’s analytics.
-            </p>
-            <p>Split retention by acquisition source to see which players stay.</p>
-          </>
-        }
-        actions={
-          connected ? (
-            <>
-              <Button asChild variant="secondary">
-                <Link href={href()}>See retention on Game home</Link>
-              </Button>
-              <BuildingNote>Cohort tables are being built.</BuildingNote>
-            </>
-          ) : (
-            <ConnectAnalyticsButton row={row} />
-          )
-        }
-        preview={<CohortPreview />}
-        notes={[
-          {
-            title: 'Retention',
-            body: 'How many players return 1, 7 and 30 days after their first visit.',
-          },
-          {
-            title: 'Sessions',
-            body: 'Average session length and playtime per daily player, day by day.',
-          },
-          {
-            title: 'Stickiness',
-            body: 'Daily players as a share of monthly players: how often people come back.',
-          },
-        ]}
-      />
+    <GameFilters>
+      <Engagement />
+    </GameFilters>
+  );
+}
+
+/** Who comes back and for how long, from Roblox's daily engagement metrics. */
+function Engagement() {
+  const { data } = useGameInsights();
+  const { href } = useExperience();
+  return (
+    <SectionPage
+      title="Engagement"
+      description="Daily players, day 1 and day 7 retention and session length, as Roblox reports them."
+      filters={<GameFilterBar right={<InsightsStatus data={data} />} />}
+    >
+      <AnalyticsGate>
+        <MetricKpis metrics={METRICS} />
+        <MetricTrend metrics={['DailyActiveUsers']} kind="area" height={240} />
+        <div className="grid gap-6 xl:grid-cols-2">
+          <MetricTrend
+            metrics={['ForwardD1Retention', 'ForwardD7Retention']}
+            title="Retention"
+            subtitle="Share of a day’s new players who came back 1 and 7 days later."
+          />
+          <MetricTrend metrics={['AverageSessionLengthMinutes']} />
+        </div>
+        <ChartFrame
+          title="Retention by cohort"
+          subtitle="Each day’s new players, followed day by day."
+          state="unavailable"
+          stateTitle="Needs player events from the ShipLua SDK"
+          stateDetail="Roblox reports retention as one number per day, not per cohort, so this table fills in once your game sends sessions through the SDK."
+          stateAction={
+            <Button asChild variant="secondary" size="sm">
+              <Link href={href('integration')}>Set up the SDK</Link>
+            </Button>
+          }
+          height={140}
+        >
+          {null}
+        </ChartFrame>
+        <DailyMetricsTable id="engagement-daily" metrics={METRICS} />
+      </AnalyticsGate>
     </SectionPage>
   );
 }

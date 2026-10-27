@@ -1,63 +1,119 @@
 'use client';
 
 import Link from 'next/link';
-import { FeatureIntro } from '@/components/app/feature-intro';
+import { useEffect, useState } from 'react';
+import { useOrg } from '@/components/app/org-context';
+import { useLiveStats } from '@/components/app/game-cards';
+import { ChartFrame, Kpi, KpiRow, TrendChart } from '@/components/dash';
 import { Button } from '@/components/ui/button';
+import { StatusDot } from '@/components/ui/misc';
+import { formatMetric } from '@/lib/insights';
 import { useExperience } from '../experience-context';
-import { LinesPreview } from '../previews';
-import {
-  BuildingNote,
-  ConnectAnalyticsButton,
-  SectionPage,
-  analyticsNotice,
-  useAnalyticsRow,
-} from '../section';
+import { useGameInsights } from '../game-metrics';
+import { SectionPage } from '../section';
 
+interface Sample {
+  date: string;
+  value: number;
+}
+
+const time = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
+
+/**
+ * What is happening now: Roblox's public live player count, read every minute, and a line of
+ * the readings taken while this page is open. Per-event streams come with the ShipLua SDK.
+ */
 export function RealtimePage() {
-  const { href } = useExperience();
-  const { row, connected } = useAnalyticsRow();
+  const { org } = useOrg();
+  const { project, href } = useExperience();
+  const live = useLiveStats(org.id);
+  const stats = live.data?.items.find((item) => item.projectId === project.id);
+  const { metric } = useGameInsights();
+  const dau = metric('DailyActiveUsers');
+  const lastDay = dau?.points.at(-1);
+  const [samples, setSamples] = useState<Sample[]>([]);
+
+  // One reading per refetch; the page keeps the last hour of them.
+  useEffect(() => {
+    const playing = stats?.playing;
+    if (playing === null || playing === undefined || !live.dataUpdatedAt) return;
+    const at = new Date(live.dataUpdatedAt).toISOString();
+    setSamples((list) =>
+      list.at(-1)?.date === at ? list : [...list, { date: at, value: playing }].slice(-60),
+    );
+  }, [stats?.playing, live.dataUpdatedAt]);
+
   return (
-    <SectionPage title="Realtime">
-      <FeatureIntro
-        notice={analyticsNotice(row)}
-        title="See how your game is doing right now"
-        description={
-          <>
-            <p>
-              Concurrent players, server frame rate and crash rate for the last 24 hours, in
-              half-hour steps, straight from Roblox’s Analytics Query API.
-            </p>
-            <p>Roblox keeps these performance numbers for 28 days.</p>
-          </>
+    <SectionPage
+      title="Realtime"
+      description="Players in your game right now, from Roblox’s public count, read every minute."
+      actions={
+        <span className="flex items-center gap-2 text-2xs text-fg-3">
+          <StatusDot tone={live.isFetching ? 'accent' : 'ok'} pulse />
+          {live.dataUpdatedAt ? `Updated ${time.format(live.dataUpdatedAt)}` : 'Reading Roblox'}
+        </span>
+      }
+    >
+      <KpiRow label="Live numbers">
+        <Kpi
+          label="Playing now"
+          value={stats?.playing?.toLocaleString('en') ?? '—'}
+          state={
+            live.isPending ? 'loading' : (stats?.playing ?? null) === null ? 'unavailable' : 'ready'
+          }
+          stateText={
+            project.robloxUniverseId ? 'Roblox did not return a count' : 'Link the universe'
+          }
+        />
+        <Kpi
+          label="Visits, all time"
+          value={stats?.visits?.toLocaleString('en') ?? '—'}
+          state={
+            live.isPending ? 'loading' : (stats?.visits ?? null) === null ? 'unavailable' : 'ready'
+          }
+          stateText="Roblox did not return visits"
+        />
+        <Kpi
+          label="Daily active users, latest day"
+          value={lastDay ? formatMetric('count', lastDay.value) : '—'}
+          hint={lastDay ? `Roblox’s figure for ${lastDay.date}` : undefined}
+          tentative={Boolean(lastDay?.status && lastDay.status !== 'Valid')}
+          state={lastDay ? 'ready' : 'unavailable'}
+          stateText="Needs Roblox analytics"
+        />
+      </KpiRow>
+      <ChartFrame
+        title="Playing now, while this page is open"
+        subtitle="One reading a minute. Leave the page open to build the line."
+        height={samples.length < 2 ? 96 : 240}
+        state={samples.length < 2 ? 'empty' : 'ready'}
+        stateTitle={
+          samples.length === 0 ? 'Waiting for the first reading' : 'Next reading in about a minute'
         }
-        actions={
-          connected ? (
-            <>
-              <Button asChild variant="secondary">
-                <Link href={href('health')}>Open Health</Link>
-              </Button>
-              <BuildingNote />
-            </>
-          ) : (
-            <ConnectAnalyticsButton row={row} />
-          )
+        stateDetail="Roblox publishes the live count; ShipLua does not store it between visits."
+      >
+        <TrendChart
+          series={[{ id: 'playing', label: 'Playing now', points: samples }]}
+          kind="area"
+          dateFormat={(date) => time.format(new Date(date))}
+          label="Players online by minute"
+        />
+      </ChartFrame>
+      <ChartFrame
+        title="Live events"
+        subtitle="Sessions, purchases and custom events as your servers send them."
+        state="unavailable"
+        stateTitle="Needs the ShipLua SDK in your game"
+        stateDetail="Roblox does not stream events to outside tools. Add the SDK to your server scripts and events appear here as they arrive."
+        stateAction={
+          <Button asChild variant="secondary" size="sm">
+            <Link href={href('integration')}>Set up the SDK</Link>
+          </Button>
         }
-        preview={<LinesPreview label="Concurrent players" />}
-        notes={[
-          {
-            title: 'Players online',
-            body: 'Peak concurrent players per half hour, so a spike or a drop shows the moment it happens.',
-          },
-          {
-            title: 'Server health',
-            body: 'Frame rate, memory and crashes beside the player count, by place version.',
-          },
-          {
-            title: 'Releases marked',
-            body: 'Releases you ship from ShipLua appear on the timeline, so cause and effect sit together.',
-          },
-        ]}
-      />
+        height={140}
+      >
+        {null}
+      </ChartFrame>
     </SectionPage>
   );
 }

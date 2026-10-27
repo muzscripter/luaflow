@@ -14,17 +14,32 @@ export function SectionPage({
   title,
   description,
   actions,
+  filters,
+  tabs,
+  width = 'wide',
   children,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
+  filters?: ReactNode;
+  tabs?: ReactNode;
+  width?: 'default' | 'wide';
   children: ReactNode;
 }) {
   return (
     <>
-      <PageHeader title={title} description={description} actions={actions} />
-      <PageBody className="space-y-6">{children}</PageBody>
+      <PageHeader
+        title={title}
+        description={description}
+        actions={actions}
+        filters={filters}
+        tabs={tabs}
+        width={width}
+      />
+      <PageBody width={width} className="space-y-6">
+        {children}
+      </PageBody>
     </>
   );
 }
@@ -42,17 +57,6 @@ export function useAnalyticsRow(): {
   return { row, connected: row?.state === 'connected', pending: access.isPending };
 }
 
-/** The one line above a FeatureIntro when Roblox analytics are not readable yet. */
-export function analyticsNotice(row: AnalyticsAccessRowDto | null): ReactNode {
-  if (!row || row.state === 'connected') return null;
-  return (
-    <>
-      <span className="font-medium text-fg">Roblox analytics aren’t connected for this game.</span>{' '}
-      {row.detail}
-    </>
-  );
-}
-
 /** The next step towards readable analytics: settings for a missing universe, else Integrations. */
 export function ConnectAnalyticsButton({ row }: { row: AnalyticsAccessRowDto | null }) {
   const { href } = useOrg();
@@ -65,12 +69,5 @@ export function ConnectAnalyticsButton({ row }: { row: AnalyticsAccessRowDto | n
         {needsUniverse ? 'Link the Roblox universe' : 'Connect Roblox analytics'}
       </Link>
     </Button>
-  );
-}
-
-/** Said plainly on sections whose charts are still being built. */
-export function BuildingNote({ children }: { children?: ReactNode }) {
-  return (
-    <span className="text-xs text-fg-3">{children ?? 'Charts for this page are being built.'}</span>
   );
 }
