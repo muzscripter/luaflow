@@ -13,9 +13,11 @@ import {
 } from '@luaflow/assistant';
 import { AuditLogService } from '@luaflow/audit-log';
 import {
+  AccessService,
   BillingService,
   CreditsService,
   PlatformAdminService,
+  ReferralService,
   StripeHttp,
   planById,
   type BillingNotice,
@@ -94,6 +96,9 @@ import {
   CREDITS,
   BILLING,
   PLATFORM_ADMIN,
+  STRIPE,
+  ACCESS,
+  REFERRALS,
   MCP,
   CONTACT,
   HEALTH,
@@ -204,25 +209,52 @@ class CoreModule {
             }),
         },
         {
-          provide: PLATFORM_ADMIN,
+          provide: STRIPE,
+          useFactory: (): StripePort | null => {
+            const stripeConfig = deps.config.billing.stripe;
+            if (deps.stripe !== undefined) return deps.stripe;
+            return stripeConfig ? new StripeHttp(stripeConfig.secretKey) : null;
+          },
+        },
+        {
+          provide: ACCESS,
+          useFactory: () => new AccessService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: REFERRALS,
           inject: [AUDIT_LOG, CREDITS],
           useFactory: (audit: AuditLogService, credits: CreditsService) =>
+            new ReferralService(deps.db, audit, credits, {
+              appUrl: deps.config.appUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: PLATFORM_ADMIN,
+          inject: [AUDIT_LOG, CREDITS, STRIPE],
+          useFactory: (
+            audit: AuditLogService,
+            credits: CreditsService,
+            stripe: StripePort | null,
+          ) =>
             new PlatformAdminService(deps.db, audit, credits, {
               admins: deps.config.platformAdmins,
+              stripe,
+              appUrl: deps.config.appUrl,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
         {
           provide: BILLING,
-          inject: [AUDIT_LOG, ORGS, CREDITS],
-          useFactory: (audit: AuditLogService, orgs: OrgsService, credits: CreditsService) => {
+          inject: [AUDIT_LOG, ORGS, CREDITS, STRIPE, REFERRALS],
+          useFactory: (
+            audit: AuditLogService,
+            orgs: OrgsService,
+            credits: CreditsService,
+            stripe: StripePort | null,
+            referrals: ReferralService,
+          ) => {
             const stripeConfig = deps.config.billing.stripe;
-            const stripe =
-              deps.stripe !== undefined
-                ? deps.stripe
-                : stripeConfig
-                  ? new StripeHttp(stripeConfig.secretKey)
-                  : null;
             const appUrl = deps.config.appUrl;
             const notify = deps.config.billing.emails
               ? async (notice: BillingNotice) => {
@@ -263,6 +295,7 @@ class CoreModule {
               prices: stripeConfig?.prices ?? {},
               appUrl: deps.config.appUrl,
               metering: deps.config.billing.metering,
+              onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
           },
@@ -280,12 +313,13 @@ class CoreModule {
         },
         {
           provide: IDENTITY,
-          inject: [AUDIT_LOG, MFA],
-          useFactory: (audit: AuditLogService, mfa: MfaService) =>
+          inject: [AUDIT_LOG, MFA, ACCESS],
+          useFactory: (audit: AuditLogService, mfa: MfaService, access: AccessService) =>
             new IdentityService(deps.db, audit, {
               sessionTtlDays: deps.config.session.ttlDays,
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
+              signupGate: access,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -740,6 +774,8 @@ class CoreModule {
         CREDITS,
         BILLING,
         PLATFORM_ADMIN,
+        ACCESS,
+        REFERRALS,
         MCP,
         CONTACT,
       ],

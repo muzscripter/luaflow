@@ -5,7 +5,7 @@ import {
   createModelRoster,
 } from '@luaflow/agents';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
-import { CreditsService } from '@luaflow/billing';
+import { CreditsService, ReferralService } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
@@ -78,6 +78,9 @@ async function main() {
     maxConcurrentJobs: config.billing.maxConcurrentJobs,
   });
   const meter = config.billing.metering ? credits : null;
+  const referrals = new ReferralService(db, new AuditLogService(db), credits, {
+    appUrl: config.appUrl,
+  });
   const assistant = new AssistantService(db, new AuditLogService(db), workerCannotActForUsers, {
     model: assistantModel,
     meter,
@@ -188,7 +191,8 @@ async function main() {
       }
       const result = await sweep(db, jobRuns, review);
       const creditHoldsReturned = await credits.sweepExpiredHolds();
-      logger.info({ ...result, creditHoldsReturned }, 'maintenance sweep finished');
+      const referralsPaid = await referrals.payDue();
+      logger.info({ ...result, creditHoldsReturned, referralsPaid }, 'maintenance sweep finished');
     },
     { connection, prefix: 'lf', concurrency: 1 },
   );

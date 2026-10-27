@@ -247,6 +247,7 @@ export class SocialSignInService {
         displayName: body.displayName,
         emailVerified: false,
         identity: { provider: row.provider, subject: row.subject, label: row.label },
+        accessCode: body.accessCode ?? null,
       },
       request,
     );

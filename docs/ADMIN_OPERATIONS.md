@@ -26,19 +26,47 @@ relax the two-step requirement.
 - **AI and payments:** spend by model, failed agent runs, Stripe events that failed or need
   review, and the emergency stop.
 - **Beta codes:** create (shown once, stored hashed), list and turn off.
+- **Sign-up access:** turn invite-only on or off, create invites (a link and code, shown once,
+  optionally locked to one email), turn invites off, see referrals, reject a referral before it
+  pays out, and turn a member's referral code off.
+- **A studio's members, subscription and payments:** remove someone from a studio, cancel its
+  subscription (at the period end or right away), and refund a payment. Payments are read live
+  from Stripe.
 
 ## Actions and their safeguards
 
-| Action                                      | Safeguard                                                     | Audit action                                           |
-| ------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------ |
-| Grant promotional credits (1 to 100,000)    | Reason + type the studio slug                                 | `admin.credits_granted`                                |
-| Put hosted AI on hold / resume for a studio | Reason + type the studio slug; no data touched                | `admin.studio_frozen` / `admin.studio_unfrozen`        |
-| Suspend / restore a user                    | Reason; signs them out everywhere; admins cannot be suspended | `admin.user_suspended` / `admin.user_restored`         |
-| Pause / resume hosted AI everywhere         | Reason                                                        | `admin.flag_changed`                                   |
-| Create / turn off a beta code               | Reason is the label                                           | `admin.beta_code_created` / `admin.beta_code_disabled` |
+| Action                                      | Safeguard                                                                                                                                                                                              | Audit action                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Grant promotional credits (1 to 100,000)    | Reason + type the studio slug                                                                                                                                                                          | `admin.credits_granted`                                       |
+| Put hosted AI on hold / resume for a studio | Reason + type the studio slug; no data touched                                                                                                                                                         | `admin.studio_frozen` / `admin.studio_unfrozen`               |
+| Suspend / restore a user                    | Reason; signs them out everywhere; admins cannot be suspended                                                                                                                                          | `admin.user_suspended` / `admin.user_restored`                |
+| Pause / resume hosted AI everywhere         | Reason                                                                                                                                                                                                 | `admin.flag_changed`                                          |
+| Create / turn off a beta code               | Reason is the label                                                                                                                                                                                    | `admin.beta_code_created` / `admin.beta_code_disabled`        |
+| Remove someone from a studio                | Reason + slug; never the studio's only owner or an admin; owners locked while checked                                                                                                                  | `admin.member_removed`                                        |
+| Cancel a subscription                       | Reason + slug; sent to Stripe; the plan changes only when Stripe's webhook confirms                                                                                                                    | `admin.subscription_canceled`                                 |
+| Refund a payment                            | Reason + slug; the server re-reads the payment from Stripe, checks it belongs to this studio's customer and that the amount is still refundable; idempotency key per payment and amount; 10 per minute | `admin.payment_refunded`                                      |
+| Invite-only on / off                        | Reason                                                                                                                                                                                                 | `admin.invite_only_on` / `admin.invite_only_off`              |
+| Create / turn off an invite                 | Label; code shown once, stored hashed                                                                                                                                                                  | `admin.access_invite_created` / `admin.access_invite_revoked` |
+| Reject a referral / turn a code off or on   | Reason                                                                                                                                                                                                 | `admin.referral_rejected` / `admin.referral_code_disabled`    |
 
-There are no refunds, deletions or plan changes in admin. Refunds are done in the Stripe
-dashboard; the webhook then removes the unused credits.
+There are no deletions or plan changes in admin. A refund made here or in the Stripe dashboard
+works the same way: Stripe's `charge.refunded` webhook takes back what is left of a refunded
+credit pack. Refunds and cancellations only work in test mode until live Stripe keys are
+allowed (`STRIPE_ALLOW_LIVE`), which needs the owner's approval.
+
+### Invite-only sign-up
+
+When invite-only is on, a new account (email or Roblox) needs one of:
+
+1. an invite from this page (`INV-XXXX-XXXX`, link `/signup?invite=…`),
+2. a member's referral code (`REF-XXXXXX`), or
+3. a pending studio invitation sent to that email, so studios can still bring in their team.
+
+The check runs inside the sign-up transaction, so a refused sign-up leaves no account behind and
+an invite's last use can't be taken twice. Existing accounts are never affected. Nothing is
+emailed: share invite links yourself. Known gap: someone joining only through a studio's
+shareable invite _link_ (not an emailed invitation) needs an invite code while invite-only is
+on.
 
 ## Database access
 

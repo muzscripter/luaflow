@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  PASSWORD,
   call,
   createOrg,
   signup,
@@ -18,6 +19,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await t.db.featureFlag.updateMany({ where: { key: 'hosted_ai' }, data: { enabled: true } });
+  await t.db.featureFlag.deleteMany({ where: { key: 'invite_only' } });
   await t.close();
 });
 
@@ -164,5 +166,67 @@ describe('platform admin API', () => {
         'admin.user_suspended',
       ].sort(),
     );
+  });
+
+  it('runs invite-only sign-up, admin invites and member referral codes', async () => {
+    const admin = adminClient;
+    const signupWith = (email: string, accessCode?: string) =>
+      call(t, null, 'POST', '/v1/auth/signup', {
+        email,
+        password: PASSWORD,
+        displayName: 'Invited',
+        ...(accessCode !== undefined ? { accessCode } : {}),
+      });
+
+    expect((await call(t, null, 'GET', '/v1/auth/signup-mode')).json()).toEqual({
+      inviteOnly: false,
+    });
+    const member = await signup(t);
+    expect(
+      (
+        await call(t, member, 'PUT', '/v1/admin/access/invite-only', {
+          enabled: true,
+          reason: 'Closed beta',
+        })
+      ).statusCode,
+    ).toBe(404);
+
+    const on = await call(t, admin, 'PUT', '/v1/admin/access/invite-only', {
+      enabled: true,
+      reason: 'Closed beta for the first testers',
+    });
+    expect(on.statusCode, on.body).toBe(204);
+    expect((await call(t, null, 'GET', '/v1/auth/signup-mode')).json()).toEqual({
+      inviteOnly: true,
+    });
+    const refused = await signupWith(uniqueEmail());
+    expect(refused.statusCode, refused.body).toBe(403);
+
+    const created = await call(t, admin, 'POST', '/v1/admin/access/invites', {
+      label: 'First tester',
+      email: null,
+      maxUses: 1,
+      expiresInDays: 7,
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const { code } = created.json<{ code: string; link: string }>();
+    expect((await signupWith(uniqueEmail(), code)).statusCode).toBe(201);
+    expect((await signupWith(uniqueEmail(), code)).statusCode).toBe(400);
+
+    // A member's referral code also lets a friend in.
+    const referral = await call(t, member, 'POST', '/v1/auth/referral');
+    expect(referral.statusCode, referral.body).toBe(201);
+    const mine = referral.json<{ code: string; link: string }>();
+    expect(mine.link).toContain(`/signup?invite=${mine.code}`);
+    expect((await signupWith(uniqueEmail(), mine.code)).statusCode).toBe(201);
+    const access = await call(t, admin, 'GET', '/v1/admin/access');
+    expect(access.json()).toMatchObject({ inviteOnly: true });
+    expect(access.json<{ referrals: { status: string }[] }>().referrals[0]?.status).toBe('PENDING');
+
+    await call(t, admin, 'PUT', '/v1/admin/access/invite-only', {
+      enabled: false,
+      reason: 'Opening sign-up again',
+    });
+    expect((await signupWith(uniqueEmail())).statusCode).toBe(201);
   });
 });

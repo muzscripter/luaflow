@@ -127,3 +127,21 @@ export const RedeemCodeRequestSchema = z
   })
   .strict();
 export type RedeemCodeRequest = z.infer<typeof RedeemCodeRequestSchema>;
+
+export interface ReferralRulesDto {
+  referrerCredits: number;
+  referredCredits: number;
+  holdDays: number;
+  maxRewardsPerReferrer: number;
+  maxPendingPerReferrer: number;
+}
+
+/** The signed-in person's referral code and how it has done. */
+export interface MyReferralDto {
+  code: string | null;
+  link: string | null;
+  disabled: boolean;
+  rules: ReferralRulesDto;
+  counts: { signedUp: number; waiting: number; rewarded: number };
+  creditsEarned: number;
+}

@@ -9,6 +9,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
+import { CopyButton } from '@/components/ui/copy-field';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError } from '@/lib/api';
 import {
@@ -16,6 +17,8 @@ import {
   useBillingMutations,
   useBillingOverview,
   useBillingUsage,
+  useCreateReferral,
+  useMyReferral,
 } from '@/lib/billing';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { formText } from '@/lib/form';
@@ -76,6 +79,7 @@ function Billing() {
           {data.payments.enabled ? <BuyCreditsPanel data={data} /> : null}
           {data.canManage ? <SpendLimitPanel data={data} /> : null}
           {data.canManage ? <BetaCodePanel /> : null}
+          <ReferralPanel />
           <UsagePanel />
           <LedgerPanel />
         </div>
@@ -378,6 +382,56 @@ function BetaCodePanel() {
       ) : null}
       <div className="mt-3">
         <FormError message={errorText(redeem.error)} />
+      </div>
+    </Panel>
+  );
+}
+
+/** Each person's own referral code; rewards land in the oldest studio they own. */
+function ReferralPanel() {
+  const { csrfToken } = useOrg();
+  const referral = useMyReferral();
+  const create = useCreateReferral(csrfToken);
+  const data = create.data ?? referral.data;
+  if (!data) return null;
+  const { rules, counts } = data;
+  return (
+    <Panel
+      title="Invite friends"
+      description={`When someone joins with your code and their studio pays for a plan or credits, you get ${formatNumber(rules.referrerCredits)} credits and they get ${formatNumber(rules.referredCredits)}. Credits arrive ${rules.holdDays} days after their payment, as long as it isn’t refunded.`}
+    >
+      {data.code && data.link ? (
+        <div className="space-y-3">
+          {data.disabled ? (
+            <p className="text-sm text-fg-2">
+              Your code was turned off by the ShipLua team. Contact support if this is a mistake.
+            </p>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="rounded-md bg-surface-2 px-3 py-1.5 font-mono text-sm text-fg hairline">
+              {data.code}
+            </code>
+            <CopyButton value={data.code} label="referral code" />
+            <span className="min-w-0 truncate text-xs text-fg-3">{data.link}</span>
+            <CopyButton value={data.link} label="referral link" />
+          </div>
+          <p className="text-sm text-fg-2">
+            {counts.signedUp === 0
+              ? 'Nobody has joined with your code yet.'
+              : `${formatNumber(counts.signedUp)} joined, ${formatNumber(counts.waiting)} waiting on a payment, ${formatNumber(counts.rewarded)} rewarded. You’ve earned ${formatNumber(data.creditsEarned)} credits.`}
+          </p>
+          <p className="text-xs text-fg-3">
+            Rewards stop after {rules.maxRewardsPerReferrer} friends. Codes are for people you know;
+            posting them publicly can get them turned off.
+          </p>
+        </div>
+      ) : (
+        <Button type="button" onClick={() => create.mutate()} disabled={create.isPending}>
+          Get my referral code
+        </Button>
+      )}
+      <div className="mt-3">
+        <FormError message={errorText(create.error)} />
       </div>
     </Panel>
   );

@@ -96,6 +96,17 @@ export const AUDIT_ACTIONS = [
   'admin.flag_changed',
   'admin.beta_code_created',
   'admin.beta_code_disabled',
+  'admin.member_removed',
+  'admin.subscription_canceled',
+  'admin.payment_refunded',
+  'admin.invite_only_on',
+  'admin.invite_only_off',
+  'admin.access_invite_created',
+  'admin.access_invite_revoked',
+  'admin.referral_code_disabled',
+  'admin.referral_code_enabled',
+  'admin.referral_rejected',
+  'billing.referral_rewarded',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

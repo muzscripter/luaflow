@@ -64,6 +64,8 @@ export interface BillingServiceOptions {
   metering: boolean;
   /** Emails studio owners about billing events; off unless the owner enables billing emails. */
   notify?: ((notice: BillingNotice) => Promise<void>) | null;
+  /** Runs in the webhook transaction after a studio's real (non-zero) payment, e.g. referrals. */
+  onPaid?: ((tx: TransactionClient, orgId: string, now: Date) => Promise<void>) | null;
   clock?: () => Date;
 }
 
@@ -494,6 +496,7 @@ export class BillingService {
           reason: `Bought ${pack.credits.toLocaleString('en-US')} credits`,
         });
         if (created) {
+          await this.options.onPaid?.(tx, orgId, now);
           await this.audit.record(
             {
               orgId,
@@ -603,6 +606,7 @@ export class BillingService {
           },
         });
         await this.credits.grantMonthly(tx, updated, now);
+        await this.options.onPaid?.(tx, orgId, now);
         return 'processed';
       }
 

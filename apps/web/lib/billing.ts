@@ -4,6 +4,7 @@ import type {
   BillingOverviewDto,
   CheckoutRequest,
   LedgerEntryDto,
+  MyReferralDto,
   UsageSummaryDto,
 } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -78,4 +79,21 @@ export function useBillingMutations(orgId: string, csrfToken: string) {
       onSuccess: refresh,
     }),
   };
+}
+
+const referralKey = ['me', 'referral'] as const;
+
+export function useMyReferral() {
+  return useQuery({
+    queryKey: referralKey,
+    queryFn: () => apiFetch<MyReferralDto>('/auth/referral'),
+  });
+}
+
+export function useCreateReferral(csrfToken: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<MyReferralDto>('/auth/referral', { method: 'POST', csrfToken }),
+    onSuccess: (data) => queryClient.setQueryData(referralKey, data),
+  });
 }

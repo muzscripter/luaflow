@@ -28,3 +28,6 @@ export const ANALYTICS_WEBHOOKS = Symbol('ANALYTICS_WEBHOOKS');
 export const CREDITS = Symbol('CREDITS');
 export const BILLING = Symbol('BILLING');
 export const PLATFORM_ADMIN = Symbol('PLATFORM_ADMIN');
+export const STRIPE = Symbol('STRIPE');
+export const ACCESS = Symbol('ACCESS');
+export const REFERRALS = Symbol('REFERRALS');

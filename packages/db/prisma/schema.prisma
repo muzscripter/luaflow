@@ -39,6 +39,7 @@ model User {
   identities    ExternalIdentity[]
   agentTokens   AgentToken[]
   conversations Conversation[]
+  referralCode  ReferralCode?
 
   @@unique([email])
   @@map("users")
@@ -1895,4 +1896,87 @@ model FeatureFlag {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("feature_flags")
+}
+
+/// An invite from the ShipLua team that lets someone create an account while sign-up is
+/// invite-only. Only a hash of the code is stored.
+model AccessInvite {
+  id          String    @id @db.Uuid
+  codeHash    String    @map("code_hash") @db.VarChar(64)
+  prefix      String    @db.VarChar(8)
+  label       String    @db.VarChar(100)
+  /// When set, only an account with this email can use the invite.
+  email       String?   @db.VarChar(320)
+  maxUses     Int       @map("max_uses")
+  uses        Int       @default(0)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  usesList AccessInviteUse[]
+
+  @@unique([codeHash])
+  @@map("access_invites")
+}
+
+model AccessInviteUse {
+  id        String   @id @db.Uuid
+  inviteId  String   @map("invite_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  invite AccessInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+  @@index([inviteId])
+  @@map("access_invite_uses")
+}
+
+/// A member's shareable referral code. Stored as typed, since it is meant to be shared.
+model ReferralCode {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  code       String    @db.VarChar(16)
+  disabledAt DateTime? @map("disabled_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  referrals Referral[]
+
+  @@unique([userId])
+  @@unique([code])
+  @@map("referral_codes")
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  REJECTED
+}
+
+/// Someone who signed up with a referral code. Rewards wait for the new studio's first real
+/// payment plus a holding period, so refunded or disputed payments never earn credits.
+model Referral {
+  id              String         @id @db.Uuid
+  codeId          String         @map("code_id") @db.Uuid
+  referrerUserId  String         @map("referrer_user_id") @db.Uuid
+  referredUserId  String         @map("referred_user_id") @db.Uuid
+  status          ReferralStatus @default(PENDING)
+  referredOrgId   String?        @map("referred_org_id") @db.Uuid
+  qualifiedAt     DateTime?      @map("qualified_at") @db.Timestamptz(3)
+  payableAt       DateTime?      @map("payable_at") @db.Timestamptz(3)
+  rewardedAt      DateTime?      @map("rewarded_at") @db.Timestamptz(3)
+  /// Credits the referrer received (0 once they reach the reward limit).
+  referrerCredits Int            @default(0) @map("referrer_credits")
+  note            String?        @db.VarChar(200)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  code ReferralCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+
+  @@unique([referredUserId])
+  @@index([referrerUserId, status])
+  @@index([status, payableAt])
+  @@map("referrals")
 }

@@ -9,6 +9,7 @@ import { useState, type FormEvent } from 'react';
 import { SocialSignIn } from '@/components/auth/social-sign-in';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
+import { AccessCodeField, forgetInviteCode } from '@/components/auth/access-code-field';
 import { Field, Input } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
@@ -36,8 +37,10 @@ export function SignupForm() {
           displayName: formText(form, 'displayName'),
           email: formText(form, 'email'),
           password: formText(form, 'password'),
+          accessCode: formText(form, 'accessCode'),
         },
       });
+      forgetInviteCode();
       queryClient.setQueryData(keys.me, auth);
       router.replace(safeNext(params.get('next'), '/app/new'));
     } catch (caught) {
@@ -101,6 +104,7 @@ export function SignupForm() {
             aria-describedby={fieldErrors.password ? 'password-error' : undefined}
           />
         </Field>
+        <AccessCodeField error={fieldErrors.accessCode} />
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Creating account…' : 'Create account'}

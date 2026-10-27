@@ -89,6 +89,26 @@ are separate and only the owner can do them.
 - A failed renewal keeps the plan for a 7-day grace period, then the studio falls back to Free.
 - Checkout needs the owner role and a verified email.
 
+## Referrals (`packages/billing/src/referrals.ts`)
+
+Every member can get a referral code (`REF-XXXXXX`) on the Billing page. Rules
+(`REFERRAL_RULES` in `packages/billing/src/access.ts`):
+
+- Signing up with a code earns nothing by itself.
+- The new person's studio has to make a real payment (a paid invoice above $0 or a credit pack,
+  confirmed by the webhook). A $0 trial invoice doesn't count.
+- That payment has to stand for **14 days**. If it is refunded or disputed in that time, the
+  referral is rejected and nobody gets credits.
+- Then the referrer gets **500** promotional credits (in the oldest studio they own) and the new
+  studio gets **300**. Both expire after 90 days, like other promotional credits.
+- At most **10** rewards per person; after that only the new studio is rewarded. At most 25
+  sign-ups per code can be waiting on a payment at once. You can't use your own code.
+- Admins can reject a referral before it pays out, or turn a code off.
+- The worker pays due referrals during its maintenance sweep. Grants are keyed by referral, so a
+  repeated run can't pay twice.
+
+Credits are never given for reviews, ratings or testimonials.
+
 ## Going live (owner approval required)
 
 Live keys (`sk_live_…`) are refused at startup unless `STRIPE_ALLOW_LIVE=true`. Before setting it:

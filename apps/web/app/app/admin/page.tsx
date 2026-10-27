@@ -66,7 +66,7 @@ type StudioDetail = {
   id: string;
   slug: string;
   name: string;
-  members: { email: string; displayName: string; role: string }[];
+  members: { id: string; email: string; displayName: string; role: string }[];
   billing: {
     plan: string;
     status: string;
@@ -74,6 +74,9 @@ type StudioDetail = {
     frozen: boolean;
     frozenReason: string | null;
     monthlySpendLimit: number | null;
+    stripeCustomer: boolean;
+    subscription: boolean;
+    cancelAtPeriodEnd: boolean;
   } | null;
   ledger: {
     id: string;
@@ -103,6 +106,42 @@ type AiOps = {
     createdAt: string;
   }[];
 };
+type PaymentRow = {
+  id: string;
+  amount: number;
+  refunded: number;
+  currency: string;
+  status: string;
+  description: string | null;
+  createdAt: string;
+};
+type AccessData = {
+  inviteOnly: boolean;
+  invites: {
+    id: string;
+    prefix: string;
+    label: string;
+    email: string | null;
+    uses: number;
+    maxUses: number;
+    expiresAt: string | null;
+    active: boolean;
+    revoked: boolean;
+  }[];
+  referrals: {
+    id: string;
+    code: string;
+    codeId: string;
+    codeDisabled: boolean;
+    referrer: string;
+    referred: string;
+    status: string;
+    payableAt: string | null;
+    referrerCredits: number;
+    note: string | null;
+    createdAt: string;
+  }[];
+};
 type BetaCodeRow = {
   id: string;
   prefix: string;
@@ -114,7 +153,14 @@ type BetaCodeRow = {
   disabled: boolean;
 };
 
-const TABS = ['Overview', 'Studios', 'Users', 'AI and payments', 'Beta codes'] as const;
+const TABS = [
+  'Overview',
+  'Studios',
+  'Users',
+  'Sign-up access',
+  'AI and payments',
+  'Beta codes',
+] as const;
 type TabName = (typeof TABS)[number];
 
 const usd = (value: number) =>
@@ -124,6 +170,10 @@ const usd = (value: number) =>
     maximumFractionDigits: 2,
   }).format(value);
 const errorText = (error: unknown) => (error instanceof ApiError ? error.body.message : null);
+const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat('en', { style: 'currency', currency: currency.toUpperCase() }).format(
+    cents / 100,
+  );
 
 export default function AdminPage() {
   const me = useMe();
@@ -185,6 +235,7 @@ export default function AdminPage() {
           {tab === 'Overview' ? <OverviewTab /> : null}
           {tab === 'Studios' ? <StudiosTab csrfToken={csrfToken} /> : null}
           {tab === 'Users' ? <UsersTab csrfToken={csrfToken} /> : null}
+          {tab === 'Sign-up access' ? <AccessTab csrfToken={csrfToken} /> : null}
           {tab === 'AI and payments' ? <AiTab csrfToken={csrfToken} /> : null}
           {tab === 'Beta codes' ? <BetaCodesTab csrfToken={csrfToken} /> : null}
         </div>
@@ -378,13 +429,7 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
           {studio.billing?.frozen ? (
             <p className="text-danger">AI on hold: {studio.billing.frozenReason}</p>
           ) : null}
-          <ul className="text-fg-2">
-            {studio.members.map((member) => (
-              <li key={member.email}>
-                {member.displayName} · {member.email} · {member.role.toLowerCase()}
-              </li>
-            ))}
-          </ul>
+          <StudioMembers studio={studio} csrfToken={csrfToken} />
           <ul className="text-fg-2">
             {studio.usage.map((row) => (
               <li key={`${row.purpose}-${row.model}`}>
@@ -436,6 +481,12 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
           </form>
         </div>
       </div>
+      {studio.billing?.subscription ? (
+        <CancelSubscription studio={studio} csrfToken={csrfToken} />
+      ) : null}
+      {studio.billing?.stripeCustomer ? (
+        <StudioPayments studio={studio} csrfToken={csrfToken} />
+      ) : null}
       <table className="mt-6 w-full text-left text-sm">
         <caption className="mb-2 text-left text-xs text-fg-3">Credit history</caption>
         <tbody>
@@ -452,6 +503,477 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
         </tbody>
       </table>
     </Panel>
+  );
+}
+
+/** Reason plus the studio's URL name typed back: the confirmation every risky change uses. */
+function ConfirmFields({ slug, idPrefix }: { slug: string; idPrefix: string }) {
+  return (
+    <>
+      <Field label="Reason" htmlFor={`${idPrefix}-reason`}>
+        <Input id={`${idPrefix}-reason`} name="reason" required minLength={8} maxLength={200} />
+      </Field>
+      <Field label={`Type ${slug} to confirm`} htmlFor={`${idPrefix}-confirm`}>
+        <Input id={`${idPrefix}-confirm`} name="confirm" required autoComplete="off" />
+      </Field>
+    </>
+  );
+}
+
+function StudioMembers({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const [removing, setRemoving] = useState<string | null>(null);
+  const remove = useMutation({
+    mutationFn: (body: { membershipId: string; reason: string; confirmSlug: string }) =>
+      apiFetch<void>(`/admin/studios/${studio.id}/members/${body.membershipId}/removal`, {
+        method: 'POST',
+        body: { reason: body.reason, confirmSlug: body.confirmSlug },
+        csrfToken,
+      }),
+    onSuccess: () => {
+      setRemoving(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+    },
+  });
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1 text-fg-2">
+        {studio.members.map((member) => (
+          <li key={member.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0">
+              {member.displayName} · {member.email} · {member.role.toLowerCase()}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setRemoving(removing === member.id ? null : member.id)}
+            >
+              {removing === member.id ? 'Keep' : 'Remove'}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {removing ? (
+        <form
+          className="space-y-3 rounded-md p-3 hairline"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            remove.mutate({
+              membershipId: removing,
+              reason: formText(form, 'reason'),
+              confirmSlug: formText(form, 'confirm'),
+            });
+          }}
+        >
+          <p className="text-sm">
+            Remove {studio.members.find((member) => member.id === removing)?.email} from this
+            studio? Their account stays; to lock them out everywhere, suspend them under Users.
+          </p>
+          <ConfirmFields slug={studio.slug} idPrefix="remove" />
+          <Button type="submit" variant="danger" disabled={remove.isPending}>
+            Remove from studio
+          </Button>
+          <FormError message={errorText(remove.error)} />
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+function CancelSubscription({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const cancel = useMutation({
+    mutationFn: (body: { atPeriodEnd: boolean; reason: string; confirmSlug: string }) =>
+      apiFetch<{ status: string; cancelAtPeriodEnd: boolean }>(
+        `/admin/studios/${studio.id}/subscription/cancel`,
+        { method: 'POST', body, csrfToken },
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  return (
+    <form
+      className="mt-6 space-y-3 border-t border-line pt-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        cancel.mutate({
+          atPeriodEnd: formText(form, 'when') !== 'now',
+          reason: formText(form, 'reason'),
+          confirmSlug: formText(form, 'confirm'),
+        });
+      }}
+    >
+      <p className="text-sm font-medium">Cancel subscription</p>
+      <p className="text-xs text-fg-3">
+        Sent to Stripe. The plan changes when Stripe confirms it. Nothing is refunded here, and the
+        studio keeps all its data.
+        {studio.billing?.cancelAtPeriodEnd ? ' Already set to end at the period end.' : ''}
+      </p>
+      <fieldset className="flex flex-wrap gap-4 text-sm">
+        <legend className="sr-only">When</legend>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="when" value="end" defaultChecked /> At the end of the paid
+          period
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="when" value="now" /> Right away
+        </label>
+      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ConfirmFields slug={studio.slug} idPrefix="cancel" />
+      </div>
+      <Button type="submit" variant="danger" disabled={cancel.isPending}>
+        Cancel subscription
+      </Button>
+      <FormError message={errorText(cancel.error)} />
+      {cancel.data ? (
+        <p role="status" className="text-sm text-fg-2">
+          Stripe says: {cancel.data.status}
+          {cancel.data.cancelAtPeriodEnd ? ', ends at the period end' : ''}.
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+function StudioPayments({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const [refunding, setRefunding] = useState<PaymentRow | null>(null);
+  const payments = useQuery({
+    queryKey: ['admin', 'studio', studio.id, 'payments'],
+    queryFn: async () =>
+      (await apiFetch<{ items: PaymentRow[] }>(`/admin/studios/${studio.id}/payments`)).items,
+  });
+  const refund = useMutation({
+    mutationFn: (body: {
+      paymentId: string;
+      amountCents: number | null;
+      reason: string;
+      confirmSlug: string;
+    }) =>
+      apiFetch<{ refund: { amount: number; status: string } }>(
+        `/admin/studios/${studio.id}/refunds`,
+        { method: 'POST', body, csrfToken },
+      ),
+    onSuccess: () => {
+      setRefunding(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'studio', studio.id] });
+    },
+  });
+  return (
+    <div className="mt-6 space-y-3 border-t border-line pt-6">
+      <p className="text-sm font-medium">Payments</p>
+      <p className="text-xs text-fg-3">
+        Read live from Stripe. Refunding a credit pack also takes back its unspent credits when
+        Stripe confirms the refund.
+      </p>
+      {payments.isPending ? <p className="text-sm text-fg-3">Loading…</p> : null}
+      <FormError message={errorText(payments.error)} />
+      {payments.data?.length === 0 ? <p className="text-sm text-fg-3">No payments yet.</p> : null}
+      <ul className="space-y-1 text-sm">
+        {(payments.data ?? []).map((payment) => {
+          const left = payment.amount - payment.refunded;
+          return (
+            <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="min-w-0">
+                <span className="text-fg-3">{formatDateTime(payment.createdAt)}</span>{' '}
+                {money(payment.amount, payment.currency)} · {payment.description ?? payment.id}
+                {payment.status !== 'succeeded' ? ` · ${payment.status}` : ''}
+                {payment.refunded > 0
+                  ? ` · ${money(payment.refunded, payment.currency)} refunded`
+                  : ''}
+              </span>
+              {payment.status === 'succeeded' && left > 0 ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setRefunding(refunding?.id === payment.id ? null : payment)}
+                >
+                  {refunding?.id === payment.id ? 'Keep' : 'Refund'}
+                </Button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {refunding ? (
+        <form
+          className="space-y-3 rounded-md p-3 hairline"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const amount = formText(form, 'amount').trim();
+            refund.mutate({
+              paymentId: refunding.id,
+              amountCents: amount ? Math.round(Number(amount) * 100) : null,
+              reason: formText(form, 'reason'),
+              confirmSlug: formText(form, 'confirm'),
+            });
+          }}
+        >
+          <p className="text-sm">
+            Refund up to {money(refunding.amount - refunding.refunded, refunding.currency)} of this
+            payment. Refunds can’t be undone.
+          </p>
+          <Field label="Amount (leave blank for the full remaining amount)" htmlFor="refund-amount">
+            <Input
+              id="refund-amount"
+              name="amount"
+              type="number"
+              min={0.01}
+              step={0.01}
+              max={(refunding.amount - refunding.refunded) / 100}
+            />
+          </Field>
+          <ConfirmFields slug={studio.slug} idPrefix="refund" />
+          <Button type="submit" variant="danger" disabled={refund.isPending}>
+            Refund
+          </Button>
+          <FormError message={errorText(refund.error)} />
+        </form>
+      ) : null}
+      {refund.data ? (
+        <p role="status" className="text-sm text-fg-2">
+          Refund of {money(refund.data.refund.amount, 'usd')} is {refund.data.refund.status}.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function AccessTab({ csrfToken }: { csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin', 'access'] });
+  const access = useQuery({
+    queryKey: ['admin', 'access'],
+    queryFn: () => apiFetch<AccessData>('/admin/access'),
+  });
+  const toggle = useMutation({
+    mutationFn: (body: { enabled: boolean; reason: string }) =>
+      apiFetch<void>('/admin/access/invite-only', { method: 'PUT', body, csrfToken }),
+    onSuccess: refresh,
+  });
+  const create = useMutation({
+    mutationFn: (body: {
+      label: string;
+      email: string | null;
+      maxUses: number;
+      expiresInDays: number | null;
+    }) =>
+      apiFetch<{ id: string; code: string; link: string }>('/admin/access/invites', {
+        method: 'POST',
+        body,
+        csrfToken,
+      }),
+    onSuccess: refresh,
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<void>(`/admin/access/invites/${id}/revoke`, { method: 'POST', csrfToken }),
+    onSuccess: refresh,
+  });
+  const reject = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      apiFetch<void>(`/admin/referrals/${id}/reject`, {
+        method: 'POST',
+        body: { reason },
+        csrfToken,
+      }),
+    onSuccess: refresh,
+  });
+  const codeSwitch = useMutation({
+    mutationFn: ({ id, disabled, reason }: { id: string; disabled: boolean; reason: string }) =>
+      apiFetch<void>(`/admin/referral-codes/${id}`, {
+        method: 'PUT',
+        body: { disabled, reason },
+        csrfToken,
+      }),
+    onSuccess: refresh,
+  });
+  if (!access.data) return <p className="text-sm text-fg-3">Loading…</p>;
+  const { inviteOnly, invites, referrals } = access.data;
+
+  function onToggle() {
+    const reason = window.prompt(
+      inviteOnly
+        ? 'Open sign-up to everyone again? Reason:'
+        : 'Make sign-up invite-only? New accounts will need an invite, a referral code or a studio invitation. Reason:',
+    );
+    if (reason) toggle.mutate({ enabled: !inviteOnly, reason });
+  }
+  function onCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const days = formText(form, 'days');
+    const email = formText(form, 'email').trim();
+    create.mutate({
+      label: formText(form, 'label'),
+      email: email || null,
+      maxUses: Number(formText(form, 'uses')),
+      expiresInDays: days ? Number(days) : null,
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <Panel
+        title="Who can sign up"
+        actions={
+          <Button
+            size="sm"
+            variant={inviteOnly ? 'secondary' : 'primary'}
+            onClick={onToggle}
+            disabled={toggle.isPending}
+          >
+            {inviteOnly ? 'Open sign-up' : 'Make invite-only'}
+          </Button>
+        }
+      >
+        <p className="text-sm text-fg-2">
+          {inviteOnly
+            ? 'Invite-only. New accounts need an invite below, a member’s referral code, or an invitation from a studio. Existing accounts are not affected.'
+            : 'Open. Anyone can create an account; referral codes still count.'}
+        </p>
+        <FormError message={errorText(toggle.error)} />
+      </Panel>
+      <Panel
+        title="New invite"
+        description="Share the link in a DM or Discord. Nothing is emailed from here."
+      >
+        <form onSubmit={onCreate} className="grid gap-3 sm:grid-cols-2">
+          <Field label="Label (who it's for)" htmlFor="invite-label">
+            <Input id="invite-label" name="label" required minLength={2} maxLength={100} />
+          </Field>
+          <Field label="Only for this email (optional)" htmlFor="invite-email">
+            <Input id="invite-email" name="email" type="email" />
+          </Field>
+          <Field label="How many people can use it" htmlFor="invite-uses">
+            <Input
+              id="invite-uses"
+              name="uses"
+              type="number"
+              min={1}
+              max={500}
+              defaultValue={1}
+              required
+            />
+          </Field>
+          <Field label="Expires after (days, optional)" htmlFor="invite-days">
+            <Input id="invite-days" name="days" type="number" min={1} max={365} defaultValue={14} />
+          </Field>
+          <div className="sm:col-span-2">
+            <Button type="submit" variant="primary" disabled={create.isPending}>
+              Create invite
+            </Button>
+          </div>
+        </form>
+        <FormError message={errorText(create.error)} />
+        {create.data ? (
+          <div className="mt-4 space-y-2">
+            <p className="text-sm text-fg-2">
+              Copy it now. It is stored hashed and won’t be shown again.
+            </p>
+            <CopyBlock value={create.data.link} label="invite link" />
+            <CopyBlock value={create.data.code} label="invite code" />
+          </div>
+        ) : null}
+      </Panel>
+      <Panel title="Invites" bodyClassName="p-0">
+        <table className="w-full text-left text-sm">
+          <tbody>
+            {invites.length === 0 ? (
+              <tr>
+                <td className="px-4 py-3 text-fg-3">No invites yet.</td>
+              </tr>
+            ) : null}
+            {invites.map((row) => (
+              <tr key={row.id} className="border-t border-line first:border-t-0">
+                <td className="px-4 py-2">
+                  {row.prefix}… <span className="text-fg-3">{row.label}</span>
+                  {row.email ? <span className="text-fg-3"> · {row.email}</span> : null}
+                  {!row.active ? (
+                    <Tag className="ml-2">{row.revoked ? 'Off' : 'Used up'}</Tag>
+                  ) : null}
+                </td>
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {row.uses}/{row.maxUses}
+                </td>
+                <td className="px-4 py-2 text-right">
+                  {row.active ? (
+                    <Button size="sm" variant="ghost" onClick={() => revoke.mutate(row.id)}>
+                      Turn off
+                    </Button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+      <Panel
+        title="Referrals"
+        description="Rewards pay out after the new studio’s first payment has stood for 14 days."
+        bodyClassName="p-0"
+      >
+        <FormError message={errorText(reject.error) ?? errorText(codeSwitch.error)} />
+        <table className="w-full text-left text-sm">
+          <tbody>
+            {referrals.length === 0 ? (
+              <tr>
+                <td className="px-4 py-3 text-fg-3">No referrals yet.</td>
+              </tr>
+            ) : null}
+            {referrals.map((row) => (
+              <tr key={row.id} className="border-t border-line first:border-t-0">
+                <td className="px-4 py-2">
+                  {row.referrer} <span className="text-fg-3">invited</span> {row.referred}
+                  <span className="text-fg-3"> · {row.code}</span>
+                  {row.codeDisabled ? <Tag className="ml-2">Code off</Tag> : null}
+                </td>
+                <td className="px-4 py-2 text-fg-2">
+                  {row.status.toLowerCase()}
+                  {row.status === 'QUALIFIED' && row.payableAt
+                    ? ` · pays ${formatDateTime(row.payableAt)}`
+                    : ''}
+                  {row.note ? ` · ${row.note}` : ''}
+                </td>
+                <td className="px-4 py-2 text-right whitespace-nowrap">
+                  {row.status === 'PENDING' || row.status === 'QUALIFIED' ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        const reason = window.prompt('Stop this referral from paying out? Reason:');
+                        if (reason) reject.mutate({ id: row.id, reason });
+                      }}
+                    >
+                      Reject
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      const reason = window.prompt(
+                        row.codeDisabled
+                          ? `Turn ${row.code} back on? Reason:`
+                          : `Turn off ${row.code}? New sign-ups can't use it. Reason:`,
+                      );
+                      if (reason) {
+                        codeSwitch.mutate({ id: row.codeId, disabled: !row.codeDisabled, reason });
+                      }
+                    }}
+                  >
+                    {row.codeDisabled ? 'Code on' : 'Code off'}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+    </div>
   );
 }
 
