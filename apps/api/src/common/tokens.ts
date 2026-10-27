@@ -38,3 +38,7 @@ export const INBOX = Symbol('INBOX');
 export const LIBRARY = Symbol('LIBRARY');
 export const PROFILE = Symbol('PROFILE');
 export const DOCS = Symbol('DOCS');
+export const SEGMENTS = Symbol('SEGMENTS');
+export const EXPERIMENTS = Symbol('EXPERIMENTS');
+export const REMOTE_CONFIGS = Symbol('REMOTE_CONFIGS');
+export const CONFIG_RESOLVER = Symbol('CONFIG_RESOLVER');

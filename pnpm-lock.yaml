@@ -57,6 +57,9 @@ importers:
       '@luaflow/agents':
         specifier: workspace:*
         version: link:../../packages/agents
+      '@luaflow/analytics':
+        specifier: workspace:*
+        version: link:../../packages/analytics
       '@luaflow/assistant':
         specifier: workspace:*
         version: link:../../packages/assistant
@@ -348,6 +351,9 @@ importers:
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/assistant:
     dependencies:

@@ -139,6 +139,7 @@ import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
+import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -912,6 +913,7 @@ export class AppModule {
         LibraryModule,
         GameHealthModule,
         InsightsModule,
+        ExperimentationModule,
         PublicModule,
         TrustModule,
         WorkModule,

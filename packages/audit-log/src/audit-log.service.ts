@@ -111,6 +111,22 @@ export const AUDIT_ACTIONS = [
   'experience_candidate.dismissed',
   'work_log.settings_changed',
   'work_session.tasks_made',
+  'segment.created',
+  'segment.updated',
+  'segment.archived',
+  'segment.snapshot_taken',
+  'experiment.created',
+  'experiment.updated',
+  'experiment.scheduled',
+  'experiment.started',
+  'experiment.stopped',
+  'experiment.canceled',
+  'experiment.archived',
+  'experiment.decided',
+  'remote_config.created',
+  'remote_config.updated',
+  'remote_config.archived',
+  'remote_config.rolled_back',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
