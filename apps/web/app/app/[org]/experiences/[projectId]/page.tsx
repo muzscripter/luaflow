@@ -469,7 +469,7 @@ function Integrations({ project }: { project: ProjectDto }) {
         description={
           waiting && !capabilities.data?.length
             ? 'Checking with Roblox…'
-            : 'Read-only permissions this experience’s connections grant. Features that use them are rolling out; audits still use uploads.'
+            : 'Read-only permissions this experience’s connections grant. Features that use them are rolling out; code reviews still use uploads.'
         }
         bodyClassName="py-1"
       >

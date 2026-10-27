@@ -789,7 +789,7 @@ function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
   const steps = [
     {
       title: 'Add your game',
-      body: 'Link the Roblox experience you run so audits, health and tasks know which game they belong to.',
+      body: 'Link the Roblox experience you run so code reviews, health and tasks know which game they belong to.',
       done: hasExperiences,
       action: (
         <Button asChild size="sm" variant={hasExperiences ? 'ghost' : 'primary'}>

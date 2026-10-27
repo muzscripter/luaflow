@@ -38,7 +38,7 @@ export function NoExperiences() {
       }
     >
       {can('project.create')
-        ? 'Add the game you want to audit, or run a real audit on our sample shop place to see what a report looks like.'
+        ? 'Add the game you want to review, or run a real code review on our sample shop place to see what a report looks like.'
         : 'An owner or admin can add experiences to this workspace.'}
     </EmptyState>
   );
