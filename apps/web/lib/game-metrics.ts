@@ -1,5 +1,5 @@
 import type { InsightMetricDto, InsightMetricId, MetricPointDto } from '@luaflow/contracts';
-import { rangeDays, type Range } from '@/components/dash/range';
+import { rangeDays, type Range } from '../components/dash/range';
 import { chartValue } from './insights';
 
 /*
