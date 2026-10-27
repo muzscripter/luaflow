@@ -37,3 +37,4 @@ export const TRUST = Symbol('TRUST');
 export const INBOX = Symbol('INBOX');
 export const LIBRARY = Symbol('LIBRARY');
 export const PROFILE = Symbol('PROFILE');
+export const DOCS = Symbol('DOCS');

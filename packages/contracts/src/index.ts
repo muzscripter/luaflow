@@ -20,5 +20,6 @@ export * from './insights.js';
 export * from './billing.js';
 export * from './admin.js';
 export * from './library.js';
+export * from './docs.js';
 export * from './trust.js';
 export * from './changelog.js';

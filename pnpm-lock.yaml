@@ -527,6 +527,9 @@ importers:
       '@luaflow/policy':
         specifier: workspace:*
         version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
 
   packages/mailer:
     dependencies:

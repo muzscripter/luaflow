@@ -23,7 +23,7 @@ export async function searchStudio(
   const text = { contains: q, mode: 'insensitive' as const };
   const taskNumber = /^#?\d{1,9}$/.test(q) ? Number(q.replace('#', '')) : null;
 
-  const [conversations, projects, tasks, releases, events, agents] = await Promise.all([
+  const [conversations, projects, tasks, releases, events, agents, docs] = await Promise.all([
     roleCan(role, 'agent.read')
       ? tx.conversation.findMany({
           where: {
@@ -79,6 +79,14 @@ export async function searchStudio(
           select: { id: true, name: true, schedule: true, enabled: true, lastRunAt: true },
         })
       : [],
+    roleCan(role, 'project.read')
+      ? tx.doc.findMany({
+          where: { orgId, archivedAt: null, OR: [{ title: text }, { body: text }] },
+          orderBy: { updatedAt: 'desc' },
+          take: PER_KIND,
+          select: { id: true, title: true, kind: true, updatedAt: true },
+        })
+      : [],
   ]);
 
   return [
@@ -132,6 +140,14 @@ export async function searchStudio(
           ? 'Runs when asked'
           : human(row.schedule),
       at: row.lastRunAt?.toISOString() ?? null,
+      number: null,
+    })),
+    ...docs.map((row): SearchResultDto => ({
+      kind: 'doc',
+      id: row.id,
+      title: row.title,
+      detail: human(row.kind),
+      at: row.updatedAt.toISOString(),
       number: null,
     })),
   ];
