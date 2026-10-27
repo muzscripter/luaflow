@@ -308,6 +308,49 @@ describe('insights API', () => {
     expect((await deliver(body, signed(body))).statusCode).toBe(401);
   });
 
+  it('says per experience whether analytics can be read and what to do', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const { projectId } = await connectedExperience(owner, orgId);
+    await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'No universe yet' });
+    const linked = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, {
+      name: 'Not linked',
+      robloxUniverseId: '42',
+    });
+    const linkedId = linked.json<{ project: { id: string } }>().project.id;
+
+    const response = await call(t, owner, 'GET', `/v1/orgs/${orgId}/insights/access`);
+    expect(response.statusCode, response.body).toBe(200);
+    const rows = response.json<{
+      items: {
+        project: { id: string; name: string };
+        state: string;
+        owner: { kind: string } | null;
+        approver: string;
+        steps: string[];
+        connection: { isMock: boolean } | null;
+      }[];
+    }>().items;
+    const byId = (id: string) => rows.find((row) => row.project.id === id);
+    expect(byId(projectId)).toMatchObject({
+      state: 'connected',
+      owner: { kind: 'user' },
+      steps: [],
+      connection: { isMock: true },
+    });
+    expect(byId(linkedId)).toMatchObject({ state: 'not_connected', owner: null });
+    expect(byId(linkedId)?.steps.join(' ')).toMatch(/never asks for a Roblox password/);
+    expect(rows.find((row) => row.project.name === 'No universe yet')?.state).toBe(
+      'needs_universe',
+    );
+    expect(response.body).not.toMatch(/mock_(at|rt)_/);
+
+    const stranger = await signup(t);
+    expect((await call(t, stranger, 'GET', `/v1/orgs/${orgId}/insights/access`)).statusCode).toBe(
+      404,
+    );
+  });
+
   it('hides every insights route from other studios', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);

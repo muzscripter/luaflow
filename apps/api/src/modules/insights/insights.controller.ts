@@ -8,6 +8,7 @@ import {
   SaveAnalyticsWebhookRequestSchema,
   SaveCampaignPlanRequestSchema,
   type AdReadinessDto,
+  type AnalyticsAccessRowDto,
   type AnalyticsWebhookDto,
   type CampaignPlanDto,
   type InsightSignalDto,
@@ -78,6 +79,15 @@ export class InsightsController {
   ): Promise<InsightsOverviewDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.insights.requestRefresh(ctx, body.projectId, meta);
+  }
+
+  @Get('insights/access')
+  async access(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<{ items: AnalyticsAccessRowDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.insights.access(ctx) };
   }
 
   @Get('insights/signals')

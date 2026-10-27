@@ -10,11 +10,13 @@ import {
   type InsightsOverviewDto,
   type MetricPointDto,
   type ReleaseImpactDto,
+  type AnalyticsAccessRowDto,
 } from '@luaflow/contracts';
 import { RobloxApiError, type MetricSeries, type RobloxPort } from '@luaflow/connections';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
+import { analyticsAccess } from './access.js';
 import {
   analyticsAvailability,
   HealthUnavailableError,
@@ -85,6 +87,11 @@ export class InsightsService {
   async overview(ctx: MembershipContext, projectId: string): Promise<InsightsOverviewDto> {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
     return this.read(ctx.org.id, projectId);
+  }
+
+  /** Per experience: can analytics be read, and if not, who has to do what. */
+  access(ctx: MembershipContext): Promise<AnalyticsAccessRowDto[]> {
+    return analyticsAccess(this.db, this.authorizer, ctx);
   }
 
   /** Asks the worker to read Roblox again, unless it did so a few minutes ago. */

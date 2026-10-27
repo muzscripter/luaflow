@@ -28,3 +28,4 @@ export {
   verifyRobloxSignature,
   type WebhookOutcome,
 } from './webhooks.service.js';
+export { analyticsAccess, approverFor, stepsFor } from './access.js';
