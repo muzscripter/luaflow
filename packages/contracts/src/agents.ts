@@ -26,13 +26,21 @@ export const CreateAgentTokenRequestSchema = z
   .strict();
 export type CreateAgentTokenRequest = z.infer<typeof CreateAgentTokenRequestSchema>;
 
+/** Revoked and expired tokens stay listed for a while so the page can say what to remove where. */
+export const AgentTokenStatusSchema = z.enum(['ACTIVE', 'REVOKED', 'EXPIRED']);
+export type AgentTokenStatusDto = z.infer<typeof AgentTokenStatusSchema>;
+
 export const AgentTokenSchema = z.object({
   id: IdSchema,
   label: z.string(),
   scope: AgentTokenScopeSchema,
+  status: AgentTokenStatusSchema,
   createdAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime().nullable(),
   expiresAt: z.iso.datetime(),
+  revokedAt: z.iso.datetime().nullable(),
+  /** Last call that sent this token after it stopped working: the client still holds it. */
+  lastRejectedAt: z.iso.datetime().nullable(),
 });
 export type AgentTokenDto = z.infer<typeof AgentTokenSchema>;
 

@@ -327,7 +327,7 @@ function RecoveryCodesView({ codes, onDone }: { codes: string[]; onDone: () => v
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'luaflow-recovery-codes.txt';
+    link.download = 'shiplua-recovery-codes.txt';
     link.click();
     URL.revokeObjectURL(url);
   }

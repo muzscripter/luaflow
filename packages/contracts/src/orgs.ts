@@ -18,6 +18,7 @@ const RESERVED_SLUGS = new Set([
   'support',
   'www',
   'luaflow',
+  'shiplua',
   'status',
   'studio',
   'invitations',
