@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/misc';
 import { timeAgo } from '@/lib/format';
 import { useCapabilities, useConnections } from '@/lib/queries';
+import { useSdkStatus } from '@/lib/sdk-setup';
+import { SdkSetup } from '@/components/experimentation/integration-page';
 import { useExperience } from '../experience-context';
 import { SectionPage } from '../section';
 import { useSetupStatus } from '../setup-status';
@@ -23,6 +25,7 @@ export function IntegrationPage() {
     <SectionPage title="Integration">
       <DataSources />
       <RobloxConnections project={project} />
+      <SdkSetup />
     </SectionPage>
   );
 }
@@ -104,14 +107,29 @@ function DataSources() {
             ? `Last used ${lastStudio ? timeAgo(lastStudio) : 'not yet'}. Scripts reach code reviews straight from Studio.`
             : 'Sends your scripts for code reviews and keeps this game in sync, without exporting files.'}
         </SourceRow>
-        <SourceRow
-          title="ShipLua event SDK"
-          status={<Plain icon={Clock} tone="text-fg-3" label="Coming soon" />}
-        >
-          Your own events, such as level complete or shop opened, for funnels and distributions.
+        <SourceRow title="ShipLua event SDK" status={<SdkStage />}>
+          Your own events, such as level complete or shop opened, for funnels and distributions. Set
+          it up below.
         </SourceRow>
       </ul>
     </Panel>
+  );
+}
+
+function SdkStage() {
+  const { org } = useOrg();
+  const { project } = useExperience();
+  const status = useSdkStatus(org.id, project.id);
+  const stage = status.data?.stage;
+  if (!stage) return null;
+  return stage === 'receiving_events' ? (
+    <Plain icon={CheckCircle2} tone="text-ok" label="Receiving events" />
+  ) : stage === 'receiving_test_events' ? (
+    <Plain icon={Clock} tone="text-fg-2" label="Test events only" />
+  ) : stage === 'stale' ? (
+    <Plain icon={Clock} tone="text-warn" label="No events lately" />
+  ) : (
+    <Plain icon={CircleDashed} tone="text-fg-2" label="Not set up" />
   );
 }
 

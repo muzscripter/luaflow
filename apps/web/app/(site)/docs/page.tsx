@@ -9,57 +9,56 @@ export default function DocsHome() {
     <>
       <PageHeader
         eyebrow="Getting started"
-        title="Your first audit"
-        lead="ShipLua audits an export of your place. You don’t connect a Roblox account to start."
+        title="Set up ShipLua in about ten minutes"
+        lead="Five steps from an empty workspace to live numbers, tests and an assistant that knows your game."
       />
       <Prose className="mt-10">
         <ol>
           <li>
-            <Link href="/signup">Create a workspace</Link>. A workspace holds your experiences, your
-            team and their audit history.
+            <Link href="/signup">Create a workspace</Link> for your studio and add an experience
+            with the name players know it by.
           </li>
           <li>
-            Add an experience. Give it the name players know it by. Linking the Roblox universe ID
-            is optional.
+            <Link href="/docs/connect-roblox">Connect Roblox</Link> to read Roblox&apos;s own
+            analytics: daily players, retention, revenue and crash rate. Signing in with Roblox is
+            not enough on its own.
           </li>
           <li>
-            Upload an export: a place saved as <code>.rbxlx</code>, a model as <code>.rbxmx</code>,
-            or a folder of Luau sources such as a Rojo project. See{' '}
-            <Link href="/docs/exporting-your-place">Exporting your place</Link>.
+            <Link href="/docs/install-sdk">Install the ShipLua SDK</Link> in your game. Open the
+            experience in ShipLua, go to <strong>Integration</strong>, make a test key and play in
+            Studio. The page turns green when the first event arrives.
           </li>
           <li>
-            Read the report. Findings are ranked by severity. Each one explains what was found, why
-            it matters, where it is and how to fix it.
+            <Link href="/docs/track-events">Track what matters</Link>: tutorial steps, purchases,
+            level ups and errors. Funnels, retention and monetization fill in from these events.
           </li>
           <li>
-            Fix in Studio and upload again. ShipLua compares the new audit with the previous one:
-            fixed issues are resolved, new ones are flagged, and issues that come back reopen.
+            <Link href="/docs/ab-testing">Run an A/B test</Link> or change a value for everyone with
+            a <Link href="/docs/remote-configs">remote config</Link>, without publishing a new place
+            version.
           </li>
         </ol>
 
-        <h2>Severity and confidence</h2>
+        <h2>Two kinds of numbers</h2>
         <p>
-          <strong>Severity</strong> is the worst realistic outcome if the finding is real: players
-          charged without receiving items or a backdoor is critical; lost progress or exploitable
-          remotes is high; reliability and maintenance issues are medium or low.
-        </p>
-        <p>
-          <strong>Confidence</strong> says how sure the rule is. High means the pattern is
-          unambiguous. Medium and low mean the rule follows a heuristic that can be wrong, for
-          example when logic lives in another module the rule cannot follow.
+          <strong>Roblox analytics</strong> come from Roblox&apos;s Analytics Query API. They are
+          daily, cover every player and can be marked projected for the latest day.{' '}
+          <strong>ShipLua SDK</strong> numbers come from events your servers send. They arrive in
+          seconds and cover what you choose to track. Every chart says which source it uses, and
+          ShipLua never adds the two together.
         </p>
 
-        <h2>Triage</h2>
-        <p>
-          Mark a finding as <strong>acknowledged</strong> while you work on it,{' '}
-          <strong>false positive</strong> if the rule is wrong for your code, or{' '}
-          <strong>accepted risk</strong> if you have decided to live with it. Those decisions
-          persist across audits and are recorded in the activity log with who made them.
-        </p>
-        <Callout title="Guardian reads; it never runs">
-          Scripts in your upload are parsed as text. Nothing is executed, and nothing is sent back
-          to Roblox.
+        <Callout title="Let the assistant walk you through it">
+          Inside ShipLua, open <strong>Agent</strong> and ask “Help me set up the ShipLua SDK for
+          this experience”. It checks what is connected, tells you the next step and drafts tasks
+          for anything left. It never changes your game or publishes anything on its own.
         </Callout>
+
+        <h2>Already using Guardian?</h2>
+        <p>
+          Script audits work as before. Start with{' '}
+          <Link href="/docs/first-audit">Your first audit</Link>.
+        </p>
       </Prose>
     </>
   );

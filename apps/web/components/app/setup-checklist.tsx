@@ -55,7 +55,7 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
     {
       key: 'roblox',
       title: 'Connect Roblox',
-      body: 'Sign in with Roblox so ShipLua can read players, retention and crashes. No passwords or cookies, ever.',
+      body: 'Signing in with Roblox only proves who you are. Connect Roblox to this studio so ShipLua can read players, retention and crashes. No passwords or cookies, ever.',
       done: roblox,
       action: can('connection.create') ? (
         <Button asChild size="sm" variant={roblox ? 'ghost' : 'primary'}>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  UniverseIdSchema,
   CreateOrgRequestSchema,
   LoginRequestSchema,
   OrgSlugSchema,
@@ -34,5 +35,13 @@ describe('contracts', () => {
     expect(
       CreateOrgRequestSchema.safeParse({ name: 'Bad\u0000Name', slug: 'good-slug' }).success,
     ).toBe(false);
+  });
+});
+
+describe('universe ids', () => {
+  it('rejects non-numeric ids instead of throwing', () => {
+    expect(UniverseIdSchema.safeParse('abc').success).toBe(false);
+    expect(UniverseIdSchema.safeParse('9223372036854775808').success).toBe(false);
+    expect(UniverseIdSchema.safeParse('994732206').success).toBe(true);
   });
 });

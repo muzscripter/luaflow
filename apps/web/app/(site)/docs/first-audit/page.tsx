@@ -1,0 +1,66 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Callout, PageHeader, Prose } from '@/components/site/prose';
+
+export const metadata: Metadata = { title: 'Your first audit' };
+
+export default function FirstAudit() {
+  return (
+    <>
+      <PageHeader
+        eyebrow="Guardian"
+        title="Your first audit"
+        lead="ShipLua audits an export of your place. You don’t connect a Roblox account to start."
+      />
+      <Prose className="mt-10">
+        <ol>
+          <li>
+            <Link href="/signup">Create a workspace</Link>. A workspace holds your experiences, your
+            team and their audit history.
+          </li>
+          <li>
+            Add an experience. Give it the name players know it by. Linking the Roblox universe ID
+            is optional.
+          </li>
+          <li>
+            Upload an export: a place saved as <code>.rbxlx</code>, a model as <code>.rbxmx</code>,
+            or a folder of Luau sources such as a Rojo project. See{' '}
+            <Link href="/docs/exporting-your-place">Exporting your place</Link>.
+          </li>
+          <li>
+            Read the report. Findings are ranked by severity. Each one explains what was found, why
+            it matters, where it is and how to fix it.
+          </li>
+          <li>
+            Fix in Studio and upload again. ShipLua compares the new audit with the previous one:
+            fixed issues are resolved, new ones are flagged, and issues that come back reopen.
+          </li>
+        </ol>
+
+        <h2>Severity and confidence</h2>
+        <p>
+          <strong>Severity</strong> is the worst realistic outcome if the finding is real: players
+          charged without receiving items or a backdoor is critical; lost progress or exploitable
+          remotes is high; reliability and maintenance issues are medium or low.
+        </p>
+        <p>
+          <strong>Confidence</strong> says how sure the rule is. High means the pattern is
+          unambiguous. Medium and low mean the rule follows a heuristic that can be wrong, for
+          example when logic lives in another module the rule cannot follow.
+        </p>
+
+        <h2>Triage</h2>
+        <p>
+          Mark a finding as <strong>acknowledged</strong> while you work on it,{' '}
+          <strong>false positive</strong> if the rule is wrong for your code, or{' '}
+          <strong>accepted risk</strong> if you have decided to live with it. Those decisions
+          persist across audits and are recorded in the activity log with who made them.
+        </p>
+        <Callout title="Guardian reads; it never runs">
+          Scripts in your upload are parsed as text. Nothing is executed, and nothing is sent back
+          to Roblox.
+        </Callout>
+      </Prose>
+    </>
+  );
+}

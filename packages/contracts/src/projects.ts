@@ -8,7 +8,11 @@ export const UniverseIdSchema = z
   .string()
   .trim()
   .regex(/^[1-9]\d{0,18}$/, 'Enter the numeric universe id')
-  .refine((value) => BigInt(value) <= 9_223_372_036_854_775_807n, 'Universe id is too large');
+  // Guarded: zod runs refinements after a failed regex too, and BigInt throws on non-digits.
+  .refine(
+    (value) => !/^\d+$/.test(value) || BigInt(value) <= 9_223_372_036_854_775_807n,
+    'Universe id is too large',
+  );
 
 export const CreateProjectRequestSchema = z
   .object({ name: ProjectNameSchema, robloxUniverseId: UniverseIdSchema.optional() })

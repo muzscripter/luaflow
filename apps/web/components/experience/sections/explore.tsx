@@ -2,9 +2,11 @@
 
 import { INSIGHT_METRICS, type InsightMetricId } from '@luaflow/contracts';
 import { AreaChart, LineChart } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { DashCard, ToggleGroup } from '@/components/dash';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useExperience } from '../experience-context';
 import {
@@ -73,6 +75,11 @@ function Explore() {
     <SectionPage
       title="Explore"
       description="Pick Roblox metrics and a range; compare them day by day."
+      actions={
+        <Button asChild variant="secondary" size="sm">
+          <Link href={href('explore/events')}>Explore your SDK events</Link>
+        </Button>
+      }
       filters={
         <GameFilterBar
           right={

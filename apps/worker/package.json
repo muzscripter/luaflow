@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@luaflow/agents": "workspace:*",
+    "@luaflow/analytics": "workspace:*",
     "@luaflow/assistant": "workspace:*",
     "@luaflow/audit-log": "workspace:*",
     "@luaflow/billing": "workspace:*",
@@ -24,6 +25,7 @@
     "@luaflow/db": "workspace:*",
     "@luaflow/health": "workspace:*",
     "@luaflow/jobs": "workspace:*",
+    "@luaflow/market": "workspace:*",
     "@luaflow/mcp": "workspace:*",
     "@luaflow/observability": "workspace:*",
     "@luaflow/projects": "workspace:*",

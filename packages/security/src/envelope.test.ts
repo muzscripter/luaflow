@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EnvelopeEncryptor,
   LocalDevKms,
+  SecretKeyKms,
   buildSecretAad,
   openSealedEnvelope,
   sealEnvelope,
@@ -63,5 +64,36 @@ describe('LocalDevKms', () => {
     const kms = new LocalDevKms(key, 'test');
     const { encrypted } = await kms.generateDataKey();
     await expect(kms.decryptDataKey(encrypted, 'aws:other')).rejects.toThrow(/Unknown key id/);
+  });
+});
+
+describe('SecretKeyKms', () => {
+  const older = randomBytes(32).toString('base64');
+  const newer = randomBytes(32).toString('base64');
+  const aad = buildSecretAad('org-1', 'secret-1', 'ROBLOX_OAUTH');
+
+  it('round-trips, names keys by fingerprint and decrypts with rotated-out keys', async () => {
+    const before = new EnvelopeEncryptor(new SecretKeyKms([older]));
+    const sealed = await before.encrypt(Buffer.from('refresh-token'), aad);
+    expect(sealed.kmsKeyId).toMatch(/^secret-key:[0-9a-f]{16}$/);
+    expect(sealed.kmsKeyId).not.toContain(older);
+
+    const rotated = new SecretKeyKms([newer, older]);
+    const after = new EnvelopeEncryptor(rotated);
+    expect((await after.decrypt(sealed, aad)).toString()).toBe('refresh-token');
+    expect((await after.encrypt(Buffer.from('x'), aad)).kmsKeyId).toBe(rotated.keyId);
+    expect(rotated.keyId).not.toBe(sealed.kmsKeyId);
+  });
+
+  it('refuses unknown key ids and badly sized keys', async () => {
+    const sealed = await new EnvelopeEncryptor(new SecretKeyKms([older])).encrypt(
+      Buffer.from('x'),
+      aad,
+    );
+    await expect(
+      new EnvelopeEncryptor(new SecretKeyKms([newer])).decrypt(sealed, aad),
+    ).rejects.toThrow(/Unknown key id/);
+    expect(() => new SecretKeyKms([])).toThrow();
+    expect(() => new SecretKeyKms([randomBytes(16).toString('base64')])).toThrow(/32 bytes/);
   });
 });

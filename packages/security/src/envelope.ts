@@ -1,6 +1,6 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
-/** Key management port. Production: AWS KMS adapter. Development: LocalDevKms. */
+/** Key management port. Production: SecretKeyKms (or a managed KMS later). Development: LocalDevKms. */
 export interface KmsPort {
   readonly keyId: string;
   generateDataKey(): Promise<{ plaintext: Buffer; encrypted: Buffer }>;
@@ -69,7 +69,7 @@ export class LocalDevKms implements KmsPort {
 
   constructor(masterKeyBase64: string, nodeEnv: string) {
     if (nodeEnv === 'production') {
-      throw new Error('LocalDevKms must not be used in production. Configure the AWS KMS adapter.');
+      throw new Error('LocalDevKms must not be used in production. Set SHIPLUA_KMS_KEYS instead.');
     }
     const key = Buffer.from(masterKeyBase64, 'base64');
     if (key.length !== KEY_BYTES) {
@@ -79,25 +79,73 @@ export class LocalDevKms implements KmsPort {
   }
 
   generateDataKey(): Promise<{ plaintext: Buffer; encrypted: Buffer }> {
-    const plaintext = randomBytes(KEY_BYTES);
-    const iv = randomBytes(IV_BYTES);
-    const cipher = createCipheriv(ALGORITHM, this.masterKey, iv);
-    const wrapped = Buffer.concat([cipher.update(plaintext), cipher.final()]);
-    // Layout: iv(12) | tag(16) | wrapped key(32)
-    const encrypted = Buffer.concat([iv, cipher.getAuthTag(), wrapped]);
-    return Promise.resolve({ plaintext, encrypted });
+    return Promise.resolve(wrapDataKey(this.masterKey));
   }
 
   decryptDataKey(encrypted: Buffer, keyId: string): Promise<Buffer> {
     if (keyId !== this.keyId) {
       return Promise.reject(new Error(`Unknown key id for LocalDevKms: ${keyId}`));
     }
-    const iv = encrypted.subarray(0, IV_BYTES);
-    const tag = encrypted.subarray(IV_BYTES, IV_BYTES + 16);
-    const wrapped = encrypted.subarray(IV_BYTES + 16);
-    const decipher = createDecipheriv(ALGORITHM, this.masterKey, iv);
-    decipher.setAuthTag(tag);
-    return Promise.resolve(Buffer.concat([decipher.update(wrapped), decipher.final()]));
+    return Promise.resolve(unwrapDataKey(this.masterKey, encrypted));
+  }
+}
+
+/** Layout of a wrapped data key: iv(12) | tag(16) | wrapped key(32). */
+function wrapDataKey(masterKey: Buffer): { plaintext: Buffer; encrypted: Buffer } {
+  const plaintext = randomBytes(KEY_BYTES);
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv(ALGORITHM, masterKey, iv);
+  const wrapped = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return { plaintext, encrypted: Buffer.concat([iv, cipher.getAuthTag(), wrapped]) };
+}
+
+function unwrapDataKey(masterKey: Buffer, encrypted: Buffer): Buffer {
+  const iv = encrypted.subarray(0, IV_BYTES);
+  const tag = encrypted.subarray(IV_BYTES, IV_BYTES + 16);
+  const wrapped = encrypted.subarray(IV_BYTES + 16);
+  const decipher = createDecipheriv(ALGORITHM, masterKey, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(wrapped), decipher.final()]);
+}
+
+/**
+ * Production key service for a single-provider deployment: master keys held in a hosting
+ * secret (SHIPLUA_KMS_KEYS), separate from the database, wrap a fresh data key per secret.
+ * The first key encrypts; older keys only decrypt, so a key can be rotated without breaking
+ * stored secrets. Key ids carry a fingerprint, never the key. A managed KMS (AWS) can replace
+ * it later: envelopes record which key wrapped them.
+ */
+export class SecretKeyKms implements KmsPort {
+  readonly keyId: string;
+  private readonly keys: Map<string, Buffer>;
+  private readonly active: Buffer;
+
+  constructor(masterKeysBase64: readonly string[]) {
+    if (masterKeysBase64.length === 0) throw new Error('SecretKeyKms needs at least one key.');
+    this.keys = new Map();
+    for (const value of masterKeysBase64) {
+      const key = Buffer.from(value, 'base64');
+      if (key.length !== KEY_BYTES) {
+        throw new Error('SHIPLUA_KMS_KEYS entries must be 32 bytes, base64 encoded.');
+      }
+      this.keys.set(SecretKeyKms.idFor(key), key);
+    }
+    this.active = Buffer.from(masterKeysBase64[0] as string, 'base64');
+    this.keyId = SecretKeyKms.idFor(this.active);
+  }
+
+  static idFor(key: Buffer): string {
+    return `secret-key:${createHash('sha256').update(key).digest('hex').slice(0, 16)}`;
+  }
+
+  generateDataKey(): Promise<{ plaintext: Buffer; encrypted: Buffer }> {
+    return Promise.resolve(wrapDataKey(this.active));
+  }
+
+  decryptDataKey(encrypted: Buffer, keyId: string): Promise<Buffer> {
+    const key = this.keys.get(keyId);
+    if (!key) return Promise.reject(new Error(`Unknown key id for SecretKeyKms: ${keyId}`));
+    return Promise.resolve(unwrapDataKey(key, encrypted));
   }
 }
 

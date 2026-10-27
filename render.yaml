@@ -97,3 +97,7 @@ envVarGroups:
         sync: false
       - key: API_PUBLIC_URL
         sync: false
+      # Key service for stored secrets (Roblox tokens, MFA): 32 random bytes, base64. Newest
+      # first, comma separated when rotating (docs/deploy/render.md).
+      - key: SHIPLUA_KMS_KEYS
+        sync: false

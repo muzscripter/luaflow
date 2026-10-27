@@ -1,4 +1,5 @@
 import type { AgentsService } from '@luaflow/agents';
+import type { AnomaliesService } from '@luaflow/analytics';
 import { ModelUnavailableError, type AssistantService } from '@luaflow/assistant';
 import type { ConnectionsService } from '@luaflow/connections';
 import { AppError } from '@luaflow/contracts';
@@ -8,6 +9,7 @@ import { PermanentJobError, RetryableJobError, type JobHandlers, type Jobs } fro
 
 export interface HandlerDependencies {
   agents: AgentsService;
+  anomalies: AnomaliesService;
   connections: ConnectionsService;
   assistant: AssistantService;
   health: HealthService;
@@ -81,6 +83,9 @@ export function handlers(deps: HandlerDependencies): JobHandlers<Jobs> {
         }
         throw error;
       }
+    },
+    'analytics.anomalies': async ({ orgId, payload }) => {
+      await deps.anomalies.detect(orgId, payload.projectId).catch(permanent);
     },
     'review.run': async ({ orgId, payload, attempt, jobRun }) => {
       try {

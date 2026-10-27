@@ -43,6 +43,17 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .transform((value) => value || undefined),
+  // Production key service: comma-separated base64 32-byte master keys, newest first. The first
+  // encrypts; the rest only decrypt (rotation). Generate with `openssl rand -base64 32`.
+  SHIPLUA_KMS_KEYS: z
+    .string()
+    .optional()
+    .transform((value) =>
+      (value ?? '')
+        .split(',')
+        .map((key) => key.trim())
+        .filter(Boolean),
+    ),
   // Roblox. "http" talks to Roblox; "mock" is a labeled local fake for development; "off"
   // disables connections. Defaults to http with OAuth credentials, else mock outside production.
   ROBLOX_ADAPTER: z.enum(['http', 'mock', 'off']).optional(),
@@ -102,6 +113,9 @@ const EnvSchema = z.object({
   // Public website: where contact-page messages are forwarded, and where showcase numbers come from.
   CONTACT_INBOX: z.email().optional(),
   SHOWCASE_SOURCE: z.enum(['roblox', 'demo', 'off']).default('roblox'),
+  // Market: where public numbers for tracked Roblox games come from. Off until turned on, because
+  // the worker then polls Roblox's public endpoints (docs/research/MARKET_DATA_SOURCES.md).
+  MARKET_SOURCE: z.enum(['roblox', 'demo', 'off']).default('off'),
 
   // Credits. With metering on, every hosted AI job holds studio credits before it starts and
   // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
@@ -151,7 +165,7 @@ export interface AppConfig {
   /** Base of the public webhook URLs members paste into Creator Hub. */
   webhookBaseUrl: string;
   mail: { smtpUrl: string | undefined; from: string | undefined; devOutboxDir: string };
-  kms: { localDevKey: string | undefined };
+  kms: { localDevKey: string | undefined; secretKeys: string[] };
   roblox: {
     adapter: 'http' | 'mock' | 'off';
     clientId: string | undefined;
@@ -171,7 +185,11 @@ export interface AppConfig {
     /** Models a member may pick per conversation, the default first. */
     models: string[];
   };
-  site: { contactInbox: string | undefined; showcaseSource: 'roblox' | 'demo' | 'off' };
+  site: {
+    contactInbox: string | undefined;
+    showcaseSource: 'roblox' | 'demo' | 'off';
+    marketSource: 'roblox' | 'demo' | 'off';
+  };
   billing: {
     metering: boolean;
     emails: boolean;
@@ -243,6 +261,12 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   ) {
     problems.push('LOCAL_DEV_KMS_KEY: must be 32 bytes, base64 encoded');
   }
+  if (env.SHIPLUA_KMS_KEYS.some((key) => Buffer.from(key, 'base64').length !== 32)) {
+    problems.push('SHIPLUA_KMS_KEYS: every key must be 32 bytes, base64 encoded');
+  }
+  if (env.LOCAL_DEV_KMS_KEY && env.SHIPLUA_KMS_KEYS.length > 0) {
+    problems.push('SHIPLUA_KMS_KEYS: set it or LOCAL_DEV_KMS_KEY, not both');
+  }
   const hasOAuthClient = Boolean(env.ROBLOX_OAUTH_CLIENT_ID && env.ROBLOX_OAUTH_CLIENT_SECRET);
   const robloxAdapter =
     env.ROBLOX_ADAPTER ?? (hasOAuthClient ? 'http' : isProduction ? 'off' : 'mock');
@@ -294,6 +318,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   }
   if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
     problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
+  }
+  if (isProduction && env.MARKET_SOURCE === 'demo') {
+    problems.push('MARKET_SOURCE: the demo market is not allowed in production');
   }
   const stripeKey = env.STRIPE_SECRET_KEY;
   const stripeMode =
@@ -348,7 +375,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     mcpUrl: `${apiPublicUrl}/v1/mcp`,
     webhookBaseUrl: `${apiPublicUrl}/v1/webhooks`,
     mail: { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, devOutboxDir: env.DEV_MAIL_DIR },
-    kms: { localDevKey: env.LOCAL_DEV_KMS_KEY },
+    kms: { localDevKey: env.LOCAL_DEV_KMS_KEY, secretKeys: env.SHIPLUA_KMS_KEYS },
     roblox: {
       adapter: robloxAdapter,
       clientId: env.ROBLOX_OAUTH_CLIENT_ID,
@@ -363,7 +390,11 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       model: env.ASSISTANT_MODEL,
       models: [...new Set([env.ASSISTANT_MODEL, ...env.ASSISTANT_MODELS])],
     },
-    site: { contactInbox: env.CONTACT_INBOX, showcaseSource: env.SHOWCASE_SOURCE },
+    site: {
+      contactInbox: env.CONTACT_INBOX,
+      showcaseSource: env.SHOWCASE_SOURCE,
+      marketSource: env.MARKET_SOURCE,
+    },
     billing: {
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,

@@ -308,6 +308,36 @@ export const AGENT_READ_TOOLS = [
     label: 'Ad readiness',
     detail: 'Whether a small paid test makes sense yet, from measured retention and stability.',
   },
+  {
+    name: 'query_analytics',
+    label: 'Analytics queries',
+    detail: 'Any catalog metric over a date range, split, filtered or compared, with its source.',
+  },
+  {
+    name: 'get_retention',
+    label: 'Retention cohorts',
+    detail: 'Day N retention, revenue or playtime per player by first-play day (ShipLua SDK).',
+  },
+  {
+    name: 'get_funnel',
+    label: 'Funnels',
+    detail: 'Conversion and drop-off through steps of SDK events.',
+  },
+  {
+    name: 'list_anomalies',
+    label: 'Anomalies',
+    detail: 'Unusual daily values ShipLua detected, with their status.',
+  },
+  {
+    name: 'list_experiments',
+    label: 'Experiments',
+    detail: 'A/B tests with status, variants and metrics.',
+  },
+  {
+    name: 'get_experiment_results',
+    label: 'Experiment results',
+    detail: 'Per-variant results with confidence intervals, sample-ratio check and verdict.',
+  },
 ] as const;
 export type AgentReadTool = (typeof AGENT_READ_TOOLS)[number]['name'];
 export const AGENT_READ_TOOL_NAMES = AGENT_READ_TOOLS.map((tool) => tool.name) as [

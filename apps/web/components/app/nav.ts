@@ -14,6 +14,7 @@ import {
   Send,
   Settings,
   Users,
+  TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -33,6 +34,7 @@ export const NAV_TOP: NavItem[] = [
   { path: '/inbox', label: 'Inbox', icon: Inbox },
   { path: '/tasks', label: 'My tasks', icon: CircleUser, query: 'assignee=me' },
   { path: '/ai', label: 'Agent', icon: Send },
+  { path: '/market', label: 'Market', icon: TrendingUp },
 ];
 
 /**

@@ -46,8 +46,23 @@ Add these to the `luaflow-shared` group:
 - Roblox sign-in: `ROBLOX_OAUTH_CLIENT_ID` and `ROBLOX_OAUTH_CLIENT_SECRET`, and add
   `https://<web domain>/v1/connections/roblox/oauth/callback` as a redirect URI in the Roblox app.
 
-## 4. Not available in production yet
+## 4. Key service for stored secrets
 
-Features that store secrets need a managed key service, and there is no adapter for one yet.
-Until there is, two-step sign-in, Roblox connections (and so game health) and AI script review are
-switched off and say so in the app.
+Two-step sign-in, Roblox connections (game analytics, game health) and AI script review store
+secrets encrypted per studio. They need `SHIPLUA_KMS_KEYS` in the `luaflow-shared` group: 32
+random bytes, base64. Generate it on your own computer and paste it straight into Render; never
+put it in chat, Git or the database.
+
+- macOS/Linux: `openssl rand -base64 32`
+- Windows PowerShell:
+  `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)`
+
+The key wraps a fresh data key for every secret; envelopes record which key wrapped them. Losing
+the key means stored Roblox connections and authenticator apps have to be set up again, so keep a
+copy in a password manager. To rotate, put the new key first and keep the old one after a comma
+(`new,old`) until secrets have been re-saved. A managed KMS (for example AWS KMS) can replace it
+later without changing stored data formats.
+
+Roblox connections also need the connection callback registered in the Roblox OAuth app:
+`https://<web domain>/v1/connections/roblox/oauth/callback` (sign-in uses a different callback,
+`/v1/auth/oauth/roblox/callback`).

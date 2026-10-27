@@ -3,7 +3,7 @@ import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
 import { createLogger } from '@luaflow/observability';
 import { DevOutboxMailer, SmtpMailer, UnconfiguredMailer, type Mailer } from '@luaflow/mailer';
 import { BullMqTransport } from '@luaflow/jobs';
-import { LocalDevKms, type KmsPort } from '@luaflow/security';
+import { LocalDevKms, SecretKeyKms, type KmsPort } from '@luaflow/security';
 import { createApp } from './app.factory.js';
 
 async function main() {
@@ -28,11 +28,14 @@ async function main() {
   }
 
   let kms: KmsPort | null = null;
-  if (config.kms.localDevKey) {
+  if (config.kms.secretKeys.length > 0) {
+    kms = new SecretKeyKms(config.kms.secretKeys);
+    logger.info({ kmsKeyId: kms.keyId }, 'Key service: SHIPLUA_KMS_KEYS');
+  } else if (config.kms.localDevKey) {
     kms = new LocalDevKms(config.kms.localDevKey, config.nodeEnv);
     logger.warn('Using the local development KMS key. Never use it for real customer data.');
   } else {
-    // The managed KMS adapter is not built yet; features that need encryption report so.
+    // Features that need encryption (MFA, Roblox connections) report that they are off.
     logger.warn('No KMS configured: two-step sign-in and stored provider secrets are disabled');
   }
 

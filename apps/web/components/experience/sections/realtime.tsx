@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { LiveEvents } from '@/components/analytics/live-events';
 import { useOrg } from '@/components/app/org-context';
 import { useLiveStats } from '@/components/app/game-cards';
 import { ChartFrame, Kpi, KpiRow, TrendChart } from '@/components/dash';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
 import { formatMetric } from '@/lib/insights';
+import { useSdkStatus } from '@/lib/sdk-setup';
 import { useExperience } from '../experience-context';
 import { useGameInsights } from '../game-metrics';
 import { SectionPage } from '../section';
@@ -21,7 +23,7 @@ const time = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' 
 
 /**
  * What is happening now: Roblox's public live player count, read every minute, and a line of
- * the readings taken while this page is open. Per-event streams come with the ShipLua SDK.
+ * the readings taken while this page is open, then the SDK's live event stream once it is set up.
  */
 export function RealtimePage() {
   const { org } = useOrg();
@@ -32,6 +34,7 @@ export function RealtimePage() {
   const dau = metric('DailyActiveUsers');
   const lastDay = dau?.points.at(-1);
   const [samples, setSamples] = useState<Sample[]>([]);
+  const sdkStage = useSdkStatus(org.id, project.id).data?.stage;
   // ShipLua's own request failed: say so, rather than blaming Roblox for a missing count.
   const failed = live.isError && !live.data;
 
@@ -129,21 +132,30 @@ export function RealtimePage() {
           label="Players online by minute"
         />
       </ChartFrame>
-      <ChartFrame
-        title="Live events"
-        subtitle="Sessions, purchases and custom events as your servers send them."
-        state="unavailable"
-        stateTitle="Needs the ShipLua SDK in your game"
-        stateDetail="Roblox does not stream events to outside tools. Add the SDK to your server scripts and events appear here as they arrive."
-        stateAction={
-          <Button asChild variant="secondary" size="sm">
-            <Link href={href('integration')}>Set up the SDK</Link>
-          </Button>
-        }
-        height={140}
-      >
-        {null}
-      </ChartFrame>
+      {sdkStage && sdkStage !== 'no_key' ? (
+        <section aria-labelledby="live-events" className="space-y-3">
+          <h2 id="live-events" className="text-sm font-medium text-fg">
+            Live events from the ShipLua SDK
+          </h2>
+          <LiveEvents projectId={project.id} />
+        </section>
+      ) : (
+        <ChartFrame
+          title="Live events"
+          subtitle="Sessions, purchases and custom events as your servers send them."
+          state="unavailable"
+          stateTitle="Needs the ShipLua SDK in your game"
+          stateDetail="Roblox does not stream events to outside tools. Add the SDK to your server scripts and events appear here as they arrive."
+          stateAction={
+            <Button asChild variant="secondary" size="sm">
+              <Link href={href('integration')}>Set up the SDK</Link>
+            </Button>
+          }
+          height={140}
+        >
+          {null}
+        </ChartFrame>
+      )}
     </SectionPage>
   );
 }

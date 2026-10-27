@@ -11,6 +11,15 @@ import {
   type AssistantModel,
   type AssistantScheduler,
 } from '@luaflow/assistant';
+import {
+  AnalyticsQueryService,
+  analyticsAgentTools,
+  segmentQueryFilter,
+  AnomaliesService,
+  DashboardsService,
+  ExperimentsService,
+  SavedAnalysesService,
+} from '@luaflow/analytics';
 import { AuditLogService } from '@luaflow/audit-log';
 import {
   AccessService,
@@ -49,6 +58,12 @@ import {
   trialEndingEmail,
   type Mailer,
 } from '@luaflow/mailer';
+import {
+  DemoMarketSource,
+  MarketService,
+  RobloxMarketSource,
+  type MarketSource,
+} from '@luaflow/market';
 import { OrgsService } from '@luaflow/orgs';
 import {
   ContactService,
@@ -84,7 +99,7 @@ import {
   type ReviewModel,
   type ReviewScheduler,
 } from '@luaflow/review';
-import { EnvelopeEncryptor, type KmsPort } from '@luaflow/security';
+import { EnvelopeEncryptor, uuidv7, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
@@ -92,6 +107,10 @@ import { ErrorFilter } from './common/error.filter.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
   ACCOUNT_EMAIL,
+  ANALYTICS_ANOMALIES,
+  ANALYTICS_DASHBOARDS,
+  ANALYTICS_QUERY,
+  ANALYTICS_SAVED,
   AUDIT_LOG,
   AUDITS,
   CONFIG,
@@ -99,6 +118,7 @@ import {
   STUDIO,
   EXPERIENCE_CANDIDATES,
   SHOWCASE,
+  MARKET,
   LIVE_STATS,
   AGENT_TOKENS,
   AGENTS,
@@ -119,6 +139,8 @@ import {
   INSIGHTS,
   CAMPAIGNS,
   ANALYTICS_WEBHOOKS,
+  ANALYTICS_INGEST,
+  ANALYTICS_SDK,
   REVIEWS,
   CONNECTIONS,
   DATABASE,
@@ -139,13 +161,18 @@ import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
+import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
+import { AnalyticsIngestModule } from './modules/analytics/ingest.module.js';
+import { IngestService, SdkService } from '@luaflow/analytics';
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
+import { MarketModule } from './modules/market/market.module.js';
 import { PublicModule } from './modules/public/public.module.js';
 import { TrustModule } from './modules/trust/trust.module.js';
 import { WorkModule } from './modules/work/work.module.js';
@@ -172,6 +199,8 @@ export interface AppDependencies {
   stripe?: StripePort | null;
   /** Overrides where showcase numbers come from (tests). */
   showcaseGames?: GamesPort;
+  /** Market's public Roblox data; tests pass a fake. */
+  marketSource?: MarketSource;
   /** Overrides how experience auto-setup reads a game's name and icon (tests). */
   gameLookup?: GameLookup;
   /** Overrides the "Sign in with …" providers chosen from config (tests). */
@@ -199,6 +228,19 @@ const NO_GAMES: GameLookup = {
 
 function gameLookup(deps: AppDependencies): GameLookup {
   return deps.gameLookup ?? (deps.config.nodeEnv === 'test' ? NO_GAMES : new RobloxGameLookup());
+}
+
+function marketSource(deps: AppDependencies): MarketSource | null {
+  if (deps.marketSource) return deps.marketSource;
+  switch (deps.config.site.marketSource) {
+    case 'roblox':
+      // The API only turns pasted links into ids; the worker does the polling.
+      return new RobloxMarketSource({ sessionId: uuidv7() });
+    case 'demo':
+      return new DemoMarketSource(deps.config.nodeEnv);
+    default:
+      return null;
+  }
 }
 
 function showcaseGames(deps: AppDependencies): GamesPort | null {
@@ -582,11 +624,25 @@ class CoreModule {
             }),
         },
         {
+          provide: ANALYTICS_INGEST,
+          useFactory: () => new IngestService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: ANALYTICS_SDK,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new SdkService(deps.db, orgs, audit, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
           provide: LIVE_STATS,
           useFactory: () => {
             const games = showcaseGames(deps);
             return games ? new LiveStatsService(games) : null;
           },
+        },
+        {
+          provide: MARKET,
+          useFactory: () => new MarketService(deps.db, marketSource(deps)),
         },
         {
           provide: SHOWCASE,
@@ -657,7 +713,18 @@ class CoreModule {
         },
         {
           provide: MCP,
-          inject: [WORK, PROJECTS, AUDITS, INSIGHTS, EXPERIENCE_CANDIDATES, WORK_SESSIONS],
+          inject: [
+            WORK,
+            PROJECTS,
+            AUDITS,
+            INSIGHTS,
+            EXPERIENCE_CANDIDATES,
+            WORK_SESSIONS,
+            ANALYTICS_QUERY,
+            ANALYTICS_ANOMALIES,
+            AUDIT_LOG,
+            ORGS,
+          ],
           useFactory: (
             work: WorkService,
             projects: ProjectsService,
@@ -665,11 +732,20 @@ class CoreModule {
             insights: InsightsService,
             experiences: ExperienceCandidatesService,
             workLog: WorkSessionsService,
+            query: AnalyticsQueryService,
+            anomalies: AnomaliesService,
+            audit: AuditLogService,
+            orgs: OrgsService,
           ) =>
             new McpServer(work, projects, audits, {
               version: '0.1.0',
               appUrl: deps.config.appUrl,
               insights,
+              analytics: analyticsAgentTools({
+                query,
+                anomalies,
+                experiments: new ExperimentsService(deps.db, orgs, audit),
+              }),
               experiences,
               workLog,
             }),
@@ -764,7 +840,17 @@ class CoreModule {
         },
         {
           provide: AGENTS,
-          inject: [AUDIT_LOG, ORGS, WORK, PROJECTS, AUDITS, INSIGHTS, CREDITS],
+          inject: [
+            AUDIT_LOG,
+            ORGS,
+            WORK,
+            PROJECTS,
+            AUDITS,
+            INSIGHTS,
+            CREDITS,
+            ANALYTICS_QUERY,
+            ANALYTICS_ANOMALIES,
+          ],
           useFactory: (
             audit: AuditLogService,
             orgs: OrgsService,
@@ -773,6 +859,8 @@ class CoreModule {
             audits: AuditsService,
             insights: InsightsService,
             credits: CreditsService,
+            query: AnalyticsQueryService,
+            anomalies: AnomaliesService,
           ) => {
             const model =
               deps.agentModel !== undefined
@@ -811,7 +899,17 @@ class CoreModule {
               model,
               roster: createModelRoster(settings, deps.config.nodeEnv, model),
               tools: buildTools(
-                { work, projects, findings: audits, insights },
+                {
+                  work,
+                  projects,
+                  findings: audits,
+                  insights,
+                  analytics: analyticsAgentTools({
+                    query,
+                    anomalies,
+                    experiments: new ExperimentsService(deps.db, orgs, audit),
+                  }),
+                },
                 { appUrl: deps.config.appUrl },
               ),
               scheduler,
@@ -832,6 +930,32 @@ class CoreModule {
           provide: DOCS,
           inject: [ORGS],
           useFactory: (orgs: OrgsService) => new DocsService(deps.db, orgs),
+        },
+        {
+          provide: ANALYTICS_QUERY,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new AnalyticsQueryService(deps.db, orgs, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              segments: segmentQueryFilter(deps.clock),
+            }),
+        },
+        {
+          provide: ANALYTICS_SAVED,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new SavedAnalysesService(deps.db, orgs),
+        },
+        {
+          provide: ANALYTICS_DASHBOARDS,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new DashboardsService(deps.db, orgs, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: ANALYTICS_ANOMALIES,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new AnomaliesService(deps.db, orgs, deps.clock ? { clock: deps.clock } : {}),
         },
         {
           provide: LIBRARY,
@@ -864,12 +988,15 @@ class CoreModule {
         INSIGHTS,
         CAMPAIGNS,
         ANALYTICS_WEBHOOKS,
+        ANALYTICS_INGEST,
+        ANALYTICS_SDK,
         REVIEWS,
         PROJECTS,
         AUDITS,
         WORK,
         WORK_SESSIONS,
         SHOWCASE,
+        MARKET,
         LIVE_STATS,
         AGENT_TOKENS,
         AGENTS,
@@ -885,6 +1012,10 @@ class CoreModule {
         CONTACT,
         TRUST,
         INBOX,
+        ANALYTICS_QUERY,
+        ANALYTICS_SAVED,
+        ANALYTICS_DASHBOARDS,
+        ANALYTICS_ANOMALIES,
       ],
     };
   }
@@ -912,7 +1043,11 @@ export class AppModule {
         LibraryModule,
         GameHealthModule,
         InsightsModule,
+        AnalyticsIngestModule,
+        ExperimentationModule,
+        AnalyticsModule,
         PublicModule,
+        MarketModule,
         TrustModule,
         WorkModule,
       ],

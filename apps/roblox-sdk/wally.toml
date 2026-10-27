@@ -1,0 +1,11 @@
+[package]
+name = "shiplua/shiplua"
+description = "ShipLua analytics, A/B tests and remote configs for Roblox game servers"
+version = "0.1.0"
+license = "UNLICENSED"
+authors = ["ShipLua"]
+realm = "server"
+registry = "https://github.com/UpliftGames/wally-index"
+include = ["src", "src/**", "default.project.json", "wally.toml", "README.md"]
+
+[dependencies]

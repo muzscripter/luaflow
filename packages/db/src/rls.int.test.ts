@@ -26,6 +26,10 @@ async function org() {
 // (billing accounts, Stripe events, beta redemptions), or hold system-wide events (audit log). Each query on them filters by org_id in code.
 const RLS_EXEMPT = new Set([
   'agent_tokens',
+  'analytics_ingest_keys',
+  'market_chart_observations',
+  'market_samples',
+  'market_universes',
   'audit_logs',
   'beta_redemptions',
   'billing_accounts',

@@ -17,6 +17,7 @@ export {
 export {
   EnvelopeEncryptor,
   LocalDevKms,
+  SecretKeyKms,
   buildSecretAad,
   openSealedEnvelope,
   sealEnvelope,

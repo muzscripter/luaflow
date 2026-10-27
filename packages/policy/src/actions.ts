@@ -66,6 +66,17 @@ const ACTION_ROLES = {
   'campaign.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'ANALYST'],
   /** Set or remove the signing secret for Roblox analytics alert webhooks. */
   'analytics.webhook.manage': ['OWNER', 'ADMIN'],
+  /** Create or revoke SDK ingest keys and change analytics settings for an experience. */
+  'analytics.sdk.manage': ['OWNER', 'ADMIN', 'DEVELOPER'],
+  /** Save Explore queries, funnels and custom dashboards. */
+  'analytics.save': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST'],
+  'segment.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'ANALYST'],
+  /** Draft and edit experiments. Launching is separate. */
+  'experiment.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST'],
+  /** Schedule, start, stop or decide an experiment: changes what live players get. */
+  'experiment.launch': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  /** Publish remote config changes or roll them back: changes what live players get. */
+  'remote_config.publish': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
 } as const satisfies Record<string, readonly OrgRole[]>;
 
 export type Action = keyof typeof ACTION_ROLES;

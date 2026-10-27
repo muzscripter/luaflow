@@ -57,6 +57,9 @@ importers:
       '@luaflow/agents':
         specifier: workspace:*
         version: link:../../packages/agents
+      '@luaflow/analytics':
+        specifier: workspace:*
+        version: link:../../packages/analytics
       '@luaflow/assistant':
         specifier: workspace:*
         version: link:../../packages/assistant
@@ -96,6 +99,9 @@ importers:
       '@luaflow/mailer':
         specifier: workspace:*
         version: link:../../packages/mailer
+      '@luaflow/market':
+        specifier: workspace:*
+        version: link:../../packages/market
       '@luaflow/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
@@ -154,6 +160,15 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+
+  apps/roblox-sdk:
+    devDependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@luaflow/guardian':
+        specifier: workspace:*
+        version: link:../../packages/guardian
 
   apps/studio-plugin:
     devDependencies:
@@ -257,6 +272,9 @@ importers:
       '@luaflow/agents':
         specifier: workspace:*
         version: link:../../packages/agents
+      '@luaflow/analytics':
+        specifier: workspace:*
+        version: link:../../packages/analytics
       '@luaflow/assistant':
         specifier: workspace:*
         version: link:../../packages/assistant
@@ -284,6 +302,9 @@ importers:
       '@luaflow/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@luaflow/market':
+        specifier: workspace:*
+        version: link:../../packages/market
       '@luaflow/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
@@ -330,6 +351,30 @@ importers:
       '@luaflow/mcp':
         specifier: workspace:*
         version: link:../mcp
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/analytics:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
       '@luaflow/orgs':
         specifier: workspace:*
         version: link:../orgs
@@ -554,6 +599,21 @@ importers:
       nodemailer:
         specifier: 10.1.4
         version: 10.1.4
+
+  packages/market:
+    dependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/mcp:
     dependencies:
