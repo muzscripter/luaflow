@@ -80,6 +80,22 @@ export const AUDIT_ACTIONS = [
   'agent_run.requested',
   'agent_run.finished',
   'agent_tool.denied',
+  'billing.checkout_started',
+  'billing.portal_opened',
+  'billing.spend_limit_changed',
+  'billing.subscription_changed',
+  'billing.credits_purchased',
+  'billing.payment_failed',
+  'billing.payment_reversed',
+  'billing.beta_code_redeemed',
+  'admin.user_suspended',
+  'admin.user_restored',
+  'admin.credits_granted',
+  'admin.studio_frozen',
+  'admin.studio_unfrozen',
+  'admin.flag_changed',
+  'admin.beta_code_created',
+  'admin.beta_code_disabled',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

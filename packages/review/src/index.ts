@@ -32,4 +32,5 @@ export {
   type ReviewInput,
   type ReviewScheduler,
   type ReviewServiceOptions,
+  type ReviewMeter,
 } from './review.service.js';

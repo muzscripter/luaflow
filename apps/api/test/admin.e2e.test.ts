@@ -1,0 +1,168 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  call,
+  createOrg,
+  signup,
+  startTestApp,
+  uniqueEmail,
+  type Client,
+  type TestApp,
+} from './helpers.js';
+
+const ADMIN_EMAIL = `admin-${Date.now()}@example.com`;
+
+let t: TestApp;
+let adminClient: Client;
+beforeAll(async () => {
+  t = await startTestApp({ PLATFORM_ADMIN_EMAILS: ADMIN_EMAIL.toUpperCase() });
+});
+afterAll(async () => {
+  await t.db.featureFlag.updateMany({ where: { key: 'hosted_ai' }, data: { enabled: true } });
+  await t.close();
+});
+
+async function makeAdmin(): Promise<Client> {
+  const admin = await signup(t, ADMIN_EMAIL);
+  await t.db.user.update({ where: { id: admin.userId }, data: { emailVerifiedAt: new Date() } });
+  return admin;
+}
+
+async function passTwoStep(client: Client) {
+  await t.db.session.updateMany({
+    where: { userId: client.userId, revokedAt: null },
+    data: { mfaVerifiedAt: new Date() },
+  });
+}
+
+describe('platform admin API', () => {
+  it('hides itself from everyone else and needs two-step sign-in', async () => {
+    const member = await signup(t);
+    expect((await call(t, member, 'GET', '/v1/admin/me')).statusCode).toBe(404);
+    expect((await call(t, member, 'GET', '/v1/admin/overview')).statusCode).toBe(404);
+    expect((await call(t, null, 'GET', '/v1/admin/me')).statusCode).toBe(401);
+
+    const admin = await makeAdmin();
+    adminClient = admin;
+    const noMfa = await call(t, admin, 'GET', '/v1/admin/me');
+    expect(noMfa.statusCode).toBe(403);
+    await passTwoStep(admin);
+    const me = await call(t, admin, 'GET', '/v1/admin/me');
+    expect(me.statusCode, me.body).toBe(200);
+    expect(me.json()).toEqual({ email: ADMIN_EMAIL });
+  });
+
+  it('grants credits with confirmation, freezes AI, suspends users and runs the kill switch', async () => {
+    const notAdmin = await signup(t, uniqueEmail());
+    await t.db.user.update({
+      where: { id: notAdmin.userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    await passTwoStep(notAdmin);
+    // Verified with two-step, but not on the allowlist.
+    expect((await call(t, notAdmin, 'GET', '/v1/admin/overview')).statusCode).toBe(404);
+
+    const rootClient = adminClient;
+    const root = { id: adminClient.userId };
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const org = await t.db.organization.findUniqueOrThrow({ where: { id: orgId } });
+
+    const overview = await call(t, rootClient, 'GET', '/v1/admin/overview');
+    expect(overview.statusCode, overview.body).toBe(200);
+    expect(overview.json()).toMatchObject({ ai: { hostedAiEnabled: true } });
+
+    const wrongConfirm = await call(t, rootClient, 'POST', `/v1/admin/studios/${orgId}/credits`, {
+      amount: 500,
+      reason: 'Beta tester thank-you',
+      confirmSlug: 'not-it',
+    });
+    expect(wrongConfirm.statusCode).toBe(400);
+    const granted = await call(t, rootClient, 'POST', `/v1/admin/studios/${orgId}/credits`, {
+      amount: 500,
+      reason: 'Beta tester thank-you',
+      confirmSlug: org.slug,
+    });
+    expect(granted.statusCode, granted.body).toBe(204);
+    const billing = await call(t, owner, 'GET', `/v1/orgs/${orgId}/billing`);
+    expect(billing.json()).toMatchObject({ balances: { promo: 500 } });
+
+    const detail = await call(t, rootClient, 'GET', `/v1/admin/studios/${orgId}`);
+    expect(detail.statusCode).toBe(200);
+    expect(JSON.stringify(detail.json())).not.toContain('conversation');
+
+    const frozen = await call(t, rootClient, 'PUT', `/v1/admin/studios/${orgId}/freeze`, {
+      frozen: true,
+      reason: 'Card testing pattern',
+      confirmSlug: org.slug,
+    });
+    expect(frozen.statusCode).toBe(204);
+    const blocked = await call(t, owner, 'POST', `/v1/orgs/${orgId}/conversations`, {
+      text: 'Can you summarize this week?',
+    });
+    expect(blocked.statusCode).toBe(403);
+    await call(t, rootClient, 'PUT', `/v1/admin/studios/${orgId}/freeze`, {
+      frozen: false,
+      reason: 'Reviewed and cleared',
+      confirmSlug: org.slug,
+    });
+
+    const off = await call(t, rootClient, 'PUT', '/v1/admin/flags/hosted-ai', {
+      enabled: false,
+      reason: 'Provider incident drill',
+    });
+    expect(off.statusCode).toBe(204);
+    const paused = await call(t, owner, 'POST', `/v1/orgs/${orgId}/conversations`, {
+      text: 'Can you summarize this week?',
+    });
+    expect(paused.statusCode).toBe(503);
+    await call(t, rootClient, 'PUT', '/v1/admin/flags/hosted-ai', {
+      enabled: true,
+      reason: 'Drill finished, back on',
+    });
+
+    const suspended = await call(
+      t,
+      rootClient,
+      'POST',
+      `/v1/admin/users/${owner.userId}/suspension`,
+      {
+        suspended: true,
+        reason: 'Abuse report under review',
+      },
+    );
+    expect(suspended.statusCode).toBe(204);
+    expect((await call(t, owner, 'GET', `/v1/orgs/${orgId}/billing`)).statusCode).toBe(401);
+    const self = await call(t, rootClient, 'POST', `/v1/admin/users/${root.id}/suspension`, {
+      suspended: true,
+      reason: 'Should never be allowed',
+    });
+    expect(self.statusCode).toBe(403);
+
+    const created = await call(t, rootClient, 'POST', '/v1/admin/beta-codes', {
+      label: 'Discord cohort',
+      credits: 300,
+      maxUses: 2,
+      expiresInDays: 30,
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const { code } = created.json<{ code: string }>();
+    expect(code).toMatch(/^SL-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const codes = await call(t, rootClient, 'GET', '/v1/admin/beta-codes');
+    expect(JSON.stringify(codes.json())).not.toContain(code);
+
+    const audit = await t.db.auditLog.findMany({
+      where: { actorUserId: root.id, action: { startsWith: 'admin.' } },
+    });
+    expect(audit.map((row) => row.action).sort()).toEqual(
+      [
+        'admin.beta_code_created',
+        'admin.credits_granted',
+        'admin.flag_changed',
+        'admin.flag_changed',
+        'admin.studio_frozen',
+        'admin.studio_unfrozen',
+        'admin.user_suspended',
+      ].sort(),
+    );
+  });
+});

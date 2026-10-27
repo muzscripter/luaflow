@@ -63,6 +63,9 @@ importers:
       '@luaflow/audit-log':
         specifier: workspace:*
         version: link:../../packages/audit-log
+      '@luaflow/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@luaflow/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -239,6 +242,9 @@ importers:
       '@luaflow/audit-log':
         specifier: workspace:*
         version: link:../../packages/audit-log
+      '@luaflow/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@luaflow/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -351,6 +357,24 @@ importers:
       '@luaflow/db':
         specifier: workspace:*
         version: link:../db
+      '@luaflow/security':
+        specifier: workspace:*
+        version: link:../security
+
+  packages/billing:
+    dependencies:
+      '@luaflow/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security

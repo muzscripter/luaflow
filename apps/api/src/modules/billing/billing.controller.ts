@@ -1,0 +1,129 @@
+import type { RequestMeta } from '@luaflow/audit-log';
+import type { BillingService } from '@luaflow/billing';
+import {
+  AppError,
+  CheckoutRequestSchema,
+  OrgParamsSchema,
+  RedeemCodeRequestSchema,
+  SpendLimitRequestSchema,
+  type BillingOverviewDto,
+  type CheckoutRequest,
+  type LedgerEntryDto,
+  type RedeemCodeRequest,
+  type SpendLimitRequest,
+  type UsageSummaryDto,
+} from '@luaflow/contracts';
+import type { OrgsService } from '@luaflow/orgs';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Req } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
+import type { FastifyRequest } from 'fastify';
+import { Auth, Meta, Public } from '../../common/decorators.js';
+import { billingRateLimit } from '../../common/rate-limits.js';
+import type { RequestAuth } from '../../common/request-context.js';
+import { BILLING, ORGS } from '../../common/tokens.js';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+
+const orgParams = new ZodValidationPipe(OrgParamsSchema);
+
+@Controller()
+export class BillingController {
+  constructor(
+    @Inject(ORGS) private readonly orgs: OrgsService,
+    @Inject(BILLING) private readonly billing: BillingService,
+  ) {}
+
+  @Get('orgs/:orgId/billing')
+  async overview(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<BillingOverviewDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.billing.overview(ctx);
+  }
+
+  @Get('orgs/:orgId/billing/usage')
+  async usage(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<UsageSummaryDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.billing.usage(ctx);
+  }
+
+  @Get('orgs/:orgId/billing/ledger')
+  async ledger(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<{ items: LedgerEntryDto[] }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { items: await this.billing.ledger(ctx) };
+  }
+
+  @Put('orgs/:orgId/billing/spend-limit')
+  @HttpCode(204)
+  async spendLimit(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(SpendLimitRequestSchema)) body: SpendLimitRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.billing.setSpendLimit(ctx, body.limit, meta);
+  }
+
+  @Post('orgs/:orgId/billing/checkout')
+  @RouteConfig({ rateLimit: billingRateLimit })
+  async checkout(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(CheckoutRequestSchema)) body: CheckoutRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ url: string }> {
+    if (!auth.user.emailVerifiedAt) {
+      throw new AppError('forbidden', 'Verify your email address before paying.');
+    }
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.billing.checkout(ctx, body, auth.user.email, meta);
+  }
+
+  @Post('orgs/:orgId/billing/portal')
+  @RouteConfig({ rateLimit: billingRateLimit })
+  async portal(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<{ url: string }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.billing.portal(ctx, meta);
+  }
+
+  @Post('orgs/:orgId/billing/redeem')
+  @RouteConfig({ rateLimit: { ...billingRateLimit, max: 5 } })
+  async redeem(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(RedeemCodeRequestSchema)) body: RedeemCodeRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ credits: number; expiresAt: string }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.billing.redeemCode(ctx, body.code, meta);
+  }
+
+  /** Stripe calls this. The signature over the raw body is the only authentication. */
+  @Public()
+  @Post('billing/stripe/webhook')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 300, timeWindow: '1 minute' } })
+  async webhook(@Req() request: FastifyRequest): Promise<{ received: true; status: string }> {
+    const raw = (request as FastifyRequest & { rawBody?: string }).rawBody;
+    if (typeof raw !== 'string') {
+      throw new AppError('validation_failed', 'Expected a JSON body.');
+    }
+    const signature = request.headers['stripe-signature'];
+    const result = await this.billing.handleWebhook(
+      raw,
+      typeof signature === 'string' ? signature : undefined,
+    );
+    return { received: true, status: result.status };
+  }
+}

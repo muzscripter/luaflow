@@ -25,3 +25,6 @@ export const AGENTS = Symbol('AGENTS');
 export const INSIGHTS = Symbol('INSIGHTS');
 export const CAMPAIGNS = Symbol('CAMPAIGNS');
 export const ANALYTICS_WEBHOOKS = Symbol('ANALYTICS_WEBHOOKS');
+export const CREDITS = Symbol('CREDITS');
+export const BILLING = Symbol('BILLING');
+export const PLATFORM_ADMIN = Symbol('PLATFORM_ADMIN');

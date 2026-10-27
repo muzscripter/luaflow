@@ -45,3 +45,22 @@ export async function withTenant<R>(
     { timeout: options.timeoutMs ?? 15_000 },
   );
 }
+
+/**
+ * Runs `fn` in a read-only transaction that platform admins use for cross-studio totals. The
+ * credit, usage and run tables have a SELECT-only policy for app.platform_admin; writes still
+ * need withTenant. Callers must have checked the platform admin allowlist and MFA first.
+ */
+export async function withPlatformAdmin<R>(
+  db: TransactionCapable,
+  fn: (tx: TransactionClient) => Promise<R>,
+): Promise<R> {
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+      await tx.$executeRaw`SELECT set_config('app.platform_admin', 'on', true)`;
+      return fn(tx);
+    },
+    { timeout: 15_000 },
+  );
+}
