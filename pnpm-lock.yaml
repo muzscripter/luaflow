@@ -90,6 +90,9 @@ importers:
       '@luaflow/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@luaflow/library':
+        specifier: workspace:*
+        version: link:../../packages/library
       '@luaflow/mailer':
         specifier: workspace:*
         version: link:../../packages/mailer
@@ -506,6 +509,21 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/library:
+    dependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@luaflow/db':
+        specifier: workspace:*
+        version: link:../db
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
+      '@luaflow/policy':
+        specifier: workspace:*
+        version: link:../policy
 
   packages/mailer:
     dependencies:

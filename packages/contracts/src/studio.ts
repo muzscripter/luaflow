@@ -25,6 +25,8 @@ export const StartStudioPairingSchema = z
   .object({
     placeName: z.string().trim().max(100).optional(),
     placeId: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    /** game.GameId: 0 for an unpublished place. Lets the website offer the right experience. */
+    universeId: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     pluginVersion: z.string().trim().max(20).optional(),
   })
   .strict();
@@ -70,13 +72,26 @@ export const StudioPairingInfoSchema = z.object({
   userCode: z.string(),
   placeName: z.string().nullable(),
   placeId: z.string().nullable(),
+  universeId: z.string().nullable(),
+  /** The game as Roblox names it, when it is published and Roblox answered. */
+  game: z.object({ name: z.string(), iconUrl: z.string().nullable() }).nullable(),
+  /** The experience in this studio that already has this game. */
+  match: z.object({ id: IdSchema, name: z.string() }).nullable(),
   expiresAt: z.iso.datetime(),
 });
 export type StudioPairingInfo = z.infer<typeof StudioPairingInfoSchema>;
 
+/** Connect to an experience, or add the open game as a new one and connect to it. */
 export const ApproveStudioPairingSchema = z
-  .object({ userCode: StudioUserCodeSchema, projectId: IdSchema })
-  .strict();
+  .object({
+    userCode: StudioUserCodeSchema,
+    projectId: IdSchema.optional(),
+    addExperience: z.literal(true).optional(),
+  })
+  .strict()
+  .refine((value) => (value.projectId === undefined) !== (value.addExperience === undefined), {
+    message: 'Choose an experience or add the open game',
+  });
 export type ApproveStudioPairing = z.infer<typeof ApproveStudioPairingSchema>;
 
 export const StudioCodeParamsSchema = z

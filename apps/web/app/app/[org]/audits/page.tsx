@@ -15,15 +15,15 @@ export default function AuditsPage() {
   return (
     <>
       <PageHeader
-        title="Audits"
-        description="The 50 most recent Guardian audits across every experience in this workspace."
+        title="Code reviews"
+        description="The 50 most recent code reviews across every experience in this workspace."
       />
       <PageBody>
         <QueryState query={runs}>
           {(items) =>
             items.length === 0 ? (
-              <EmptyState icon={ShieldCheck} title="No audits yet">
-                Open an experience and upload an export to run the first audit.
+              <EmptyState icon={ShieldCheck} title="No code reviews yet">
+                Open an experience and upload an export to run the first code review.
               </EmptyState>
             ) : (
               <div className="overflow-hidden rounded-lg bg-surface hairline">

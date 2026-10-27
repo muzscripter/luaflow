@@ -24,6 +24,8 @@ const DESCRIBE: Record<string, string> = {
   'audit.run.completed': 'ran an audit',
   'audit.run.failed': 'ran an audit that failed',
   'finding.status_changed': 'changed a finding’s status',
+  'work_log.settings_changed': 'changed their work log setting',
+  'work_session.tasks_made': 'made tasks from their work log',
   'authz.denied': 'was denied an action',
 };
 

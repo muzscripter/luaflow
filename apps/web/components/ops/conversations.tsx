@@ -7,17 +7,15 @@ import {
   type ConversationSummaryDto,
 } from '@luaflow/contracts';
 import {
-  ArrowUp,
   Bookmark,
   CalendarRange,
-  Megaphone,
-  PartyPopper,
-  TrendingDown,
   ChevronLeft,
   History,
   ListTodo,
   Loader2,
+  Megaphone,
   MessageSquare,
+  PartyPopper,
   Pencil,
   Pin,
   PinOff,
@@ -26,15 +24,20 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  TrendingDown,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { AnswerText, SourceList } from '@/components/ai/answer';
+import { Checkpoint } from '@/components/ai/checkpoint';
+import { ConversationScroller } from '@/components/ai/conversation';
+import { PromptInput } from '@/components/ai/prompt-input';
+import { TaskSteps, type TaskStepStatus } from '@/components/ai/task';
 import { ChainOfThought } from '@/components/ai/chain-of-thought';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
 import { ModelSelector } from '@/components/ai/model-selector';
-import { Suggestion, Suggestions } from '@/components/ai/suggestion';
+import { Suggestion, SuggestionCard, Suggestions } from '@/components/ai/suggestion';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge, EmptyState } from '@/components/states';
@@ -252,13 +255,12 @@ function ConversationGroup({
 /** Starters drawn from what is actually in the studio right now. */
 export interface Starter {
   icon: LucideIcon;
-  /** The chip's text. */
   text: string;
-  /** What is sent when it differs from the chip, e.g. a suggestion's full question. */
+  /** What is sent when it differs from the card, e.g. a suggestion's full question. */
   prompt?: string;
-  /** Why it is suggested, shown on hover. */
-  reason?: string;
   context?: Partial<Context>;
+  /** Why it is suggested, from the studio's records. */
+  reason?: string;
 }
 
 const SUGGESTION_ICON: Record<AiSuggestionDto['kind'], LucideIcon> = {
@@ -317,7 +319,7 @@ export function useStarters(): Starter[] {
   if (center.data?.attention.some((item) => item.kind === 'critical_finding')) {
     starters.push({
       icon: ShieldAlert,
-      text: 'Which critical Guardian findings have no task yet?',
+      text: 'Which critical code review findings have no task yet?',
     });
   }
   starters.push({
@@ -400,79 +402,8 @@ function ContextBar({
   );
 }
 
-export function Composer({
-  onSend,
-  busy,
-  disabled,
-  placeholder,
-  autoFocus,
-  footer,
-  id = 'conversation-message',
-  rows = 2,
-  className,
-}: {
-  onSend: (text: string) => void;
-  busy: boolean;
-  disabled?: boolean;
-  placeholder: string;
-  autoFocus?: boolean;
-  /** Controls shown left of Send, such as the model picker. */
-  footer?: ReactNode;
-  id?: string;
-  rows?: number;
-  className?: string;
-}) {
-  const [text, setText] = useState('');
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = text.trim();
-    if (value.length < 2 || disabled) return;
-    onSend(value);
-    setText('');
-  }
-  return (
-    <form
-      onSubmit={onSubmit}
-      className={cn(
-        'rounded-xl bg-bg-subtle hairline transition-shadow focus-within:shadow-[inset_0_0_0_1px_rgb(47_91_255/0.7),0_0_0_3px_rgb(47_91_255/0.12)]',
-        className,
-      )}
-    >
-      <label htmlFor={id} className="sr-only">
-        Message
-      </label>
-      <textarea
-        id={id}
-        value={text}
-        maxLength={2000}
-        rows={rows}
-        autoFocus={autoFocus}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }
-        }}
-        placeholder={placeholder}
-        className="block w-full resize-none bg-transparent px-3.5 pt-3 text-sm text-fg placeholder:text-fg-3 focus:outline-none"
-      />
-      <div className="flex items-center gap-1 px-2 pt-1 pb-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">{footer}</div>
-        <Button
-          type="submit"
-          size="sm"
-          variant="brand"
-          aria-label="Send"
-          disabled={busy || disabled || text.trim().length < 2}
-        >
-          {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowUp aria-hidden />}
-          Send
-        </Button>
-      </div>
-    </form>
-  );
-}
+/** The message box; kept under this name for the pages that already import it from here. */
+export const Composer = PromptInput;
 
 function NewConversation({
   onStarted,
@@ -506,49 +437,48 @@ function NewConversation({
       { onSuccess: ({ conversation }) => onStarted(conversation.id) },
     );
   };
+  const lookups = useWorkLookups();
+  const about =
+    lookups.projects.find((project) => project.id === context.projectId)?.name ?? org.name;
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto p-4 sm:p-6">
-      <div className="mx-auto w-full max-w-2xl space-y-1">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="All conversations"
-            className="-ml-2 lg:hidden"
-            onClick={onBack}
-          >
-            <ChevronLeft aria-hidden />
-          </Button>
-          <h2 className="text-base font-semibold tracking-tight text-fg">Ask your studio</h2>
-          {demo ? <DemoDataBadge label="Demo answers" /> : null}
-        </div>
-        <p className="text-sm text-fg-3">
-          ShipLua reads your tasks, releases, events and findings as you, cites what it read, and
-          can draft plans for you to accept. It never changes anything by itself.
-        </p>
+    <div className="relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex items-center gap-2 px-3 pt-3 lg:hidden">
+        <Button variant="ghost" size="icon" aria-label="All conversations" onClick={onBack}>
+          <ChevronLeft aria-hidden />
+        </Button>
       </div>
-      <div className="mx-auto w-full max-w-2xl space-y-3">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-5 px-4 py-8 sm:px-6">
+        <div className="space-y-2 text-center">
+          <p className="text-xs text-fg-3">
+            {org.name}
+            {about !== org.name ? <span className="text-fg-4"> / </span> : null}
+            {about !== org.name ? about : null}
+          </p>
+          <h2 className="text-2xl font-semibold tracking-[-0.03em] text-fg sm:text-[28px]">
+            What are we shipping next?
+          </h2>
+          <p className="mx-auto max-w-lg text-sm text-fg-3">
+            ShipLua reads your tasks, releases, events and game metrics as you, cites what it read,
+            and drafts plans for you to accept. It never changes anything by itself.
+          </p>
+          {demo ? (
+            <div className="pt-1">
+              <DemoDataBadge label="Demo answers" />
+            </div>
+          ) : null}
+        </div>
         {allowed ? (
-          <>
-            <Suggestions>
-              {starters.map(({ icon, text, prompt, reason, context: extra }) => (
-                <Suggestion
-                  key={text}
-                  icon={icon}
-                  title={reason}
-                  disabled={start.isPending}
-                  onClick={() => send(prompt ?? text, extra)}
-                >
-                  {text}
-                </Suggestion>
-              ))}
-            </Suggestions>
-            <ContextBar value={context} onChange={setContext} disabled={start.isPending} />
-            <Composer
+          <div className="space-y-3">
+            <PromptInput
+              lit
+              rows={3}
               onSend={(text) => send(text)}
               busy={start.isPending}
-              placeholder="Ask about your studio, or ask for a plan…"
+              placeholder="Plan our Halloween update, or ask what to work on next…"
               autoFocus
+              header={
+                <ContextBar value={context} onChange={setContext} disabled={start.isPending} />
+              }
               footer={
                 <ModelSelector
                   models={models.data?.models ?? []}
@@ -559,16 +489,32 @@ function NewConversation({
               }
             />
             <FormError message={errorText(start.error)} />
-          </>
+            {starters.length > 0 ? (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {starters.map(({ icon, text, prompt, context: extra, reason }) => (
+                  <SuggestionCard
+                    key={text}
+                    icon={icon}
+                    title={text}
+                    reason={reason}
+                    disabled={start.isPending}
+                    onClick={() => send(prompt ?? text, extra)}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : (
-          <p className="text-sm text-fg-3">Your role can read conversations but not start them.</p>
+          <p className="text-center text-sm text-fg-3">
+            Your role can read conversations but not start them.
+          </p>
         )}
       </div>
     </div>
   );
 }
 
-type MessageDto = ConversationDetailDto['messages'][number];
+export type MessageDto = ConversationDetailDto['messages'][number];
 
 function Thread({
   id,
@@ -592,13 +538,9 @@ function Thread({
   const [renaming, setRenaming] = useState(false);
   const [showRewound, setShowRewound] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
-  const bottom = useRef<HTMLDivElement>(null);
   const conversation = query.data;
   const count = conversation?.messages.length ?? 0;
   const stepCount = conversation?.messages.at(-1)?.run?.steps.length ?? 0;
-  useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' });
-  }, [count, conversation?.answering, stepCount]);
 
   if (query.isPending) {
     return (
@@ -656,7 +598,7 @@ function Thread({
             ) : null}
           </div>
         ) : (
-          <Message from="assistant" className={cn(message.compacted && 'opacity-60')}>
+          <Message mark from="assistant" className={cn(message.compacted && 'opacity-60')}>
             {message.run && message.run.steps.length > 0 ? (
               <ChainOfThought
                 title={`How this answer was made: ${message.run.toolCalls === 1 ? '1 read' : `${message.run.toolCalls} reads`}`}
@@ -704,7 +646,7 @@ function Thread({
           </Message>
         )}
         {checkpoint ? (
-          <CheckpointRow
+          <Checkpoint
             label={checkpoint.label}
             later={
               conversation.messages.filter((m) => !m.rewound && m.createdAt > message.createdAt)
@@ -803,8 +745,11 @@ function Thread({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6" aria-live="polite">
-        <div className="mx-auto max-w-2xl space-y-5">
+      <ConversationScroller
+        follow={`${count}:${stepCount}:${conversation.answering}`}
+        className="px-3 py-5 sm:px-6"
+      >
+        <div className="mx-auto max-w-2xl space-y-6">
           {conversation.compactedCount > 0 ? (
             <p className="text-center text-2xs text-fg-3">
               ShipLua no longer sees the {conversation.compactedCount} oldest{' '}
@@ -850,9 +795,8 @@ function Thread({
               ) : null}
             </div>
           ) : null}
-          <div ref={bottom} />
         </div>
-      </div>
+      </ConversationScroller>
 
       <div className="space-y-2 border-t border-line px-3 py-3 sm:px-6">
         <div className="mx-auto max-w-2xl space-y-2">
@@ -888,96 +832,37 @@ function Thread({
 }
 
 /** What the run is doing right now, from its recorded steps. Summaries, never hidden reasoning. */
-function LiveSteps({ message }: { message: MessageDto }) {
-  const steps = (message.run?.steps ?? []).map(thoughtStep);
+export function LiveSteps({ message }: { message: MessageDto }) {
+  const recorded = message.run?.steps ?? [];
   const queued = message.run?.status === 'QUEUED';
-  const label = queued
+  const steps = recorded.map((step, index) => {
+    const line = thoughtStep(step);
+    const last = index === recorded.length - 1;
+    const status: TaskStepStatus =
+      step.decision === 'DENIED'
+        ? 'blocked'
+        : step.isError
+          ? 'failed'
+          : last && step.durationMs === null
+            ? 'running'
+            : 'complete';
+    return { label: line.label, status, detail: line.description };
+  });
+  const title = queued
     ? 'Waiting for a worker'
     : steps.length === 0
       ? 'Reading your studio'
       : `Working: ${steps.at(-1)!.label}`;
   return (
-    <div className="rounded-lg bg-surface px-3.5 py-3 hairline">
-      <p className="flex items-center gap-2 text-sm text-fg-2">
-        <Loader2 aria-hidden className="size-3.5 animate-spin text-fg-3" />
-        {label}
-      </p>
-      {steps.length > 0 ? (
-        <ChainOfThought
-          title={`${steps.length} ${steps.length === 1 ? 'step' : 'steps'} so far`}
-          steps={steps.map((step, index) =>
-            index === steps.length - 1 ? { ...step, status: 'active' } : step,
-          )}
-          defaultOpen
-          className="mt-2 text-xs"
-        />
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * A conversation checkpoint: a mark in this chat only. Restoring hides later messages from
- * ShipLua and puts its notes back to that point. It never touches tasks, drafts or code.
- */
-function CheckpointRow({
-  label,
-  later,
-  confirming,
-  busy,
-  onRestore,
-  onCancel,
-  onConfirm,
-  onRemove,
-}: {
-  label: string;
-  later: number;
-  confirming: boolean;
-  busy: boolean;
-  onRestore: () => void;
-  onCancel: () => void;
-  onConfirm: () => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-2xs text-fg-3">
-      <span aria-hidden className="h-px min-w-6 flex-1 bg-line" />
-      <span className="inline-flex items-center gap-1 text-fg-2">
-        <Bookmark aria-hidden className="size-3" />
-        {label}
-      </span>
-      {confirming ? (
-        <span className="inline-flex flex-wrap items-center gap-2">
-          <span>
-            Set aside {later} later {later === 1 ? 'message' : 'messages'}? Tasks and plans stay as
-            they are.
-          </span>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={onConfirm}>
-            Restore
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-        </span>
-      ) : (
-        <>
-          {later > 0 ? (
-            <button
-              type="button"
-              className="hover:text-fg-2 hover:underline"
-              disabled={busy}
-              onClick={onRestore}
-            >
-              Restore to here
-            </button>
-          ) : null}
-          <button type="button" className="hover:text-fg-2 hover:underline" onClick={onRemove}>
-            Remove
-          </button>
-        </>
-      )}
-      <span aria-hidden className="h-px min-w-6 flex-1 bg-line" />
-    </div>
+    <TaskSteps
+      title={title}
+      steps={
+        steps.some((step) => step.status === 'running') || queued
+          ? steps
+          : [...steps, { label: 'Deciding what to read or say next', status: 'running' }]
+      }
+      footer={`Acting with your role. Up to 12 reads, then an answer.`}
+    />
   );
 }
 

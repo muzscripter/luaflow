@@ -107,6 +107,10 @@ export const AUDIT_ACTIONS = [
   'admin.referral_code_enabled',
   'admin.referral_rejected',
   'billing.referral_rewarded',
+  'experience_candidate.accepted',
+  'experience_candidate.dismissed',
+  'work_log.settings_changed',
+  'work_session.tasks_made',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

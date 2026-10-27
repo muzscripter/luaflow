@@ -184,6 +184,43 @@ local function renderUpdate()
 	end
 end
 
+-- ───────────── Open place ─────────────
+
+-- What the server says about the place open in Studio: linked, another experience, waiting to be
+-- added on the website, or unpublished. Reporting only suggests; a person adds it on the website.
+local placeStatus: any = nil
+
+local function reportPlace()
+	local response = api:request("POST", "/studio/place", {
+		placeId = math.max(game.PlaceId, 0),
+		universeId = math.max(game.GameId, 0),
+		placeName = string.sub(game.Name, 1, 100),
+	})
+	if response.ok and type(response.body) == "table" then
+		placeStatus = response.body
+		render()
+	end
+end
+
+local function renderPlaceStatus()
+	local current = placeStatus
+	if type(current) ~= "table" or current.status == "linked" or current.status == "dismissed" then
+		return
+	end
+	local card = Ui.card(body, Ui.ACCENT)
+	if current.status == "proposed" then
+		Ui.text(card, "This game isn't in ShipLua yet", { bold = true })
+		Ui.text(card, "We suggested it to your studio. An owner or admin can add it here:", { size = 12, dim = true })
+		Ui.copyable(card, current.reviewUrl or "")
+	elseif current.status == "other_experience" and type(current.project) == "table" then
+		Ui.text(card, "This place belongs to " .. tostring(current.project.name), { bold = true })
+		Ui.text(card, "Checks from here still go to " .. (link and link.project.name or "the connected experience") .. ". Sign out and connect again to switch.", { size = 12, dim = true })
+	elseif current.status == "unpublished" then
+		Ui.text(card, "This place isn't published yet", { bold = true })
+		Ui.text(card, "Publish it once (File, Publish to Roblox) and ShipLua can add it as its own experience.", { size = 12, dim = true })
+	end
+end
+
 -- ───────────── Sign in ─────────────
 
 local function checkSignedIn()
@@ -196,6 +233,7 @@ local function checkSignedIn()
 	if response.ok then
 		link = response.body.link
 		view = "home"
+		task.spawn(reportPlace)
 	elseif response.status == 401 then
 		saveToken(nil)
 		view = "signedOut"
@@ -216,6 +254,8 @@ local function startPairing()
 	local response = api:request("POST", "/studio/pairings", {
 		placeName = string.sub(game.Name, 1, 100),
 		placeId = placeId,
+		-- Lets the website offer this game as a new experience, or pick the one that has it.
+		universeId = if game.GameId > 0 then game.GameId else nil,
 		pluginVersion = Config.version,
 	})
 	busy = false
@@ -248,6 +288,7 @@ local function startPairing()
 					view = "home"
 					pairingCode = nil
 					render()
+					task.spawn(reportPlace)
 					return
 				elseif state == "denied" or state == "expired" then
 					view = "signedOut"
@@ -269,6 +310,7 @@ local function signOut()
 	api:request("DELETE", "/studio/me")
 	saveToken(nil)
 	link = nil
+	placeStatus = nil
 	report = nil
 	review = nil
 	reviewSerial += 1
@@ -576,6 +618,7 @@ local function renderHome()
 	local top = Ui.list(body, 2)
 	Ui.text(top, current.project.name, { size = 18, bold = true })
 	Ui.text(top, current.org.name .. " · " .. current.user.displayName, { size = 12, dim = true })
+	renderPlaceStatus()
 
 	local tabs = Ui.row(body)
 	Ui.button(tabs, "Check scripts", function()

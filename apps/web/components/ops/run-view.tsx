@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookOpen,
-  Brain,
   Flag,
   ListPlus,
   ShieldX,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ChainOfThought, type ThoughtStep } from '@/components/ai/chain-of-thought';
 import { Message } from '@/components/ai/message';
+import { ToolCalls } from '@/components/ai/tool';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,7 @@ import { isActiveRun, useAgentRun } from '@/lib/agents';
 import { formatDateTime, plural, timeAgo } from '@/lib/format';
 import { CONFIDENCE_LABEL, TOOL_LABEL, TRIGGER_LABEL } from './labels';
 
-const toolLabel = (name: string | null) => (name ? (TOOL_LABEL[name] ?? name) : 'tool');
+export const toolLabel = (name: string | null) => (name ? (TOOL_LABEL[name] ?? name) : 'tool');
 
 function describeInput(summary: AgentRunStepDto['inputSummary']): string {
   if (!summary) return '';
@@ -41,7 +41,7 @@ export function thoughtStep(step: AgentRunStepDto): ThoughtStep & { label: strin
         ? `${Number(step.inputSummary.inputTokens ?? 0) + Number(step.inputSummary.outputTokens)} tokens`
         : null;
     return {
-      icon: Brain,
+      icon: Sparkles,
       label: step.outputSummary ?? 'Decided what to read next',
       description: [tokens, ms].filter(Boolean).join(' · ') || undefined,
     };
@@ -133,8 +133,9 @@ function RunBody({ run }: { run: AgentRunDetailDto }) {
           {run.errorMessage ?? 'Something went wrong. Run it again.'}
         </ErrorState>
         {steps.length > 0 ? (
-          <div className="rounded-lg bg-surface px-4 py-3 hairline">
+          <div className="space-y-3 rounded-lg bg-surface px-4 py-3 hairline">
             <ChainOfThought title="What it did before stopping" steps={steps} />
+            <ToolCalls steps={run.steps} label={toolLabel} />
           </div>
         ) : null}
       </div>
@@ -182,6 +183,12 @@ function RunBody({ run }: { run: AgentRunDetailDto }) {
             <section>
               <h3 className="mb-2 text-2xs font-medium text-fg-3">Proposed tasks</h3>
               <DraftList items={run.drafts} />
+            </section>
+          ) : null}
+          {run.steps.some((step) => step.kind !== 'MODEL') ? (
+            <section>
+              <h3 className="mb-2 text-2xs font-medium text-fg-3">Tool calls</h3>
+              <ToolCalls steps={run.steps} label={toolLabel} />
             </section>
           ) : null}
           {run.nextProposals.length > 0 ? (

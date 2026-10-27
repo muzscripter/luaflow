@@ -8,8 +8,9 @@ import {
   type UpdateOrgRequest,
 } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Monitor } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { CreditCard, Loader2, Monitor } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AiToolsPanel } from '@/components/app/ai-tools';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
@@ -25,31 +26,119 @@ import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { AiDefaults } from '@/components/settings/ai-defaults';
+import { NotificationSettings } from '@/components/settings/notification-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { keys, useMe, useSessions } from '@/lib/queries';
 import { formText } from '@/lib/form';
 
-export default function SettingsPage() {
+const TABS = [
+  { value: 'account', label: 'Account' },
+  { value: 'studio', label: 'Studio' },
+  { value: 'notifications', label: 'Notifications' },
+  { value: 'ai', label: 'AI' },
+  { value: 'usage', label: 'Usage and billing' },
+] as const;
+type Tab = (typeof TABS)[number]['value'];
+
+function SettingsView() {
   const { can } = useOrg();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'account';
   return (
     <>
-      <PageHeader title="Settings" />
-      <PageBody>
+      <PageHeader
+        title="Settings"
+        description="Your account, this studio, what you hear about and how ShipLua's AI works for you."
+      />
+      <PageBody className="space-y-6">
+        <SegmentedTabs
+          tabs={TABS}
+          value={tab}
+          label="Settings section"
+          onChange={(next) => router.replace(`${pathname}?tab=${next}`, { scroll: false })}
+        />
         <div className="max-w-3xl space-y-6">
-          {can('org.update') ? <WorkspaceSettings /> : null}
-          <AssistantSettingsPanel />
-          <StudioPluginPanel />
-          <AiToolsPanel />
-          <Account />
-          <Suspense>
-            <SignInMethodsPanel />
-          </Suspense>
-          <TwoStepSignIn />
-          <Sessions />
+          {tab === 'account' ? (
+            <>
+              <Account />
+              <SignInMethodsPanel />
+              <TwoStepSignIn />
+              <Sessions />
+            </>
+          ) : null}
+          {tab === 'studio' ? (
+            <>
+              {can('org.update') ? <WorkspaceSettings /> : <StudioSummary />}
+              <StudioPluginPanel />
+              <AiToolsPanel />
+            </>
+          ) : null}
+          {tab === 'notifications' ? <NotificationSettings /> : null}
+          {tab === 'ai' ? (
+            <>
+              <AiDefaults />
+              <AssistantSettingsPanel />
+            </>
+          ) : null}
+          {tab === 'usage' ? <UsageAndBilling /> : null}
         </div>
       </PageBody>
     </>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense>
+      <SettingsView />
+    </Suspense>
+  );
+}
+
+/** What members who cannot edit the studio still see about it. */
+function StudioSummary() {
+  const { org } = useOrg();
+  return (
+    <Panel title="Studio">
+      <div className="flex items-center gap-4">
+        <StudioIcon org={org} className="size-12 rounded-lg text-base" />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-fg">{org.name}</p>
+          <p className="text-xs text-fg-3">
+            {org.description ?? 'No description.'} Owners and admins can change these details.
+          </p>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/** Credits, plans and payments live on Billing; this only points there. */
+function UsageAndBilling() {
+  const { href, can } = useOrg();
+  return (
+    <Panel title="Usage and billing">
+      <p className="text-sm text-fg-2">
+        Your plan, AI credits, usage resets and payments are on the Billing page.
+        {can('billing.manage') ? '' : ' Only the studio owner can change the plan or pay.'}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button asChild variant="secondary">
+          <Link href={href('/billing')}>
+            <CreditCard aria-hidden />
+            Open Billing
+          </Link>
+        </Button>
+        <Button asChild variant="ghost">
+          <Link href={href('/settings?tab=ai')}>AI request limits</Link>
+        </Button>
+      </div>
+    </Panel>
   );
 }
 
@@ -65,7 +154,7 @@ function WorkspaceSettings() {
       await queryClient.invalidateQueries({ queryKey: keys.orgs });
       setSaved(true);
       if (updated.slug !== org.slug) {
-        router.replace(`/app/${updated.slug}/settings`);
+        router.replace(`/app/${updated.slug}/settings?tab=studio`);
       }
     },
   });

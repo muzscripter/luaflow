@@ -38,7 +38,10 @@ export type AiModelOptionDto = z.infer<typeof AiModelOptionSchema>;
 
 export const AiModelsSchema = z.object({
   provider: z.enum(['anthropic', 'mock', 'off']),
+  /** What a new conversation uses when nothing is picked: the member's default, else the server's. */
   defaultModel: z.string().nullable(),
+  /** The server's own default, shown next to the member's choice in settings. */
+  serverDefaultModel: z.string().nullable(),
   models: z.array(AiModelOptionSchema),
 });
 export type AiModelsDto = z.infer<typeof AiModelsSchema>;

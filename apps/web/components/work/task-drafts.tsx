@@ -6,7 +6,7 @@ import { Loader2, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment, useState } from 'react';
 import { Confirmation } from '@/components/ai/confirmation';
-import { PlanSteps } from '@/components/ai/plan';
+import { Plan, PlanSteps, planScope } from '@/components/ai/plan';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
@@ -130,10 +130,89 @@ export function DraftList({
                   : `/liveops/${draft.created.id}`,
               )
             : null;
+          const requester = `${draft.source} ${ASKS[draft.kind]} for ${draft.proposedBy.displayName}, ${timeAgo(draft.createdAt)}`;
+          const actions = decided ? (
+            <span className="text-xs text-fg-3">
+              {draft.status === 'ACCEPTED' ? (
+                draft.created && createdHref ? (
+                  <>
+                    Accepted.{' '}
+                    <Link
+                      href={createdHref}
+                      className="text-fg-2 underline-offset-2 hover:underline"
+                    >
+                      Open {draft.created.name}
+                    </Link>
+                  </>
+                ) : draft.kind === 'WORK_PLAN' ? (
+                  `Accepted, ${plural(draft.createdTasks.filter(Boolean).length, 'task')} created`
+                ) : (
+                  `Accepted${draft.taskNumber ? ` as task #${draft.taskNumber}` : ''}`
+                )
+              ) : (
+                'Dismissed'
+              )}
+            </span>
+          ) : canDecide(draft) ? (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={busy || (plan !== null && plan.length > 0 && chosen.length === 0)}
+                onClick={() =>
+                  accept.mutate({
+                    id: draft.id,
+                    ...(plan && chosen.length < plan.length ? { steps: chosen } : {}),
+                  })
+                }
+              >
+                {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                {plan && chosen.length < plan.length
+                  ? `${ACCEPT_LABEL[draft.kind]} with ${plural(chosen.length, 'step')}`
+                  : ACCEPT_LABEL[draft.kind]}
+              </Button>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => dismiss(draft)}>
+                Dismiss
+              </Button>
+            </>
+          ) : draft.kind === 'RELEASE_PLAN' || draft.kind === 'EVENT_PLAN' ? (
+            <span className="text-xs text-fg-3">
+              {draft.kind === 'RELEASE_PLAN'
+                ? 'Someone who manages releases decides on this.'
+                : 'Someone who manages LiveOps decides on this.'}
+            </span>
+          ) : null;
+          const onToggle =
+            !decided && canDecide(draft) ? (step: number) => toggleStep(draft.id, step) : undefined;
+          if (plan && draft.payload && draft.payload.kind !== 'TASK_UPDATE') {
+            return (
+              <li key={draft.id}>
+                <Plan
+                  kind={PLAN_KIND[draft.kind]}
+                  title={draft.title}
+                  objective={
+                    'objective' in draft.payload.plan ? draft.payload.plan.objective : undefined
+                  }
+                  meta={[planWhen(draft), planScope(plan)].filter(Boolean).join(' ')}
+                  state={
+                    draft.status === 'PENDING'
+                      ? 'review'
+                      : draft.status === 'ACCEPTED'
+                        ? 'accepted'
+                        : 'dismissed'
+                  }
+                  requester={requester}
+                  actions={actions}
+                >
+                  <PlanBody draft={draft} selected={chosen} onToggle={onToggle} />
+                </Plan>
+              </li>
+            );
+          }
           return (
             <li key={draft.id}>
               <Confirmation
-                requester={`${draft.source} ${ASKS[draft.kind]} for ${draft.proposedBy.displayName}, ${timeAgo(draft.createdAt)}`}
+                requester={requester}
                 title={
                   <span className="flex items-start gap-2">
                     {draft.kind === 'TASK' ? (
@@ -142,72 +221,9 @@ export function DraftList({
                     <span className="min-w-0">{draft.title}</span>
                   </span>
                 }
-                actions={
-                  decided ? (
-                    <span className="text-xs text-fg-3">
-                      {draft.status === 'ACCEPTED' ? (
-                        draft.created && createdHref ? (
-                          <>
-                            Accepted.{' '}
-                            <Link
-                              href={createdHref}
-                              className="text-fg-2 underline-offset-2 hover:underline"
-                            >
-                              Open {draft.created.name}
-                            </Link>
-                          </>
-                        ) : draft.kind === 'WORK_PLAN' ? (
-                          `Accepted, ${plural(draft.createdTasks.filter(Boolean).length, 'task')} created`
-                        ) : (
-                          `Accepted${draft.taskNumber ? ` as task #${draft.taskNumber}` : ''}`
-                        )
-                      ) : (
-                        'Dismissed'
-                      )}
-                    </span>
-                  ) : canDecide(draft) ? (
-                    <>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={busy || (plan !== null && plan.length > 0 && chosen.length === 0)}
-                        onClick={() =>
-                          accept.mutate({
-                            id: draft.id,
-                            ...(plan && chosen.length < plan.length ? { steps: chosen } : {}),
-                          })
-                        }
-                      >
-                        {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                        {plan && chosen.length < plan.length
-                          ? `${ACCEPT_LABEL[draft.kind]} with ${plural(chosen.length, 'step')}`
-                          : ACCEPT_LABEL[draft.kind]}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => dismiss(draft)}
-                      >
-                        Dismiss
-                      </Button>
-                    </>
-                  ) : draft.kind === 'RELEASE_PLAN' || draft.kind === 'EVENT_PLAN' ? (
-                    <span className="text-xs text-fg-3">
-                      {draft.kind === 'RELEASE_PLAN'
-                        ? 'Someone who manages releases decides on this.'
-                        : 'Someone who manages LiveOps decides on this.'}
-                    </span>
-                  ) : null
-                }
+                actions={actions}
               >
-                <DraftBody
-                  draft={draft}
-                  selected={chosen}
-                  onToggle={
-                    !decided && canDecide(draft) ? (step) => toggleStep(draft.id, step) : undefined
-                  }
-                />
+                <DraftBody draft={draft} selected={chosen} onToggle={onToggle} />
               </Confirmation>
             </li>
           );
@@ -224,6 +240,70 @@ const ASKS: Record<TaskDraftDto['kind'], string> = {
   EVENT_PLAN: 'proposes a LiveOps event plan',
   WORK_PLAN: 'proposes a plan of tasks',
 };
+
+const PLAN_KIND: Record<TaskDraftDto['kind'], string> = {
+  TASK: 'Task',
+  TASK_UPDATE: 'Task change',
+  RELEASE_PLAN: 'Release plan',
+  EVENT_PLAN: 'LiveOps event plan',
+  WORK_PLAN: 'Work plan',
+};
+
+/** The plan's date line, e.g. "Target Oct 31." */
+function planWhen(draft: TaskDraftDto): string | null {
+  const payload = draft.payload;
+  if (!payload || payload.kind === 'TASK_UPDATE') return null;
+  if (payload.kind === 'RELEASE_PLAN')
+    return payload.plan.targetDate
+      ? `Target ${formatDay(payload.plan.targetDate)}.`
+      : 'No target date.';
+  if (payload.kind === 'EVENT_PLAN') return `${eventWindow(payload.plan)}.`;
+  return null;
+}
+
+/** A plan's steps inside the Plan card; the header already carries objective and scope. */
+function PlanBody({
+  draft,
+  selected,
+  onToggle,
+}: {
+  draft: TaskDraftDto;
+  selected: number[];
+  onToggle: ((step: number) => void) | undefined;
+}) {
+  const payload = draft.payload;
+  if (!payload || payload.kind === 'TASK_UPDATE') return null;
+  const decided = draft.status !== 'PENDING';
+  const description = 'description' in payload.plan ? payload.plan.description : undefined;
+  const tasks = payload.plan.tasks;
+  return (
+    <>
+      {description ? (
+        <p className="mt-1.5 line-clamp-3 text-xs whitespace-pre-line text-fg-2">{description}</p>
+      ) : null}
+      {tasks.length > 0 ? (
+        <PlanSteps
+          steps={tasks}
+          selected={selected}
+          onToggle={onToggle}
+          created={draft.createdTasks}
+          decided={decided}
+        />
+      ) : null}
+      {!decided && onToggle && tasks.length > 1 ? (
+        <p className="mt-1.5 text-2xs text-fg-3">
+          Untick any step you do not want. Accepted steps become real tasks.
+        </p>
+      ) : null}
+      {payload.kind === 'EVENT_PLAN' && payload.plan.promotionPlan ? (
+        <p className="mt-1.5 line-clamp-2 text-xs text-fg-3">
+          Promotion: {payload.plan.promotionPlan}
+        </p>
+      ) : null}
+      <Links draft={draft} />
+    </>
+  );
+}
 
 const ACCEPT_LABEL: Record<TaskDraftDto['kind'], string> = {
   TASK: 'Accept',

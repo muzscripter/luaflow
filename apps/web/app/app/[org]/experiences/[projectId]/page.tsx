@@ -4,18 +4,21 @@ import type { AuditRunDto, FindingDto, ProjectDto } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Cable, CheckCircle2, ShieldCheck, Upload, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
 import { GameHealth } from '@/components/app/game-health';
 import { FeedbackInbox } from '@/components/app/feedback-inbox';
-import { StudioAssistant } from '@/components/app/studio-assistant';
+import { GameProfilePanel } from '@/components/app/studio-assistant';
+import { ExperienceInsights } from '@/components/insights/experience-insights';
+import { MonetizationTable } from '@/components/app/monetization-table';
 import { ExperienceSettings } from '@/components/app/experience-settings';
 import { FindingsExplorer } from '@/components/app/findings-explorer';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { UploadAudit } from '@/components/app/upload-audit';
+import { PinButton } from '@/components/library/pin-button';
 import {
   DemoDataBadge,
   EmptyState,
@@ -27,6 +30,7 @@ import { Panel } from '@/components/ui/misc';
 import { SEVERITIES, SeverityMeter, severityBar, severityLabel } from '@/components/ui/severity';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatDateTime, plural, timeAgo } from '@/lib/format';
+import { useRememberExperience } from '@/lib/library';
 import {
   keys,
   useCapabilities,
@@ -36,17 +40,27 @@ import {
   useRuns,
 } from '@/lib/queries';
 
-const TABS = [
-  'overview',
-  'health',
-  'assistant',
-  'feedback',
-  'findings',
-  'audits',
-  'integrations',
-  'settings',
-] as const;
+/** Everything about one game in one place: its numbers, its code, its store and its players. */
+const TABS = ['overview', 'insights', 'reviews', 'store', 'feedback', 'settings'] as const;
 type Tab = (typeof TABS)[number];
+
+const TAB_LABEL: Record<Tab, string> = {
+  overview: 'Overview',
+  insights: 'Insights',
+  reviews: 'Code reviews',
+  store: 'Store',
+  feedback: 'Player feedback',
+  settings: 'Settings',
+};
+
+/** Tabs from before the regroup, so old links and AI citations still land in the right place. */
+const LEGACY_TAB: Record<string, Tab> = {
+  health: 'insights',
+  findings: 'reviews',
+  audits: 'reviews',
+  integrations: 'settings',
+  assistant: 'settings',
+};
 
 export default function ExperiencePage() {
   return (
@@ -71,10 +85,13 @@ function Experience() {
 }
 
 function ExperienceView({ project }: { project: ProjectDto }) {
-  const { href, can } = useOrg();
+  const { org, csrfToken, href, can } = useOrg();
+  useRememberExperience(org.id, csrfToken, project.id);
   const params = useSearchParams();
-  const requested = params.get('tab') as Tab | null;
-  const tab: Tab = requested && TABS.includes(requested) ? requested : 'overview';
+  const requested = params.get('tab');
+  const tab: Tab = (TABS as readonly string[]).includes(requested ?? '')
+    ? (requested as Tab)
+    : (LEGACY_TAB[requested ?? ''] ?? 'overview');
   const [uploadOpen, setUploadOpen] = useState(params.get('upload') === '1');
   const base = href(`/experiences/${project.id}`);
 
@@ -95,16 +112,19 @@ function ExperienceView({ project }: { project: ProjectDto }) {
           </>
         }
         actions={
-          can('audit.run') && project.lastAudit ? (
-            <Button
-              variant="primary"
-              onClick={() => setUploadOpen((v) => !v)}
-              aria-expanded={uploadOpen}
-            >
-              <Upload aria-hidden />
-              New audit
-            </Button>
-          ) : null
+          <>
+            <PinButton kind="experience" id={project.id} />
+            {can('audit.run') && project.lastAudit ? (
+              <Button
+                variant="primary"
+                onClick={() => setUploadOpen((v) => !v)}
+                aria-expanded={uploadOpen}
+              >
+                <Upload aria-hidden />
+                New code review
+              </Button>
+            ) : null}
+          </>
         }
       />
       <div className="border-b border-line">
@@ -118,21 +138,21 @@ function ExperienceView({ project }: { project: ProjectDto }) {
               href={value === 'overview' ? base : `${base}?tab=${value}`}
               aria-current={tab === value ? 'page' : undefined}
               className={cn(
-                '-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm capitalize transition-colors',
+                '-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm transition-colors',
                 tab === value ? 'border-fg text-fg' : 'border-transparent text-fg-3 hover:text-fg',
               )}
             >
-              {value}
+              {TAB_LABEL[value]}
             </Link>
           ))}
         </nav>
       </div>
       <PageBody className="space-y-6">
-        {uploadOpen || (!project.lastAudit && (tab === 'overview' || tab === 'audits')) ? (
-          <section aria-label="Run an audit">
+        {uploadOpen || (!project.lastAudit && (tab === 'overview' || tab === 'reviews')) ? (
+          <section aria-label="Run a code review">
             {!project.lastAudit ? (
               <div className="mb-4">
-                <h2 className="text-base font-medium">Run the first audit</h2>
+                <h2 className="text-base font-medium">Run the first code review</h2>
                 <p className="mt-1 text-sm text-fg-2">
                   Export the place from Studio as .rbxlx, or choose your Rojo project folder.{' '}
                   <Link
@@ -148,15 +168,44 @@ function ExperienceView({ project }: { project: ProjectDto }) {
           </section>
         ) : null}
         {tab === 'overview' ? <Overview project={project} /> : null}
-        {tab === 'health' ? <GameHealth project={project} /> : null}
-        {tab === 'assistant' ? <StudioAssistant project={project} /> : null}
+        {tab === 'insights' ? <ExperienceInsightsTab project={project} /> : null}
+        {tab === 'reviews' ? (
+          <>
+            <Findings project={project} />
+            <AuditHistory project={project} />
+          </>
+        ) : null}
+        {tab === 'store' ? <MonetizationTable projects={[project]} /> : null}
         {tab === 'feedback' ? <FeedbackInbox project={project} /> : null}
-        {tab === 'findings' ? <Findings project={project} /> : null}
-        {tab === 'audits' ? <AuditHistory project={project} /> : null}
-        {tab === 'integrations' ? <Integrations project={project} /> : null}
-        {tab === 'settings' ? <ExperienceSettings project={project} /> : null}
+        {tab === 'settings' ? (
+          <>
+            <ExperienceSettings project={project} />
+            <GameProfilePanel project={project} />
+            <Integrations project={project} />
+          </>
+        ) : null}
       </PageBody>
     </>
+  );
+}
+
+/** Roblox's numbers, game health and ad readiness for this experience. */
+function ExperienceInsightsTab({ project }: { project: ProjectDto }) {
+  const { href } = useOrg();
+  const params = useSearchParams();
+  const router = useRouter();
+  return (
+    <ExperienceInsights
+      project={project}
+      selected={params.get('metric')}
+      onSelect={(metric) =>
+        router.replace(`${href(`/experiences/${project.id}`)}?tab=insights&metric=${metric}`, {
+          scroll: false,
+        })
+      }
+    >
+      <GameHealth project={project} />
+    </ExperienceInsights>
   );
 }
 
@@ -207,7 +256,9 @@ function Overview({ project }: { project: ProjectDto }) {
           Excludes resolved findings and findings marked as false positive or accepted risk.
         </p>
       </Panel>
-      <Panel title="Latest audit">{latest ? <RunSummary run={latest} /> : <LoadingState />}</Panel>
+      <Panel title="Latest code review">
+        {latest ? <RunSummary run={latest} /> : <LoadingState />}
+      </Panel>
     </div>
   );
 }
@@ -290,8 +341,8 @@ function Findings({ project }: { project: ProjectDto }) {
             emptyBody={
               status === 'active'
                 ? project.lastAudit
-                  ? 'The latest audit found nothing that needs attention.'
-                  : 'Run an audit to see findings.'
+                  ? 'The latest code review found nothing that needs attention.'
+                  : 'Run a code review to see findings.'
                 : undefined
             }
           />
@@ -308,7 +359,7 @@ function AuditHistory({ project }: { project: ProjectDto }) {
     <QueryState query={runs} loading={<LoadingState />}>
       {(items) =>
         items.length === 0 ? (
-          <EmptyState icon={ShieldCheck} title="No audits yet">
+          <EmptyState icon={ShieldCheck} title="No code reviews yet">
             Upload an export above to run the first audit.
           </EmptyState>
         ) : (
@@ -409,7 +460,7 @@ function Integrations({ project }: { project: ProjectDto }) {
         description={
           waiting && !capabilities.data?.length
             ? 'Checking with Roblox…'
-            : 'Read-only permissions this experience’s connections grant. Features that use them are rolling out; audits still use uploads.'
+            : 'Read-only permissions this experience’s connections grant. Features that use them are rolling out; code reviews still use uploads.'
         }
         bodyClassName="py-1"
       >

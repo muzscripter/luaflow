@@ -43,3 +43,41 @@ export function Suggestion({
     </button>
   );
 }
+
+/**
+ * A suggestion with the reason it is being suggested, for a composer's empty state. The reason
+ * comes from the studio's own records (a release date, a metric), never from model text.
+ */
+export function SuggestionCard({
+  icon: Icon,
+  title,
+  reason,
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  icon?: LucideIcon;
+  title: string;
+  reason?: string | null;
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        'group flex min-w-0 items-start gap-2.5 rounded-lg bg-surface/60 px-3 py-2.5 text-left hairline transition-colors',
+        'hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50',
+        className,
+      )}
+      {...props}
+    >
+      {Icon ? (
+        <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-fg-3 group-hover:text-fg-2" />
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 block text-xs text-fg">{title}</span>
+        {reason ? (
+          <span className="mt-0.5 line-clamp-1 block text-2xs text-fg-3">{reason}</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}

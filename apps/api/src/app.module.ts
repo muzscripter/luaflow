@@ -53,15 +53,22 @@ import { OrgsService } from '@luaflow/orgs';
 import {
   ContactService,
   DemoGames,
+  RobloxGameLookup,
   RobloxPublicGames,
   LiveStatsService,
   ShowcaseService,
   type GamesPort,
 } from '@luaflow/site';
-import { AuditsService, ProjectsService } from '@luaflow/projects';
+import {
+  AuditsService,
+  ExperienceCandidatesService,
+  ProjectsService,
+  type GameLookup,
+} from '@luaflow/projects';
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
-import { WorkService } from '@luaflow/work';
+import { LibraryService } from '@luaflow/library';
+import { WorkService, WorkSessionsService } from '@luaflow/work';
 import {
   AnalyticsWebhooksService,
   CampaignsService,
@@ -89,6 +96,7 @@ import {
   CONFIG,
   ASSISTANT,
   STUDIO,
+  EXPERIENCE_CANDIDATES,
   SHOWCASE,
   LIVE_STATS,
   AGENT_TOKENS,
@@ -99,6 +107,7 @@ import {
   STRIPE,
   ACCESS,
   REFERRALS,
+  LIBRARY,
   MCP,
   CONTACT,
   HEALTH,
@@ -115,10 +124,12 @@ import {
   ORGS,
   PROJECTS,
   WORK,
+  WORK_SESSIONS,
 } from './common/tokens.js';
 import { AgentsModule } from './modules/agents/agents.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
+import { LibraryModule } from './modules/library/library.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
@@ -155,6 +166,8 @@ export interface AppDependencies {
   stripe?: StripePort | null;
   /** Overrides where showcase numbers come from (tests). */
   showcaseGames?: GamesPort;
+  /** Overrides how experience auto-setup reads a game's name and icon (tests). */
+  gameLookup?: GameLookup;
   /** Overrides the "Sign in with …" providers chosen from config (tests). */
   signInProviders?: IdentityProviderPort[];
   /** Injected in tests to control time. */
@@ -170,6 +183,16 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
     ...(roblox ? [new RobloxSignIn(roblox)] : []),
     ...(google ? [new GoogleSignIn(google)] : []),
   ];
+}
+
+/** Tests never reach Roblox; everything else reads its public game endpoints. */
+const NO_GAMES: GameLookup = {
+  universeOfPlace: () => Promise.resolve(null),
+  game: () => Promise.resolve(null),
+};
+
+function gameLookup(deps: AppDependencies): GameLookup {
+  return deps.gameLookup ?? (deps.config.nodeEnv === 'test' ? NO_GAMES : new RobloxGameLookup());
 }
 
 function showcaseGames(deps: AppDependencies): GamesPort | null {
@@ -577,10 +600,31 @@ class CoreModule {
         },
         {
           provide: STUDIO,
-          inject: [AUDIT_LOG, ORGS],
-          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
-            new StudioLinkService(deps.db, audit, orgs, {
+          inject: [AUDIT_LOG, ORGS, PROJECTS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, projects: ProjectsService) => {
+            const games = gameLookup(deps);
+            return new StudioLinkService(deps.db, audit, orgs, {
               webBaseUrl: deps.config.appUrl,
+              experiences: {
+                projectForUniverse: (orgId, universeId) =>
+                  projects.findByUniverse(orgId, universeId),
+                game: (universeId) => games.game(universeId),
+                create: (ctx, input, request) =>
+                  projects.create(
+                    ctx,
+                    { name: input.name, robloxUniverseId: input.universeId },
+                    request,
+                  ),
+              },
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+          },
+        },
+        {
+          provide: EXPERIENCE_CANDIDATES,
+          inject: [AUDIT_LOG, ORGS, PROJECTS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, projects: ProjectsService) =>
+            new ExperienceCandidatesService(deps.db, audit, orgs, projects, gameLookup(deps), {
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -595,17 +639,21 @@ class CoreModule {
         },
         {
           provide: MCP,
-          inject: [WORK, PROJECTS, AUDITS, INSIGHTS],
+          inject: [WORK, PROJECTS, AUDITS, INSIGHTS, EXPERIENCE_CANDIDATES, WORK_SESSIONS],
           useFactory: (
             work: WorkService,
             projects: ProjectsService,
             audits: AuditsService,
             insights: InsightsService,
+            experiences: ExperienceCandidatesService,
+            workLog: WorkSessionsService,
           ) =>
             new McpServer(work, projects, audits, {
               version: '0.1.0',
               appUrl: deps.config.appUrl,
               insights,
+              experiences,
+              workLog,
             }),
         },
         {
@@ -619,6 +667,18 @@ class CoreModule {
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
             new WorkService(deps.db, audit, orgs, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: WORK_SESSIONS,
+          inject: [AUDIT_LOG, ORGS, WORK],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, work: WorkService) =>
+            new WorkSessionsService(
+              deps.db,
+              audit,
+              orgs,
+              work,
+              deps.clock ? { clock: deps.clock } : {},
+            ),
         },
         {
           provide: REVIEWS,
@@ -745,6 +805,18 @@ class CoreModule {
             return service;
           },
         },
+        {
+          provide: LIBRARY,
+          inject: [ORGS, AGENTS],
+          useFactory: (orgs: OrgsService, agents: AgentsService) =>
+            new LibraryService(deps.db, orgs, agents, {
+              // Nothing sends these emails yet. Switch to `deps.config.mail.smtpUrl ? 'on' : 'off'`
+              // once the digest and alert senders read member preferences.
+              emailDelivery: 'off',
+              scheduleCheckMinutes: 5,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
       ],
       exports: [
         CONFIG,
@@ -759,6 +831,7 @@ class CoreModule {
         CONNECTIONS,
         ASSISTANT,
         STUDIO,
+        EXPERIENCE_CANDIDATES,
         HEALTH,
         INSIGHTS,
         CAMPAIGNS,
@@ -767,6 +840,7 @@ class CoreModule {
         PROJECTS,
         AUDITS,
         WORK,
+        WORK_SESSIONS,
         SHOWCASE,
         LIVE_STATS,
         AGENT_TOKENS,
@@ -776,6 +850,7 @@ class CoreModule {
         PLATFORM_ADMIN,
         ACCESS,
         REFERRALS,
+        LIBRARY,
         MCP,
         CONTACT,
       ],
@@ -802,6 +877,7 @@ export class AppModule {
         AgentsModule,
         BillingModule,
         AdminModule,
+        LibraryModule,
         GameHealthModule,
         InsightsModule,
         PublicModule,
