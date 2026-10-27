@@ -38,6 +38,7 @@ import {
 } from '@luaflow/jobs';
 import {
   DemoMarketSource,
+  MarketAlerts,
   MarketCollector,
   MarketService,
   RobloxMarketSource,
@@ -157,6 +158,9 @@ async function main() {
         : null;
   const marketCollector = market ? new MarketCollector(db, market) : null;
   let marketPausedUntil = 0;
+  // Alerts on saved games are checked at most hourly, after a collector run has rescored games.
+  const marketAlerts = market ? new MarketAlerts(db) : null;
+  let marketAlertsAt = 0;
   logger.info({ market: config.site.marketSource }, 'market source');
   // Agent runs act for a member through the same services a person uses, so those services get a
   // real policy check here rather than the worker's blanket refusal.
@@ -254,6 +258,10 @@ async function main() {
         // Roblox asked us to slow down: skip the next few ticks instead of retrying.
         if (result.rateLimited) marketPausedUntil = Date.now() + 30 * 60_000;
         logger.info(result, 'market collector finished');
+        if (marketAlerts && Date.now() - marketAlertsAt >= 60 * 60_000) {
+          marketAlertsAt = Date.now();
+          logger.info(await marketAlerts.run(), 'market alerts checked');
+        }
         return;
       }
       if (job.name === 'anomalies-tick') {

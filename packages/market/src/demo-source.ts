@@ -1,10 +1,16 @@
-import type { ChartSnapshot, MarketSource, PublicGameStats, PublicVotes } from './source.js';
+import type {
+  ChartSnapshot,
+  RelatedGame,
+  MarketSource,
+  PublicGameStats,
+  PublicVotes,
+} from './source.js';
 
 const DAY_MS = 86_400_000;
 const GENRES = ['Simulation', 'Obby & Platformer', 'Roleplay & Avatar Sim', 'Action', 'Survival'];
 const WORDS = ['Lava', 'Pet', 'Sky', 'Mine', 'Ninja', 'Farm', 'Robot', 'Ocean', 'Candy', 'Tower'];
 const KINDS = ['Tycoon', 'Simulator', 'Obby', 'Battles', 'Story', 'Hangout'];
-export const DEMO_UNIVERSE_COUNT = 24;
+export const DEMO_UNIVERSE_COUNT = 48;
 const FIRST_DEMO_ID = 900_000_001;
 
 interface DemoGame {
@@ -82,7 +88,10 @@ export class DemoMarketSource implements MarketSource {
         name: g.name,
         creatorName: g.studio,
         creatorType: 'Group',
+        creatorId: String(1000 + (Number(id) % 8)),
         genre: g.genre,
+        subgenre: null,
+        maxPlayers: 20,
         playing: this.playingAt(id, now),
         visits: g.base * 4_000 * Math.ceil(g.ageDays / 10),
         favorites: g.base * 300,
@@ -109,6 +118,27 @@ export class DemoMarketSource implements MarketSource {
     return Promise.resolve(new Map<string, string>());
   }
 
+  thumbnails(): Promise<Map<string, string>> {
+    this.calls += 1;
+    return Promise.resolve(new Map<string, string>());
+  }
+
+  related(universeId: string): Promise<RelatedGame[]> {
+    this.calls += 1;
+    const g = this.byId.get(universeId);
+    return Promise.resolve(
+      [...this.byId.values()]
+        .filter((o) => g && o.genre === g.genre && o.universeId !== universeId)
+        .slice(0, 6)
+        .map((o) => ({ universeId: o.universeId, rootPlaceId: o.universeId, name: o.name })),
+    );
+  }
+
+  creatorGames(): Promise<RelatedGame[]> {
+    this.calls += 1;
+    return Promise.resolve([]);
+  }
+
   chart(sortId: string): Promise<ChartSnapshot | null> {
     this.calls += 1;
     const now = this.clock();
@@ -122,7 +152,7 @@ export class DemoMarketSource implements MarketSource {
     return Promise.resolve({
       sortId,
       filters: 'device=computer,country=all',
-      entries: order.slice(0, 12).map((g) => ({
+      entries: order.slice(0, 30).map((g) => ({
         universeId: g.universeId,
         rootPlaceId: g.universeId,
         name: g.name,

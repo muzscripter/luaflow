@@ -1,19 +1,37 @@
 import {
+  MarketCompareQuerySchema,
+  MarketDiscoverQuerySchema,
+  MarketFinderQuerySchema,
   MarketGameParamsSchema,
+  MarketOpportunitiesQuerySchema,
   MarketQuerySchema,
+  MarketStudioParamsSchema,
+  MarketStudiosQuerySchema,
   TrackMarketGameRequestSchema,
+  type MarketCompareResponse,
+  type MarketDiscoverQuery,
+  type MarketDiscoverResponse,
+  type MarketFacetsDto,
+  type MarketFinderQuery,
+  type MarketFinderResponse,
   type MarketGameDetailDto,
+  type MarketIntelDto,
+  type MarketOpportunitiesQuery,
+  type MarketOpportunitiesResponse,
   type MarketQuery,
   type MarketResponse,
+  type MarketStudioDetailDto,
+  type MarketStudiosQuery,
+  type MarketStudiosResponse,
   type TrackMarketGameRequest,
 } from '@luaflow/contracts';
-import type { MarketService } from '@luaflow/market';
+import type { MarketDiscoveryService, MarketService } from '@luaflow/market';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth } from '../../common/decorators.js';
 import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { MARKET } from '../../common/tokens.js';
+import { MARKET, MARKET_DISCOVERY } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 /**
@@ -22,7 +40,10 @@ import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
  */
 @Controller('market')
 export class MarketController {
-  constructor(@Inject(MARKET) private readonly market: MarketService) {}
+  constructor(
+    @Inject(MARKET) private readonly market: MarketService,
+    @Inject(MARKET_DISCOVERY) private readonly discovery: MarketDiscoveryService,
+  ) {}
 
   @Get()
   list(
@@ -48,5 +69,67 @@ export class MarketController {
     @Body(new ZodValidationPipe(TrackMarketGameRequestSchema)) body: TrackMarketGameRequest,
   ): Promise<{ universeId: string }> {
     return this.market.track(body.link);
+  }
+
+  @Get('discover')
+  discover(
+    @Auth() _auth: RequestAuth,
+    @Query(new ZodValidationPipe(MarketDiscoverQuerySchema)) query: MarketDiscoverQuery,
+  ): Promise<MarketDiscoverResponse> {
+    return this.discovery.discover(query);
+  }
+
+  @Get('finder')
+  finder(
+    @Auth() _auth: RequestAuth,
+    @Query(new ZodValidationPipe(MarketFinderQuerySchema)) query: MarketFinderQuery,
+  ): Promise<MarketFinderResponse> {
+    return this.discovery.finder(query);
+  }
+
+  @Get('facets')
+  facets(@Auth() _auth: RequestAuth): Promise<MarketFacetsDto> {
+    return this.discovery.facets();
+  }
+
+  @Get('opportunities')
+  opportunities(
+    @Auth() _auth: RequestAuth,
+    @Query(new ZodValidationPipe(MarketOpportunitiesQuerySchema)) query: MarketOpportunitiesQuery,
+  ): Promise<MarketOpportunitiesResponse> {
+    return this.discovery.opportunities(query);
+  }
+
+  @Get('intel/:universeId')
+  intel(
+    @Auth() _auth: RequestAuth,
+    @Param(new ZodValidationPipe(MarketGameParamsSchema)) params: { universeId: string },
+  ): Promise<MarketIntelDto> {
+    return this.discovery.intel(params.universeId);
+  }
+
+  @Get('compare')
+  compare(
+    @Auth() _auth: RequestAuth,
+    @Query(new ZodValidationPipe(MarketCompareQuerySchema)) query: { ids: string[] },
+  ): Promise<MarketCompareResponse> {
+    return this.discovery.compare(query.ids);
+  }
+
+  @Get('studios')
+  studios(
+    @Auth() _auth: RequestAuth,
+    @Query(new ZodValidationPipe(MarketStudiosQuerySchema)) query: MarketStudiosQuery,
+  ): Promise<MarketStudiosResponse> {
+    return this.discovery.studios(query);
+  }
+
+  @Get('studios/:type/:creatorId')
+  studio(
+    @Auth() _auth: RequestAuth,
+    @Param(new ZodValidationPipe(MarketStudioParamsSchema))
+    params: { type: 'User' | 'Group'; creatorId: string },
+  ): Promise<MarketStudioDetailDto> {
+    return this.discovery.studio(params.type, params.creatorId);
   }
 }

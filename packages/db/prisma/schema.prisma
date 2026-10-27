@@ -54,6 +54,9 @@ model User {
   inboxStates       InboxState[]
   projectStates     MemberProjectState[]
   preferences       MemberPreference[]
+  marketSaves       MarketSave[]
+  marketLists       MarketList[]
+  marketAlerts      MarketAlert[]
   studioPreferences StudioPreference[]
   gameAccessLimits  GameAccessLimit[]
   projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
@@ -234,6 +237,9 @@ model Organization {
   conversations     Conversation[]
   projectStates     MemberProjectState[]
   preferences       MemberPreference[]
+  marketSaves       MarketSave[]
+  marketLists       MarketList[]
+  marketAlerts      MarketAlert[]
   studioPreferences StudioPreference[]
   gameAccessLimits  GameAccessLimit[]
   projectMembers    ProjectMember[]
@@ -3013,12 +3019,44 @@ model MarketUniverse {
   /// Set when Roblox stops returning the experience (private or deleted): hidden everywhere.
   hiddenAt        DateTime?  @map("hidden_at") @db.Timestamptz(3)
   firstSeenAt     DateTime   @default(now()) @map("first_seen_at") @db.Timestamptz(3)
+  /// Roblox user or group id of the creator, for studio pages.
+  creatorId       String?    @map("creator_id") @db.VarChar(20)
+  /// Roblox's second-level genre (e.g. "Action RPG"), shown as a tag.
+  subgenre        String?    @db.VarChar(60)
+  thumbnailUrl    String?    @map("thumbnail_url")
+  maxPlayers      Int?       @map("max_players")
+  /// Players at our first reading, so "found early" rests on a stored record.
+  firstPlaying    Int?       @map("first_playing")
+  /// Highest player count we have read, and when. Not an all-time Roblox peak.
+  peakPlaying     Int?       @map("peak_playing")
+  peakAt          DateTime?  @map("peak_at") @db.Timestamptz(3)
+  /// Last 24 hours against the 24 before, and 30 days against the 30 before.
+  avg1            Float?     @map("avg_1")
+  prior1          Float?     @map("prior_1")
+  avg30           Float?     @map("avg_30")
+  prior30         Float?     @map("prior_30")
+  /// Visits gained over 1, 7 and 30 days, from our own readings.
+  visitsGain1     BigInt?    @map("visits_gain_1")
+  visitsGain7     BigInt?    @map("visits_gain_7")
+  visitsGain30    BigInt?    @map("visits_gain_30")
+  /// Explainable 0-100 score and momentum class (see scoring.ts); null without enough data.
+  opportunity     Float?
+  momentum        String?    @db.VarChar(16)
+  /// When we last asked Roblox for related games and for the creator's other games.
+  relatedAt       DateTime?  @map("related_at") @db.Timestamptz(3)
+  creatorListedAt DateTime?  @map("creator_listed_at") @db.Timestamptz(3)
 
   samples MarketSample[]
   charts  MarketChartObservation[]
+  daily   MarketDaily[]
+  saves   MarketSave[]
+  related MarketRelated[] @relation("related_from")
 
   @@index([nextSampleAt])
   @@index([avg7])
+  @@index([opportunity])
+  @@index([firstSeenAt])
+  @@index([creatorType, creatorId])
   @@map("market_universes")
 }
 
@@ -3034,6 +3072,106 @@ model MarketSample {
   @@id([universeId, sampledAt])
   @@index([sampledAt])
   @@map("market_samples")
+}
+
+/// One day of an experience's players, rolled up from samples and kept after samples are purged,
+/// so long-range charts rest on real readings.
+model MarketDaily {
+  universeId String   @map("universe_id") @db.VarChar(20)
+  day        DateTime @db.Date
+  avg        Float
+  peak       Int
+  low        Int
+  samples    Int
+  visits     BigInt?
+
+  universe MarketUniverse @relation(fields: [universeId], references: [universeId], onDelete: Cascade)
+
+  @@id([universeId, day])
+  @@map("market_daily")
+}
+
+/// Roblox's "related games" for an experience, as last returned.
+model MarketRelated {
+  universeId String   @map("universe_id") @db.VarChar(20)
+  relatedId  String   @map("related_id") @db.VarChar(20)
+  rank       Int
+  seenAt     DateTime @map("seen_at") @db.Timestamptz(3)
+
+  universe MarketUniverse @relation("related_from", fields: [universeId], references: [universeId], onDelete: Cascade)
+
+  @@id([universeId, relatedId])
+  @@map("market_related")
+}
+
+/// A Market game one member saved, with the numbers at the time so changes since can be shown.
+model MarketSave {
+  orgId          String    @map("org_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  universeId     String    @map("universe_id") @db.VarChar(20)
+  savedAt        DateTime  @default(now()) @map("saved_at") @db.Timestamptz(3)
+  playingAtSave  Int?      @map("playing_at_save")
+  avg7AtSave     Float?    @map("avg_7_at_save")
+  visitsAtSave   BigInt?   @map("visits_at_save")
+  note           String?   @db.VarChar(2000)
+  alerts         Boolean   @default(true)
+  /// Last time the collector checked this save for alerts.
+  checkedAt      DateTime? @map("checked_at") @db.Timestamptz(3)
+
+  org      Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  universe MarketUniverse @relation(fields: [universeId], references: [universeId], onDelete: Cascade)
+
+  @@id([orgId, userId, universeId])
+  @@index([universeId])
+  @@map("market_saves")
+}
+
+/// A member's named list of Market games.
+model MarketList {
+  id        String   @id @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org   Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items MarketListItem[]
+
+  @@unique([orgId, id])
+  @@unique([orgId, userId, name])
+  @@map("market_lists")
+}
+
+model MarketListItem {
+  orgId      String   @map("org_id") @db.Uuid
+  listId     String   @map("list_id") @db.Uuid
+  universeId String   @map("universe_id") @db.VarChar(20)
+  addedAt    DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  list MarketList @relation(fields: [orgId, listId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([orgId, listId, universeId])
+  @@map("market_list_items")
+}
+
+/// A significant change on a saved game, written by the collector for the member who saved it.
+model MarketAlert {
+  id         String    @id @db.Uuid
+  orgId      String    @map("org_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  universeId String    @map("universe_id") @db.VarChar(20)
+  kind       String    @db.VarChar(16)
+  message    String    @db.VarChar(300)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, userId, createdAt(sort: Desc)])
+  @@map("market_alerts")
 }
 
 /// An experience's place in a Roblox chart, as observed with these filters at this time.

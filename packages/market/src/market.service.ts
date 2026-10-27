@@ -27,7 +27,9 @@ type Row = Awaited<ReturnType<DatabaseClient['marketUniverse']['findMany']>>[num
 
 const toCount = (v: bigint | number | null) => (v === null ? null : Number(v));
 
-function dto(u: Row, now: Date, chartRank: number | null = null): MarketGameDto {
+export type MarketUniverseRow = Row;
+
+export function gameDto(u: Row, now: Date, chartRank: number | null = null): MarketGameDto {
   return {
     universeId: u.universeId,
     rootPlaceId: u.rootPlaceId,
@@ -111,7 +113,7 @@ export class MarketService {
           (a, b) =>
             growthScore(b.avg7 ?? 0, b.prior7 ?? 0) - growthScore(a.avg7 ?? 0, a.prior7 ?? 0),
         );
-        response.games = rows.slice(0, query.limit).map((u) => dto(u, now));
+        response.games = rows.slice(0, query.limit).map((u) => gameDto(u, now));
         response.genres = await this.genres(now);
         break;
       }
@@ -127,7 +129,7 @@ export class MarketService {
           (a, b) =>
             growthScore(b.avg28 ?? 0, b.prior28 ?? 0) - growthScore(a.avg28 ?? 0, a.prior28 ?? 0),
         );
-        response.games = rows.slice(0, query.limit).map((u) => dto(u, now));
+        response.games = rows.slice(0, query.limit).map((u) => gameDto(u, now));
         break;
       }
       case 'playing': {
@@ -140,7 +142,7 @@ export class MarketService {
           orderBy: { playing: 'desc' },
           take: query.limit,
         });
-        response.games = rows.map((u) => dto(u, now));
+        response.games = rows.map((u) => gameDto(u, now));
         break;
       }
       case 'new': {
@@ -153,7 +155,7 @@ export class MarketService {
           orderBy: [{ avg7: { sort: 'desc', nulls: 'last' } }, { playing: 'desc' }],
           take: query.limit,
         });
-        response.games = rows.map((u) => dto(u, now));
+        response.games = rows.map((u) => gameDto(u, now));
         break;
       }
       case 'studios':
@@ -179,7 +181,7 @@ export class MarketService {
           (a, b) =>
             growthScore(b.avg28 ?? 0, b.prior28 ?? 0) - growthScore(a.avg28 ?? 0, a.prior28 ?? 0),
         );
-        response.games = rows.slice(0, query.limit).map((u) => dto(u, now));
+        response.games = rows.slice(0, query.limit).map((u) => gameDto(u, now));
         break;
       }
       default: {
@@ -203,7 +205,7 @@ export class MarketService {
           take: query.limit,
         });
         // Organic position: sponsored placements are left out and the rest renumbered.
-        response.games = seen.map((o, i) => dto(o.universe, now, i + 1));
+        response.games = seen.map((o, i) => gameDto(o.universe, now, i + 1));
         response.chartFilters = latest.filters;
         response.observedAt = latest.observedAt.toISOString();
       }
@@ -292,7 +294,7 @@ export class MarketService {
       take: 20,
     });
     return {
-      game: dto(u, now),
+      game: gameDto(u, now),
       daily: daily.map((d) => ({
         day: d.day.toISOString().slice(0, 10),
         avg: Math.round(d.avg * 10) / 10,

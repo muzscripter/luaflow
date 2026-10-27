@@ -1,0 +1,663 @@
+import {
+  AppError,
+  MARKET_OPPORTUNITY_KINDS,
+  MARKET_SECTIONS,
+  MARKET_SECTION_PRESETS,
+  MarketFinderQuerySchema,
+  type MarketCardDto,
+  type MarketCompareResponse,
+  type MarketDailyPoint,
+  type MarketDiscoverQuery,
+  type MarketDiscoverResponse,
+  type MarketFacetsDto,
+  type MarketFinderInput,
+  type MarketFinderQuery,
+  type MarketFinderResponse,
+  type MarketIntelDto,
+  type MarketMomentum,
+  type MarketOpportunitiesQuery,
+  type MarketOpportunitiesResponse,
+  type MarketOpportunityKind,
+  type MarketStudioCardDto,
+  type MarketStudioDetailDto,
+  type MarketStudiosQuery,
+  type MarketStudiosResponse,
+  type MarketWindow,
+} from '@luaflow/contracts';
+import { Prisma, type DatabaseClient } from '@luaflow/db';
+import { explain } from './explain.js';
+import { gameDto, type MarketUniverseRow } from './market.service.js';
+import { MIN_COVERAGE, foundEarly, opportunityScore, percentChange } from './scoring.js';
+import type { MarketSource } from './source.js';
+
+const DAY_MS = 86_400_000;
+const SECTION_SIZE = 12;
+const OPPORTUNITY_PAGE = 12;
+const STUDIO_PAGE = 24;
+
+const WINDOW_COLUMNS: Record<MarketWindow, { avg: Prisma.Sql; prior: Prisma.Sql }> = {
+  '24h': { avg: Prisma.sql`avg_1`, prior: Prisma.sql`prior_1` },
+  '7d': { avg: Prisma.sql`avg_7`, prior: Prisma.sql`prior_7` },
+  '30d': { avg: Prisma.sql`avg_30`, prior: Prisma.sql`prior_30` },
+};
+
+const toNumber = (v: bigint | null) => (v === null ? null : Number(v));
+const iso = (d: Date | null) => d?.toISOString() ?? null;
+const isMomentum = (v: string | null): v is MarketMomentum =>
+  v !== null &&
+  ['breakout', 'accelerating', 'emerging', 'declining', 'established', 'steady'].includes(v);
+const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/** A tracked game as a discovery card. */
+export function cardDto(u: MarketUniverseRow, now: Date): MarketCardDto {
+  return {
+    ...gameDto(u, now),
+    creatorId: u.creatorId,
+    subgenre: u.subgenre,
+    thumbnailUrl: u.thumbnailUrl,
+    maxPlayers: u.maxPlayers,
+    upVotes: u.upVotes,
+    downVotes: u.downVotes,
+    avg1: u.avg1,
+    change1: percentChange(u.avg1, u.prior1),
+    avg30: u.avg30,
+    change30: percentChange(u.avg30, u.prior30),
+    visitsGain1: toNumber(u.visitsGain1),
+    visitsGain7: toNumber(u.visitsGain7),
+    visitsGain30: toNumber(u.visitsGain30),
+    peakPlaying: u.peakPlaying,
+    peakAt: iso(u.peakAt),
+    firstSeenAt: u.firstSeenAt.toISOString(),
+    firstPlaying: u.firstPlaying,
+    opportunity: u.opportunity,
+    momentum: isMomentum(u.momentum) ? u.momentum : null,
+    foundEarly: foundEarly({
+      firstPlaying: u.firstPlaying,
+      firstSeenAt: u.firstSeenAt,
+      avg7: u.avg7,
+      now,
+    }),
+  };
+}
+
+function signalsOf(u: MarketUniverseRow) {
+  return {
+    avg1: u.avg1,
+    prior1: u.prior1,
+    avg7: u.avg7,
+    prior7: u.prior7,
+    coverage7: u.coverage7,
+    avg30: u.avg30,
+    prior30: u.prior30,
+    visits: toNumber(u.visits),
+    visitsGain7: toNumber(u.visitsGain7),
+    upVotes: u.upVotes,
+    downVotes: u.downVotes,
+    createdAt: u.robloxCreatedAt,
+  };
+}
+
+/**
+ * Market discovery reads: the finder, discovery sections, opportunities, game intelligence,
+ * compare and studios. Global public data; any signed-in person may read it.
+ */
+export class MarketDiscoveryService {
+  private readonly clock: () => Date;
+
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly source: MarketSource | null,
+    options: { clock?: () => Date } = {},
+  ) {
+    this.clock = options.clock ?? (() => new Date());
+  }
+
+  private get isDemo() {
+    return this.source?.isDemo ?? false;
+  }
+
+  private where(q: MarketFinderQuery, now: Date): Prisma.Sql {
+    const c: Prisma.Sql[] = [
+      Prisma.sql`hidden_at IS NULL`,
+      Prisma.sql`is_demo = ${this.isDemo}`,
+      Prisma.sql`sampled_at IS NOT NULL`,
+    ];
+    if (q.q) c.push(Prisma.sql`(name ILIKE ${like(q.q)} OR creator_name ILIKE ${like(q.q)})`);
+    if (q.genre) c.push(Prisma.sql`genre = ${q.genre}`);
+    if (q.subgenre) c.push(Prisma.sql`subgenre = ${q.subgenre}`);
+    if (q.creator) c.push(Prisma.sql`creator_name ILIKE ${like(q.creator)}`);
+    if (q.momentum?.length) c.push(Prisma.sql`momentum IN (${Prisma.join(q.momentum)})`);
+    if (q.minPlaying !== undefined) c.push(Prisma.sql`playing >= ${q.minPlaying}`);
+    if (q.maxPlaying !== undefined) c.push(Prisma.sql`playing <= ${q.maxPlaying}`);
+    const growth = (w: MarketWindow, min?: number, max?: number) => {
+      const { avg, prior } = WINDOW_COLUMNS[w];
+      const pct = Prisma.sql`((${avg} - ${prior}) * 100.0 / NULLIF(${prior}, 0))`;
+      if (min !== undefined) c.push(Prisma.sql`${pct} >= ${min}`);
+      if (max !== undefined) c.push(Prisma.sql`${pct} <= ${max}`);
+    };
+    growth('24h', q.minGrowth24h, q.maxGrowth24h);
+    growth('7d', q.minGrowth7d, q.maxGrowth7d);
+    growth('30d', q.minGrowth30d, q.maxGrowth30d);
+    if (q.minVisits !== undefined) c.push(Prisma.sql`visits >= ${q.minVisits}`);
+    if (q.maxVisits !== undefined) c.push(Prisma.sql`visits <= ${q.maxVisits}`);
+    if (q.minVisitGrowth7d !== undefined) {
+      c.push(
+        Prisma.sql`visits_gain_7 * 100.0 / NULLIF(visits - visits_gain_7, 0) >= ${q.minVisitGrowth7d}`,
+      );
+    }
+    if (q.minLikes !== undefined) c.push(Prisma.sql`up_votes >= ${q.minLikes}`);
+    if (q.maxDislikes !== undefined) c.push(Prisma.sql`down_votes <= ${q.maxDislikes}`);
+    const ratio = Prisma.sql`(up_votes * 100.0 / NULLIF(up_votes + down_votes, 0))`;
+    if (q.minLikeRatio !== undefined) c.push(Prisma.sql`${ratio} >= ${q.minLikeRatio}`);
+    if (q.maxLikeRatio !== undefined) c.push(Prisma.sql`${ratio} <= ${q.maxLikeRatio}`);
+    if (q.createdAfter) c.push(Prisma.sql`roblox_created_at >= ${new Date(q.createdAfter)}`);
+    if (q.createdBefore) {
+      c.push(Prisma.sql`roblox_created_at < ${new Date(Date.parse(q.createdBefore) + DAY_MS)}`);
+    }
+    if (q.discoveredAfter) c.push(Prisma.sql`first_seen_at >= ${new Date(q.discoveredAfter)}`);
+    if (q.discoveredBefore) {
+      c.push(Prisma.sql`first_seen_at < ${new Date(Date.parse(q.discoveredBefore) + DAY_MS)}`);
+    }
+    const share = Prisma.sql`(playing * 100.0 / NULLIF(peak_playing, 0))`;
+    if (q.minPeakShare !== undefined) c.push(Prisma.sql`${share} >= ${q.minPeakShare}`);
+    if (q.maxPeakShare !== undefined) c.push(Prisma.sql`${share} <= ${q.maxPeakShare}`);
+    if (q.minOpportunity !== undefined) c.push(Prisma.sql`opportunity >= ${q.minOpportunity}`);
+    if (q.foundEarly) {
+      c.push(Prisma.sql`first_playing < 1000 AND avg_7 >= 100
+        AND avg_7 >= 3 * GREATEST(first_playing, 10)
+        AND first_seen_at <= ${new Date(now.getTime() - 3 * DAY_MS)}`);
+    }
+    const { avg, prior } = WINDOW_COLUMNS[q.window];
+    if (['trending', 'growth', 'gain', 'drop'].includes(q.sort)) {
+      c.push(Prisma.sql`${avg} IS NOT NULL AND ${prior} IS NOT NULL`);
+    }
+    if (q.sort === 'drop') c.push(Prisma.sql`${avg} < ${prior} AND ${prior} >= 100`);
+    if (q.sort === 'gain') c.push(Prisma.sql`${avg} > ${prior}`);
+    return Prisma.join(c, ' AND ');
+  }
+
+  private orderBy(q: MarketFinderQuery): Prisma.Sql {
+    const { avg, prior } = WINDOW_COLUMNS[q.window];
+    const growth = Prisma.sql`ln((${avg} + 50) / (${prior} + 50))`;
+    const expr: Record<MarketFinderQuery['sort'], Prisma.Sql> = {
+      trending: Prisma.sql`${growth} * log(${avg} + 10)`,
+      growth,
+      gain: Prisma.sql`${avg} - ${prior}`,
+      drop: Prisma.sql`${prior} - ${avg}`,
+      popularity: Prisma.sql`playing`,
+      visits: Prisma.sql`visits`,
+      engagement: Prisma.sql`CASE WHEN up_votes + down_votes >= 100
+        THEN up_votes * 1.0 / (up_votes + down_votes) END`,
+      newest: Prisma.sql`roblox_created_at`,
+      discovered: Prisma.sql`first_seen_at`,
+      opportunity: Prisma.sql`opportunity`,
+    };
+    const dir = q.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    return Prisma.sql`${expr[q.sort]} ${dir} NULLS LAST, playing DESC NULLS LAST, universe_id`;
+  }
+
+  private async rowsByIds(ids: string[]): Promise<MarketUniverseRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db.marketUniverse.findMany({ where: { universeId: { in: ids } } });
+    const byId = new Map(rows.map((r) => [r.universeId, r]));
+    return ids.flatMap((id) => {
+      const r = byId.get(id);
+      return r ? [r] : [];
+    });
+  }
+
+  private async search(q: MarketFinderQuery) {
+    const now = this.clock();
+    const rows = await this.db.$queryRaw<{ universe_id: string; total: bigint }[]>`
+      SELECT universe_id, count(*) OVER () AS total
+      FROM market_universes
+      WHERE ${this.where(q, now)}
+      ORDER BY ${this.orderBy(q)}
+      LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`;
+    let total = Number(rows[0]?.total ?? 0);
+    if (rows.length === 0 && q.page > 1) {
+      // Past the last page: still report the total so the pager can step back.
+      const count = await this.db.$queryRaw<{ total: bigint }[]>`
+        SELECT count(*) AS total FROM market_universes WHERE ${this.where(q, now)}`;
+      total = Number(count[0]?.total ?? 0);
+    }
+    const found = await this.rowsByIds(rows.map((r) => r.universe_id));
+    return { rows: found, total, now };
+  }
+
+  private async meta() {
+    const tracked = await this.db.marketUniverse.count({
+      where: { hiddenAt: null, isDemo: this.isDemo },
+    });
+    const last = await this.db.marketUniverse.findFirst({
+      where: { isDemo: this.isDemo, sampledAt: { not: null } },
+      orderBy: { sampledAt: 'desc' },
+      select: { sampledAt: true },
+    });
+    return {
+      tracked,
+      observedAt: iso(last?.sampledAt ?? null),
+      isDemo: this.isDemo,
+      collecting: this.source !== null,
+    };
+  }
+
+  async finder(q: MarketFinderQuery): Promise<MarketFinderResponse> {
+    const { rows, total, now } = await this.search(q);
+    return {
+      games: rows.map((u) => cardDto(u, now)),
+      total,
+      page: q.page,
+      pageSize: q.pageSize,
+      ...(await this.meta()),
+    };
+  }
+
+  private preset(input: Partial<MarketFinderInput>): MarketFinderQuery {
+    return MarketFinderQuerySchema.parse(
+      Object.fromEntries(
+        Object.entries(input)
+          .filter(([, v]) => v !== undefined)
+          .map(([k, v]) => [k, String(v)]),
+      ),
+    );
+  }
+
+  async discover(query: MarketDiscoverQuery): Promise<MarketDiscoverResponse> {
+    const sections = await Promise.all(
+      MARKET_SECTIONS.map(async (key) => {
+        const q = this.preset({
+          ...MARKET_SECTION_PRESETS[key],
+          window: query.window,
+          genre: query.genre,
+          pageSize: SECTION_SIZE,
+        });
+        const { rows, total, now } = await this.search(q);
+        return { key, games: rows.map((u) => cardDto(u, now)), total };
+      }),
+    );
+    const scored = await this.db.marketUniverse.count({
+      where: {
+        hiddenAt: null,
+        isDemo: this.isDemo,
+        prior7: { not: null },
+        coverage7: { gte: MIN_COVERAGE },
+      },
+    });
+    return { sections, scored, ...(await this.meta()) };
+  }
+
+  async facets(): Promise<MarketFacetsDto> {
+    const base = { hiddenAt: null, isDemo: this.isDemo, sampledAt: { not: null } };
+    const genres = await this.db.marketUniverse.groupBy({
+      by: ['genre'],
+      where: { ...base, genre: { not: null } },
+      _count: { _all: true },
+    });
+    const subgenres = await this.db.marketUniverse.groupBy({
+      by: ['subgenre', 'genre'],
+      where: { ...base, subgenre: { not: null } },
+      _count: { _all: true },
+    });
+    return {
+      genres: genres
+        .map((g) => ({ name: g.genre ?? '', games: g._count._all }))
+        .sort((a, b) => b.games - a.games),
+      subgenres: subgenres
+        .map((g) => ({ name: g.subgenre ?? '', genre: g.genre, games: g._count._all }))
+        .sort((a, b) => b.games - a.games)
+        .slice(0, 120),
+    };
+  }
+
+  private async dailyOf(
+    universeIds: string[],
+    since: Date | null,
+  ): Promise<Map<string, MarketDailyPoint[]>> {
+    const out = new Map<string, MarketDailyPoint[]>();
+    if (universeIds.length === 0) return out;
+    const rows = await this.db.marketDaily.findMany({
+      where: { universeId: { in: universeIds }, ...(since ? { day: { gte: since } } : {}) },
+      orderBy: { day: 'asc' },
+    });
+    for (const r of rows) {
+      const list = out.get(r.universeId) ?? [];
+      list.push({
+        day: r.day.toISOString().slice(0, 10),
+        avg: Math.round(r.avg * 10) / 10,
+        peak: r.peak,
+        low: r.low,
+      });
+      out.set(r.universeId, list);
+    }
+    return out;
+  }
+
+  private opportunityQuery(kind: MarketOpportunityKind, q: MarketOpportunitiesQuery) {
+    const common = {
+      genre: q.genre,
+      maxPlaying: q.maxPlaying,
+      page: q.page,
+      pageSize: OPPORTUNITY_PAGE,
+    };
+    switch (kind) {
+      case 'all':
+        return this.preset({
+          ...common,
+          momentum: 'breakout,accelerating,emerging,steady',
+          minOpportunity: 1,
+          sort: 'opportunity',
+        });
+      case 'found-early':
+        return this.preset({ ...common, foundEarly: 'true', sort: 'opportunity' });
+      case 'declining':
+        return this.preset({ ...common, momentum: 'declining', sort: 'drop' });
+      default:
+        return this.preset({ ...common, momentum: kind, sort: 'opportunity' });
+    }
+  }
+
+  async opportunities(q: MarketOpportunitiesQuery): Promise<MarketOpportunitiesResponse> {
+    const { rows, total, now } = await this.search(this.opportunityQuery(q.kind, q));
+    const daily = await this.dailyOf(
+      rows.map((r) => r.universeId),
+      new Date(now.getTime() - 30 * DAY_MS),
+    );
+    const counts = Object.fromEntries(
+      await Promise.all(
+        MARKET_OPPORTUNITY_KINDS.map(async (kind) => {
+          const query = this.opportunityQuery(kind, { ...q, page: 1 });
+          const r = await this.db.$queryRaw<{ total: bigint }[]>`
+            SELECT count(*) AS total FROM market_universes WHERE ${this.where(query, now)}`;
+          return [kind, Number(r[0]?.total ?? 0)];
+        }),
+      ),
+    ) as Record<MarketOpportunityKind, number>;
+    return {
+      cards: rows.map((u) => {
+        const game = cardDto(u, now);
+        const score = opportunityScore(signalsOf(u), now);
+        return {
+          game,
+          parts: score?.parts ?? [],
+          confidence: score?.confidence ?? null,
+          reasons: explain(game, now),
+          daily: daily.get(u.universeId) ?? [],
+          daysToPeak:
+            u.peakAt && u.firstPlaying !== null
+              ? Math.round(((u.peakAt.getTime() - u.firstSeenAt.getTime()) / DAY_MS) * 10) / 10
+              : null,
+        };
+      }),
+      total,
+      page: q.page,
+      pageSize: OPPORTUNITY_PAGE,
+      counts,
+      isDemo: this.isDemo,
+      collecting: this.source !== null,
+    };
+  }
+
+  private async tracked(universeId: string) {
+    const u = await this.db.marketUniverse.findFirst({
+      where: { universeId, hiddenAt: null, isDemo: this.isDemo },
+    });
+    if (!u) throw new AppError('not_found', 'This experience is not tracked.');
+    return u;
+  }
+
+  async intel(universeId: string): Promise<MarketIntelDto> {
+    const now = this.clock();
+    const u = await this.tracked(universeId);
+    const game = cardDto(u, now);
+    const hourly = await this.db.$queryRaw<{ at: Date; avg: number; peak: number }[]>`
+      SELECT date_trunc('hour', sampled_at) AS at, avg(playing)::float8 AS avg, max(playing)::int AS peak
+      FROM market_samples
+      WHERE universe_id = ${universeId} AND sampled_at > ${new Date(now.getTime() - 7 * DAY_MS)}
+      GROUP BY 1 ORDER BY 1`;
+    const daily = (await this.dailyOf([universeId], null)).get(universeId) ?? [];
+    const charts = await this.db.marketChartObservation.findMany({
+      where: { universeId, isSponsored: false },
+      orderBy: { observedAt: 'desc' },
+      take: 20,
+    });
+    const firstCharts = await this.db.marketChartObservation.groupBy({
+      by: ['sortId'],
+      where: { universeId, isSponsored: false },
+      _min: { observedAt: true, rank: true },
+    });
+    const milestones: MarketIntelDto['milestones'] = [];
+    if (u.robloxCreatedAt) {
+      milestones.push({
+        at: u.robloxCreatedAt.toISOString(),
+        kind: 'created',
+        text: 'Created on Roblox',
+      });
+    }
+    milestones.push({
+      at: u.firstSeenAt.toISOString(),
+      kind: 'discovered',
+      text:
+        u.firstPlaying !== null
+          ? `First read by ShipLua at ${u.firstPlaying.toLocaleString('en')} players`
+          : 'Added to ShipLua tracking',
+    });
+    for (const c of firstCharts) {
+      if (!c._min.observedAt) continue;
+      milestones.push({
+        at: c._min.observedAt.toISOString(),
+        kind: 'chart',
+        text: `First seen in Roblox's ${c.sortId.replaceAll('-', ' ')} chart (best rank #${c._min.rank ?? '?'})`,
+      });
+    }
+    // A threshold counts only when our own data shows the game below it first.
+    for (const threshold of [1_000, 10_000, 100_000]) {
+      const firstBelow = daily.findIndex((d) => d.avg < threshold);
+      if (firstBelow === -1) continue;
+      const crossed = daily.slice(firstBelow).find((d) => d.avg >= threshold);
+      if (crossed) {
+        milestones.push({
+          at: `${crossed.day}T00:00:00.000Z`,
+          kind: 'threshold',
+          text: `Daily average passed ${threshold.toLocaleString('en')} players`,
+        });
+      }
+    }
+    if (u.peakAt && u.peakPlaying !== null) {
+      milestones.push({
+        at: u.peakAt.toISOString(),
+        kind: 'peak',
+        text: `Highest count we have read: ${u.peakPlaying.toLocaleString('en')} players`,
+      });
+    }
+    if (u.robloxUpdatedAt) {
+      milestones.push({
+        at: u.robloxUpdatedAt.toISOString(),
+        kind: 'updated',
+        text: 'Last updated on Roblox',
+      });
+    }
+    milestones.sort((a, b) => a.at.localeCompare(b.at));
+
+    const related = await this.db.marketRelated.findMany({
+      where: { universeId },
+      orderBy: { rank: 'asc' },
+      take: 24,
+    });
+    let similarRows = (await this.rowsByIds(related.map((r) => r.relatedId))).filter(
+      (r) => r.hiddenAt === null && r.sampledAt !== null,
+    );
+    let similarSource: MarketIntelDto['similarSource'] =
+      similarRows.length > 0 ? 'related' : 'none';
+    if (similarRows.length < 4 && (u.subgenre || u.genre)) {
+      const more = await this.db.marketUniverse.findMany({
+        where: {
+          hiddenAt: null,
+          isDemo: this.isDemo,
+          sampledAt: { not: null },
+          universeId: { notIn: [universeId, ...similarRows.map((r) => r.universeId)] },
+          ...(u.subgenre ? { subgenre: u.subgenre } : { genre: u.genre }),
+        },
+        orderBy: { avg7: { sort: 'desc', nulls: 'last' } },
+        take: 8 - similarRows.length,
+      });
+      if (more.length > 0 && similarSource === 'none') similarSource = 'genre';
+      similarRows = [...similarRows, ...more];
+    }
+    const score = opportunityScore(signalsOf(u), now);
+    return {
+      game,
+      hourly: hourly.map((h) => ({
+        at: h.at.toISOString(),
+        avg: Math.round(h.avg * 10) / 10,
+        peak: h.peak,
+      })),
+      daily,
+      milestones,
+      parts: score?.parts ?? [],
+      confidence: score?.confidence ?? null,
+      reasons: explain(game, now),
+      similar: similarRows.slice(0, 8).map((r) => cardDto(r, now)),
+      similarSource,
+      charts: charts.map((c) => ({
+        sortId: c.sortId,
+        filters: c.filters,
+        rank: c.rank,
+        observedAt: c.observedAt.toISOString(),
+      })),
+      isDemo: this.isDemo,
+    };
+  }
+
+  async compare(ids: string[]): Promise<MarketCompareResponse> {
+    const now = this.clock();
+    const rows = (await this.rowsByIds(ids)).filter(
+      (r) => r.hiddenAt === null && r.isDemo === this.isDemo,
+    );
+    const daily = await this.dailyOf(
+      rows.map((r) => r.universeId),
+      null,
+    );
+    return {
+      games: rows.map((u) => ({ game: cardDto(u, now), daily: daily.get(u.universeId) ?? [] })),
+      isDemo: this.isDemo,
+    };
+  }
+
+  private studioSql(where: Prisma.Sql) {
+    return Prisma.sql`
+      SELECT creator_type, creator_id, max(creator_name) AS name, count(*)::int AS games,
+        coalesce(sum(playing), 0)::float8 AS playing,
+        coalesce(sum(avg_7), 0)::float8 AS avg7,
+        sum(avg_7) FILTER (WHERE prior_7 IS NOT NULL AND coverage_7 >= ${MIN_COVERAGE})::float8 AS now7,
+        sum(prior_7) FILTER (WHERE prior_7 IS NOT NULL AND coverage_7 >= ${MIN_COVERAGE})::float8 AS prior7,
+        min(first_seen_at) AS first_seen_at,
+        (array_agg(universe_id ORDER BY avg_7 DESC NULLS LAST, playing DESC NULLS LAST))[1:3] AS top_ids
+      FROM market_universes
+      WHERE hidden_at IS NULL AND is_demo = ${this.isDemo} AND sampled_at IS NOT NULL
+        AND creator_id IS NOT NULL AND creator_type IN ('User', 'Group') AND ${where}
+      GROUP BY creator_type, creator_id`;
+  }
+
+  private async studioCards(
+    rows: {
+      creator_type: string;
+      creator_id: string;
+      name: string | null;
+      games: number;
+      playing: number;
+      avg7: number;
+      now7: number | null;
+      prior7: number | null;
+      first_seen_at: Date;
+      top_ids: string[] | null;
+    }[],
+  ): Promise<MarketStudioCardDto[]> {
+    const tops = await this.rowsByIds(rows.flatMap((r) => r.top_ids ?? []));
+    const byId = new Map(tops.map((t) => [t.universeId, t]));
+    return rows.map((r) => ({
+      type: r.creator_type === 'Group' ? 'Group' : 'User',
+      creatorId: r.creator_id,
+      name: r.name ?? 'Unknown creator',
+      games: r.games,
+      playing: r.playing,
+      avg7: Math.round(r.avg7 * 10) / 10,
+      change7: percentChange(r.now7, r.prior7),
+      firstSeenAt: r.first_seen_at.toISOString(),
+      top: (r.top_ids ?? []).flatMap((id) => {
+        const t = byId.get(id);
+        return t ? [{ universeId: id, name: t.name, iconUrl: t.iconUrl }] : [];
+      }),
+    }));
+  }
+
+  async studios(q: MarketStudiosQuery): Promise<MarketStudiosResponse> {
+    const where = q.q ? Prisma.sql`creator_name ILIKE ${like(q.q)}` : Prisma.sql`TRUE`;
+    const growth = Prisma.sql`(now7 - prior7) / NULLIF(prior7, 0)`;
+    const order: Record<MarketStudiosQuery['sort'], Prisma.Sql> = {
+      players: Prisma.sql`avg7 DESC, playing DESC`,
+      growth: Prisma.sql`${growth} DESC NULLS LAST`,
+      drops: Prisma.sql`${growth} ASC NULLS LAST`,
+      games: Prisma.sql`games DESC, avg7 DESC`,
+      new: Prisma.sql`first_seen_at DESC`,
+    };
+    const filter =
+      q.sort === 'growth' || q.sort === 'drops' ? Prisma.sql`WHERE prior7 >= 100` : Prisma.empty;
+    const rows = await this.db.$queryRaw<
+      (Parameters<MarketDiscoveryService['studioCards']>[0][number] & { total: bigint })[]
+    >`
+      SELECT s.*, count(*) OVER () AS total FROM (${this.studioSql(where)}) s
+      ${filter}
+      ORDER BY ${order[q.sort]}, name
+      LIMIT ${STUDIO_PAGE} OFFSET ${(q.page - 1) * STUDIO_PAGE}`;
+    return {
+      studios: await this.studioCards(rows),
+      total: Number(rows[0]?.total ?? 0),
+      page: q.page,
+      pageSize: STUDIO_PAGE,
+      isDemo: this.isDemo,
+    };
+  }
+
+  async studio(type: 'User' | 'Group', creatorId: string): Promise<MarketStudioDetailDto> {
+    const now = this.clock();
+    const rows = await this.db.$queryRaw<Parameters<MarketDiscoveryService['studioCards']>[0]>`
+      ${this.studioSql(Prisma.sql`creator_type = ${type} AND creator_id = ${creatorId}`)}`;
+    const [studio] = await this.studioCards(rows);
+    if (!studio) throw new AppError('not_found', 'No tracked games from this creator.');
+    const games = await this.db.marketUniverse.findMany({
+      where: {
+        hiddenAt: null,
+        isDemo: this.isDemo,
+        sampledAt: { not: null },
+        creatorType: type,
+        creatorId,
+      },
+      orderBy: [
+        { avg7: { sort: 'desc', nulls: 'last' } },
+        { playing: { sort: 'desc', nulls: 'last' } },
+      ],
+      take: 100,
+    });
+    const daily = await this.db.$queryRaw<{ day: Date; avg: number; games: number }[]>`
+      SELECT d.day, sum(d.avg)::float8 AS avg, count(*)::int AS games
+      FROM market_daily d
+      WHERE d.universe_id IN (${Prisma.join(games.map((g) => g.universeId))})
+        AND d.day >= ${new Date(now.getTime() - 90 * DAY_MS)}
+      GROUP BY d.day ORDER BY d.day`;
+    return {
+      studio,
+      games: games.map((g) => cardDto(g, now)),
+      daily: daily.map((d) => ({
+        day: d.day.toISOString().slice(0, 10),
+        avg: Math.round(d.avg * 10) / 10,
+        games: d.games,
+      })),
+      url:
+        type === 'Group'
+          ? `https://www.roblox.com/communities/${creatorId}`
+          : `https://www.roblox.com/users/${creatorId}/profile`,
+      isDemo: this.isDemo,
+    };
+  }
+}

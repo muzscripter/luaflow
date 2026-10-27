@@ -79,6 +79,8 @@ const ACTION_ROLES = {
   'experiment.launch': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
   /** Publish remote config changes or roll them back: changes what live players get. */
   'remote_config.publish': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
+  /** Save Market games, keep lists and notes, and get alerts: a member's own data. */
+  'market.watch': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
 } as const satisfies Record<string, readonly OrgRole[]>;
 
 export type Action = keyof typeof ACTION_ROLES;
