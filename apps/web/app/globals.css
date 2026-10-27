@@ -86,6 +86,23 @@
   }
 }
 
+/* Static so the variables exist even though charts use them only through var() in SVG. */
+@theme static {
+  /*
+   * Dashboard charts. Series step through the accent blue by lightness (so they stay apart in
+   * greyscale and for colour-blind readers), then fall back to muted greys. chart-muted draws
+   * comparison periods; chart-grid and chart-dash are the recessive grid and reference lines.
+   */
+  --color-chart-1: #93a4f4;
+  --color-chart-2: #5b6cc4;
+  --color-chart-3: #c8d0fa;
+  --color-chart-4: #3e4a8a;
+  --color-chart-5: #8b8b95;
+  --color-chart-muted: #5c5c66;
+  --color-chart-grid: #1c1c20;
+  --color-chart-dash: #3a3a42;
+}
+
 @layer base {
   html {
     color-scheme: dark;

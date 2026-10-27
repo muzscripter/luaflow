@@ -17,31 +17,20 @@ import { Button } from '@/components/ui/button';
 import { SEVERITIES, SeverityMeter, severityBar, severityLabel } from '@/components/ui/severity';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatDateTime, plural, timeAgo } from '@/lib/format';
-import { keys, useProject, useReport, useRuns } from '@/lib/queries';
+import { keys, useReport, useRuns } from '@/lib/queries';
 
 export default function AuditReportPage() {
   const { projectId, runId } = useParams<{ projectId: string; runId: string }>();
   const { org, href } = useOrg();
-  const project = useProject(org.id, projectId);
   const report = useReport(org.id, projectId, runId);
   return (
     <QueryState query={report} notFound="This code review doesn’t exist or was removed.">
-      {(data) => (
-        <Report report={data} projectName={project.data?.name ?? 'Experience'} href={href} />
-      )}
+      {(data) => <Report report={data} href={href} />}
     </QueryState>
   );
 }
 
-function Report({
-  report,
-  projectName,
-  href,
-}: {
-  report: AuditReportDto;
-  projectName: string;
-  href: (path?: string) => string;
-}) {
+function Report({ report, href }: { report: AuditReportDto; href: (path?: string) => string }) {
   const { org } = useOrg();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'findings' | 'inventory'>('findings');
@@ -71,10 +60,7 @@ function Report({
   return (
     <>
       <PageHeader
-        crumbs={[
-          { label: 'Experiences', href: href('/experiences') },
-          { label: projectName, href: projectHref },
-        ]}
+        crumbs={[{ label: 'Code reviews', href: `${projectHref}/reviews` }]}
         title={run.source?.fileName ?? 'Code review'}
         meta={
           <>
@@ -93,7 +79,7 @@ function Report({
         }
         actions={
           <Button asChild variant="secondary">
-            <Link href={`${projectHref}?upload=1`}>
+            <Link href={`${projectHref}/reviews?upload=1`}>
               <Upload aria-hidden />
               Review again
             </Link>

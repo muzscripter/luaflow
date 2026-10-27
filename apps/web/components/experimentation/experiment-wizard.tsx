@@ -224,7 +224,7 @@ export function ExperimentWizard({
 
   if (!can('experiment.manage')) {
     return (
-      <PageBody>
+      <PageBody width="wide">
         <PermissionDeniedState action="create or edit experiments" />
       </PageBody>
     );
@@ -284,7 +284,7 @@ export function ExperimentWizard({
         title={experiment ? `Edit ${experiment.name}` : 'New experiment'}
         description="Saving creates a draft. Players are only affected once someone with release rights starts it."
       />
-      <PageBody>
+      <PageBody width="wide">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
           <nav aria-label="Steps">
             <ol className="flex gap-1 overflow-x-auto lg:flex-col">

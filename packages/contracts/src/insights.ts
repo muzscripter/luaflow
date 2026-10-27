@@ -13,6 +13,9 @@ export const INSIGHT_METRICS = [
   'ClientCrashRate15m',
   'DailyRevenue',
   'PayingUsersCVR',
+  'PeakConcurrentPlayers',
+  'AveragePlayTimeMinutesPerDAU',
+  'ForwardD30Retention',
 ] as const;
 export const InsightMetricIdSchema = z.enum(INSIGHT_METRICS);
 export type InsightMetricId = z.infer<typeof InsightMetricIdSchema>;

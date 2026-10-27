@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn';
 import { formatDateTime, formatNumber, plural, timeAgo } from '@/lib/format';
 import { useSegments } from '@/lib/experimentation';
 import { FeatureIntro } from './feature-intro';
-import { ExpHeader, ExpNav, TableFrame, td, th } from './parts';
+import { ExpHeader, TableFrame, td, th } from './parts';
 import { SegmentPreview } from './previews';
 
 const FILTERS = [
@@ -55,8 +55,7 @@ export function SegmentsPage() {
         description="Groups of players defined by what they did and who they are. Target experiments and remote configs at them."
         actions={segments.data?.length ? create : null}
       />
-      <ExpNav projectId={projectId} current="segments" />
-      <PageBody className="space-y-4">
+      <PageBody width="wide" className="space-y-4">
         <QueryState
           query={segments}
           loading={<Skeleton className="h-64 w-full" />}

@@ -380,7 +380,7 @@ export function sortProducts(
 
 // ───────────── Links ─────────────
 
-/** Explore, prefilled: used by anomaly rows and dashboard widgets. */
+/** The metric explorer (Roblox and SDK metrics), prefilled: used by anomaly rows and widgets. */
 export function exploreHref(
   base: string,
   params: { metric: string; from?: string; to?: string; category?: string; name?: string },
@@ -390,7 +390,7 @@ export function exploreHref(
   if (params.to) search.set('to', params.to);
   if (params.category) search.set('category', params.category);
   if (params.name) search.set('name', params.name);
-  return `${base}/explore?${search.toString()}`;
+  return `${base}/explore/events?${search.toString()}`;
 }
 
 /** The week around an anomaly day, clamped so it never runs past today. */

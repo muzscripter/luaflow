@@ -310,7 +310,7 @@ function ConfigEditor({ projectId, config }: { projectId: string; config?: Remot
           ) : null
         }
       />
-      <PageBody>
+      <PageBody width="wide">
         <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-6">
           <fieldset disabled={!editable} className="min-w-0 space-y-6">
             <Panel title="Value">

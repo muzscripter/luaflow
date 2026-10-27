@@ -1,32 +1,19 @@
 'use client';
 
 import { Loader2, X } from 'lucide-react';
-import Link from 'next/link';
 import { Dialog } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
-import { useOrg } from '@/components/app/org-context';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { useProject } from '@/lib/queries';
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'idle' | 'accent';
 
-/** Sections of experimentation for one experience, as secondary tabs under the header. */
-const SECTIONS = [
-  ['experiments', 'Experiments'],
-  ['segments', 'Segments'],
-  ['configs', 'Remote configs'],
-  ['integration', 'Integration'],
-] as const;
-export type Section = (typeof SECTIONS)[number][0];
-
-/** Page header for every experimentation page: breadcrumbs back to the experience. */
+/** Page header for every experimentation page. The game's sidebar already says where you are. */
 export function ExpHeader({
-  projectId,
   title,
   description,
   actions,
@@ -40,48 +27,15 @@ export function ExpHeader({
   meta?: ReactNode;
   crumbs?: { label: string; href: string }[];
 }) {
-  const { org, href } = useOrg();
-  const project = useProject(org.id, projectId);
   return (
     <PageHeader
-      crumbs={[
-        { label: 'Experiences', href: href('/experiences') },
-        { label: project.data?.name ?? 'Experience', href: href(`/experiences/${projectId}`) },
-        ...crumbs,
-      ]}
+      width="wide"
+      {...(crumbs.length > 0 ? { crumbs } : {})}
       title={title}
       description={description}
       actions={actions}
       meta={meta}
     />
-  );
-}
-
-export function ExpNav({ projectId, current }: { projectId: string; current: Section }) {
-  const { href } = useOrg();
-  return (
-    <div className="border-b border-line">
-      <nav
-        aria-label="Experimentation"
-        className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8"
-      >
-        {SECTIONS.map(([value, label]) => (
-          <Link
-            key={value}
-            href={href(`/experiences/${projectId}/${value}`)}
-            aria-current={current === value ? 'page' : undefined}
-            className={cn(
-              '-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm transition-colors',
-              current === value
-                ? 'border-fg text-fg'
-                : 'border-transparent text-fg-3 hover:text-fg',
-            )}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-    </div>
   );
 }
 

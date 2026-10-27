@@ -8,7 +8,6 @@ import { Dialog } from 'radix-ui';
 import { Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
-import { PageBody } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -33,16 +32,7 @@ import {
   useSdkKeyMutations,
   useSdkStatus,
 } from '@/lib/sdk-setup';
-import {
-  ConfirmDialog,
-  ExpHeader,
-  ExpNav,
-  readApiError,
-  StatusChip,
-  TableFrame,
-  td,
-  th,
-} from './parts';
+import { ConfirmDialog, readApiError, StatusChip, TableFrame, td, th } from './parts';
 
 const TABS = [
   { value: 'overview', label: 'Overview' },
@@ -50,15 +40,16 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
-export function IntegrationPage() {
+/** ShipLua SDK setup for one game: steps, status and ingest keys. Sits on the Integration page. */
+export function SdkSetup() {
   return (
     <Suspense>
-      <Integration />
+      <SdkSetupBody />
     </Suspense>
   );
 }
 
-function Integration() {
+function SdkSetupBody() {
   const { projectId } = useParams<{ projectId: string }>();
   const { org, href } = useOrg();
   const params = useSearchParams();
@@ -68,48 +59,48 @@ function Integration() {
   const [creating, setCreating] = useState(false);
 
   return (
-    <>
-      <ExpHeader
-        projectId={projectId}
-        title="Integration"
-        description="Connect your game to ShipLua with the Roblox SDK. Experiments, segments and remote configs all depend on it."
+    <section aria-labelledby="sdk-setup" className="space-y-4">
+      <div>
+        <h2 id="sdk-setup" className="text-sm font-medium text-fg">
+          ShipLua event SDK
+        </h2>
+        <p className="mt-1 text-sm text-fg-3">
+          Your own events for funnels and distributions, plus A/B tests and remote configs in game.
+        </p>
+      </div>
+      <SegmentedTabs
+        tabs={TABS}
+        value={tab}
+        label="Integration"
+        onChange={(next) =>
+          router.replace(
+            `${href(`/experiences/${projectId}/integration`)}${next === 'keys' ? '?tab=keys' : ''}`,
+            { scroll: false },
+          )
+        }
       />
-      <ExpNav projectId={projectId} current="integration" />
-      <PageBody className="space-y-6">
-        <SegmentedTabs
-          tabs={TABS}
-          value={tab}
-          label="Integration"
-          onChange={(next) =>
-            router.replace(
-              `${href(`/experiences/${projectId}/integration`)}${next === 'keys' ? '?tab=keys' : ''}`,
-              { scroll: false },
-            )
-          }
-        />
-        <QueryState
-          query={status}
-          loading={<Skeleton className="h-96 w-full" />}
-          notFound="The SDK isn’t available for this experience."
-          permission="view this experience’s SDK setup"
-        >
-          {(data) =>
-            tab === 'keys' ? (
-              <KeysTab projectId={projectId} status={data} onCreate={() => setCreating(true)} />
-            ) : (
-              <Overview
-                status={data}
-                updatedAt={status.dataUpdatedAt}
-                refreshing={status.isFetching}
-                onRefresh={() => void status.refetch()}
-                onCreate={() => setCreating(true)}
-              />
-            )
-          }
-        </QueryState>
-        <CreateKeyDialog projectId={projectId} open={creating} onOpenChange={setCreating} />
-      </PageBody>
-    </>
+      <QueryState
+        query={status}
+        loading={<Skeleton className="h-96 w-full" />}
+        notFound="The SDK isn’t available for this experience."
+        permission="view this experience’s SDK setup"
+      >
+        {(data) =>
+          tab === 'keys' ? (
+            <KeysTab projectId={projectId} status={data} onCreate={() => setCreating(true)} />
+          ) : (
+            <Overview
+              status={data}
+              updatedAt={status.dataUpdatedAt}
+              refreshing={status.isFetching}
+              onRefresh={() => void status.refetch()}
+              onCreate={() => setCreating(true)}
+            />
+          )
+        }
+      </QueryState>
+      <CreateKeyDialog projectId={projectId} open={creating} onOpenChange={setCreating} />
+    </section>
   );
 }
 

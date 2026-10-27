@@ -25,7 +25,7 @@ import {
   type ExperimentFilter,
 } from '@/lib/experimentation';
 import { FeatureIntro } from './feature-intro';
-import { ExpHeader, ExpNav, StatusChip, TableFrame, td, th } from './parts';
+import { ExpHeader, StatusChip, TableFrame, td, th } from './parts';
 import { ExperimentPreview } from './previews';
 
 const TABS = [
@@ -76,8 +76,7 @@ function Experiments() {
         description="Test a change on part of your players and see whether it helps before everyone gets it."
         actions={firstRun ? null : create}
       />
-      <ExpNav projectId={projectId} current="experiments" />
-      <PageBody className="space-y-4">
+      <PageBody width="wide" className="space-y-4">
         {firstRun ? null : (
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <SegmentedTabs

@@ -82,8 +82,8 @@ export function GameHealth({ project }: { project: ProjectDto }) {
                   <Link
                     href={
                       availability.state === 'needs_universe'
-                        ? href(`/experiences/${project.id}?tab=settings`)
-                        : href(`/experiences/${project.id}?tab=integrations`)
+                        ? href(`/experiences/${project.id}/settings`)
+                        : href(`/experiences/${project.id}/integration`)
                     }
                   >
                     {availability.state === 'needs_universe'

@@ -6,7 +6,6 @@ const COLUMNS = [
     title: 'Product',
     links: [
       { href: '/#what', label: 'What ShipLua does' },
-      { href: '/#try', label: 'Try Guardian' },
       { href: '/#agents', label: 'Coding agents' },
       { href: '/experiences', label: 'Experiences' },
       { href: '/pricing', label: 'Pricing' },
@@ -42,8 +41,8 @@ export function SiteFooter() {
         <div className="space-y-4">
           <Wordmark />
           <p className="max-w-xs text-sm leading-6 text-fg-3">
-            The Roblox studio operations platform. Not affiliated with or endorsed by Roblox
-            Corporation.
+            Analytics, live ops and AI agents for Roblox games. Not affiliated with or endorsed by
+            Roblox Corporation.
           </p>
         </div>
         {COLUMNS.map((column) => (

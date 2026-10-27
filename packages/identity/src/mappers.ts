@@ -9,6 +9,10 @@ export function toUserDto(user: User): UserDto {
     username: user.username,
     emailVerified: user.emailVerifiedAt !== null,
     createdAt: user.createdAt.toISOString(),
+    jobRole: user.jobRole,
+    startWith: user.startWith,
+    productNews: user.productNews,
+    onboarded: user.onboardedAt !== null,
   };
 }
 

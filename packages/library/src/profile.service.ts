@@ -24,6 +24,10 @@ export class ProfileService {
         data: {
           ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
           ...(input.username !== undefined ? { username: input.username } : {}),
+          ...(input.jobRole !== undefined ? { jobRole: input.jobRole } : {}),
+          ...(input.startWith !== undefined ? { startWith: input.startWith } : {}),
+          ...(input.productNews !== undefined ? { productNews: input.productNews } : {}),
+          ...(input.onboarded ? { onboardedAt: new Date() } : {}),
         },
       });
     } catch (error) {

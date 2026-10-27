@@ -38,68 +38,75 @@ const STATUS_LABEL: Record<AnomalyDto['status'], string> = {
 
 /** Days where a metric moved far from what its recent history predicted. */
 export function AnomaliesPage({ projectId }: { orgSlug: string; projectId: string }) {
-  const { org } = useOrg();
-  const anomalies = useAnomalies(org.id, projectId);
-  const catalog = useMetricCatalog(org.id, projectId);
-  const [status, setStatus] = useState<Status>('OPEN');
   return (
     <AnalyticsPageShell
       projectId={projectId}
       title="Anomalies"
       info="ShipLua compares each day of every tracked metric with what its recent history predicted, and lists the days that moved much more than usual. A move lines up in time with a change; it does not prove a cause."
     >
-      <QueryState
-        query={anomalies}
-        loading={<ChartSkeleton height={180} />}
-        notFound={NOT_AVAILABLE}
-        permission="read analytics"
-      >
-        {(items) => {
-          const count = (s: AnomalyDto['status']) => items.filter((a) => a.status === s).length;
-          const shown = items
-            .filter((a) => status === 'ALL' || a.status === status)
-            .sort((a, b) => (a.day === b.day ? b.score - a.score : a.day < b.day ? 1 : -1));
-          return (
-            <div className="space-y-4">
-              <PillGroup
-                label="Anomaly status"
-                value={status}
-                onChange={setStatus}
-                options={[
-                  { value: 'OPEN', label: 'Open', count: count('OPEN') },
-                  { value: 'ACKNOWLEDGED', label: 'Acknowledged', count: count('ACKNOWLEDGED') },
-                  { value: 'RESOLVED', label: 'Resolved', count: count('RESOLVED') },
-                  { value: 'ALL', label: 'All', count: items.length },
-                ]}
-              />
-              {shown.length === 0 ? (
-                <EmptyState
-                  icon={Radar}
-                  title={items.length === 0 ? 'No anomalies found yet' : 'Nothing here'}
-                >
-                  {items.length === 0
-                    ? 'ShipLua checks every metric once a day. Unusual days show up here with a link to explore them.'
-                    : status === 'OPEN'
-                      ? 'Every anomaly has been looked at.'
-                      : 'No anomalies with this status.'}
-                </EmptyState>
-              ) : (
-                <ul className="overflow-hidden rounded-lg bg-surface hairline">
-                  {shown.map((anomaly) => (
-                    <AnomalyRow
-                      key={anomaly.id}
-                      anomaly={anomaly}
-                      projectId={projectId}
-                      metric={catalog.data?.find((m) => m.id === anomaly.metric)}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          );
-        }}
-      </QueryState>
+      <AnomalyList projectId={projectId} />
     </AnalyticsPageShell>
+  );
+}
+
+/** The detected anomalies with a status filter, for any page that shows them. */
+export function AnomalyList({ projectId }: { projectId: string }) {
+  const { org } = useOrg();
+  const anomalies = useAnomalies(org.id, projectId);
+  const catalog = useMetricCatalog(org.id, projectId);
+  const [status, setStatus] = useState<Status>('OPEN');
+  return (
+    <QueryState
+      query={anomalies}
+      loading={<ChartSkeleton height={180} />}
+      notFound={NOT_AVAILABLE}
+      permission="read analytics"
+    >
+      {(items) => {
+        const count = (s: AnomalyDto['status']) => items.filter((a) => a.status === s).length;
+        const shown = items
+          .filter((a) => status === 'ALL' || a.status === status)
+          .sort((a, b) => (a.day === b.day ? b.score - a.score : a.day < b.day ? 1 : -1));
+        return (
+          <div className="space-y-4">
+            <PillGroup
+              label="Anomaly status"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: 'OPEN', label: 'Open', count: count('OPEN') },
+                { value: 'ACKNOWLEDGED', label: 'Acknowledged', count: count('ACKNOWLEDGED') },
+                { value: 'RESOLVED', label: 'Resolved', count: count('RESOLVED') },
+                { value: 'ALL', label: 'All', count: items.length },
+              ]}
+            />
+            {shown.length === 0 ? (
+              <EmptyState
+                icon={Radar}
+                title={items.length === 0 ? 'No anomalies found yet' : 'Nothing here'}
+              >
+                {items.length === 0
+                  ? 'ShipLua checks every metric once a day. Unusual days show up here with a link to explore them.'
+                  : status === 'OPEN'
+                    ? 'Every anomaly has been looked at.'
+                    : 'No anomalies with this status.'}
+              </EmptyState>
+            ) : (
+              <ul className="overflow-hidden rounded-lg bg-surface hairline">
+                {shown.map((anomaly) => (
+                  <AnomalyRow
+                    key={anomaly.id}
+                    anomaly={anomaly}
+                    projectId={projectId}
+                    metric={catalog.data?.find((m) => m.id === anomaly.metric)}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      }}
+    </QueryState>
   );
 }
 

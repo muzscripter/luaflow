@@ -6,6 +6,10 @@ export interface LiveGame {
   rootPlaceId: string;
   playing: number;
   visits: number;
+  /** Players who favourited the game; null when Roblox did not say. */
+  favorites: number | null;
+  /** Share of thumbs-up votes, 0..1; null when Roblox did not say or nobody voted. */
+  likeRatio: number | null;
   iconUrl: string | null;
   /** Wide 16:9 game picture, when Roblox has one. */
   thumbnailUrl: string | null;
@@ -29,6 +33,17 @@ const GamesResponse = z.object({
       name: z.string().max(200),
       playing: z.number().int().nonnegative().catch(0),
       visits: z.number().int().nonnegative().catch(0),
+      favoritedCount: z.number().int().nonnegative().nullable().optional().catch(null),
+    }),
+  ),
+});
+
+const VotesResponse = z.object({
+  data: z.array(
+    z.object({
+      id: z.number().int(),
+      upVotes: z.number().int().nonnegative(),
+      downVotes: z.number().int().nonnegative(),
     }),
   ),
 });
@@ -63,7 +78,7 @@ const ICON_HOST = /^https:\/\/[a-z0-9-]+\.rbxcdn\.com\//;
 
 /**
  * Roblox's public, unauthenticated game endpoints (games.roblox.com/v1/games and
- * thumbnails.roblox.com/v1/games/icons and multiget/thumbnails). Not in doc 06, so unverified: responses are parsed
+ * games/votes, thumbnails.roblox.com/v1/games/icons and multiget/thumbnails). Not in doc 06, so unverified: responses are parsed
  * strictly, treated as untrusted data, and any failure yields no numbers instead of guesses.
  */
 export class RobloxPublicGames implements GamesPort {
@@ -81,8 +96,11 @@ export class RobloxPublicGames implements GamesPort {
       return result;
     }
     const query = ids.join(',');
-    const [games, icons, thumbnails] = await Promise.all([
+    const [games, votes, icons, thumbnails] = await Promise.all([
       this.get(`https://games.roblox.com/v1/games?universeIds=${query}`, GamesResponse),
+      this.get(`https://games.roblox.com/v1/games/votes?universeIds=${query}`, VotesResponse).catch(
+        () => ({ data: [] }),
+      ),
       this.get(
         `https://thumbnails.roblox.com/v1/games/icons?universeIds=${query}&size=256x256&format=Png&isCircular=false`,
         IconsResponse,
@@ -96,6 +114,11 @@ export class RobloxPublicGames implements GamesPort {
       icons.data
         .filter((i) => i.state === 'Completed' && i.imageUrl && ICON_HOST.test(i.imageUrl))
         .map((i) => [String(i.targetId), i.imageUrl ?? null]),
+    );
+    const likesFor = new Map(
+      votes.data
+        .filter((v) => v.upVotes + v.downVotes > 0)
+        .map((v) => [String(v.id), v.upVotes / (v.upVotes + v.downVotes)]),
     );
     const mediaFor = new Map<string, string[]>();
     for (const entry of thumbnails.data) {
@@ -113,6 +136,8 @@ export class RobloxPublicGames implements GamesPort {
         rootPlaceId: String(game.rootPlaceId),
         playing: game.playing,
         visits: game.visits,
+        favorites: game.favoritedCount ?? null,
+        likeRatio: likesFor.get(id) ?? null,
         iconUrl: iconFor.get(id) ?? null,
         thumbnailUrl: mediaFor.get(id)?.[0] ?? null,
         media: mediaFor.get(id) ?? [],
@@ -155,6 +180,8 @@ export class DemoGames implements GamesPort {
         rootPlaceId: id,
         playing: 1200 * (index + 1) + 37 * index * index,
         visits: 3_400_000 * (index + 1),
+        favorites: 41_000 * (index + 1),
+        likeRatio: 0.9 - index * 0.01,
         iconUrl: null,
         thumbnailUrl: null,
         media: [],

@@ -1,7 +1,7 @@
 'use client';
 
-import { RemoteConfigsPage } from '@/components/experimentation/configs-page';
+import { ConfigsPage } from '@/components/experience/sections/configs';
 
 export default function Page() {
-  return <RemoteConfigsPage />;
+  return <ConfigsPage />;
 }

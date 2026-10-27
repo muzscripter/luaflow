@@ -280,7 +280,7 @@ describe('catalog, products and links', () => {
         from: '2026-10-01',
         to: '2026-10-14',
       }),
-    ).toBe('/app/s/experiences/p/explore?metric=DailyRevenue&from=2026-10-01&to=2026-10-14');
+    ).toBe('/app/s/experiences/p/explore/events?metric=DailyRevenue&from=2026-10-01&to=2026-10-14');
     expect(anomalyWindow('2026-10-26', NOW)).toEqual({ from: '2026-10-16', to: '2026-10-27' });
     expect(anomalyWindow('2026-10-10', NOW)).toEqual({ from: '2026-09-30', to: '2026-10-13' });
   });

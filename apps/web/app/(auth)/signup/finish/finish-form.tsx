@@ -48,7 +48,7 @@ export function FinishSignupForm() {
       });
       forgetInviteCode();
       queryClient.setQueryData(keys.me, auth);
-      router.replace(safeNext(params.get('next'), '/app/new'));
+      router.replace(safeNext(params.get('next'), '/app/welcome'));
     } catch (caught) {
       if (caught instanceof ApiError) {
         const details = Object.fromEntries(

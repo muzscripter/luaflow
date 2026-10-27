@@ -17,7 +17,7 @@ import { timeAgo } from '@/lib/format';
 import { useConfigs } from '@/lib/experimentation';
 import { previewValue, VALUE_TYPE_LABEL } from '@/lib/experimentation-values';
 import { FeatureIntro } from './feature-intro';
-import { ExpHeader, ExpNav, StatusChip, TableFrame, td, th } from './parts';
+import { ExpHeader, StatusChip, TableFrame, td, th } from './parts';
 import { ConfigPreview } from './previews';
 
 const FILTERS = [
@@ -47,8 +47,7 @@ export function RemoteConfigsPage() {
         description="Values your game reads at runtime. Change them for everyone or for a segment without publishing a new place version."
         actions={configs.data?.length ? create : null}
       />
-      <ExpNav projectId={projectId} current="configs" />
-      <PageBody className="space-y-4">
+      <PageBody width="wide" className="space-y-4">
         <QueryState
           query={configs}
           loading={<Skeleton className="h-64 w-full" />}

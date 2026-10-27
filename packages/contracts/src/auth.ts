@@ -40,6 +40,11 @@ export const UserDtoSchema = z.object({
   username: z.string().nullable(),
   emailVerified: z.boolean(),
   createdAt: z.iso.datetime(),
+  /** First-run answers; null until the member fills in "Let's get to know you". */
+  jobRole: z.string().nullable(),
+  startWith: z.string().nullable(),
+  productNews: z.boolean(),
+  onboarded: z.boolean(),
 });
 export type UserDto = z.infer<typeof UserDtoSchema>;
 

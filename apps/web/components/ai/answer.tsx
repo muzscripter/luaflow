@@ -30,14 +30,14 @@ export function sourceHref(
     case 'event':
       return str(t.id) ? href(`/liveops/${str(t.id)}`) : undefined;
     case 'finding':
-      return str(t.projectId) ? href(`/experiences/${str(t.projectId)}?tab=findings`) : undefined;
+      return str(t.projectId) ? href(`/experiences/${str(t.projectId)}/reviews`) : undefined;
     case 'experience':
       return str(t.id) ? href(`/experiences/${str(t.id)}`) : undefined;
     case 'metric': {
       const project = str(t.projectId);
       const metric = str(t.metric);
       return project
-        ? href(`/experiences/${project}?tab=insights${metric ? `&metric=${metric}` : ''}`)
+        ? href(`/experiences/${project}${metric ? `?metric=${metric}` : ''}`)
         : undefined;
     }
   }

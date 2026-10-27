@@ -117,7 +117,7 @@ function ExperimentView({ experiment, onEdit }: { experiment: ExperimentDto; onE
           </>
         }
       />
-      <PageBody className="space-y-6">
+      <PageBody width="wide" className="space-y-6">
         {!can('experiment.launch') && experiment.status !== 'ARCHIVED' ? (
           <p className="text-xs text-fg-3">
             Starting, stopping and deciding need an owner, admin or project manager.

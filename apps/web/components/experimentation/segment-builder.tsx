@@ -180,7 +180,7 @@ function SegmentBuilder({
           ) : null
         }
       />
-      <PageBody>
+      <PageBody width="wide">
         <form
           onSubmit={(event) => void onSubmit(event)}
           noValidate

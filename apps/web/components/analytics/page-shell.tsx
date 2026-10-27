@@ -2,17 +2,14 @@
 
 import { Info } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
-import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
-import { useProject } from '@/lib/queries';
 
 /**
- * Frame for every analytics page of one experience: breadcrumb back to the experience, a calm
+ * Frame for every analytics page of one experience (the game's sidebar says which): a calm
  * title with an info button that reveals what the page measures, optional secondary tabs, then
  * the page body.
  */
 export function AnalyticsPageShell({
-  projectId,
   title,
   info,
   actions,
@@ -27,20 +24,12 @@ export function AnalyticsPageShell({
   tabs?: ReactNode;
   children: ReactNode;
 }) {
-  const { org, href } = useOrg();
-  const project = useProject(org.id, projectId);
   const [open, setOpen] = useState(false);
   const infoId = useId();
   return (
     <>
       <PageHeader
-        crumbs={[
-          { label: 'Experiences', href: href('/experiences') },
-          {
-            label: project.data?.name ?? 'Experience',
-            href: href(`/experiences/${projectId}`),
-          },
-        ]}
+        width="wide"
         title={
           <span className="inline-flex items-center gap-1.5">
             {title}
@@ -66,7 +55,9 @@ export function AnalyticsPageShell({
         actions={actions}
       />
       {tabs}
-      <PageBody className="space-y-6">{children}</PageBody>
+      <PageBody width="wide" className="space-y-6">
+        {children}
+      </PageBody>
     </>
   );
 }

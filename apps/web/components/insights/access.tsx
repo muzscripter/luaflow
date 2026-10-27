@@ -58,7 +58,7 @@ export function AccessDetail({
               <Link
                 href={
                   row.state === 'needs_universe'
-                    ? href(`/experiences/${row.project.id}?tab=settings`)
+                    ? href(`/experiences/${row.project.id}/settings`)
                     : href('/integrations')
                 }
               >
