@@ -14,6 +14,7 @@ import { AskAiButton } from '@/components/ai/ask-button';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
+import { InfoTip } from '@/components/dash/hint';
 import { DemoDataBadge, EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
@@ -96,9 +97,13 @@ function Readiness({ data, project }: { data: AdReadinessDto; project: ProjectDt
       {mix && mix.totalPlayers > 0 ? (
         <div className="grid gap-6 border-b border-line px-4 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
           <div className="min-w-0">
-            <p className="text-xs text-fg-3">
+            <p className="flex items-center gap-1.5 text-xs text-fg-3">
               {whole.format(Math.round(mix.totalPlayers))} new players in the last {mix.days} days,
               by source
+              <InfoTip title="Where this comes from">
+                Roblox’s Analytics Query API: unique players by acquisition source. Players who came
+                back through Continue play are left out, so the shares are new players only.
+              </InfoTip>
             </p>
             <div
               className="mt-2 flex h-3 overflow-hidden rounded-full bg-surface-2"

@@ -53,7 +53,7 @@ export const menuItem =
 export const menuContent =
   'z-50 min-w-56 rounded-md bg-surface-2 p-1 shadow-[0_12px_32px_rgb(0_0_0/0.5)] hairline data-[state=open]:animate-fade-up';
 const tooltipContent =
-  'z-50 flex items-center gap-2 rounded-md bg-surface-3 px-2 py-1 text-xs text-fg shadow-pop data-[state=delayed-open]:animate-fade-up';
+  'z-50 flex items-center gap-2 rounded-md bg-tip px-2 py-1 text-xs text-tip-fg shadow-pop data-[state=delayed-open]:animate-fade-up';
 
 const navLink =
   'group flex h-7 items-center gap-2.5 rounded-md px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2/70 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';

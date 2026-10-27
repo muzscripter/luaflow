@@ -10,6 +10,7 @@ import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { CodeInput } from '@/components/ui/code-input';
 import { Field, Input } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -131,16 +132,7 @@ function Setup({ onCodes }: { onCodes: (codes: string[]) => void }) {
         <form onSubmit={(event) => void confirm(event)} className="space-y-3">
           <FormError message={error} />
           <Field label="Code from your app" htmlFor="mfa-code">
-            <Input
-              id="mfa-code"
-              name="code"
-              required
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9 ]{6,7}"
-              maxLength={7}
-              className="max-w-40 font-mono tracking-widest"
-            />
+            <CodeInput id="mfa-code" name="code" groups={[3, 3]} placeholder="000000" required />
           </Field>
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={pending}>

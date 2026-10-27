@@ -10,6 +10,7 @@ import { useAddableExperiences } from '@/components/app/addable-experiences';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
+import { InfoTip } from '@/components/dash/hint';
 import { ConnectPreview } from '@/components/experience/previews';
 import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -96,11 +97,15 @@ export default function FoundExperiencesPage() {
           </EmptyState>
         ) : (
           <div className="space-y-4">
-            <p className="text-xs text-fg-3">
+            <p className="flex items-center gap-1.5 text-xs text-fg-3">
               {shown.length} {shown.length === 1 ? 'game' : 'games'} from{' '}
               {accounts
                 .map((c) => (c.robloxOwner?.name ? `@${c.robloxOwner.name}` : c.label))
                 .join(', ')}
+              <InfoTip title="Missing a game?">
+                Roblox only shares the experiences ticked on its permission screen. Use “Add another
+                Roblox account” and tick the game there, or add it by universe ID on Experiences.
+              </InfoTip>
             </p>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {shown.map((item, index) => (
