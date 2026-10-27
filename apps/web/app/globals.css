@@ -263,49 +263,52 @@
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --color-frame: #04050a;
-  --color-bg: #090a10;
-  --color-bg-subtle: #0c0e16;
-  --color-surface: #10121b;
-  --color-surface-2: #161924;
-  --color-surface-3: #1d212f;
-  --color-line: #1e2231;
-  --color-line-strong: #2b3044;
-  --color-fg: #f3f5fb;
-  --color-fg-2: #a2a8bb;
-  --color-fg-3: #707689;
-  --color-fg-4: #4e5367;
-  --color-chart-grid: #1a1e2b;
-  --color-chart-dash: #353b50;
-  --color-chart-muted: #5a6075;
-  --glass-sheen: linear-gradient(180deg, rgb(120 145 255 / 0.05), rgb(120 145 255 / 0) 42%);
+  /* The homepage's look: near-black zinc, one cobalt glow at the top of the page, a little
+     grain, and cards lit along their top edge. */
+  --color-frame: #050506;
+  --color-bg: #09090b;
+  --color-bg-subtle: #0d0d10;
+  --color-surface: #111114;
+  --color-surface-2: #18181b;
+  --color-surface-3: #1f1f23;
+  --color-line: #222226;
+  --color-line-strong: #2e2e33;
+  --color-fg: #f4f4f5;
+  --color-fg-2: #a1a1aa;
+  --color-fg-3: #71717a;
+  --color-fg-4: #52525b;
+  --color-accent: #93a4f4;
+  --color-chart-grid: #1c1c21;
+  --color-chart-dash: #34343b;
+  --color-chart-muted: #5a5a63;
+  --glass-sheen: linear-gradient(180deg, rgb(120 145 255 / 0.04), rgb(120 145 255 / 0) 40%);
   --aura:
-    radial-gradient(60% 260px at 18% -40px, rgb(47 91 255 / 0.16), transparent 70%),
-    radial-gradient(45% 220px at 82% -60px, rgb(110 80 255 / 0.1), transparent 70%);
-  --aura-wave: rgb(120 150 255 / 0.22);
-  --spotlight: #1b2134;
+    radial-gradient(45% 300px at 50% -90px, rgb(76 112 255 / 0.24), transparent 72%),
+    radial-gradient(30% 220px at 18% -70px, rgb(47 91 255 / 0.14), transparent 70%);
+  --spotlight: #1a1f33;
 }
 html[data-theme='light'] {
   color-scheme: light;
-  --color-frame: #eceff6;
-  --color-bg: #fbfcfe;
-  --color-bg-subtle: #f4f6fb;
+  /* Blue and white: white page and cards, blue-tinted greys, navy text, blue actions. */
+  --color-frame: #eef2ff;
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f6f8ff;
   --color-surface: #ffffff;
-  --color-surface-2: #f1f3f9;
-  --color-surface-3: #e7eaf3;
+  --color-surface-2: #eef2ff;
+  --color-surface-3: #e2e8fd;
   /* Tooltips stay dark on a light page, as in Untitled UI. */
   --color-tip: #111421;
   --code-keyword: #6d4fd8;
   --code-string: #3c7a35;
   --code-number: #9a6412;
   --color-tip-fg: #ffffff;
-  --color-line: #e2e6ef;
-  --color-line-strong: #cfd5e2;
-  --color-fg: #0c1020;
-  --color-fg-2: #464e63;
-  --color-fg-3: #697085;
-  --color-fg-4: #9aa1b2;
-  --color-accent: #3550d6;
+  --color-line: #e1e7f7;
+  --color-line-strong: #c7d1ef;
+  --color-fg: #0b1437;
+  --color-fg-2: #3a4566;
+  --color-fg-3: #5d6888;
+  --color-fg-4: #95a0bf;
+  --color-accent: #2f5bff;
   --color-brand: #2f5bff;
   --color-brand-hover: #2148e6;
   --color-ok: #17905a;
@@ -322,20 +325,19 @@ html[data-theme='light'] {
   --color-chart-4: #b9c3f6;
   --color-chart-5: #8a8f9e;
   --color-chart-muted: #a5abb9;
-  --color-chart-grid: #eceff5;
+  --color-chart-grid: #edf1fb;
   --color-chart-dash: #c6ccd9;
   --glass-sheen: linear-gradient(180deg, rgb(47 91 255 / 0.03), rgb(47 91 255 / 0) 42%);
   --aura:
     radial-gradient(60% 260px at 18% -40px, rgb(47 91 255 / 0.1), transparent 70%),
     radial-gradient(45% 220px at 82% -60px, rgb(110 80 255 / 0.07), transparent 70%);
-  --aura-wave: rgb(47 91 255 / 0.18);
-  --spotlight: #e6ebfb;
+  --spotlight: #e3eaff;
 }
 /* Tailwind bakes theme shadows into the utilities, so each theme sets them on the utility. */
 html[data-theme='dark'] .shadow-panel {
   --tw-shadow:
-    inset 0 0 0 1px var(--color-line), inset 0 1px 0 0 rgb(170 190 255 / 0.06),
-    0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -18px rgb(0 0 0 / 0.7);
+    inset 0 0 0 1px var(--color-line), inset 0 1px 0 0 rgb(130 155 255 / 0.12),
+    0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -18px rgb(0 0 0 / 0.8);
 }
 html[data-theme='light'] .shadow-panel {
   --tw-shadow:
@@ -372,10 +374,9 @@ html[data-theme='light'] ::selection {
     content: '';
     position: absolute;
     inset: 0;
-    background-color: var(--aura-wave, transparent);
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 320' preserveAspectRatio='none'%3E%3Cpath d='M0 120 C 220 40, 420 200, 640 110 S 1000 30, 1200 90' fill='none' stroke='black' stroke-width='1.2'/%3E%3Cpath d='M0 150 C 260 70, 460 230, 700 140 S 1040 70, 1200 130' fill='none' stroke='black' stroke-width='0.8' opacity='0.6'/%3E%3C/svg%3E")
-      center / 100% 100% no-repeat;
-    opacity: 0.9;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   .app-aura::before {
     content: '';
@@ -796,5 +797,59 @@ html[data-theme='light'] ::selection {
   }
   to {
     transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* Light theme: the main action is blue, not black. */
+html[data-theme='light'] .btn-primary {
+  background-color: var(--color-brand);
+  color: #fff;
+}
+html[data-theme='light'] .btn-primary:hover {
+  background-color: var(--color-brand-hover);
+}
+
+/* Light theme: the frame is ShipLua blue and the sidebar reads white on it. */
+html[data-theme='light'] .app-frame {
+  background: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+}
+html[data-theme='light'] .app-sidebar {
+  --color-fg: #ffffff;
+  --color-fg-2: rgb(255 255 255 / 0.86);
+  --color-fg-3: rgb(255 255 255 / 0.72);
+  --color-fg-4: rgb(255 255 255 / 0.55);
+  --color-accent: #ffffff;
+  --color-bg-subtle: rgb(255 255 255 / 0.1);
+  --color-surface: rgb(255 255 255 / 0.12);
+  --color-surface-2: rgb(255 255 255 / 0.16);
+  --color-surface-3: rgb(255 255 255 / 0.22);
+  --color-line: rgb(255 255 255 / 0.2);
+  --color-line-strong: rgb(255 255 255 / 0.3);
+}
+
+/* Menus, popovers and tooltips open with a short fade and scale from their trigger, and close
+   the same way (Radix waits for the closing animation). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-radix-popper-content-wrapper] > [data-state='open'],
+  [data-radix-popper-content-wrapper] > [data-state='delayed-open'],
+  [data-radix-popper-content-wrapper] > [data-state='instant-open'] {
+    transform-origin: var(--radix-popper-transform-origin);
+    animation: pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [data-radix-popper-content-wrapper] > [data-state='closed'] {
+    transform-origin: var(--radix-popper-transform-origin);
+    animation: pop-out 120ms ease-in forwards;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
   }
 }

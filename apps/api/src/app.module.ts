@@ -97,8 +97,10 @@ import {
   type InsightsScheduler,
 } from '@luaflow/health';
 import {
+  FixService,
   ReviewService,
   createReviewModel,
+  type FixScheduler,
   type ReviewModel,
   type ReviewScheduler,
 } from '@luaflow/review';
@@ -149,6 +151,7 @@ import {
   ANALYTICS_SDK,
   GAME_FEEDBACK,
   REVIEWS,
+  FIXES,
   CONNECTIONS,
   DATABASE,
   IDENTITY,
@@ -866,6 +869,47 @@ class CoreModule {
           },
         },
         {
+          provide: FIXES,
+          inject: [AUDIT_LOG, ORGS, CREDITS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService, credits: CreditsService) => {
+            const model =
+              deps.reviewModel !== undefined
+                ? deps.reviewModel
+                : createReviewModel(
+                    { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                    deps.config.nodeEnv,
+                  );
+            const jobRuns = deps.jobs ? new JobRunsService(deps.db, deps.jobs, JOBS) : null;
+            let service: FixService | null = null;
+            const scheduler: FixScheduler = {
+              scheduleFix: async (orgId, projectId, fixId, requestedById) => {
+                if (jobRuns) {
+                  await jobRuns.enqueue(
+                    orgId,
+                    'fix.run',
+                    { fixId },
+                    { idempotencyKey: fixId, projectId, requestedById },
+                  );
+                  return;
+                }
+                setImmediate(() => {
+                  service?.execute(orgId, fixId, { lastAttempt: true }).catch((error: unknown) => {
+                    deps.logger.warn({ err: error, fixId }, 'inline AI fix suggestions failed');
+                  });
+                });
+              },
+            };
+            service = new FixService(deps.db, audit, orgs, {
+              model,
+              encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
+              scheduler,
+              meter: deps.config.billing.metering ? credits : null,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            return service;
+          },
+        },
+        {
           provide: AUDITS,
           inject: [AUDIT_LOG, ORGS, PROJECTS, REVIEWS],
           useFactory: (
@@ -1055,6 +1099,7 @@ class CoreModule {
         ANALYTICS_SDK,
         GAME_FEEDBACK,
         REVIEWS,
+        FIXES,
         PROJECTS,
         AUDITS,
         WORK,

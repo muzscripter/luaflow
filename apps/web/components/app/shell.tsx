@@ -79,7 +79,7 @@ function Frame({ children }: { children: ReactNode }) {
   const aiWidth = Math.min(layout.aiWidth, aiMax);
 
   return (
-    <div className="flex min-h-dvh bg-frame lg:h-dvh lg:overflow-hidden">
+    <div className="app-frame flex min-h-dvh bg-frame lg:h-dvh lg:overflow-hidden">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-fg px-3 py-2 text-bg focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -90,7 +90,7 @@ function Frame({ children }: { children: ReactNode }) {
         <aside
           aria-label="Sidebar"
           style={{ width: sidebarWidth }}
-          className="relative hidden h-dvh shrink-0 flex-col transition-[width] duration-150 ease-out lg:flex"
+          className="app-sidebar relative hidden h-dvh shrink-0 flex-col transition-[width] duration-150 ease-out lg:flex"
         >
           <SidebarContents rail={layout.collapsed} />
           {layout.collapsed ? null : (
@@ -112,7 +112,7 @@ function Frame({ children }: { children: ReactNode }) {
           <Dialog.Content
             onCloseAutoFocus={returnFocus}
             aria-describedby={undefined}
-            className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-frame lg:hidden"
+            className="app-frame app-sidebar fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-frame lg:hidden"
           >
             <Dialog.Title className="sr-only">Navigation</Dialog.Title>
             <Dialog.Close className="absolute top-3 right-3 rounded-md p-1.5 text-fg-3 hover:text-fg">

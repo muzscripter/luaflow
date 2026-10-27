@@ -1,7 +1,7 @@
 import type { DatabaseClient } from '@luaflow/db';
 import type { JobDefinitions, JobRunsService } from '@luaflow/jobs';
 
-/** Erases scripts of AI reviews that never ran (ReviewService.eraseExpired). */
+/** Erases scripts of AI reviews and fix suggestions that never ran (their eraseExpired). */
 export interface ReviewSweeper {
   eraseExpired(orgId: string, now: Date): Promise<number>;
 }

@@ -1,15 +1,19 @@
 'use client';
 
 import { Check, Eye, Loader2, Settings, Star, ThumbsUp } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody } from '@/components/app/page-header';
 import type { InsightMetricId } from '@luaflow/contracts';
 import { pageWidth } from '@/components/app/page-header';
+import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
 import { DashCard, Timeline, type TimelineItem } from '@/components/dash';
+import { AnomalyList } from '@/components/analytics/anomalies-page';
 import { AdReadiness } from '@/components/insights/ads';
+import { AlertWebhook } from '@/components/insights/alerts';
 import { WorthAsking } from '@/components/insights/experience-insights';
 import { StatusDot } from '@/components/ui/misc';
 import { timeAgo } from '@/lib/format';
@@ -19,6 +23,7 @@ import { PinButton } from '@/components/library/pin-button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { CardSpotlight } from '@/components/ui/card-spotlight';
+import { SegmentedTabs, type SegmentedTab } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
 import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
@@ -38,6 +43,14 @@ import { useSetupStatus } from '../setup-status';
 import { ReviewSummary } from './reviews';
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+
+type HomeTab = 'overview' | 'analytics' | 'reports' | 'notifications';
+const TABS: SegmentedTab<HomeTab>[] = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'analytics', label: 'Analytics' },
+  { value: 'reports', label: 'Reports' },
+  { value: 'notifications', label: 'Notifications' },
+];
 
 const KPIS: InsightMetricId[] = [
   'DailyActiveUsers',
@@ -159,14 +172,17 @@ function GameHeader({ connected }: { connected: boolean }) {
 }
 
 /**
- * Roblox's numbers for this game: a KPI strip that picks the charted metric (kept in the URL so
- * AI answers can cite it), the chart, then releases, health and questions worth asking.
+ * Roblox's numbers for this game in four tabs, kept in the URL: Overview (KPI strip that picks
+ * the charted metric, the chart, releases, health), Analytics (retention, revenue, engagement and
+ * peak trends), Reports (questions worth asking, ads and acquisition) and Notifications
+ * (unusual days and Roblox alerts).
  */
 function Numbers() {
   const { project, href } = useExperience();
   const params = useSearchParams();
   const router = useRouter();
   const { metric } = useGameInsights();
+  const reduce = useReducedMotion();
   const asked = params.get('metric') as InsightMetricId | null;
   const selected =
     KPIS.find((id) => id === asked && (metric(id)?.points.length ?? 0) > 0) ??
@@ -177,24 +193,84 @@ function Numbers() {
     next.set('metric', id);
     router.replace(`${href()}?${next.toString()}`, { scroll: false });
   };
+  const tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'overview';
+  const pickTab = (value: HomeTab) => {
+    const next = new URLSearchParams(params.toString());
+    if (value === 'overview') next.delete('tab');
+    else next.set('tab', value);
+    const query = next.toString();
+    router.replace(query ? `${href()}?${query}` : href(), { scroll: false });
+  };
   return (
     <AnalyticsGate>
       <div className="space-y-6">
-        <MetricKpis
-          metrics={KPIS}
-          selected={selected}
-          onSelect={select}
-          extra={<HoursPlayedKpi />}
-          minTileWidth="8.5rem"
-        />
-        <MetricTrend metrics={[selected]} kind="area" height={280} />
-        <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
-          <RecentReleases />
-          <HealthSummary />
-          <BenchmarksCard />
-        </div>
-        <WorthAsking project={project} />
-        <AdReadiness project={project} />
+        <SegmentedTabs tabs={TABS} value={tab} onChange={pickTab} label="Game dashboard" />
+        <motion.div
+          key={tab}
+          role="tabpanel"
+          aria-label={TABS.find((t) => t.value === tab)?.label}
+          initial={reduce ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-6"
+        >
+          {tab === 'overview' ? (
+            <>
+              <MetricKpis
+                metrics={KPIS}
+                selected={selected}
+                onSelect={select}
+                extra={<HoursPlayedKpi />}
+                minTileWidth="8.5rem"
+              />
+              <MetricTrend metrics={[selected]} kind="area" height={280} />
+              <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+                <RecentReleases />
+                <HealthSummary />
+                <BenchmarksCard />
+              </div>
+            </>
+          ) : tab === 'analytics' ? (
+            <div className="grid gap-6 xl:grid-cols-2">
+              <MetricTrend
+                metrics={['ForwardD1Retention', 'ForwardD7Retention', 'ForwardD30Retention']}
+                title="Retention"
+                subtitle="Share of a day’s new players who came back 1, 7 and 30 days later."
+                height={260}
+              />
+              <MetricTrend
+                metrics={['DailyRevenue']}
+                title="Revenue"
+                subtitle="Robux spent in the game each day."
+                kind="area"
+                height={260}
+              />
+              <MetricTrend
+                metrics={['AverageSessionLengthMinutes', 'AveragePlayTimeMinutesPerDAU']}
+                title="Engagement"
+                subtitle="Minutes per session, and minutes played per daily player."
+                height={260}
+              />
+              <MetricTrend
+                metrics={['PeakConcurrentPlayers']}
+                title="Peak players"
+                subtitle="Most players in the game at once, each day."
+                kind="area"
+                height={260}
+              />
+            </div>
+          ) : tab === 'reports' ? (
+            <>
+              <WorthAsking project={project} />
+              <AdReadiness project={project} />
+            </>
+          ) : (
+            <>
+              <AnomalyList projectId={project.id} />
+              <AlertWebhook project={project} />
+            </>
+          )}
+        </motion.div>
       </div>
     </AnalyticsGate>
   );
@@ -336,8 +412,9 @@ function ConnectGame() {
         radius={420}
         role="region"
         aria-labelledby="connect-game-title"
-        className="rounded-xl border-0 p-6 shadow-panel sm:p-8 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-20"
+        className="isolate overflow-hidden rounded-xl border-0 p-6 shadow-panel sm:p-8 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-20"
       >
+        <AppWaves className="h-56 opacity-70" />
         <h2 id="connect-game-title" className="text-lg font-semibold tracking-[-0.01em]">
           Let’s get your game connected
         </h2>

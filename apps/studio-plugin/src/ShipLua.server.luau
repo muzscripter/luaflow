@@ -1,7 +1,11 @@
--- ShipLua for Roblox Studio: check the open place's scripts and ask the assistant, from a
--- panel inside Studio. Sign-in uses a short code you approve on the ShipLua website, so the
--- plugin never sees your password and never asks for your Roblox cookie.
+-- ShipLua for Roblox Studio: check the open place's scripts, ask the assistant, and review AI
+-- fix suggestions for measured crashes and metric drops, from a panel inside Studio. Sign-in
+-- uses a short code you approve on the ShipLua website, so the plugin never sees your password
+-- and never asks for your Roblox cookie.
 local Selection = game:GetService("Selection")
+local HttpService = game:GetService("HttpService")
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
+local ScriptEditorService = game:GetService("ScriptEditorService")
 
 local root = script
 local Config = require(root.Config)
@@ -102,7 +106,7 @@ type Link = {
 
 local link: Link? = nil
 local view = "loading" -- loading | signedOut | pairing | home
-local tab = "check" -- check | ask
+local tab = "check" -- check | ask | fix
 local busy = false
 local status: string? = nil
 local errorText: string? = nil
@@ -117,6 +121,16 @@ local reviewSerial = 0
 -- Sending scripts to the AI is opt-in and remembered per Studio install.
 local SETTING_AI_REVIEW = "ShipLuaAiReview"
 local aiReview = plugin:GetSetting(SETTING_AI_REVIEW) == true
+
+-- AI fix suggestions: the problems to pick from, the current run, and what happened to each edit.
+local fixSignals: any = nil
+local fixAvailable = true
+local fixLoading = false
+local fix: any = nil
+local fixSerial = 0
+local fixScripts: { [string]: LuaSourceContainer } = {}
+local fixConfirm: number? = nil
+local fixNotes: { [number]: string } = {}
 
 type Update = { version: string, windows: string?, mac: string? }
 local update: Update? = nil
@@ -325,6 +339,9 @@ local function signOut()
 	review = nil
 	reviewSerial += 1
 	answer = nil
+	fixSignals = nil
+	fix = nil
+	fixSerial += 1
 	view = "signedOut"
 	render()
 end
@@ -406,7 +423,7 @@ end
 
 local function openFinding(finding: any)
 	local path = finding.scriptPath
-	local target = if type(path) == "string" then scriptsByPath[path] else nil
+	local target = if type(path) == "string" then scriptsByPath[path] or fixScripts[path] else nil
 	if not target then
 		setError("That script is not in the open place any more. Run the check again.")
 		return
@@ -478,6 +495,176 @@ local function ask(taskId: string, question: string?)
 	busy = false
 	status = nil
 	setError("The answer is taking longer than usual. It will appear on the website when it is ready.")
+end
+
+
+-- ───────────── Fix problems ─────────────
+
+-- Counts plain (not pattern) matches of `needle`, stopping at two. Returns the first position.
+local function findOnce(text: string, needle: string): (number, number?)
+	local count, first, from = 0, nil, 1
+	for _ = 1, 2 do
+		local at = string.find(text, needle, from, true)
+		if not at then
+			break
+		end
+		count += 1
+		first = first or at
+		from = at + 1
+	end
+	return count, first
+end
+
+local function loadFixSignals()
+	if fixLoading then
+		return
+	end
+	fixLoading = true
+	errorText = nil
+	render()
+	local response = api:request("GET", "/studio/fix-signals")
+	fixLoading = false
+	if not response.ok then
+		-- An empty list stops the panel from asking again on every redraw; Refresh retries.
+		fixSignals = {}
+		setError(response.message)
+		return
+	end
+	fixSignals = response.body.items or {}
+	fixAvailable = response.body.available ~= false
+	render()
+end
+
+-- Polls one run until it ends; asking again stops the old poll.
+local function watchFix(fixId: string)
+	fixSerial += 1
+	local serial = fixSerial
+	for _ = 1, 72 do
+		task.wait(5)
+		if serial ~= fixSerial then
+			return
+		end
+		local response = api:request("GET", "/studio/fixes/" .. fixId)
+		if serial ~= fixSerial then
+			return
+		end
+		if response.ok and response.body and response.body.fix then
+			fix = response.body.fix
+			render()
+			if fix.status ~= "QUEUED" and fix.status ~= "RUNNING" then
+				return
+			end
+		elseif not response.ok and response.status ~= 0 then
+			fix = { status = "FAILED", errorMessage = response.message, proposals = {} }
+			render()
+			return
+		end
+	end
+	fix = { status = "FAILED", errorMessage = "The suggestions are taking long. Try again in a few minutes.", proposals = {} }
+	render()
+end
+
+local function requestFix(signal: any)
+	if busy then
+		return
+	end
+	busy = true
+	errorText = nil
+	fix = nil
+	-- Stops the poll of an earlier run from showing it again.
+	fixSerial += 1
+	fixConfirm = nil
+	fixNotes = {}
+	status = "Reading scripts…"
+	render()
+	local snapshot = Snapshot.collect()
+	if snapshot.error or not snapshot.json then
+		busy = false
+		status = nil
+		setError(snapshot.error)
+		return
+	end
+	fixScripts = snapshot.byPath
+	status = "Sending scripts related to this problem…"
+	render()
+	local query = "/studio/fixes?signalId=" .. HttpService:UrlEncode(signal.id)
+	local response = api:request("POST", query, snapshot.json, true)
+	busy = false
+	status = nil
+	if response.status == 401 then
+		saveToken(nil)
+		view = "signedOut"
+		setError(response.message)
+		return
+	end
+	if not response.ok then
+		setError(response.message)
+		return
+	end
+	fix = response.body.fix
+	render()
+	if fix.status == "QUEUED" or fix.status == "RUNNING" then
+		task.spawn(watchFix, fix.id)
+	end
+end
+
+local function reportDecision(proposal: any, decision: string)
+	if not fix or not fix.id then
+		return
+	end
+	local response = api:request("POST", "/studio/fixes/" .. fix.id .. "/proposals/" .. proposal.index .. "/decision", {
+		decision = decision,
+	})
+	if response.ok and response.body and response.body.fix then
+		fix = response.body.fix
+		render()
+	end
+end
+
+-- Applies one edit, only after the person pressed Apply and then confirmed. The text to replace
+-- must still occur exactly once in the live script, so an edit never lands in the wrong place.
+-- The change is one undo step (Ctrl+Z).
+local function applyProposal(proposal: any): (boolean, string)
+	local target = fixScripts[proposal.scriptPath]
+	if not target or not target.Parent then
+		return false, "That script is not in the open place any more. Ask for suggestions again."
+	end
+	local read, current = pcall(function()
+		return ScriptEditorService:GetEditorSource(target)
+	end)
+	if not read or type(current) ~= "string" then
+		current = (target :: any).Source
+	end
+	local count = findOnce(current, proposal.find)
+	if count ~= 1 then
+		return false,
+			if count == 0
+				then "The script changed since the suggestion, so the code to replace is not there any more. Nothing was changed."
+				else "The code to replace appears more than once now. Nothing was changed; edit it by hand."
+	end
+	local before = (target :: any).Source
+	local recording = ChangeHistoryService:TryBeginRecording("ShipLuaFix", "ShipLua fix: " .. proposal.title)
+	local done, problem = pcall(function()
+		ScriptEditorService:UpdateSourceAsync(target, function(old: string): string?
+			local matches, at = findOnce(old, proposal.find)
+			if matches ~= 1 or not at then
+				return nil
+			end
+			return string.sub(old, 1, at - 1) .. proposal.replace .. string.sub(old, at + #proposal.find)
+		end)
+	end)
+	local after = (target :: any).Source
+	local applied = done and type(after) == "string" and after ~= before
+	if recording then
+		ChangeHistoryService:FinishRecording(
+			recording,
+			if applied then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel
+		)
+	end
+	if not applied then
+		return false, "Studio did not take the edit" .. (if problem then " (" .. tostring(problem) .. ")" else "") .. ". Nothing was changed."
+	end
+	return true, "Applied. Press Ctrl+Z to undo, then test the place before you publish."
 end
 
 -- ───────────── Views ─────────────
@@ -623,6 +810,140 @@ local function renderAnswer(parent: Instance)
 	Ui.text(parent, "Suggestions only. Nothing in your game was changed.", { size = 11, dim = true })
 end
 
+
+local function codeBox(parent: Instance, text: string)
+	local box = Ui.copyable(parent, text, true)
+	box.MultiLine = true
+	box.TextWrapped = true
+	box.TextSize = 12
+	box.AutomaticSize = Enum.AutomaticSize.Y
+end
+
+local function renderProposal(parent: Instance, proposal: any)
+	local severity = if proposal.confidence == "high" then "HIGH" elseif proposal.confidence == "medium" then "MEDIUM" else "LOW"
+	local card = Ui.card(parent, Ui.SEVERITY_COLORS[severity])
+	local tag = Ui.text(card, string.upper(proposal.confidence) .. " CONFIDENCE", { size = 11, bold = true, color = Ui.SEVERITY_COLORS[severity] })
+	tag.TextXAlignment = Enum.TextXAlignment.Left
+	Ui.text(card, proposal.title, { bold = true })
+	Ui.text(card, proposal.why, { size = 13 })
+	Ui.text(card, proposal.scriptPath .. ":" .. proposal.line, { size = 12, dim = true, mono = true })
+	Ui.text(card, "Replace", { size = 11, dim = true })
+	codeBox(card, proposal.find)
+	Ui.text(card, "With", { size = 11, dim = true })
+	codeBox(card, proposal.replace)
+	local note = fixNotes[proposal.index]
+	if proposal.decision == "applied" then
+		Ui.text(card, note or "Applied in Studio. Ctrl+Z undoes it if you have not closed Studio.", { size = 12, color = Ui.ACCENT })
+		return
+	elseif proposal.decision == "dismissed" then
+		Ui.text(card, "Dismissed.", { size = 12, dim = true })
+		return
+	end
+	if note then
+		Ui.text(card, note, { size = 12, color = Ui.SEVERITY_COLORS.HIGH })
+	end
+	local actions = Ui.row(card)
+	Ui.button(actions, "Open script", function()
+		openFinding(proposal)
+	end, { width = 90 })
+	if fixConfirm == proposal.index then
+		Ui.text(card, "Change " .. proposal.scriptPath .. " now? It is one undo step (Ctrl+Z).", { size = 12, bold = true })
+		local confirm = Ui.row(card)
+		Ui.button(confirm, "Yes, apply", function()
+			fixConfirm = nil
+			local applied, message = applyProposal(proposal)
+			fixNotes[proposal.index] = message
+			render()
+			if applied then
+				task.spawn(reportDecision, proposal, "applied")
+			end
+		end, { width = 90, primary = true })
+		Ui.button(confirm, "Cancel", function()
+			fixConfirm = nil
+			render()
+		end, { width = 70 })
+	else
+		Ui.button(actions, "Apply…", function()
+			fixConfirm = proposal.index
+			render()
+		end, { width = 70, primary = true })
+		Ui.button(actions, "Dismiss", function()
+			task.spawn(reportDecision, proposal, "dismissed")
+		end, { width = 70 })
+	end
+end
+
+local function renderFixes(current: Link)
+	Ui.text(body, "Pick a crash or metric drop ShipLua measured. The AI reads the scripts most related to it and suggests edits. Nothing changes until you press Apply and confirm.", { size = 12, dim = true })
+	if not current.canReview then
+		Ui.text(body, "Your role cannot send scripts to the AI. Ask an owner, admin or developer.", { dim = true })
+		return
+	end
+	if fixSignals == nil then
+		Ui.text(body, if fixLoading then "Loading problems…" else "", { dim = true })
+		if not fixLoading then
+			-- Deferred: loading redraws the panel, which must not happen in the middle of a draw.
+			task.defer(loadFixSignals)
+		end
+		return
+	end
+	if not fixAvailable then
+		Ui.text(body, "AI fix suggestions are not set up on this ShipLua server.", { dim = true })
+		return
+	end
+	if #fixSignals == 0 then
+		Ui.text(body, "No crash or metric drop right now. Connect Roblox analytics on the website to measure them, or check back after your next release.", { dim = true })
+	end
+	for _, signal in fixSignals do
+		local severity = string.upper(signal.severity)
+		local card = Ui.card(body, Ui.SEVERITY_COLORS[severity])
+		Ui.text(card, signal.title, { bold = true })
+		Ui.text(card, signal.detail, { size = 13 })
+		if signal.isMock then
+			Ui.text(card, "Demo data: this experience uses the demo Roblox connection.", { size = 12, dim = true })
+		end
+		Ui.button(card, if busy then "Working…" else "Suggest a fix", function()
+			task.spawn(requestFix, signal)
+		end, { primary = true })
+	end
+	Ui.button(body, "Refresh problems", function()
+		fixSignals = nil
+		render()
+	end)
+	Ui.text(body, "Suggest a fix sends the scripts most related to that problem to Claude with secrets masked. They are kept encrypted until the run ends, then erased.", { size = 11, dim = true })
+	if status then
+		Ui.text(body, status, { dim = true })
+	end
+	if not fix then
+		return
+	end
+	local head = Ui.card(body, Ui.ACCENT)
+	Ui.text(head, "Suggested fixes", { bold = true })
+	if fix.signal then
+		Ui.text(head, "For: " .. fix.signal.title, { size = 12, dim = true })
+	end
+	if fix.status == "QUEUED" or fix.status == "RUNNING" then
+		Ui.text(head, "Reading the related scripts. This usually takes a minute or two.", { size = 13, dim = true })
+		return
+	elseif fix.status == "FAILED" then
+		Ui.text(head, fix.errorMessage or "The suggestions failed.", { size = 13 })
+		return
+	end
+	if fix.summary then
+		Ui.text(head, fix.summary, { size = 13 })
+	end
+	if fix.isMock then
+		Ui.text(head, "Demo suggestions: no AI provider is connected on the server.", { size = 12, dim = true })
+	end
+	Ui.text(head, "Suggestions to check, not proof the edit fixes the problem.", { size = 12, dim = true })
+	if #fix.proposals == 0 then
+		Ui.text(body, "No edit to suggest from these scripts.", { dim = true })
+	end
+	for _, proposal in fix.proposals do
+		renderProposal(body, proposal)
+	end
+end
+
 local function renderHome()
 	local current = link :: Link
 	local top = Ui.list(body, 2)
@@ -641,6 +962,11 @@ local function renderHome()
 		errorText = nil
 		render()
 	end, { width = 60, primary = tab == "ask" })
+	Ui.button(tabs, "Fix problems", function()
+		tab = "fix"
+		errorText = nil
+		render()
+	end, { width = 100, primary = tab == "fix" })
 
 	if tab == "check" then
 		if not current.canAudit then
@@ -663,6 +989,8 @@ local function renderHome()
 		if report then
 			renderReport(body)
 		end
+	elseif tab == "fix" then
+		renderFixes(current)
 	else
 		if not current.canAsk then
 			Ui.text(body, "Your role cannot ask the assistant. Ask an owner or admin.", { dim = true })

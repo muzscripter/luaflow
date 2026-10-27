@@ -23,6 +23,30 @@ export const ReviewOutputSchema = z.object({
 });
 export type ReviewOutput = z.infer<typeof ReviewOutputSchema>;
 
+/** Edits the model proposes for one measured problem. Validation decides which survive. */
+export const FixOutputSchema = z.object({
+  summary: z.string(),
+  proposals: z.array(
+    z.object({
+      title: z.string(),
+      why: z.string(),
+      confidence: z.enum(['high', 'medium', 'low']),
+      scriptPath: z.string(),
+      line: z.number().int(),
+      find: z.string(),
+      replace: z.string(),
+    }),
+  ),
+});
+export type FixOutput = z.infer<typeof FixOutputSchema>;
+
+export interface FixResult {
+  output: FixOutput;
+  model: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+}
+
 export interface ReviewRequest {
   system: string;
   user: string;
@@ -42,6 +66,8 @@ export interface ReviewModel {
   readonly isMock: boolean;
   readonly model: string;
   review(request: ReviewRequest): Promise<ReviewResult>;
+  /** Proposes edits for one problem; same request shape, different instructions and output. */
+  suggestFixes(request: ReviewRequest): Promise<FixResult>;
 }
 
 export interface AnthropicReviewModelOptions {
@@ -73,10 +99,23 @@ export class AnthropicReviewModel implements ReviewModel {
     });
   }
 
-  async review(request: ReviewRequest): Promise<ReviewResult> {
+  review(request: ReviewRequest): Promise<ReviewResult> {
+    return this.ask(request, ReviewOutputSchema, 'review');
+  }
+
+  suggestFixes(request: ReviewRequest): Promise<FixResult> {
+    return this.ask(request, FixOutputSchema, 'fix');
+  }
+
+  private async ask<T>(
+    request: ReviewRequest,
+    schema: z.ZodType<T>,
+    what: 'review' | 'fix',
+  ): Promise<{ output: T; model: string; inputTokens: number; outputTokens: number }> {
+    const noun = what === 'review' ? 'The AI review' : 'The fix suggestion';
     let response;
     try {
-      // Streamed: long code in, long review out; avoids request timeouts.
+      // Streamed: long code in, long answer out; avoids request timeouts.
       response = await this.client.messages
         .stream({
           model: this.model,
@@ -84,24 +123,28 @@ export class AnthropicReviewModel implements ReviewModel {
           thinking: { type: 'adaptive' },
           system: request.system,
           messages: [{ role: 'user', content: request.user }],
-          output_config: { effort: 'high', format: zodOutputFormat(ReviewOutputSchema) },
+          output_config: { effort: 'high', format: zodOutputFormat(schema) },
         })
         .finalMessage();
     } catch (error) {
       throw classify(error);
     }
     if (response.stop_reason === 'refusal') {
-      throw new ModelRejectedError('The AI declined to review these scripts.');
+      throw new ModelRejectedError(
+        what === 'review'
+          ? 'The AI declined to review these scripts.'
+          : 'The AI declined to suggest fixes for these scripts.',
+      );
     }
     if (response.stop_reason === 'max_tokens') {
-      throw new ModelRejectedError('The AI review was cut off. Try again with fewer scripts.');
+      throw new ModelRejectedError(`${noun} was cut off. Try again with fewer scripts.`);
     }
     const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-    let parsed: ReviewOutput;
+    let parsed: T;
     try {
-      parsed = ReviewOutputSchema.parse(JSON.parse(text));
+      parsed = schema.parse(JSON.parse(text));
     } catch {
-      throw new ModelRejectedError('The AI review could not be read.');
+      throw new ModelRejectedError(`${noun} could not be read.`);
     }
     return {
       output: parsed,
@@ -197,6 +240,37 @@ export class MockReviewModel implements ReviewModel {
       output: {
         summary: `Demo review of ${request.scripts.length} script${request.scripts.length === 1 ? '' : 's'}, written without an AI provider. Set ANTHROPIC_API_KEY for a real review.`,
         findings,
+      },
+      model: this.model,
+      inputTokens: null,
+      outputTokens: null,
+    });
+  }
+
+  /** Proposes adding a short wait to the first tight loop it finds, labelled as a demo. */
+  suggestFixes(request: ReviewRequest): Promise<FixResult> {
+    const proposals: FixOutput['proposals'] = [];
+    for (const script of request.scripts) {
+      const index = script.lines.findIndex((l) => /^\s*while\s+true\s+do\s*$/.test(l));
+      const line = script.lines[index];
+      if (index < 0 || line === undefined) continue;
+      const indent = /^\s*/.exec(line)?.[0] ?? '';
+      if (script.lines.filter((l) => l === line).length !== 1) continue;
+      proposals.push({
+        title: 'Demo: give the loop a pause',
+        why: 'Demo suggestion written without an AI provider. A loop with no wait can freeze or crash a client; a real run would read this loop and say whether it matters.',
+        confidence: 'low',
+        scriptPath: script.path,
+        line: index + 1,
+        find: line,
+        replace: `${line}\n${indent}\ttask.wait()`,
+      });
+      break;
+    }
+    return Promise.resolve({
+      output: {
+        summary: `Demo suggestions for ${request.scripts.length} script${request.scripts.length === 1 ? '' : 's'}, written without an AI provider. Set ANTHROPIC_API_KEY for real ones.`,
+        proposals,
       },
       model: this.model,
       inputTokens: null,

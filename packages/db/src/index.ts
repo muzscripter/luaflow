@@ -55,6 +55,7 @@ export type {
   AgentRunStep,
   HealthReport,
   AiReview,
+  FixSuggestion,
   Project,
   SourceSnapshot,
   AuditRun,

@@ -218,10 +218,19 @@ function Group({
         {label}
         <ChevronDown
           aria-hidden
-          className={cn('size-3 transition-transform', folded && '-rotate-90')}
+          className={cn('size-3 transition-transform duration-200', folded && '-rotate-90')}
         />
       </button>
-      {folded ? null : <ul className="space-y-px">{children}</ul>}
+      {/* Folds smoothly: the row height animates to 0 and the hidden links leave the tab order. */}
+      <div
+        inert={folded}
+        className={cn(
+          'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+          folded ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+        )}
+      >
+        <ul className="min-h-0 space-y-px overflow-hidden">{children}</ul>
+      </div>
     </div>
   );
 }

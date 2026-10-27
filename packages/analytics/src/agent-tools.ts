@@ -55,21 +55,21 @@ export function analyticsAgentTools(services: {
     experiments: (ctx: MembershipContext, projectId: string) =>
       experiments.list(ctx, projectId, { status: 'ALL' }),
     experimentResults: experiments.results.bind(experiments),
-    /** Always a DRAFT; the proposer is noted so people know where it came from. */
+    planExperiment: experiments.plan.bind(experiments),
+    /** Always a DRAFT that waits for a person to accept it; the proposer is kept on the row. */
     draftExperiment: (
       ctx: MembershipContext,
       projectId: string,
       input: SaveExperimentRequest,
       origin: { source: string; tokenId?: string | null; agentRunId?: string | null },
-    ) => {
-      const note = `Proposed by ${origin.source.slice(0, 60)}.`;
-      const description = input.description ? `${input.description}\n\n${note}` : note;
-      return experiments.create(
+      playbookRef?: string | null,
+    ) =>
+      experiments.create(
         ctx,
         projectId,
-        { ...input, description: description.slice(0, 1000) },
+        input,
         { userAgent: `agent:${origin.source.slice(0, 60)}`, requestId: origin.agentRunId ?? null },
-      );
-    },
+        { proposedBy: origin.source, playbookRef: playbookRef ?? null },
+      ),
   };
 }

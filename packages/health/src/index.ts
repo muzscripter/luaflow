@@ -33,3 +33,4 @@ export { buildSuggestions, type SuggestionFacts } from './suggestions.js';
 export { SEASONS, upcomingSeasons } from './seasons.js';
 export { PlaybookService } from './playbook.service.js';
 export { GameMemoryService, type PromptMemory } from './game-memory.service.js';
+export { listFixSignals } from './fix-signals.js';

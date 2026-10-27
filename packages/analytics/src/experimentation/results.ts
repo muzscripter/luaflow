@@ -113,7 +113,14 @@ export interface ResultsExperiment {
   guardrailMetrics: ExperimentMetric[];
   plannedMde: number | null;
   variants: { key: string; name: string; isControl: boolean; allocation: number }[];
+  /** When it started and ended, for the run-length caveats. */
+  startedAt?: Date | null;
+  endedAt?: Date | null;
 }
+
+/** A full week covers weekday and weekend players; shorter runs miss one of them. */
+export const MIN_RUN_DAYS = 7;
+const DAY_MS = 86_400_000;
 
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`;
 const pFmt = (p: number) => (p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(3)}`);
@@ -233,6 +240,17 @@ export function computeResults(
     }
   }
 
+  const caveats = readCaveats(experiment, {
+    verdict,
+    treatments: treatments.length,
+    minUsers: Number.isFinite(minUsers) ? minUsers : 0,
+    requiredPerVariant,
+    pValues: treatments.map((v) => v.pValue),
+    computedAt,
+  });
+  const ended = experiment.status === 'COMPLETED' || experiment.status === 'ARCHIVED';
+  const suggestedDecision = ended ? suggest(verdict, treatments, primary, caveats.length) : null;
+
   return {
     experimentId: experiment.id,
     primaryMetric: primary,
@@ -241,23 +259,138 @@ export function computeResults(
     requiredPerVariant,
     verdict,
     summary,
+    caveats,
+    suggestedDecision,
     computedAt: computedAt.toISOString(),
     // SDK data from the experience's own servers; ShipLua has no demo source for experiments.
     isDemo: false,
   };
 }
 
+type Verdict = ExperimentResultsDto['verdict'];
+
+/** What limits the verdict, in plain words. Never changes the verdict itself. */
+function readCaveats(
+  experiment: ResultsExperiment,
+  read: {
+    verdict: Verdict;
+    treatments: number;
+    minUsers: number;
+    requiredPerVariant: number | null;
+    pValues: (number | null)[];
+    computedAt: Date;
+  },
+): string[] {
+  const caveats: string[] = [];
+  const significant = read.verdict === 'variant_better' || read.verdict === 'variant_worse';
+  if (experiment.status === 'RUNNING' && significant) {
+    caveats.push(
+      'The test is still running. Checking early and stopping at the first significant result makes false wins much more likely; decide at the planned end.',
+    );
+  }
+  if (experiment.startedAt) {
+    const end = experiment.endedAt ?? read.computedAt;
+    const days = Math.floor((end.getTime() - experiment.startedAt.getTime()) / DAY_MS);
+    if (days < MIN_RUN_DAYS && read.verdict !== 'collecting') {
+      caveats.push(
+        `It ran ${days} ${days === 1 ? 'day' : 'days'}. Under a full week, weekday and weekend players are not both in the test, so the result may not hold for a whole week.`,
+      );
+    }
+  }
+  const ended = experiment.status === 'COMPLETED' || experiment.status === 'ARCHIVED';
+  if (
+    ended &&
+    read.requiredPerVariant !== null &&
+    read.minUsers >= MIN_USERS_PER_VARIANT &&
+    read.minUsers < read.requiredPerVariant
+  ) {
+    caveats.push(
+      `It ended with ${read.minUsers.toLocaleString('en-US')} players in the smallest variant, below the ${read.requiredPerVariant.toLocaleString('en-US')} planned for, so an effect of the planned size could have been missed.`,
+    );
+  }
+  if (experiment.plannedMde === null && read.verdict === 'no_detectable_difference') {
+    caveats.push(
+      'No minimum effect was planned, so ShipLua cannot say whether the test had enough players to find a small change.',
+    );
+  }
+  if (read.treatments > 1 && significant) {
+    const narrow = read.pValues.some((p) => p !== null && p >= 0.01 && p < ALPHA);
+    caveats.push(
+      `${read.treatments} variants were each compared with control, which raises the chance that one looks different by luck${narrow ? '; a result with p between 0.01 and 0.05 is worth rerunning on its own before shipping' : ''}.`,
+    );
+  }
+  if (experiment.primaryMetric === 'd7_retention' && experiment.status === 'RUNNING') {
+    caveats.push('D7 retention only counts players who joined the test at least 8 days ago.');
+  }
+  return caveats;
+}
+
+/** The decision the numbers support once the test ended. A person still makes it. */
+function suggest(
+  verdict: Verdict,
+  treatments: { key: string; name: string; lift: number | null; pValue: number | null }[],
+  metric: ExperimentMetric,
+  caveatCount: number,
+): ExperimentResultsDto['suggestedDecision'] {
+  switch (verdict) {
+    case 'collecting':
+    case 'not_enough_data':
+    case 'srm_warning':
+      return null;
+    case 'guardrail_harm':
+      return {
+        decision: 'KEEP_CONTROL',
+        variantKey: null,
+        reason: 'A guardrail got worse in a variant; keep control unless the trade-off is wanted.',
+      };
+    case 'variant_worse':
+      return {
+        decision: 'KEEP_CONTROL',
+        variantKey: null,
+        reason: `The change made ${METRIC_LABELS[metric]} worse.`,
+      };
+    case 'no_detectable_difference':
+      return {
+        decision: 'INCONCLUSIVE',
+        variantKey: null,
+        reason:
+          'No difference this test could detect. Keep whichever is simpler to maintain, or rerun with more players.',
+      };
+    case 'variant_better': {
+      const winners = treatments
+        .filter((v) => v.lift !== null && v.pValue !== null && v.pValue < ALPHA)
+        .filter((v) => (higherIsBetter(metric) ? (v.lift ?? 0) > 0 : (v.lift ?? 0) < 0))
+        .sort((a, b) => (a.pValue ?? 1) - (b.pValue ?? 1));
+      const best = winners[0];
+      if (!best) return null;
+      return {
+        decision: 'SHIP_VARIANT',
+        variantKey: best.key,
+        reason:
+          caveatCount > 0
+            ? `${best.name} did better on ${METRIC_LABELS[metric]}; read the caveats before shipping it.`
+            : `${best.name} did better on ${METRIC_LABELS[metric]} with no guardrail harmed.`,
+      };
+    }
+  }
+}
+
 function requiredSample(experiment: ResultsExperiment, control: VariantAggregate): number | null {
   if (experiment.plannedMde === null) return null;
-  const m = metricSample(control, experiment.primaryMetric);
+  return requiredPerVariantFor(experiment.primaryMetric, control, experiment.plannedMde);
+}
+
+/** Players per variant to detect `mde` from a baseline, or null when it has under 30 players. */
+export function requiredPerVariantFor(
+  metric: ExperimentMetric,
+  baseline: VariantAggregate,
+  mde: number,
+): number | null {
+  const m = metricSample(baseline, metric);
   if (m.kind === 'proportion') {
     if (m.sample.n < 30) return null;
-    return sampleSizeProportion(m.sample.successes / m.sample.n, experiment.plannedMde);
+    return sampleSizeProportion(m.sample.successes / m.sample.n, mde);
   }
   if (m.sample.n < 30) return null;
-  return sampleSizeMean(
-    m.sample.sum / m.sample.n,
-    Math.sqrt(sampleVariance(m.sample)),
-    experiment.plannedMde,
-  );
+  return sampleSizeMean(m.sample.sum / m.sample.n, Math.sqrt(sampleVariance(m.sample)), mde);
 }

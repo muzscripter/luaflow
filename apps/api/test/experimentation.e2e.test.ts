@@ -238,6 +238,32 @@ describe('experimentation API', () => {
       { action: 'start' },
     );
     expect(transition.statusCode).toBe(404);
+    for (const path of ['accept', 'dismiss']) {
+      const res = await call(
+        t,
+        b.owner,
+        'POST',
+        `${a.base}/experiments/${experimentId}/${path}`,
+        {},
+      );
+      expect(res.statusCode, path).toBe(404);
+    }
+    const plan = await call(t, b.owner, 'POST', `${a.base}/experiments/plan`, {
+      primaryMetric: 'd1_retention',
+      plannedMde: 0.1,
+    });
+    expect(plan.statusCode).toBe(404);
+    // A's own: a person's draft is not a proposal, and sizing works without data.
+    expect(
+      (await call(t, a.owner, 'POST', `${a.base}/experiments/${experimentId}/accept`, {}))
+        .statusCode,
+    ).toBe(409);
+    const own = await call(t, a.owner, 'POST', `${a.base}/experiments/plan`, {
+      primaryMetric: 'd1_retention',
+      plannedMde: 0.1,
+    });
+    expect(own.statusCode).toBe(200);
+    expect(own.json<{ estimatedDays: number | null }>().estimatedDays).toBeNull();
     // B's own experience with A's ids.
     expect((await call(t, b.owner, 'GET', `${b.base}/segments/${segmentId}`)).statusCode).toBe(404);
     expect(

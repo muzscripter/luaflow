@@ -114,3 +114,71 @@ describe('experiment verdicts', () => {
     expect(r.verdict).toBe('variant_better');
   });
 });
+
+describe('reading a result honestly', () => {
+  const started = new Date('2026-10-13T12:00:00Z');
+  const ended = new Date('2026-10-27T12:00:00Z');
+  const done: ResultsExperiment = {
+    ...experiment,
+    status: 'COMPLETED',
+    startedAt: started,
+    endedAt: ended,
+  };
+
+  it('warns against stopping a running test on an early win', () => {
+    const r = run([agg('control', 5000, 1000), agg('short', 5000, 1150)], {
+      ...experiment,
+      startedAt: new Date('2026-10-24T12:00:00Z'),
+    });
+    expect(r.verdict).toBe('variant_better');
+    expect(r.caveats.join(' ')).toMatch(/still running/);
+    expect(r.caveats.join(' ')).toMatch(/ran 3 days/i);
+    // No decision while it runs.
+    expect(r.suggestedDecision).toBeNull();
+  });
+
+  it('suggests shipping a clear winner only once the test ended', () => {
+    const r = run([agg('control', 7000, 1400), agg('short', 7000, 1610)], done);
+    expect(r.caveats).toEqual([]);
+    expect(r.suggestedDecision).toMatchObject({ decision: 'SHIP_VARIANT', variantKey: 'short' });
+  });
+
+  it('calls an under-sized test that ended inconclusive, and says why', () => {
+    const r = run([agg('control', 3000, 600), agg('short', 3000, 610)], done);
+    expect(r.verdict).toBe('no_detectable_difference');
+    expect(r.suggestedDecision?.decision).toBe('INCONCLUSIVE');
+    expect(r.caveats.join(' ')).toMatch(/below the 6,507 planned/);
+  });
+
+  it('makes no suggestion without enough players or with a broken split', () => {
+    expect(run([agg('control', 50, 10), agg('short', 50, 30)], done).suggestedDecision).toBeNull();
+    expect(
+      run([agg('control', 5000, 1000), agg('short', 5600, 1500)], done).suggestedDecision,
+    ).toBeNull();
+  });
+
+  it('keeps control when a guardrail is harmed', () => {
+    const r = run(
+      [
+        agg('control', 5000, 1000),
+        agg('short', 5000, 1150, { errors: { n: 5000, successes: 200 } }),
+      ],
+      done,
+    );
+    expect(r.suggestedDecision?.decision).toBe('KEEP_CONTROL');
+  });
+
+  it('notes the extra chance of a fluke with several variants', () => {
+    const three: ResultsExperiment = {
+      ...done,
+      variants: [
+        { key: 'control', name: 'Control', isControl: true, allocation: 34 },
+        { key: 'a', name: 'A', isControl: false, allocation: 33 },
+        { key: 'b', name: 'B', isControl: false, allocation: 33 },
+      ],
+    };
+    const r = run([agg('control', 6800, 1360), agg('a', 6600, 1450), agg('b', 6600, 1320)], three);
+    expect(r.verdict).toBe('variant_better');
+    expect(r.caveats.join(' ')).toMatch(/2 variants were each compared/);
+  });
+});

@@ -10,6 +10,7 @@ export * from './assistant.js';
 export * from './studio.js';
 export * from './health.js';
 export * from './ai-review.js';
+export * from './studio-fixes.js';
 export * from './site.js';
 export * from './work.js';
 export * from './agents.js';

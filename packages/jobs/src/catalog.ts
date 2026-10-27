@@ -45,6 +45,12 @@ export const JOBS = defineJobs({
     maxAttempts: 4,
     payload: z.object({ reviewId: z.uuid() }).strict(),
   },
+  /** Proposes fixes for one measured problem from the scripts sealed by the Studio plugin. */
+  'fix.run': {
+    queue: 'assistant',
+    maxAttempts: 4,
+    payload: z.object({ fixId: z.uuid() }).strict(),
+  },
 });
 
 export type Jobs = typeof JOBS;

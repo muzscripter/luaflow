@@ -413,6 +413,7 @@ model Project {
   studioTokens    StudioToken[]
   healthReports   HealthReport[]
   aiReviews       AiReview[]
+  fixSuggestions  FixSuggestion[]
   releases        Release[]
   tasks           Task[]
   agents          Agent[]
@@ -1071,6 +1072,39 @@ model AiReview {
   @@index([projectId, createdAt(sort: Desc)])
   @@index([orgId, createdAt])
   @@map("ai_reviews")
+}
+
+// AI fix suggestions asked for from the Studio plugin, tied to one measured crash or metric
+// drop. Scripts are sealed until the worker reads them and erased when the run ends. The
+// proposed edits are applied (or not) by a person in Studio; decisions are recorded here.
+model FixSuggestion {
+  id             String    @id @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
+  status         JobStatus @default(QUEUED)
+  isMock         Boolean   @default(false) @map("is_mock")
+  model          String?   @db.VarChar(64)
+  signal         Json
+  scriptCount    Int       @map("script_count")
+  sealedSource   Bytes?    @map("sealed_source")
+  kmsKeyId       String?   @map("kms_key_id") @db.VarChar(255)
+  sourceErasedAt DateTime? @map("source_erased_at") @db.Timestamptz(3)
+  summary        String?   @db.Text
+  proposals      Json?
+  droppedCount   Int       @default(0) @map("dropped_count")
+  inputTokens    Int?      @map("input_tokens")
+  outputTokens   Int?      @map("output_tokens")
+  errorMessage   String?   @map("error_message") @db.VarChar(500)
+  requestedById  String?   @map("requested_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, id])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([orgId, createdAt])
+  @@map("fix_suggestions")
 }
 
 // Messages sent from the public contact page. Not tenant data: the application role may only
@@ -1875,7 +1909,7 @@ enum ReservationStatus {
 model CreditReservation {
   id          String            @id @db.Uuid
   orgId       String            @map("org_id") @db.Uuid
-  /// agent_run | conversation | assistant_run | ai_review
+  /// agent_run | conversation | assistant_run | ai_review | ai_fix
   purpose     String            @db.VarChar(32)
   refId       String            @map("ref_id") @db.VarChar(64)
   status      ReservationStatus @default(HELD)
@@ -2770,6 +2804,12 @@ model Experiment {
   decision          ExperimentDecision?
   decisionVariant   String?             @map("decision_variant") @db.VarChar(40)
   decisionNote      String?             @map("decision_note") @db.VarChar(1000)
+  /// Set when an AI (a ShipLua agent or an MCP token) drafted it: who to credit.
+  proposedBy        String?             @map("proposed_by") @db.VarChar(100)
+  /// True until a person accepts the AI draft; it cannot be scheduled or started before.
+  proposalPending   Boolean             @default(false) @map("proposal_pending")
+  /// The playbook idea the draft tests, e.g. "first-sixty-seconds".
+  playbookRef       String?             @map("playbook_ref") @db.VarChar(80)
   createdById       String              @map("created_by_id") @db.Uuid
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)

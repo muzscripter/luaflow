@@ -4,7 +4,7 @@ import { ModelUnavailableError, type AssistantService } from '@luaflow/assistant
 import type { ConnectionsService } from '@luaflow/connections';
 import { AppError } from '@luaflow/contracts';
 import { HealthUnavailableError, type HealthService, type InsightsService } from '@luaflow/health';
-import type { ReviewService } from '@luaflow/review';
+import type { FixService, ReviewService } from '@luaflow/review';
 import { PermanentJobError, RetryableJobError, type JobHandlers, type Jobs } from '@luaflow/jobs';
 
 export interface HandlerDependencies {
@@ -15,6 +15,7 @@ export interface HandlerDependencies {
   health: HealthService;
   insights: InsightsService;
   review: ReviewService;
+  fixes: FixService;
 }
 
 /** Errors that another attempt cannot fix. Everything else is retried with backoff. */
@@ -90,6 +91,18 @@ export function handlers(deps: HandlerDependencies): JobHandlers<Jobs> {
     'review.run': async ({ orgId, payload, attempt, jobRun }) => {
       try {
         await deps.review.execute(orgId, payload.reviewId, {
+          lastAttempt: attempt >= jobRun.maxAttempts,
+        });
+      } catch (error) {
+        if (error instanceof ModelUnavailableError) {
+          throw new RetryableJobError(error.message, { cause: error });
+        }
+        throw error;
+      }
+    },
+    'fix.run': async ({ orgId, payload, attempt, jobRun }) => {
+      try {
+        await deps.fixes.execute(orgId, payload.fixId, {
           lastAttempt: attempt >= jobRun.maxAttempts,
         });
       } catch (error) {
