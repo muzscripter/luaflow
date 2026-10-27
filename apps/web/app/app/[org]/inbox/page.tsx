@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Bug,
   CheckCheck,
+  CircleDot,
   Inbox as InboxIcon,
   Mail,
   MailOpen,
@@ -19,12 +20,12 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/misc';
+import { Kbd, Skeleton } from '@/components/ui/misc';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { inboxTargetHref, useInbox, useInboxMutations } from '@/lib/inbox';
@@ -37,6 +38,7 @@ const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
   CHANGELOG: Rocket,
   REPORT: Bug,
   INVITATION: UserPlus,
+  ASSIGNED: CircleDot,
 };
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -79,102 +81,162 @@ function InboxView() {
     // Runs when the open message changes.
   }, [selected?.key, selected?.read]);
 
+  const visible = items.filter((item) =>
+    filter === 'archived' ? item.archived : !item.archived && (filter === 'all' || !item.read),
+  );
+  const open = (key: string | null) => setParams({ item: key });
+  const archive = (item: InboxItemDto) => {
+    // Like Linear: archiving moves on to the next message.
+    const index = visible.findIndex((entry) => entry.key === item.key);
+    const next = visible[index + 1] ?? visible[index - 1];
+    mark.mutate({ keys: [item.key], archived: !item.archived });
+    open(next && next.key !== item.key ? next.key : null);
+  };
+
+  // j/k or arrows move, e archives, u toggles read, Esc closes. Not while typing.
+  const keys = useRef({ visible, selected, open, archive, mark });
+  keys.current = { visible, selected, open, archive, mark };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
+        return;
+      }
+      const state = keys.current;
+      const index = state.visible.findIndex((item) => item.key === state.selected?.key);
+      const move = (step: number) => {
+        const next = state.visible[Math.max(0, Math.min(state.visible.length - 1, index + step))];
+        if (next) state.open(next.key);
+      };
+      if (event.key === 'j' || event.key === 'ArrowDown') move(index < 0 ? 0 : 1);
+      else if (event.key === 'k' || event.key === 'ArrowUp') move(index < 0 ? 0 : -1);
+      else if (event.key === 'e' && state.selected) state.archive(state.selected);
+      else if (event.key === 'u' && state.selected) {
+        state.mark.mutate({ keys: [state.selected.key], read: !state.selected.read });
+      } else if (event.key === 'Escape' && state.selected) state.open(null);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
-        <h1 className="text-base font-semibold tracking-[-0.01em]">Inbox</h1>
-        <div
-          role="tablist"
-          aria-label="Show"
-          className="flex gap-0.5 rounded-md bg-bg-subtle p-0.5 hairline"
-        >
-          {FILTERS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="tab"
-              aria-selected={filter === option.value}
-              onClick={() => setParams({ filter: option.value, item: null })}
-              className={cn(
-                'h-6 rounded-sm px-2.5 text-xs text-fg-3 transition-colors hover:text-fg',
-                filter === option.value && 'bg-surface-3 text-fg hairline',
-              )}
-            >
-              {option.label}
-              {option.value === 'unread' && inbox.data?.unread ? (
-                <span className="ml-1.5 tabular-nums text-fg-2">{inbox.data.unread}</span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="ml-auto"
-          disabled={!inbox.data?.unread || readAll.isPending}
-          onClick={() => readAll.mutate()}
-        >
-          <CheckCheck aria-hidden />
-          Mark all read
-        </Button>
-      </header>
-      <QueryState query={inbox} loading={<Skeleton className="m-6 h-96" />}>
-        {({ items: all }) => {
-          const visible = all.filter((item) =>
-            filter === 'archived'
-              ? item.archived
-              : !item.archived && (filter === 'all' || !item.read),
-          );
-          return (
-            <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
-              <div
+    <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+      <section
+        aria-label="Inbox"
+        className={cn(
+          'flex min-h-0 flex-col border-line lg:border-r',
+          selected && 'hidden lg:flex',
+        )}
+      >
+        <header className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+          <h1 className="mr-1 text-[13px] font-medium">Inbox</h1>
+          <div
+            role="tablist"
+            aria-label="Show"
+            className="flex gap-0.5 rounded-md bg-bg-subtle p-0.5 hairline"
+          >
+            {FILTERS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={filter === option.value}
+                onClick={() => setParams({ filter: option.value, item: null })}
                 className={cn(
-                  'min-h-0 overflow-y-auto border-line lg:border-r',
-                  selected && 'hidden lg:block',
+                  'h-6 rounded-sm px-2.5 text-xs text-fg-3 transition-colors hover:text-fg',
+                  filter === option.value && 'bg-surface-3 text-fg hairline',
                 )}
               >
-                {visible.length === 0 ? (
-                  <div className="p-6">
-                    <EmptyState icon={InboxIcon} title={EMPTY_TITLE[filter]}>
-                      {EMPTY_TEXT[filter]}
-                    </EmptyState>
-                  </div>
-                ) : (
-                  <ul aria-label="Messages">
-                    {visible.map((item) => (
-                      <ListRow
-                        key={item.key}
-                        item={item}
-                        active={item.key === selected?.key}
-                        onOpen={() => setParams({ item: item.key })}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <div className={cn('min-h-0 overflow-y-auto', !selected && 'hidden lg:block')}>
-                {selected ? (
-                  <Message
-                    item={selected}
-                    onBack={() => setParams({ item: null })}
-                    onToggleRead={() => mark.mutate({ keys: [selected.key], read: !selected.read })}
-                    onToggleArchive={() => {
-                      mark.mutate({ keys: [selected.key], archived: !selected.archived });
-                      setParams({ item: null });
-                    }}
-                  />
-                ) : (
-                  <div className="flex h-full min-h-64 flex-col items-center justify-center gap-2 p-6 text-center">
-                    <InboxIcon className="size-5 text-fg-4" aria-hidden />
-                    <p className="text-sm text-fg-3">Pick a message to read it.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        }}
-      </QueryState>
+                {option.label}
+                {option.value === 'unread' && inbox.data?.unread ? (
+                  <span className="ml-1.5 tabular-nums text-fg-2">{inbox.data.unread}</span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            aria-label="Mark all read"
+            title="Mark all read"
+            disabled={!inbox.data?.unread || readAll.isPending}
+            onClick={() => readAll.mutate()}
+          >
+            <CheckCheck aria-hidden />
+          </Button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <QueryState query={inbox} loading={<ListSkeleton />}>
+            {() =>
+              visible.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState icon={InboxIcon} title={EMPTY_TITLE[filter]}>
+                    {EMPTY_TEXT[filter]}
+                  </EmptyState>
+                </div>
+              ) : (
+                <ul aria-label="Messages">
+                  {visible.map((item) => (
+                    <ListRow
+                      key={item.key}
+                      item={item}
+                      active={item.key === selected?.key}
+                      onOpen={() => open(item.key)}
+                    />
+                  ))}
+                </ul>
+              )
+            }
+          </QueryState>
+        </div>
+      </section>
+      <div className={cn('min-h-0 overflow-y-auto', !selected && 'hidden lg:block')}>
+        {selected ? (
+          <Message
+            item={selected}
+            onBack={() => open(null)}
+            onToggleRead={() => mark.mutate({ keys: [selected.key], read: !selected.read })}
+            onToggleArchive={() => archive(selected)}
+          />
+        ) : (
+          <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
+            <InboxIcon className="size-10 text-fg-4" strokeWidth={1.25} aria-hidden />
+            <p className="text-[13px] text-fg-3">No message selected</p>
+            <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-2xs text-fg-4">
+              <span>
+                <Kbd>J</Kbd> <Kbd>K</Kbd> move
+              </span>
+              <span>
+                <Kbd>E</Kbd> archive
+              </span>
+              <span>
+                <Kbd>U</Kbd> read or unread
+              </span>
+            </p>
+          </div>
+        )}
+      </div>
     </div>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <ul aria-hidden className="divide-y divide-line">
+      {Array.from({ length: 6 }, (_, index) => (
+        <li key={index} className="flex gap-3 px-3 py-3">
+          <Skeleton className="size-6 rounded-md" />
+          <span className="flex-1 space-y-2">
+            <Skeleton className="h-3 w-3/5" />
+            <Skeleton className="h-2.5 w-4/5" />
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -200,27 +262,33 @@ function ListRow({
 }) {
   const Icon = KIND_ICON[item.kind];
   return (
-    <li className="border-b border-line">
+    <li>
       <button
         type="button"
         onClick={onOpen}
         aria-current={active ? 'true' : undefined}
+        ref={(node) => {
+          if (active) node?.scrollIntoView({ block: 'nearest' });
+        }}
         className={cn(
-          'flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2',
-          active && 'bg-surface-2 shadow-[inset_2px_0_0_var(--color-fg)]',
+          'relative flex w-full gap-2.5 py-2.5 pr-3 pl-5 text-left transition-colors hover:bg-surface-2',
+          active && 'bg-surface-2',
         )}
       >
-        <span className="relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">
+        {!item.read ? (
+          <span
+            aria-hidden
+            className="absolute top-[18px] left-2 size-1.5 rounded-full bg-accent"
+          />
+        ) : null}
+        <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">
           <Icon className="size-3.5 text-fg-2" aria-hidden />
-          {!item.read ? (
-            <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-accent ring-2 ring-bg" />
-          ) : null}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span
               className={cn(
-                'min-w-0 flex-1 truncate text-sm',
+                'min-w-0 flex-1 truncate text-[13px]',
                 item.read ? 'text-fg-2' : 'font-medium text-fg',
               )}
             >
@@ -324,8 +392,13 @@ function Message({
             </li>
           ))}
         </ol>
-      ) : item.actions.length > 0 || item.link ? (
+      ) : item.actions.length > 0 || item.link || item.path ? (
         <div className="mt-6 flex flex-wrap gap-2">
+          {item.path ? (
+            <Button asChild size="sm" variant="primary">
+              <Link href={item.path}>{item.kind === 'ASSIGNED' ? 'Open task' : 'Open'}</Link>
+            </Button>
+          ) : null}
           {item.actions.map((action) => (
             <Button key={action.target} asChild size="sm">
               <Link href={inboxTargetHref(action.target, href)}>{action.label}</Link>

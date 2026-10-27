@@ -295,6 +295,8 @@ export const InboxKindSchema = z.enum([
   'CHANGELOG',
   'REPORT',
   'INVITATION',
+  /** A task someone else assigned to you, in one of your studios. */
+  'ASSIGNED',
 ]);
 export type InboxKindDto = z.infer<typeof InboxKindSchema>;
 
@@ -329,6 +331,11 @@ export const InboxItemSchema = z.object({
   link: z.object({ url: z.string(), label: z.string() }).nullable(),
   level: AnnouncementLevelSchema.nullable(),
   from: z.string(),
+  /** In-app page this item is about, e.g. "/app/studio/tasks?task=12". */
+  path: z
+    .string()
+    .regex(/^\/app\/[\w./?=&-]+$/)
+    .nullable(),
   createdAt: z.iso.datetime(),
   read: z.boolean(),
   archived: z.boolean(),

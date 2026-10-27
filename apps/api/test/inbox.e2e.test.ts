@@ -53,6 +53,30 @@ describe('inbox', () => {
     expect((await inbox(a)).unread).toBe(0);
   });
 
+  it('shows tasks someone else assigned to you, with a link to the task', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const dev = await signup(t);
+    await t.db.membership.create({
+      data: { id: randomUUID(), orgId, userId: dev.userId, role: 'DEVELOPER' },
+    });
+    const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/tasks`, {
+      title: 'Fix the lava respawn',
+      assigneeId: dev.userId,
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const mine = await call(t, owner, 'POST', `/v1/orgs/${orgId}/tasks`, {
+      title: 'Note to self',
+      assigneeId: owner.userId,
+    });
+    expect(mine.statusCode).toBe(201);
+
+    const assigned = (await inbox(dev)).items.filter((item) => item.kind === 'ASSIGNED');
+    expect(assigned.map((item) => item.title)).toEqual(['Fix the lava respawn']);
+    expect((assigned[0] as { path?: string }).path).toMatch(/^\/app\/.+\/tasks\?task=\d+$/);
+    expect((await inbox(owner)).items.some((item) => item.kind === 'ASSIGNED')).toBe(false);
+  });
+
   it('rejects malformed keys and requires a session', async () => {
     const a = await signup(t);
     const bad = await call(t, a, 'POST', '/v1/inbox/mark', { keys: ['<script>'], read: true });

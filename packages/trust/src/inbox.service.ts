@@ -4,7 +4,7 @@ import {
   type InboxMarkRequest,
   type InboxResponse,
 } from '@luaflow/contracts';
-import type { DatabaseClient } from '@luaflow/db';
+import { withTenant, type DatabaseClient } from '@luaflow/db';
 
 export interface InboxOptions {
   clock?: () => Date;
@@ -22,6 +22,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const BACKFILL_MS = 14 * DAY_MS;
 /** Announcements and report updates older than this drop out of the inbox. */
 const HISTORY_MS = 90 * DAY_MS;
+/** Open tasks assigned to you that were touched this recently show in the inbox. */
+const ASSIGNED_MS = 30 * DAY_MS;
+const MAX_STUDIOS = 10;
 
 type Draft = Omit<InboxItemDto, 'read' | 'archived'>;
 
@@ -105,6 +108,52 @@ export class InboxService {
     }
   }
 
+  /** Open tasks someone else assigned to you, in each studio you belong to. */
+  private async assigned(user: InboxUser, now: Date): Promise<Draft[]> {
+    const memberships = await this.db.membership.findMany({
+      where: { userId: user.id, org: { deletedAt: null } },
+      include: { org: { select: { id: true, name: true, slug: true } } },
+      orderBy: { createdAt: 'asc' },
+      take: MAX_STUDIOS,
+    });
+    const since = new Date(now.getTime() - ASSIGNED_MS);
+    const drafts: Draft[] = [];
+    // One studio at a time: each read runs in its own tenant transaction.
+    for (const { org } of memberships) {
+      const tasks = await withTenant(this.db, org.id, (tx) =>
+        tx.task.findMany({
+          where: {
+            orgId: org.id,
+            assigneeId: user.id,
+            createdById: { not: user.id },
+            status: { notIn: ['DONE', 'CANCELED'] },
+            updatedAt: { gte: since },
+          },
+          orderBy: { updatedAt: 'desc' },
+          take: 20,
+          select: { id: true, number: true, title: true, description: true, createdAt: true },
+        }),
+      );
+      drafts.push(
+        ...tasks.map((task): Draft => ({
+          key: `task:${task.id}`,
+          kind: 'ASSIGNED',
+          title: task.title,
+          preview: `Assigned to you in ${org.name}`,
+          body: [task.description?.slice(0, 600) || 'No description yet.'],
+          bullets: [],
+          actions: [],
+          link: null,
+          level: null,
+          from: org.name,
+          path: `/app/${org.slug}/tasks?task=${task.number}`,
+          createdAt: task.createdAt.toISOString(),
+        })),
+      );
+    }
+    return drafts;
+  }
+
   private async drafts(user: InboxUser): Promise<Draft[]> {
     const now = this.clock();
     const historySince = new Date(now.getTime() - HISTORY_MS);
@@ -175,6 +224,7 @@ export class InboxService {
       link: null,
       level: null,
       from: 'ShipLua',
+      path: null,
       createdAt: user.createdAt.toISOString(),
     };
 
@@ -198,6 +248,7 @@ export class InboxService {
       link: null,
       level: 'NEW',
       from: 'ShipLua updates',
+      path: null,
       // Noon UTC on the day it shipped, but never in the future.
       createdAt: new Date(
         Math.min(new Date(`${entry.date}T12:00:00Z`).getTime(), now.getTime()),
@@ -206,6 +257,7 @@ export class InboxService {
 
     return [
       welcome,
+      ...(await this.assigned(user, now)),
       ...changelog,
       ...announcements.map((row): Draft => ({
         key: `announcement:${row.id}`,
@@ -227,6 +279,7 @@ export class InboxService {
         link: row.linkUrl && row.linkLabel ? { url: row.linkUrl, label: row.linkLabel } : null,
         level: row.level,
         from: 'ShipLua team',
+        path: null,
         createdAt: row.startsAt.toISOString(),
       })),
       ...reports.map((row): Draft => {
@@ -254,6 +307,7 @@ export class InboxService {
           link: null,
           level: null,
           from: 'ShipLua team',
+          path: null,
           createdAt: row.updatedAt.toISOString(),
         };
       }),
@@ -271,6 +325,7 @@ export class InboxService {
         link: null,
         level: null,
         from: row.org.name,
+        path: null,
         createdAt: row.createdAt.toISOString(),
       })),
     ];
