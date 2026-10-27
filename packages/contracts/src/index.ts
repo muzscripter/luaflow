@@ -27,5 +27,6 @@ export * from './changelog.js';
 export * from './analytics-ingest.js';
 export * from './analytics-query.js';
 export * from './game-feedback.js';
+export * from './game-memory.js';
 export * from './experimentation.js';
 export * from './market.js';

@@ -63,3 +63,26 @@ export function AnswerCharts({ run }: { run: ConversationRunDto | null }) {
     </div>
   );
 }
+
+/** A line under an answer that suggested memories, linking to where a member keeps them. */
+export function AnswerMemoryNote({ run }: { run: ConversationRunDto | null }) {
+  const { href } = useOrg();
+  if (!run) return null;
+  const saved = run.steps.filter(
+    (step) => step.toolName === 'remember' && step.decision === 'ALLOWED' && !step.isError,
+  );
+  const projectId = saved[0]?.inputSummary?.projectId;
+  if (saved.length === 0 || typeof projectId !== 'string') return null;
+  return (
+    <p className="mt-2 text-xs text-fg-3">
+      Suggested {saved.length === 1 ? 'one thing' : `${saved.length} things`} to remember about this
+      game.{' '}
+      <Link
+        href={href(`/experiences/${projectId}/playbook#memory`)}
+        className="text-fg-2 underline-offset-2 hover:underline"
+      >
+        Keep or dismiss
+      </Link>
+    </p>
+  );
+}

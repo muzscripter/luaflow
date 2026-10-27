@@ -21,6 +21,8 @@ export {
   type McpWorkLog,
   type McpAnalytics,
   type McpInsights,
+  type McpMarket,
+  type McpMemory,
   type McpPlaybook,
   type McpProjects,
   type McpWork,

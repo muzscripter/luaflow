@@ -10,6 +10,7 @@ import {
 } from '@luaflow/playbook';
 import { ChevronDown } from 'lucide-react';
 import { AskAiButton } from '@/components/ai/ask-button';
+import { GameMemoryPanel } from '@/components/playbook/game-memory';
 import { PityCalculator } from '@/components/playbook/pity-calculator';
 import { PriceLadderChecker } from '@/components/playbook/price-ladder';
 import { useOrg } from '@/components/app/org-context';
@@ -225,6 +226,8 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
         )}
         <p className="mt-4 text-xs leading-5 text-fg-3">{data.note}</p>
       </Panel>
+
+      <GameMemoryPanel projectId={data.project.id} />
 
       <Panel
         title="About your game"

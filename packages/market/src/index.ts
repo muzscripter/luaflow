@@ -9,3 +9,4 @@ export {
   type PublicGameStats,
 } from './source.js';
 export { growthScore, risingBand, tierFor } from './scoring.js';
+export { comparePeers, MAX_PEERS, type PeerRow } from './peers.js';

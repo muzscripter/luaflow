@@ -329,6 +329,16 @@ export const AGENT_READ_TOOLS = [
     detail: 'A live chart of one metric, drawn in the answer and opened in Explore.',
   },
   {
+    name: 'get_player_feedback',
+    label: 'Player feedback',
+    detail: 'What live players keep raising in the game’s own feedback, counted into themes.',
+  },
+  {
+    name: 'compare_similar_games',
+    label: 'Similar games',
+    detail: 'Public numbers of similar Roblox games from Market: players, trend, likes, updates.',
+  },
+  {
     name: 'get_retention',
     label: 'Retention cohorts',
     detail: 'Day N retention, revenue or playtime per player by first-play day (ShipLua SDK).',

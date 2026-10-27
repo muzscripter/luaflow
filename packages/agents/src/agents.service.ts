@@ -43,7 +43,7 @@ import { citeStructured, resolveCitations } from './citations.js';
 import { contextWindowFor } from './context-window.js';
 import { CONVERSATION_FINISH_TOOL_SPEC, type AgentModel } from './model-port.js';
 import { ModelRoster } from './model-roster.js';
-import { buildConversationPrompt, buildPrompt } from './prompt.js';
+import { buildConversationPrompt, buildPrompt, type GameMemoryLine } from './prompt.js';
 import { clip, runAgentLoop, type RunnerCaps, type RunnerTool, type StepRecord } from './runner.js';
 import { dueBefore } from './schedules.js';
 
@@ -89,6 +89,8 @@ export interface AgentsServiceOptions {
   maxRunsPerDay?: number;
   /** Holds and charges studio credits around each run (the billing package). */
   meter?: AgentMeter | null;
+  /** What the team keeps about a game, read into the prompt of runs about that game. */
+  memory?: { forPrompt(orgId: string, projectId: string): Promise<GameMemoryLine[]> };
 }
 
 /** The slice of the billing meter runs use; reserve and settle join the caller's transaction. */
@@ -165,6 +167,7 @@ export class AgentsService {
   private readonly maxAgents: number;
   private readonly maxRunsPerDay: number;
   private readonly meter: AgentMeter | null;
+  private readonly memory: AgentsServiceOptions['memory'];
 
   constructor(
     private readonly db: DatabaseClient,
@@ -186,6 +189,7 @@ export class AgentsService {
     this.maxAgents = options.maxAgentsPerOrg ?? 20;
     this.maxRunsPerDay = options.maxRunsPerDay ?? 100;
     this.meter = options.meter ?? null;
+    this.memory = options.memory;
   }
 
   /** What this server can do, for the UI. */
@@ -603,6 +607,10 @@ export class AgentsService {
         : ({ allow: false, reason: denialText(decision.reason) } as const);
     };
     const caps = { maxToolCalls: 12, maxProposals: 4, ...this.caps };
+    const memoryProject =
+      turn?.context.find((item) => item.label === 'experience')?.id ?? run.projectId ?? null;
+    const memory =
+      this.memory && memoryProject ? await this.memory.forPrompt(orgId, memoryProject) : [];
     const prompt = turn
       ? buildConversationPrompt({
           orgName: org.name,
@@ -616,6 +624,7 @@ export class AgentsService {
           reads: offered.filter((tool) => !tool.draft).map((tool) => tool.name),
           proposes: offered.filter((tool) => tool.draft).map((tool) => tool.name),
           caps,
+          memory,
         })
       : buildPrompt({
           orgName: org.name,
@@ -627,6 +636,7 @@ export class AgentsService {
           question: run.question,
           reads: offered.filter((tool) => !tool.draft).map((tool) => tool.name),
           caps,
+          memory,
         });
     let index = 0;
     const onStep = async (step: StepRecord) => {

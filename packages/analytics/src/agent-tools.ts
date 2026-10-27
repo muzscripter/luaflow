@@ -1,6 +1,7 @@
 import type { SaveExperimentRequest } from '@luaflow/contracts';
 import type { MembershipContext } from '@luaflow/orgs';
 import type { ExperimentsService } from './experimentation/experiments.service.js';
+import type { GameFeedbackService } from './feedback/feedback.service.js';
 import type { AnomaliesService } from './query/anomalies.service.js';
 import type { SdkService } from './ingest/sdk.service.js';
 import type { AnalyticsQueryService } from './query/query.service.js';
@@ -15,9 +16,17 @@ export function analyticsAgentTools(services: {
   experiments: ExperimentsService;
   /** SDK setup state, so an agent can check an install without seeing any key. */
   sdk?: SdkService;
+  /** In-game player feedback, counted into themes. */
+  feedback?: GameFeedbackService;
 }) {
-  const { query, anomalies, experiments, sdk } = services;
+  const { query, anomalies, experiments, sdk, feedback } = services;
   return {
+    ...(feedback
+      ? {
+          feedbackThemes: (ctx: MembershipContext, projectId: string, days: number) =>
+            feedback.themes(ctx, projectId, days),
+        }
+      : {}),
     ...(sdk
       ? {
           sdkStatus: async (ctx: MembershipContext, projectId: string) => {
