@@ -1,10 +1,10 @@
 import type { NextRequest } from 'next/server';
-import { macInstaller, safeOrigin } from '@/lib/studio-install';
+import { macInstaller, publicOrigin } from '@/lib/studio-install';
 
 export const dynamic = 'force-dynamic';
 
 export function GET(request: NextRequest) {
-  const origin = safeOrigin(request.nextUrl.origin, 'http://localhost:3000');
+  const origin = publicOrigin(request);
   return new Response(macInstaller(origin), {
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
   });

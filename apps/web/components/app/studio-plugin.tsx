@@ -68,8 +68,8 @@ export function StudioPluginPanel() {
             <CopyLine label="macOS (Terminal)" value={commands.mac} />
             <p className="text-xs text-fg-3">
               The command removes old LuaFlow copies, so the plugin never loads twice. Then restart
-              Studio: close every Studio window and open it again. The ShipLua panel opens by
-              itself the first time; after that it is under Plugins → Open ShipLua.
+              Studio: close every Studio window and open it again. The ShipLua panel opens by itself
+              the first time; after that it is under Plugins → Open ShipLua.
             </p>
             <p className="flex flex-wrap items-center gap-2 text-xs text-fg-3">
               <span>Or download the file and move it into Studio’s Plugins folder.</span>
