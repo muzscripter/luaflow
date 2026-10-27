@@ -1,0 +1,41 @@
+{
+  "valid": [
+    "Session",
+    "Quest:Complete:Dragon",
+    "Complete:World1:Level3",
+    "Source:Coins:Reward:DailyLogin",
+    "GamePass:123456789",
+    "a",
+    "A:B:C:D:E",
+    "Shop. v1.2-beta_3",
+    "with space:and.dot",
+    "onboarding_v2",
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV",
+    " ",
+    "-:_:.",
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV:abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV:abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV:xxxxxxxxxxxxx"
+  ],
+  "invalid": [
+    "",
+    ":",
+    "Quest:",
+    ":Quest",
+    "Quest::Complete",
+    "A:B:C:D:E:F",
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVW",
+    "Quest/Complete",
+    "Quest,Complete",
+    "Quest\tComplete",
+    "Quest\nComplete",
+    "Quest\n",
+    "Qu\u00e9te",
+    "\u7a7a",
+    "Emoji\ud83d\ude00",
+    "Price:$5",
+    "Tag#1",
+    "a+b",
+    "(paren)",
+    "quote\"s",
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV:abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV:abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV:xxxxxxxxxxxxxx"
+  ]
+}
