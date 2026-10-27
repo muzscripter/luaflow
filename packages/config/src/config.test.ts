@@ -115,7 +115,8 @@ describe('loadConfig', () => {
   it('picks the assistant provider and needs a key for Claude', () => {
     expect(loadConfig(base).assistant).toMatchObject({
       provider: 'mock',
-      model: 'claude-opus-5-5',
+      model: 'claude-haiku-5-5',
+      models: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'],
     });
     expect(loadConfig({ ...base, ANTHROPIC_API_KEY: 'sk-test' }).assistant.provider).toBe(
       'anthropic',

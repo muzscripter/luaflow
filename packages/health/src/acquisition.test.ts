@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { adviseFromMix, buildMix, classifySource, sourceLabel } from './acquisition.js';
+import {
+  STARTER_STEPS,
+  adviseFromMix,
+  buildMix,
+  classifySource,
+  sourceLabel,
+} from './acquisition.js';
 
 const at = new Date('2026-10-27T00:00:00Z');
 
@@ -76,5 +82,13 @@ describe('adviseFromMix', () => {
   it('waits for enough players and for any data at all', () => {
     expect(adviseFromMix(mix(50, 40, 10), 'Obby').verdict).toBe('collect_more_data');
     expect(adviseFromMix(null, 'Obby').verdict).toBe('no_source_data');
+  });
+
+  it('tells a new game to fix, playtest, then run a small test, never to wait for retention', () => {
+    for (const result of [adviseFromMix(null, 'Obby'), adviseFromMix(mix(5, 0, 3), 'Obby')]) {
+      expect(result.advice).toEqual(STARTER_STEPS);
+      expect(result.advice.join(' ')).toMatch(/small sponsored ad test/);
+      expect(`${result.headline} ${result.advice.join(' ')}`).not.toMatch(/20%/);
+    }
   });
 });

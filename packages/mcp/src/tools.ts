@@ -724,7 +724,7 @@ function insightTools(insights: McpInsights): Tool[] {
     {
       name: 'get_ad_readiness',
       title: 'Advertising readiness',
-      description: `Whether a small paid promotion test is reasonable yet, from measured crash rate and retention against Roblox benchmarks or ShipLua's stated rules of thumb. Answers one of: small test, fix onboarding first, fix stability first, collect more data. It cannot see ad accounts, spend or attribution. ${METRICS_NOTE}`,
+      description: `What to do about ad spend, from where new players come from (Roblox acquisition sources: Home recommendations versus ads). Retention is context only, never a gate. For a new or small game the advice is: fix obvious problems, get real people to play, then a small capped ad test to collect real data. It cannot see ad accounts, spend or attribution. ${METRICS_NOTE}`,
       input: z.object({ projectId: IdSchema }).strict(),
       action: 'analytics.read',
       run: (caller, args) =>

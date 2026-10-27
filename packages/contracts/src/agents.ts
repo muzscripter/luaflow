@@ -306,7 +306,7 @@ export const AGENT_READ_TOOLS = [
   {
     name: 'get_ad_readiness',
     label: 'Ad readiness',
-    detail: 'Whether a small paid test makes sense yet, from measured retention and stability.',
+    detail: 'What to do about ad spend, from where new players come from.',
   },
   {
     name: 'query_analytics',

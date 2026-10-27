@@ -18,6 +18,18 @@ export const HOME_OVER_ADS = 1.5;
 export const ADS_DOMINANT = 0.5;
 export const HOME_WEAK = 0.15;
 
+/**
+ * The order for a new or small game: fix what is plainly broken, get real people to play, then a
+ * small capped ad test whose job is to collect real data. Low retention on a handful of players is
+ * never a reason to wait: those numbers are not a rate yet, and the test is how to get one.
+ */
+export const STARTER_STEPS = [
+  'Fix the obvious problems first: errors in the output and anything that breaks or confuses the first few minutes.',
+  'Get 10 to 20 real people to play (friends, a Discord or group) and watch where they get stuck or leave.',
+  'Then run a small sponsored ad test with a daily cap for a few days. Its job is to bring enough real players to measure, not to be profitable yet.',
+  'After the test, look at day 1 retention and where players quit, fix the biggest drop, and test again.',
+];
+
 /** Roblox's source names are not documented as API values, so match loosely on the words. */
 export function classifySource(source: string): AcquisitionGroup | 'returning' {
   const key = source.toLowerCase().replace(/[^a-z]/g, '');
@@ -93,8 +105,8 @@ export function adviseFromMix(
   if (!mix || mix.sources.length === 0) {
     return {
       verdict: 'no_source_data',
-      headline: `Roblox hasn’t returned where ${game}’s players come from yet. ShipLua reads acquisition sources once a day after analytics are connected.`,
-      advice: [],
+      headline: `Roblox hasn’t returned where ${game}’s players come from yet, so there’s no traffic mix to judge spend against. For a new game the usual order is below.`,
+      advice: STARTER_STEPS,
     };
   }
   const share = (group: AcquisitionGroup) => mix.groups.find((g) => g.group === group)?.share ?? 0;
@@ -103,12 +115,14 @@ export function adviseFromMix(
   if (mix.totalPlayers < MIN_PLAYERS) {
     return {
       verdict: 'collect_more_data',
-      headline: `Only ${mix.totalPlayers.toLocaleString('en')} new players in ${mix.days} days, too few to read the mix reliably.`,
-      advice: [
+      headline: `Only ${mix.totalPlayers.toLocaleString('en')} new players in ${mix.days} days, too few to read the mix or retention reliably. That calls for more players, not for waiting.`,
+      advice:
         ads > 0
-          ? 'Keep any ad test small and capped until there are more players to compare.'
-          : 'A small, capped sponsored test is a cheap way to get enough players to read the mix.',
-      ],
+          ? [
+              'Keep the ad test small and capped until there are enough players to compare.',
+              ...STARTER_STEPS.slice(3),
+            ]
+          : STARTER_STEPS,
     };
   }
   if (ads === 0) {
