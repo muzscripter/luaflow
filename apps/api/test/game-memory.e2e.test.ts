@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.js';
 
@@ -36,18 +37,20 @@ describe('game memory', () => {
     expect(mine.json<Memory>()).toMatchObject({ status: 'KEPT', fromAi: false });
 
     // What the AI's remember tool writes: a suggestion tied to its run.
-    const suggestion = await t.db.gameMemory.create({
-      data: {
-        id: randomUUID(),
-        orgId,
-        projectId,
-        kind: 'AVOID',
-        text: 'No paid loot boxes',
-        status: 'SUGGESTED',
-        createdById: owner.userId,
-        agentRunId: randomUUID(),
-      },
-    });
+    const suggestion = await withTenant(t.db, orgId, (tx) =>
+      tx.gameMemory.create({
+        data: {
+          id: randomUUID(),
+          orgId,
+          projectId,
+          kind: 'AVOID',
+          text: 'No paid loot boxes',
+          status: 'SUGGESTED',
+          createdById: owner.userId,
+          agentRunId: randomUUID(),
+        },
+      }),
+    );
     const listed = (await call(t, owner, 'GET', base)).json<{ items: Memory[] }>().items;
     expect(listed.map((item) => item.status).sort()).toEqual(['KEPT', 'SUGGESTED']);
     expect(listed.find((item) => item.id === suggestion.id)?.fromAi).toBe(true);

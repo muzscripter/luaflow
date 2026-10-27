@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
 
@@ -86,20 +87,22 @@ describe('inbox', () => {
     const projectId = project.json<{ project: { id: string } }>().project.id;
     const day = new Date(Date.now() - 86_400_000);
     day.setUTCHours(0, 0, 0, 0);
-    await t.db.analyticsAnomaly.create({
-      data: {
-        id: randomUUID(),
-        orgId,
-        projectId,
-        source: 'roblox',
-        metric: 'DailyActiveUsers',
-        day,
-        value: 600,
-        expected: 1000,
-        score: -5,
-        direction: 'down',
-      },
-    });
+    await withTenant(t.db, orgId, (tx) =>
+      tx.analyticsAnomaly.create({
+        data: {
+          id: randomUUID(),
+          orgId,
+          projectId,
+          source: 'roblox',
+          metric: 'DailyActiveUsers',
+          day,
+          value: 600,
+          expected: 1000,
+          score: -5,
+          direction: 'down',
+        },
+      }),
+    );
     const alerts = (await inbox(owner)).items.filter((item) => item.kind === 'ALERT');
     expect(alerts).toHaveLength(1);
     expect(alerts[0]).toMatchObject({
