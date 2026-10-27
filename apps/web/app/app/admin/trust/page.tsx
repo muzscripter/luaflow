@@ -589,7 +589,7 @@ function AnnouncementForm({ onDone }: { onDone: () => void }) {
             id="ann-ends"
             name="endsAt"
             type="datetime-local"
-            className="[color-scheme:dark]"
+           
           />
         </Field>
       </div>

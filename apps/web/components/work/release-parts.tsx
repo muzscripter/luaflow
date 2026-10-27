@@ -225,7 +225,7 @@ export function NewReleaseDialog({
                     id="release-date"
                     name="targetDate"
                     type="date"
-                    className="[color-scheme:dark]"
+                   
                   />
                 </Field>
                 <Field label="Experience" htmlFor="release-project" error={fieldErrors.projectId}>

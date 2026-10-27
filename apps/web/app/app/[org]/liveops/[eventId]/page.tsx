@@ -103,7 +103,7 @@ function Settings({ event }: { event: LiveOpsEventDetailDto }) {
         id="event-start-edit"
         type="datetime-local"
         defaultValue={toLocalInput(event.startsAt)}
-        className="[color-scheme:dark]"
+       
         onBlur={(e) => {
           const startsAt = fromLocalInput(e.target.value);
           if (startsAt && startsAt !== event.startsAt) save({ startsAt });
@@ -116,7 +116,7 @@ function Settings({ event }: { event: LiveOpsEventDetailDto }) {
         id="event-end-edit"
         type="datetime-local"
         defaultValue={toLocalInput(event.endsAt)}
-        className="[color-scheme:dark]"
+       
         onBlur={(e) => {
           const endsAt = fromLocalInput(e.target.value);
           if (endsAt && endsAt !== event.endsAt) save({ endsAt });

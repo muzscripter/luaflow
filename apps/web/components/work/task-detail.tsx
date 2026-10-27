@@ -381,7 +381,7 @@ export function TaskDetail({
                 aria-label="Due date"
                 defaultValue={task.dueDate ?? ''}
                 onChange={(event) => update({ dueDate: event.target.value || null })}
-                className="h-8 [color-scheme:dark]"
+                className="h-8"
               />
             ) : (
               <span className="px-1.5">{task.dueDate ? formatDay(task.dueDate) : 'None'}</span>
