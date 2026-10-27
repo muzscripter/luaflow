@@ -141,6 +141,7 @@ import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
+import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { AnalyticsIngestModule } from './modules/analytics/ingest.module.js';
 import { IngestService, SdkService } from '@luaflow/analytics';
@@ -929,6 +930,7 @@ export class AppModule {
         GameHealthModule,
         InsightsModule,
         AnalyticsIngestModule,
+        ExperimentationModule,
         PublicModule,
         TrustModule,
         WorkModule,
