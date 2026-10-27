@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import { McpGuide } from '@/components/site/mcp-guide';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BRAND_BUTTON } from '@/components/site/cta';
@@ -169,7 +170,8 @@ export function AgentCards() {
           <CursorPanel />
         </AgentCard>
       </div>
-      <div className="site-reveal mt-8 flex flex-col items-center gap-3 text-center">
+      <McpGuide />
+      <div className="site-reveal mt-12 flex flex-col items-center gap-3 text-center">
         <Button asChild size="lg" className={BRAND_BUTTON}>
           <Link href="/app">
             Connect your agent <ArrowRight />

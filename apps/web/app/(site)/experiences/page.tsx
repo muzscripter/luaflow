@@ -1,9 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ExperienceSphere } from '@/components/site/experience-sphere';
-import { CountUp } from '@/components/site/fx/count-up';
-import { GameMarquee } from '@/components/site/game-marquee';
+import { ExperienceStage } from '@/components/site/experience-stage';
 import { Button } from '@/components/ui/button';
 import { getExampleGames } from '@/lib/example-games';
 
@@ -14,36 +12,14 @@ export const metadata: Metadata = {
 
 export default async function ExperiencesPage() {
   const examples = await getExampleGames();
-  const playing = examples.reduce((total, game) => total + game.playing, 0);
 
   return (
     <>
-      <div className="mx-auto max-w-[1200px] px-4 pt-16 pb-6 sm:px-6 md:pt-24">
-        <p className="t-eyebrow motion-safe:animate-fade-up">Experiences</p>
-        <h1 className="t-hero mt-3 max-w-[18ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
-          Popular on Roblox right now
-        </h1>
-        {examples.length > 0 ? (
-          <p className="t-lead mt-5 max-w-xl text-fg-3 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
-            <CountUp
-              value={playing}
-              format="integer"
-              delay={200}
-              duration={1800}
-              className="font-medium text-fg tabular-nums"
-            />{' '}
-            people are playing these {examples.length} games right now. Drag the sphere to look
-            around. Public Roblox games, shown as examples, not ShipLua customers.
-          </p>
-        ) : null}
-      </div>
-
       {examples.length > 0 ? (
-        <section className="pt-6 pb-16 md:pb-24">
-          <ExperienceSphere games={examples} fallback={<GameMarquee games={examples} />} />
-        </section>
+        <ExperienceStage games={examples} />
       ) : (
-        <div className="mx-auto max-w-[1200px] px-4 pb-12 sm:px-6">
+        <div className="mx-auto max-w-[1200px] px-4 pt-24 pb-12 sm:px-6">
+          <h1 className="t-hero mb-8">Popular on Roblox right now</h1>
           <div className="rounded-xl bg-surface px-6 py-14 text-center hairline">
             <p className="text-[15px] text-fg">Roblox did not answer just now.</p>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-fg-3">

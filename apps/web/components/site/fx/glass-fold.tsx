@@ -5,6 +5,7 @@
 // honours reduced motion, and cleans up its context.
 
 import { useEffect, useRef } from 'react';
+import { isBrave } from './browser';
 
 export interface GlassFoldProps {
   /** The body of each glass pane. */
@@ -204,7 +205,8 @@ export function GlassFold({
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
 
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // One still frame with reduced motion, and in Brave, where animating it makes the page lag.
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || isBrave();
     let drawn = 0;
     const loop = (now: number) => {
       if (now - drawn >= FRAME_MS) {

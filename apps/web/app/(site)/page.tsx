@@ -6,6 +6,7 @@ import { BRAND_BUTTON } from '@/components/site/cta';
 import { Faq } from '@/components/site/faq';
 import { GlassFold } from '@/components/site/fx/glass-fold';
 import { LogoCloud } from '@/components/site/logo-cloud';
+import { MarketSection } from '@/components/site/market-section';
 import { RevenuePreview } from '@/components/site/preview/revenue-preview';
 import { ExperimentPreview } from '@/components/site/preview/experiment-preview';
 import { FunnelPreview } from '@/components/site/preview/funnel-preview';
@@ -229,6 +230,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <MarketSection />
 
       <AgentCards />
 

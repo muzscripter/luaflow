@@ -853,3 +853,9 @@ html[data-theme='light'] .app-sidebar {
     transform: scale(0.97);
   }
 }
+
+/* Brave lags on big animated blurs, so reveals there only fade and slide. */
+html[data-browser='brave'] .site-reveal,
+html[data-browser='brave'] .site-stagger > * {
+  filter: none !important;
+}

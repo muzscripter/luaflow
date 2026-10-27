@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import InfiniteMenu, { type InfiniteMenuItem } from '@/components/site/reactbits/InfiniteMenu';
+import { cn } from '@/lib/cn';
 import type { ExampleGame } from '@/lib/example-games';
 import { formatCompact } from '@/lib/format';
 
@@ -15,9 +16,12 @@ import { formatCompact } from '@/lib/format';
 export function ExperienceSphere({
   games,
   fallback,
+  className,
 }: {
   games: ExampleGame[];
   fallback: ReactNode;
+  /** Sets the sphere's height; defaults to a fixed block. */
+  className?: string;
 }) {
   const [mode, setMode] = useState<'pending' | 'sphere' | 'fallback'>('pending');
 
@@ -42,7 +46,7 @@ export function ExperienceSphere({
   if (mode === 'fallback' || items.length < 4) return <>{fallback}</>;
 
   return (
-    <div className="relative h-[520px] w-full sm:h-[600px]">
+    <div className={cn('relative h-[520px] w-full sm:h-[600px]', className)}>
       {mode === 'sphere' ? (
         <InfiniteMenu
           items={items}
