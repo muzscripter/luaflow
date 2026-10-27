@@ -35,6 +35,7 @@ const HOLD_LABELS: Record<MeterPurposeDto, string> = {
   agent_run: 'An agent run',
   assistant_run: 'An experience assistant run',
   ai_review: 'An AI script review',
+  ai_fix: 'AI fix suggestions in Studio',
 };
 
 const shortDate = (iso: string) =>

@@ -1,6 +1,8 @@
 import { gunzipSync } from 'node:zlib';
 import type { AssistantService } from '@luaflow/assistant';
-import type { ReviewService } from '@luaflow/review';
+import type { FixService, ReviewService } from '@luaflow/review';
+import { listFixSignals, type HealthService, type InsightsService } from '@luaflow/health';
+import { parseStudioSnapshot, type SourceScript } from '@luaflow/guardian';
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   StudioAuditQuerySchema,
@@ -35,6 +37,15 @@ import {
   type StudioPreferencesDto,
   type UpdateStudioPreferences,
   type StudioTokenDto,
+  StudioFixDecisionParamsSchema,
+  StudioFixDecisionSchema,
+  StudioFixParamsSchema,
+  StudioFixQuerySchema,
+  StudioSnapshotSchema,
+  type FixSignalDto,
+  type FixSuggestionDto,
+  type StudioFixDecision,
+  type StudioFixQuery,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ExperienceCandidatesService } from '@luaflow/projects';
@@ -61,6 +72,9 @@ import {
   ASSISTANT,
   AUDITS,
   EXPERIENCE_CANDIDATES,
+  FIXES,
+  HEALTH,
+  INSIGHTS,
   ORGS,
   REVIEWS,
   STUDIO,
@@ -84,6 +98,9 @@ export class StudioController {
     @Inject(ASSISTANT) private readonly assistant: AssistantService,
     @Inject(REVIEWS) private readonly reviews: ReviewService,
     @Inject(EXPERIENCE_CANDIDATES) private readonly candidates: ExperienceCandidatesService,
+    @Inject(FIXES) private readonly fixes: FixService,
+    @Inject(HEALTH) private readonly health: HealthService,
+    @Inject(INSIGHTS) private readonly insights: InsightsService,
   ) {}
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
@@ -185,18 +202,7 @@ export class StudioController {
     @Meta() meta: RequestMeta,
   ): Promise<AuditReportDto> {
     const { ctx, project } = await this.principal(request);
-    const raw = request.body;
-    if (!Buffer.isBuffer(raw) || raw.length === 0) {
-      throw new AppError('validation_failed', 'Send the place snapshot as the request body.');
-    }
-    let body: Buffer = raw;
-    if (request.headers['content-encoding'] === 'gzip') {
-      try {
-        body = gunzipSync(body, { maxOutputLength: MAX_UPLOAD_BYTES });
-      } catch {
-        throw new AppError('payload_too_large', 'The snapshot is larger than 50 MB or damaged.');
-      }
-    }
+    const body = snapshotBody(request);
     return this.audits.runUpload(
       ctx,
       project.id,
@@ -243,6 +249,80 @@ export class StudioController {
   ): Promise<{ run: AssistantRunDto }> {
     const { ctx, project } = await this.principal(request);
     return { run: await this.assistant.getRun(ctx, project.id, params.runId) };
+  }
+
+  // ───────────── Plugin: AI fix suggestions ─────────────
+
+  /** Crashes and metric drops of the connected experience that a fix can be asked for. */
+  @Public()
+  @Get('studio/fix-signals')
+  async fixSignals(
+    @Req() request: FastifyRequest,
+  ): Promise<{ available: boolean; items: FixSignalDto[] }> {
+    const { ctx, project } = await this.principal(request);
+    return {
+      available: this.fixes.available,
+      items: await listFixSignals(this.health, this.insights, ctx, project.id),
+    };
+  }
+
+  /**
+   * Body: the snapshot JSON, as for checks. The signal is read again from stored data, so the
+   * problem the model sees is ShipLua's, never text from the plugin.
+   */
+  @Public()
+  @Post('studio/fixes')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: { ...aiRateLimit, max: 6 } })
+  async requestFix(
+    @Req() request: FastifyRequest,
+    @Query(new ZodValidationPipe(StudioFixQuerySchema)) query: StudioFixQuery,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ fix: FixSuggestionDto }> {
+    const { ctx, project } = await this.principal(request);
+    const signal = (await listFixSignals(this.health, this.insights, ctx, project.id)).find(
+      (s) => s.id === query.signalId,
+    );
+    if (!signal) {
+      throw new AppError('not_found', 'That problem is no longer listed. Refresh and pick again.');
+    }
+    const scripts = readScripts(snapshotBody(request));
+    return { fix: await this.fixes.request(ctx, { projectId: project.id, signal, scripts }, meta) };
+  }
+
+  @Public()
+  @Get('studio/fixes/:fixId')
+  async getFix(
+    @Req() request: FastifyRequest,
+    @Param(new ZodValidationPipe(StudioFixParamsSchema)) params: { fixId: string },
+  ): Promise<{ fix: FixSuggestionDto }> {
+    const { ctx, project } = await this.principal(request);
+    return { fix: await this.fixes.get(ctx, project.id, params.fixId) };
+  }
+
+  /** The plugin reports what the person did with one edit; ShipLua never applies edits. */
+  @Public()
+  @Post('studio/fixes/:fixId/proposals/:index/decision')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute' } })
+  async decideFix(
+    @Req() request: FastifyRequest,
+    @Param(new ZodValidationPipe(StudioFixDecisionParamsSchema))
+    params: { fixId: string; index: number },
+    @Body(new ZodValidationPipe(StudioFixDecisionSchema)) body: StudioFixDecision,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ fix: FixSuggestionDto }> {
+    const { ctx, project } = await this.principal(request);
+    return {
+      fix: await this.fixes.decide(
+        ctx,
+        project.id,
+        params.fixId,
+        params.index,
+        body.decision,
+        meta,
+      ),
+    };
   }
 
   // ───────────── Website ─────────────
@@ -329,4 +409,37 @@ export class StudioController {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.studio.revokeToken(ctx, params.tokenId, meta);
   }
+}
+
+/** The plugin's snapshot body as bytes, unzipped when it was sent gzip-encoded. */
+function snapshotBody(request: FastifyRequest): Buffer {
+  const raw = request.body;
+  if (!Buffer.isBuffer(raw) || raw.length === 0) {
+    throw new AppError('validation_failed', 'Send the place snapshot as the request body.');
+  }
+  if (request.headers['content-encoding'] !== 'gzip') {
+    return raw;
+  }
+  try {
+    return gunzipSync(raw, { maxOutputLength: MAX_UPLOAD_BYTES });
+  } catch {
+    throw new AppError('payload_too_large', 'The snapshot is larger than 50 MB or damaged.');
+  }
+}
+
+function readScripts(body: Buffer): SourceScript[] {
+  let json: unknown;
+  try {
+    json = JSON.parse(body.toString('utf8'));
+  } catch {
+    throw new AppError('validation_failed', 'The snapshot from Studio could not be read.');
+  }
+  const parsed = StudioSnapshotSchema.safeParse(json);
+  if (!parsed.success) {
+    throw new AppError(
+      'validation_failed',
+      'The snapshot from Studio is not in the expected format. Update the ShipLua plugin.',
+    );
+  }
+  return parseStudioSnapshot(parsed.data).scripts;
 }
