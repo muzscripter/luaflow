@@ -1,6 +1,11 @@
 'use client';
 
-import type { TaskDetailDto, TaskDraftDto, TaskDraftListDto } from '@luaflow/contracts';
+import type {
+  TaskDetailDto,
+  TaskDraftDto,
+  TaskDraftListDto,
+  UpdateDetails as UpdateDetailsDto,
+} from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -13,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Tag } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError, apiFetch } from '@/lib/api';
-import { plural, timeAgo } from '@/lib/format';
+import { formatDateTime, plural, timeAgo } from '@/lib/format';
 import { eventWindow } from '@/lib/liveops';
 import { PRIORITY_LABEL, STATUS_LABEL, formatDay, workKeys } from '@/lib/work';
 import { PriorityIcon } from './icons';
@@ -66,7 +71,9 @@ export function DraftList({
   const canDecide = (draft: TaskDraftDto) =>
     can('task.write') &&
     (draft.kind !== 'RELEASE_PLAN' || can('release.manage')) &&
-    (draft.kind !== 'EVENT_PLAN' || can('liveops.manage'));
+    (draft.kind !== 'EVENT_PLAN' || can('liveops.manage')) &&
+    // A game update with a lead-up event creates that event too.
+    (!gameUpdate(draft)?.preUpdateEvent || can('liveops.manage'));
   const refresh = () => {
     onChanged?.();
     return queryClient.invalidateQueries({ queryKey: workKeys.all(org.id) });
@@ -130,7 +137,7 @@ export function DraftList({
                   : `/liveops/${draft.created.id}`,
               )
             : null;
-          const requester = `${draft.source} ${ASKS[draft.kind]} for ${draft.proposedBy.displayName}, ${timeAgo(draft.createdAt)}`;
+          const requester = `${draft.source} ${gameUpdate(draft) ? 'proposes a game update' : ASKS[draft.kind]} for ${draft.proposedBy.displayName}, ${timeAgo(draft.createdAt)}`;
           const actions = decided ? (
             <span className="text-xs text-fg-3">
               {draft.status === 'ACCEPTED' ? (
@@ -188,7 +195,7 @@ export function DraftList({
             return (
               <li key={draft.id}>
                 <Plan
-                  kind={PLAN_KIND[draft.kind]}
+                  kind={gameUpdate(draft) ? 'Game update' : PLAN_KIND[draft.kind]}
                   title={draft.title}
                   objective={
                     'objective' in draft.payload.plan ? draft.payload.plan.objective : undefined
@@ -249,10 +256,17 @@ const PLAN_KIND: Record<TaskDraftDto['kind'], string> = {
   WORK_PLAN: 'Work plan',
 };
 
+/** The go-live details when a release plan is a planned game update. */
+export function gameUpdate(draft: TaskDraftDto): UpdateDetailsDto | null {
+  return draft.payload?.kind === 'RELEASE_PLAN' ? (draft.payload.plan.update ?? null) : null;
+}
+
 /** The plan's date line, e.g. "Target Oct 31." */
 function planWhen(draft: TaskDraftDto): string | null {
   const payload = draft.payload;
   if (!payload || payload.kind === 'TASK_UPDATE') return null;
+  if (payload.kind === 'RELEASE_PLAN' && payload.plan.update)
+    return `Goes live ${formatDateTime(payload.plan.update.releaseAt)}.`;
   if (payload.kind === 'RELEASE_PLAN')
     return payload.plan.targetDate
       ? `Target ${formatDay(payload.plan.targetDate)}.`
@@ -300,8 +314,61 @@ function PlanBody({
           Promotion: {payload.plan.promotionPlan}
         </p>
       ) : null}
+      {payload.kind === 'RELEASE_PLAN' && payload.plan.update ? (
+        <UpdateDetails update={payload.plan.update} />
+      ) : null}
       <Links draft={draft} />
     </>
+  );
+}
+
+/** When a planned game update goes live and why, its codes, lead-up event and evidence. */
+function UpdateDetails({ update }: { update: UpdateDetailsDto }) {
+  const lead = update.preUpdateEvent;
+  return (
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+      <dt className="text-fg-3">Goes live</dt>
+      <dd className="text-fg">
+        {formatDateTime(update.releaseAt)}
+        <span className="block text-fg-3">{update.timingReason}</span>
+      </dd>
+      {lead ? (
+        <>
+          <dt className="text-fg-3">Lead-up</dt>
+          <dd className="text-fg">
+            {lead.name}, {formatDateTime(lead.startsAt)} to {formatDateTime(lead.endsAt)}
+            {lead.promotionPlan ? (
+              <span className="block text-fg-3">{lead.promotionPlan}</span>
+            ) : null}
+          </dd>
+        </>
+      ) : null}
+      {update.codes && update.codes.length > 0 ? (
+        <>
+          <dt className="text-fg-3">Codes</dt>
+          <dd className="flex flex-wrap gap-1">
+            {update.codes.map((code) => (
+              <Tag key={code.code} className="font-mono">
+                {code.code}
+                <span className="font-sans text-fg-3">{code.reward}</span>
+              </Tag>
+            ))}
+          </dd>
+        </>
+      ) : null}
+      {update.evidence && update.evidence.length > 0 ? (
+        <>
+          <dt className="text-fg-3">Based on</dt>
+          <dd>
+            <ul className="list-disc space-y-0.5 pl-4 text-fg-2 marker:text-fg-3">
+              {update.evidence.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </dd>
+        </>
+      ) : null}
+    </dl>
   );
 }
 

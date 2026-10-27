@@ -27,6 +27,7 @@ export * from './trust.js';
 export * from './changelog.js';
 export * from './analytics-ingest.js';
 export * from './analytics-query.js';
+export * from './update-planner.js';
 export * from './game-feedback.js';
 export * from './game-memory.js';
 export * from './experimentation.js';

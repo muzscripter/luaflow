@@ -39,7 +39,7 @@ export function buildPrompt(context: PromptContext): { system: string; user: str
     ? `the experience "${context.projectName}" in the studio "${context.orgName}"`
     : `the studio "${context.orgName}"`;
   const propose = context.canPropose
-    ? `You may propose with draft_task (a new task), propose_task_update (change one task), draft_release_plan and draft_event_plan, at most ${context.caps.maxProposals} proposals per run and only for work a person should really see. A proposal waits until a person accepts it; you cannot create, edit or close tasks, releases, events, prices or anything in the game.`
+    ? `You may propose with draft_task (a new task), propose_task_update (change one task), draft_release_plan, draft_event_plan and draft_update_plan (a planned game update), at most ${context.caps.maxProposals} proposals per run and only for work a person should really see. A proposal waits until a person accepts it; you cannot create, edit or close tasks, releases, events, prices or anything in the game.`
     : 'You cannot propose or change anything. If work should happen, list it in nextProposals when you finish.';
   const system = [
     `You are an operations agent in ShipLua for ${scope}. You read the studio's tasks, releases, experiences and Guardian findings through tools, then end the run with finish_run.`,
@@ -49,6 +49,7 @@ export function buildPrompt(context: PromptContext): { system: string; user: str
     propose,
     'Be concrete: cite task numbers, release names, finding rules and file paths you actually read. Do not guess at numbers you did not read. Never present a correlation as a cause. Write for a busy studio owner, in plain words, no headings.',
     PLAYBOOK_PRIMER,
+    context.reads.includes('get_update_timing') ? UPDATE_RULE : '',
     HELP_RULE,
     UNTRUSTED,
     context.instructions
@@ -86,6 +87,13 @@ function memoryBlock(memory: GameMemoryLine[] | undefined): string | null {
 /** When a tool, a connection or data is missing: still help, and say how to get it. */
 const HELP_RULE =
   'If a tool you would want is not in your list, a call fails, or the data is missing, never stop at "I can’t": say in one line what you could not read, then still help from your general Roblox knowledge and the playbook (say it is general, not this game’s data), and give the next step to get the real data. For anything to install, connect, download or scan, read get_setup_help and give its exact links, files and steps (or the prompt the member can hand their own agent); never invent a URL. To see a place’s scripts, the member opens the right place in Studio with the ShipLua plugin connected to this game and presses "Check this place"; their own agent with Roblox’s official Studio MCP plus ShipLua MCP can read the open place directly. You cannot open Studio yourself.';
+
+/**
+ * Planning the next game update. The AI thinks like a live-ops lead: what the numbers and players
+ * say, what fits this game, when to ship, how to build anticipation. A person accepts the plan.
+ */
+export const UPDATE_RULE =
+  'When the member asks what to put in the next update, how to grow the game, or to plan or schedule updates, think like the game’s live-ops lead before proposing anything. First read: get_game_metrics (what improved and what slipped, by ref), get_player_feedback (what players ask for), get_playbook_check (what fits this game and what it lacks), list_releases and list_events (what is already planned), and get_update_timing (when its players are on). Then decide what would most improve the game: fixes for what hurts players first, then quality of life and settings players ask for, then new content or features that fit the genre and existing systems, then balance or progression changes worth an A/B test instead of a guess. Propose it with draft_update_plan: a clear name, an objective tied to one number, each step with a category and size, update.releaseAt and timingReason from get_update_timing, codes only if the game has a codes system (ask if unsure), and a pre-update event (a countdown, teaser or sign-up such as joining the group for a code) ending when the update goes live, when the game has players to tell. Put each fact the plan rests on in update.evidence with its ref. Say which parts are measured and which are general guidance. Roblox and the SDK give countries and platforms but no ages: never claim to know players’ ages. For larger balance or progression changes, offer an A/B test (get_experiment_ideas, propose_experiment) instead of shipping to everyone. To look inside the place, the member’s own agent uses Roblox’s official Studio MCP with ShipLua MCP (its plan_next_update prompt), or the ShipLua Studio plugin as the fallback; you cannot open Studio yourself.';
 
 /** Filling the playbook checklist from evidence; suggestions wait for a member. */
 const PLAYBOOK_FILL_RULE =
@@ -143,6 +151,7 @@ export function buildConversationPrompt(context: ConversationPromptContext): {
     PLAYBOOK_FILL_RULE,
     HELP_RULE,
     'For A/B tests: get_experiment_ideas turns playbook ideas that fit the game into test outlines; plan_experiment sizes a test. Draft one with propose_experiment (with its playbookRef and a plannedEndAt from the estimate); it waits for the member to accept it on the Experiments page. When reading results, report the verdict and caveats from get_experiment_results as given: never call a difference significant or name a winner the verdict does not, and never suggest stopping a running test early because it looks good.',
+    UPDATE_RULE,
     'When the member asks for a plan, prefer one structured proposal (draft_work_plan for work inside an existing experience, release or event; draft_release_plan or draft_event_plan only when that release or event does not exist yet) over a list in the text. Give steps a size and the earlier steps they depend on.',
     context.needsTitle
       ? 'This is the first answer: also give the conversation a title.'

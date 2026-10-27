@@ -21,7 +21,8 @@ import { ThoughtLine } from '@/components/ui/thought-line';
 import { DraftList } from '@/components/work/task-drafts';
 import { isActiveRun, useAgentRun } from '@/lib/agents';
 import { formatDateTime, plural, timeAgo } from '@/lib/format';
-import { CONFIDENCE_LABEL, TOOL_LABEL, TRIGGER_LABEL } from './labels';
+import type { TraceStep } from '@/components/ai/thinking-trace';
+import { CONFIDENCE_LABEL, TOOL_LABEL, TOOL_STEP, TRIGGER_LABEL } from './labels';
 
 export const toolLabel = (name: string | null) => (name ? (TOOL_LABEL[name] ?? name) : 'tool');
 
@@ -74,6 +75,44 @@ export function thoughtStep(step: AgentRunStepDto): ThoughtStep & { label: strin
     label: `Read ${toolLabel(step.toolName).toLowerCase()}`,
     description: [input, step.outputSummary, ms].filter(Boolean).join(' · ') || undefined,
   };
+}
+
+/**
+ * A recorded step as a thinking-trace row, in plain words about the game ("Checked game stats").
+ * Model turns are left out: they are the gaps between reads, shown by the live header instead.
+ */
+export function traceStep(step: AgentRunStepDto, live: boolean): TraceStep | null {
+  if (step.kind === 'MODEL') return null;
+  const phrase = step.toolName ? TOOL_STEP[step.toolName] : undefined;
+  const running = live && step.durationMs === null;
+  if (step.decision === 'DENIED') {
+    return {
+      label: `Not allowed: ${toolLabel(step.toolName)}`,
+      detail: step.outputSummary ?? undefined,
+      status: 'pending',
+    };
+  }
+  if (step.isError) {
+    return {
+      label: phrase?.[0] ?? toolLabel(step.toolName),
+      detail: step.outputSummary ?? undefined,
+      status: 'error',
+    };
+  }
+  return {
+    label: phrase ? phrase[running ? 0 : 1] : thoughtStep(step).label,
+    // "ok" says nothing a check mark doesn't.
+    detail: step.outputSummary && step.outputSummary !== 'ok' ? step.outputSummary : undefined,
+    status: running ? 'running' : 'done',
+  };
+}
+
+/** From the first recorded step to the end of the last, or null before any. */
+export function runDurationMs(steps: AgentRunStepDto[]): number | null {
+  const first = steps[0];
+  const last = steps.at(-1);
+  if (!first || !last) return null;
+  return Date.parse(last.createdAt) + (last.durationMs ?? 0) - Date.parse(first.createdAt);
 }
 
 export function RunView({ runId, onBack }: { runId: string; onBack: () => void }) {

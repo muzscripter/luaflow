@@ -719,19 +719,36 @@ end
 local function renderReport(parent: Instance)
 	local run = report.run
 	local findings = report.findings or {}
-	local summary = Ui.card(parent)
+	local summary = Ui.card(parent, if #findings == 0 then Ui.ACCENT else nil)
 	if #findings == 0 then
-		Ui.text(summary, "No problems found", { bold = true, color = Ui.ACCENT })
+		Ui.text(summary, "No problems found", { bold = true, size = 15, color = Ui.ACCENT })
 	else
-		Ui.text(summary, #findings .. (if #findings == 1 then " problem" else " problems") .. " found", { bold = true })
+		Ui.text(summary, #findings .. (if #findings == 1 then " problem" else " problems") .. " found", { bold = true, size = 15 })
+		local counts: { [string]: number } = {}
+		for _, finding in findings do
+			counts[finding.severity] = (counts[finding.severity] or 0) + 1
+		end
+		local stats = {}
+		for _, severity in { "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO" } do
+			if counts[severity] then
+				table.insert(stats, {
+					label = string.lower(severity),
+					value = tostring(counts[severity]),
+					color = Ui.SEVERITY_COLORS[severity],
+				})
+			end
+		end
+		Ui.stats(summary, stats)
 	end
 	local scanned = if run.source then run.source.scriptCount else 0
 	Ui.text(summary, scanned .. " scripts checked · " .. run.findingsOpened .. " new · " .. run.findingsResolved .. " fixed since last check", { size = 12, dim = true })
 
+	if #findings > 0 then
+		Ui.section(parent, "What to fix", "Most serious first. Open a script to jump to the line.")
+	end
 	for _, finding in findings do
 		local card = Ui.card(parent, Ui.SEVERITY_COLORS[finding.severity])
-		local tag = Ui.text(card, finding.severity, { size = 11, bold = true, color = Ui.SEVERITY_COLORS[finding.severity] })
-		tag.TextXAlignment = Enum.TextXAlignment.Left
+		Ui.badge(card, finding.severity, Ui.SEVERITY_COLORS[finding.severity])
 		Ui.text(card, finding.title, { bold = true })
 		Ui.text(card, finding.description, { size = 13 })
 		if finding.recommendation and finding.recommendation.summary then
@@ -746,12 +763,12 @@ local function renderReport(parent: Instance)
 	end
 
 	if review then
+		Ui.section(parent, "AI review")
 		local head = Ui.card(parent, Ui.ACCENT)
-		Ui.text(head, "AI review", { bold = true })
 		if review.status == "QUEUED" or review.status == "RUNNING" then
-			Ui.text(head, "Reading the riskiest scripts. This usually takes a minute or two.", { size = 13, dim = true })
+			Ui.progress(head, "Reading the riskiest scripts. This usually takes a minute or two.")
 		elseif review.status == "FAILED" then
-			Ui.text(head, review.errorMessage or "The AI review failed.", { size = 13 })
+			Ui.notice(parent, "error", review.errorMessage or "The AI review failed.")
 		else
 			if review.summary then
 				Ui.text(head, review.summary, { size = 13 })
@@ -763,12 +780,11 @@ local function renderReport(parent: Instance)
 			for _, item in review.findings or {} do
 				local severity = string.upper(item.severity)
 				local card = Ui.card(parent, Ui.SEVERITY_COLORS[severity])
-				local tag = Ui.text(card, severity .. (if item.confidence == "low" then " · UNSURE" else ""), {
-					size = 11,
-					bold = true,
-					color = Ui.SEVERITY_COLORS[severity],
-				})
-				tag.TextXAlignment = Enum.TextXAlignment.Left
+				local tags = Ui.row(card)
+				Ui.badge(tags, severity, Ui.SEVERITY_COLORS[severity])
+				if item.confidence == "low" then
+					Ui.badge(tags, "Unsure")
+				end
 				Ui.text(card, item.title, { bold = true })
 				Ui.text(card, item.explanation, { size = 13 })
 				Ui.text(card, "Fix: " .. item.fix, { size = 13, dim = true })
@@ -783,29 +799,31 @@ end
 local function renderAnswer(parent: Instance)
 	local output = answer.output
 	local top = Ui.card(parent, Ui.ACCENT)
+	Ui.badge(top, "Answer", Ui.ACCENT)
 	Ui.text(top, output.headline, { bold = true, size = 15 })
 	Ui.text(top, output.summary, { size = 13 })
 	if answer.isMock then
-		Ui.text(top, "Demo answer: no AI provider is connected on the server.", { size = 12, dim = true })
+		Ui.badge(top, "Demo answer")
+		Ui.text(top, "No AI provider is connected on the server.", { size = 12, dim = true })
 	end
 	for _, section in output.sections do
-		Ui.text(parent, section.heading, { bold = true })
-		for _, item in section.items do
+		Ui.section(parent, section.heading)
+		for index, item in section.items do
 			local card = Ui.card(parent)
-			Ui.text(card, item.title, { bold = true, size = 14 })
+			Ui.text(card, index .. ". " .. item.title, { bold = true, size = 14 })
 			Ui.text(card, item.detail, { size = 13 })
 			Ui.text(card, "Why: " .. item.why, { size = 12, dim = true })
 		end
 	end
 	if output.playerMessage then
-		Ui.text(parent, "Message for players", { bold = true })
+		Ui.section(parent, "Message for players", "Copy it into your game’s announcement or group post.")
 		local box = Ui.copyable(parent, output.playerMessage)
 		box.MultiLine = true
 		box.TextWrapped = true
 		box.AutomaticSize = Enum.AutomaticSize.Y
 	end
 	if #output.dataGaps > 0 then
-		Ui.text(parent, "Would answer better with: " .. table.concat(output.dataGaps, " "), { size = 12, dim = true })
+		Ui.notice(parent, "info", "Would answer better with: " .. table.concat(output.dataGaps, " "))
 	end
 	Ui.text(parent, "Suggestions only. Nothing in your game was changed.", { size = 11, dim = true })
 end
@@ -822,8 +840,7 @@ end
 local function renderProposal(parent: Instance, proposal: any)
 	local severity = if proposal.confidence == "high" then "HIGH" elseif proposal.confidence == "medium" then "MEDIUM" else "LOW"
 	local card = Ui.card(parent, Ui.SEVERITY_COLORS[severity])
-	local tag = Ui.text(card, string.upper(proposal.confidence) .. " CONFIDENCE", { size = 11, bold = true, color = Ui.SEVERITY_COLORS[severity] })
-	tag.TextXAlignment = Enum.TextXAlignment.Left
+	Ui.badge(card, proposal.confidence .. " confidence", Ui.SEVERITY_COLORS[severity])
 	Ui.text(card, proposal.title, { bold = true })
 	Ui.text(card, proposal.why, { size = 13 })
 	Ui.text(card, proposal.scriptPath .. ":" .. proposal.line, { size = 12, dim = true, mono = true })
@@ -833,14 +850,14 @@ local function renderProposal(parent: Instance, proposal: any)
 	codeBox(card, proposal.replace)
 	local note = fixNotes[proposal.index]
 	if proposal.decision == "applied" then
-		Ui.text(card, note or "Applied in Studio. Ctrl+Z undoes it if you have not closed Studio.", { size = 12, color = Ui.ACCENT })
+		Ui.notice(card, "success", note or "Applied in Studio. Ctrl+Z undoes it if you have not closed Studio.")
 		return
 	elseif proposal.decision == "dismissed" then
-		Ui.text(card, "Dismissed.", { size = 12, dim = true })
+		Ui.badge(card, "Dismissed")
 		return
 	end
 	if note then
-		Ui.text(card, note, { size = 12, color = Ui.SEVERITY_COLORS.HIGH })
+		Ui.notice(card, "warning", note)
 	end
 	local actions = Ui.row(card)
 	Ui.button(actions, "Open script", function()
@@ -880,7 +897,9 @@ local function renderFixes(current: Link)
 		return
 	end
 	if fixSignals == nil then
-		Ui.text(body, if fixLoading then "Loading problems…" else "", { dim = true })
+		if fixLoading then
+			Ui.progress(body, "Loading problems…")
+		end
 		if not fixLoading then
 			-- Deferred: loading redraws the panel, which must not happen in the middle of a draw.
 			task.defer(loadFixSignals)
@@ -892,11 +911,12 @@ local function renderFixes(current: Link)
 		return
 	end
 	if #fixSignals == 0 then
-		Ui.text(body, "No crash or metric drop right now. Connect Roblox analytics on the website to measure them, or check back after your next release.", { dim = true })
+		Ui.empty(body, "Nothing to fix right now", "No crash or metric drop. Connect Roblox analytics on the website to measure them, or check back after your next release.")
 	end
 	for _, signal in fixSignals do
 		local severity = string.upper(signal.severity)
 		local card = Ui.card(body, Ui.SEVERITY_COLORS[severity])
+		Ui.badge(card, severity, Ui.SEVERITY_COLORS[severity])
 		Ui.text(card, signal.title, { bold = true })
 		Ui.text(card, signal.detail, { size = 13 })
 		if signal.isMock then
@@ -912,23 +932,24 @@ local function renderFixes(current: Link)
 	end)
 	Ui.text(body, "Suggest a fix sends the scripts most related to that problem to Claude with secrets masked. They are kept encrypted until the run ends, then erased.", { size = 11, dim = true })
 	if status then
-		Ui.text(body, status, { dim = true })
+		if busy then
+			Ui.progress(body, status)
+		else
+			Ui.text(body, status, { dim = true })
+		end
 	end
 	if not fix then
 		return
 	end
-	local head = Ui.card(body, Ui.ACCENT)
-	Ui.text(head, "Suggested fixes", { bold = true })
-	if fix.signal then
-		Ui.text(head, "For: " .. fix.signal.title, { size = 12, dim = true })
-	end
+	Ui.section(body, "Suggested fixes", if fix.signal then "For: " .. fix.signal.title else nil)
 	if fix.status == "QUEUED" or fix.status == "RUNNING" then
-		Ui.text(head, "Reading the related scripts. This usually takes a minute or two.", { size = 13, dim = true })
+		Ui.progress(body, "Reading the related scripts. This usually takes a minute or two.")
 		return
 	elseif fix.status == "FAILED" then
-		Ui.text(head, fix.errorMessage or "The suggestions failed.", { size = 13 })
+		Ui.notice(body, "error", fix.errorMessage or "The suggestions failed.")
 		return
 	end
+	local head = Ui.card(body, Ui.ACCENT)
 	if fix.summary then
 		Ui.text(head, fix.summary, { size = 13 })
 	end
@@ -937,7 +958,7 @@ local function renderFixes(current: Link)
 	end
 	Ui.text(head, "Suggestions to check, not proof the edit fixes the problem.", { size = 12, dim = true })
 	if #fix.proposals == 0 then
-		Ui.text(body, "No edit to suggest from these scripts.", { dim = true })
+		Ui.empty(body, "No edit to suggest", "The AI found nothing it could safely change in these scripts.")
 	end
 	for _, proposal in fix.proposals do
 		renderProposal(body, proposal)
@@ -951,22 +972,15 @@ local function renderHome()
 	Ui.text(top, current.org.name .. " · " .. current.user.displayName, { size = 12, dim = true })
 	renderPlaceStatus()
 
-	local tabs = Ui.row(body)
-	Ui.button(tabs, "Check scripts", function()
-		tab = "check"
+	Ui.tabs(body, {
+		{ id = "check", label = "Check" },
+		{ id = "ask", label = "Ask" },
+		{ id = "fix", label = "Fix" },
+	}, tab, function(id)
+		tab = id
 		errorText = nil
 		render()
-	end, { width = 110, primary = tab == "check" })
-	Ui.button(tabs, "Ask", function()
-		tab = "ask"
-		errorText = nil
-		render()
-	end, { width = 60, primary = tab == "ask" })
-	Ui.button(tabs, "Fix problems", function()
-		tab = "fix"
-		errorText = nil
-		render()
-	end, { width = 100, primary = tab == "fix" })
+	end)
 
 	if tab == "check" then
 		if not current.canAudit then
@@ -984,7 +998,11 @@ local function renderHome()
 			end
 		end
 		if status then
-			Ui.text(body, status, { dim = true })
+			if busy then
+				Ui.progress(body, status)
+			else
+				Ui.text(body, status, { dim = true })
+			end
 		end
 		if report then
 			renderReport(body)
@@ -1009,11 +1027,16 @@ local function renderHome()
 			end, { primary = true })
 		end
 		if status then
-			Ui.text(body, status, { dim = true })
+			if busy then
+				Ui.progress(body, status)
+			else
+				Ui.text(body, status, { dim = true })
+			end
 		end
 		if answer then
 			renderAnswer(body)
 		end
+		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update planner for this game on the ShipLua website.", { size = 11, dim = true })
 	end
 
 	local footer = Ui.list(body, 4)
@@ -1028,8 +1051,7 @@ render = function()
 		renderUpdate()
 	end
 	if errorText then
-		local card = Ui.card(body, Ui.SEVERITY_COLORS.CRITICAL)
-		Ui.text(card, errorText, { size = 13 })
+		Ui.notice(body, "error", errorText)
 	end
 	if view == "loading" then
 		header(body)

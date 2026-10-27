@@ -222,6 +222,20 @@ describe('analytics query API', () => {
       segmentId: uuidv7(),
     });
     expect(unknown.statusCode).toBe(404);
+
+    // The update planner's timing: seeded data is weeks old, so no hours, a labelled default.
+    const timing = await call(t, owner, 'GET', `${base}/update-timing`);
+    expect(timing.statusCode, timing.body).toBe(200);
+    const plan = timing.json<{
+      projectId: string;
+      confidence: string;
+      recommended: { reason: string } | null;
+      notes: string[];
+    }>();
+    expect(plan.projectId).toBe(projectId);
+    expect(plan.confidence).toBe('none');
+    expect(plan.recommended?.reason).toBeTruthy();
+    expect(plan.notes.join(' ')).toContain('ages');
   });
 
   it('returns 404 to other studios, even for their own org with this experience', async () => {
@@ -236,6 +250,8 @@ describe('analytics query API', () => {
     const crossed = `/v1/orgs/${otherOrg}/projects/${projectId}/analytics`;
     expect((await call(t, outsider, 'POST', `${crossed}/query`, query)).statusCode).toBe(404);
     expect((await call(t, outsider, 'GET', `${crossed}/dashboards`)).statusCode).toBe(404);
+    expect((await call(t, outsider, 'GET', `${base}/update-timing`)).statusCode).toBe(404);
+    expect((await call(t, outsider, 'GET', `${crossed}/update-timing`)).statusCode).toBe(404);
     expect(
       (await call(t, outsider, 'GET', `${crossed}/products?from=2026-10-10&to=2026-10-11`))
         .statusCode,

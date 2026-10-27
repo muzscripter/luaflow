@@ -37,6 +37,10 @@ export default function DocsHome() {
             a <Link href="/docs/remote-configs">remote config</Link>, without publishing a new place
             version.
           </li>
+          <li>
+            <Link href="/docs/update-planner">Plan your next update</Link>: what to put in it, a
+            lead-up event, and when your players are on to ship it.
+          </li>
         </ol>
 
         <h2>Two kinds of numbers</h2>

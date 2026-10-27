@@ -234,6 +234,17 @@
       background-position: -125% 0;
     }
   }
+  /* A thinking-trace row easing in as the run records it. */
+  @keyframes trace-in {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

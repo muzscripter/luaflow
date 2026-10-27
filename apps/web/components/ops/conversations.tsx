@@ -41,8 +41,6 @@ import {
 import { Checkpoint } from '@/components/ai/checkpoint';
 import { ConversationScroller } from '@/components/ai/conversation';
 import { PromptInput } from '@/components/ai/prompt-input';
-import { TaskSteps, type TaskStepStatus } from '@/components/ai/task';
-import { ChainOfThought } from '@/components/ai/chain-of-thought';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
 import { ModelSelector } from '@/components/ai/model-selector';
@@ -55,7 +53,8 @@ import { Input, Select } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/misc';
 import { DraftList } from '@/components/work/task-drafts';
 import { useWorkLookups } from '@/components/work/task-parts';
-import { thoughtStep } from '@/components/ops/run-view';
+import { runDurationMs, traceStep } from '@/components/ops/run-view';
+import { ThinkingTrace, type TraceStep } from '@/components/ai/thinking-trace';
 import { useActiveProject } from '@/lib/active-project';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -643,10 +642,13 @@ function Thread({
         ) : (
           <Message mark from="assistant" className={cn(message.compacted && 'opacity-60')}>
             {message.run && message.run.steps.length > 0 ? (
-              <ChainOfThought
-                title={`How this answer was made: ${message.run.toolCalls === 1 ? '1 read' : `${message.run.toolCalls} reads`}`}
-                steps={message.run.steps.map(thoughtStep)}
-                className="mb-2 text-xs"
+              <ThinkingTrace
+                status="done"
+                durationMs={runDurationMs(message.run.steps)}
+                steps={message.run.steps
+                  .map((step) => traceStep(step, false))
+                  .filter((step): step is TraceStep => step !== null)}
+                className="mb-2"
               />
             ) : null}
             <AnswerText text={message.text} sources={message.run?.sources ?? null} />
@@ -893,34 +895,29 @@ function Thread({
 export function LiveSteps({ message }: { message: MessageDto }) {
   const recorded = message.run?.steps ?? [];
   const queued = message.run?.status === 'QUEUED';
-  const steps = recorded.map((step, index) => {
-    const line = thoughtStep(step);
-    const last = index === recorded.length - 1;
-    const status: TaskStepStatus =
-      step.decision === 'DENIED'
-        ? 'blocked'
-        : step.isError
-          ? 'failed'
-          : last && step.durationMs === null
-            ? 'running'
-            : 'complete';
-    return { label: line.label, status, detail: line.description };
-  });
-  const title = queued
+  const steps = recorded
+    .map((step) => traceStep(step, true))
+    .filter((step): step is TraceStep => step !== null);
+  const current = steps.find((step) => step.status === 'running');
+  const label = queued
     ? 'Waiting for a worker'
-    : steps.length === 0
-      ? 'Reading your studio'
-      : `Working: ${steps.at(-1)!.label}`;
+    : current
+      ? current.label
+      : steps.length === 0
+        ? 'Thinking about what to check'
+        : 'Thinking about what to check next';
   return (
-    <TaskSteps
-      title={title}
-      steps={
-        steps.some((step) => step.status === 'running') || queued
-          ? steps
-          : [...steps, { label: 'Deciding what to read or say next', status: 'running' }]
-      }
-      footer={`Acting with your role. Up to 12 reads, then an answer.`}
-    />
+    <div className="rounded-lg bg-surface px-3.5 py-3 hairline">
+      <ThinkingTrace
+        status="running"
+        startedAt={Date.parse(message.createdAt)}
+        label={label}
+        steps={steps}
+      />
+      <p className="mt-2.5 text-2xs text-fg-3">
+        Acting with your role. Up to 12 reads, then an answer.
+      </p>
+    </div>
   );
 }
 

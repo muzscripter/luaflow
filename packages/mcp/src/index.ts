@@ -37,3 +37,5 @@ export {
   type ToolDependencies,
   type ToolOptions,
 } from './tools.js';
+export { MCP_PROMPTS, type McpPrompt } from './prompts.js';
+export { UpdatePlanSchema } from './update-tools.js';

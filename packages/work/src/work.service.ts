@@ -20,6 +20,7 @@ import {
   type ProposeTaskUpdate,
   type PlanTask,
   type ReleasePlan,
+  type UpdateDetails,
   type ShiftEventTasksRequest,
   TaskDraftPayloadSchema,
   type TaskDraftPayload,
@@ -662,6 +663,7 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
     assertPlanDependencies(plan.tasks);
+    if (plan.update) assertUpdateDetails(plan.update, this.clock());
     return withTenant(this.db, orgId, async (tx) => {
       await this.validateLinks(tx, ctx, orgId, { projectId: plan.projectId ?? null });
       await this.validatePlanTasks(tx, orgId, plan.tasks);
@@ -750,13 +752,17 @@ export class WorkService {
     const peek = await withTenant(this.db, orgId, (tx) =>
       tx.taskDraft.findFirst({
         where: { id: draftId, orgId, ...optionalGameWhere(ctx) },
-        select: { kind: true },
+        select: { kind: true, payload: true },
       }),
     );
     if (!peek) throw new AppError('not_found', DRAFT_NOT_FOUND);
     // A plan makes a release or an event too, so it needs that permission as well.
     if (peek.kind === 'RELEASE_PLAN') {
       await this.authorizer.assertAllowed(ctx, 'release.manage', {}, request);
+      // A game update with a lead-up event creates that event as well.
+      if (hasPreUpdateEvent(peek.payload)) {
+        await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
+      }
     } else if (peek.kind === 'EVENT_PLAN') {
       await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
     }
@@ -810,13 +816,17 @@ export class WorkService {
         const plan = payload.plan;
         await this.validateLinks(tx, ctx, orgId, { projectId: plan.projectId ?? null });
         await this.validatePlanTasks(tx, orgId, plan.tasks);
+        const update = plan.update;
         const release = await this.insertRelease(
           tx,
           ctx,
           {
             name: plan.name,
-            description: plan.description ?? null,
-            targetDate: plan.targetDate ?? null,
+            description: update
+              ? updateDescription(plan.description ?? null, update)
+              : (plan.description ?? null),
+            // The go-live day as the plan wrote it, in its own offset.
+            targetDate: plan.targetDate ?? update?.releaseAt.slice(0, 10) ?? null,
             projectId: plan.projectId ?? null,
           },
           request,
@@ -828,6 +838,27 @@ export class WorkService {
         });
         decided.releaseId = release.id;
         metadata.releaseId = release.id;
+        if (update?.preUpdateEvent) {
+          const lead = update.preUpdateEvent;
+          const event = await this.insertEvent(
+            tx,
+            ctx,
+            {
+              name: lead.name,
+              description: `Lead-up to the update "${plan.name}".`,
+              startsAt: lead.startsAt,
+              endsAt: lead.endsAt,
+              projectId: plan.projectId ?? null,
+              releaseId: release.id,
+              ownerId: null,
+              promotionPlan: lead.promotionPlan ?? null,
+              remindBeforeMinutes: 1440,
+            },
+            request,
+          );
+          decided.eventId = event.id;
+          metadata.eventId = event.id;
+        }
       } else if (payload.kind === 'WORK_PLAN') {
         const plan = payload.plan;
         await this.validateLinks(tx, ctx, orgId, {
@@ -1983,7 +2014,7 @@ export class WorkService {
           priority: task.priority ?? 'NONE',
           assigneeId: task.assigneeId ?? null,
           dueDate: task.dueDate ?? null,
-          labels: ['ai-draft'],
+          labels: task.category ? ['ai-draft', task.category.toLowerCase()] : ['ai-draft'],
           findingId: null,
           ...links,
         }),
@@ -2263,4 +2294,44 @@ function assertPlanDependencies(tasks: readonly PlanTask[]): void {
       }
     }
   }
+}
+
+/** Go-live checks a schema cannot make: in the future, and the lead-up ends by then. */
+function assertUpdateDetails(update: UpdateDetails, now: Date): void {
+  const live = Date.parse(update.releaseAt);
+  if (live <= now.getTime()) {
+    throw new AppError('validation_failed', 'The update must go live in the future.', [
+      { path: 'update.releaseAt', message: 'Pick a time after now' },
+    ]);
+  }
+  const lead = update.preUpdateEvent;
+  if (lead && Date.parse(lead.endsAt) > live) {
+    throw new AppError(
+      'validation_failed',
+      'The lead-up event must end when the update goes live.',
+      [{ path: 'update.preUpdateEvent.endsAt', message: 'End it at or before releaseAt' }],
+    );
+  }
+}
+
+function hasPreUpdateEvent(payload: unknown): boolean {
+  const parsed = TaskDraftPayloadSchema.safeParse(payload);
+  return (
+    parsed.success &&
+    parsed.data.kind === 'RELEASE_PLAN' &&
+    parsed.data.plan.update?.preUpdateEvent !== undefined
+  );
+}
+
+/** The release text keeps when it goes live, why then, and the codes, so nothing is lost. */
+function updateDescription(description: string | null, update: UpdateDetails): string {
+  const lines = [description ?? ''];
+  lines.push(`Goes live: ${update.releaseAt}. ${update.timingReason}`);
+  if (update.codes && update.codes.length > 0) {
+    lines.push(`Codes: ${update.codes.map((code) => `${code.code} (${code.reward})`).join(', ')}`);
+  }
+  if (update.evidence && update.evidence.length > 0) {
+    lines.push(`Based on:\n${update.evidence.map((line) => `- ${line}`).join('\n')}`);
+  }
+  return lines.filter(Boolean).join('\n\n').slice(0, 5000);
 }

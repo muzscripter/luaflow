@@ -101,6 +101,20 @@ export type ProposeTaskUpdate = z.infer<typeof ProposeTaskUpdateSchema>;
 export const PlanSizeSchema = z.enum(['SMALL', 'MEDIUM', 'LARGE']);
 export type PlanSize = z.infer<typeof PlanSizeSchema>;
 
+/** What kind of work a step of a game update is, so a plan reads like patch notes. */
+export const UpdateCategorySchema = z.enum([
+  'CONTENT',
+  'FEATURE',
+  'QOL',
+  'SETTINGS',
+  'BALANCE',
+  'FIX',
+  'CODES',
+  'EVENT',
+  'PROMOTION',
+]);
+export type UpdateCategory = z.infer<typeof UpdateCategorySchema>;
+
 /** One task (a step) inside a plan. */
 export const PlanTaskSchema = z
   .object({
@@ -113,6 +127,8 @@ export const PlanTaskSchema = z
     size: PlanSizeSchema.optional(),
     /** Earlier steps this one waits for, by step number (1 is the first task). */
     dependsOn: z.array(z.number().int().min(1).max(20)).max(5).optional(),
+    /** For game updates: new content, a feature, quality of life, settings, codes and so on. */
+    category: UpdateCategorySchema.optional(),
   })
   .strict();
 export type PlanTask = z.infer<typeof PlanTaskSchema>;
@@ -124,6 +140,52 @@ const PlanNameSchema = z
   .max(100)
   .regex(/^[^\p{Cc}]+$/u, 'Name contains invalid characters');
 
+/** A redeem code to ship with an update. The reward is what the team would give, not a price. */
+export const UpdateCodeSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(2)
+      .max(40)
+      .regex(/^[A-Za-z0-9_-]+$/, 'Letters, digits, - and _ only'),
+    reward: z.string().trim().min(1).max(200),
+  })
+  .strict();
+
+/**
+ * A short event before an update goes live, so players sign up or get notified ahead (a
+ * countdown, a teaser, "join the group for the code"). It ends when the update goes live.
+ */
+export const PreUpdateEventSchema = z
+  .object({
+    name: PlanNameSchema,
+    startsAt: z.iso.datetime({ offset: true }),
+    endsAt: z.iso.datetime({ offset: true }),
+    promotionPlan: z.string().trim().max(2000).optional(),
+  })
+  .strict()
+  .refine((value) => Date.parse(value.endsAt) > Date.parse(value.startsAt), {
+    message: 'The event must end after it starts',
+    path: ['endsAt'],
+  });
+export type PreUpdateEvent = z.infer<typeof PreUpdateEventSchema>;
+
+/** The game-update part of a release plan: when it goes live, why then, codes and the lead-up. */
+export const UpdateDetailsSchema = z
+  .object({
+    /** When the update should go live, ISO 8601 with offset. */
+    releaseAt: z.iso.datetime({ offset: true }),
+    /** Why this time, from get_update_timing: the measured peak, or that it is a general default. */
+    timingReason: z.string().trim().min(3).max(400),
+    codes: z.array(UpdateCodeSchema).max(5).optional(),
+    preUpdateEvent: PreUpdateEventSchema.optional(),
+    /** What the plan rests on, one line each, with the metric ref or source it came from. */
+    evidence: z.array(z.string().trim().min(3).max(300)).max(8).optional(),
+  })
+  .strict();
+export type UpdateDetails = z.infer<typeof UpdateDetailsSchema>;
+
 export const ReleasePlanSchema = z
   .object({
     name: PlanNameSchema,
@@ -133,6 +195,8 @@ export const ReleasePlanSchema = z
     /** What the release should achieve, in a sentence. */
     objective: z.string().trim().max(500).optional(),
     tasks: z.array(PlanTaskSchema).max(20),
+    /** Present when the release is a planned game update (draft_update_plan). */
+    update: UpdateDetailsSchema.optional(),
   })
   .strict();
 export type ReleasePlan = z.infer<typeof ReleasePlanSchema>;
@@ -384,6 +448,11 @@ export const AGENT_READ_TOOLS = [
     label: 'Experiment ideas',
     detail: 'A/B tests drawn from playbook ideas that fit the game, with run times.',
   },
+  {
+    name: 'get_update_timing',
+    label: 'Update timing',
+    detail: 'When players are on, by hour and weekday, the main countries and platforms.',
+  },
 ] as const;
 export type AgentReadTool = (typeof AGENT_READ_TOOLS)[number]['name'];
 export const AGENT_READ_TOOL_NAMES = AGENT_READ_TOOLS.map((tool) => tool.name) as [
@@ -399,6 +468,7 @@ export const AGENT_PROPOSE_TOOLS = [
   'draft_release_plan',
   'draft_event_plan',
   'draft_work_plan',
+  'draft_update_plan',
 ] as const;
 
 export const AgentTemplateSchema = z.enum([
