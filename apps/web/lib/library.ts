@@ -116,6 +116,8 @@ export function resultPath(result: SearchResultDto): string {
       return `/liveops/${result.id}`;
     case 'agent':
       return '/operations?tab=agents';
+    case 'doc':
+      return `/library/docs/${result.id}`;
   }
 }
 

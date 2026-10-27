@@ -20,3 +20,4 @@ export * from './insights.js';
 export * from './billing.js';
 export * from './admin.js';
 export * from './library.js';
+export * from './docs.js';

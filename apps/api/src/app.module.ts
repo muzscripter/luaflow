@@ -67,7 +67,7 @@ import {
 } from '@luaflow/projects';
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
-import { LibraryService, ProfileService } from '@luaflow/library';
+import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
 import {
   AnalyticsWebhooksService,
@@ -109,6 +109,7 @@ import {
   REFERRALS,
   LIBRARY,
   PROFILE,
+  DOCS,
   MCP,
   CONTACT,
   HEALTH,
@@ -812,6 +813,11 @@ class CoreModule {
           useFactory: (orgs: OrgsService) => new ProfileService(deps.db, orgs),
         },
         {
+          provide: DOCS,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new DocsService(deps.db, orgs),
+        },
+        {
           provide: LIBRARY,
           inject: [ORGS, AGENTS],
           useFactory: (orgs: OrgsService, agents: AgentsService) =>
@@ -858,6 +864,7 @@ class CoreModule {
         REFERRALS,
         LIBRARY,
         PROFILE,
+        DOCS,
         MCP,
         CONTACT,
       ],

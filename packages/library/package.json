@@ -20,7 +20,8 @@
     "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
     "@luaflow/orgs": "workspace:*",
-    "@luaflow/policy": "workspace:*"
+    "@luaflow/policy": "workspace:*",
+    "@luaflow/security": "workspace:*"
   },
   "exports": {
     ".": {

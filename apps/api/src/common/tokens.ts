@@ -35,3 +35,4 @@ export const EXPERIENCE_CANDIDATES = Symbol('EXPERIENCE_CANDIDATES');
 export const WORK_SESSIONS = Symbol('WORK_SESSIONS');
 export const LIBRARY = Symbol('LIBRARY');
 export const PROFILE = Symbol('PROFILE');
+export const DOCS = Symbol('DOCS');
