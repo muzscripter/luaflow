@@ -1,6 +1,6 @@
 import type { SearchResultDto } from '@luaflow/contracts';
 import type { TransactionClient } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { optionalGameWhere, projectWhere, type MembershipContext } from '@luaflow/orgs';
 import { roleCan } from '@luaflow/policy';
 
 /** Results per kind; the palette shows a few of each rather than pages of one. */
@@ -30,6 +30,7 @@ export async function searchStudio(
             orgId,
             userId: ctx.membership.userId,
             OR: [{ title: text }, { messages: { some: { text } } }],
+            ...optionalGameWhere(ctx),
           },
           orderBy: { lastMessageAt: 'desc' },
           take: PER_KIND,
@@ -38,7 +39,7 @@ export async function searchStudio(
       : [],
     roleCan(role, 'project.read')
       ? tx.project.findMany({
-          where: { orgId, deletedAt: null, status: 'ACTIVE', name: text },
+          where: { orgId, deletedAt: null, status: 'ACTIVE', name: text, ...projectWhere(ctx) },
           orderBy: { name: 'asc' },
           take: PER_KIND,
           select: { id: true, name: true, robloxUniverseId: true },
@@ -49,6 +50,7 @@ export async function searchStudio(
           where: {
             orgId,
             OR: [{ title: text }, ...(taskNumber !== null ? [{ number: taskNumber }] : [])],
+            ...optionalGameWhere(ctx),
           },
           orderBy: { updatedAt: 'desc' },
           take: PER_KIND,
@@ -57,7 +59,7 @@ export async function searchStudio(
       : [],
     roleCan(role, 'release.read')
       ? tx.release.findMany({
-          where: { orgId, name: text },
+          where: { orgId, name: text, ...optionalGameWhere(ctx) },
           orderBy: { updatedAt: 'desc' },
           take: PER_KIND,
           select: { id: true, name: true, status: true, targetDate: true },
@@ -65,7 +67,7 @@ export async function searchStudio(
       : [],
     roleCan(role, 'liveops.read')
       ? tx.liveOpsEvent.findMany({
-          where: { orgId, name: text },
+          where: { orgId, name: text, ...optionalGameWhere(ctx) },
           orderBy: { startsAt: 'desc' },
           take: PER_KIND,
           select: { id: true, name: true, status: true, startsAt: true },
@@ -73,7 +75,7 @@ export async function searchStudio(
       : [],
     roleCan(role, 'agent.read')
       ? tx.agent.findMany({
-          where: { orgId, name: text },
+          where: { orgId, name: text, ...optionalGameWhere(ctx) },
           orderBy: { name: 'asc' },
           take: PER_KIND,
           select: { id: true, name: true, schedule: true, enabled: true, lastRunAt: true },
@@ -81,7 +83,12 @@ export async function searchStudio(
       : [],
     roleCan(role, 'project.read')
       ? tx.doc.findMany({
-          where: { orgId, archivedAt: null, OR: [{ title: text }, { body: text }] },
+          where: {
+            orgId,
+            archivedAt: null,
+            OR: [{ title: text }, { body: text }],
+            ...optionalGameWhere(ctx),
+          },
           orderBy: { updatedAt: 'desc' },
           take: PER_KIND,
           select: { id: true, title: true, kind: true, updatedAt: true },

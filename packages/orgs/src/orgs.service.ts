@@ -29,6 +29,7 @@ import {
 } from '@luaflow/db';
 import { authorize, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { generateToken, hashToken, uuidv7 } from '@luaflow/security';
+import { loadGameScope, type GameScope } from './game-access.js';
 import type { InvitationNotifier } from './invitation-notifier.js';
 import { toInvitationDto, toInviteLinkDto, toMemberDto, toOrgDto } from './mappers.js';
 
@@ -52,6 +53,8 @@ const INVALID_LINK = () => new AppError('not_found', 'This invite link is invali
 export interface MembershipContext {
   readonly org: Organization;
   readonly membership: Membership;
+  /** The games this member may open: null for all of them (see game-access.ts). */
+  readonly games: GameScope;
 }
 
 const NOT_FOUND = 'Organization not found.';
@@ -93,7 +96,8 @@ export class OrgsService {
       throw new AppError('not_found', NOT_FOUND);
     }
     const { org, ...rest } = membership;
-    return { org, membership: rest };
+    const games = await loadGameScope(this.db, orgId, userId, rest.role);
+    return { org, membership: rest, games };
   }
 
   /** Evaluates the policy and throws `forbidden` on denial (audit-logged for privileged actions). */

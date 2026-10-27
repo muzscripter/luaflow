@@ -376,4 +376,34 @@ describe('MCP server', () => {
     expect(names).not.toContain('draft_event_plan');
     expect(names).not.toContain('propose_task_update');
   });
+  it('keeps a member limited to some games out of the others', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const project = async (name: string) =>
+      (await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name })).json<{
+        project: { id: string };
+      }>().project.id;
+    const obby = await project('Mega Obby');
+    const tycoon = await project('Jungle Tycoon');
+    const dev = await signup(t);
+    await invite(owner, orgId, dev, 'DEVELOPER');
+    const limited = await call(t, owner, 'PUT', `/v1/orgs/${orgId}/game-access/${dev.userId}`, {
+      limited: true,
+      projectIds: [obby],
+    });
+    expect(limited.statusCode, limited.body).toBe(200);
+
+    const { secret } = await newToken(dev, orgId, 'READ');
+    const listed = await toolCall(secret, 'list_experiences');
+    expect(listed.body).toContain('Mega Obby');
+    expect(listed.body).not.toContain('Jungle Tycoon');
+    const hidden = (await toolCall(secret, 'list_findings', { projectId: tycoon })).json<{
+      result: { isError?: boolean };
+    }>().result;
+    expect(hidden.isError).toBe(true);
+    const shown = (await toolCall(secret, 'list_findings', { projectId: obby })).json<{
+      result: { isError?: boolean };
+    }>().result;
+    expect(shown.isError).toBeUndefined();
+  });
 });

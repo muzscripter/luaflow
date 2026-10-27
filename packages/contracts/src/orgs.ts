@@ -90,6 +90,27 @@ export const MemberDtoSchema = z.object({
 });
 export type MemberDto = z.infer<typeof MemberDtoSchema>;
 
+/** Which games a member may open. Not limited: every game, now and later. */
+export const GameAccessDtoSchema = z.object({
+  userId: IdSchema,
+  limited: z.boolean(),
+  projectIds: z.array(IdSchema),
+});
+export type GameAccessDto = z.infer<typeof GameAccessDtoSchema>;
+
+export const UpdateGameAccessSchema = z
+  .object({
+    limited: z.boolean(),
+    /** The game teams the member is on; only used while limited. */
+    projectIds: z.array(IdSchema).max(200),
+  })
+  .strict();
+export type UpdateGameAccess = z.infer<typeof UpdateGameAccessSchema>;
+
+/** Add or take a member off one game's team. */
+export const UpdateGameTeamSchema = z.object({ userId: IdSchema, onTeam: z.boolean() }).strict();
+export type UpdateGameTeam = z.infer<typeof UpdateGameTeamSchema>;
+
 export const MemberParamsSchema = z.object({ orgId: IdSchema, membershipId: IdSchema }).strict();
 
 export const ChangeRoleRequestSchema = z.object({ role: OrgRoleSchema }).strict();

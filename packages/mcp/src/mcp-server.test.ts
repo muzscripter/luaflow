@@ -17,6 +17,7 @@ function principal(role: string, scope: 'READ' | 'DRAFT'): AgentPrincipal {
     ctx: {
       org: { id: ORG_ID, slug: 'boss', name: 'Boss Studio' },
       membership: { userId: USER_ID, role },
+      games: null,
     } as unknown as MembershipContext,
   };
 }

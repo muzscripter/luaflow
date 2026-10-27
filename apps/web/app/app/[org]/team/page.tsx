@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2, Loader2, UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
+import { GameAccessMenu } from '@/components/app/game-access';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
@@ -34,7 +35,7 @@ export default function TeamPage() {
     <>
       <PageHeader
         title="Team"
-        description="Who can access this studio and what each person can do."
+        description="Who can access this studio, what each person can do, and which games they can open."
       />
       <PageBody className="space-y-6">
         {can('member.invite') ? <InviteForm /> : null}
@@ -129,6 +130,7 @@ function MemberRow({ member }: { member: MemberDto }) {
         ) : (
           <span className="text-xs text-fg-2">{label(member.role)}</span>
         )}
+        <GameAccessMenu userId={member.userId} role={member.role} name={member.displayName} />
         {can('member.remove') && !self ? (
           <Button
             variant="ghost"

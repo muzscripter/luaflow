@@ -14,6 +14,8 @@ const ACTION_ROLES = {
   'member.remove': ['OWNER', 'ADMIN'],
   'member.change_role': ['OWNER', 'ADMIN'],
   'member.leave': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  /** Limit a member to some games and pick which game teams they are on. */
+  'member.games': ['OWNER', 'ADMIN'],
   'audit_log.read': ['OWNER', 'ADMIN'],
   'project.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'project.create': ['OWNER', 'ADMIN'],

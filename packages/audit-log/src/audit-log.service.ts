@@ -24,6 +24,7 @@ export const AUDIT_ACTIONS = [
   'org.created',
   'org.updated',
   'org.member.role_changed',
+  'org.member.games_changed',
   'org.member.removed',
   'org.member.left',
   'org.invitation.created',

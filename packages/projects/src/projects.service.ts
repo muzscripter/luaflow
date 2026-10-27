@@ -13,7 +13,7 @@ import {
   type Project,
   type TransactionClient,
 } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { projectWhere, type MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import type { Authorizer } from './authorizer.js';
 import { emptySeverityCounts, toProjectDto } from './mappers.js';
@@ -92,7 +92,7 @@ export class ProjectsService {
     await this.authorizer.assertAllowed(ctx, 'project.read');
     return withTenant(this.db, ctx.org.id, async (tx) => {
       const projects = await tx.project.findMany({
-        where: { orgId: ctx.org.id, deletedAt: null },
+        where: { orgId: ctx.org.id, deletedAt: null, ...projectWhere(ctx) },
         orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
         take: 200,
       });

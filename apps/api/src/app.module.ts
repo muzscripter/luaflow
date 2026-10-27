@@ -64,7 +64,7 @@ import {
   RobloxMarketSource,
   type MarketSource,
 } from '@luaflow/market';
-import { OrgsService } from '@luaflow/orgs';
+import { GameTeamsService, OrgsService } from '@luaflow/orgs';
 import {
   ContactService,
   DemoGames,
@@ -104,6 +104,7 @@ import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
+import { GameAccessGuard } from './common/game-access.guard.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
   ACCOUNT_EMAIL,
@@ -149,6 +150,7 @@ import {
   SOCIAL,
   LOGGER,
   MFA,
+  GAME_TEAMS,
   ORGS,
   PROJECTS,
   WORK,
@@ -429,6 +431,12 @@ class CoreModule {
               new MailInvitationNotifier(deps.mailer, deps.config.appUrl),
               { appUrl: deps.config.appUrl, ...(deps.clock ? { clock: deps.clock } : {}) },
             ),
+        },
+        {
+          provide: GAME_TEAMS,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new GameTeamsService(deps.db, audit, orgs),
         },
         {
           provide: CONNECTIONS,
@@ -990,6 +998,7 @@ class CoreModule {
         SOCIAL,
         ACCOUNT_EMAIL,
         ORGS,
+        GAME_TEAMS,
         CONNECTIONS,
         ASSISTANT,
         STUDIO,
@@ -1064,6 +1073,7 @@ export class AppModule {
       ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_GUARD, useClass: GameAccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],
     };

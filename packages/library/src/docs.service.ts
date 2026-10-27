@@ -7,7 +7,7 @@ import {
   type UpdateDocRequest,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type Doc, type TransactionClient } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { optionalGameWhere, type MembershipContext } from '@luaflow/orgs';
 import { roleCan } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
 import type { LibraryAuthorizer } from './library.service.js';
@@ -45,6 +45,7 @@ export class DocsService {
         where: {
           orgId,
           archivedAt: null,
+          ...optionalGameWhere(ctx),
           ...(query.projectId ? { projectId: query.projectId } : {}),
           ...(query.kind ? { kind: query.kind } : {}),
         },
@@ -59,7 +60,7 @@ export class DocsService {
   async get(ctx: MembershipContext, docId: string): Promise<DocDto> {
     await this.authorizer.assertAllowed(ctx, 'project.read');
     return withTenant(this.db, ctx.org.id, async (tx) => {
-      const row = await this.find(tx, ctx.org.id, docId);
+      const row = await this.find(tx, ctx, docId);
       return this.full(tx, ctx, row);
     });
   }
@@ -90,7 +91,7 @@ export class DocsService {
     await this.authorizer.assertAllowed(ctx, 'project.notes');
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const existing = await this.find(tx, orgId, docId);
+      const existing = await this.find(tx, ctx, docId);
       if (input.projectId) await this.assertProject(tx, orgId, input.projectId);
       const row = await tx.doc.update({
         where: { id: existing.id },
@@ -111,13 +112,15 @@ export class DocsService {
     await this.authorizer.assertAllowed(ctx, 'project.notes');
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
-      const existing = await this.find(tx, orgId, docId);
+      const existing = await this.find(tx, ctx, docId);
       await tx.doc.update({ where: { id: existing.id }, data: { archivedAt: new Date() } });
     });
   }
 
-  private async find(tx: TransactionClient, orgId: string, docId: string): Promise<Doc> {
-    const row = await tx.doc.findFirst({ where: { orgId, id: docId, archivedAt: null } });
+  private async find(tx: TransactionClient, ctx: MembershipContext, docId: string): Promise<Doc> {
+    const row = await tx.doc.findFirst({
+      where: { orgId: ctx.org.id, id: docId, archivedAt: null, ...optionalGameWhere(ctx) },
+    });
     if (!row) throw new AppError('not_found', DOC_NOT_FOUND);
     return row;
   }

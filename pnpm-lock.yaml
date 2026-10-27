@@ -778,6 +778,9 @@ importers:
       '@luaflow/db':
         specifier: workspace:*
         version: link:../db
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../orgs
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security

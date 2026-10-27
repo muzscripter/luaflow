@@ -18,6 +18,7 @@
   "dependencies": {
     "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
+    "@luaflow/orgs": "workspace:*",
     "@luaflow/security": "workspace:*"
   },
   "exports": {

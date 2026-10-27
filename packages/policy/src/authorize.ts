@@ -49,6 +49,7 @@ const HUMAN_ONLY_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'member.invite',
   'member.remove',
   'member.change_role',
+  'member.games',
   'org.delete',
   'org.transfer_ownership',
   'connection.create',

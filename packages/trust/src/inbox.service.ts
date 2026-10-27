@@ -1,3 +1,4 @@
+import { loadGameScope, optionalGameWhere } from '@luaflow/orgs';
 import {
   CHANGELOG,
   type InboxItemDto,
@@ -119,11 +120,12 @@ export class InboxService {
     const since = new Date(now.getTime() - ASSIGNED_MS);
     const drafts: Draft[] = [];
     // One studio at a time: each read runs in its own tenant transaction.
-    for (const { org } of memberships) {
-      const tasks = await withTenant(this.db, org.id, (tx) =>
+    for (const { org, role } of memberships) {
+      const tasks = await withTenant(this.db, org.id, async (tx) =>
         tx.task.findMany({
           where: {
             orgId: org.id,
+            ...optionalGameWhere({ games: await loadGameScope(tx, org.id, user.id, role) }),
             assigneeId: user.id,
             createdById: { not: user.id },
             status: { notIn: ['DONE', 'CANCELED'] },

@@ -15,7 +15,7 @@ import {
 } from '@luaflow/contracts';
 import { RobloxApiError, type MetricSeries, type RobloxPort } from '@luaflow/connections';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { gameWhere, optionalGameWhere, projectWhere, type MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import { analyticsAccess } from './access.js';
 import { buildSuggestions, type SuggestionFacts } from './suggestions.js';
@@ -299,7 +299,7 @@ export class InsightsService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const release = await tx.release.findFirst({
-        where: { orgId, id: releaseId },
+        where: { orgId, id: releaseId, ...optionalGameWhere(ctx) },
         include: { project: { select: { id: true, name: true } } },
       });
       if (!release) throw new AppError('not_found', 'Release not found.');
@@ -365,7 +365,7 @@ export class InsightsService {
     const since = new Date(this.clock().getTime() - SIGNAL_LOOKBACK_DAYS * DAY);
     return withTenant(this.db, orgId, async (tx) => {
       const releases = await tx.release.findMany({
-        where: { orgId, releasedAt: { gte: since }, projectId: { not: null } },
+        where: { orgId, releasedAt: { gte: since }, projectId: { not: null }, ...gameWhere(ctx) },
         include: { project: { select: { id: true, name: true, deletedAt: true } } },
         orderBy: { releasedAt: 'desc' },
         take: 10,
@@ -507,7 +507,7 @@ export class InsightsService {
     const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 40 * DAY);
     const facts = await withTenant(this.db, orgId, async (tx) => {
       const projects = await tx.project.findMany({
-        where: { orgId, deletedAt: null, status: 'ACTIVE' },
+        where: { orgId, deletedAt: null, status: 'ACTIVE', ...projectWhere(ctx) },
         select: { id: true, name: true, robloxUniverseId: true },
         orderBy: { createdAt: 'asc' },
         take: 200,

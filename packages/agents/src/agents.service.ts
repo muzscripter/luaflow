@@ -36,7 +36,7 @@ import {
   type TransactionClient,
 } from '@luaflow/db';
 import { toolInputSchema, type Tool } from '@luaflow/mcp';
-import type { MembershipContext } from '@luaflow/orgs';
+import { loadGameScope, optionalGameWhere, type MembershipContext } from '@luaflow/orgs';
 import { authorize, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
 import { citeStructured, resolveCitations } from './citations.js';
@@ -233,7 +233,7 @@ export class AgentsService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const rows = await tx.agent.findMany({
-        where: { orgId },
+        where: { orgId, ...optionalGameWhere(ctx) },
         orderBy: { createdAt: 'desc' },
         take: 100,
       });
@@ -245,7 +245,9 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const row = await tx.agent.findFirst({ where: { orgId, id: agentId } });
+      const row = await tx.agent.findFirst({
+        where: { orgId, id: agentId, ...optionalGameWhere(ctx) },
+      });
       if (!row) {
         throw new AppError('not_found', AGENT_NOT_FOUND);
       }
@@ -324,7 +326,9 @@ export class AgentsService {
     }
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const existing = await tx.agent.findFirst({ where: { orgId, id: agentId } });
+      const existing = await tx.agent.findFirst({
+        where: { orgId, id: agentId, ...optionalGameWhere(ctx) },
+      });
       if (!existing) {
         throw new AppError('not_found', AGENT_NOT_FOUND);
       }
@@ -364,7 +368,9 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
-      const { count } = await tx.agent.deleteMany({ where: { orgId, id: agentId } });
+      const { count } = await tx.agent.deleteMany({
+        where: { orgId, id: agentId, ...optionalGameWhere(ctx) },
+      });
       if (count !== 1) {
         throw new AppError('not_found', AGENT_NOT_FOUND);
       }
@@ -394,7 +400,9 @@ export class AgentsService {
     this.assertSetUp();
     const orgId = ctx.org.id;
     const run = await withTenant(this.db, orgId, async (tx) => {
-      const agent = await tx.agent.findFirst({ where: { orgId, id: agentId } });
+      const agent = await tx.agent.findFirst({
+        where: { orgId, id: agentId, ...optionalGameWhere(ctx) },
+      });
       if (!agent) {
         throw new AppError('not_found', AGENT_NOT_FOUND);
       }
@@ -446,6 +454,7 @@ export class AgentsService {
       const rows = await tx.agentRun.findMany({
         where: {
           orgId,
+          ...optionalGameWhere(ctx),
           ...(query.agentId ? { agentId: query.agentId } : {}),
           ...(query.status ? { status: query.status } : {}),
           ...(query.projectId ? { projectId: query.projectId } : {}),
@@ -461,7 +470,9 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;
     const { run, steps } = await withTenant(this.db, orgId, async (tx) => {
-      const row = await tx.agentRun.findFirst({ where: { orgId, id: runId } });
+      const row = await tx.agentRun.findFirst({
+        where: { orgId, id: runId, ...optionalGameWhere(ctx) },
+      });
       if (!row) {
         throw new AppError('not_found', RUN_NOT_FOUND);
       }
@@ -525,7 +536,11 @@ export class AgentsService {
       return;
     }
     const { org, ...member } = membership;
-    const ctx: MembershipContext = { org, membership: member };
+    const ctx: MembershipContext = {
+      org,
+      membership: member,
+      games: await loadGameScope(this.db, orgId, member.userId, member.role),
+    };
     const { agent, projectName } = await withTenant(this.db, orgId, async (tx) => ({
       agent: run.agentId ? await tx.agent.findFirst({ where: { orgId, id: run.agentId } }) : null,
       projectName: run.projectId
@@ -718,7 +733,11 @@ export class AgentsService {
   ): Promise<ConversationSummaryDto[]> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;
-    const where: Prisma.ConversationWhereInput = { orgId, userId: ctx.membership.userId };
+    const where: Prisma.ConversationWhereInput = {
+      orgId,
+      userId: ctx.membership.userId,
+      ...optionalGameWhere(ctx),
+    };
     if (query.q) {
       where.OR = [
         { title: { contains: query.q, mode: 'insensitive' } },
@@ -1103,7 +1122,12 @@ export class AgentsService {
     conversationId: string,
   ): Promise<Conversation> {
     const conversation = await tx.conversation.findFirst({
-      where: { orgId: ctx.org.id, id: conversationId, userId: ctx.membership.userId },
+      where: {
+        orgId: ctx.org.id,
+        id: conversationId,
+        userId: ctx.membership.userId,
+        ...optionalGameWhere(ctx),
+      },
     });
     if (!conversation) {
       throw new AppError('not_found', CONVERSATION_NOT_FOUND);

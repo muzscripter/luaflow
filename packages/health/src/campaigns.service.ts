@@ -1,7 +1,7 @@
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import { AppError, type CampaignPlanDto, type SaveCampaignPlanRequest } from '@luaflow/contracts';
 import { Prisma, withTenant, type CampaignPlan, type DatabaseClient } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { gameWhere, type MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import type { HealthAuthorizer } from './health.service.js';
 
@@ -25,7 +25,12 @@ export class CampaignsService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const rows = await tx.campaignPlan.findMany({
-        where: { orgId, ...(projectId ? { projectId } : {}), project: { deletedAt: null } },
+        where: {
+          orgId,
+          ...gameWhere(ctx),
+          ...(projectId ? { projectId } : {}),
+          project: { deletedAt: null },
+        },
         include: { project: { select: { id: true, name: true } } },
         orderBy: { createdAt: 'desc' },
         take: 200,
@@ -93,7 +98,7 @@ export class CampaignsService {
     await this.authorizer.assertAllowed(ctx, 'campaign.manage', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const existing = await tx.campaignPlan.findFirst({ where: { orgId, id } });
+      const existing = await tx.campaignPlan.findFirst({ where: { orgId, id, ...gameWhere(ctx) } });
       if (!existing) throw new AppError('not_found', NOT_FOUND);
       if (existing.projectId !== input.projectId) {
         throw new AppError('validation_failed', 'A campaign plan stays with its experience.', [
@@ -125,7 +130,7 @@ export class CampaignsService {
     await this.authorizer.assertAllowed(ctx, 'campaign.manage', {}, request);
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
-      const existing = await tx.campaignPlan.findFirst({ where: { orgId, id } });
+      const existing = await tx.campaignPlan.findFirst({ where: { orgId, id, ...gameWhere(ctx) } });
       if (!existing) throw new AppError('not_found', NOT_FOUND);
       await tx.campaignPlan.delete({ where: { id: existing.id } });
       await this.audit.record(

@@ -8,7 +8,7 @@ import {
   type ProjectDto,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type ExperienceCandidate } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { canSeeGame, type MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import type { Authorizer } from './authorizer.js';
 import type { ProjectsService } from './projects.service.js';
@@ -198,11 +198,17 @@ export class ExperienceCandidatesService {
             select: { id: true, robloxUniverseId: true },
           })
         : [];
-      const byUniverse = new Map(projects.map((p) => [String(p.robloxUniverseId), p.id]));
+      const byUniverse = new Map(
+        projects
+          .filter((p) => canSeeGame(ctx, p.id))
+          .map((p) => [String(p.robloxUniverseId), p.id]),
+      );
       return {
-        items: rows.map((row) =>
-          toDto(row, row.universeId ? (byUniverse.get(String(row.universeId)) ?? null) : null),
-        ),
+        items: rows
+          .filter((row) => row.projectId === null || canSeeGame(ctx, row.projectId))
+          .map((row) =>
+            toDto(row, row.universeId ? (byUniverse.get(String(row.universeId)) ?? null) : null),
+          ),
       };
     });
   }

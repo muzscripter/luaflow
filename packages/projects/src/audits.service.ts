@@ -35,7 +35,7 @@ import {
   type Finding as EngineFinding,
   type ProjectSnapshot,
 } from '@luaflow/guardian';
-import type { MembershipContext } from '@luaflow/orgs';
+import { gameWhere, type MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import type { Authorizer } from './authorizer.js';
 import { toAuditRunDto, toFindingDto } from './mappers.js';
@@ -343,7 +343,7 @@ export class AuditsService {
     await this.authorizer.assertAllowed(ctx, 'finding.read');
     return withTenant(this.db, ctx.org.id, async (tx) => {
       const runs = await tx.auditRun.findMany({
-        where: { orgId: ctx.org.id },
+        where: { orgId: ctx.org.id, ...gameWhere(ctx) },
         orderBy: { createdAt: 'desc' },
         take: Math.min(Math.max(limit, 1), MAX_RUNS_LISTED),
         include: { sourceSnapshot: true },
@@ -449,7 +449,9 @@ export class AuditsService {
     const orgId = ctx.org.id;
     const userId = ctx.membership.userId;
     return withTenant(this.db, orgId, async (tx) => {
-      const finding = await tx.finding.findFirst({ where: { id: findingId, orgId } });
+      const finding = await tx.finding.findFirst({
+        where: { id: findingId, orgId, ...gameWhere(ctx) },
+      });
       if (!finding) {
         throw new AppError('not_found', 'Finding not found.');
       }
