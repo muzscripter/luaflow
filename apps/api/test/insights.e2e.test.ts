@@ -83,14 +83,19 @@ interface Overview {
   benchmarks: { metric: string }[];
 }
 
-async function refreshed(owner: Client, orgId: string, projectId: string): Promise<Overview> {
+async function refreshed(
+  owner: Client,
+  orgId: string,
+  projectId: string,
+  done: (overview: Overview) => boolean = () => true,
+): Promise<Overview> {
   const refresh = await call(t, owner, 'POST', `/v1/orgs/${orgId}/insights/refresh`, { projectId });
   expect(refresh.statusCode, refresh.body).toBe(202);
   for (let i = 0; i < 100; i++) {
     const overview = (
       await call(t, owner, 'GET', `/v1/orgs/${orgId}/insights?projectId=${projectId}`)
     ).json<Overview>();
-    if (overview.metrics.every((metric) => metric.fetch)) return overview;
+    if (overview.metrics.every((metric) => metric.fetch) && done(overview)) return overview;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error('refresh never finished');
@@ -112,7 +117,8 @@ describe('insights API', () => {
     ).json<Overview>();
     expect(before.metrics.every((metric) => metric.points.length === 0)).toBe(true);
 
-    const overview = await refreshed(owner, orgId, projectId);
+    // Benchmarks are read after the series, so wait for them too.
+    const overview = await refreshed(owner, orgId, projectId, (o) => o.benchmarks.length > 0);
     expect(overview.isMock).toBe(true);
     const dau = overview.metrics.find((metric) => metric.metric === 'DailyActiveUsers');
     expect(dau?.ref).toBe(`metric:${projectId}:DailyActiveUsers`);
