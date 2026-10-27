@@ -254,6 +254,9 @@ importers:
       '@luaflow/agents':
         specifier: workspace:*
         version: link:../../packages/agents
+      '@luaflow/analytics':
+        specifier: workspace:*
+        version: link:../../packages/analytics
       '@luaflow/assistant':
         specifier: workspace:*
         version: link:../../packages/assistant

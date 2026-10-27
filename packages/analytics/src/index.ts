@@ -41,3 +41,4 @@ export {
   type ResolverState,
 } from './experimentation/resolver.js';
 export type { ExperimentationAuthorizer } from './experimentation/access.js';
+export * from './query/index.js';

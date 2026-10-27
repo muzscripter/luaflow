@@ -4,6 +4,7 @@ import {
   createAgentModel,
   createModelRoster,
 } from '@luaflow/agents';
+import { AnomaliesService } from '@luaflow/analytics';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
 import { CreditsService, ReferralService } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
@@ -43,6 +44,8 @@ const SWEEP_EVERY_MS = 15 * 60_000;
 const AGENT_TICK_MS = 5 * 60_000;
 /** How often stored Roblox metrics are checked for staleness; each metric has its own refresh age. */
 const INSIGHTS_TICK_MS = 60 * 60_000;
+/** How often experiences are checked for anomaly scans; each runs at most once per UTC day. */
+const ANOMALIES_TICK_MS = 6 * 60 * 60_000;
 
 async function main() {
   const config = loadConfig();
@@ -110,6 +113,8 @@ async function main() {
       isRefreshing: () => Promise.resolve(false),
     },
   });
+  // Anomaly scans run as the system for one org at a time; members only read the results.
+  const anomalies = new AnomaliesService(db, workerCannotActForUsers);
   // Agent runs act for a member through the same services a person uses, so those services get a
   // real policy check here rather than the worker's blanket refusal.
   const policy = new PolicyAuthorizer();
@@ -152,7 +157,7 @@ async function main() {
   const runner = new JobRunner(
     db,
     JOBS,
-    handlers({ agents, connections, assistant, health, insights, review }),
+    handlers({ agents, anomalies, connections, assistant, health, insights, review }),
     logger,
   );
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
@@ -166,9 +171,30 @@ async function main() {
     { every: INSIGHTS_TICK_MS },
     { name: 'insights-tick' },
   );
+  await system.upsertJobScheduler(
+    'anomalies-tick',
+    { every: ANOMALIES_TICK_MS },
+    { name: 'anomalies-tick' },
+  );
   const systemWorker = new Worker(
     SYSTEM_QUEUE,
     async (job) => {
+      if (job.name === 'anomalies-tick') {
+        // One job_runs row per experience per UTC day: the idempotency key dedupes later ticks.
+        const day = new Date().toISOString().slice(0, 10);
+        const queued = await anomalies.detectDue((orgId, projectId) =>
+          jobRuns
+            .enqueue(
+              orgId,
+              'analytics.anomalies',
+              { projectId },
+              { idempotencyKey: `anomalies:${projectId}:${day}`, projectId },
+            )
+            .then(() => undefined),
+        );
+        if (queued > 0) logger.info({ queued }, 'anomaly scans queued');
+        return;
+      }
       if (job.name === 'insights-tick') {
         const bucket = Math.floor(Date.now() / INSIGHTS_TICK_MS);
         const queued = await insights.refreshDue((orgId, projectId) =>

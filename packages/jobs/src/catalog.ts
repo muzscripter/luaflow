@@ -27,6 +27,12 @@ export const JOBS = defineJobs({
     maxAttempts: 4,
     payload: z.object({ projectId: z.uuid() }).strict(),
   },
+  /** Scores an experience's latest daily analytics for anomalies (robust z-score). */
+  'analytics.anomalies': {
+    queue: 'maintenance',
+    maxAttempts: 3,
+    payload: z.object({ projectId: z.uuid() }).strict(),
+  },
   /** Runs one agent run: the step loop with gated tools, on the configured model. */
   'agent.run': {
     queue: 'assistant',

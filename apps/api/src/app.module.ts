@@ -11,6 +11,12 @@ import {
   type AssistantModel,
   type AssistantScheduler,
 } from '@luaflow/assistant';
+import {
+  AnalyticsQueryService,
+  AnomaliesService,
+  DashboardsService,
+  SavedAnalysesService,
+} from '@luaflow/analytics';
 import { AuditLogService } from '@luaflow/audit-log';
 import {
   AccessService,
@@ -92,6 +98,10 @@ import { ErrorFilter } from './common/error.filter.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
   ACCOUNT_EMAIL,
+  ANALYTICS_ANOMALIES,
+  ANALYTICS_DASHBOARDS,
+  ANALYTICS_QUERY,
+  ANALYTICS_SAVED,
   AUDIT_LOG,
   AUDITS,
   CONFIG,
@@ -145,6 +155,7 @@ import { ExperimentationModule } from './modules/analytics/experimentation.modul
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { AnalyticsIngestModule } from './modules/analytics/ingest.module.js';
 import { IngestService, SdkService } from '@luaflow/analytics';
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
@@ -849,6 +860,29 @@ class CoreModule {
           useFactory: (orgs: OrgsService) => new DocsService(deps.db, orgs),
         },
         {
+          provide: ANALYTICS_QUERY,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new AnalyticsQueryService(deps.db, orgs, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: ANALYTICS_SAVED,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new SavedAnalysesService(deps.db, orgs),
+        },
+        {
+          provide: ANALYTICS_DASHBOARDS,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new DashboardsService(deps.db, orgs, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
+          provide: ANALYTICS_ANOMALIES,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new AnomaliesService(deps.db, orgs, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
           provide: LIBRARY,
           inject: [ORGS, AGENTS],
           useFactory: (orgs: OrgsService, agents: AgentsService) =>
@@ -902,6 +936,10 @@ class CoreModule {
         CONTACT,
         TRUST,
         INBOX,
+        ANALYTICS_QUERY,
+        ANALYTICS_SAVED,
+        ANALYTICS_DASHBOARDS,
+        ANALYTICS_ANOMALIES,
       ],
     };
   }
@@ -931,6 +969,7 @@ export class AppModule {
         InsightsModule,
         AnalyticsIngestModule,
         ExperimentationModule,
+        AnalyticsModule,
         PublicModule,
         TrustModule,
         WorkModule,

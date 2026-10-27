@@ -44,3 +44,7 @@ export const SEGMENTS = Symbol('SEGMENTS');
 export const EXPERIMENTS = Symbol('EXPERIMENTS');
 export const REMOTE_CONFIGS = Symbol('REMOTE_CONFIGS');
 export const CONFIG_RESOLVER = Symbol('CONFIG_RESOLVER');
+export const ANALYTICS_QUERY = Symbol('ANALYTICS_QUERY');
+export const ANALYTICS_SAVED = Symbol('ANALYTICS_SAVED');
+export const ANALYTICS_DASHBOARDS = Symbol('ANALYTICS_DASHBOARDS');
+export const ANALYTICS_ANOMALIES = Symbol('ANALYTICS_ANOMALIES');
