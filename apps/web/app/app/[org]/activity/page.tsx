@@ -118,7 +118,11 @@ const TAB_LABELS: { value: Tab; label: string }[] = [
   { value: 'problems', label: 'Failed or denied' },
 ];
 
-const dayHeading = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' });
+const dayHeading = new Intl.DateTimeFormat('en', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+});
 
 function dayLabel(iso: string): string {
   const date = new Date(iso);
@@ -138,7 +142,7 @@ export default function ActivityPage() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const tab = (TAB_LABELS.find((t) => t.value === params.get('tab'))?.value ?? 'all');
+  const tab = TAB_LABELS.find((t) => t.value === params.get('tab'))?.value ?? 'all';
   const person = params.get('person') ?? 'everyone';
   const [search, setSearch] = useState('');
   // Filters live in the URL so a filtered view can be shared or reloaded.
@@ -240,11 +244,7 @@ export default function ActivityPage() {
                         <h2 className="mb-2 px-1 text-xs font-medium text-fg-3">{day.label}</h2>
                         <ol className="overflow-hidden rounded-xl bg-surface hairline shadow-panel">
                           {day.entries.map((entry) => (
-                            <Entry
-                              key={entry.id}
-                              entry={entry}
-                              actor={actorName(entry, names)}
-                            />
+                            <Entry key={entry.id} entry={entry} actor={actorName(entry, names)} />
                           ))}
                         </ol>
                       </section>

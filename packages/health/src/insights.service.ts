@@ -2,7 +2,6 @@ import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   type AdReadinessDto,
-  type AdVerdict,
   type InsightBenchmarkDto,
   type InsightMetricDto,
   type InsightMetricId,
