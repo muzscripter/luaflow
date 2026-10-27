@@ -541,7 +541,7 @@ export class InsightsService {
         : 0;
       return {
         project: project ? { id: project.id, name: project.name } : null,
-        hasUniverse: project?.robloxUniverseId != null,
+        hasUniverse: (project?.robloxUniverseId ?? null) !== null,
         plans: [
           ...events.map((e) => ({ name: e.name, from: day(e.startsAt), to: day(e.endsAt) })),
           ...releases.map((r) => {
