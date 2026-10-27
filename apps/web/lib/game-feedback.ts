@@ -4,6 +4,7 @@ import type {
   GameFeedbackItemDto,
   GameFeedbackListDto,
   GameFeedbackStatusDto,
+  GameFeedbackThemesDto,
 } from '@luaflow/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './api';
@@ -50,6 +51,15 @@ export function fetchOlderFeedback(
   return apiFetch<GameFeedbackListDto>(
     `${base(orgId, projectId)}?status=${status}&before=${before}${category ? `&category=${encodeURIComponent(category)}` : ''}`,
   );
+}
+
+/** Repeated words and phrases in the last 30 days of live feedback. */
+export function useFeedbackThemes(orgId: string, projectId: string) {
+  return useQuery({
+    queryKey: [...gameFeedbackKeys.all(orgId, projectId), 'themes'],
+    queryFn: () => apiFetch<GameFeedbackThemesDto>(`${base(orgId, projectId)}/themes?days=30`),
+    staleTime: 5 * 60_000,
+  });
 }
 
 export function useSetFeedbackStatus(orgId: string, projectId: string, csrfToken: string) {

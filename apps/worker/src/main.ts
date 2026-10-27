@@ -9,6 +9,7 @@ import {
   AnalyticsQueryService,
   AnomaliesService,
   ExperimentsService,
+  GameFeedbackService,
   SdkService,
   analyticsAgentTools,
   segmentQueryFilter,
@@ -18,7 +19,12 @@ import { CreditsService, ReferralService } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
-import { HealthService, InsightsService } from '@luaflow/health';
+import {
+  GameMemoryService,
+  HealthService,
+  InsightsService,
+  PlaybookService,
+} from '@luaflow/health';
 import { FixService, ReviewService, createReviewModel } from '@luaflow/review';
 import { AppError } from '@luaflow/contracts';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
@@ -34,6 +40,7 @@ import {
   DemoMarketSource,
   MarketAlerts,
   MarketCollector,
+  MarketService,
   RobloxMarketSource,
   type MarketSource,
 } from '@luaflow/market';
@@ -170,6 +177,7 @@ async function main() {
       isRefreshing: () => Promise.resolve(false),
     },
   });
+  const gameMemory = new GameMemoryService(db, policy);
   const agentSettings = { ...config.assistant, apiKey: config.assistant.apiKey ?? null };
   const agentModel = createAgentModel(agentSettings, config.nodeEnv);
   const agents = new AgentsService(db, new AuditLogService(db), policy, {
@@ -181,11 +189,15 @@ async function main() {
         projects,
         findings: audits,
         insights: memberInsights,
+        playbook: new PlaybookService(db, policy, memberInsights),
+        memory: gameMemory,
+        market: new MarketService(db, market),
         analytics: analyticsAgentTools({
           query: new AnalyticsQueryService(db, policy, { segments: segmentQueryFilter() }),
           anomalies: new AnomaliesService(db, policy),
           experiments: new ExperimentsService(db, policy, new AuditLogService(db)),
           sdk: new SdkService(db, policy, new AuditLogService(db)),
+          feedback: new GameFeedbackService(db, policy, new AuditLogService(db)),
         }),
       },
       {
@@ -204,6 +216,7 @@ async function main() {
     },
     drafts: work,
     meter,
+    memory: gameMemory,
   });
   const runner = new JobRunner(
     db,

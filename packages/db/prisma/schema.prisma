@@ -451,6 +451,7 @@ model Project {
   remoteConfigs       RemoteConfig[]
   anomalies           AnalyticsAnomaly[]
   playbookAnswers     PlaybookAnswer[]
+  memories            GameMemory[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -3212,4 +3213,38 @@ enum PlaybookAnswerValue {
   YES
   NO
   NOT_A_FIT
+}
+
+/// What the AI keeps about one game between conversations: decisions, ideas tried, things to
+/// avoid, facts. The AI only suggests; a member keeps or removes. Members can add their own.
+model GameMemory {
+  id          String           @id @db.Uuid
+  orgId       String           @map("org_id") @db.Uuid
+  projectId   String           @map("project_id") @db.Uuid
+  kind        GameMemoryKind
+  text        String           @db.VarChar(300)
+  status      GameMemoryStatus @default(SUGGESTED)
+  /// The member who wrote it, or the member the AI acted for.
+  createdById String           @map("created_by_id") @db.Uuid
+  /// Set when the AI suggested it.
+  agentRunId  String?          @map("agent_run_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@index([orgId, projectId, createdAt])
+  @@map("game_memories")
+}
+
+enum GameMemoryKind {
+  DECISION
+  TRIED
+  AVOID
+  FACT
+}
+
+enum GameMemoryStatus {
+  SUGGESTED
+  KEPT
 }

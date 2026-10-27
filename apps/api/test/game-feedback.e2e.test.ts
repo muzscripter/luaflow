@@ -123,6 +123,36 @@ describe('in-game player feedback', () => {
     expect((await call(t, owner, 'DELETE', `${base}/${id}`)).statusCode).toBe(404);
   });
 
+  it('counts what players keep saying into themes, hidden from other studios', async () => {
+    const owner = await signup(t);
+    const { orgId, projectId, secret } = await experience(owner);
+    await send(secret, [
+      note('Stage 3 is way too hard', { rating: 2 }),
+      note('stage 3 jump is impossible', { rating: 1 }),
+      note('Love the pets', { category: 'Praise', rating: 5 }),
+    ]);
+    const url = `/v1/orgs/${orgId}/projects/${projectId}/game-feedback/themes?days=7`;
+    const themes = await call(t, owner, 'GET', url);
+    expect(themes.statusCode, themes.body).toBe(200);
+    const body = themes.json<{
+      total: number;
+      categories: { category: string; count: number }[];
+      terms: { term: string; count: number; averageRating: number | null }[];
+      recent: unknown[];
+    }>();
+    expect(body.total).toBe(3);
+    expect(body.categories[0]).toMatchObject({ category: 'Bug', count: 2 });
+    expect(body.terms.find((term) => term.term === 'stage 3')).toMatchObject({
+      count: 2,
+      averageRating: 1.5,
+    });
+    expect(body.recent).toHaveLength(3);
+
+    const stranger = await signup(t);
+    await createOrg(t, stranger);
+    expect((await call(t, stranger, 'GET', url)).statusCode).toBe(404);
+  });
+
   it('caps feedback per player per day', async () => {
     const owner = await signup(t);
     const { secret } = await experience(owner);

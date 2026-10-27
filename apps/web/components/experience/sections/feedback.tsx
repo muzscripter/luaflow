@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { FeedbackInbox } from '@/components/app/feedback-inbox';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { useExperience } from '../experience-context';
+import { FeedbackThemes } from '../feedback-themes';
 import { GameFeedbackInbox } from '../game-feedback-inbox';
 import { SectionPage } from '../section';
 
@@ -46,7 +47,10 @@ function Feedback() {
       }
     >
       {source === 'game' ? (
-        <GameFeedbackInbox projectId={project.id} />
+        <>
+          <FeedbackThemes projectId={project.id} />
+          <GameFeedbackInbox projectId={project.id} />
+        </>
       ) : (
         <FeedbackInbox project={project} />
       )}

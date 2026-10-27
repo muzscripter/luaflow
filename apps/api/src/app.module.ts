@@ -16,6 +16,7 @@ import {
   analyticsAgentTools,
   segmentQueryFilter,
   AnomaliesService,
+  GameAlertsService,
   DashboardsService,
   ExperimentsService,
   SavedAnalysesService,
@@ -93,6 +94,7 @@ import {
   HealthService,
   InsightsService,
   PlaybookService,
+  GameMemoryService,
   type HealthScheduler,
   type InsightsScheduler,
 } from '@luaflow/health';
@@ -146,6 +148,7 @@ import {
   HEALTH,
   INSIGHTS,
   PLAYBOOK,
+  GAME_MEMORY,
   CAMPAIGNS,
   ANALYTICS_WEBHOOKS,
   ANALYTICS_INGEST,
@@ -632,6 +635,11 @@ class CoreModule {
             new CampaignsService(deps.db, orgs, audit),
         },
         {
+          provide: GAME_MEMORY,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new GameMemoryService(deps.db, orgs),
+        },
+        {
           provide: PLAYBOOK,
           inject: [ORGS, INSIGHTS],
           useFactory: (orgs: OrgsService, insights: InsightsService) =>
@@ -709,7 +717,13 @@ class CoreModule {
         },
         {
           provide: INBOX,
-          useFactory: () => new InboxService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+          useFactory: () => {
+            const clock = deps.clock ? { clock: deps.clock } : {};
+            return new InboxService(deps.db, {
+              ...clock,
+              alerts: new GameAlertsService(deps.db, clock),
+            });
+          },
         },
         {
           provide: STUDIO,
@@ -782,11 +796,19 @@ class CoreModule {
               appUrl: deps.config.appUrl,
               insights,
               playbook: new PlaybookService(deps.db, orgs, insights),
+              memory: new GameMemoryService(deps.db, orgs),
+              market: new MarketService(deps.db, marketSource(deps)),
               analytics: analyticsAgentTools({
                 query,
                 anomalies,
                 experiments: new ExperimentsService(deps.db, orgs, audit),
                 sdk: new SdkService(deps.db, orgs, audit),
+                feedback: new GameFeedbackService(
+                  deps.db,
+                  orgs,
+                  audit,
+                  deps.clock ? { clock: deps.clock } : {},
+                ),
               }),
               experiences,
               workLog,
@@ -945,6 +967,7 @@ class CoreModule {
             query: AnalyticsQueryService,
             anomalies: AnomaliesService,
           ) => {
+            const gameMemory = new GameMemoryService(deps.db, orgs);
             const model =
               deps.agentModel !== undefined
                 ? deps.agentModel
@@ -988,11 +1011,19 @@ class CoreModule {
                   findings: audits,
                   insights,
                   playbook: new PlaybookService(deps.db, orgs, insights),
+                  memory: gameMemory,
+                  market: new MarketService(deps.db, marketSource(deps)),
                   analytics: analyticsAgentTools({
                     query,
                     anomalies,
                     experiments: new ExperimentsService(deps.db, orgs, audit),
                     sdk: new SdkService(deps.db, orgs, audit),
+                    feedback: new GameFeedbackService(
+                      deps.db,
+                      orgs,
+                      audit,
+                      deps.clock ? { clock: deps.clock } : {},
+                    ),
                   }),
                 },
                 { appUrl: deps.config.appUrl },
@@ -1000,6 +1031,7 @@ class CoreModule {
               scheduler,
               drafts: work,
               meter: deps.config.billing.metering ? credits : null,
+              memory: gameMemory,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             agentsRef.current = service;
@@ -1073,6 +1105,7 @@ class CoreModule {
         HEALTH,
         INSIGHTS,
         PLAYBOOK,
+        GAME_MEMORY,
         CAMPAIGNS,
         ANALYTICS_WEBHOOKS,
         ANALYTICS_INGEST,

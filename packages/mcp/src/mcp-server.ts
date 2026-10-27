@@ -6,6 +6,8 @@ import {
   type McpFindings,
   type McpExperiences,
   type McpWorkLog,
+  type McpMarket,
+  type McpMemory,
   type McpPlaybook,
   type McpAnalytics,
   type McpInsights,
@@ -28,6 +30,10 @@ export interface McpServerOptions {
   workLog?: McpWorkLog;
   /** The per-game playbook check; adds get_playbook_check when present. */
   playbook?: McpPlaybook;
+  /** Game memory; adds remember (DRAFT tokens only) when present. */
+  memory?: McpMemory;
+  /** Market peers; adds compare_similar_games when present. */
+  market?: McpMarket;
 }
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
@@ -81,6 +87,8 @@ export class McpServer {
         ...(options.experiences ? { experiences: options.experiences } : {}),
         ...(options.workLog ? { workLog: options.workLog } : {}),
         ...(options.playbook ? { playbook: options.playbook } : {}),
+        ...(options.memory ? { memory: options.memory } : {}),
+        ...(options.market ? { market: options.market } : {}),
       },
       { appUrl: options.appUrl },
     );

@@ -25,6 +25,7 @@ export const MCP = Symbol('MCP');
 export const AGENTS = Symbol('AGENTS');
 export const INSIGHTS = Symbol('INSIGHTS');
 export const PLAYBOOK = Symbol('PLAYBOOK');
+export const GAME_MEMORY = Symbol('GAME_MEMORY');
 export const CAMPAIGNS = Symbol('CAMPAIGNS');
 export const ANALYTICS_WEBHOOKS = Symbol('ANALYTICS_WEBHOOKS');
 export const CREDITS = Symbol('CREDITS');

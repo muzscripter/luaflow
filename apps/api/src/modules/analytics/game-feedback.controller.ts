@@ -4,12 +4,15 @@ import {
   GameFeedbackParamsSchema,
   GameFeedbackQuerySchema,
   GameFeedbackSettingsSchema,
+  GameFeedbackThemesQuerySchema,
   ProjectParamsSchema,
   UpdateGameFeedbackSchema,
   type GameFeedbackItemDto,
   type GameFeedbackListDto,
   type GameFeedbackQuery,
   type GameFeedbackSettings,
+  type GameFeedbackThemesDto,
+  type GameFeedbackThemesQuery,
   type UpdateGameFeedback,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
@@ -52,6 +55,16 @@ export class GameFeedbackController {
   ): Promise<GameFeedbackListDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.feedback.list(ctx, params.projectId, query);
+  }
+
+  @Get('themes')
+  async themes(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Query(new ZodValidationPipe(GameFeedbackThemesQuerySchema)) query: GameFeedbackThemesQuery,
+  ): Promise<GameFeedbackThemesDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.feedback.themes(ctx, params.projectId, query.days);
   }
 
   @Put('settings')

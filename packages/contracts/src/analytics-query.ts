@@ -474,3 +474,40 @@ export const AnomalyParamsSchema = z
 
 /** Re-exported so callers can validate event names in funnel steps the same way as ingest. */
 export { EventNameSchema as AnalyticsEventNameSchema };
+
+// ───────────── Charts in AI answers ─────────────
+
+/**
+ * A chart the AI puts in its answer: one metric over the last N UTC days. The input is flat so
+ * the run's step record keeps it, and the app redraws the chart from it with live data.
+ */
+export const ShowChartSchema = z
+  .object({
+    projectId: IdSchema,
+    metric: MetricIdSchema,
+    days: z.number().int().min(7).max(90).default(28),
+    split: SplitDimensionSchema.default('none'),
+    compare: z.boolean().default(false),
+    title: z.string().trim().min(1).max(80).optional(),
+  })
+  .strict();
+export type ShowChart = z.infer<typeof ShowChartSchema>;
+
+/** The query behind a chart, for the N days up to and including the day it was drawn. */
+export function chartQuery(chart: ShowChart, drawnAt: Date): AnalyticsQuery {
+  const to = drawnAt.toISOString().slice(0, 10);
+  const from = new Date(drawnAt.getTime() - (chart.days - 1) * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return {
+    metric: chart.metric,
+    from,
+    to,
+    granularity: 'day',
+    split: chart.split,
+    splitLimit: 5,
+    filters: [],
+    compare: chart.compare ? 'previous_period' : 'none',
+    environment: 'LIVE',
+  };
+}

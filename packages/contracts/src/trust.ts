@@ -297,6 +297,8 @@ export const InboxKindSchema = z.enum([
   'INVITATION',
   /** A task someone else assigned to you, in one of your studios. */
   'ASSIGNED',
+  /** A game number moved far from its usual range, with what happened around it. */
+  'ALERT',
 ]);
 export type InboxKindDto = z.infer<typeof InboxKindSchema>;
 
@@ -335,6 +337,10 @@ export const InboxItemSchema = z.object({
   path: z
     .string()
     .regex(/^\/app\/[\w./?=&-]+$/)
+    .nullable(),
+  /** A prepared question the AI can investigate, in the studio and game the item is about. */
+  ask: z
+    .object({ orgId: z.uuid(), projectId: z.uuid(), question: z.string().max(1000) })
     .nullable(),
   createdAt: z.iso.datetime(),
   read: z.boolean(),

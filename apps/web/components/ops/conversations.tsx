@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AnswerText, SourceList } from '@/components/ai/answer';
+import { AnswerCharts, AnswerMemoryNote } from '@/components/ai/answer-extras';
 import { Checkpoint } from '@/components/ai/checkpoint';
 import { ConversationScroller } from '@/components/ai/conversation';
 import { PromptInput } from '@/components/ai/prompt-input';
@@ -610,6 +611,8 @@ function Thread({
               />
             ) : null}
             <AnswerText text={message.text} sources={message.run?.sources ?? null} />
+            <AnswerCharts run={message.run} />
+            <AnswerMemoryNote run={message.run} />
             <SourceList sources={message.run?.sources ?? null} />
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-fg-3">
               {message.run?.isMock ? <DemoDataBadge label="Demo answer" /> : null}

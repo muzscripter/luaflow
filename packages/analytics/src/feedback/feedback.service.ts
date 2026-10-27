@@ -7,11 +7,22 @@ import {
   type GameFeedbackQuery,
   type GameFeedbackSettings,
   type GameFeedbackStatusDto,
+  type GameFeedbackThemesDto,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { assertGame, type MembershipContext } from '@luaflow/orgs';
 import { ensureSettings } from '../ingest/ingest.service.js';
 import type { AnalyticsAuthorizer } from '../ingest/sdk.service.js';
+import { feedbackTerms } from './themes.js';
+
+/** Items read for themes: enough for counts to mean something, small enough to stay fast. */
+const THEME_SAMPLE = 2000;
+const THEME_RECENT = 40;
+
+const averageOf = (values: number[]) =>
+  values.length === 0
+    ? null
+    : Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
 
 const DAY = 86_400_000;
 const PROJECT_NOT_FOUND = 'That experience was not found.';
@@ -126,6 +137,59 @@ export class GameFeedbackService {
         averageRating:
           rating._avg.rating === null ? null : Math.round(rating._avg.rating * 10) / 10,
         retentionDays,
+      };
+    });
+  }
+
+  /** What live players keep raising over the last `days` days: categories, repeated terms, recent items. */
+  async themes(
+    ctx: MembershipContext,
+    projectId: string,
+    days: number,
+  ): Promise<GameFeedbackThemesDto> {
+    await this.authorizer.assertAllowed(ctx, 'feedback.read');
+    assertGame(ctx, projectId);
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      await this.assertProject(tx, orgId, projectId);
+      const rows = await tx.playerFeedback.findMany({
+        where: {
+          orgId,
+          projectId,
+          environment: 'LIVE',
+          status: { not: 'ARCHIVED' },
+          occurredAt: { gte: new Date(this.clock().getTime() - days * DAY) },
+        },
+        orderBy: { occurredAt: 'desc' },
+        take: THEME_SAMPLE,
+        select: { category: true, rating: true, body: true, occurredAt: true },
+      });
+      const byCategory = new Map<string, { count: number; ratings: number[] }>();
+      for (const row of rows) {
+        const entry = byCategory.get(row.category) ?? { count: 0, ratings: [] };
+        entry.count++;
+        if (row.rating !== null) entry.ratings.push(row.rating);
+        byCategory.set(row.category, entry);
+      }
+      return {
+        days,
+        total: rows.length,
+        averageRating: averageOf(rows.flatMap((row) => (row.rating === null ? [] : [row.rating]))),
+        categories: [...byCategory.entries()]
+          .sort((a, b) => b[1].count - a[1].count)
+          .slice(0, 20)
+          .map(([category, entry]) => ({
+            category,
+            count: entry.count,
+            averageRating: averageOf(entry.ratings),
+          })),
+        terms: feedbackTerms(rows),
+        recent: rows.slice(0, THEME_RECENT).map((row) => ({
+          category: row.category,
+          rating: row.rating,
+          body: row.body.slice(0, 240),
+          occurredAt: row.occurredAt.toISOString(),
+        })),
       };
     });
   }

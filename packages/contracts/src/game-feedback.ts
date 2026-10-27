@@ -80,3 +80,41 @@ export const GameFeedbackSettingsSchema = z
   })
   .strict();
 export type GameFeedbackSettings = z.infer<typeof GameFeedbackSettingsSchema>;
+
+/** What players keep saying in the last N days of live feedback, counted, never interpreted. */
+export const GameFeedbackThemesQuerySchema = z
+  .object({ days: z.coerce.number().int().min(1).max(90).default(30) })
+  .strict();
+export type GameFeedbackThemesQuery = z.infer<typeof GameFeedbackThemesQuerySchema>;
+
+export const GameFeedbackThemesSchema = z.object({
+  days: z.number().int(),
+  total: z.number().int(),
+  averageRating: z.number().nullable(),
+  categories: z.array(
+    z.object({
+      category: z.string(),
+      count: z.number().int(),
+      averageRating: z.number().nullable(),
+    }),
+  ),
+  /** Words and two-word phrases mentioned in at least two items, most common first. */
+  terms: z.array(
+    z.object({
+      term: z.string(),
+      count: z.number().int(),
+      averageRating: z.number().nullable(),
+      example: z.string(),
+    }),
+  ),
+  /** Newest items, shortened, for reading the themes in context. Player-written text. */
+  recent: z.array(
+    z.object({
+      category: z.string(),
+      rating: z.number().int().nullable(),
+      body: z.string(),
+      occurredAt: z.iso.datetime(),
+    }),
+  ),
+});
+export type GameFeedbackThemesDto = z.infer<typeof GameFeedbackThemesSchema>;

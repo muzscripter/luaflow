@@ -17,6 +17,7 @@ import {
   percentChange,
   risingBand,
 } from './scoring.js';
+import { comparePeers } from './peers.js';
 import type { MarketSource } from './source.js';
 
 const DAY_MS = 86_400_000;
@@ -307,6 +308,29 @@ export class MarketService {
       })),
       isDemo: this.isDemo,
     };
+  }
+
+  /**
+   * Public games like this one, by genre and size, with how they compare. Null when Market does
+   * not track the game yet.
+   */
+  async similar(universeId: string) {
+    const now = this.clock();
+    const game = await this.db.marketUniverse.findFirst({
+      where: { universeId, hiddenAt: null, isDemo: this.isDemo },
+    });
+    if (!game) return null;
+    const candidates = await this.db.marketUniverse.findMany({
+      where: {
+        hiddenAt: null,
+        isDemo: this.isDemo,
+        avg7: { not: null },
+        ...(game.genre ? { genre: game.genre } : {}),
+      },
+      orderBy: { avg7: 'desc' },
+      take: CANDIDATES,
+    });
+    return { ...comparePeers(game, candidates, now), isDemo: this.isDemo };
   }
 
   /** Adds a game someone asked to follow, from a roblox.com link or a place id. */
