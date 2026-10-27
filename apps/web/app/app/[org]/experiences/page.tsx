@@ -15,7 +15,7 @@ export default function ExperiencesPage() {
     <>
       <PageHeader
         title="Experiences"
-        description="Each experience keeps its own audit history and findings."
+        description="Each experience keeps its own code review history and findings."
         actions={<NewExperienceDialog />}
       />
       <PageBody>

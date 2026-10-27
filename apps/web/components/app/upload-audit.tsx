@@ -61,7 +61,7 @@ export function UploadAudit({
   }
 
   if (!can('audit.run')) {
-    return <PermissionDeniedState action="run audits" />;
+    return <PermissionDeniedState action="run code reviews" />;
   }
 
   async function send(prepare: () => Promise<PreparedUpload> | PreparedUpload) {
@@ -72,13 +72,13 @@ export function UploadAudit({
     } catch (error) {
       setState({
         kind: 'error',
-        title: 'This upload can’t be audited',
+        title: 'This upload can’t be reviewed',
         message:
           error instanceof UploadPreparationError ? error.message : 'The files could not be read.',
       });
       return;
     }
-    setState({ kind: 'working', label: `Auditing ${upload.summary}…` });
+    setState({ kind: 'working', label: `Reviewing ${upload.summary}…` });
     try {
       const report = await apiUpload<AuditReportDto>(
         uploadPath(org.id, projectId, upload, { aiReview: offerReview && aiReview }),
@@ -91,7 +91,7 @@ export function UploadAudit({
     } catch (error) {
       setState({
         kind: 'error',
-        title: 'The audit didn’t complete',
+        title: 'The code review didn’t complete',
         message: error instanceof ApiError ? error.body.message : 'Something went wrong.',
         requestId: error instanceof ApiError ? error.body.requestId : undefined,
       });

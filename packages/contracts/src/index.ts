@@ -17,6 +17,7 @@ export * from './experience-candidates.js';
 export * from './work-sessions.js';
 export * from './conversations.js';
 export * from './insights.js';
+export * from './library.js';
 export * from './billing.js';
 export * from './admin.js';
 export * from './trust.js';

@@ -10,7 +10,7 @@ const KIND_LABEL: Record<CitedSourceDto['kind'], string> = {
   task: 'Task',
   release: 'Release',
   event: 'LiveOps event',
-  finding: 'Guardian finding',
+  finding: 'code review finding',
   experience: 'Experience',
   metric: 'Roblox metric',
 };
@@ -37,7 +37,7 @@ export function sourceHref(
       const project = str(t.projectId);
       const metric = str(t.metric);
       return project
-        ? href(`/analytics?project=${project}${metric ? `&metric=${metric}` : ''}`)
+        ? href(`/experiences/${project}?tab=insights${metric ? `&metric=${metric}` : ''}`)
         : undefined;
     }
   }

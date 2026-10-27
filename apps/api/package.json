@@ -30,6 +30,7 @@
     "@luaflow/health": "workspace:*",
     "@luaflow/identity": "workspace:*",
     "@luaflow/jobs": "workspace:*",
+    "@luaflow/library": "workspace:*",
     "@luaflow/mailer": "workspace:*",
     "@luaflow/mcp": "workspace:*",
     "@luaflow/observability": "workspace:*",

@@ -200,11 +200,30 @@ export class AgentsService {
   /** The models a member may pick, as configured on this server. */
   async models(ctx: MembershipContext): Promise<AiModelsDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const serverDefault = this.roster.defaultId;
+    const picked = await this.memberDefaultModel(ctx);
+    const defaultModel = picked ?? serverDefault;
     return {
       provider: this.provider,
-      defaultModel: this.roster.defaultId,
-      models: this.roster.options(),
+      defaultModel,
+      serverDefaultModel: serverDefault,
+      models: this.roster
+        .options()
+        .map((option) => ({ ...option, isDefault: option.id === defaultModel })),
     };
+  }
+
+  /** The member's own default model in this studio, when it is still on the allow-list. */
+  private async memberDefaultModel(ctx: MembershipContext): Promise<string | null> {
+    const orgId = ctx.org.id;
+    const row = await withTenant(this.db, orgId, (tx) =>
+      tx.memberPreference.findUnique({
+        where: { orgId_userId: { orgId, userId: ctx.membership.userId } },
+        select: { defaultModel: true },
+      }),
+    );
+    const model = row?.defaultModel ?? null;
+    return model && this.roster.allows(model) ? model : null;
   }
 
   // ───────────── Agents ─────────────
@@ -841,6 +860,7 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
     this.assertSetUp();
     const orgId = ctx.org.id;
+    const model = input.model ?? (await this.memberDefaultModel(ctx));
     const run = await withTenant(this.db, orgId, async (tx) => {
       const links = await this.checkConversationLinks(tx, orgId, input);
       this.checkModel(input.model);
@@ -849,7 +869,7 @@ export class AgentsService {
           id: uuidv7(),
           orgId,
           userId: ctx.membership.userId,
-          model: input.model ?? null,
+          model,
           projectId: links.projectId ?? null,
           releaseId: links.releaseId ?? null,
           eventId: links.eventId ?? null,
@@ -894,6 +914,8 @@ export class AgentsService {
   ): Promise<ConversationDetailDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;
+    // "Default" in the picker is the member's default when they set one.
+    const model = input.model === null ? await this.memberDefaultModel(ctx) : input.model;
     await withTenant(this.db, orgId, async (tx) => {
       const conversation = await this.ownConversation(tx, ctx, conversationId);
       await this.checkConversationLinks(tx, orgId, input);
@@ -901,7 +923,7 @@ export class AgentsService {
       await tx.conversation.update({
         where: { id: conversation.id },
         data: {
-          ...(input.model !== undefined ? { model: input.model } : {}),
+          ...(model !== undefined ? { model } : {}),
           ...(input.title !== undefined ? { title: input.title, titleSource: 'MANUAL' } : {}),
           ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
           ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),

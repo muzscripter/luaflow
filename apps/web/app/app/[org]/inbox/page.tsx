@@ -126,7 +126,7 @@ function InboxView() {
               : !item.archived && (filter === 'all' || !item.read),
           );
           return (
-            <div className="grid min-h-0 flex-1 lg:h-[calc(100dvh-3.1rem)] lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+            <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
               <div
                 className={cn(
                   'min-h-0 overflow-y-auto border-line lg:border-r',

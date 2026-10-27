@@ -42,7 +42,7 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 
 const EVENT_TEXT: Record<TaskEventDto['kind'], (data: Record<string, unknown> | null) => string> = {
   created: (data) =>
-    data?.from === 'finding' ? 'created this from a Guardian finding' : 'created this task',
+    data?.from === 'finding' ? 'created this from a code review finding' : 'created this task',
   status: (data) =>
     `moved this to ${STATUS_LABEL[data?.to as keyof typeof STATUS_LABEL] ?? 'a new status'}`,
   priority: (data) =>

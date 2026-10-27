@@ -67,6 +67,7 @@ import {
 } from '@luaflow/projects';
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
+import { LibraryService } from '@luaflow/library';
 import { InboxService, TrustService } from '@luaflow/trust';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
 import {
@@ -101,6 +102,7 @@ import {
   LIVE_STATS,
   AGENT_TOKENS,
   AGENTS,
+  LIBRARY,
   CREDITS,
   BILLING,
   PLATFORM_ADMIN,
@@ -128,6 +130,7 @@ import {
   WORK_SESSIONS,
 } from './common/tokens.js';
 import { AgentsModule } from './modules/agents/agents.module.js';
+import { LibraryModule } from './modules/library/library.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
@@ -818,6 +821,18 @@ class CoreModule {
             return service;
           },
         },
+        {
+          provide: LIBRARY,
+          inject: [ORGS, AGENTS],
+          useFactory: (orgs: OrgsService, agents: AgentsService) =>
+            new LibraryService(deps.db, orgs, agents, {
+              // Nothing sends these emails yet. Switch to `deps.config.mail.smtpUrl ? 'on' : 'off'`
+              // once the digest and alert senders read member preferences.
+              emailDelivery: 'off',
+              scheduleCheckMinutes: 5,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
       ],
       exports: [
         CONFIG,
@@ -846,6 +861,7 @@ class CoreModule {
         LIVE_STATS,
         AGENT_TOKENS,
         AGENTS,
+        LIBRARY,
         CREDITS,
         BILLING,
         PLATFORM_ADMIN,
@@ -877,6 +893,7 @@ export class AppModule {
         StudioModule,
         McpModule,
         AgentsModule,
+        LibraryModule,
         BillingModule,
         AdminModule,
         GameHealthModule,

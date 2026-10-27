@@ -36,6 +36,7 @@ import { Message } from '@/components/ai/message';
 import { Suggestion, Suggestions } from '@/components/ai/suggestion';
 import { UsageRing } from '@/components/ai/usage-ring';
 import { FormError } from '@/components/app/form-error';
+import { AiUnavailable } from '@/components/ai/ai-unavailable';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -107,13 +108,9 @@ export function StudioAssistant({ project }: { project: ProjectDto }) {
     <div className="grid gap-4 lg:grid-cols-[1fr_340px] lg:items-start">
       <div className="min-w-0 space-y-4">
         {settings.data?.provider === 'off' ? (
-          <ErrorState title="The assistant is not set up on this server">
-            An administrator needs to add an Anthropic API key. Everything else keeps working.
-          </ErrorState>
+          <AiUnavailable reason="server" />
         ) : settings.data && !settings.data.enabled ? (
-          <ErrorState title="The assistant is turned off for this workspace">
-            An owner or admin can turn it back on in workspace settings.
-          </ErrorState>
+          <AiUnavailable reason="studio" />
         ) : can('assistant.run') ? (
           <AskPanel
             project={project}
@@ -297,7 +294,7 @@ const EVIDENCE_LABEL: Record<EvidenceRefDto['kind'], string> = {
   profile: 'Profile',
   feedback: 'Player',
   finding: 'Finding',
-  audit: 'Audit',
+  audit: 'Code review',
   previous_plan: 'Earlier plan',
 };
 
@@ -318,7 +315,7 @@ function thoughtSteps(run: AssistantRunDto): ThoughtStep[] {
         used.openFindings > 0
           ? `Checked ${plural(used.openFindings, 'open finding')}`
           : 'No open findings',
-      description: used.hasAudit ? 'From the latest audit' : 'No audit uploaded yet',
+      description: used.hasAudit ? 'From the latest code review' : 'No code review yet',
     },
   ];
   if (used.previousPlans > 0) {
@@ -465,7 +462,7 @@ function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto })
         <footer className="flex flex-col gap-2 border-t border-line px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-2xs text-fg-3">
             {used
-              ? `Based on ${used.feedbackItems} feedback ${used.feedbackItems === 1 ? 'comment' : 'comments'}, ${used.openFindings} open ${used.openFindings === 1 ? 'finding' : 'findings'}${used.hasProfile ? ', your game profile' : ''}${used.hasAudit ? ' and the latest audit' : ''}.`
+              ? `Based on ${used.feedbackItems} feedback ${used.feedbackItems === 1 ? 'comment' : 'comments'}, ${used.openFindings} open ${used.openFindings === 1 ? 'finding' : 'findings'}${used.hasProfile ? ', your game profile' : ''}${used.hasAudit ? ' and the latest code review' : ''}.`
               : null}{' '}
             Suggestions only; nothing in your game was changed.
           </p>

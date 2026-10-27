@@ -7,17 +7,27 @@ import type {
   ProjectDto,
   TaskSummaryDto,
 } from '@luaflow/contracts';
-import { ArrowRight, Check, Loader2, MessageSquare, Sparkles, UserPlus } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Loader2,
+  MessageSquare,
+  Plus,
+  Rocket,
+  Sparkles,
+  UserPlus,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { ModelSelector } from '@/components/ai/model-selector';
-import { Suggestion, Suggestions } from '@/components/ai/suggestion';
+import { PromptInput } from '@/components/ai/prompt-input';
+import { SuggestionCard } from '@/components/ai/suggestion';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Glow } from '@/components/glossy/glow';
 import { RUN_STATUS_LABEL } from '@/components/ops/labels';
-import { Composer, useStarters } from '@/components/ops/conversations';
+import { useStarters } from '@/components/ops/conversations';
 import { PageBody } from '@/components/app/page-header';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
@@ -205,45 +215,35 @@ function HomeComposer() {
     );
   return (
     <div className="mt-6 space-y-3">
-      <Composer
+      <PromptInput
+        lit
         id="home-composer"
         rows={3}
         busy={start.isPending}
         placeholder="What should we work on next?"
-        className="bg-surface/80 shadow-[0_20px_60px_-30px_rgb(47_91_255/0.45)] backdrop-blur"
+        className="bg-surface/80 shadow-[0_24px_64px_-32px_rgb(47_91_255/0.5)] backdrop-blur"
         onSend={(text) => send(text)}
-        footer={
+        header={
           <>
-            <span className="inline-flex h-7 max-w-40 items-center truncate rounded-md px-2 text-xs text-fg-3">
-              {project ? project.name : org.name}
-            </span>
-            <ModelSelector
-              models={models.data?.models ?? []}
-              value={model}
-              onChange={setModel}
-              disabled={start.isPending}
-            />
+            <span className="text-fg-4">About</span>
+            <Link
+              href={project ? href(`/experiences/${project.id}`) : href('/experiences')}
+              className="max-w-56 truncate rounded-sm px-1 text-fg-2 hover:bg-surface-2 hover:text-fg"
+              title="Pick another experience in the sidebar"
+            >
+              {project ? `${org.name} / ${project.name}` : `${org.name}, all experiences`}
+            </Link>
           </>
         }
-      />
-      <Suggestions>
-        {starters.map(({ icon, text, prompt, reason, context }) => (
-          <Suggestion
-            key={text}
-            icon={icon}
-            title={reason}
+        footer={
+          <ModelSelector
+            models={models.data?.models ?? []}
+            value={model}
+            onChange={setModel}
             disabled={start.isPending}
-            onClick={() =>
-              send(prompt ?? text, {
-                ...(context?.releaseId ? { releaseId: context.releaseId } : {}),
-                ...(context?.eventId ? { eventId: context.eventId } : {}),
-              })
-            }
-          >
-            {text}
-          </Suggestion>
-        ))}
-      </Suggestions>
+          />
+        }
+      />
       <FormError
         message={
           start.error
@@ -253,6 +253,64 @@ function HomeComposer() {
             : null
         }
       />
+      {starters.length > 0 ? (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {starters.map(({ icon, text, prompt, context, reason }) => (
+            <SuggestionCard
+              key={text}
+              icon={icon}
+              title={text}
+              reason={reason}
+              disabled={start.isPending}
+              onClick={() =>
+                send(prompt ?? text, {
+                  ...(context?.releaseId ? { releaseId: context.releaseId } : {}),
+                  ...(context?.eventId ? { eventId: context.eventId } : {}),
+                })
+              }
+            />
+          ))}
+        </div>
+      ) : null}
+      <QuickActions />
+    </div>
+  );
+}
+
+/** Do it by hand: the three things people start most, beside the AI composer. */
+function QuickActions() {
+  const { href, can } = useOrg();
+  const router = useRouter();
+  return (
+    <div className="flex flex-wrap items-center gap-1 pt-1 text-xs">
+      {can('task.write') ? (
+        <NewTaskDialog
+          hotkey={false}
+          trigger={
+            <Button size="sm" variant="ghost">
+              <Plus aria-hidden />
+              New task
+            </Button>
+          }
+        />
+      ) : null}
+      {can('release.manage') ? (
+        <NewReleaseDialog
+          onCreated={(id) => router.push(href(`/releases/${id}`))}
+          trigger={
+            <Button size="sm" variant="ghost">
+              <Rocket aria-hidden />
+              Plan a release
+            </Button>
+          }
+        />
+      ) : null}
+      <Button asChild size="sm" variant="ghost">
+        <Link href={href('/ai')}>
+          <MessageSquare aria-hidden />
+          AI workspace
+        </Link>
+      </Button>
     </div>
   );
 }
@@ -436,7 +494,7 @@ const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
   overdue_task: 'Overdue',
   blocked_task: 'Blocked',
   release_at_risk: 'Release',
-  critical_finding: 'Guardian',
+  critical_finding: 'Code review',
   unassigned_urgent: 'Unassigned',
   event_soon: 'LiveOps',
   event_review: 'LiveOps',
@@ -550,7 +608,7 @@ function activityText(item: ActivityItemDto): string {
   const data = item.data ?? {};
   switch (item.kind) {
     case 'created':
-      return data.from === 'finding' ? 'made a task from a Guardian finding' : 'created';
+      return data.from === 'finding' ? 'made a task from a code review finding' : 'created';
     case 'status':
       return `moved to ${STATUS_LABEL[data.to as keyof typeof STATUS_LABEL] ?? 'a new status'}`;
     case 'priority':
@@ -731,7 +789,7 @@ function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
   const steps = [
     {
       title: 'Add your game',
-      body: 'Link the Roblox experience you run so audits, health and tasks know which game they belong to.',
+      body: 'Link the Roblox experience you run so code reviews, health and tasks know which game they belong to.',
       done: hasExperiences,
       action: (
         <Button asChild size="sm" variant={hasExperiences ? 'ghost' : 'primary'}>
@@ -754,7 +812,7 @@ function FirstSteps({ hasExperiences }: { hasExperiences: boolean }) {
     },
     {
       title: 'Write down the work',
-      body: 'Add tasks with owners and due dates, or turn Guardian findings into tasks from an audit report.',
+      body: 'Add tasks with owners and due dates, or turn code review findings into tasks from an review report.',
       done: false,
       action: <NewTaskDialog hotkey={false} trigger={<Button size="sm">New task</Button>} />,
     },

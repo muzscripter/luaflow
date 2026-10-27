@@ -45,6 +45,8 @@ model User {
   productReports  ProductReport[]
   affectedIssues  KnownIssueAffected[]
   inboxStates     InboxState[]
+  projectStates   MemberProjectState[]
+  preferences     MemberPreference[]
 
   @@unique([email])
   @@map("users")
@@ -219,6 +221,8 @@ model Organization {
   inviteLinks   InviteLink[]
   liveOpsEvents LiveOpsEvent[]
   conversations Conversation[]
+  projectStates MemberProjectState[]
+  preferences   MemberPreference[]
 
   memberships          Membership[]
   invitations          Invitation[]
@@ -398,6 +402,7 @@ model Project {
   agentRuns       AgentRun[]
   liveOpsEvents   LiveOpsEvent[]
   conversations   Conversation[]
+  memberStates    MemberProjectState[]
 
   metricObservations MetricObservation[]
   metricFetches      MetricFetch[]
@@ -1743,6 +1748,46 @@ model CampaignPlan {
   @@unique([orgId, id])
   @@index([orgId, projectId, createdAt(sort: Desc)])
   @@map("campaign_plans")
+}
+
+// ───────────── Library and member preferences ─────────────
+
+/// One member's own marks on an experience: pinned in their library, and when they last opened it.
+model MemberProjectState {
+  orgId        String    @map("org_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  projectId    String    @map("project_id") @db.Uuid
+  pinned       Boolean   @default(false)
+  lastOpenedAt DateTime? @map("last_opened_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@id([orgId, userId, projectId])
+  @@index([orgId, userId, lastOpenedAt(sort: Desc)])
+  @@map("member_project_states")
+}
+
+/// A member's settings inside one studio: AI defaults and which updates they want.
+model MemberPreference {
+  orgId              String   @map("org_id") @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  /// A model id from the server's allow-list; null means the server default.
+  defaultModel       String?  @map("default_model") @db.VarChar(64)
+  notifyApprovals    Boolean  @default(true) @map("notify_approvals")
+  notifyAgentResults Boolean  @default(true) @map("notify_agent_results")
+  notifyGameAlerts   Boolean  @default(true) @map("notify_game_alerts")
+  notifyWeeklyDigest Boolean  @default(false) @map("notify_weekly_digest")
+  notifyProductNews  Boolean  @default(false) @map("notify_product_news")
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("member_preferences")
 }
 
 // ───────────────────────────── Billing, credits and beta ─────────────────────────────
