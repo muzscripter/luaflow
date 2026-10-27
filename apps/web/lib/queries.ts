@@ -20,6 +20,7 @@ import type {
   SessionSummary,
   HealthOverviewDto,
   AiReviewOverviewDto,
+  GuardianTrendDto,
 } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiFetch } from './api';
@@ -33,6 +34,8 @@ export const keys = {
   runs: (orgId: string, projectId: string) =>
     ['orgs', orgId, 'projects', projectId, 'runs'] as const,
   recentRuns: (orgId: string) => ['orgs', orgId, 'runs'] as const,
+  guardianTrend: (orgId: string, projectId: string) =>
+    ['orgs', orgId, 'projects', projectId, 'guardian-trend'] as const,
   report: (orgId: string, projectId: string, runId: string) =>
     ['orgs', orgId, 'projects', projectId, 'runs', runId] as const,
   aiReview: (orgId: string, projectId: string, runId: string) =>
@@ -118,6 +121,15 @@ export function useRecentRuns(orgId: string) {
     queryKey: keys.recentRuns(orgId),
     queryFn: async () =>
       (await apiFetch<{ items: AuditRunDto[] }>(`/orgs/${orgId}/audit-runs`)).items,
+  });
+}
+
+export function useGuardianTrend(orgId: string, projectId: string | undefined) {
+  return useQuery({
+    queryKey: keys.guardianTrend(orgId, projectId ?? ''),
+    queryFn: () =>
+      apiFetch<GuardianTrendDto>(`/orgs/${orgId}/projects/${projectId}/guardian-trend`),
+    enabled: Boolean(projectId),
   });
 }
 

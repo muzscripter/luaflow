@@ -1,29 +1,33 @@
 'use client';
 
 import type { HealthChartDto } from '@luaflow/contracts';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { axisTicks, formatValue } from '@/lib/chart';
+import { useWidth } from '@/lib/use-width';
 
 const HEIGHT = 160;
 const PAD = { top: 10, right: 8, bottom: 22, left: 40 };
+
+/** A release that shipped on one of the chart's days, drawn as a dashed line with its name. */
+export interface ChartMarker {
+  index: number;
+  label: string;
+}
 
 /**
  * One series, one axis. Bars or a 2px line in the accent colour, recessive grid, a hover
  * tooltip per point and a table view for screen readers and exact values.
  */
-export function HealthChart({ chart }: { chart: HealthChartDto }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+export function HealthChart({
+  chart,
+  markers = [],
+}: {
+  chart: HealthChartDto;
+  markers?: ChartMarker[];
+}) {
+  const { ref: box, width } = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
-
-  useEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   const { points } = chart;
   const { top, ticks } = axisTicks(Math.max(...points.map((p) => p.value), 0));
@@ -58,12 +62,18 @@ export function HealthChart({ chart }: { chart: HealthChartDto }) {
             </tr>
           </thead>
           <tbody>
-            {points.map((p) => (
-              <tr key={p.label} className="border-t border-line">
-                <td className="py-1 text-fg-2">{p.label}</td>
-                <td className="py-1 text-right text-fg tabular-nums">{formatValue(p.value)}</td>
-              </tr>
-            ))}
+            {points.map((p, i) => {
+              const marker = markers.find((m) => m.index === i);
+              return (
+                <tr key={p.label} className="border-t border-line">
+                  <td className="py-1 text-fg-2">
+                    {p.label}
+                    {marker ? <span className="ml-2 text-fg-3">{marker.label} shipped</span> : null}
+                  </td>
+                  <td className="py-1 text-right text-fg tabular-nums">{formatValue(p.value)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       ) : (
@@ -104,6 +114,27 @@ export function HealthChart({ chart }: { chart: HealthChartDto }) {
                   </text>
                 ) : null,
               )}
+              {markers.map((marker) => (
+                <g key={`${marker.index}:${marker.label}`}>
+                  <line
+                    x1={x(marker.index)}
+                    x2={x(marker.index)}
+                    y1={PAD.top}
+                    y2={PAD.top + plotH}
+                    stroke="var(--color-fg-2)"
+                    strokeWidth={1}
+                    strokeDasharray="3 3"
+                  />
+                  <text
+                    x={x(marker.index) + (marker.index > points.length / 2 ? -4 : 4)}
+                    y={PAD.top + 9}
+                    textAnchor={marker.index > points.length / 2 ? 'end' : 'start'}
+                    className="fill-fg-2 text-[10px]"
+                  >
+                    {marker.label}
+                  </text>
+                </g>
+              ))}
               {chart.kind === 'bar' ? (
                 points.map((p, i) => {
                   const w = Math.max(Math.min(band - 2, 28), 2);

@@ -304,6 +304,16 @@ export const ActivityItemSchema = TaskEventSchema.extend({
 });
 export type ActivityItemDto = z.infer<typeof ActivityItemSchema>;
 
+/** Daily series for the briefing tiles, oldest day first. Counted, never estimated. */
+export const TrendsSchema = z.object({
+  days: z.array(CalendarDateSchema),
+  /** Tasks marked done on each day. */
+  done: z.array(z.number().int()),
+  /** Critical Guardian findings still open at the end of each day. */
+  criticalOpen: z.array(z.number().int()),
+});
+export type TrendsDto = z.infer<typeof TrendsSchema>;
+
 export const CommandCenterSchema = z.object({
   today: CalendarDateSchema,
   counts: z.object({
@@ -313,6 +323,7 @@ export const CommandCenterSchema = z.object({
     dueThisWeek: z.number().int(),
     doneLast7Days: z.number().int(),
   }),
+  trends: TrendsSchema,
   attention: z.array(AttentionItemSchema),
   myTasks: z.array(TaskSummarySchema),
   releases: z.array(ReleaseSchema),

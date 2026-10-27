@@ -4,6 +4,7 @@ import {
   OPEN_TASK_STATUSES,
   type ActivityItemDto,
   type CommandCenterDto,
+  type TrendsDto,
   type CreateReleaseRequest,
   type AcceptTaskDraftRequest,
   type CreateTaskCommentRequest,
@@ -138,6 +139,37 @@ function toFacts(task: TaskRow): TaskFacts {
 
 function sortForBoard(a: TaskSummaryDto, b: TaskSummaryDto): number {
   return a.rank - b.rank || a.number - b.number;
+}
+
+/** Days on the briefing sparklines, today included. */
+const TREND_DAYS = 28;
+
+function buildTrends(
+  today: string,
+  doneTasks: { completedAt: Date | null }[],
+  criticalFindings: { firstSeenAt: Date; resolvedAt: Date | null; status: string }[],
+): TrendsDto {
+  const days = Array.from({ length: TREND_DAYS }, (_, i) => addDays(today, i + 1 - TREND_DAYS));
+  const doneByDay = new Map<string, number>();
+  for (const task of doneTasks) {
+    if (!task.completedAt) continue;
+    const day = toDateString(task.completedAt);
+    doneByDay.set(day, (doneByDay.get(day) ?? 0) + 1);
+  }
+  const open = criticalFindings.filter(
+    (f) => f.resolvedAt !== null || f.status === 'OPEN' || f.status === 'ACKNOWLEDGED',
+  );
+  return {
+    days,
+    done: days.map((day) => doneByDay.get(day) ?? 0),
+    criticalOpen: days.map((day) => {
+      const end = fromDateString(addDays(day, 1)).getTime();
+      return open.filter(
+        (f) =>
+          f.firstSeenAt.getTime() < end && (f.resolvedAt === null || f.resolvedAt.getTime() >= end),
+      ).length;
+    }),
+  };
 }
 
 export class WorkService {
@@ -793,36 +825,55 @@ export class WorkService {
     const weekAgo = new Date(fromDateString(today).getTime() - 7 * 86_400_000);
 
     return withTenant(this.db, orgId, async (tx) => {
-      const [openTasks, doneLast7Days, releases, findings, events] = await Promise.all([
-        tx.task.findMany({
-          where: { orgId, status: { in: [...OPEN_TASK_STATUSES] } },
-          include: taskInclude,
-          take: 5000,
-        }),
-        tx.task.count({ where: { orgId, status: 'DONE', completedAt: { gte: weekAgo } } }),
-        tx.release.findMany({
-          where: { orgId, status: { in: ['PLANNED', 'IN_PROGRESS'] } },
-          orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
-          take: 20,
-        }),
-        tx.finding.findMany({
-          where: {
-            orgId,
-            severity: 'CRITICAL',
-            status: { in: ['OPEN', 'ACKNOWLEDGED'] },
-            project: { deletedAt: null, status: 'ACTIVE' },
-          },
-          include: { project: { select: { name: true } } },
-          orderBy: { lastSeenAt: 'desc' },
-          take: 20,
-        }),
-        tx.taskEvent.findMany({
-          where: { orgId },
-          orderBy: { createdAt: 'desc' },
-          take: 15,
-          include: { task: { select: { id: true, number: true, title: true } } },
-        }),
-      ]);
+      const trendStart = fromDateString(addDays(today, 1 - TREND_DAYS));
+      const [openTasks, doneLast7Days, releases, findings, events, doneTasks, criticalFindings] =
+        await Promise.all([
+          tx.task.findMany({
+            where: { orgId, status: { in: [...OPEN_TASK_STATUSES] } },
+            include: taskInclude,
+            take: 5000,
+          }),
+          tx.task.count({ where: { orgId, status: 'DONE', completedAt: { gte: weekAgo } } }),
+          tx.release.findMany({
+            where: { orgId, status: { in: ['PLANNED', 'IN_PROGRESS'] } },
+            orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+            take: 20,
+          }),
+          tx.finding.findMany({
+            where: {
+              orgId,
+              severity: 'CRITICAL',
+              status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+              project: { deletedAt: null, status: 'ACTIVE' },
+            },
+            include: { project: { select: { name: true } } },
+            orderBy: { lastSeenAt: 'desc' },
+            take: 20,
+          }),
+          tx.taskEvent.findMany({
+            where: { orgId },
+            orderBy: { createdAt: 'desc' },
+            take: 15,
+            include: { task: { select: { id: true, number: true, title: true } } },
+          }),
+          tx.task.findMany({
+            where: { orgId, status: 'DONE', completedAt: { gte: trendStart } },
+            select: { completedAt: true },
+          }),
+          // Findings closed before the window never show, so the last point equals today's count.
+          tx.finding.findMany({
+            where: {
+              orgId,
+              severity: 'CRITICAL',
+              project: { deletedAt: null, status: 'ACTIVE' },
+              OR: [
+                { status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+                { resolvedAt: { gte: trendStart } },
+              ],
+            },
+            select: { firstSeenAt: true, resolvedAt: true, status: true },
+          }),
+        ]);
 
       const releaseTasks = await tx.task.findMany({
         where: { orgId, releaseId: { in: releases.map((release) => release.id) } },
@@ -906,6 +957,7 @@ export class WorkService {
           ).length,
           doneLast7Days,
         },
+        trends: buildTrends(today, doneTasks, criticalFindings),
         attention: buildAttention({
           today,
           tasks: facts,
