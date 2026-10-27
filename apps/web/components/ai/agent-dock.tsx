@@ -88,8 +88,11 @@ export function AgentDock() {
     : undefined;
   const error = start.error ?? send.error;
   const starters = [
-    ...studio.map((starter) => starter.text),
-    ...STARTERS.filter((text) => !studio.some((s) => s.text === text)),
+    ...studio.map((starter) => ({ text: starter.text, prompt: starter.prompt ?? starter.text })),
+    ...STARTERS.filter((text) => !studio.some((s) => s.text === text)).map((text) => ({
+      text,
+      prompt: text,
+    })),
   ].slice(0, 3);
 
   if (!open) {
@@ -201,12 +204,12 @@ export function AgentDock() {
             </p>
           </div>
           <div className="relative flex flex-wrap justify-center gap-2">
-            {starters.map((text) => (
+            {starters.map(({ text, prompt }) => (
               <button
                 key={text}
                 type="button"
                 disabled={start.isPending}
-                onClick={() => begin(text)}
+                onClick={() => begin(prompt)}
                 className="h-8 rounded-full bg-surface-2 px-3 text-xs text-fg-2 hairline transition-colors hover:bg-surface-3 hover:text-fg disabled:opacity-50"
               >
                 {text}
