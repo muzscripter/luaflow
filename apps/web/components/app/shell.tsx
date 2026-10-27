@@ -19,6 +19,9 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DropdownMenu, Dialog } from 'radix-ui';
 import { Fragment, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { AgentDock } from '@/components/ai/agent-dock';
+import { AnnouncementBanner } from '@/components/trust/announcement-banner';
+import { InboxBadge } from '@/components/trust/inbox-badge';
+import { ReportProblemDialog, openReportDialog } from '@/components/trust/report-problem';
 import { QuickAsk } from '@/components/ai/quick-ask';
 import { LogoMark } from '@/components/brand';
 import { SidebarLibrary } from '@/components/library/sidebar-library';
@@ -41,7 +44,7 @@ const menuContent =
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   // The AI workspace fills the panel exactly, so its composer stays in view under any banner.
-  const fill = /^\/app\/[^/]+\/ai$/.test(usePathname());
+  const fill = /^\/app\/[^/]+\/(ai|inbox)$/.test(usePathname());
   return (
     <div className="flex min-h-dvh bg-frame lg:h-dvh lg:overflow-hidden">
       <a
@@ -87,11 +90,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <QuickAsk compact hotkey={false} className="ml-auto" />
         </div>
         <VerifyEmailBanner />
+        <AnnouncementBanner />
         <main id="main" className={cn('min-w-0 flex-1', fill && 'flex min-h-0 flex-col')}>
           {children}
         </main>
       </div>
       <AgentDock />
+      <ReportProblemDialog />
     </div>
   );
 }
@@ -269,7 +274,12 @@ function TopNav({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
     <ul className="space-y-px">
       {NAV_TOP.map((item) => (
         <li key={item.label}>
-          <NavLink item={item} active={isActive(item)} onNavigate={onNavigate} />
+          <NavLink
+            item={item}
+            active={isActive(item)}
+            onNavigate={onNavigate}
+            badge={item.path === '/inbox' ? <InboxBadge /> : undefined}
+          />
         </li>
       ))}
     </ul>
@@ -505,6 +515,9 @@ function UserMenu() {
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
             <Link href="/docs">Documentation</Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
+            Report a problem
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item className={menuItem} onSelect={() => void logout()}>

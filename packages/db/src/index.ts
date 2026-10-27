@@ -74,6 +74,11 @@ export type {
   MetricObservation,
   MetricFetch,
   ConversationCheckpoint,
+  ProductReport,
+  KnownIssue,
+  KnownIssueAffected,
+  Announcement,
+  InboxState,
 } from './generated/prisma/client.js';
 export {
   OrgRole,

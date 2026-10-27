@@ -1,0 +1,29 @@
+{
+  "name": "@luaflow/trust",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Trust and feedback: in-app reports, the public known-issues list and announcements",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'"
+  },
+  "dependencies": {
+    "@luaflow/contracts": "workspace:*",
+    "@luaflow/db": "workspace:*",
+    "@luaflow/security": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

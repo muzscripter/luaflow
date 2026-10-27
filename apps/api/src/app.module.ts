@@ -68,6 +68,7 @@ import {
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
+import { InboxService, TrustService } from '@luaflow/trust';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
 import {
   AnalyticsWebhooksService,
@@ -112,6 +113,8 @@ import {
   DOCS,
   MCP,
   CONTACT,
+  TRUST,
+  INBOX,
   HEALTH,
   INSIGHTS,
   CAMPAIGNS,
@@ -144,6 +147,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { OrgsModule } from './modules/orgs/orgs.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { PublicModule } from './modules/public/public.module.js';
+import { TrustModule } from './modules/trust/trust.module.js';
 import { WorkModule } from './modules/work/work.module.js';
 
 export interface AppDependencies {
@@ -601,6 +605,18 @@ class CoreModule {
             }),
         },
         {
+          provide: TRUST,
+          useFactory: () =>
+            new TrustService(deps.db, {
+              admins: deps.config.platformAdmins,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: INBOX,
+          useFactory: () => new InboxService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
           provide: STUDIO,
           inject: [AUDIT_LOG, ORGS, PROJECTS],
           useFactory: (audit: AuditLogService, orgs: OrgsService, projects: ProjectsService) => {
@@ -867,6 +883,8 @@ class CoreModule {
         DOCS,
         MCP,
         CONTACT,
+        TRUST,
+        INBOX,
       ],
     };
   }
@@ -895,6 +913,7 @@ export class AppModule {
         GameHealthModule,
         InsightsModule,
         PublicModule,
+        TrustModule,
         WorkModule,
       ],
       providers: [
