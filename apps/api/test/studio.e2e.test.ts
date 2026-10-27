@@ -197,6 +197,17 @@ describe('Studio plugin API', () => {
     expect((await call(t, stranger, 'GET', `/v1/orgs/${orgId}/projects/addable`)).statusCode).toBe(
       404,
     );
+    expect(
+      (
+        await call(t, stranger, 'PATCH', `/v1/orgs/${orgId}/studio/preferences`, {
+          autoSwitch: false,
+        })
+      ).statusCode,
+    ).toBe(404);
+    const prefs = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/studio/preferences`, {
+      autoSwitch: false,
+    });
+    expect(prefs.json()).toEqual({ preferences: { autoSwitch: false } });
     const addable = await call(t, owner, 'GET', `/v1/orgs/${orgId}/projects/addable`);
     expect(addable.statusCode).toBe(200);
     expect(addable.json<{ items: unknown[] }>().items).toEqual([]);

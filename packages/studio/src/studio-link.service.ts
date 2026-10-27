@@ -10,6 +10,7 @@ import {
   type StudioPairingClaim,
   type StudioPairingInfo,
   type StudioPairingStarted,
+  type StudioPreferencesDto,
   type StudioTokenDto,
 } from '@luaflow/contracts';
 import { Prisma, withTenant, type DatabaseClient, type StudioToken } from '@luaflow/db';
@@ -266,6 +267,43 @@ export class StudioLinkService {
     return `${this.webBase}/app/${principal.ctx.org.slug}/experiences`;
   }
 
+  /**
+   * Moves the plugin to another experience in the same studio when the member opens one of its
+   * places and has auto-switch on. Returns false when it stays where it is.
+   */
+  async followPlace(
+    principal: StudioPrincipal,
+    project: { id: string; name: string },
+    request: RequestMeta,
+  ): Promise<boolean> {
+    const { ctx } = principal;
+    if (!roleCan(ctx.membership.role, 'studio.connect')) return false;
+    const { autoSwitch } = await this.getPreferences(ctx);
+    if (!autoSwitch) return false;
+    const orgId = ctx.org.id;
+    const target = await withTenant(this.db, orgId, (tx) =>
+      tx.project.findFirst({
+        where: { id: project.id, orgId, deletedAt: null, status: 'ACTIVE' },
+        select: { id: true },
+      }),
+    );
+    if (!target) return false;
+    await this.db.studioToken.update({
+      where: { id: principal.tokenId },
+      data: { projectId: target.id },
+    });
+    await this.audit.record({
+      orgId,
+      actor: { type: 'USER', userId: ctx.membership.userId },
+      action: 'studio.switched',
+      targetType: 'project',
+      targetId: target.id,
+      metadata: { from: principal.project.id, tokenId: principal.tokenId },
+      request,
+    });
+    return true;
+  }
+
   /** The plugin's own sign-out. */
   async signOut(principal: StudioPrincipal, request: RequestMeta): Promise<void> {
     await this.revoke(principal.ctx, principal.tokenId, 'studio', request);
@@ -417,6 +455,33 @@ export class StudioLinkService {
       metadata: { userCode },
       request,
     });
+  }
+
+  async getPreferences(ctx: MembershipContext): Promise<StudioPreferencesDto> {
+    const orgId = ctx.org.id;
+    const row = await withTenant(this.db, orgId, (tx) =>
+      tx.studioPreference.findUnique({
+        where: { orgId_userId: { orgId, userId: ctx.membership.userId } },
+      }),
+    );
+    return { autoSwitch: row?.autoSwitch ?? true };
+  }
+
+  async setPreferences(
+    ctx: MembershipContext,
+    input: StudioPreferencesDto,
+  ): Promise<StudioPreferencesDto> {
+    await this.orgs.assertAllowed(ctx, 'studio.read');
+    const orgId = ctx.org.id;
+    const userId = ctx.membership.userId;
+    const row = await withTenant(this.db, orgId, (tx) =>
+      tx.studioPreference.upsert({
+        where: { orgId_userId: { orgId, userId } },
+        create: { orgId, userId, autoSwitch: input.autoSwitch },
+        update: { autoSwitch: input.autoSwitch },
+      }),
+    );
+    return { autoSwitch: row.autoSwitch };
   }
 
   async listTokens(ctx: MembershipContext): Promise<StudioTokenDto[]> {

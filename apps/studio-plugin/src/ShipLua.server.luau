@@ -198,6 +198,13 @@ local function reportPlace()
 	})
 	if response.ok and type(response.body) == "table" then
 		placeStatus = response.body
+		if placeStatus.status == "switched" then
+			-- The server moved this Studio to the open place's experience; pick up the new link.
+			local me = api:request("GET", "/studio/me")
+			if me.ok and type(me.body) == "table" then
+				link = me.body.link
+			end
+		end
 		render()
 	end
 end
@@ -214,7 +221,10 @@ local function renderPlaceStatus()
 		Ui.copyable(card, current.reviewUrl or "")
 	elseif current.status == "other_experience" and type(current.project) == "table" then
 		Ui.text(card, "This place belongs to " .. tostring(current.project.name), { bold = true })
-		Ui.text(card, "Checks from here still go to " .. (link and link.project.name or "the connected experience") .. ". Sign out and connect again to switch.", { size = 12, dim = true })
+		Ui.text(card, "Checks from here still go to " .. (link and link.project.name or "the connected experience") .. ". Turn on auto-switch in ShipLua Settings, Studio tab, or sign out and connect again.", { size = 12, dim = true })
+	elseif current.status == "switched" and type(current.project) == "table" then
+		Ui.text(card, "Now working on " .. tostring(current.project.name), { bold = true })
+		Ui.text(card, "You opened one of its places, so ShipLua switched to it.", { size = 12, dim = true })
 	elseif current.status == "unpublished" then
 		Ui.text(card, "This place isn't published yet", { bold = true })
 		Ui.text(card, "Publish it once (File, Publish to Roblox) and ShipLua can add it as its own experience.", { size = 12, dim = true })

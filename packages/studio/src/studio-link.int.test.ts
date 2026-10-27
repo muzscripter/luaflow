@@ -163,6 +163,28 @@ describe('studio link', () => {
     );
   });
 
+  it('follows the open place to another experience unless auto-switch is off', async () => {
+    const { ctx, projectId } = await workspace();
+    const otherId = uuidv7();
+    await withTenant(db, ctx.org.id, (tx) =>
+      tx.project.create({
+        data: { id: otherId, orgId: ctx.org.id, name: 'Obby', createdById: ctx.membership.userId },
+      }),
+    );
+    const claim = await pairAndApprove(ctx, projectId);
+    const principal = await service.authenticate(claim.token);
+    expect(await service.getPreferences(ctx)).toEqual({ autoSwitch: true });
+    expect(await service.followPlace(principal, { id: otherId, name: 'Obby' }, request)).toBe(true);
+    expect((await service.authenticate(claim.token)).project.id).toBe(otherId);
+
+    await service.setPreferences(ctx, { autoSwitch: false });
+    const moved = await service.authenticate(claim.token);
+    expect(await service.followPlace(moved, { id: projectId, name: 'Tycoon' }, request)).toBe(
+      false,
+    );
+    expect((await service.authenticate(claim.token)).project.id).toBe(otherId);
+  });
+
   it('follows the member: role changes apply, removal and revocation sign the plugin out', async () => {
     const { ctx, projectId } = await workspace();
     const dev = await member(ctx.org.id, 'DEVELOPER');

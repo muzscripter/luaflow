@@ -73,6 +73,11 @@ export type ReportStudioPlace = z.infer<typeof ReportStudioPlaceSchema>;
 export const StudioPlaceStatusSchema = z.discriminatedUnion('status', [
   /** The place belongs to the experience this Studio is connected to. */
   z.object({ status: z.literal('linked') }),
+  /** Another experience had this place, and the plugin moved to it (auto-switch is on). */
+  z.object({
+    status: z.literal('switched'),
+    project: z.object({ id: IdSchema, name: z.string() }),
+  }),
   /** Another experience in the studio has this place. */
   z.object({
     status: z.literal('other_experience'),

@@ -15,6 +15,7 @@ import {
   StartStudioPairingSchema,
   StudioCodeParamsSchema,
   StudioTokenParamsSchema,
+  UpdateStudioPreferencesSchema,
   ReportStudioPlaceSchema,
   type ReportStudioPlace,
   type StudioPlaceStatusDto,
@@ -31,6 +32,8 @@ import {
   type NearbyStudioPairingDto,
   type StudioPairingInfo,
   type StudioPairingStarted,
+  type StudioPreferencesDto,
+  type UpdateStudioPreferences,
   type StudioTokenDto,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
@@ -44,6 +47,7 @@ import {
   HttpCode,
   Inject,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -137,6 +141,7 @@ export class StudioController {
   async place(
     @Req() request: FastifyRequest,
     @Body(new ZodValidationPipe(ReportStudioPlaceSchema)) body: ReportStudioPlace,
+    @Meta() meta: RequestMeta,
   ): Promise<StudioPlaceStatusDto> {
     const principal = await this.principal(request);
     const result = await this.candidates.propose(principal.ctx, {
@@ -148,8 +153,9 @@ export class StudioController {
     });
     switch (result.kind) {
       case 'existing':
-        return result.project.id === principal.project.id
-          ? { status: 'linked' }
+        if (result.project.id === principal.project.id) return { status: 'linked' };
+        return (await this.studio.followPlace(principal, result.project, meta))
+          ? { status: 'switched', project: result.project }
           : { status: 'other_experience', project: result.project };
       case 'candidate':
         return result.candidate.unpublished
@@ -282,6 +288,25 @@ export class StudioController {
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.studio.denyPairing(ctx, params.userCode, meta);
+  }
+
+  @Get('orgs/:orgId/studio/preferences')
+  async preferences(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<{ preferences: StudioPreferencesDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { preferences: await this.studio.getPreferences(ctx) };
+  }
+
+  @Patch('orgs/:orgId/studio/preferences')
+  async updatePreferences(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+    @Body(new ZodValidationPipe(UpdateStudioPreferencesSchema)) body: UpdateStudioPreferences,
+  ): Promise<{ preferences: StudioPreferencesDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { preferences: await this.studio.setPreferences(ctx, body) };
   }
 
   @Get('orgs/:orgId/studio/tokens')

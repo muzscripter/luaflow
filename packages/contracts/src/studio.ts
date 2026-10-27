@@ -122,6 +122,16 @@ export const StudioTokenDtoSchema = z.object({
 });
 export type StudioTokenDto = z.infer<typeof StudioTokenDtoSchema>;
 
+/** A member's Studio plugin settings in this studio. */
+export const StudioPreferencesSchema = z.object({
+  /** Opening a place from another experience in this studio moves the plugin to it. */
+  autoSwitch: z.boolean(),
+});
+export type StudioPreferencesDto = z.infer<typeof StudioPreferencesSchema>;
+
+export const UpdateStudioPreferencesSchema = z.object({ autoSwitch: z.boolean() }).strict();
+export type UpdateStudioPreferences = z.infer<typeof UpdateStudioPreferencesSchema>;
+
 export const StudioTokenParamsSchema = z.object({ orgId: IdSchema, tokenId: IdSchema }).strict();
 
 /** Scripts and remotes read by the plugin from the open place. */
