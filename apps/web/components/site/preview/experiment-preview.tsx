@@ -19,7 +19,7 @@ const VARIANTS: {
   guardrail: 'ok' | 'harmed';
 }[] = [
   {
-    name: 'control',
+    name: 'Control',
     control: true,
     players: '20,412',
     metric: '28.1% ±0.6',
@@ -28,7 +28,7 @@ const VARIANTS: {
     guardrail: 'ok',
   },
   {
-    name: 'short_tutorial',
+    name: 'ShortTutorial',
     players: '20,377',
     metric: '30.9% ±0.6',
     lift: '+10.0% ±3.1',
@@ -96,7 +96,7 @@ export function ExperimentPreview() {
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2.5 text-xs text-fg-2">
         <code className="font-mono text-2xs text-fg-3">
-          ShipLua:GetVariant(player, &quot;tutorial&quot;, &quot;control&quot;)
+          ShipLua:GetVariant(player, &quot;Tutorial&quot;, &quot;Control&quot;)
         </code>
         <span>
           Each player keeps one variant; if ShipLua is unreachable they get the default. Rolling out

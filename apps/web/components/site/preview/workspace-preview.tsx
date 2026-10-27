@@ -169,13 +169,18 @@ function Kpi({
   );
 }
 
-function AgentPanel() {
-  const steps = [
-    'Read engagement since the last update',
-    'Read the last code review of the Rojo project',
-    'Drafted the LiveOps event for Fri to Fri',
-    'Drafted 3 tasks for the update',
-  ];
+function ToolCall({ name, detail }: { name: string; detail: string }) {
+  return (
+    <li className="flex items-center gap-2 rounded-md bg-white/[0.03] px-2 py-1.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]">
+      <Check className="size-3 shrink-0 text-ok" aria-hidden />
+      <span className="shrink-0 font-mono text-[10.5px] text-fg-2">{name}</span>
+      <span className="min-w-0 truncate text-2xs text-fg-4">{detail}</span>
+    </li>
+  );
+}
+
+/** The agent's run: its words and the ShipLua tools it called, the way the chat panel shows them. */
+function AgentPanel({ game }: { game: PreviewGame }) {
   return (
     <aside className="hidden min-w-0 flex-col border-l border-line bg-bg-subtle/50 xl:flex">
       <div className="flex h-10 items-center gap-2 border-b border-line px-3 text-[12.5px] text-fg-2">
@@ -186,17 +191,22 @@ function AgentPanel() {
           <X className="size-3.5" aria-hidden />
         </span>
       </div>
-      <div className="flex-1 space-y-3 p-3 text-[12.5px]">
-        <p className="ml-auto w-fit max-w-[90%] rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-fg">
-          Get the Halloween update ready.
+      <div className="flex-1 space-y-2.5 p-3 text-[12.5px]">
+        <p className="ml-auto w-fit max-w-[92%] rounded-lg bg-white/[0.06] px-2.5 py-1.5 leading-5 text-fg">
+          Get <GameIcon game={game} className="mx-0.5 inline-flex size-3.5 align-[-2px]" />{' '}
+          {game.name} ready for Halloween.
         </p>
-        <ul className="space-y-1.5">
-          {steps.map((step) => (
-            <li key={step} className="flex items-start gap-2 text-fg-3">
-              <Check className="mt-0.5 size-3 shrink-0 text-ok" aria-hidden />
-              <span>{step}</span>
-            </li>
-          ))}
+        <ul className="space-y-1">
+          <ToolCall name="get_game_metrics" detail="14 days, DAU +36%" />
+          <ToolCall name="get_release_impact" detail="Update 41" />
+        </ul>
+        <p className="leading-5 text-fg-2">
+          Players are up since Update 41. I drafted the event to start with Update 42, and the work
+          it needs.
+        </p>
+        <ul className="space-y-1">
+          <ToolCall name="draft_event_plan" detail="Halloween Hunt" />
+          <ToolCall name="draft_task ×3" detail="Update 42" />
         </ul>
         <div className="rounded-lg bg-white/[0.03] p-2.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07)]">
           <p className="flex items-center gap-1.5 text-2xs text-accent">
@@ -205,7 +215,7 @@ function AgentPanel() {
           </p>
           <p className="mt-1.5 text-fg">Schedule &ldquo;Halloween Hunt&rdquo; with the update</p>
           <p className="mt-1 text-2xs leading-4 text-fg-3">
-            Starts when Update 42 goes live. Nothing changes in the game until you approve.
+            1 event and 3 tasks. Nothing is created until you approve.
           </p>
           <div aria-hidden className="mt-2.5 flex gap-1.5">
             <span className="inline-flex h-6 items-center rounded-md bg-fg px-2 text-2xs font-medium text-bg">
@@ -353,7 +363,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
           </div>
         </div>
 
-        <AgentPanel />
+        <AgentPanel game={game} />
       </div>
     </figure>
   );
