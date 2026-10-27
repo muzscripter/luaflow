@@ -77,6 +77,44 @@ describe('inbox', () => {
     expect((await inbox(owner)).items.some((item) => item.kind === 'ASSIGNED')).toBe(false);
   });
 
+  it('alerts members when a game number moves far from usual, with a question for the AI', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const project = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, {
+      name: 'Garden Rush',
+    });
+    const projectId = project.json<{ project: { id: string } }>().project.id;
+    const day = new Date(Date.now() - 86_400_000);
+    day.setUTCHours(0, 0, 0, 0);
+    await t.db.analyticsAnomaly.create({
+      data: {
+        id: randomUUID(),
+        orgId,
+        projectId,
+        source: 'roblox',
+        metric: 'DailyActiveUsers',
+        day,
+        value: 600,
+        expected: 1000,
+        score: -5,
+        direction: 'down',
+      },
+    });
+    const alerts = (await inbox(owner)).items.filter((item) => item.kind === 'ALERT');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({
+      key: `alert:${projectId}:${day.toISOString().slice(0, 10)}`,
+      title: 'Daily active users dropped in Garden Rush',
+      read: false,
+      ask: { orgId, projectId },
+    });
+    expect((alerts[0] as { path?: string }).path).toMatch(/\/experiences\/.+\/anomalies$/);
+
+    const stranger = await signup(t);
+    await createOrg(t, stranger);
+    expect((await inbox(stranger)).items.some((item) => item.kind === 'ALERT')).toBe(false);
+  });
+
   it('rejects malformed keys and requires a session', async () => {
     const a = await signup(t);
     const bad = await call(t, a, 'POST', '/v1/inbox/mark', { keys: ['<script>'], read: true });

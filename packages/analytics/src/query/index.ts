@@ -2,6 +2,13 @@ export { AnalyticsQueryService, type AnalyticsQueryServiceOptions } from './quer
 export { SavedAnalysesService } from './saved.service.js';
 export { DashboardsService } from './dashboards.service.js';
 export { AnomaliesService } from './anomalies.service.js';
+export {
+  GameAlertsService,
+  buildAlerts,
+  type AlertAnomaly,
+  type AlertRelease,
+  type GameAlert,
+} from './alerts.js';
 export { PREDEFINED_DASHBOARD_IDS, predefinedDashboards } from './predefined-dashboards.js';
 export type { AnalyticsAuthorizer, AnalyticsSegmentFilter } from './types.js';
 export { MAX_FUNNEL_PLAYERS } from './funnel.js';

@@ -7,8 +7,26 @@ import {
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
 
+/** An unusual game number, already grouped and worded (built in @luaflow/analytics). */
+export interface InboxAlert {
+  projectId: string;
+  day: string;
+  bad: boolean;
+  title: string;
+  preview: string;
+  body: string[];
+  question: string;
+  createdAt: Date;
+}
+
+/** Where alerts come from: one studio's games, limited to the ones the member can see. */
+export interface InboxAlertSource {
+  forStudio(orgId: string, games: ReadonlySet<string> | null): Promise<InboxAlert[]>;
+}
+
 export interface InboxOptions {
   clock?: () => Date;
+  alerts?: InboxAlertSource;
 }
 
 /** The person the inbox belongs to. */
@@ -27,7 +45,7 @@ const HISTORY_MS = 90 * DAY_MS;
 const ASSIGNED_MS = 30 * DAY_MS;
 const MAX_STUDIOS = 10;
 
-type Draft = Omit<InboxItemDto, 'read' | 'archived'>;
+type Draft = Omit<InboxItemDto, 'read' | 'archived' | 'ask'> & { ask?: InboxItemDto['ask'] };
 
 const ROLE_WORD: Record<string, string> = {
   OWNER: 'an owner',
@@ -54,12 +72,14 @@ const REPORT_STATUS_WORD: Record<string, string> = {
  */
 export class InboxService {
   private readonly clock: () => Date;
+  private readonly alerts: InboxAlertSource | undefined;
 
   constructor(
     private readonly db: DatabaseClient,
     options: InboxOptions = {},
   ) {
     this.clock = options.clock ?? (() => new Date());
+    this.alerts = options.alerts;
   }
 
   async list(user: InboxUser): Promise<InboxResponse> {
@@ -71,7 +91,12 @@ export class InboxService {
     const items = drafts
       .map((item) => {
         const state = byKey.get(item.key);
-        return { ...item, read: Boolean(state?.readAt), archived: Boolean(state?.archivedAt) };
+        return {
+          ...item,
+          ask: item.ask ?? null,
+          read: Boolean(state?.readAt),
+          archived: Boolean(state?.archivedAt),
+        };
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return { items, unread: items.filter((item) => !item.read && !item.archived).length };
@@ -109,8 +134,11 @@ export class InboxService {
     }
   }
 
-  /** Open tasks someone else assigned to you, in each studio you belong to. */
-  private async assigned(user: InboxUser, now: Date): Promise<Draft[]> {
+  /**
+   * Per studio you belong to: open tasks someone else assigned to you, and alerts about game
+   * numbers that moved far from usual in the games you can see.
+   */
+  private async studioItems(user: InboxUser, now: Date): Promise<Draft[]> {
     const memberships = await this.db.membership.findMany({
       where: { userId: user.id, org: { deletedAt: null } },
       include: { org: { select: { id: true, name: true, slug: true } } },
@@ -121,11 +149,12 @@ export class InboxService {
     const drafts: Draft[] = [];
     // One studio at a time: each read runs in its own tenant transaction.
     for (const { org, role } of memberships) {
+      const games = await loadGameScope(this.db, org.id, user.id, role);
       const tasks = await withTenant(this.db, org.id, async (tx) =>
         tx.task.findMany({
           where: {
             orgId: org.id,
-            ...optionalGameWhere({ games: await loadGameScope(tx, org.id, user.id, role) }),
+            ...optionalGameWhere({ games }),
             assigneeId: user.id,
             createdById: { not: user.id },
             status: { notIn: ['DONE', 'CANCELED'] },
@@ -150,6 +179,24 @@ export class InboxService {
           from: org.name,
           path: `/app/${org.slug}/tasks?task=${task.number}`,
           createdAt: task.createdAt.toISOString(),
+        })),
+      );
+      const alerts = this.alerts ? await this.alerts.forStudio(org.id, games) : [];
+      drafts.push(
+        ...alerts.map((alert): Draft => ({
+          key: `alert:${alert.projectId}:${alert.day}`,
+          kind: 'ALERT',
+          title: alert.title,
+          preview: alert.preview,
+          body: alert.body,
+          bullets: [],
+          actions: [],
+          link: null,
+          level: null,
+          from: org.name,
+          path: `/app/${org.slug}/experiences/${alert.projectId}/anomalies`,
+          ask: { orgId: org.id, projectId: alert.projectId, question: alert.question },
+          createdAt: alert.createdAt.toISOString(),
         })),
       );
     }
@@ -259,7 +306,7 @@ export class InboxService {
 
     return [
       welcome,
-      ...(await this.assigned(user, now)),
+      ...(await this.studioItems(user, now)),
       ...changelog,
       ...announcements.map((row): Draft => ({
         key: `announcement:${row.id}`,

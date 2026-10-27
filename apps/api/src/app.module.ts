@@ -16,6 +16,7 @@ import {
   analyticsAgentTools,
   segmentQueryFilter,
   AnomaliesService,
+  GameAlertsService,
   DashboardsService,
   ExperimentsService,
   SavedAnalysesService,
@@ -693,7 +694,13 @@ class CoreModule {
         },
         {
           provide: INBOX,
-          useFactory: () => new InboxService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+          useFactory: () => {
+            const clock = deps.clock ? { clock: deps.clock } : {};
+            return new InboxService(deps.db, {
+              ...clock,
+              alerts: new GameAlertsService(deps.db, clock),
+            });
+          },
         },
         {
           provide: STUDIO,

@@ -1,5 +1,8 @@
 import {
   AnalyticsQuerySchema,
+  ShowChartSchema,
+  chartQuery,
+  type ShowChart,
   FunnelQuerySchema,
   RetentionQuerySchema,
   SaveExperimentRequestSchema,
@@ -814,6 +817,35 @@ function analyticsTools(
       run: (caller, args) => {
         const { projectId, query } = args as { projectId: string; query: FunnelQuery };
         return analytics.funnel(caller.ctx, projectId, query);
+      },
+    },
+    {
+      name: 'show_chart',
+      title: 'Show a chart',
+      description: `Puts a live chart of one metric for the last N days (7 to 90) into your answer in the ShipLua app, optionally split or compared with the period before. Use it when a trend, a drop or a split says more than a number, at most three per answer, and refer to it in your text ("the chart above"). It returns the totals so you can describe what the chart shows. ${ANALYTICS_NOTE}`,
+      input: ShowChartSchema,
+      action: 'analytics.read',
+      run: async (caller, args) => {
+        const chart = args as ShowChart;
+        const result = await analytics.query(
+          caller.ctx,
+          chart.projectId,
+          chartQuery(chart, new Date()),
+        );
+        const summarize = (series: QueryResultDto['series']) =>
+          series.map((one) => ({
+            label: one.label,
+            total: one.total,
+            days: one.points.length,
+            latest: one.points.at(-1)?.value ?? null,
+          }));
+        return {
+          shown: true,
+          metric: { id: result.metric.id, label: result.metric.label, unit: result.metric.unit },
+          ...result.meta,
+          series: summarize(result.series),
+          previousPeriod: result.compare ? summarize(result.compare) : null,
+        };
       },
     },
     ...sdkTools(analytics),

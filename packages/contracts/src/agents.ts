@@ -324,6 +324,11 @@ export const AGENT_READ_TOOLS = [
     detail: 'Any catalog metric over a date range, split, filtered or compared, with its source.',
   },
   {
+    name: 'show_chart',
+    label: 'Charts in answers',
+    detail: 'A live chart of one metric, drawn in the answer and opened in Explore.',
+  },
+  {
     name: 'get_retention',
     label: 'Retention cohorts',
     detail: 'Day N retention, revenue or playtime per player by first-play day (ShipLua SDK).',

@@ -2,6 +2,7 @@
 
 import type { InboxItemDto, InboxKindDto } from '@luaflow/contracts';
 import {
+  Activity,
   Archive,
   ArchiveRestore,
   ArrowLeft,
@@ -21,6 +22,7 @@ import {
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef } from 'react';
+import { AskAiButton } from '@/components/ai/ask-button';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
@@ -39,6 +41,7 @@ const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
   REPORT: Bug,
   INVITATION: UserPlus,
   ASSIGNED: CircleDot,
+  ALERT: Activity,
 };
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -319,7 +322,7 @@ function Message({
   onToggleRead: () => void;
   onToggleArchive: () => void;
 }) {
-  const { href } = useOrg();
+  const { href, org } = useOrg();
   return (
     <article className="mx-auto max-w-2xl px-4 py-6 sm:px-8 lg:py-10">
       <div className="mb-6 flex items-center gap-1">
@@ -396,8 +399,19 @@ function Message({
         <div className="mt-6 flex flex-wrap gap-2">
           {item.path ? (
             <Button asChild size="sm" variant="primary">
-              <Link href={item.path}>{item.kind === 'ASSIGNED' ? 'Open task' : 'Open'}</Link>
+              <Link href={item.path}>
+                {item.kind === 'ASSIGNED'
+                  ? 'Open task'
+                  : item.kind === 'ALERT'
+                    ? 'See the numbers'
+                    : 'Open'}
+              </Link>
             </Button>
+          ) : null}
+          {item.ask && item.ask.orgId === org.id ? (
+            <AskAiButton question={item.ask.question} projectId={item.ask.projectId}>
+              Ask the AI why
+            </AskAiButton>
           ) : null}
           {item.actions.map((action) => (
             <Button key={action.target} asChild size="sm">
