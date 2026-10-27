@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site/site-footer';
 import { PointerTracker } from '@/components/site/fx/pointer-tracker';
+import { RevealObserver } from '@/components/site/fx/reveal-observer';
+import { SmoothScroll } from '@/components/site/fx/smooth-scroll';
 import { SiteHeader } from '@/components/site/site-header';
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <div data-site className="relative isolate flex min-h-dvh flex-col">
+    <div className="relative isolate flex min-h-dvh flex-col">
       <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[900px] overflow-hidden">
         <div className="site-aurora" />
         <div className="site-grain" />
@@ -18,6 +20,8 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <PointerTracker />
+      <RevealObserver />
+      <SmoothScroll />
       <SiteHeader />
       <main id="main" className="flex-1">
         {children}

@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 /**
  * Popular public Roblox games shown on the website as examples. They are not ShipLua customers
- * and the page says so; their names, players and pictures are read live from Roblox's public
- * endpoints, cached for a minute, and treated as untrusted data.
+ * and the footer says so; their names, players and icons are read live from Roblox's public
+ * endpoints, cached for two minutes, and treated as untrusted data.
  */
 
 export interface ExampleGame {
@@ -13,7 +13,8 @@ export interface ExampleGame {
   studio: string;
   url: string;
   playing: number;
-  media: string[];
+  /** Square 512px game icon from Roblox, when it has one. */
+  iconUrl: string | null;
 }
 
 const EXAMPLES: readonly { universeId: string; studio: string }[] = [
@@ -31,7 +32,6 @@ const EXAMPLES: readonly { universeId: string; studio: string }[] = [
   { universeId: '7436755782', studio: 'The Garden Game' },
 ];
 
-const PICTURES_PER_GAME = 3;
 const CDN = /^https:\/\/[a-z0-9-]+\.rbxcdn\.com\//;
 
 const Games = z.object({
@@ -45,13 +45,12 @@ const Games = z.object({
   ),
 });
 
-const Thumbnails = z.object({
+const Icons = z.object({
   data: z.array(
     z.object({
-      universeId: z.number().int(),
-      thumbnails: z
-        .array(z.object({ state: z.string(), imageUrl: z.string().nullable().optional() }))
-        .catch([]),
+      targetId: z.number().int(),
+      state: z.string(),
+      imageUrl: z.string().nullable().optional(),
     }),
   ),
 });
@@ -59,7 +58,7 @@ const Thumbnails = z.object({
 async function getJson<T>(url: string, schema: z.ZodType<T>): Promise<T> {
   const response = await fetch(url, {
     headers: { accept: 'application/json' },
-    next: { revalidate: 60 },
+    next: { revalidate: 120 },
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error(`Roblox responded ${response.status}`);
@@ -81,20 +80,17 @@ function cleanName(name: string): string {
 export async function getExampleGames(): Promise<ExampleGame[]> {
   const ids = EXAMPLES.map((entry) => entry.universeId).join(',');
   try {
-    const [games, thumbnails] = await Promise.all([
+    const [games, icons] = await Promise.all([
       getJson(`https://games.roblox.com/v1/games?universeIds=${ids}`, Games),
       getJson(
-        `https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${ids}&countPerUniverse=${PICTURES_PER_GAME}&defaults=true&size=768x432&format=Png&isCircular=false`,
-        Thumbnails,
+        `https://thumbnails.roblox.com/v1/games/icons?universeIds=${ids}&size=512x512&format=Png&isCircular=false`,
+        Icons,
       ).catch(() => ({ data: [] })),
     ]);
-    const mediaFor = new Map(
-      thumbnails.data.map((entry) => [
-        String(entry.universeId),
-        entry.thumbnails
-          .filter((t) => t.state === 'Completed' && t.imageUrl && CDN.test(t.imageUrl))
-          .map((t) => t.imageUrl ?? ''),
-      ]),
+    const iconFor = new Map(
+      icons.data
+        .filter((i) => i.state === 'Completed' && i.imageUrl && CDN.test(i.imageUrl))
+        .map((i) => [String(i.targetId), i.imageUrl ?? null]),
     );
     const byId = new Map(games.data.map((game) => [String(game.id), game]));
     return EXAMPLES.flatMap((entry) => {
@@ -107,7 +103,7 @@ export async function getExampleGames(): Promise<ExampleGame[]> {
           studio: entry.studio,
           url: `https://www.roblox.com/games/${game.rootPlaceId}`,
           playing: game.playing,
-          media: mediaFor.get(entry.universeId) ?? [],
+          iconUrl: iconFor.get(entry.universeId) ?? null,
         },
       ];
     });

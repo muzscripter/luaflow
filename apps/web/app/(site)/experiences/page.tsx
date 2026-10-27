@@ -1,13 +1,13 @@
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ExperienceSphere } from '@/components/site/experience-sphere';
+import { GameMarquee } from '@/components/site/game-marquee';
 import { Button } from '@/components/ui/button';
 import { getExampleGames } from '@/lib/example-games';
 
 export const metadata: Metadata = {
   title: 'Experiences',
-  description: 'Popular Roblox games right now, with live public numbers and screenshots.',
+  description: 'Popular Roblox games right now, with live player counts from Roblox.',
 };
 
 export default async function ExperiencesPage() {
@@ -16,21 +16,12 @@ export default async function ExperiencesPage() {
   return (
     <>
       <div className="mx-auto max-w-[1200px] px-4 pt-16 pb-6 sm:px-6 md:pt-24">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16">
-          <div>
-            <p className="t-eyebrow">Experiences</p>
-            <h1 className="t-h2 mt-2 md:text-[2.75rem]">Popular on Roblox right now.</h1>
-          </div>
-          <p className="t-lead max-w-xl">
-            Live player counts and screenshots from Roblox&rsquo;s most-played games. Public games
-            shown as examples, not ShipLua customers.
-          </p>
-        </div>
+        <h1 className="t-h2 md:text-[2.75rem]">Experiences</h1>
       </div>
 
       {examples.length > 0 ? (
-        <section className="pb-12 md:pb-16">
-          <ExperienceSphere games={examples} />
+        <section className="pt-6 pb-16 md:pb-24">
+          <GameMarquee games={examples} />
         </section>
       ) : (
         <div className="mx-auto max-w-[1200px] px-4 pb-12 sm:px-6">

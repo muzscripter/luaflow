@@ -1,7 +1,8 @@
 'use client';
 
 // Adapted from GradFlow's "Glass fold" WebGL gradient (https://gradflow.meerbahadin.dev), shared on
-// 21st.dev. Changes: pauses while off screen, honours reduced motion, and cleans up its context.
+// 21st.dev. Changes: pauses off screen and in hidden tabs, renders at half resolution and 30 fps,
+// honours reduced motion, and cleans up its context.
 
 import { useEffect, useRef } from 'react';
 
@@ -95,6 +96,11 @@ const FRAGMENT = `
   }
 `;
 
+/** Soft background: half the CSS resolution (upscaled by the browser) is indistinguishable. */
+const RENDER_SCALE = 0.5;
+/** The folds drift slowly, so 30 frames a second looks the same as 60 at half the GPU work. */
+const FRAME_MS = 1000 / 30;
+
 function hexToVec3(hex: string): [number, number, number] {
   const h = hex.replace('#', '');
   const full =
@@ -168,7 +174,7 @@ export function GlassFold({
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1) * RENDER_SCALE;
       const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
       const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
       if (canvas.width !== width || canvas.height !== height) {
@@ -199,10 +205,22 @@ export function GlassFold({
     };
 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let drawn = 0;
     const loop = (now: number) => {
-      draw(now);
-      if (!still && visible) frame = requestAnimationFrame(loop);
+      if (now - drawn >= FRAME_MS) {
+        drawn = now;
+        draw(now);
+      }
+      if (!still && visible && !document.hidden) frame = requestAnimationFrame(loop);
     };
+    const onVisibility = () => {
+      if (!document.hidden && visible && !still) {
+        cancelAnimationFrame(frame);
+        last = null;
+        frame = requestAnimationFrame(loop);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     frame = requestAnimationFrame(loop);
 
     // Stop drawing while the hero is scrolled away; resume where it left off.
@@ -222,6 +240,7 @@ export function GlassFold({
 
     return () => {
       cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', onVisibility);
       seen.disconnect();
       sized.disconnect();
       gl.deleteBuffer(buffer);
