@@ -1,0 +1,13 @@
+{
+  "valid": ["Bug", "Idea", "General", "Level 3", "shop-ui", "v1.2_feedback", "9 lives", "A"],
+  "invalid": [
+    "",
+    " Bug",
+    "-Bug",
+    "Bug!",
+    "Bug:Shop",
+    "Café",
+    "a very long category name that is over forty",
+    "<b>"
+  ]
+}

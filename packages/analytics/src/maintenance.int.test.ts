@@ -119,6 +119,7 @@ describe('analytics maintenance', () => {
       experimentsStarted: 1,
       experimentsCompleted: 1,
       eventsPurged: 2,
+      feedbackPurged: 0,
     });
     const rows = await withTenant(db, orgId, (tx) =>
       tx.experiment.findMany({
@@ -145,6 +146,7 @@ describe('analytics maintenance', () => {
       experimentsStarted: 0,
       experimentsCompleted: 0,
       eventsPurged: 0,
+      feedbackPurged: 0,
     });
   });
 });

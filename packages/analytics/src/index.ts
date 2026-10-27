@@ -3,6 +3,9 @@ export { bucketOf, playerKey, shortHash } from './hashing.js';
 export { IngestService, ensureSettings, type IngestPrincipal } from './ingest/ingest.service.js';
 export { SdkService, LATEST_SDK_VERSION, type AnalyticsAuthorizer } from './ingest/sdk.service.js';
 export { normalizeBatch, rollUp, environmentOf } from './ingest/normalize.js';
+export { normalizeFeedback, type NormalizedFeedback } from './feedback/normalize-feedback.js';
+export { GameFeedbackService } from './feedback/feedback.service.js';
+export { FEEDBACK_PER_PLAYER_PER_DAY } from './ingest/ingest.service.js';
 export {
   compileSegment,
   countSegment,

@@ -8,6 +8,8 @@ local Transport = {}
 Transport.__index = Transport
 
 Transport.MAX_EVENTS = 200
+-- Player feedback items per batch (INGEST_MAX_FEEDBACK); queue items with kind = "feedback".
+Transport.MAX_FEEDBACK = 20
 Transport.MAX_BYTES = 256 * 1024
 Transport.BACKOFF_MIN = 2
 Transport.BACKOFF_MAX = 60
@@ -88,6 +90,17 @@ function Transport.encodeBatch(
 	maxBytes: number
 ): (string?, number)
 	local count = math.min(#events, Transport.MAX_EVENTS)
+	local feedback = 0
+	for index = 1, count do
+		local item = events[index]
+		if type(item) == "table" and item.kind == "feedback" then
+			feedback += 1
+			if feedback > Transport.MAX_FEEDBACK then
+				count = index - 1
+				break
+			end
+		end
+	end
 	while count > 0 do
 		local slice = table.move(events, 1, count, 1, {})
 		local body = encode(makeBatch(slice))
@@ -152,8 +165,12 @@ local function readResult(self: Transport, body: string?, batch: { any }): numbe
 		for _, rejection in result.rejected do
 			if type(rejection) == "table" then
 				local event = batch[(tonumber(rejection.index) or -1) + 1]
-				local name = if type(event) == "table" then `{event.category} "{event.name}"` else "event"
-				self.deps.log("warn", `ShipLua: the server refused {name}: {tostring(rejection.reason)}`)
+				local reason = tostring(rejection.reason)
+				local name = if string.sub(reason, 1, 9) == "feedback:"
+					then "player feedback"
+					elseif type(event) == "table" then `{event.category} "{event.name}"`
+					else "event"
+				self.deps.log("warn", `ShipLua: the server refused {name}: {reason}`)
 			end
 		end
 	end

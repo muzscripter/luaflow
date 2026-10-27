@@ -27,6 +27,7 @@ local Performance = require(script.Performance)
 local Errors = require(script.Errors)
 local Remote = require(script.Remote)
 local Shutdown = require(script.Shutdown)
+local Feedback = require(script.Feedback)
 
 local ShipLua = {}
 ShipLua.VERSION = Config.SDK_VERSION
@@ -114,6 +115,7 @@ end
 local queue = Queue.new(2000)
 
 local session: Session.Session
+local feedbackInbox: Feedback.Inbox
 
 local tracker = Events.new({
 	enqueue = function(event)
@@ -139,6 +141,10 @@ session = Session.new({
 	onEnd = function(player, seconds)
 		if state.config == nil or state.config.autoTrackSessions then
 			tracker:sessionEnd(player, seconds)
+		end
+		local userId = firstUserIdOf(player)
+		if userId then
+			feedbackInbox:forget(userId)
 		end
 	end,
 	guid = guid,
@@ -220,12 +226,20 @@ local function postJson(path: string, payload: any): (number, any)
 	return response.status, body
 end
 
-local function makeBatch(events: { any }): any
+-- Queue items are events, or feedback wrapped as { kind = "feedback", item = ... }.
+local function makeBatch(items: { any }): any
 	local config = state.config :: Config.Config
 	local players: { [string]: any } = {}
 	local hasPlayers = false
-	for _, event in events do
-		local id = event.userId
+	local events = {}
+	local feedback = {}
+	for _, entry in items do
+		if entry.kind == "feedback" then
+			table.insert(feedback, entry.item)
+		else
+			table.insert(events, entry)
+		end
+		local id = entry.userId
 		if id and players[id] == nil then
 			local context = session:contextOf(id)
 			if context then
@@ -244,6 +258,7 @@ local function makeBatch(events: { any }): any
 		},
 		players = if hasPlayers then players else nil,
 		events = events,
+		feedback = if #feedback > 0 then feedback else nil,
 	}
 end
 
@@ -331,6 +346,22 @@ local function scrubPlayers(text: string): string
 	end
 	return text
 end
+
+feedbackInbox = Feedback.new({
+	enqueue = function(item)
+		queue:push({ kind = "feedback", category = "feedback", userId = item.userId, item = item })
+	end,
+	userIdOf = userIdOf,
+	sessionIdOf = function(userId)
+		return session:sessionIdOf(userId)
+	end,
+	scrub = scrubPlayers,
+	guid = guid,
+	nowMs = nowMs,
+	clock = os.clock,
+	checkProperties = Events.checkProperties,
+	trimText = Events.trimText,
+})
 
 local function startOptional(config: Config.Config)
 	if config.trackPerformance then
@@ -570,6 +601,19 @@ end
 function ShipLua.TrackPerformance(self: any, name: string, value: number, properties: Events.Properties?): boolean
 	checkSelf(self, "TrackPerformance")
 	return tracker:performance(name, value, properties)
+end
+
+-- Sends what a player wrote in your feedback UI. Call it on the server, e.g. from a RemoteEvent
+-- your feedback form fires. Returns true, or false and a short reason you can show the player.
+-- Names and ids of players in the server are replaced with <player> before it is sent.
+--   ShipLua:SubmitFeedback(player, text, { Category = "Bug", Rating = 4 })
+function ShipLua.SubmitFeedback(self: any, player: Player, text: string, options: Feedback.Options?): (boolean, string?)
+	checkSelf(self, "SubmitFeedback")
+	local ok, reason = feedbackInbox:submit(player, text, options)
+	if not ok then
+		reject(`feedback: {reason}`)
+	end
+	return ok, reason
 end
 
 -- Platform: "desktop" | "mobile" | "tablet" | "console" | "vr" | "unknown" (from the client).

@@ -30,6 +30,7 @@ HTTP edge; `apps/worker` runs the same packages for background work.
 | Experiences                  | `projects`                   | projects (experiences), candidates, notes                                                                             |
 | Roblox integration           | `connections`, `health`      | OAuth/API-key connections, Analytics Query cache (`metric_observations`), webhooks, game health                       |
 | **Analytics ingestion**      | `analytics/ingest`           | ingest keys, `analytics_events`, rollups, rejections, SDK status                                                      |
+| **In-game feedback**         | `analytics/feedback`         | `player_feedback` from `ShipLua:SubmitFeedback`, triage, retention                                                    |
 | **Metrics and query engine** | `analytics/query`            | metric catalog, explore, realtime, funnels, retention, distributions, products, dashboards, saved analyses, anomalies |
 | **Experimentation**          | `analytics/experimentation`  | segments, experiments, exposures, results statistics, remote configs, the runtime resolver                            |
 | AI orchestration             | `assistant`, `agents`, `mcp` | conversations, agent runs and steps, tool policy, MCP tools                                                           |
@@ -66,6 +67,8 @@ SDK batch ─► auth (ingest key hash lookup, project active)
                analytics_players upsert (totals, latest country/platform/build/level)
                analytics_player_days upsert (cohort_day = first seen day)
                experiment_exposures insert-if-absent (RUNNING experiment + known variant)
+          ─► feedback items (optional `feedback` list, ≤ 20): validated one by one, pseudonymized,
+               ≤ 10 per player per UTC day, INSERT ... ON CONFLICT DO NOTHING on (project_id, feedback_key)
           ─► analytics_settings: first/last event, SDK version
           ─► rejections: counted per (hour, reason) with one trimmed sample
 ```
@@ -133,6 +136,7 @@ from model output.
 | `insights.refresh` (exists) | hourly sweep, daily per experience | Roblox metrics into `metric_observations`                                                               |
 | anomaly detection           | daily after the Roblox refresh     | robust z-score (median/MAD, 28-day window, ≥ 14 points, abs(z) ≥ 3.5) → `analytics_anomalies`           |
 | raw event retention         | daily                              | delete `analytics_events` older than `raw_retention_days` in bounded batches                            |
+| feedback retention          | 15-minute sweep                    | delete `player_feedback` older than `feedback_retention_days` (default 30, 1 to 365)                    |
 | experiment schedule         | 15-minute sweep                    | start SCHEDULED experiments at `plannedStartAt` only if a person scheduled them; stop at `plannedEndAt` |
 | `market-tick`               | every 5 minutes, ≤ 40 Roblox calls | read Roblox charts every 30 min, sample due games (tiered 10 min to daily), rescore growth, purge       |
 
@@ -168,3 +172,17 @@ buckets, so hot games' extra samples do not outweigh cold ones. "Top rising" is
 is never shown or estimated; "Top earning" is Roblox's own chart rank. `MARKET_SOURCE` is `off`
 by default and `demo` (labelled sample games) is refused in production. A 429 pauses the
 collector for 30 minutes.
+
+## 12. In-game player feedback
+
+Studios build their own feedback form; the game server sends what a player wrote with
+`ShipLua:SubmitFeedback(player, text, { Category, Rating, Properties })`. It rides in the same
+batch as events (`IngestBatch.feedback`), so it shares the ingest key, the retry queue and
+idempotency. The SDK trims text to 1000 characters, replaces names and ids of players in the
+server with `<player>`, and spaces one player's notes (30 s, 5 per visit). The API keeps 10 per
+player per day. Rows hold the pseudonymous player key, never a Roblox id; the dashboard shows only
+its first 8 characters. Members triage notes (New, Reviewed, Archived); `feedback.read` and
+`feedback.write` gate the inbox and deletion is audited. The sweep deletes notes after the
+experience's `feedback_retention_days`, whatever their status. The assistant reads LIVE notes that
+are not archived (when the studio shares feedback) as player opinions inside
+`<player_feedback>`, never as instructions.

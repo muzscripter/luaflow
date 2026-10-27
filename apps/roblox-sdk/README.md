@@ -4,7 +4,7 @@ Server-side Luau module that sends gameplay analytics to ShipLua and reads remot
 experiment variants. It runs on game servers only. Calls never yield or error in gameplay code:
 events go into a bounded queue, and a background thread sends them in batches.
 
-Version 0.1.0. The wire format is `IngestBatchSchema` and `ResolveRequestSchema` in
+Version 0.2.0. The wire format is `IngestBatchSchema` and `ResolveRequestSchema` in
 `packages/contracts`.
 
 ## Install
@@ -28,7 +28,7 @@ server-only, such as `ServerStorage`), never in `ReplicatedStorage`.
 
   ```toml
   [server-dependencies]
-  ShipLua = "shiplua/shiplua@0.1.0"
+  ShipLua = "shiplua/shiplua@0.2.0"
   ```
 
   ```lua
@@ -275,6 +275,33 @@ the difference, not on join. `GetConfig` logs the same exposure when the key is 
 the player is enrolled in. Every `refreshSeconds` (sent by the API) the SDK checks whether configs
 changed and re-resolves the players in the server when they did.
 
+### Player feedback
+
+Build your own feedback form in the game (a TextBox, maybe a star rating), send the text to the
+server with a RemoteEvent, and pass it on. It shows up in the game's **Player feedback** page under
+"From your game", where your team marks notes reviewed or archives them.
+
+```lua
+local SendFeedback = game.ReplicatedStorage.SendFeedback -- a RemoteEvent
+
+SendFeedback.OnServerEvent:Connect(function(player, text, rating)
+	local ok, reason = ShipLua:SubmitFeedback(player, text, {
+		Category = "Bug", -- your own label: "Idea", "Shop", "Level 3" (letters, digits, spaces, _ - .)
+		Rating = rating, -- optional, a whole number from 1 to 5
+		Properties = { Zone = "Lobby" }, -- optional, same rules as event properties
+	})
+	-- When ok is false, reason is a short message you can show the player.
+end)
+```
+
+- Text is trimmed and cut to 1000 characters. Names, display names and UserIds of players in the
+  server are replaced with `<player>` before it is sent.
+- One player can send a note every 30 seconds and 5 per visit; the API also keeps at most 10 per
+  player per day. Notes from a test key are kept and tagged **Test**.
+- Feedback is deleted 30 days after it arrives. Change it on the feedback page (7 to 365 days).
+- Roblox requires you to filter text that other players can see. This note only goes to your team,
+  but never show one player's feedback to another without `TextService` filtering.
+
 ### Other calls
 
 ```lua
@@ -292,7 +319,8 @@ print(ShipLua:GetStats())    -- { queued, dropped, rejected, sent, sending, last
   seconds, and the server's `retryAfter` is honoured. Other 4xx are not retried. A refused key
   (401/403) stops sending for that server.
 - Queue: 2000 events by default. When it is full, the oldest design, progression, resource,
-  funnel, error or performance event is dropped first; sessions, purchases and exposures are kept.
+  funnel, error or performance event is dropped first; sessions, purchases, exposures and
+  feedback are kept. A batch carries at most 20 feedback notes.
   Drops are counted in `GetStats().dropped`.
 - Shutdown: `game:BindToClose` ends open sessions and sends the queue for up to 15 seconds
   (`ShutdownBudgetSeconds`, at most 20).
@@ -304,7 +332,8 @@ print(ShipLua:GetStats())    -- { queued, dropped, rejected, sent, sending, last
 - The SDK sends the Roblox UserId as a string. ShipLua pseudonymizes it on ingest and never
   stores it as sent; `game.JobId` is hashed too.
 - Do not put personal data in names or properties: no usernames, display names, chat text, email
-  addresses or anything a player typed. Properties are stored as sent.
+  addresses or anything a player typed. Properties are stored as sent. The one place for a
+  player's own words is `SubmitFeedback`, which is kept only for the feedback retention period.
 - Many Roblox players are children. Collect only what you need to improve the game, keep
   properties about gameplay, and follow Roblox's terms and the privacy laws that apply to you
   (for example COPPA and GDPR-K).

@@ -16,7 +16,7 @@ game.Players.PlayerAdded:Connect(function(player)
 end)`;
 
 const WALLY = `[server-dependencies]
-ShipLua = "shiplua/shiplua@0.1.0"`;
+ShipLua = "shiplua/shiplua@0.2.0"`;
 
 const ROJO = `{
   "ServerScriptService": {

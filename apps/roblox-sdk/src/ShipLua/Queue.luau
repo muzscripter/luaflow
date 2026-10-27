@@ -1,7 +1,7 @@
 --!strict
 -- Bounded in-memory event queue. Never yields and never errors, so gameplay code can call it
--- freely. When full, the oldest low-priority event makes room; sessions, purchases and
--- exposures are never dropped for a design or performance event. Every drop is counted.
+-- freely. When full, the oldest low-priority event makes room; sessions, purchases, exposures
+-- and feedback are never dropped for a design or performance event. Every drop is counted.
 
 local Queue = {}
 Queue.__index = Queue
@@ -14,6 +14,8 @@ local HIGH_PRIORITY: { [string]: boolean } = {
 	session_end = true,
 	purchase = true,
 	exposure = true,
+	-- A player took the time to write it.
+	feedback = true,
 }
 
 export type Queue = typeof(setmetatable({} :: { items: { any }, capacity: number, dropped: number }, Queue))

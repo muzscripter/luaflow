@@ -8,11 +8,14 @@ import {
 } from '@luaflow/contracts';
 import { Prisma, withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import { hashToken, uuidv7 } from '@luaflow/security';
+import { normalizeFeedback, type NormalizedFeedback } from '../feedback/normalize-feedback.js';
 import { playerKey } from '../hashing.js';
 import { normalizeBatch, rollUp, type NormalizedEvent, type Rejection } from './normalize.js';
 
 const SIGNED_OUT = 'This ingest key is not valid.';
 const LAST_USED_WRITE_INTERVAL_MS = 5 * 60_000;
+/** Per player per experience per UTC day; the SDK also spaces one player's submissions. */
+export const FEEDBACK_PER_PLAYER_PER_DAY = 10;
 
 export interface IngestPrincipal {
   keyId: string;
@@ -113,12 +116,23 @@ export class IngestService {
       async (tx) => {
         const settings = await ensureSettings(tx, orgId, projectId);
         const { events, rejections } = normalizeBatch(batch, settings.playerSalt, now);
+        const notes = normalizeFeedback(batch, settings.playerSalt, now);
+        rejections.push(...notes.rejections);
         const inserted = await this.insertEvents(tx, orgId, projectId, environment, batch, events);
+        const feedbackAccepted = await this.insertFeedback(
+          tx,
+          orgId,
+          projectId,
+          environment,
+          notes.feedback,
+          now,
+          rejections,
+        );
         if (environment === 'LIVE' && inserted.length > 0) {
           await this.applyRollups(tx, orgId, projectId, inserted);
           await this.recordExposures(tx, orgId, projectId, inserted);
         }
-        if (events.length > 0) {
+        if (events.length > 0 || feedbackAccepted > 0) {
           await tx.analyticsSettings.update({
             where: { orgId_projectId: { orgId, projectId } },
             data:
@@ -135,7 +149,12 @@ export class IngestService {
         return {
           accepted: inserted.length,
           duplicates: events.length - inserted.length,
-          rejected: rejections.slice(0, 50).map(({ index, reason }) => ({ index, reason })),
+          // Feedback refusals carry index -1: the SDK maps indexes to events only.
+          rejected: rejections.slice(0, 50).map(({ index, reason }) => ({
+            index: reason.startsWith('feedback:') ? -1 : index,
+            reason,
+          })),
+          feedbackAccepted,
           retryAfter: null,
         };
       },
@@ -191,6 +210,64 @@ export class IngestService {
     });
     const fresh = new Set(rows.map((r) => r.eventKey));
     return events.filter((e) => fresh.has(e.eventKey));
+  }
+
+  /**
+   * Stores new feedback, dropping repeats by the SDK's id and anything over the per-player daily
+   * cap (so one player, or a broken form, cannot flood the inbox).
+   */
+  private async insertFeedback(
+    tx: TransactionClient,
+    orgId: string,
+    projectId: string,
+    environment: AnalyticsEnvironmentDto,
+    items: NormalizedFeedback[],
+    now: Date,
+    rejections: Rejection[],
+  ): Promise<number> {
+    if (items.length === 0) return 0;
+    const dayStart = new Date(Math.floor(now.getTime() / 86_400_000) * 86_400_000);
+    const keys = [...new Set(items.map((f) => f.playerKey))];
+    const counts = await tx.playerFeedback.groupBy({
+      by: ['playerKey'],
+      where: { orgId, projectId, playerKey: { in: keys }, receivedAt: { gte: dayStart } },
+      _count: { _all: true },
+    });
+    const used = new Map(counts.map((c) => [c.playerKey, c._count._all]));
+    const allowed: NormalizedFeedback[] = [];
+    items.forEach((item, index) => {
+      const count = used.get(item.playerKey) ?? 0;
+      if (count >= FEEDBACK_PER_PLAYER_PER_DAY) {
+        rejections.push({ index, reason: 'feedback:daily_limit', sample: null });
+        return;
+      }
+      used.set(item.playerKey, count + 1);
+      allowed.push(item);
+    });
+    if (allowed.length === 0) return 0;
+    const result = await tx.playerFeedback.createMany({
+      data: allowed.map((f) => ({
+        id: uuidv7(),
+        orgId,
+        projectId,
+        environment,
+        feedbackKey: f.feedbackKey,
+        playerKey: f.playerKey,
+        sessionId: f.sessionId,
+        category: f.category,
+        rating: f.rating,
+        body: f.body,
+        properties: f.properties ?? Prisma.DbNull,
+        placeVersion: f.placeVersion,
+        build: f.build,
+        platform: f.platform,
+        country: f.country,
+        occurredAt: f.occurredAt,
+        receivedAt: now,
+      })),
+      skipDuplicates: true,
+    });
+    return result.count;
   }
 
   private async applyRollups(

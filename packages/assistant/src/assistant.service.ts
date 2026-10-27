@@ -648,35 +648,70 @@ export class AssistantService {
       const settings = await tx.assistantSettings.findUnique({ where: { orgId } });
       const shareFeedback = settings?.shareFeedback ?? DEFAULT_SETTINGS.shareFeedback;
       const shareAudit = settings?.shareAuditFacts ?? DEFAULT_SETTINGS.shareAuditFacts;
-      const [profile, feedback, feedbackTotal, findings, lastAudit, previous] = await Promise.all([
-        tx.gameProfile.findUnique({ where: { projectId: project.id } }),
-        shareFeedback
-          ? tx.feedbackItem.findMany({
-              where: { orgId, projectId: project.id },
-              orderBy: { createdAt: 'desc' },
-              take: this.feedbackLimit,
-            })
-          : Promise.resolve([]),
-        tx.feedbackItem.count({ where: { orgId, projectId: project.id } }),
-        shareAudit
-          ? tx.finding.findMany({
-              where: { orgId, projectId: project.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
-              orderBy: [{ severity: 'asc' }, { lastSeenAt: 'desc' }],
-              take: MAX_FINDINGS_IN_PROMPT,
-            })
-          : Promise.resolve([]),
-        shareAudit
-          ? tx.auditRun.findFirst({
-              where: { orgId, projectId: project.id, status: 'SUCCEEDED' },
-              orderBy: { createdAt: 'desc' },
-            })
-          : Promise.resolve(null),
-        tx.assistantRun.findMany({
-          where: { orgId, projectId: project.id, status: 'SUCCEEDED', id: { not: run.id } },
-          orderBy: { createdAt: 'desc' },
-          take: MAX_PREVIOUS_PLANS,
-        }),
-      ]);
+      const inGameWhere = {
+        orgId,
+        projectId: project.id,
+        environment: 'LIVE' as const,
+        status: { not: 'ARCHIVED' as const },
+      };
+      const [profile, imported, importedTotal, inGame, inGameTotal, findings, lastAudit, previous] =
+        await Promise.all([
+          tx.gameProfile.findUnique({ where: { projectId: project.id } }),
+          shareFeedback
+            ? tx.feedbackItem.findMany({
+                where: { orgId, projectId: project.id },
+                orderBy: { createdAt: 'desc' },
+                take: this.feedbackLimit,
+              })
+            : Promise.resolve([]),
+          tx.feedbackItem.count({ where: { orgId, projectId: project.id } }),
+          // Feedback players sent from the game through the SDK; archived notes are left out.
+          shareFeedback
+            ? tx.playerFeedback.findMany({
+                where: inGameWhere,
+                orderBy: { receivedAt: 'desc' },
+                take: this.feedbackLimit,
+              })
+            : Promise.resolve([]),
+          tx.playerFeedback.count({ where: inGameWhere }),
+          shareAudit
+            ? tx.finding.findMany({
+                where: { orgId, projectId: project.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+                orderBy: [{ severity: 'asc' }, { lastSeenAt: 'desc' }],
+                take: MAX_FINDINGS_IN_PROMPT,
+              })
+            : Promise.resolve([]),
+          shareAudit
+            ? tx.auditRun.findFirst({
+                where: { orgId, projectId: project.id, status: 'SUCCEEDED' },
+                orderBy: { createdAt: 'desc' },
+              })
+            : Promise.resolve(null),
+          tx.assistantRun.findMany({
+            where: { orgId, projectId: project.id, status: 'SUCCEEDED', id: { not: run.id } },
+            orderBy: { createdAt: 'desc' },
+            take: MAX_PREVIOUS_PLANS,
+          }),
+        ]);
+      const feedback = [
+        ...imported.map((f) => ({
+          id: f.id,
+          source: f.source,
+          at: f.createdAt,
+          receivedOn: dateOnly(f.receivedOn),
+          body: f.body,
+        })),
+        ...inGame.map((f) => ({
+          id: f.id,
+          source: `in-game, ${f.category}${f.rating ? `, rated ${f.rating}/5` : ''}`,
+          at: f.receivedAt,
+          receivedOn: dateOnly(f.receivedAt),
+          body: f.body,
+        })),
+      ]
+        .sort((a, b) => b.at.getTime() - a.at.getTime())
+        .slice(0, this.feedbackLimit);
+      const feedbackTotal = importedTotal + inGameTotal;
       const inventory = InventorySchema.safeParse(lastAudit?.inventory);
       return {
         task: run.task,
@@ -697,7 +732,7 @@ export class AssistantService {
         feedback: feedback.map((f) => ({
           id: f.id,
           source: f.source,
-          receivedOn: dateOnly(f.receivedOn),
+          receivedOn: f.receivedOn,
           body: f.body,
         })),
         feedbackTotal,

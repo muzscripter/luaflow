@@ -141,6 +141,7 @@ import {
   ANALYTICS_WEBHOOKS,
   ANALYTICS_INGEST,
   ANALYTICS_SDK,
+  GAME_FEEDBACK,
   REVIEWS,
   CONNECTIONS,
   DATABASE,
@@ -164,7 +165,7 @@ import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { AnalyticsIngestModule } from './modules/analytics/ingest.module.js';
-import { IngestService, SdkService } from '@luaflow/analytics';
+import { GameFeedbackService, IngestService, SdkService } from '@luaflow/analytics';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -634,6 +635,12 @@ class CoreModule {
             new SdkService(deps.db, orgs, audit, deps.clock ? { clock: deps.clock } : {}),
         },
         {
+          provide: GAME_FEEDBACK,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new GameFeedbackService(deps.db, orgs, audit, deps.clock ? { clock: deps.clock } : {}),
+        },
+        {
           provide: LIVE_STATS,
           useFactory: () => {
             const games = showcaseGames(deps);
@@ -990,6 +997,7 @@ class CoreModule {
         ANALYTICS_WEBHOOKS,
         ANALYTICS_INGEST,
         ANALYTICS_SDK,
+        GAME_FEEDBACK,
         REVIEWS,
         PROJECTS,
         AUDITS,
