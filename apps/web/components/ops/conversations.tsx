@@ -498,6 +498,8 @@ function NewConversation({
   const [model, setModel] = useState<string | null>(null);
   const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort | null>(null);
   const [picked, setContext] = useState<Context | null>(null);
+  /** Specialist tiles fill this; Send is always explicit (no surprise credit spend). */
+  const [draft, setDraft] = useState('');
   // Starts with the experience picked in the sidebar, until the member changes it here.
   const context = picked ?? { ...NO_CONTEXT, projectId: active.project?.id ?? '' };
   const starters = useStarters();
@@ -518,7 +520,12 @@ function NewConversation({
         ...(model ? { model } : {}),
         ...(thinkingEffort && selectedModel?.supportsThinking ? { thinkingEffort } : {}),
       },
-      { onSuccess: ({ conversation }) => onStarted(conversation.id) },
+      {
+        onSuccess: ({ conversation }) => {
+          setDraft('');
+          onStarted(conversation.id);
+        },
+      },
     );
   };
   const lookups = useWorkLookups();
@@ -557,6 +564,8 @@ function NewConversation({
             <PromptInput
               lit
               rows={3}
+              value={draft}
+              onValueChange={setDraft}
               onSend={(text, docIds) => send(text, undefined, docIds)}
               attach
               busy={start.isPending}
@@ -586,7 +595,15 @@ function NewConversation({
             <FormError message={errorText(start.error)} />
             <OrchestratorStrip
               onPickSpecialist={(toolkit) => {
-                if (!start.isPending) send(toolkit.starter);
+                if (start.isPending) return;
+                setDraft(toolkit.starter);
+                queueMicrotask(() => {
+                  const el = document.getElementById(
+                    'conversation-message',
+                  ) as HTMLTextAreaElement | null;
+                  el?.focus();
+                  el?.setSelectionRange(el.value.length, el.value.length);
+                });
               }}
             />
             {starters.length > 0 ? (

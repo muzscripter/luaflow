@@ -37,6 +37,8 @@ export function PromptInput({
   hint = true,
   attach = false,
   className,
+  value,
+  onValueChange,
 }: {
   onSend: (text: string, docIds: string[]) => void;
   busy: boolean;
@@ -56,9 +58,21 @@ export function PromptInput({
   /** The Shift+Enter hint beside Send; off where space is tight. */
   hint?: boolean;
   className?: string;
+  /** Controlled draft text (e.g. specialist toolkit prefills). */
+  value?: string;
+  onValueChange?: (next: string) => void;
 }) {
   const { org, csrfToken } = useOrg();
-  const [text, setText] = useState('');
+  const [uncontrolled, setUncontrolled] = useState('');
+  const controlled = value !== undefined;
+  const text = controlled ? value : uncontrolled;
+  const setText = (next: string | ((current: string) => string)) => {
+    if (controlled) {
+      onValueChange?.(typeof next === 'function' ? next(value) : next);
+      return;
+    }
+    setUncontrolled(next);
+  };
   const [docs, setDocs] = useState<DraggedDoc[]>([]);
   const [dropping, setDropping] = useState(false);
   const [uploading, setUploading] = useState(false);
