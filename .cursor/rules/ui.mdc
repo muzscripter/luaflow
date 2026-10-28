@@ -1,0 +1,23 @@
+---
+description: UI and visual design rules for apps/web — follow DESIGN.md and Vercel guidelines; verify with Playwright screenshots
+globs:
+  - apps/web/**/*.{tsx,ts,css}
+  - DESIGN.md
+alwaysApply: false
+---
+
+ui:
+
+- Read root [`DESIGN.md`](DESIGN.md) before changing UI. Codify **current** shipLua identity only — tokens live in `apps/web/app/globals.css`. Do not invent a new theme, palette, or typeface.
+- Follow [Vercel Web Interface Guidelines](https://vercel.com/design/guidelines) for interactions, focus, forms, motion, layout, content, performance, and accessibility.
+- Prefer existing primitives in `apps/web/components/ui` (shadcn-style + Radix). Compose; do not restyle with one-off hex.
+- Brand cobalt (`brand`) is scarce — at most one primary AI / marketing CTA per view. Accent blue is for focus, links, and charts, not decoration. Status colours mean real states only.
+- Badges sparingly (one per region). No pill clusters, vibe-coded purple glows, emoji chrome, or card-for-card’s-sake on marketing heroes.
+- Do **not** change marketing / product copy unless the task explicitly asks for copy changes.
+- After UI changes, run Playwright visual smoke and **attach desktop + mobile screenshots to the PR**:
+
+  ```bash
+  pnpm --filter @luaflow/web test:visual
+  ```
+
+  Artifacts land under `apps/web/test-results/visual-smoke/` (gitignored). Cover at least `/`, `/login`, `/pricing`, and the public Market surface (`/#market`). Desktop (~1280×720) and mobile (~390×844).
