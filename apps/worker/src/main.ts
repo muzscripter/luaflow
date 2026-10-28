@@ -49,9 +49,10 @@ import { createLogger } from '@luaflow/observability';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { EnvelopeEncryptor, LocalDevKms, SecretKeyKms, uuidv7 } from '@luaflow/security';
 import { WorkService } from '@luaflow/work';
-import { Queue, Worker } from 'bullmq';
+import { Worker } from 'bullmq';
 import { handlers } from './handlers.js';
 import { sweep } from './sweep.js';
+import { createSystemQueue } from './system-queue.js';
 
 const SYSTEM_QUEUE = 'system';
 
@@ -228,7 +229,7 @@ async function main() {
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
 
   // Housekeeping runs on one schedule shared by every worker replica.
-  const system = new Queue(SYSTEM_QUEUE, { connection, prefix: 'lf' });
+  const system = createSystemQueue(connection);
   await system.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep' });
   await system.upsertJobScheduler('agents-tick', { every: AGENT_TICK_MS }, { name: 'agents-tick' });
   await system.upsertJobScheduler(
