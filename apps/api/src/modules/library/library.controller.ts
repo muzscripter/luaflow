@@ -2,6 +2,9 @@ import { toUserDto } from '@luaflow/identity';
 import type { LibraryService, ProfileService } from '@luaflow/library';
 import {
   LibraryProjectParamsSchema,
+  MemberUserParamsSchema,
+  type ContributionsDto,
+  type StudioMilestonesDto,
   OrgParamsSchema,
   SearchQuerySchema,
   UpdateLibraryProjectRequestSchema,
@@ -40,6 +43,24 @@ export class LibraryController {
     @Inject(LIBRARY) private readonly library: LibraryService,
     @Inject(PROFILE) private readonly profile: ProfileService,
   ) {}
+
+  @Get('orgs/:orgId/members/:userId/contributions')
+  async contributions(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(MemberUserParamsSchema)) params: { orgId: string; userId: string },
+  ): Promise<ContributionsDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.profile.contributions(ctx, params.userId);
+  }
+
+  @Get('orgs/:orgId/milestones')
+  async milestones(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<StudioMilestonesDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.profile.milestones(ctx);
+  }
 
   @Patch('auth/profile')
   async updateProfile(

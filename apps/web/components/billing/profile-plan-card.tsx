@@ -13,9 +13,14 @@ export function ProfilePlanCard({ name, email }: { name?: string; email?: string
   const overview = useBillingSummary(org.id, canSee);
   return (
     <div className="w-72 space-y-3">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-fg">{name}</p>
-        <p className="truncate text-xs text-fg-3">{email}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-fg">{name}</p>
+          <p className="truncate text-xs text-fg-3">{email}</p>
+        </div>
+        <Link href={href('/team/me')} className="shrink-0 text-xs text-accent hover:underline">
+          Your profile
+        </Link>
       </div>
       <div className="border-t border-line pt-3">
         {!canSee ? (

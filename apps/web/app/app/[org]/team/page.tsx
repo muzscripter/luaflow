@@ -9,6 +9,7 @@ import type {
 } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2, Loader2, UserPlus } from 'lucide-react';
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { GameAccessMenu } from '@/components/app/game-access';
@@ -68,7 +69,7 @@ export default function TeamPage() {
 }
 
 function MemberRow({ member }: { member: MemberDto }) {
-  const { org, csrfToken, can } = useOrg();
+  const { org, csrfToken, can, href } = useOrg();
   const me = useMe();
   const queryClient = useQueryClient();
   const self = me.data?.user.id === member.userId;
@@ -97,7 +98,9 @@ function MemberRow({ member }: { member: MemberDto }) {
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm text-fg">
-            {member.displayName}
+            <Link href={href(`/team/${member.userId}`)} className="hover:underline">
+              {member.displayName}
+            </Link>
             {self ? <span className="text-fg-3"> (you)</span> : null}
             {member.title ? <span className="text-fg-3"> · {member.title}</span> : null}
           </p>
