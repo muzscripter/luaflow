@@ -1,0 +1,364 @@
+{
+  "base_branch": "ops-combined",
+  "base_commit": "05072c0f40d0310b97a547602dd164cb948286f7",
+  "validated_code_commit": "4f079078b3a5bf2690e3aae9c76cabd7b4643564",
+  "pull_requests": [75, 76, 77, 78, 79, 80, 81],
+  "checks": {
+    "full_unit_run_passed": 643,
+    "full_unit_run_skipped": 1,
+    "subsequent_sdk_run_with_lune_passed": 74,
+    "subsequent_sdk_run_skipped": 0,
+    "distinct_unit_cases_passed_after_lune_install": 644,
+    "integration_http_tests_passed": 367,
+    "api_http_subset_passed": 178,
+    "additional_anonymous_route_sweep_passed": 334,
+    "typecheck": "passed",
+    "lint": "passed",
+    "production_builds": "passed",
+    "login_budget": "passed",
+    "initial_parallel_experiment": "typecheck exit 137; sequential rerun passed"
+  },
+  "route_inventory": {
+    "total": 379,
+    "session_protected": 334,
+    "public_annotations": 45
+  },
+  "login": {
+    "before": {
+      "scope": "local production build, direct script/preload references; excludes hydration-triggered lazy imports and browser execution",
+      "status": 200,
+      "html_request_ms": 75.23,
+      "script_count": 17,
+      "script_transfer_bytes": 363814,
+      "script_raw_bytes": 1171826,
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "X-Frame-Options": "DENY",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.rbxcdn.com; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests",
+        "Vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding",
+        "x-nextjs-cache": "HIT",
+        "x-nextjs-prerender": "1",
+        "x-nextjs-stale-time": "300",
+        "Cache-Control": "s-maxage=31536000",
+        "ETag": "\"447m1bnfkoir6\"",
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Encoding": "gzip",
+        "Date": "Wed, 28 Oct 2026 12:08:51 GMT",
+        "Connection": "keep-alive",
+        "Keep-Alive": "timeout=5",
+        "Transfer-Encoding": "chunked"
+      },
+      "assets": [
+        {
+          "path": "/_next/static/chunks/0cz1d0mv5g_q7.js",
+          "status": 200,
+          "transfer_bytes": 39627,
+          "raw_bytes": 112594,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/0k1f1-so0jug2.js",
+          "status": 200,
+          "transfer_bytes": 16334,
+          "raw_bytes": 50625,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/0w8fshn-gbsf4.js",
+          "status": 200,
+          "transfer_bytes": 49672,
+          "raw_bytes": 146134,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/1-r9__7zztctl.js",
+          "status": 200,
+          "transfer_bytes": 7590,
+          "raw_bytes": 21126,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/1m9lz1624fsmm.js",
+          "status": 200,
+          "transfer_bytes": 3719,
+          "raw_bytes": 13312,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/2064jqkyfj190.js",
+          "status": 200,
+          "transfer_bytes": 8397,
+          "raw_bytes": 30722,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/23th_l5s52pu2.js",
+          "status": 200,
+          "transfer_bytes": 3540,
+          "raw_bytes": 13885,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/25jfj331d4svz.js",
+          "status": 200,
+          "transfer_bytes": 5310,
+          "raw_bytes": 15464,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/2d2398kcnyjm2.js",
+          "status": 200,
+          "transfer_bytes": 8680,
+          "raw_bytes": 27799,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/2e_xge2707505.js",
+          "status": 200,
+          "transfer_bytes": 61821,
+          "raw_bytes": 236476,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/327r6pb5x4ea9.js",
+          "status": 200,
+          "transfer_bytes": 3225,
+          "raw_bytes": 8152,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/3702rwesx-ayg.js",
+          "status": 200,
+          "transfer_bytes": 8183,
+          "raw_bytes": 22979,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/3j2fa6ydnt47j.js",
+          "status": 200,
+          "transfer_bytes": 72041,
+          "raw_bytes": 229936,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/3s_nqwg2js8kb.js",
+          "status": 200,
+          "transfer_bytes": 10253,
+          "raw_bytes": 26348,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/3ukjkbcyi12ze.js",
+          "status": 200,
+          "transfer_bytes": 44206,
+          "raw_bytes": 158968,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/408_tdt6qk_0z.js",
+          "status": 200,
+          "transfer_bytes": 16826,
+          "raw_bytes": 46051,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/turbopack-2c3mg3r-05n1w.js",
+          "status": 200,
+          "transfer_bytes": 4390,
+          "raw_bytes": 11255,
+          "encoding": "gzip"
+        }
+      ]
+    },
+    "after": {
+      "scope": "local production build, direct script/preload references; excludes hydration-triggered lazy imports and browser execution",
+      "status": 200,
+      "html_request_ms": 112.22,
+      "script_count": 15,
+      "script_transfer_bytes": 303696,
+      "script_raw_bytes": 998880,
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "X-Frame-Options": "DENY",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.rbxcdn.com; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests",
+        "Vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding",
+        "x-nextjs-cache": "HIT",
+        "x-nextjs-prerender": "1",
+        "x-nextjs-stale-time": "300",
+        "Cache-Control": "s-maxage=31536000",
+        "ETag": "\"9523nn09yoi6p\"",
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Encoding": "gzip",
+        "Date": "Wed, 28 Oct 2026 12:24:11 GMT",
+        "Connection": "keep-alive",
+        "Keep-Alive": "timeout=5",
+        "Transfer-Encoding": "chunked"
+      },
+      "assets": [
+        {
+          "path": "/_next/static/chunks/0-40kry7aoshq.js",
+          "status": 200,
+          "transfer_bytes": 7830,
+          "raw_bytes": 21789,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/0cz1d0mv5g_q7.js",
+          "status": 200,
+          "transfer_bytes": 39627,
+          "raw_bytes": 112594,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/0k1f1-so0jug2.js",
+          "status": 200,
+          "transfer_bytes": 16334,
+          "raw_bytes": 50625,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/0q3-071h522az.js",
+          "status": 200,
+          "transfer_bytes": 4402,
+          "raw_bytes": 11074,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/12l_rp35fchps.js",
+          "status": 200,
+          "transfer_bytes": 6573,
+          "raw_bytes": 18930,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/1m9lz1624fsmm.js",
+          "status": 200,
+          "transfer_bytes": 3719,
+          "raw_bytes": 13312,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/2064jqkyfj190.js",
+          "status": 200,
+          "transfer_bytes": 8397,
+          "raw_bytes": 30722,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/23th_l5s52pu2.js",
+          "status": 200,
+          "transfer_bytes": 3540,
+          "raw_bytes": 13885,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/25jfj331d4svz.js",
+          "status": 200,
+          "transfer_bytes": 5310,
+          "raw_bytes": 15464,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/2d2398kcnyjm2.js",
+          "status": 200,
+          "transfer_bytes": 8680,
+          "raw_bytes": 27799,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/2e_xge2707505.js",
+          "status": 200,
+          "transfer_bytes": 61821,
+          "raw_bytes": 236476,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/3j2fa6ydnt47j.js",
+          "status": 200,
+          "transfer_bytes": 72041,
+          "raw_bytes": 229936,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/3ukjkbcyi12ze.js",
+          "status": 200,
+          "transfer_bytes": 44206,
+          "raw_bytes": 158968,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/408_tdt6qk_0z.js",
+          "status": 200,
+          "transfer_bytes": 16826,
+          "raw_bytes": 46051,
+          "encoding": "gzip"
+        },
+        {
+          "path": "/_next/static/chunks/turbopack-2c3mg3r-05n1w.js",
+          "status": 200,
+          "transfer_bytes": 4390,
+          "raw_bytes": 11255,
+          "encoding": "gzip"
+        }
+      ]
+    },
+    "saved_gzip_bytes": 60118,
+    "saved_percent": 16.52
+  },
+  "local_app_headers": {
+    "separate_requests_have_distinct_nonces": true,
+    "checks": [
+      {
+        "status": 200,
+        "nonce_present_and_matches_html": true,
+        "cache_control": "private, no-store"
+      },
+      {
+        "status": 200,
+        "nonce_present_and_matches_html": true,
+        "cache_control": "private, no-store"
+      }
+    ]
+  },
+  "advisory_snapshot": {
+    "advisories": {},
+    "metadata": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "dependencies": 392,
+      "devDependencies": 214,
+      "optionalDependencies": 141,
+      "totalDependencies": 665
+    }
+  },
+  "secret_scan": {
+    "tool": "gitleaks 8.30.1",
+    "commits_through_validated_code_revision": 272,
+    "raw_findings": 4,
+    "reviewed_as_test_fixtures": 4,
+    "confirmed_live_credentials": 0,
+    "ignored_local_env_files_inspected": false
+  },
+  "runtime": {
+    "initial_runner": "24.19.0",
+    "verified_downloaded_node": "22.23.4",
+    "lune": "0.11.1",
+    "render_runtime": "unverified"
+  },
+  "limitations": [
+    "Live-host HEAD request blocked by environment egress policy.",
+    "No Render/Cloudflare administrative access or production database plans/metrics.",
+    "Bundle measurements cover initial script references; no browser LCP/INP or production load test."
+  ]
+}

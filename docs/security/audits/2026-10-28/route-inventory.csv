@@ -1,0 +1,380 @@
+method,url,file,line,handler,public,rateLimit,anonymous_session_guard_check
+GET,/v1/admin/me,apps/api/src/modules/admin/admin.controller.ts,79,me,False,False,passed
+GET,/v1/admin/overview,apps/api/src/modules/admin/admin.controller.ts,85,overview,False,False,passed
+GET,/v1/admin/users,apps/api/src/modules/admin/admin.controller.ts,91,users,False,False,passed
+POST,/v1/admin/users/:id/suspension,apps/api/src/modules/admin/admin.controller.ts,97,suspend,False,True,passed
+GET,/v1/admin/studios,apps/api/src/modules/admin/admin.controller.ts,110,studios,False,False,passed
+GET,/v1/admin/studios/:id,apps/api/src/modules/admin/admin.controller.ts,116,studio,False,False,passed
+POST,/v1/admin/studios/:id/credits,apps/api/src/modules/admin/admin.controller.ts,122,grant,False,True,passed
+PUT,/v1/admin/studios/:id/plan,apps/api/src/modules/admin/admin.controller.ts,135,compPlan,False,True,passed
+PUT,/v1/admin/studios/:id/freeze,apps/api/src/modules/admin/admin.controller.ts,148,freeze,False,True,passed
+GET,/v1/admin/ai,apps/api/src/modules/admin/admin.controller.ts,161,ai,False,False,passed
+PUT,/v1/admin/flags/hosted-ai,apps/api/src/modules/admin/admin.controller.ts,167,hostedAi,False,True,passed
+GET,/v1/admin/payment-events,apps/api/src/modules/admin/admin.controller.ts,179,paymentEvents,False,False,passed
+GET,/v1/admin/beta-codes,apps/api/src/modules/admin/admin.controller.ts,185,betaCodes,False,False,passed
+POST,/v1/admin/beta-codes,apps/api/src/modules/admin/admin.controller.ts,191,createBetaCode,False,True,passed
+POST,/v1/admin/beta-codes/:id/disable,apps/api/src/modules/admin/admin.controller.ts,202,disableBetaCode,False,False,passed
+POST,/v1/admin/studios/:id/members/:membershipId/removal,apps/api/src/modules/admin/admin.controller.ts,212,removeMember,False,True,passed
+POST,/v1/admin/studios/:id/subscription/cancel,apps/api/src/modules/admin/admin.controller.ts,226,cancelSubscription,False,True,passed
+GET,/v1/admin/studios/:id/payments,apps/api/src/modules/admin/admin.controller.ts,239,payments,False,False,passed
+POST,/v1/admin/studios/:id/refunds,apps/api/src/modules/admin/admin.controller.ts,245,refund,False,True,passed
+GET,/v1/admin/access,apps/api/src/modules/admin/admin.controller.ts,257,access,False,False,passed
+PUT,/v1/admin/access/invite-only,apps/api/src/modules/admin/admin.controller.ts,263,inviteOnly,False,True,passed
+POST,/v1/admin/access/invites,apps/api/src/modules/admin/admin.controller.ts,275,createInvite,False,True,passed
+POST,/v1/admin/access/invites/:id/revoke,apps/api/src/modules/admin/admin.controller.ts,287,revokeInvite,False,True,passed
+PUT,/v1/admin/referral-codes/:id,apps/api/src/modules/admin/admin.controller.ts,299,referralCode,False,True,passed
+POST,/v1/admin/referrals/:id/reject,apps/api/src/modules/admin/admin.controller.ts,312,rejectReferral,False,True,passed
+GET,/v1/admin/users/:id,apps/api/src/modules/admin/admin.controller.ts,326,user,False,False,passed
+POST,/v1/admin/users/:id/kick,apps/api/src/modules/admin/admin.controller.ts,332,kick,False,True,passed
+POST,/v1/admin/users/:id/deletion,apps/api/src/modules/admin/admin.controller.ts,345,deleteUser,False,True,passed
+POST,/v1/admin/users/:id/message,apps/api/src/modules/admin/admin.controller.ts,364,message,False,True,passed
+POST,/v1/admin/users/:id/sessions/:sessionId/device-ban,apps/api/src/modules/admin/admin.controller.ts,377,deviceBan,False,True,passed
+GET,/v1/admin/bans,apps/api/src/modules/admin/admin.controller.ts,391,bans,False,False,passed
+POST,/v1/admin/bans/ip,apps/api/src/modules/admin/admin.controller.ts,397,ipBan,False,True,passed
+POST,/v1/admin/bans/:id/lift,apps/api/src/modules/admin/admin.controller.ts,409,liftBan,False,True,passed
+POST,/v1/admin/studios/:id/subscription/reset,apps/api/src/modules/admin/admin.controller.ts,422,resetSubscription,False,True,passed
+PUT,/v1/admin/studios/:id/subscription/plan,apps/api/src/modules/admin/admin.controller.ts,436,changePlan,False,True,passed
+GET,/v1/orgs/:orgId/agents,apps/api/src/modules/agents/agents.controller.ts,76,list,False,False,passed
+POST,/v1/orgs/:orgId/agents,apps/api/src/modules/agents/agents.controller.ts,89,create,False,False,passed
+GET,/v1/orgs/:orgId/agents/:agentId,apps/api/src/modules/agents/agents.controller.ts,101,get,False,False,passed
+PATCH,/v1/orgs/:orgId/agents/:agentId,apps/api/src/modules/agents/agents.controller.ts,110,update,False,False,passed
+DELETE,/v1/orgs/:orgId/agents/:agentId,apps/api/src/modules/agents/agents.controller.ts,121,remove,False,False,passed
+POST,/v1/orgs/:orgId/agents/:agentId/runs,apps/api/src/modules/agents/agents.controller.ts,132,runNow,False,True,passed
+GET,/v1/orgs/:orgId/agent-runs,apps/api/src/modules/agents/agents.controller.ts,144,listRuns,False,False,passed
+POST,/v1/orgs/:orgId/agent-runs,apps/api/src/modules/agents/agents.controller.ts,154,ask,False,True,passed
+GET,/v1/orgs/:orgId/agent-runs/:runId,apps/api/src/modules/agents/agents.controller.ts,167,getRun,False,False,passed
+GET,/v1/orgs/:orgId/conversations,apps/api/src/modules/agents/agents.controller.ts,178,listConversations,False,False,passed
+POST,/v1/orgs/:orgId/conversations,apps/api/src/modules/agents/agents.controller.ts,188,startConversation,False,True,passed
+POST,/v1/orgs/:orgId/docs/generate,apps/api/src/modules/agents/agents.controller.ts,201,generateDoc,False,True,passed
+GET,/v1/orgs/:orgId/conversations/:conversationId,apps/api/src/modules/agents/agents.controller.ts,214,getConversation,False,False,passed
+POST,/v1/orgs/:orgId/conversations/:conversationId/messages,apps/api/src/modules/agents/agents.controller.ts,223,sendMessage,False,True,passed
+PATCH,/v1/orgs/:orgId/conversations/:conversationId,apps/api/src/modules/agents/agents.controller.ts,238,updateConversation,False,False,passed
+DELETE,/v1/orgs/:orgId/conversations/:conversationId,apps/api/src/modules/agents/agents.controller.ts,250,deleteConversation,False,False,passed
+POST,/v1/orgs/:orgId/conversations/:conversationId/checkpoints,apps/api/src/modules/agents/agents.controller.ts,261,createCheckpoint,False,False,passed
+POST,/v1/orgs/:orgId/conversations/:conversationId/checkpoints/:checkpointId/restore,apps/api/src/modules/agents/agents.controller.ts,273,restoreCheckpoint,False,False,passed
+DELETE,/v1/orgs/:orgId/conversations/:conversationId/checkpoints/:checkpointId,apps/api/src/modules/agents/agents.controller.ts,290,deleteCheckpoint,False,False,passed
+GET,/v1/orgs/:orgId/ai/models,apps/api/src/modules/agents/agents.controller.ts,306,models,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/update-timing,apps/api/src/modules/analytics/analytics-query.controller.ts,97,updateTiming,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/metrics,apps/api/src/modules/analytics/analytics-query.controller.ts,107,metrics,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/analytics/query,apps/api/src/modules/analytics/analytics-query.controller.ts,115,query,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/realtime,apps/api/src/modules/analytics/analytics-query.controller.ts,126,realtime,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/analytics/funnels/query,apps/api/src/modules/analytics/analytics-query.controller.ts,140,funnel,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/analytics/retention,apps/api/src/modules/analytics/analytics-query.controller.ts,151,retention,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/analytics/distributions,apps/api/src/modules/analytics/analytics-query.controller.ts,162,distribution,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/products,apps/api/src/modules/analytics/analytics-query.controller.ts,173,products,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/saved,apps/api/src/modules/analytics/analytics-query.controller.ts,185,listSaved,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/analytics/saved,apps/api/src/modules/analytics/analytics-query.controller.ts,193,createSaved,False,False,passed
+PATCH,/v1/orgs/:orgId/projects/:projectId/analytics/saved/:analysisId,apps/api/src/modules/analytics/analytics-query.controller.ts,203,updateSaved,False,False,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/analytics/saved/:analysisId,apps/api/src/modules/analytics/analytics-query.controller.ts,215,removeSaved,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/dashboards,apps/api/src/modules/analytics/analytics-query.controller.ts,226,listDashboards,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/analytics/dashboards,apps/api/src/modules/analytics/analytics-query.controller.ts,236,createDashboard,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/dashboards/:dashboardId,apps/api/src/modules/analytics/analytics-query.controller.ts,246,getDashboard,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/analytics/dashboards/:dashboardId,apps/api/src/modules/analytics/analytics-query.controller.ts,255,updateDashboard,False,False,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/analytics/dashboards/:dashboardId,apps/api/src/modules/analytics/analytics-query.controller.ts,267,removeDashboard,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/anomalies,apps/api/src/modules/analytics/analytics-query.controller.ts,279,listAnomalies,False,False,passed
+PATCH,/v1/orgs/:orgId/projects/:projectId/analytics/anomalies/:anomalyId,apps/api/src/modules/analytics/analytics-query.controller.ts,289,updateAnomaly,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/configs,apps/api/src/modules/analytics/configs.controller.ts,47,list,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/configs,apps/api/src/modules/analytics/configs.controller.ts,61,create,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/configs/:configId,apps/api/src/modules/analytics/configs.controller.ts,73,get,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/configs/:configId,apps/api/src/modules/analytics/configs.controller.ts,82,update,False,True,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/configs/:configId,apps/api/src/modules/analytics/configs.controller.ts,97,archive,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/configs/:configId/versions,apps/api/src/modules/analytics/configs.controller.ts,108,versions,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/configs/:configId/rollback,apps/api/src/modules/analytics/configs.controller.ts,117,rollback,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/experiments,apps/api/src/modules/analytics/experiments.controller.ts,41,list,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/experiments,apps/api/src/modules/analytics/experiments.controller.ts,52,create,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/experiments/plan,apps/api/src/modules/analytics/experiments.controller.ts,65,plan,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/experiments/:experimentId,apps/api/src/modules/analytics/experiments.controller.ts,76,get,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/experiments/:experimentId,apps/api/src/modules/analytics/experiments.controller.ts,87,update,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/experiments/:experimentId/transition,apps/api/src/modules/analytics/experiments.controller.ts,108,transition,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/experiments/:experimentId/decision,apps/api/src/modules/analytics/experiments.controller.ts,130,decide,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/experiments/:experimentId/accept,apps/api/src/modules/analytics/experiments.controller.ts,157,accept,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/experiments/:experimentId/dismiss,apps/api/src/modules/analytics/experiments.controller.ts,177,dismiss,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/experiments/:experimentId/results,apps/api/src/modules/analytics/experiments.controller.ts,190,results,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/game-feedback,apps/api/src/modules/analytics/game-feedback.controller.ts,50,list,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/game-feedback/themes,apps/api/src/modules/analytics/game-feedback.controller.ts,60,themes,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/game-feedback/settings,apps/api/src/modules/analytics/game-feedback.controller.ts,70,settings,False,True,passed
+PATCH,/v1/orgs/:orgId/projects/:projectId/game-feedback/:feedbackId,apps/api/src/modules/analytics/game-feedback.controller.ts,82,update,False,True,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/game-feedback/:feedbackId,apps/api/src/modules/analytics/game-feedback.controller.ts,94,remove,False,True,passed
+GET,/v1/ingest/ping,apps/api/src/modules/analytics/ingest.controller.ts,33,ping,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/ingest/events,apps/api/src/modules/analytics/ingest.controller.ts,41,events,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/ingest/resolve,apps/api/src/modules/analytics/ingest.controller.ts,60,resolve,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/sdk/status,apps/api/src/modules/analytics/sdk.controller.ts,33,status,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics/sdk/events,apps/api/src/modules/analytics/sdk.controller.ts,42,events,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/analytics/sdk/keys,apps/api/src/modules/analytics/sdk.controller.ts,53,createKey,False,True,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/analytics/sdk/keys/:keyId,apps/api/src/modules/analytics/sdk.controller.ts,65,revokeKey,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/segments,apps/api/src/modules/analytics/segments.controller.ts,41,list,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/segments,apps/api/src/modules/analytics/segments.controller.ts,55,create,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/segments/estimate,apps/api/src/modules/analytics/segments.controller.ts,68,estimate,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/segments/:segmentId,apps/api/src/modules/analytics/segments.controller.ts,79,get,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/segments/:segmentId,apps/api/src/modules/analytics/segments.controller.ts,88,update,False,True,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/segments/:segmentId,apps/api/src/modules/analytics/segments.controller.ts,103,archive,False,True,passed
+POST,/v1/orgs/:orgId/projects/:projectId/segments/:segmentId/snapshots,apps/api/src/modules/analytics/segments.controller.ts,116,snapshot,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/segments/:segmentId/snapshots,apps/api/src/modules/analytics/segments.controller.ts,129,snapshots,False,False,passed
+GET,/v1/orgs/:orgId/assistant/settings,apps/api/src/modules/assistant/assistant.controller.ts,45,settings,False,False,passed
+PUT,/v1/orgs/:orgId/assistant/settings,apps/api/src/modules/assistant/assistant.controller.ts,54,updateSettings,False,False,passed
+GET,/v1/orgs/:orgId/assistant/runs,apps/api/src/modules/assistant/assistant.controller.ts,65,recent,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/profile,apps/api/src/modules/assistant/assistant.controller.ts,74,profile,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/profile,apps/api/src/modules/assistant/assistant.controller.ts,83,updateProfile,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/feedback,apps/api/src/modules/assistant/assistant.controller.ts,94,feedback,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/feedback,apps/api/src/modules/assistant/assistant.controller.ts,103,importFeedback,False,False,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/feedback/:feedbackId,apps/api/src/modules/assistant/assistant.controller.ts,114,deleteFeedback,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/assistant/runs,apps/api/src/modules/assistant/assistant.controller.ts,126,runs,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/assistant/runs,apps/api/src/modules/assistant/assistant.controller.ts,135,start,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/assistant/runs/:runId,apps/api/src/modules/assistant/assistant.controller.ts,148,run,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/assistant/runs/:runId/rating,apps/api/src/modules/assistant/assistant.controller.ts,157,rate,False,False,passed
+GET,/v1/orgs/:orgId/audit-log,apps/api/src/modules/audit-log/audit-log.controller.ts,23,list,False,False,passed
+GET,/v1/orgs/:orgId/logs,apps/api/src/modules/audit-log/logs.controller.ts,23,list,False,False,passed
+GET,/v1/auth/signup-mode,apps/api/src/modules/auth/auth.controller.ts,75,signupMode,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/auth/referral,apps/api/src/modules/auth/auth.controller.ts,81,referral,False,False,passed
+POST,/v1/auth/referral,apps/api/src/modules/auth/auth.controller.ts,86,createReferral,False,True,passed
+POST,/v1/auth/signup,apps/api/src/modules/auth/auth.controller.ts,92,signup,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/auth/login,apps/api/src/modules/auth/auth.controller.ts,110,login,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/auth/mfa/login,apps/api/src/modules/auth/auth.controller.ts,132,mfaLogin,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/auth/mfa,apps/api/src/modules/auth/auth.controller.ts,146,mfaStatus,False,False,passed
+POST,/v1/auth/mfa/setup,apps/api/src/modules/auth/auth.controller.ts,151,mfaSetup,False,True,passed
+POST,/v1/auth/mfa/confirm,apps/api/src/modules/auth/auth.controller.ts,158,mfaConfirm,False,True,passed
+POST,/v1/auth/mfa/disable,apps/api/src/modules/auth/auth.controller.ts,175,mfaDisable,False,True,passed
+POST,/v1/auth/mfa/recovery-codes,apps/api/src/modules/auth/auth.controller.ts,186,mfaRecoveryCodes,False,True,passed
+POST,/v1/auth/account/deletion,apps/api/src/modules/auth/auth.controller.ts,197,deleteAccount,False,True,passed
+POST,/v1/auth/logout,apps/api/src/modules/auth/auth.controller.ts,217,logout,False,False,passed
+GET,/v1/auth/me,apps/api/src/modules/auth/auth.controller.ts,228,me,False,False,passed
+GET,/v1/auth/sessions,apps/api/src/modules/auth/auth.controller.ts,248,sessions,False,False,passed
+DELETE,/v1/auth/sessions/:sessionId,apps/api/src/modules/auth/auth.controller.ts,253,revokeSession,False,False,passed
+POST,/v1/auth/email/resend,apps/api/src/modules/auth/auth.controller.ts,263,resendVerification,False,True,passed
+POST,/v1/auth/email/verify,apps/api/src/modules/auth/auth.controller.ts,273,verifyEmail,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/auth/password/forgot,apps/api/src/modules/auth/auth.controller.ts,284,forgotPassword,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/auth/password/reset,apps/api/src/modules/auth/auth.controller.ts,295,resetPassword,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/auth/providers,apps/api/src/modules/auth/oauth.controller.ts,73,providers,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/auth/oauth/:provider/start,apps/api/src/modules/auth/oauth.controller.ts,79,start,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/auth/oauth/:provider/link,apps/api/src/modules/auth/oauth.controller.ts,93,link,False,True,passed
+GET,/v1/auth/oauth/:provider/callback,apps/api/src/modules/auth/oauth.controller.ts,112,callback,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/auth/oauth/pending,apps/api/src/modules/auth/oauth.controller.ts,163,pending,True,False,not applicable; inspect explicit credential/public flow
+POST,/v1/auth/oauth/finish,apps/api/src/modules/auth/oauth.controller.ts,173,finish,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/auth/methods,apps/api/src/modules/auth/oauth.controller.ts,192,methods,False,False,passed
+DELETE,/v1/auth/methods/:provider,apps/api/src/modules/auth/oauth.controller.ts,197,unlink,False,False,passed
+GET,/v1/billing/catalog,apps/api/src/modules/billing/billing.controller.ts,42,catalog,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/orgs/:orgId/billing,apps/api/src/modules/billing/billing.controller.ts,48,overview,False,False,passed
+GET,/v1/orgs/:orgId/billing/usage,apps/api/src/modules/billing/billing.controller.ts,57,usage,False,False,passed
+POST,/v1/orgs/:orgId/billing/demo,apps/api/src/modules/billing/billing.controller.ts,67,startDemo,False,True,passed
+GET,/v1/orgs/:orgId/billing/ledger,apps/api/src/modules/billing/billing.controller.ts,78,ledger,False,False,passed
+PUT,/v1/orgs/:orgId/billing/spend-limit,apps/api/src/modules/billing/billing.controller.ts,87,spendLimit,False,False,passed
+POST,/v1/orgs/:orgId/billing/checkout,apps/api/src/modules/billing/billing.controller.ts,99,checkout,False,True,passed
+POST,/v1/orgs/:orgId/billing/portal,apps/api/src/modules/billing/billing.controller.ts,114,portal,False,True,passed
+POST,/v1/orgs/:orgId/billing/redeem,apps/api/src/modules/billing/billing.controller.ts,125,redeem,False,True,passed
+GET,/v1/orgs/:orgId/billing/payment-methods,apps/api/src/modules/billing/billing.controller.ts,137,paymentMethods,False,True,passed
+GET,/v1/orgs/:orgId/billing/gifts,apps/api/src/modules/billing/billing.controller.ts,147,gifts,False,False,passed
+POST,/v1/orgs/:orgId/billing/gifts/checkout,apps/api/src/modules/billing/billing.controller.ts,156,giftCheckout,False,True,passed
+POST,/v1/billing/stripe/webhook,apps/api/src/modules/billing/billing.controller.ts,172,webhook,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/orgs/:orgId/connections,apps/api/src/modules/connections/connections.controller.ts,54,list,False,False,passed
+GET,/v1/orgs/:orgId/integrations/status,apps/api/src/modules/connections/connections.controller.ts,64,serviceStatus,False,False,passed
+POST,/v1/orgs/:orgId/connections/roblox/oauth/start,apps/api/src/modules/connections/connections.controller.ts,75,startOAuth,False,True,passed
+GET,/v1/connections/roblox/oauth/callback,apps/api/src/modules/connections/connections.controller.ts,92,callback,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/orgs/:orgId/connections/api-keys,apps/api/src/modules/connections/connections.controller.ts,114,addApiKey,False,True,passed
+POST,/v1/orgs/:orgId/connections/:connectionId/discover,apps/api/src/modules/connections/connections.controller.ts,127,discover,False,False,passed
+POST,/v1/orgs/:orgId/connections/:connectionId/projects/:projectId,apps/api/src/modules/connections/connections.controller.ts,137,link,False,False,passed
+DELETE,/v1/orgs/:orgId/connections/:connectionId/projects/:projectId,apps/api/src/modules/connections/connections.controller.ts,149,unlink,False,False,passed
+DELETE,/v1/orgs/:orgId/connections/:connectionId,apps/api/src/modules/connections/connections.controller.ts,161,revoke,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/capabilities,apps/api/src/modules/connections/connections.controller.ts,172,capabilities,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/funding,apps/api/src/modules/funding/funding.controller.ts,47,overview,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/funding/budgets,apps/api/src/modules/funding/funding.controller.ts,56,createBudget,False,False,passed
+PATCH,/v1/orgs/:orgId/projects/:projectId/funding/budgets/:budgetId,apps/api/src/modules/funding/funding.controller.ts,67,updateBudget,False,False,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/funding/budgets/:budgetId,apps/api/src/modules/funding/funding.controller.ts,80,deleteBudget,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/funding/spend,apps/api/src/modules/funding/funding.controller.ts,91,createSpend,False,False,passed
+PATCH,/v1/orgs/:orgId/projects/:projectId/funding/spend/:entryId,apps/api/src/modules/funding/funding.controller.ts,102,updateSpend,False,False,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/funding/spend/:entryId,apps/api/src/modules/funding/funding.controller.ts,115,deleteSpend,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/health,apps/api/src/modules/game-health/game-health.controller.ts,25,overview,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/health/refresh,apps/api/src/modules/game-health/game-health.controller.ts,34,refresh,False,True,passed
+GET,/v1/health/live,apps/api/src/modules/health/health.controller.ts,11,live,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/health/ready,apps/api/src/modules/health/health.controller.ts,17,ready,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/orgs/:orgId/projects/:projectId/memory,apps/api/src/modules/insights/game-memory.controller.ts,41,list,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/memory,apps/api/src/modules/insights/game-memory.controller.ts,50,create,False,False,passed
+PATCH,/v1/orgs/:orgId/projects/:projectId/memory/:memoryId,apps/api/src/modules/insights/game-memory.controller.ts,60,update,False,False,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/memory/:memoryId,apps/api/src/modules/insights/game-memory.controller.ts,70,remove,False,False,passed
+GET,/v1/orgs/:orgId/insights,apps/api/src/modules/insights/insights.controller.ts,64,overview,False,False,passed
+POST,/v1/orgs/:orgId/insights/refresh,apps/api/src/modules/insights/insights.controller.ts,74,refresh,False,True,passed
+GET,/v1/orgs/:orgId/insights/access,apps/api/src/modules/insights/insights.controller.ts,87,access,False,False,passed
+GET,/v1/orgs/:orgId/insights/suggestions,apps/api/src/modules/insights/insights.controller.ts,96,suggestions,False,False,passed
+GET,/v1/orgs/:orgId/insights/signals,apps/api/src/modules/insights/insights.controller.ts,106,signals,False,False,passed
+GET,/v1/orgs/:orgId/insights/ad-readiness,apps/api/src/modules/insights/insights.controller.ts,115,adReadiness,False,False,passed
+GET,/v1/orgs/:orgId/releases/:releaseId/impact,apps/api/src/modules/insights/insights.controller.ts,125,releaseImpact,False,False,passed
+GET,/v1/orgs/:orgId/campaign-plans,apps/api/src/modules/insights/insights.controller.ts,136,listPlans,False,False,passed
+POST,/v1/orgs/:orgId/campaign-plans,apps/api/src/modules/insights/insights.controller.ts,146,createPlan,False,False,passed
+PATCH,/v1/orgs/:orgId/campaign-plans/:planId,apps/api/src/modules/insights/insights.controller.ts,157,updatePlan,False,False,passed
+DELETE,/v1/orgs/:orgId/campaign-plans/:planId,apps/api/src/modules/insights/insights.controller.ts,168,removePlan,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/analytics-webhook,apps/api/src/modules/insights/insights.controller.ts,181,getWebhook,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/analytics-webhook,apps/api/src/modules/insights/insights.controller.ts,190,saveWebhook,False,False,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/analytics-webhook,apps/api/src/modules/insights/insights.controller.ts,207,removeWebhook,False,False,passed
+POST,/v1/webhooks/roblox/:orgId/:webhookId,apps/api/src/modules/insights/insights.controller.ts,227,receive,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/orgs/:orgId/projects/:projectId/playbook,apps/api/src/modules/insights/playbook.controller.ts,26,check,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/playbook/answers,apps/api/src/modules/insights/playbook.controller.ts,35,answer,False,False,passed
+DELETE,/v1/orgs/:orgId/projects/:projectId/playbook/suggestions/:itemId,apps/api/src/modules/insights/playbook.controller.ts,46,dismiss,False,False,passed
+GET,/v1/orgs/:orgId/docs,apps/api/src/modules/library/docs.controller.ts,55,list,False,False,passed
+POST,/v1/orgs/:orgId/docs,apps/api/src/modules/library/docs.controller.ts,65,create,False,False,passed
+GET,/v1/orgs/:orgId/docs/:docId,apps/api/src/modules/library/docs.controller.ts,75,get,False,False,passed
+GET,/v1/orgs/:orgId/docs/:docId/download,apps/api/src/modules/library/docs.controller.ts,88,download,False,False,passed
+PATCH,/v1/orgs/:orgId/docs/:docId,apps/api/src/modules/library/docs.controller.ts,105,update,False,False,passed
+DELETE,/v1/orgs/:orgId/docs/:docId,apps/api/src/modules/library/docs.controller.ts,115,archive,False,False,passed
+GET,/v1/orgs/:orgId/members/:userId/contributions,apps/api/src/modules/library/library.controller.ts,47,contributions,False,False,passed
+GET,/v1/orgs/:orgId/milestones,apps/api/src/modules/library/library.controller.ts,56,milestones,False,False,passed
+PATCH,/v1/auth/profile,apps/api/src/modules/library/library.controller.ts,65,updateProfile,False,False,passed
+GET,/v1/orgs/:orgId/me/membership,apps/api/src/modules/library/library.controller.ts,73,membership,False,False,passed
+PATCH,/v1/orgs/:orgId/me/membership,apps/api/src/modules/library/library.controller.ts,82,updateMembership,False,False,passed
+GET,/v1/orgs/:orgId/library,apps/api/src/modules/library/library.controller.ts,93,get,False,False,passed
+POST,/v1/orgs/:orgId/library/experiences/:projectId/open,apps/api/src/modules/library/library.controller.ts,102,open,False,False,passed
+PATCH,/v1/orgs/:orgId/library/experiences/:projectId,apps/api/src/modules/library/library.controller.ts,112,pin,False,False,passed
+GET,/v1/orgs/:orgId/search,apps/api/src/modules/library/library.controller.ts,124,search,False,True,passed
+GET,/v1/orgs/:orgId/scheduled,apps/api/src/modules/library/library.controller.ts,135,scheduled,False,False,passed
+GET,/v1/orgs/:orgId/me/preferences,apps/api/src/modules/library/library.controller.ts,144,preferences,False,False,passed
+PATCH,/v1/orgs/:orgId/me/preferences,apps/api/src/modules/library/library.controller.ts,153,updatePreferences,False,False,passed
+GET,/v1/orgs/:orgId/market/saved,apps/api/src/modules/market/market-watch.controller.ts,52,saved,False,False,passed
+GET,/v1/orgs/:orgId/market/saved-ids,apps/api/src/modules/market/market-watch.controller.ts,60,ids,False,False,passed
+POST,/v1/orgs/:orgId/market/saved,apps/api/src/modules/market/market-watch.controller.ts,68,save,False,False,passed
+PATCH,/v1/orgs/:orgId/market/saved/:universeId,apps/api/src/modules/market/market-watch.controller.ts,78,update,False,False,passed
+DELETE,/v1/orgs/:orgId/market/saved/:universeId,apps/api/src/modules/market/market-watch.controller.ts,88,unsave,False,False,passed
+POST,/v1/orgs/:orgId/market/lists,apps/api/src/modules/market/market-watch.controller.ts,97,createList,False,False,passed
+PATCH,/v1/orgs/:orgId/market/lists/:listId,apps/api/src/modules/market/market-watch.controller.ts,106,renameList,False,False,passed
+DELETE,/v1/orgs/:orgId/market/lists/:listId,apps/api/src/modules/market/market-watch.controller.ts,116,deleteList,False,False,passed
+PUT,/v1/orgs/:orgId/market/lists/:listId/games/:universeId,apps/api/src/modules/market/market-watch.controller.ts,125,addItem,False,False,passed
+DELETE,/v1/orgs/:orgId/market/lists/:listId/games/:universeId,apps/api/src/modules/market/market-watch.controller.ts,138,removeItem,False,False,passed
+POST,/v1/orgs/:orgId/market/alerts/read,apps/api/src/modules/market/market-watch.controller.ts,151,readAlerts,False,False,passed
+GET,/v1/market,apps/api/src/modules/market/market.controller.ts,65,list,False,False,passed
+GET,/v1/market/games/:universeId,apps/api/src/modules/market/market.controller.ts,73,game,False,False,passed
+POST,/v1/market/track,apps/api/src/modules/market/market.controller.ts,81,track,False,True,passed
+GET,/v1/market/roblox-search,apps/api/src/modules/market/market.controller.ts,92,robloxSearch,False,True,passed
+GET,/v1/market/discover,apps/api/src/modules/market/market.controller.ts,101,discover,False,False,passed
+GET,/v1/market/finder,apps/api/src/modules/market/market.controller.ts,109,finder,False,False,passed
+GET,/v1/market/facets,apps/api/src/modules/market/market.controller.ts,121,facets,False,False,passed
+GET,/v1/market/themes,apps/api/src/modules/market/market.controller.ts,126,themes,False,False,passed
+GET,/v1/market/opportunities,apps/api/src/modules/market/market.controller.ts,131,opportunities,False,False,passed
+GET,/v1/market/unlock,apps/api/src/modules/market/market.controller.ts,144,unlock,False,False,passed
+GET,/v1/market/intel/:universeId,apps/api/src/modules/market/market.controller.ts,152,intel,False,False,passed
+GET,/v1/market/compare,apps/api/src/modules/market/market.controller.ts,191,compare,False,False,passed
+GET,/v1/market/studios,apps/api/src/modules/market/market.controller.ts,201,studios,False,False,passed
+GET,/v1/market/studios/:type/:creatorId,apps/api/src/modules/market/market.controller.ts,209,studio,False,False,passed
+POST,/v1/mcp,apps/api/src/modules/mcp/mcp.controller.ts,66,rpc,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/mcp,apps/api/src/modules/mcp/mcp.controller.ts,91,noStream,True,True,not applicable; inspect explicit credential/public flow
+DELETE,/v1/mcp,apps/api/src/modules/mcp/mcp.controller.ts,98,noSession,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/orgs/:orgId/agent-tokens,apps/api/src/modules/mcp/mcp.controller.ts,110,listTokens,False,False,passed
+POST,/v1/orgs/:orgId/agent-tokens,apps/api/src/modules/mcp/mcp.controller.ts,119,createToken,False,True,passed
+DELETE,/v1/orgs/:orgId/agent-tokens/:tokenId,apps/api/src/modules/mcp/mcp.controller.ts,131,revokeToken,False,False,passed
+GET,/v1/orgs/:orgId/task-drafts,apps/api/src/modules/mcp/mcp.controller.ts,144,listDrafts,False,False,passed
+GET,/v1/orgs/:orgId/plan-settings,apps/api/src/modules/mcp/mcp.controller.ts,153,planSettings,False,False,passed
+PUT,/v1/orgs/:orgId/plan-settings,apps/api/src/modules/mcp/mcp.controller.ts,162,savePlanSettings,False,False,passed
+POST,/v1/orgs/:orgId/task-drafts/:draftId/accept,apps/api/src/modules/mcp/mcp.controller.ts,173,acceptDraft,False,False,passed
+POST,/v1/orgs/:orgId/task-drafts/:draftId/dismiss,apps/api/src/modules/mcp/mcp.controller.ts,184,dismissDraft,False,False,passed
+GET,/v1/orgs/:orgId/game-access,apps/api/src/modules/orgs/game-teams.controller.ts,30,list,False,False,passed
+PUT,/v1/orgs/:orgId/game-access/:userId,apps/api/src/modules/orgs/game-teams.controller.ts,39,set,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/team,apps/api/src/modules/orgs/game-teams.controller.ts,50,team,False,False,passed
+PUT,/v1/orgs/:orgId/projects/:projectId/team,apps/api/src/modules/orgs/game-teams.controller.ts,59,setTeam,False,False,passed
+POST,/v1/orgs,apps/api/src/modules/orgs/orgs.controller.ts,59,create,False,False,passed
+GET,/v1/orgs,apps/api/src/modules/orgs/orgs.controller.ts,68,list,False,False,passed
+GET,/v1/orgs/:orgId,apps/api/src/modules/orgs/orgs.controller.ts,73,get,False,False,passed
+PATCH,/v1/orgs/:orgId,apps/api/src/modules/orgs/orgs.controller.ts,82,update,False,False,passed
+GET,/v1/orgs/:orgId/members,apps/api/src/modules/orgs/orgs.controller.ts,93,members,False,False,passed
+PATCH,/v1/orgs/:orgId/members/:membershipId,apps/api/src/modules/orgs/orgs.controller.ts,102,changeRole,False,False,passed
+DELETE,/v1/orgs/:orgId/members/:membershipId,apps/api/src/modules/orgs/orgs.controller.ts,114,removeMember,False,False,passed
+POST,/v1/orgs/:orgId/invitations,apps/api/src/modules/orgs/orgs.controller.ts,126,invite,False,False,passed
+GET,/v1/orgs/:orgId/invitations,apps/api/src/modules/orgs/orgs.controller.ts,137,invitations,False,False,passed
+DELETE,/v1/orgs/:orgId/invitations/:invitationId,apps/api/src/modules/orgs/orgs.controller.ts,146,revokeInvitation,False,False,passed
+GET,/v1/invitations/mine,apps/api/src/modules/orgs/orgs.controller.ts,158,myInvitations,False,False,passed
+POST,/v1/invitations/mine/:invitationId/accept,apps/api/src/modules/orgs/orgs.controller.ts,163,acceptMine,False,False,passed
+POST,/v1/invitations/accept,apps/api/src/modules/orgs/orgs.controller.ts,173,accept,False,False,passed
+PUT,/v1/orgs/:orgId/icon,apps/api/src/modules/orgs/orgs.controller.ts,186,putIcon,False,False,passed
+GET,/v1/orgs/:orgId/icon,apps/api/src/modules/orgs/orgs.controller.ts,202,getIcon,False,False,passed
+DELETE,/v1/orgs/:orgId/icon,apps/api/src/modules/orgs/orgs.controller.ts,222,deleteIcon,False,False,passed
+POST,/v1/orgs/:orgId/invite-links,apps/api/src/modules/orgs/orgs.controller.ts,234,createInviteLink,False,False,passed
+GET,/v1/orgs/:orgId/invite-links,apps/api/src/modules/orgs/orgs.controller.ts,245,inviteLinks,False,False,passed
+DELETE,/v1/orgs/:orgId/invite-links/:linkId,apps/api/src/modules/orgs/orgs.controller.ts,254,revokeInviteLink,False,False,passed
+POST,/v1/invite-links/preview,apps/api/src/modules/orgs/orgs.controller.ts,266,previewInviteLink,True,False,not applicable; inspect explicit credential/public flow
+POST,/v1/invite-links/accept,apps/api/src/modules/orgs/orgs.controller.ts,275,acceptInviteLink,False,False,passed
+GET,/v1/orgs/:orgId/experience-candidates,apps/api/src/modules/projects/experience-candidates.controller.ts,30,list,False,True,passed
+POST,/v1/orgs/:orgId/experience-candidates/:candidateId/accept,apps/api/src/modules/projects/experience-candidates.controller.ts,42,accept,False,False,passed
+POST,/v1/orgs/:orgId/experience-candidates/:candidateId/dismiss,apps/api/src/modules/projects/experience-candidates.controller.ts,53,dismiss,False,False,passed
+GET,/v1/orgs/:orgId/projects,apps/api/src/modules/projects/projects.controller.ts,67,list,False,False,passed
+GET,/v1/orgs/:orgId/projects/addable,apps/api/src/modules/projects/projects.controller.ts,80,addable,False,False,passed
+GET,/v1/orgs/:orgId/projects/live,apps/api/src/modules/projects/projects.controller.ts,122,live,False,False,passed
+GET,/v1/orgs/:orgId/audit-runs,apps/api/src/modules/projects/projects.controller.ts,156,recentRuns,False,False,passed
+POST,/v1/orgs/:orgId/projects,apps/api/src/modules/projects/projects.controller.ts,165,create,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId,apps/api/src/modules/projects/projects.controller.ts,176,get,False,False,passed
+PATCH,/v1/orgs/:orgId/projects/:projectId,apps/api/src/modules/projects/projects.controller.ts,185,update,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/audit-runs/upload,apps/api/src/modules/projects/projects.controller.ts,200,upload,False,True,passed
+GET,/v1/orgs/:orgId/projects/:projectId/audit-runs,apps/api/src/modules/projects/projects.controller.ts,218,runs,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/guardian-trend,apps/api/src/modules/projects/projects.controller.ts,227,guardianTrend,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/audit-runs/:auditRunId,apps/api/src/modules/projects/projects.controller.ts,236,report,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/audit-runs/:auditRunId/ai-review,apps/api/src/modules/projects/projects.controller.ts,246,aiReview,False,False,passed
+GET,/v1/orgs/:orgId/ai-review,apps/api/src/modules/projects/projects.controller.ts,257,aiReviewUsage,False,False,passed
+GET,/v1/orgs/:orgId/projects/:projectId/findings,apps/api/src/modules/projects/projects.controller.ts,271,findings,False,False,passed
+POST,/v1/orgs/:orgId/findings/:findingId/transitions,apps/api/src/modules/projects/projects.controller.ts,281,transition,False,False,passed
+POST,/v1/public/script-check,apps/api/src/modules/public/script-check.controller.ts,31,check,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/public/showcase,apps/api/src/modules/public/site.controller.ts,41,getShowcase,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/public/security,apps/api/src/modules/public/site.controller.ts,58,security,True,False,not applicable; inspect explicit credential/public flow
+POST,/v1/public/contact,apps/api/src/modules/public/site.controller.ts,65,postContact,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/public/waitlist,apps/api/src/modules/public/site.controller.ts,77,postWaitlist,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/studio/pairings,apps/api/src/modules/studio/studio.controller.ts,117,start,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/studio/pairings/claim,apps/api/src/modules/studio/studio.controller.ts,127,claim,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/studio/me,apps/api/src/modules/studio/studio.controller.ts,137,me,True,False,not applicable; inspect explicit credential/public flow
+DELETE,/v1/studio/me,apps/api/src/modules/studio/studio.controller.ts,143,signOut,True,False,not applicable; inspect explicit credential/public flow
+POST,/v1/studio/place,apps/api/src/modules/studio/studio.controller.ts,154,place,True,True,not applicable; inspect explicit credential/public flow
+POST,/v1/studio/audits,apps/api/src/modules/studio/studio.controller.ts,195,audit,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/studio/audits/:auditRunId/ai-review,apps/api/src/modules/studio/studio.controller.ts,214,aiReview,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/studio/findings,apps/api/src/modules/studio/studio.controller.ts,224,findings,True,False,not applicable; inspect explicit credential/public flow
+POST,/v1/studio/assistant/runs,apps/api/src/modules/studio/studio.controller.ts,231,ask,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/studio/assistant/runs/:runId,apps/api/src/modules/studio/studio.controller.ts,244,answer,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/studio/fix-signals,apps/api/src/modules/studio/studio.controller.ts,257,fixSignals,True,False,not applicable; inspect explicit credential/public flow
+POST,/v1/studio/fixes,apps/api/src/modules/studio/studio.controller.ts,273,requestFix,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/studio/fixes/:fixId,apps/api/src/modules/studio/studio.controller.ts,293,getFix,True,False,not applicable; inspect explicit credential/public flow
+POST,/v1/studio/fixes/:fixId/proposals/:index/decision,apps/api/src/modules/studio/studio.controller.ts,304,decideFix,True,True,not applicable; inspect explicit credential/public flow
+GET,/v1/orgs/:orgId/studio/pairings/:userCode,apps/api/src/modules/studio/studio.controller.ts,330,pairing,False,False,passed
+GET,/v1/orgs/:orgId/studio/nearby-pairings,apps/api/src/modules/studio/studio.controller.ts,339,nearby,False,False,passed
+POST,/v1/orgs/:orgId/studio/pairings/approve,apps/api/src/modules/studio/studio.controller.ts,349,approve,False,True,passed
+POST,/v1/orgs/:orgId/studio/pairings/:userCode/deny,apps/api/src/modules/studio/studio.controller.ts,362,deny,False,False,passed
+GET,/v1/orgs/:orgId/studio/preferences,apps/api/src/modules/studio/studio.controller.ts,373,preferences,False,False,passed
+PATCH,/v1/orgs/:orgId/studio/preferences,apps/api/src/modules/studio/studio.controller.ts,382,updatePreferences,False,False,passed
+GET,/v1/orgs/:orgId/studio/tokens,apps/api/src/modules/studio/studio.controller.ts,392,tokens,False,False,passed
+DELETE,/v1/orgs/:orgId/studio/tokens/:tokenId,apps/api/src/modules/studio/studio.controller.ts,401,revoke,False,False,passed
+GET,/v1/inbox,apps/api/src/modules/trust/inbox.controller.ts,23,list,False,False,passed
+GET,/v1/inbox/whats-new,apps/api/src/modules/trust/inbox.controller.ts,28,whatsNew,False,False,passed
+GET,/v1/inbox/unread-count,apps/api/src/modules/trust/inbox.controller.ts,33,unread,False,False,passed
+POST,/v1/inbox/mark,apps/api/src/modules/trust/inbox.controller.ts,38,mark,False,True,passed
+POST,/v1/inbox/read-all,apps/api/src/modules/trust/inbox.controller.ts,48,readAll,False,True,passed
+GET,/v1/trust-admin/me,apps/api/src/modules/trust/trust-admin.controller.ts,36,me,False,False,passed
+GET,/v1/trust-admin/overview,apps/api/src/modules/trust/trust-admin.controller.ts,42,overview,False,False,passed
+PATCH,/v1/trust-admin/reports/:id,apps/api/src/modules/trust/trust-admin.controller.ts,50,updateReport,False,True,passed
+POST,/v1/trust-admin/known-issues,apps/api/src/modules/trust/trust-admin.controller.ts,60,createIssue,False,True,passed
+PATCH,/v1/trust-admin/known-issues/:id,apps/api/src/modules/trust/trust-admin.controller.ts,70,updateIssue,False,True,passed
+POST,/v1/trust-admin/announcements,apps/api/src/modules/trust/trust-admin.controller.ts,80,createAnnouncement,False,True,passed
+PATCH,/v1/trust-admin/announcements/:id,apps/api/src/modules/trust/trust-admin.controller.ts,90,updateAnnouncement,False,True,passed
+POST,/v1/trust-admin/announcements/:id/end,apps/api/src/modules/trust/trust-admin.controller.ts,100,endAnnouncement,False,True,passed
+GET,/v1/public/status,apps/api/src/modules/trust/trust.controller.ts,40,status,True,False,not applicable; inspect explicit credential/public flow
+GET,/v1/announcements,apps/api/src/modules/trust/trust.controller.ts,47,announcements,False,False,passed
+GET,/v1/known-issues,apps/api/src/modules/trust/trust.controller.ts,52,knownIssues,False,False,passed
+PUT,/v1/known-issues/:id/affected,apps/api/src/modules/trust/trust.controller.ts,57,setAffected,False,True,passed
+GET,/v1/reports,apps/api/src/modules/trust/trust.controller.ts,67,myReports,False,False,passed
+POST,/v1/reports,apps/api/src/modules/trust/trust.controller.ts,72,createReport,False,True,passed
+GET,/v1/orgs/:orgId/work-sessions,apps/api/src/modules/work/work-sessions.controller.ts,45,list,False,False,passed
+GET,/v1/orgs/:orgId/work-sessions/:sessionId,apps/api/src/modules/work/work-sessions.controller.ts,56,get,False,False,passed
+PATCH,/v1/orgs/:orgId/work-sessions/:sessionId,apps/api/src/modules/work/work-sessions.controller.ts,65,update,False,False,passed
+POST,/v1/orgs/:orgId/work-sessions/:sessionId/tasks,apps/api/src/modules/work/work-sessions.controller.ts,76,makeTasks,False,False,passed
+GET,/v1/orgs/:orgId/work-log/settings,apps/api/src/modules/work/work-sessions.controller.ts,88,settings,False,False,passed
+PUT,/v1/orgs/:orgId/work-log/settings,apps/api/src/modules/work/work-sessions.controller.ts,97,saveSettings,False,False,passed
+GET,/v1/orgs/:orgId/command-center,apps/api/src/modules/work/work.controller.ts,81,commandCenter,False,False,passed
+GET,/v1/orgs/:orgId/tasks,apps/api/src/modules/work/work.controller.ts,91,listTasks,False,False,passed
+POST,/v1/orgs/:orgId/tasks,apps/api/src/modules/work/work.controller.ts,101,createTask,False,False,passed
+GET,/v1/orgs/:orgId/tasks/by-number/:number,apps/api/src/modules/work/work.controller.ts,112,taskByNumber,False,False,passed
+GET,/v1/orgs/:orgId/tasks/:taskId,apps/api/src/modules/work/work.controller.ts,121,getTask,False,False,passed
+PATCH,/v1/orgs/:orgId/tasks/:taskId,apps/api/src/modules/work/work.controller.ts,130,updateTask,False,False,passed
+DELETE,/v1/orgs/:orgId/tasks/:taskId,apps/api/src/modules/work/work.controller.ts,141,deleteTask,False,False,passed
+POST,/v1/orgs/:orgId/tasks/:taskId/comments,apps/api/src/modules/work/work.controller.ts,152,comment,False,False,passed
+POST,/v1/orgs/:orgId/tasks/:taskId/dependencies,apps/api/src/modules/work/work.controller.ts,163,addDependency,False,False,passed
+DELETE,/v1/orgs/:orgId/tasks/:taskId/dependencies/:blockedById,apps/api/src/modules/work/work.controller.ts,174,removeDependency,False,False,passed
+POST,/v1/orgs/:orgId/projects/:projectId/findings/:findingId/task,apps/api/src/modules/work/work.controller.ts,188,taskFromFinding,False,False,passed
+GET,/v1/orgs/:orgId/releases,apps/api/src/modules/work/work.controller.ts,207,listReleases,False,False,passed
+POST,/v1/orgs/:orgId/releases,apps/api/src/modules/work/work.controller.ts,217,createRelease,False,False,passed
+GET,/v1/orgs/:orgId/releases/:releaseId,apps/api/src/modules/work/work.controller.ts,228,getRelease,False,False,passed
+PATCH,/v1/orgs/:orgId/releases/:releaseId,apps/api/src/modules/work/work.controller.ts,238,updateRelease,False,False,passed
+GET,/v1/orgs/:orgId/liveops/events,apps/api/src/modules/work/work.controller.ts,251,listEvents,False,False,passed
+POST,/v1/orgs/:orgId/liveops/events,apps/api/src/modules/work/work.controller.ts,261,createEvent,False,False,passed
+GET,/v1/orgs/:orgId/liveops/events/:eventId,apps/api/src/modules/work/work.controller.ts,272,getEvent,False,False,passed
+PATCH,/v1/orgs/:orgId/liveops/events/:eventId,apps/api/src/modules/work/work.controller.ts,281,updateEvent,False,False,passed
+POST,/v1/orgs/:orgId/liveops/events/:eventId/shift,apps/api/src/modules/work/work.controller.ts,292,shiftEvent,False,False,passed
+DELETE,/v1/orgs/:orgId/liveops/events/:eventId,apps/api/src/modules/work/work.controller.ts,304,deleteEvent,False,False,passed
