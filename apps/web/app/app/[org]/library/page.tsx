@@ -61,7 +61,7 @@ function LibraryView() {
     <>
       <PageHeader
         title="Library"
-        description="Your conversations, the experiences you work on and the studio's docs. Pin what you come back to."
+        description="Specs, plans, reports and other docs, your conversations and the experiences you work on. Drag a doc into a chat to hand it to the AI."
         actions={
           <Button asChild variant="brand">
             <Link href={href('/ai')}>

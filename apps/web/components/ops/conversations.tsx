@@ -31,7 +31,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { AnswerText, SourceList } from '@/components/ai/answer';
+import { AnswerDocs, AnswerText, SourceList } from '@/components/ai/answer';
+import { DocChip } from '@/components/library/doc-card';
 import {
   AnswerCharts,
   AnswerMemoryNote,
@@ -466,11 +467,12 @@ function NewConversation({
   const context = picked ?? { ...NO_CONTEXT, projectId: active.project?.id ?? '' };
   const starters = useStarters();
   const allowed = can('agent.run.create');
-  const send = (text: string, extra?: Partial<Context>) => {
+  const send = (text: string, extra?: Partial<Context>, docIds: string[] = []) => {
     const merged = { ...context, ...extra };
     start.mutate(
       {
         text,
+        ...(docIds.length ? { docIds } : {}),
         ...(merged.projectId ? { projectId: merged.projectId } : {}),
         ...(merged.releaseId ? { releaseId: merged.releaseId } : {}),
         ...(merged.eventId ? { eventId: merged.eventId } : {}),
@@ -514,7 +516,8 @@ function NewConversation({
             <PromptInput
               lit
               rows={3}
-              onSend={(text) => send(text)}
+              onSend={(text, docIds) => send(text, undefined, docIds)}
+              attach
               busy={start.isPending}
               placeholder="Plan our Halloween update, or ask what to work on next…"
               autoFocus
@@ -632,6 +635,13 @@ function Thread({
           <div className={cn(message.compacted && 'opacity-60')}>
             <Message from="user">
               <p className="whitespace-pre-wrap">{message.text}</p>
+              {message.attachments.length > 0 ? (
+                <div className="mt-2 flex flex-wrap justify-end gap-1.5">
+                  {message.attachments.map((doc) => (
+                    <DocChip key={doc.id} doc={doc} />
+                  ))}
+                </div>
+              ) : null}
             </Message>
             {message.run?.status === 'FAILED' ? (
               <p className="mt-1.5 text-right text-xs text-danger">
@@ -652,6 +662,7 @@ function Thread({
               />
             ) : null}
             <AnswerText text={message.text} sources={message.run?.sources ?? null} />
+            <AnswerDocs docs={message.docs} />
             <AnswerCharts run={message.run} />
             <AnswerSetupCards run={message.run} />
             <AnswerMemoryNote run={message.run} />
@@ -862,7 +873,8 @@ function Thread({
         <div className="mx-auto max-w-2xl space-y-2">
           {can('agent.run.create') ? (
             <Composer
-              onSend={(text) => send.mutate({ id, text })}
+              attach
+              onSend={(text, docIds) => send.mutate({ id, text, docIds })}
               busy={send.isPending}
               disabled={conversation.answering}
               placeholder={conversation.answering ? 'Waiting for the answer…' : 'Reply…'}

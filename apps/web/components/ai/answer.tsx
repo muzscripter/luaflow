@@ -1,9 +1,10 @@
 'use client';
 
-import type { CitedSourceDto } from '@luaflow/contracts';
+import type { CitedSourceDto, DocLinkDto } from '@luaflow/contracts';
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { useOrg } from '@/components/app/org-context';
+import { DocCard } from '@/components/library/doc-card';
 import { InlineCitation } from './inline-citation';
 
 const KIND_LABEL: Record<CitedSourceDto['kind'], string> = {
@@ -14,6 +15,7 @@ const KIND_LABEL: Record<CitedSourceDto['kind'], string> = {
   experience: 'Experience',
   metric: 'Roblox metric',
   playbook: 'Playbook idea',
+  doc: 'Doc',
 };
 
 /** Where a cited record opens. Targets come from ShipLua's own records, never from model text. */
@@ -41,6 +43,8 @@ export function sourceHref(
         ? href(`/experiences/${project}${metric ? `?metric=${metric}` : ''}`)
         : undefined;
     }
+    case 'doc':
+      return str(t.id) ? href(`/library/docs/${str(t.id)}`) : undefined;
     case 'playbook':
       // Background design guidance: shown as a label, with nothing to open.
       return undefined;
@@ -112,5 +116,17 @@ export function SourceList({ sources }: { sources: (CitedSourceDto | null)[] | n
         );
       })}
     </ol>
+  );
+}
+
+/** Docs the answer saved to the Library, as cards that open them. */
+export function AnswerDocs({ docs }: { docs: DocLinkDto[] }) {
+  if (docs.length === 0) return null;
+  return (
+    <div className="mt-3 grid gap-2" aria-label="Docs saved by this answer">
+      {docs.map((doc) => (
+        <DocCard key={doc.id} doc={doc} note="Saved to the Library" />
+      ))}
+    </div>
   );
 }

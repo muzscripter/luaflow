@@ -55,6 +55,7 @@ const EVENT_TEXT: Record<TaskEventDto['kind'], (data: Record<string, unknown> | 
   release: (data) => (data?.to ? 'moved this to an update' : 'removed this from its update'),
   event: (data) =>
     data?.to ? 'linked this to a LiveOps event' : 'removed this from its LiveOps event',
+  doc: (data) => (data?.to ? 'linked a doc' : 'removed the linked doc'),
   project: () => 'changed the experience',
   title: () => 'renamed this task',
   description: () => 'edited the description',

@@ -4,7 +4,7 @@ import { Maximize2, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { AnswerText, SourceList } from '@/components/ai/answer';
+import { AnswerDocs, AnswerText, SourceList } from '@/components/ai/answer';
 import { ConversationScroller } from '@/components/ai/conversation';
 import { Message } from '@/components/ai/message';
 import { ModelSelector } from '@/components/ai/model-selector';
@@ -82,9 +82,14 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
     }
   }, [id]);
 
-  const begin = (text: string) =>
+  const begin = (text: string, docIds: string[] = []) =>
     start.mutate(
-      { text, ...(project ? { projectId: project.id } : {}), ...(model ? { model } : {}) },
+      {
+        text,
+        ...(project ? { projectId: project.id } : {}),
+        ...(model ? { model } : {}),
+        ...(docIds.length ? { docIds } : {}),
+      },
       { onSuccess: ({ conversation: started }) => setId(started.id) },
     );
   // A question typed in the command palette starts a new chat here.
@@ -150,6 +155,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
               ) : (
                 <Message key={message.id} from="assistant">
                   <AnswerText text={message.text} sources={message.run?.sources ?? null} />
+                  <AnswerDocs docs={message.docs} />
                   <SourceList sources={message.run?.sources ?? null} />
                   {message.drafts.length > 0 ? (
                     <div className="mt-3">
@@ -213,8 +219,9 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
           placeholder={
             data?.answering ? 'Waiting for the answer…' : 'Ask anything, or ask for a plan…'
           }
-          onSend={(text) => (id ? send.mutate({ id, text }) : begin(text))}
+          onSend={(text, docIds) => (id ? send.mutate({ id, text, docIds }) : begin(text, docIds))}
           hint={false}
+          attach
           footer={
             id ? null : (
               <ModelSelector
