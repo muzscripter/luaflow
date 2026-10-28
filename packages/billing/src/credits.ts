@@ -12,6 +12,7 @@ import {
   type DatabaseClient,
   type TransactionClient,
 } from '@luaflow/db';
+import type { StaffAccess } from './staff.js';
 import { uuidv7 } from '@luaflow/security';
 import { PAST_DUE_GRACE_DAYS, TRIAL_CREDITS, higherPlan, planById } from './catalog.js';
 import {
@@ -62,6 +63,8 @@ export interface CreditsOptions {
   maxConcurrentJobs?: number;
   /** How long a hold lives before the sweeper returns it. */
   holdTtlMs?: number;
+  /** Studios owned by the ShipLua team are never held to credit limits (see StaffAccess). */
+  staff?: StaffAccess;
 }
 
 interface Hold {
@@ -140,6 +143,7 @@ export class CreditsService implements AiMeter {
   private readonly markup: number;
   private readonly maxConcurrentJobs: number;
   private readonly holdTtlMs: number;
+  private readonly staff: StaffAccess | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -149,6 +153,12 @@ export class CreditsService implements AiMeter {
     this.markup = options.markup ?? 1.5;
     this.maxConcurrentJobs = options.maxConcurrentJobs ?? 3;
     this.holdTtlMs = options.holdTtlMs ?? 60 * 60_000;
+    this.staff = options.staff ?? null;
+  }
+
+  /** True for a studio owned by the ShipLua team: no holds, no charges, usage still recorded. */
+  async isStaffStudio(tx: TransactionClient, orgId: string): Promise<boolean> {
+    return this.staff ? this.staff.isStaffStudio(tx, orgId) : false;
   }
 
   get creditMarkup(): number {
@@ -387,6 +397,7 @@ export class CreditsService implements AiMeter {
       where: { orgId_purpose_refId: { orgId, purpose: input.purpose, refId: input.refId } },
     });
     if (existing) return;
+    if (await this.isStaffStudio(tx, orgId)) return;
 
     const running = await tx.creditReservation.count({
       where: { orgId, status: 'HELD', expiresAt: { gt: now } },
@@ -504,6 +515,29 @@ export class CreditsService implements AiMeter {
     const credits = creditsFor(micros, this.markup);
     if (reservation && reservation.status !== 'HELD') return { credits: reservation.spent };
 
+    if (!reservation && (await this.isStaffStudio(tx, orgId))) {
+      // Recorded for cost tracking, never charged.
+      await tx.aiUsageEvent.create({
+        data: {
+          id: uuidv7(),
+          orgId,
+          reservationId: null,
+          purpose: input.purpose,
+          refId: input.refId,
+          provider: input.usage.provider,
+          model: input.usage.model.slice(0, 64),
+          inputTokens: input.usage.inputTokens,
+          outputTokens: input.usage.outputTokens,
+          cacheReadTokens: input.usage.cacheReadTokens ?? 0,
+          costMicros: BigInt(micros),
+          credits: 0,
+          shortfall: 0,
+          actorUserId: input.actorUserId ?? null,
+          createdAt: this.clock(),
+        },
+      });
+      return { credits: 0 };
+    }
     const held = reservation?.held ?? 0;
     const fromHold = Math.min(credits, held);
     let extra = credits - fromHold;

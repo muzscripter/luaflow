@@ -96,6 +96,8 @@ export interface BillingOverviewDto {
   /** A plan given as a gift or by the ShipLua team, while it lasts. */
   comp: { plan: BillingPlanId; until: string; source: string } | null;
   gifts: { enabled: boolean; months: number[] };
+  /** A studio owned by the ShipLua team: no credit limits, every plan feature. */
+  staffAccess: boolean;
 }
 
 export interface PaymentCardDto {

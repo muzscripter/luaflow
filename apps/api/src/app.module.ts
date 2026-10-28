@@ -26,6 +26,7 @@ import {
   AccessService,
   BillingService,
   CreditsService,
+  StaffAccess,
   PlatformAdminService,
   ReferralService,
   StripeHttp,
@@ -293,6 +294,7 @@ class CoreModule {
             new CreditsService(deps.db, {
               markup: deps.config.billing.creditMarkup,
               maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
+              staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -383,6 +385,7 @@ class CoreModule {
               prices: stripeConfig?.prices ?? {},
               appUrl: deps.config.appUrl,
               metering: deps.config.billing.metering,
+              staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
