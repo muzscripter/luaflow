@@ -10,7 +10,7 @@ import { Controller, Get, HttpCode, Inject, Post, Req } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Public } from '../../common/decorators.js';
-import { perIdentityKey } from '../../common/rate-limits.js';
+import { perBearerKey } from '../../common/rate-limits.js';
 import { ANALYTICS_INGEST, CONFIG_RESOLVER } from '../../common/tokens.js';
 
 function bearer(request: FastifyRequest): string | undefined {
@@ -32,7 +32,7 @@ export class IngestController {
 
   @Public()
   @Get('ping')
-  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: perIdentityKey } })
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: perBearerKey } })
   async ping(@Req() request: FastifyRequest) {
     const principal = await this.ingest.authenticate(bearer(request));
     return { ok: true, projectId: principal.projectId, environment: principal.environment };
@@ -41,7 +41,7 @@ export class IngestController {
   @Public()
   @Post('events')
   @HttpCode(200)
-  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute', keyGenerator: perIdentityKey } })
+  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute', keyGenerator: perBearerKey } })
   async events(@Req() request: FastifyRequest): Promise<IngestResultDto> {
     const principal = await this.ingest.authenticate(bearer(request));
     const parsed = IngestBatchSchema.safeParse(request.body);
@@ -60,7 +60,7 @@ export class IngestController {
   @Public()
   @Post('resolve')
   @HttpCode(200)
-  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute', keyGenerator: perIdentityKey } })
+  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute', keyGenerator: perBearerKey } })
   async resolve(@Req() request: FastifyRequest): Promise<ResolveResultDto> {
     const principal = await this.ingest.authenticate(bearer(request));
     const parsed = ResolveRequestSchema.safeParse(request.body);

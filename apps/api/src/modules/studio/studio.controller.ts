@@ -64,7 +64,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import { aiRateLimit } from '../../common/rate-limits.js';
+import { aiRateLimit, perBearerKey } from '../../common/rate-limits.js';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
@@ -231,7 +231,7 @@ export class StudioController {
   @Public()
   @Post('studio/assistant/runs')
   @HttpCode(202)
-  @RouteConfig({ rateLimit: { ...aiRateLimit, max: 10 } })
+  @RouteConfig({ rateLimit: { ...aiRateLimit, keyGenerator: perBearerKey, max: 10 } })
   async ask(
     @Req() request: FastifyRequest,
     @Body(new ZodValidationPipe(StartAssistantRunSchema)) body: StartAssistantRun,
@@ -273,7 +273,7 @@ export class StudioController {
   @Public()
   @Post('studio/fixes')
   @HttpCode(202)
-  @RouteConfig({ rateLimit: { ...aiRateLimit, max: 6 } })
+  @RouteConfig({ rateLimit: { ...aiRateLimit, keyGenerator: perBearerKey, max: 6 } })
   async requestFix(
     @Req() request: FastifyRequest,
     @Query(new ZodValidationPipe(StudioFixQuerySchema)) query: StudioFixQuery,
