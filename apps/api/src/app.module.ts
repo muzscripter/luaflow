@@ -263,7 +263,7 @@ function marketSource(deps: AppDependencies): MarketSource | null {
     case 'roblox':
       // The API turns pasted links and searches into tracked games and samples those once;
       // the worker does the regular polling.
-      return new RobloxMarketSource({ sessionId: uuidv7() });
+      return new RobloxMarketSource({ sessionId: uuidv7(), logger: deps.logger });
     case 'demo':
       return new DemoMarketSource(deps.config.nodeEnv);
     default:

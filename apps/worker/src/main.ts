@@ -153,7 +153,7 @@ async function main() {
   const analyticsUpkeep = new AnalyticsMaintenance(db, new AuditLogService(db));
   const market: MarketSource | null =
     config.site.marketSource === 'roblox'
-      ? new RobloxMarketSource({ sessionId: uuidv7(), spacingMs: 1500 })
+      ? new RobloxMarketSource({ sessionId: uuidv7(), spacingMs: 1500, logger })
       : config.site.marketSource === 'demo'
         ? new DemoMarketSource(config.nodeEnv)
         : null;
