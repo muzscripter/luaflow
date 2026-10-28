@@ -11,6 +11,7 @@ const PAGES = [
   '/changelog',
   '/contact',
   '/privacy',
+  '/data-use',
   '/terms',
   '/status',
   '/research/robloxbench',

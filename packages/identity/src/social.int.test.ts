@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { AuditLogService } from '@luaflow/audit-log';
-import { AppError, type IdentityProviderId } from '@luaflow/contracts';
+import { AppError, SEEDED_POLICY_VERSIONS, type IdentityProviderId } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { IdentityService } from './identity.service.js';
 import type { ExternalProfile, IdentityProviderPort } from './oidc.js';
+import { PolicyService } from './policy.service.js';
 import { SocialSignInError, SocialSignInService, type SocialResult } from './social.service.js';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -13,11 +14,17 @@ if (!databaseUrl) {
 }
 const db = createPrismaClient({ databaseUrl });
 const audit = new AuditLogService(db);
+const policies = new PolicyService(db, audit);
 const identity = new IdentityService(db, audit, {
   sessionTtlDays: 30,
   sessionIdleTimeoutHours: 24,
+  policies,
 });
 const request = { ipAddress: '203.0.113.9', userAgent: 'vitest', requestId: 'req-social' };
+const acceptance = {
+  termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+  dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+};
 
 /** Fake provider: the "code" is the profile to return, so each test picks who signs in. */
 class FakeProvider implements IdentityProviderPort {
@@ -38,6 +45,25 @@ const social = new SocialSignInService(db, audit, identity, { providers: [roblox
 afterAll(async () => {
   await db.$disconnect();
 });
+
+/** Completes a new-provider flow through the finish form (ToS acceptance). */
+async function finishNewAccount(
+  provider: FakeProvider,
+  profile: ExternalProfile,
+): Promise<{ userId: string }> {
+  const pending = await signInWith(provider, profile);
+  if (pending.kind !== 'needs_email') throw new Error(`expected needs_email, got ${pending.kind}`);
+  const issued = await social.finishSignup(
+    pending.ticket,
+    {
+      email: profile.email ?? `new-${randomUUID()}@example.com`,
+      displayName: profile.name ?? profile.label ?? 'New member',
+      ...acceptance,
+    },
+    request,
+  );
+  return { userId: issued.user.id };
+}
 
 /** Runs a whole browser round trip: begin, then come back with the matching state. */
 async function signInWith(
@@ -105,25 +131,40 @@ describe('SocialSignInService', () => {
     expect((error as SocialSignInError).code).toBe('oauth_failed');
   });
 
-  it('creates a verified, passwordless account from Google and signs it in next time', async () => {
+  it('finishes a new Google account on the form (ToS) and signs it in next time', async () => {
     const profile = googleProfile();
-    const first = await signInWith(google, profile, { next: '/app/tasks' });
-    expect(first.kind).toBe('signed_in');
-    if (first.kind !== 'signed_in') return;
-    expect(first.next).toBe('/app/tasks');
-    expect(first.issued.user.emailVerifiedAt).not.toBeNull();
-    const methods = await social.methods(first.issued.user.id);
+    const pending = await signInWith(google, profile, { next: '/app/tasks' });
+    expect(pending.kind).toBe('needs_email');
+    if (pending.kind !== 'needs_email') return;
+    expect(pending.next).toBe('/app/tasks');
+    const issued = await social.finishSignup(
+      pending.ticket,
+      {
+        email: profile.email!,
+        displayName: profile.name ?? 'Google User',
+        ...acceptance,
+      },
+      request,
+    );
+    // Finish form marks email unverified until the member clicks the link (same as Roblox).
+    expect(issued.user.emailVerifiedAt).toBeNull();
+    const methods = await social.methods(issued.user.id);
     expect(methods.hasPassword).toBe(false);
     expect(methods.identities.map((i) => i.provider)).toEqual(['google']);
 
     const again = await signInWith(google, profile);
-    expect(again.kind === 'signed_in' && again.issued.user.id).toBe(first.issued.user.id);
+    expect(again.kind === 'signed_in' && again.issued.user.id).toBe(issued.user.id);
   });
 
   it('links Google to an existing account only when that account verified the email', async () => {
     const address = `both-${randomUUID()}@example.com`;
     const existing = await identity.signup(
-      { email: address, password: 'a perfectly fine passphrase', displayName: 'Has Password' },
+      {
+        email: address,
+        password: 'a perfectly fine passphrase',
+        displayName: 'Has Password',
+        ...acceptance,
+      },
       request,
     );
     const refused = await rejection(signInWith(google, googleProfile(address)));
@@ -149,7 +190,7 @@ describe('SocialSignInService', () => {
 
     const issued = await social.finishSignup(
       result.ticket,
-      { email: `r-${randomUUID()}@example.com`, displayName: 'Builder' },
+      { email: `r-${randomUUID()}@example.com`, displayName: 'Builder', ...acceptance },
       request,
     );
     expect(issued.user.emailVerifiedAt).toBeNull();
@@ -165,13 +206,18 @@ describe('SocialSignInService', () => {
         email: `taken-${randomUUID()}@example.com`,
         password: 'a perfectly fine passphrase',
         displayName: 'Taken',
+        ...acceptance,
       },
       request,
     );
     const result = await signInWith(roblox, robloxProfile());
     if (result.kind !== 'needs_email') throw new Error('expected needs_email');
     const error = await rejection(
-      social.finishSignup(result.ticket, { email: taken.user.email, displayName: 'X' }, request),
+      social.finishSignup(
+        result.ticket,
+        { email: taken.user.email, displayName: 'X', ...acceptance },
+        request,
+      ),
     );
     expect((error as AppError).code).toBe('conflict');
     // The ticket survives a failed attempt so another email can be tried.
@@ -179,17 +225,15 @@ describe('SocialSignInService', () => {
   });
 
   it('links from settings, refuses an identity owned by someone else, and keeps one way in', async () => {
-    const owner = await signInWith(google, googleProfile());
-    if (owner.kind !== 'signed_in') throw new Error('expected sign-in');
-    const userId = owner.issued.user.id;
+    const owner = await finishNewAccount(google, googleProfile());
+    const userId = owner.userId;
 
     const profile = robloxProfile();
     const linked = await signInWith(roblox, profile, { link: userId });
     expect(linked).toEqual({ kind: 'linked', next: '/app/settings' });
 
-    const other = await signInWith(google, googleProfile());
-    if (other.kind !== 'signed_in') throw new Error('expected sign-in');
-    const stolen = await rejection(signInWith(roblox, profile, { link: other.issued.user.id }));
+    const other = await finishNewAccount(google, googleProfile());
+    const stolen = await rejection(signInWith(roblox, profile, { link: other.userId }));
     expect((stolen as SocialSignInError).code).toBe('identity_in_use');
     expect((stolen as SocialSignInError).intent).toBe('link');
 
@@ -208,9 +252,8 @@ describe('SocialSignInService', () => {
   });
 
   it('refuses a link callback for a different signed-in user', async () => {
-    const a = await signInWith(google, googleProfile());
-    if (a.kind !== 'signed_in') throw new Error('expected sign-in');
-    const begun = social.begin('roblox', { kind: 'link', userId: a.issued.user.id, next: '/app' });
+    const a = await finishNewAccount(google, googleProfile());
+    const begun = social.begin('roblox', { kind: 'link', userId: a.userId, next: '/app' });
     const state = new URL(begun.url).searchParams.get('state') ?? '';
     const code = randomUUID();
     roblox.profiles.set(code, robloxProfile());

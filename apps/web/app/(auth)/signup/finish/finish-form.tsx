@@ -7,6 +7,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
+import {
+  PolicyAcceptanceField,
+  policyVersionsFrom,
+  useCurrentPolicies,
+} from '@/components/auth/policy-acceptance';
 import { PROVIDER_NAME } from '@/components/auth/social-sign-in';
 import { Button } from '@/components/ui/button';
 import { AccessCodeField, forgetInviteCode } from '@/components/auth/access-code-field';
@@ -21,6 +26,7 @@ export function FinishSignupForm() {
   const router = useRouter();
   const params = useSearchParams();
   const queryClient = useQueryClient();
+  const policies = useCurrentPolicies();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -37,6 +43,12 @@ export function FinishSignupForm() {
     setPending(true);
     setError(null);
     setFieldErrors({});
+    const versions = policyVersionsFrom(policies.data);
+    if (!versions || form.get('acceptPolicies') !== 'yes') {
+      setError('Accept the Terms and Data Use Policy to create an account.');
+      setPending(false);
+      return;
+    }
     try {
       const auth = await apiFetch<AuthResponse>('/auth/oauth/finish', {
         method: 'POST',
@@ -44,6 +56,7 @@ export function FinishSignupForm() {
           displayName: formText(form, 'displayName'),
           email: formText(form, 'email'),
           accessCode: formText(form, 'accessCode'),
+          ...versions,
         },
       });
       forgetInviteCode();
@@ -114,7 +127,17 @@ export function FinishSignupForm() {
           />
         </Field>
         <AccessCodeField error={fieldErrors.accessCode} />
-        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
+        <PolicyAcceptanceField
+          error={fieldErrors.termsVersion ?? fieldErrors.dataUseVersion}
+          disabled={pending}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={pending || policies.isPending || !policies.data}
+        >
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Creating account…' : 'Create account'}
         </Button>

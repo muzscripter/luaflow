@@ -13,9 +13,13 @@ export default function TermsPage() {
       <PageHeader
         eyebrow="Legal"
         title="Terms of service"
-        lead="The terms for using shipLua during early access. Last updated 27 October 2026."
+        lead="DRAFT — for lawyer review. Not final legal terms; counsel must approve before launch. Last updated 28 October 2026."
       />
       <Prose className="mt-10">
+        <p className="rounded-md bg-bg-subtle px-3 py-2 text-sm text-fg-2 hairline not-prose">
+          DRAFT — for lawyer review. Placeholder text only until counsel signs off. Acceptance is
+          still recorded as proof (user, version, timestamp, IP hash).
+        </p>
         <h2>Early access</h2>
         <p>
           shipLua is in early access and free to use. Features may change, and some are still being

@@ -16,6 +16,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (me.data === null) {
       // Keep the query too, so links such as /app/studio?code=… survive signing in.
       router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
+      return;
+    }
+    if (me.data?.needsPolicyAcceptance) {
+      router.replace('/accept-policies');
     }
   }, [me.data, pathname, router]);
 
@@ -35,7 +39,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (!me.data) {
+  if (!me.data || me.data.needsPolicyAcceptance) {
     return <FullPageLoading />;
   }
   return children;

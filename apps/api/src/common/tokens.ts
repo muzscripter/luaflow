@@ -5,6 +5,7 @@ export const LOGGER = Symbol('LOGGER');
 export const AUDIT_LOG = Symbol('AUDIT_LOG');
 export const SYSTEM_LOG = Symbol('SYSTEM_LOG');
 export const IDENTITY = Symbol('IDENTITY');
+export const POLICIES = Symbol('POLICIES');
 export const ACCOUNT_ERASURE = Symbol('ACCOUNT_ERASURE');
 export const ORGS = Symbol('ORGS');
 export const PROJECTS = Symbol('PROJECTS');

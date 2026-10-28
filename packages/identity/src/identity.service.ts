@@ -24,6 +24,7 @@ import { banSubjects, deviceKeyFromId, findActiveBan, type BanKind } from './acc
 import { systemClock, type Clock } from './clock.js';
 import { toSessionSummary } from './mappers.js';
 import type { SecondFactor } from './mfa.service.js';
+import type { PolicyService } from './policy.service.js';
 
 export interface IdentityServiceOptions {
   sessionTtlDays: number;
@@ -36,6 +37,8 @@ export interface IdentityServiceOptions {
   mfaChallengeTtlMs?: number;
   /** Decides whether a new account may be created (invite-only sign-up, referrals). */
   signupGate?: SignupGate;
+  /** Records versioned ToS + Data Use acceptance at sign-up. */
+  policies: PolicyService;
   clock?: Clock;
 }
 
@@ -121,6 +124,12 @@ export class IdentityService {
           email: user.email,
           code: input.accessCode ?? null,
         });
+        await this.options.policies.recordAcceptances(
+          tx,
+          user.id,
+          { termsVersion: input.termsVersion, dataUseVersion: input.dataUseVersion },
+          request,
+        );
         const issued = await this.createSession(tx, user, request);
         await this.audit.record(
           {
@@ -334,6 +343,8 @@ export class IdentityService {
       emailVerified: boolean;
       identity: { provider: 'ROBLOX' | 'GOOGLE'; subject: string; label: string | null };
       accessCode?: string | null;
+      termsVersion: string;
+      dataUseVersion: string;
     },
     request: RequestMeta,
   ): Promise<IssuedSession> {
@@ -364,6 +375,12 @@ export class IdentityService {
           email: user.email,
           code: input.accessCode ?? null,
         });
+        await this.options.policies.recordAcceptances(
+          tx,
+          user.id,
+          { termsVersion: input.termsVersion, dataUseVersion: input.dataUseVersion },
+          request,
+        );
         const issued = await this.createSession(tx, user, request);
         await this.audit.record(
           {

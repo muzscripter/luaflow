@@ -325,7 +325,20 @@ describe('platform admin API', () => {
         'x-device-id': device,
       },
       remoteAddress: ip,
-      payload: { email, password: PASSWORD, displayName: 'Ban Target' },
+      payload: {
+        email,
+        password: PASSWORD,
+        displayName: 'Ban Target',
+        ...(await (async () => {
+          const docs = (
+            await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' })
+          ).json<{ documents: { kind: string; version: string }[] }>().documents;
+          return {
+            termsVersion: docs.find((d) => d.kind === 'TERMS')?.version,
+            dataUseVersion: docs.find((d) => d.kind === 'DATA_USE')?.version,
+          };
+        })()),
+      },
     });
     expect(signed.statusCode, signed.body).toBe(201);
     const created = signed.json<{ user: { id: string }; csrfToken: string }>();

@@ -11,6 +11,11 @@ export {
 export { toUserDto } from './mappers.js';
 export type { Clock } from './clock.js';
 export {
+  PolicyService,
+  type PolicyServiceOptions,
+  type PolicyAcceptanceVersions,
+} from './policy.service.js';
+export {
   AccountEmailService,
   type AccountEmailOptions,
   type AccountNotifier,
