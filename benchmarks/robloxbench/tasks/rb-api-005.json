@@ -10,8 +10,6 @@
     "answer": "hmac-sha256",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "webhooks"
-  ],
+  "tags": ["webhooks"],
   "created": "2026-10-28"
 }

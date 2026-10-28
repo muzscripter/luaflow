@@ -18,9 +18,6 @@
     "solutionPath": "solution.luau",
     "runtime": "luau"
   },
-  "tags": [
-    "bugfix",
-    "security"
-  ],
+  "tags": ["bugfix", "security"],
   "created": "2026-10-28"
 }

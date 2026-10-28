@@ -10,9 +10,6 @@
     "answer": "no",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "open-cloud",
-    "limits"
-  ],
+  "tags": ["open-cloud", "limits"],
   "created": "2026-10-28"
 }

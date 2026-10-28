@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  percentileAt,
-  percentileLayout,
-  percentileTop,
-  strongEndLabel,
-} from './percentile';
+import { percentileAt, percentileLayout, percentileTop, strongEndLabel } from './percentile';
 
 describe('percentileTop', () => {
   it('adds headroom above the farthest mark', () => {

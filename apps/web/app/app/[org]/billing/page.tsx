@@ -588,7 +588,10 @@ function UsagePanel() {
   const { org } = useOrg();
   const usage = useBillingUsage(org.id);
   return (
-    <CollapsiblePanel foldKey={`lf:panel-folded:${org.id}:billing-usage`} title="Usage, last 30 days">
+    <CollapsiblePanel
+      foldKey={`lf:panel-folded:${org.id}:billing-usage`}
+      title="Usage, last 30 days"
+    >
       {usage.isPending ? (
         <p className="text-sm text-fg-3">Loading…</p>
       ) : usage.isError ? (

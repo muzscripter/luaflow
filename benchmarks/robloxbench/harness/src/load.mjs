@@ -40,7 +40,7 @@ export function buildPrompt(task) {
   if (files && Object.keys(files).length > 0) {
     parts.push('', 'Context files:');
     for (const [path, body] of Object.entries(files)) {
-      // For bug_fix, show buggy solution; for luau tests, omit the hidden tests file contents? 
+      // For bug_fix, show buggy solution; for luau tests, omit the hidden tests file contents?
       // SWE-bench hides hidden tests; HumanEval shows tests in docstring often.
       // We show non-test context files; still show solution.luau for bugfix.
       if (path === 'tests.luau' && task.category !== 'bug_fix') {

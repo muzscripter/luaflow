@@ -49,16 +49,14 @@ export default function RobloxBenchPage() {
           Seed suite {manifest.version}
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-fg-2">
-          {manifest.taskCount} tasks across {manifest.categories.length} categories. Scores are
-          pass rates over graded tasks; skipped tasks (for example missing Luau CLI) are excluded
-          from the denominator.
+          {manifest.taskCount} tasks across {manifest.categories.length} categories. Scores are pass
+          rates over graded tasks; skipped tasks (for example missing Luau CLI) are excluded from
+          the denominator.
         </p>
         <ul className="mt-8 divide-y divide-line border-y border-line">
           {manifest.categories.map((id) => (
             <li key={id} className="grid gap-1 py-4 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
-              <p className="text-sm font-medium text-fg">
-                {manifest.categoryLabels[id] ?? id}
-              </p>
+              <p className="text-sm font-medium text-fg">{manifest.categoryLabels[id] ?? id}</p>
               <p className="text-sm leading-6 text-fg-2">{CATEGORY_BLURBS[id]}</p>
             </li>
           ))}
@@ -74,8 +72,8 @@ export default function RobloxBenchPage() {
             <p className="text-sm font-medium text-fg">No results yet</p>
             <p className="mt-2 text-sm leading-6 text-fg-2">
               Published runs will appear here from{' '}
-              <code className="font-mono text-[0.85em] text-fg">results/leaderboard.json</code>.
-              We do not show estimated or placeholder model scores.
+              <code className="font-mono text-[0.85em] text-fg">results/leaderboard.json</code>. We
+              do not show estimated or placeholder model scores.
             </p>
           </div>
         ) : (
@@ -111,7 +109,9 @@ export default function RobloxBenchPage() {
                       <td className="py-3 pr-4 tabular-nums text-fg-3">{index + 1}</td>
                       <td className="py-3 pr-4 font-medium text-fg">{run.model}</td>
                       <td className="py-3 pr-4">{run.provider}</td>
-                      <td className="py-3 pr-4 tabular-nums text-fg">{formatPassRate(run.score)}</td>
+                      <td className="py-3 pr-4 tabular-nums text-fg">
+                        {formatPassRate(run.score)}
+                      </td>
                       <td className="py-3 pr-4 tabular-nums">{run.passed}</td>
                       <td className="py-3 pr-4 tabular-nums">{run.failed}</td>
                       <td className="py-3 tabular-nums">{run.skipped}</td>

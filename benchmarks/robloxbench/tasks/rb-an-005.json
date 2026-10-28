@@ -10,8 +10,6 @@
     "answer": "2000",
     "normalize": "trim"
   },
-  "tags": [
-    "ccu"
-  ],
+  "tags": ["ccu"],
   "created": "2026-10-28"
 }

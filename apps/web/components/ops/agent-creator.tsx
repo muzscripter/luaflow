@@ -266,8 +266,8 @@ export function AgentCreator({
             {step === 2 ? (
               <>
                 <p className="text-xs text-fg-3">
-                  One Brain orchestrator, deterministic specialist toolkits. Pick what this agent may
-                  read — it still cannot change the game without approval.
+                  One Brain orchestrator, deterministic specialist toolkits. Pick what this agent
+                  may read — it still cannot change the game without approval.
                 </p>
                 <div className="space-y-3">
                   {groupedReadTools().map((group) => (

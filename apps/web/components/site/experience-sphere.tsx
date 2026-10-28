@@ -79,7 +79,9 @@ export function ExperienceSphere({
             >
               <div className="max-w-lg rounded-xl bg-bg/90 px-4 py-3 text-center shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08),0_12px_32px_-16px_rgb(0_0_0/0.7)] backdrop-blur-md">
                 {item.title ? (
-                  <p className="text-[15px] font-semibold tracking-[-0.02em] text-fg">{item.title}</p>
+                  <p className="text-[15px] font-semibold tracking-[-0.02em] text-fg">
+                    {item.title}
+                  </p>
                 ) : null}
                 {item.description ? (
                   <p className="mt-1 text-xs leading-5 text-fg-2">{item.description}</p>

@@ -16,13 +16,7 @@ import {
  */
 
 export type SpecialistId =
-  | 'orchestrator'
-  | 'retention'
-  | 'monetization'
-  | 'liveops'
-  | 'growth'
-  | 'experiments'
-  | 'realtime';
+  'orchestrator' | 'retention' | 'monetization' | 'liveops' | 'growth' | 'experiments' | 'realtime';
 
 export type SpecialistStatus = 'pending' | 'running' | 'complete' | 'error' | 'denied';
 
@@ -51,7 +45,13 @@ export const SPECIALIST_TOOLKITS: readonly SpecialistToolkit[] = [
     label: 'Monetization',
     pitch: 'Revenue, conversion, pricing and ad readiness.',
     icon: Wallet,
-    tools: ['get_game_metrics', 'query_analytics', 'get_playbook', 'get_ad_readiness', 'get_period_summary'],
+    tools: [
+      'get_game_metrics',
+      'query_analytics',
+      'get_playbook',
+      'get_ad_readiness',
+      'get_period_summary',
+    ],
     starter: 'Where is revenue and payer conversion vs last period?',
   },
   {
@@ -147,14 +147,12 @@ export function specialistProgressFromSteps(
 ): SpecialistProgress[] {
   const lanes: SpecialistProgress[] = [
     { id: 'orchestrator', label: 'Orchestrator', status: 'pending', toolsUsed: [] },
-    ...SPECIALIST_TOOLKITS.map(
-      (t): SpecialistProgress => ({
-        id: t.id,
-        label: t.label,
-        status: 'pending',
-        toolsUsed: [],
-      }),
-    ),
+    ...SPECIALIST_TOOLKITS.map((t): SpecialistProgress => ({
+      id: t.id,
+      label: t.label,
+      status: 'pending',
+      toolsUsed: [],
+    })),
   ];
   const byId = new Map(lanes.map((l) => [l.id, l]));
 

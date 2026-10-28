@@ -139,7 +139,8 @@ export function isThumbnailExperiment(exp: {
   hypothesis: string | null;
   variants: readonly { value: unknown }[];
 }): boolean {
-  const hay = `${exp.key} ${exp.name} ${exp.description ?? ''} ${exp.hypothesis ?? ''}`.toLowerCase();
+  const hay =
+    `${exp.key} ${exp.name} ${exp.description ?? ''} ${exp.hypothesis ?? ''}`.toLowerCase();
   if (/(thumb|icon|image|tile|artwork|cover|splash)/.test(hay)) return true;
   return exp.variants.some((v) => valueLooksLikeMedia(v.value));
 }
@@ -212,10 +213,7 @@ function windowChange(
   return { value, delta };
 }
 
-function formatBriefMetric(
-  unit: BriefingMetric['unit'],
-  value: number,
-): string {
+function formatBriefMetric(unit: BriefingMetric['unit'], value: number): string {
   switch (unit) {
     case 'share':
       return `${(value * 100).toFixed(1)}%`;

@@ -13,7 +13,8 @@ export const badgeVariants = cva(
         default: 'bg-surface-2 text-fg-2 hairline',
         secondary: 'bg-white/[0.04] text-fg-2 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]',
         outline: 'text-fg-2 shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
-        accent: 'bg-accent/[0.08] text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent)_25%,transparent)]',
+        accent:
+          'bg-accent/[0.08] text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent)_25%,transparent)]',
         warn: 'bg-warn/10 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-warn)_35%,transparent)]',
         ok: 'bg-ok/10 text-ok shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-ok)_35%,transparent)]',
       },

@@ -10,8 +10,6 @@
     "answer": "all_of_the_above",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "remotes"
-  ],
+  "tags": ["remotes"],
   "created": "2026-10-28"
 }

@@ -61,7 +61,9 @@ async function cmdValidate() {
   if (board.schemaVersion !== 1 || board.suite !== 'robloxbench') {
     throw new Error('leaderboard.json schema mismatch');
   }
-  console.log(JSON.stringify({ ok: true, taskCount: tasks.length, runs: board.runs.length }, null, 2));
+  console.log(
+    JSON.stringify({ ok: true, taskCount: tasks.length, runs: board.runs.length }, null, 2),
+  );
 }
 
 async function cmdList() {
@@ -96,9 +98,7 @@ async function cmdRun(args) {
     } catch (err) {
       error = err.message;
     }
-    const grade = error
-      ? { status: 'failed', detail: error }
-      : await gradeTask(task, completion);
+    const grade = error ? { status: 'failed', detail: error } : await gradeTask(task, completion);
     grades.push({ taskId: task.id, category: task.category, status: grade.status });
     details.push({
       taskId: task.id,

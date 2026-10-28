@@ -39,10 +39,7 @@ export function Alert({ className, variant = 'default', title, children, ...prop
       {...props}
     >
       <Icon
-        className={cn(
-          'mt-0.5 size-4 shrink-0',
-          variant === 'warning' ? 'text-warn' : 'text-fg-3',
-        )}
+        className={cn('mt-0.5 size-4 shrink-0', variant === 'warning' ? 'text-warn' : 'text-fg-3')}
         aria-hidden
       />
       <div className="min-w-0 [&_p]:my-0">
