@@ -27,7 +27,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { PortfolioTable } from '@/components/app/portfolio-table';
 import { useShellLayout } from '@/components/app/shell-layout';
 import { DashCard, Kpi, KpiRow } from '@/components/dash';
-import { PageSkeleton, QueryState } from '@/components/app/query-state';
+import { HomeSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { SamplePreview } from '@/components/app/sample-preview';
 import { SetupChecklist } from '@/components/app/setup-checklist';
@@ -58,7 +58,7 @@ export default function CommandCenterPage() {
   const center = useCommandCenter(org.id);
   const projects = useProjects(org.id);
   return (
-    <QueryState query={center} loading={<PageSkeleton />}>
+    <QueryState query={center} loading={<HomeSkeleton />}>
       {(data) => <Briefing data={data} projects={projects.data ?? []} />}
     </QueryState>
   );
