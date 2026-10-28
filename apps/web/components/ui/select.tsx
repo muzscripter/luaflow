@@ -21,7 +21,9 @@ function toValue(value: SelectValue | undefined): string | undefined {
 /**
  * Drop-in for `<select>` whose menu uses the same surface and text tokens as other menus.
  * The native popup ignores `color-scheme` on Linux and paints light option text on white.
- * A hidden select still submits with the form.
+ * A hidden select still submits with the form. Native `required` is ignored so the browser
+ * never shows "Please select an item in the list" on the off-screen control — validate in the
+ * form instead and pass `aria-invalid` when empty.
  */
 export function Select({
   className,
@@ -30,7 +32,7 @@ export function Select({
   defaultValue,
   onChange,
   name,
-  required,
+  required: _required,
   disabled,
   id,
   form,
@@ -158,7 +160,6 @@ export function Select({
         ref={hiddenRef}
         name={name}
         form={form}
-        required={required}
         disabled={disabled}
         tabIndex={-1}
         aria-hidden

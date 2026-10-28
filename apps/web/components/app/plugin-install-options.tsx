@@ -21,7 +21,7 @@ export function PluginInstallOptions() {
         <Button asChild size="sm" variant="primary">
           <a href={commands.download} download>
             <Download aria-hidden />
-            Download ShipLua.rbxmx
+            Download shipLua.rbxmx
           </a>
         </Button>
         <p className="text-xs leading-5 text-fg-3">

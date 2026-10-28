@@ -46,10 +46,25 @@ const SECTION_FALLBACK = {
 } as const;
 const THEME_MIN_GAMES = 3;
 
-const WINDOW_COLUMNS: Record<MarketWindow, { avg: Prisma.Sql; prior: Prisma.Sql }> = {
-  '24h': { avg: Prisma.sql`avg_1`, prior: Prisma.sql`prior_1` },
-  '7d': { avg: Prisma.sql`avg_7`, prior: Prisma.sql`prior_7` },
-  '30d': { avg: Prisma.sql`avg_30`, prior: Prisma.sql`prior_30` },
+const WINDOW_COLUMNS: Record<
+  MarketWindow,
+  { avg: Prisma.Sql; prior: Prisma.Sql; visitsGain: Prisma.Sql }
+> = {
+  '24h': {
+    avg: Prisma.sql`avg_1`,
+    prior: Prisma.sql`prior_1`,
+    visitsGain: Prisma.sql`visits_gain_1`,
+  },
+  '7d': {
+    avg: Prisma.sql`avg_7`,
+    prior: Prisma.sql`prior_7`,
+    visitsGain: Prisma.sql`visits_gain_7`,
+  },
+  '30d': {
+    avg: Prisma.sql`avg_30`,
+    prior: Prisma.sql`prior_30`,
+    visitsGain: Prisma.sql`visits_gain_30`,
+  },
 };
 
 const toNumber = (v: bigint | null) => (v === null ? null : Number(v));
@@ -178,10 +193,13 @@ export class MarketDiscoveryService {
         AND avg_7 >= 3 * GREATEST(first_playing, 10)
         AND first_seen_at <= ${new Date(now.getTime() - 3 * DAY_MS)}`);
     }
-    const { avg, prior } = WINDOW_COLUMNS[q.window];
+    const { avg, prior, visitsGain } = WINDOW_COLUMNS[q.window];
     // A name search lists every match; growth sorts then put games without history last.
     if (!q.q && ['trending', 'growth', 'gain', 'drop'].includes(q.sort)) {
       c.push(Prisma.sql`${avg} IS NOT NULL AND ${prior} IS NOT NULL`);
+    }
+    if (!q.q && q.sort === 'visits-gain') {
+      c.push(Prisma.sql`${visitsGain} IS NOT NULL AND ${visitsGain} > 0`);
     }
     if (q.sort === 'drop') c.push(Prisma.sql`${avg} < ${prior} AND ${prior} >= 100`);
     if (q.sort === 'gain') c.push(Prisma.sql`${avg} > ${prior}`);
@@ -189,7 +207,7 @@ export class MarketDiscoveryService {
   }
 
   private orderBy(q: MarketFinderQuery): Prisma.Sql {
-    const { avg, prior } = WINDOW_COLUMNS[q.window];
+    const { avg, prior, visitsGain } = WINDOW_COLUMNS[q.window];
     const growth = Prisma.sql`ln((${avg} + 50) / (${prior} + 50))`;
     const expr: Record<MarketFinderQuery['sort'], Prisma.Sql> = {
       trending: Prisma.sql`${growth} * log(${avg} + 10)`,
@@ -198,6 +216,7 @@ export class MarketDiscoveryService {
       drop: Prisma.sql`${prior} - ${avg}`,
       popularity: Prisma.sql`playing`,
       visits: Prisma.sql`visits`,
+      'visits-gain': visitsGain,
       engagement: Prisma.sql`CASE WHEN up_votes + down_votes >= 100
         THEN up_votes * 1.0 / (up_votes + down_votes) END`,
       newest: Prisma.sql`roblox_created_at`,

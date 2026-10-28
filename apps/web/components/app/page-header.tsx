@@ -31,7 +31,7 @@ export function PageHeader({
   tabs?: ReactNode;
   /** A FilterBar or other controls that shape the whole page. */
   filters?: ReactNode;
-  width?: 'default' | 'wide';
+  width?: 'default' | 'wide' | 'narrow';
   /** An (i) tooltip and a Learn more link to /docs. */
   help?: FeatureHelpInfo;
 }) {
@@ -46,7 +46,12 @@ export function PageHeader({
               {help ? <FeatureHelp help={help} /> : null}
             </div>
             {description ? (
-              <p className="mt-1 max-w-2xl text-[13px] text-fg-2">
+              <p
+                className={cn(
+                  'mt-1 text-[13px] text-fg-2',
+                  width === 'narrow' ? 'max-w-none' : 'max-w-2xl',
+                )}
+              >
                 {description}
                 {help ? (
                   <>
@@ -77,12 +82,12 @@ export function PageHeader({
 
 /**
  * One content width for the dashboard. Default and wide share the same horizontal padding so
- * pages line up; wide only grows the cap for tables.
+ * pages line up; wide only grows the cap for tables; narrow centers a comfortable settings column.
  */
-export function pageWidth(width: 'default' | 'wide' = 'default') {
+export function pageWidth(width: 'default' | 'wide' | 'narrow' = 'default') {
   return cn(
     'mx-auto w-full px-4 sm:px-6 lg:px-8',
-    width === 'wide' ? 'max-w-[1600px]' : 'max-w-[1360px]',
+    width === 'wide' ? 'max-w-[1600px]' : width === 'narrow' ? 'max-w-3xl' : 'max-w-[1360px]',
   );
 }
 
@@ -93,7 +98,7 @@ export function PageBody({
 }: {
   children: ReactNode;
   className?: string;
-  width?: 'default' | 'wide';
+  width?: 'default' | 'wide' | 'narrow';
 }) {
   return <div className={cn(pageWidth(width), 'py-5 lg:py-6', className)}>{children}</div>;
 }

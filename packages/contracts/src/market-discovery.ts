@@ -20,6 +20,7 @@ export const MARKET_SORTS = [
   'drop',
   'popularity',
   'visits',
+  'visits-gain',
   'engagement',
   'newest',
   'discovered',
@@ -144,6 +145,7 @@ export const MARKET_SECTIONS = [
   'recent',
   'popular',
   'gainers',
+  'visit-gainers',
   'drops',
   'gems',
 ] as const;
@@ -158,6 +160,7 @@ export const MARKET_SECTION_PRESETS: Record<MarketSection, Partial<MarketFinderI
   recent: { sort: 'discovered', minPlaying: 1 },
   popular: { sort: 'popularity' },
   gainers: { sort: 'gain' },
+  'visit-gainers': { sort: 'visits-gain', minPlaying: 20 },
   drops: { sort: 'drop' },
   gems: { minLikeRatio: 88, minLikes: 200, minPlaying: 20, maxPlaying: 2000, sort: 'engagement' },
 };

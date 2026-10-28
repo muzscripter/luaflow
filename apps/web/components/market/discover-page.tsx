@@ -192,7 +192,17 @@ function DiscoverBody({
       ) : null}
       <Themes />
       {(
-        ['trending', 'fastest', 'rising', 'recent', 'popular', 'gainers', 'drops', 'gems'] as const
+        [
+          'trending',
+          'fastest',
+          'rising',
+          'recent',
+          'popular',
+          'gainers',
+          'visit-gainers',
+          'drops',
+          'gems',
+        ] as const
       ).map((key) => {
         const s = byKey.get(key);
         return s ? (

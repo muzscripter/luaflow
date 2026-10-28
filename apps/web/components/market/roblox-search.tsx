@@ -15,15 +15,19 @@ import { GameCard, GameCardSkeleton } from './game-card';
  * a handler that says whether the text was a link, so search boxes can fall back to searching.
  */
 export function useOpenRobloxLink() {
-  const { href, csrfToken } = useOrg();
+  const { href, org, csrfToken } = useOrg();
   const router = useRouter();
   const toast = useToast();
-  const track = useTrackMarketGame(csrfToken);
+  const track = useTrackMarketGame(org.id, csrfToken);
   const open = (text: string, onOpened?: (universeId: string) => void) => {
     if (!isRobloxLink(text)) return false;
     toast({ title: 'Loading that game from Roblox…' });
     track.mutate(text.trim(), {
       onSuccess: ({ universeId }) => {
+        toast({
+          title: 'Added to Tracked games',
+          description: 'Public stats are in; richer growth fills in as readings build.',
+        });
         if (onOpened) onOpened(universeId);
         else router.push(href(`/market/${universeId}`));
       },

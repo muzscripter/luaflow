@@ -51,11 +51,11 @@ export function SavedPage() {
   const unread = saved.data?.unread ?? 0;
   return (
     <MarketShell
-      title="Saved games"
-      description="Games you follow and whether they took off since you saved them. Only you can see your saved games, lists and notes."
+      title="Tracked games"
+      description="Any public Roblox game you add is tracked here and snapshotting starts at once. Only you can see your list, notes and alerts."
       filters={
         <ToggleGroup
-          label="Saved sections"
+          label="Tracked sections"
           value={tab}
           onChange={setTab}
           options={[
@@ -95,15 +95,15 @@ function Games({ data }: { data: MarketSavedResponse }) {
     return (
       <EmptyState
         icon={Bookmark}
-        title="No saved games yet"
+        title="No tracked games yet"
         action={
           <Button asChild size="sm" variant="primary">
             <Link href={href('/market')}>Discover games</Link>
           </Button>
         }
       >
-        Press the bookmark on any game card or game page to follow it. shipLua keeps the numbers
-        from that moment so you can see whether it took off.
+        Paste a roblox.com link on Discover, or press the bookmark on any card. shipLua starts
+        snapshotting immediately and keeps the numbers from that moment.
       </EmptyState>
     );
   }

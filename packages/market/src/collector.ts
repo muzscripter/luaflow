@@ -242,6 +242,8 @@ export class MarketCollector {
             sampledAt: now,
             playing: stats.playing,
             visits: BigInt(stats.visits),
+            favorites: BigInt(stats.favorites),
+            ...(vote ? { upVotes: vote.upVotes, downVotes: vote.downVotes } : {}),
           },
         }),
         this.db.marketUniverse.update({
