@@ -11,11 +11,13 @@ import { useSessionName } from './use-session-name';
 
 const NAV = [
   { href: '/features', label: 'Features' },
+  { href: '/#market', label: 'Market' },
   { href: '/experiences', label: 'Experiences' },
   { href: '/#agents', label: 'AI agents' },
   { href: '/security', label: 'Security' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
+  { href: '/roadmap', label: 'Roadmap' },
   { href: '/contact', label: 'Contact' },
 ];
 
@@ -58,7 +60,7 @@ export function SiteHeader() {
         <Link href="/" className="shrink-0 rounded-sm" aria-label="shipLua home">
           <Wordmark />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 xl:flex">
           {NAV.map((item) => (
             <Link
               key={item.href}
@@ -78,7 +80,7 @@ export function SiteHeader() {
         </nav>
         <div
           className={cn(
-            'ml-auto hidden items-center gap-2 transition-opacity duration-200 lg:flex',
+            'ml-auto hidden items-center gap-2 transition-opacity duration-200 xl:flex',
             // Hold the buttons back until we know whether you're signed in, so a signed-in
             // visitor never sees "Log in" flash first.
             session === undefined && 'opacity-0',
@@ -102,7 +104,7 @@ export function SiteHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto lg:hidden"
+          className="ml-auto xl:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -115,7 +117,7 @@ export function SiteHeader() {
         <nav
           id="mobile-nav"
           aria-label="Main"
-          className="border-t border-line px-4 pt-2 pb-4 lg:hidden"
+          className="border-t border-line px-4 pt-2 pb-4 xl:hidden"
         >
           {NAV.map((item) => (
             <Link
