@@ -9,8 +9,12 @@ import { THEME_SCRIPT } from '@/lib/theme-script';
 export const metadata: Metadata = {
   title: { default: 'shipLua · Analytics and live ops for Roblox games', template: '%s · shipLua' },
   description:
-    'Plan updates, coordinate your team, watch how your Roblox games perform and let AI handle the operational work, with every change waiting for your approval.',
-  icons: { icon: '/icon.svg' },
+    'Powerful for studios, easy for everyone who ships. Analytics, Market discovery, live ops and AI agents for Roblox — with every change waiting for your approval.',
+  // Favicon is public/icon.svg (moon + star). apple-icon.png is also discovered from app/.
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export const viewport: Viewport = {

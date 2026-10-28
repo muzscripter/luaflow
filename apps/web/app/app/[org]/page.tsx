@@ -14,6 +14,7 @@ import {
   Loader2,
   MessageSquare,
   Plus,
+  Radar,
   Rocket,
   Sparkles,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { SetupChecklist } from '@/components/app/setup-checklist';
 import { Signals } from '@/components/insights/signals';
+import { EmptyState } from '@/components/states';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { Avatar, StatusIcon } from '@/components/work/icons';
 import { NewReleaseDialog, ReleaseBar, TargetDate } from '@/components/work/release-parts';
@@ -93,6 +95,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
   const { org, href } = useOrg();
   const me = useMe();
   const tasks = useTasks(org.id);
+  const layout = useShellLayout();
   const firstName = me.data?.user.displayName.split(' ')[0];
   const active = projects.filter((p) => p.status === 'ACTIVE');
   const empty = data.counts.open === 0 && data.releases.length === 0 && data.activity.length === 0;
@@ -103,7 +106,9 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         width="wide"
         title="Home"
         description={
-          empty ? 'Nothing is planned yet. Add a task or plan an update.' : headline(data)
+          empty
+            ? 'Your studio workspace. Add a game, browse Market, or ask ShipLua — real data only, nothing invented.'
+            : headline(data)
         }
         meta={
           <span>
@@ -115,7 +120,30 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       />
       <PageBody width="wide" className="space-y-6">
         <SetupChecklist hasReleases={data.releases.length > 0} />
-        {empty ? null : (
+        {empty ? (
+          <EmptyState
+            brand
+            title={active.length === 0 ? 'Welcome to your studio' : 'Nothing on the board yet'}
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button asChild size="sm" variant="secondary">
+                  <Link href={href('/market')}>
+                    <Radar aria-hidden className="size-3.5" />
+                    Browse Market
+                  </Link>
+                </Button>
+                <Button size="sm" variant="primary" onClick={() => layout.setAiOpen(true)}>
+                  <Sparkles aria-hidden className="size-3.5" />
+                  Ask ShipLua
+                </Button>
+              </div>
+            }
+          >
+            {active.length === 0
+              ? 'Connect Roblox or add a game when you are ready. Market discovery works now with public Roblox numbers.'
+              : 'Plan an update or add a task when you are ready. Your games are listed below.'}
+          </EmptyState>
+        ) : (
           <KpiRow label="Work this week" minTileWidth="9rem">
             <Kpi label="Open tasks" value={formatNumber(data.counts.open)} href={href('/tasks')} />
             <Kpi
