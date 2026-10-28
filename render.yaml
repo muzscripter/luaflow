@@ -28,6 +28,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Patched LTS (Brotli/TLS CVEs, Oct 2026). Also pinned in .nvmrc / package.json engines.
+      - key: NODE_VERSION
+        value: '22.23.4'
       - key: PORT
         value: '3000'
       - key: API_INTERNAL_URL
@@ -70,14 +73,19 @@ services:
           type: keyvalue
           name: luaflow-redis
           property: connectionString
+      # Patched LTS (Brotli/TLS CVEs, Oct 2026). Also pinned in .nvmrc / package.json engines.
+      - key: NODE_VERSION
+        value: '22.23.4'
       - key: PORT
         value: '4000'
       - key: API_PORT
         value: '4000'
       - key: API_HOST
         value: 0.0.0.0
+      # Browser → Cloudflare → Render LB → Next rewrite → private API. Socket is Next; XFF has
+      # CF + Render LB after the client, so three hops. Spoofed left-hand entries stay untrusted.
       - key: TRUST_PROXY_HOPS
-        value: '2'
+        value: '3'
 
   - type: worker
     name: luaflow-worker
@@ -101,6 +109,9 @@ services:
           type: keyvalue
           name: luaflow-redis
           property: connectionString
+      # Patched LTS (Brotli/TLS CVEs, Oct 2026). Also pinned in .nvmrc / package.json engines.
+      - key: NODE_VERSION
+        value: '22.23.4'
 
   - type: keyvalue
     name: luaflow-redis
