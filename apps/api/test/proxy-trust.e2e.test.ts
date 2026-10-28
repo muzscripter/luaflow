@@ -1,11 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  PASSWORD,
-  WEB_ORIGIN,
-  startTestApp,
-  uniqueEmail,
-  type TestApp,
-} from './helpers.js';
+import { PASSWORD, WEB_ORIGIN, startTestApp, uniqueEmail, type TestApp } from './helpers.js';
 
 /**
  * Render’s public edge is Cloudflare + a load balancer. The website then rewrites /v1 to the
