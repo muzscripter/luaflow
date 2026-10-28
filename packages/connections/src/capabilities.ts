@@ -53,10 +53,27 @@ export interface DiscoveryInput {
   universe: { ok: true; displayName: string } | { ok: false; detail: string };
 }
 
+/**
+ * Open Cloud has spelled the analytics read scope both ways: `universe.analytics:read` on OAuth
+ * (the form ShipLua requests) and `universe-analytics:read` on some API keys. Either grant covers
+ * analytics.
+ */
+const ANALYTICS_READ_SCOPES = new Set(['universe.analytics:read', 'universe-analytics:read']);
+
+export function canonicalScope(scope: string): string {
+  return scope === 'universe-analytics:read' ? 'universe.analytics:read' : scope;
+}
+
+function scopeMatches(granted: string, needed: string) {
+  if (granted === needed) return true;
+  return ANALYTICS_READ_SCOPES.has(granted) && ANALYTICS_READ_SCOPES.has(needed);
+}
+
 function scopeCovers(scopes: readonly GrantedScope[], scope: string, universeId: string) {
   return scopes.some(
     (granted) =>
-      granted.scope === scope && (granted.universeId === null || granted.universeId === universeId),
+      scopeMatches(granted.scope, scope) &&
+      (granted.universeId === null || granted.universeId === universeId),
   );
 }
 
@@ -100,7 +117,12 @@ export function evaluateCapabilities(input: DiscoveryInput): CapabilityResult[] 
 
 /** Splits an OAuth `scope` string into grants (OAuth grants are not universe-limited here). */
 export function parseScopeString(scope: string): GrantedScope[] {
-  return [...new Set(scope.split(/\s+/).filter((s) => /^[a-z][a-z0-9.:-]{0,95}$/.test(s)))].map(
-    (value) => ({ scope: value, universeId: null }),
-  );
+  return [
+    ...new Set(
+      scope
+        .split(/\s+/)
+        .filter((s) => /^[a-z][a-z0-9.:-]{0,95}$/.test(s))
+        .map(canonicalScope),
+    ),
+  ].map((value) => ({ scope: value, universeId: null }));
 }

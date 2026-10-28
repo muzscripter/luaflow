@@ -365,15 +365,15 @@ html[data-theme='light'] ::selection {
 
 /*
  * Native <select> popups ignore an inherited text colour and paint a light menu. In dark mode
- * that menu is white while the option text stays light, so it is unreadable. color-scheme on the
- * select itself, plus explicit option colours, keeps the menu with the theme.
+ * that menu is white while the option text stays light, so it is unreadable. Fixed option colours
+ * also avoid .app-panel's washed --color-surface, which would open as a light list with light text.
  */
 html[data-theme='dark'] select {
   color-scheme: dark;
 }
 html[data-theme='dark'] select option,
 html[data-theme='dark'] select optgroup {
-  background-color: #18181b;
+  background-color: #111114;
   color: #f4f4f5;
 }
 html[data-theme='light'] select {

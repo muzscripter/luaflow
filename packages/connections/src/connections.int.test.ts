@@ -86,7 +86,16 @@ async function connectOAuth(sessionId = randomUUID()) {
   );
   const url = new URL(authorizationUrl);
   expect(url.searchParams.get('code_challenge_method')).toBe('S256');
-  expect(url.searchParams.get('scope')).toContain('developer-product:read');
+  expect(url.searchParams.get('scope')?.split(' ')).toEqual(
+    expect.arrayContaining([
+      'openid',
+      'profile',
+      'developer-product:read',
+      'game-pass:read',
+      'universe.analytics:read',
+    ]),
+  );
+  expect(url.searchParams.get('prompt')).toBeNull();
   const approval = fake.approve(authorizationUrl);
   return { ...w, sessionId, approval };
 }
@@ -265,6 +274,63 @@ describe('Roblox OAuth connections', () => {
     expect(capabilities.find((cap) => cap.capability === 'UNIVERSE_READ')?.detail).toBe(
       'Fake Shop',
     );
+  });
+
+  it('asks Roblox to show the permission screen again when reconnecting', async () => {
+    const w = await workspace();
+    const { authorizationUrl } = await service.startOAuth(
+      w.ctx,
+      randomUUID(),
+      {
+        projectId: w.projectId,
+        returnTo: `/app/${w.ctx.org.slug}/integrations`,
+        prompt: 'consent',
+      },
+      request,
+    );
+    const url = new URL(authorizationUrl);
+    expect(url.searchParams.get('prompt')).toBe('consent');
+    expect(url.searchParams.get('scope')).toContain('universe.analytics:read');
+  });
+
+  it('reads analytics once the scope is granted and the experience was selected', async () => {
+    const previousScopes = fake.grantedScopes;
+    const previousFormat = fake.universeIdFormat;
+    fake.grantedScopes = `${previousScopes} universe-analytics:read`;
+    fake.universeIdFormat = 'number';
+    try {
+      const c = await connectOAuth();
+      await service.completeOAuth(c.user.id, c.sessionId, c.approval, request);
+      const id = (await service.list(c.ctx))[0]?.id ?? '';
+      await service.discover(c.ctx.org.id, id);
+      const capabilities = await service.capabilitiesForProject(c.ctx, c.projectId);
+      expect(capabilities.find((cap) => cap.capability === 'ANALYTICS_READ')?.state).toBe(
+        'AVAILABLE',
+      );
+    } finally {
+      fake.grantedScopes = previousScopes;
+      fake.universeIdFormat = previousFormat;
+    }
+  });
+
+  it('treats a star resource list as every experience', async () => {
+    const previousScopes = fake.grantedScopes;
+    const previousFormat = fake.universeIdFormat;
+    fake.grantedScopes = `${previousScopes} universe.analytics:read`;
+    fake.universeIdFormat = 'star';
+    try {
+      const c = await connectOAuth();
+      await service.completeOAuth(c.user.id, c.sessionId, c.approval, request);
+      const id = (await service.list(c.ctx))[0]?.id ?? '';
+      await service.discover(c.ctx.org.id, id);
+      const capabilities = await service.capabilitiesForProject(c.ctx, c.projectId);
+      expect(capabilities.find((cap) => cap.capability === 'ANALYTICS_READ')?.state).toBe(
+        'AVAILABLE',
+      );
+    } finally {
+      fake.grantedScopes = previousScopes;
+      fake.universeIdFormat = previousFormat;
+    }
   });
 
   it('disconnects by revoking at Roblox and crypto-shredding secrets', async () => {

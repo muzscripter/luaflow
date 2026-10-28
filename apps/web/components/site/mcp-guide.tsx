@@ -26,6 +26,7 @@ export const MCP_TOOL_GROUPS = [
       'get_game_metrics',
       'get_retention',
       'get_funnel',
+      'draft_funnel',
       'query_analytics',
       'list_anomalies',
       'get_player_feedback',

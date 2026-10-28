@@ -52,11 +52,36 @@ describe('capability discovery', () => {
     });
   });
 
+  it('treats a grant of every experience as covering this one', () => {
+    const results = evaluateCapabilities({
+      method: 'ROBLOX_OAUTH',
+      universeId: '42',
+      scopes: parseScopeString('universe.analytics:read'),
+      grantedUniverses: 'all',
+      universe: { ok: true, displayName: 'Shop' },
+    });
+    expect(byCapability(results).ANALYTICS_READ).toBe('AVAILABLE');
+  });
+
+  it('accepts the hyphenated analytics scope some API keys return', () => {
+    const results = evaluateCapabilities({
+      method: 'ROBLOX_API_KEY',
+      universeId: '42',
+      scopes: [{ scope: 'universe-analytics:read', universeId: '42' }],
+      grantedUniverses: null,
+      universe: { ok: true, displayName: 'Shop' },
+    });
+    expect(byCapability(results).ANALYTICS_READ).toBe('AVAILABLE');
+  });
+
   it('parses scope strings strictly', () => {
     expect(parseScopeString('openid  profile <script> game-pass:read openid')).toEqual([
       { scope: 'openid', universeId: null },
       { scope: 'profile', universeId: null },
       { scope: 'game-pass:read', universeId: null },
+    ]);
+    expect(parseScopeString('universe-analytics:read')).toEqual([
+      { scope: 'universe.analytics:read', universeId: null },
     ]);
   });
 });

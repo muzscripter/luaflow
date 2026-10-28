@@ -476,6 +476,12 @@ export const AGENT_READ_TOOLS = [
     detail: 'Conversion and drop-off through steps of SDK events.',
   },
   {
+    name: 'draft_funnel',
+    label: 'Draft a funnel',
+    detail:
+      'A funnel definition and the Luau to track it, from a description. Does not edit the game.',
+  },
+  {
     name: 'get_sdk_status',
     label: 'SDK setup',
     detail: 'Whether the ShipLua SDK is installed and sending events. Never any key.',

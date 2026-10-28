@@ -46,6 +46,37 @@ describe('funnel step matching', () => {
     expect(steps.map((s) => s.medianSecondsFromPrevious)).toEqual([null, 20, 10]);
   });
 
+  it('keeps the earliest attempt when two reach the same number of steps', () => {
+    const journey = evaluateJourney(
+      [
+        [1 * H, 5 * H],
+        [2 * H, 6 * H],
+      ],
+      options,
+    );
+    expect(journey).toEqual({ reached: 2, times: [1 * H, 2 * H] });
+  });
+
+  it('includes a step that lands on the window boundary and excludes the next millisecond', () => {
+    const windowed = { ...options, windowMs: 2 * H };
+    expect(evaluateJourney([[1 * H], [3 * H]], windowed).reached).toBe(2);
+    expect(evaluateJourney([[1 * H], [3 * H + 1]], windowed).reached).toBe(1);
+  });
+
+  it('treats the start range as half-open and counts equal timestamps in order', () => {
+    expect(evaluateJourney([[options.startMax], [options.startMax + H]], options).reached).toBe(0);
+    expect(evaluateJourney([[5 * H], [5 * H], [5 * H]], options).reached).toBe(3);
+  });
+
+  it('reports zero conversion when nobody started and skips medians when unordered', () => {
+    const none = aggregateJourneys([], ['A', 'B'], true);
+    expect(none.map((s) => s.conversion)).toEqual([0, 0]);
+    expect(none.map((s) => s.users)).toEqual([0, 0]);
+    const unordered = aggregateJourneys([{ reached: 2, times: [0, 5_000] }], ['A', 'B'], false);
+    expect(unordered.map((s) => s.medianSecondsFromPrevious)).toEqual([null, null]);
+    expect(unordered[1]?.dropOff).toBe(0);
+  });
+
   it('computes medians', () => {
     expect(median([])).toBeNull();
     expect(median([3, 1, 2])).toBe(2);

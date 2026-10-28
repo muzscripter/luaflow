@@ -86,6 +86,19 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
   },
 ];
 
+/** Extra words for command search. The visible label stays the menu name. */
+export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
+  funnels: ['funnel', 'funnels', 'conversion', 'drop-off', 'drop off'],
+  explore: ['query', 'metric', 'chart'],
+  realtime: ['live', 'events', 'debugger'],
+  engagement: ['retention', 'session'],
+  distributions: ['percentile', 'histogram'],
+  monetization: ['revenue', 'robux', 'purchase'],
+  health: ['crash', 'memory', 'fps'],
+  anomalies: ['alert', 'spike'],
+  integration: ['sdk', 'ingest', 'connect'],
+};
+
 /** The label of the section a path is on, for the breadcrumb. */
 export function experienceSectionLabel(slug: string): string {
   for (const group of EXPERIENCE_NAV) {

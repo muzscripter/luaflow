@@ -65,7 +65,15 @@ const ReturnToSchema = z
   .regex(/^\/app\/[a-z0-9-]{1,48}(\/[A-Za-z0-9._~-]{1,64}){0,6}$/, 'Invalid return path');
 
 export const StartOAuthRequestSchema = z
-  .object({ projectId: IdSchema.optional(), returnTo: ReturnToSchema })
+  .object({
+    projectId: IdSchema.optional(),
+    returnTo: ReturnToSchema,
+    /**
+     * `consent` shows Roblox’s permission screen again so the person can select the experience
+     * and grant universe.analytics:read. The scopes requested do not change.
+     */
+    prompt: z.literal('consent').optional(),
+  })
   .strict();
 export type StartOAuthRequest = z.infer<typeof StartOAuthRequestSchema>;
 

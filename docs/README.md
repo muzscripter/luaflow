@@ -11,6 +11,10 @@ ShipLua was called LuaFlow during early development; the design documents below 
 - [GitHub security](GITHUB_SECURITY.md): repository settings, secret audit and CI
 - [Cloudflare and abuse protection](CLOUDFLARE_SECURITY.md)
 
+## Analytics
+
+- [Funnels and saved funnels](analytics/FUNNELS.md): how a funnel is counted, what a save stores, and the funnel assistant
+
 ## Design
 
 | #   | Document                                                                                                                   |

@@ -103,6 +103,10 @@ export const TOOL_STEP: Record<string, [string, string]> = {
   compare_similar_games: ['Comparing with similar games', 'Compared with similar games'],
   get_retention: ['Checking who comes back', 'Checked who comes back'],
   get_funnel: ['Checking where players drop off', 'Checked where players drop off'],
+  draft_funnel: [
+    'Drafting a funnel and the tracking code',
+    'Drafted a funnel and the tracking code',
+  ],
   get_sdk_status: ['Checking the SDK setup', 'Checked the SDK setup'],
   list_anomalies: ['Looking for odd days', 'Looked for odd days'],
   list_experiments: ['Checking A/B tests', 'Checked A/B tests'],

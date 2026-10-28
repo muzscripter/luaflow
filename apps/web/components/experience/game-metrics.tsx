@@ -161,7 +161,22 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
         title="Roblox analytics"
         state="unavailable"
         stateTitle="Roblox analytics aren’t connected for this game"
-        stateDetail={row?.detail ?? data?.availability.detail}
+        stateDetail={
+          row && row.state !== 'connected' ? (
+            <span className="block space-y-2 text-left">
+              <span className="block">{row.detail}</span>
+              {row.steps.length > 0 ? (
+                <ol className="list-decimal space-y-1 pl-4">
+                  {row.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              ) : null}
+            </span>
+          ) : (
+            (row?.detail ?? data?.availability.detail)
+          )
+        }
         stateAction={<ConnectAnalyticsButton row={row} />}
         height={160}
       >
