@@ -6,6 +6,7 @@ import { BRAND_BUTTON } from '@/components/site/cta';
 import { Faq } from '@/components/site/faq';
 import { GlassFold } from '@/components/site/fx/glass-fold';
 import { LogoCloud } from '@/components/site/logo-cloud';
+import { LaunchCountdown } from '@/components/site/launch-countdown';
 import { MarketSection } from '@/components/site/market-section';
 import { UseCases } from '@/components/site/use-cases';
 import { RevenuePreview } from '@/components/site/preview/revenue-preview';
@@ -142,6 +143,7 @@ export default async function HomePage() {
               &mdash; without living in spreadsheets.
             </span>
           </h1>
+          <LaunchCountdown />
           <div className="mt-9 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
             <Button asChild size="lg" className={BRAND_BUTTON}>
               <Link href="/signup">

@@ -110,6 +110,19 @@ export function MarketSection() {
             Start with Market before you connect a game. Spot a trend early, study what works, and
             find your next idea &mdash; free with signup.
           </p>
+          <div className="mt-6 border-l-2 border-accent pl-4">
+            <h3 className="text-sm font-medium text-fg">Market trend insights · Coming soon</h3>
+            <p className="mt-2 text-sm leading-6 text-fg-2">
+              Go beyond discovery with upcoming insights into rising games, genre momentum and
+              shifts in player interest across Roblox.
+            </p>
+            <Link
+              href="/roadmap#market-insights"
+              className="mt-3 inline-flex items-center gap-1.5 text-sm text-accent hover:text-fg"
+            >
+              Follow the roadmap <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
           <ul className="site-stagger mt-8 space-y-5">
             {POINTS.map((point) => (
               <li key={point.title} className="flex gap-3">
