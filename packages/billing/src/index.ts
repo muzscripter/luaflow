@@ -1,4 +1,5 @@
 export * from './catalog.js';
+export * from './entitlements.js';
 export * from './pricing.js';
 export * from './credits.js';
 export * from './stripe.js';
@@ -8,3 +9,4 @@ export * from './access.js';
 export * from './referrals.js';
 export * from './gifts.js';
 export * from './staff.js';
+export * from './free-audit.js';

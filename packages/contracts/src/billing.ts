@@ -40,8 +40,36 @@ export interface PlanDto {
 }
 
 export interface PlanLimitsDto {
-  /** Market opportunities a member can see, best first; null means all of them. */
+  /** Market opportunities a member can see in full, best first; null means all of them. */
   marketOpportunities: number | null;
+  /** Full intel (hourly, similar, charts, profile). */
+  marketIntelFull: boolean;
+  /** Games that may be compared at once; null means the API max. */
+  marketCompareSlots: number | null;
+  /** Momentum / opportunity / growth-range finder filters. */
+  marketFinderAdvanced: boolean;
+  /** Free AI-review runs that skip the studio AI credit hold. */
+  freeAuditCredits: number;
+  /** Demo overlay AI job cap; null when demo is off for this plan. */
+  demoAiJobCap: number | null;
+}
+
+/** Public plan catalog (no studio secrets). Pricing page and unlock screens use this. */
+export interface BillingCatalogDto {
+  plans: PlanDto[];
+  packs: CreditPackDto[];
+  terms: {
+    purchasedValidityDays: number;
+    promoValidityDays: number;
+    trialDays: number;
+    trialCredits: number;
+  };
+  holdEstimates: Record<MeterPurposeDto, number>;
+  /** Server default for free AI-review runs on Individual; may override plan.limits. */
+  freeAuditAllowance: number;
+  /** Limited demo is available as a separate experience from Early Access. */
+  demoEnabled: boolean;
+  earlyAccess: true;
 }
 
 export interface CreditPackDto {
@@ -98,6 +126,10 @@ export interface BillingOverviewDto {
   gifts: { enabled: boolean; months: number[] };
   /** A studio owned by the ShipLua team: no credit limits, every plan feature. */
   staffAccess: boolean;
+  /** Free AI-review runs left that skip the AI credit hold. */
+  freeAudit: { remaining: number; granted: number };
+  /** Limited demo overlay active for this studio (sample caps); not Early Access. */
+  demo: boolean;
 }
 
 export interface PaymentCardDto {

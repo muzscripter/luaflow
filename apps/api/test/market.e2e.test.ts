@@ -110,14 +110,11 @@ describe('market discovery', () => {
     expect(page2.games.some((g) => page1.games.some((p) => p.universeId === g.universeId))).toBe(
       false,
     );
+    // Advanced filters are plan-gated server-side (Individual cannot use them).
     const growing = await call(t, person, 'GET', '/v1/market/finder?minGrowth7d=5&sort=growth');
-    expect(growing.json<{ games: Card[] }>().games.every((g) => (g.change7 ?? 0) >= 0.05)).toBe(
-      true,
-    );
+    expect(growing.statusCode).toBe(402);
     const momentum = await call(t, person, 'GET', '/v1/market/finder?momentum=declining');
-    expect(momentum.json<{ games: Card[] }>().games.every((g) => g.momentum === 'declining')).toBe(
-      true,
-    );
+    expect(momentum.statusCode).toBe(402);
     expect((await call(t, person, 'GET', '/v1/market/finder?sort=revenue')).statusCode).toBe(400);
     expect((await call(t, person, 'GET', '/v1/market/finder?bogus=1')).statusCode).toBe(400);
     const facets = await call(t, person, 'GET', '/v1/market/facets');
@@ -136,10 +133,32 @@ describe('market discovery', () => {
     const cards = opp.json<{
       cards: { game: Card; reasons: { text: string }[]; daily: unknown[] }[];
       counts: Record<string, number>;
+      locked: {
+        visible: number;
+        hidden: number;
+        previews: { locked: true; slot: number; genre: string | null }[];
+      } | null;
     }>();
     expect(cards.cards.length).toBeGreaterThan(0);
+    expect(cards.cards.length).toBeLessThanOrEqual(3);
     expect(cards.cards[0]?.reasons.length).toBeGreaterThan(0);
     expect(cards.counts.all).toBeGreaterThan(0);
+    if ((cards.counts.all ?? 0) > 3) {
+      expect(cards.locked?.visible).toBe(3);
+      expect(cards.locked?.previews.every((p) => p.locked === true)).toBe(true);
+      // Locked teasers must not identify the game or include scored fields.
+      expect(cards.locked?.previews[0]).not.toHaveProperty('universeId');
+      expect(cards.locked?.previews[0]).not.toHaveProperty('name');
+      expect(cards.locked?.previews[0]).not.toHaveProperty('reasons');
+      expect(cards.locked?.previews[0]).not.toHaveProperty('daily');
+    }
+
+    const unlock = await call(t, person, 'GET', '/v1/market/unlock?feature=market.opportunities');
+    expect(unlock.statusCode, unlock.body).toBe(200);
+    expect(unlock.json<{ feature: string; cta: { href: string } }>()).toMatchObject({
+      feature: 'market.opportunities',
+      cta: { href: 'billing' },
+    });
 
     const id = cards.cards[0]?.game.universeId ?? '';
     const intel = await call(t, person, 'GET', `/v1/market/intel/${id}`);
@@ -148,16 +167,27 @@ describe('market discovery', () => {
       daily: unknown[];
       hourly: unknown[];
       milestones: unknown[];
+      locked: { depth: string } | null;
       profile: { robloxUrl: string; estimates: { visitMinutes: number | null } };
     }>();
     expect(detail.daily.length).toBeGreaterThan(28);
     expect(detail.profile.robloxUrl).toMatch(/^https:\/\/www\.roblox\.com\/games\//);
     expect(detail.milestones.length).toBeGreaterThan(0);
+    // Individual gets summary intel only — paid fields stripped.
+    expect(detail.hourly).toEqual([]);
+    expect(detail.locked?.depth).toBe('summary');
+    expect(detail.profile.estimates.visitMinutes).toBeNull();
 
     const other = cards.cards[1]?.game.universeId ?? id;
     const compare = await call(t, person, 'GET', `/v1/market/compare?ids=${id},${other}`);
     expect(compare.json<{ games: unknown[] }>().games.length).toBe(id === other ? 1 : 2);
     expect((await call(t, person, 'GET', '/v1/market/compare?ids=1,2,3,4,5')).statusCode).toBe(400);
+    // Individual compare cap is 2; three ids are a plan lock, not a validation error.
+    const third = cards.cards[2]?.game.universeId ?? other;
+    const over = await call(t, person, 'GET', `/v1/market/compare?ids=${id},${other},${third}`);
+    if (id !== other && other !== third && id !== third) {
+      expect(over.statusCode).toBe(402);
+    }
 
     const studios = await call(t, person, 'GET', '/v1/market/studios?sort=players');
     expect(studios.statusCode, studios.body).toBe(200);

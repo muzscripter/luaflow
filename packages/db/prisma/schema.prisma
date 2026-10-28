@@ -1075,6 +1075,8 @@ model AiReview {
   outputTokens   Int?      @map("output_tokens")
   errorMessage   String?   @map("error_message") @db.VarChar(500)
   requestedById  String?   @map("requested_by_id") @db.Uuid
+  /// True when this review consumed a free audit credit instead of an AI credit hold.
+  usedFreeAudit  Boolean   @default(false) @map("used_free_audit")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
 
@@ -1964,6 +1966,12 @@ model BillingAccount {
   /// Set by a platform admin after a dispute or abuse; hosted AI stops until cleared.
   frozenAt             DateTime?          @map("frozen_at") @db.Timestamptz(3)
   frozenReason         String?            @map("frozen_reason") @db.VarChar(200)
+  /// Free AI-review runs left that skip the studio AI credit hold (acquisition allowance).
+  freeAuditCreditsRemaining Int            @default(2) @map("free_audit_credits_remaining")
+  /// How many free AI-review runs this studio was granted (for balance display).
+  freeAuditCreditsGranted   Int            @default(2) @map("free_audit_credits_granted")
+  /// When set and in the future, the studio is on the limited demo overlay (not Early Access).
+  demoUntil            DateTime?          @map("demo_until") @db.Timestamptz(3)
   createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 

@@ -258,7 +258,12 @@ export class ProjectsController {
   async aiReviewUsage(
     @Auth() auth: RequestAuth,
     @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
-  ): Promise<{ available: boolean; used: number; limit: number }> {
+  ): Promise<{
+    available: boolean;
+    used: number;
+    limit: number;
+    freeAudit: { remaining: number; granted: number };
+  }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.reviews.usage(ctx);
   }

@@ -59,7 +59,19 @@ describe('billing API', () => {
       balances: { monthly: 200, total: 200 },
       payments: { enabled: true, mode: 'test' },
       canManage: true,
+      freeAudit: { remaining: 2, granted: 2 },
+      demo: false,
     });
+    const catalog = await t.http.inject({ method: 'GET', url: '/v1/billing/catalog' });
+    expect(catalog.statusCode, catalog.body).toBe(200);
+    expect(catalog.json<{ freeAuditAllowance: number; earlyAccess: true }>()).toMatchObject({
+      freeAuditAllowance: 2,
+      earlyAccess: true,
+    });
+    expect(
+      catalog.json<{ plans: { id: string; limits: { marketOpportunities: number } }[] }>().plans[0]
+        ?.limits.marketOpportunities,
+    ).toBe(3);
 
     const unverified = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/checkout`, {
       kind: 'credits',
@@ -175,5 +187,7 @@ describe('billing API', () => {
       pack: 'credits_1000',
     });
     expect(otherGift.statusCode).toBe(404);
+    const otherDemo = await call(t, outsider, 'POST', `/v1/orgs/${orgId}/billing/demo`);
+    expect(otherDemo.statusCode).toBe(404);
   });
 });

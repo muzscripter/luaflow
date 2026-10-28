@@ -45,6 +45,15 @@ export interface ReviewScheduler {
   ): Promise<void>;
 }
 
+/** Free AI-review runs that skip the AI credit hold (1 credit = 1 review). */
+export interface FreeAuditMeter {
+  tryConsume(tx: TransactionClient, orgId: string): Promise<boolean>;
+  refund(tx: TransactionClient, orgId: string): Promise<void>;
+  balance(tx: TransactionClient, orgId: string): Promise<{ remaining: number; granted: number }>;
+  /** Optional platform-wide 24h check before consuming. */
+  assertGlobalCap?: () => Promise<void>;
+}
+
 export interface ReviewServiceOptions {
   model: ReviewModel | null;
   encryptor: EnvelopeEncryptor | null;
@@ -54,6 +63,8 @@ export interface ReviewServiceOptions {
   clock?: () => Date;
   /** Holds and charges studio credits around each review (the billing package). */
   meter?: ReviewMeter | null;
+  /** Free acquisition allowance; tried before the AI credit hold. */
+  freeAudit?: FreeAuditMeter | null;
 }
 
 /** The slice of the billing meter AI reviews use; calls join the caller's transaction. */
@@ -137,14 +148,23 @@ export class ReviewService {
     }
   }
 
-  async usage(
-    ctx: MembershipContext,
-  ): Promise<{ available: boolean; used: number; limit: number }> {
+  async usage(ctx: MembershipContext): Promise<{
+    available: boolean;
+    used: number;
+    limit: number;
+    freeAudit: { remaining: number; granted: number };
+  }> {
     await this.authorizer.assertAllowed(ctx, 'finding.read');
-    const used = await withTenant(this.db, ctx.org.id, (tx) =>
-      tx.aiReview.count({ where: { orgId: ctx.org.id, createdAt: { gte: this.monthStart() } } }),
-    );
-    return { available: this.available, used, limit: this.monthlyLimit };
+    const { used, freeAudit } = await withTenant(this.db, ctx.org.id, async (tx) => {
+      const count = await tx.aiReview.count({
+        where: { orgId: ctx.org.id, createdAt: { gte: this.monthStart() } },
+      });
+      const balance = this.options.freeAudit
+        ? await this.options.freeAudit.balance(tx, ctx.org.id)
+        : { remaining: 0, granted: 0 };
+      return { used: count, freeAudit: balance };
+    });
+    return { available: this.available, used, limit: this.monthlyLimit, freeAudit };
   }
 
   /** Seals the selected scripts and queues the review. Call after `assertCanRequest`. */
@@ -178,7 +198,14 @@ export class ReviewService {
       }
     }
     const nothingToReview = sealed === null;
+    if (!nothingToReview) {
+      await this.options.freeAudit?.assertGlobalCap?.();
+    }
     const row = await withTenant(this.db, orgId, async (tx) => {
+      let usedFreeAudit = false;
+      if (!nothingToReview && this.options.freeAudit) {
+        usedFreeAudit = await this.options.freeAudit.tryConsume(tx, orgId);
+      }
       const created = await tx.aiReview.create({
         data: {
           id,
@@ -196,11 +223,13 @@ export class ReviewService {
             : null,
           findings: [],
           requestedById: ctx.membership.userId,
+          usedFreeAudit,
           createdAt: now,
           finishedAt: nothingToReview ? now : null,
         },
       });
-      if (!nothingToReview) {
+      // Free path skips the AI credit hold so there is never a double-charge.
+      if (!nothingToReview && !usedFreeAudit) {
         await this.options.meter?.reserve(tx, orgId, {
           purpose: 'ai_review',
           refId: id,
@@ -218,6 +247,7 @@ export class ReviewService {
             projectId: input.projectId,
             scripts: selection.scripts.length,
             skipped: selection.skipped,
+            usedFreeAudit,
           },
           request,
         },
@@ -387,6 +417,19 @@ export class ReviewService {
             }
           : { ...erase, status: 'FAILED', errorMessage: outcome.errorMessage.slice(0, 500) },
       });
+      const review = await tx.aiReview.findUnique({
+        where: { id: reviewId },
+        select: { usedFreeAudit: true },
+      });
+      if (review?.usedFreeAudit) {
+        // Free path: refund on failure / cancel / no model use; success keeps the debit.
+        const used = outcome.result;
+        const tokens = (used?.inputTokens ?? 0) + (used?.outputTokens ?? 0);
+        if (!used || tokens === 0) {
+          await this.options.freeAudit?.refund(tx, orgId);
+        }
+        return;
+      }
       const meter = this.options.meter;
       if (!meter) return;
       const used = outcome.result;

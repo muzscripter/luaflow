@@ -14,7 +14,13 @@ import {
 } from '@luaflow/db';
 import type { StaffAccess } from './staff.js';
 import { uuidv7 } from '@luaflow/security';
-import { PAST_DUE_GRACE_DAYS, TRIAL_CREDITS, higherPlan, planById } from './catalog.js';
+import {
+  DEFAULT_FREE_AUDIT_CREDITS,
+  PAST_DUE_GRACE_DAYS,
+  TRIAL_CREDITS,
+  higherPlan,
+  planById,
+} from './catalog.js';
 import {
   HOLD_CREDITS,
   costMicros,
@@ -65,6 +71,8 @@ export interface CreditsOptions {
   holdTtlMs?: number;
   /** Studios owned by the ShipLua team are never held to credit limits (see StaffAccess). */
   staff?: StaffAccess;
+  /** Free AI-review runs granted when a billing row is first created. */
+  freeAuditAllowance?: number;
 }
 
 interface Hold {
@@ -144,6 +152,7 @@ export class CreditsService implements AiMeter {
   private readonly maxConcurrentJobs: number;
   private readonly holdTtlMs: number;
   private readonly staff: StaffAccess | null;
+  private readonly freeAuditAllowance: number;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -154,6 +163,7 @@ export class CreditsService implements AiMeter {
     this.maxConcurrentJobs = options.maxConcurrentJobs ?? 3;
     this.holdTtlMs = options.holdTtlMs ?? 60 * 60_000;
     this.staff = options.staff ?? null;
+    this.freeAuditAllowance = options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
   }
 
   /** True for a studio owned by the ShipLua team: no holds, no charges, usage still recorded. */
@@ -173,8 +183,17 @@ export class CreditsService implements AiMeter {
    */
   async lock(tx: TransactionClient, orgId: string): Promise<BillingAccountView> {
     const now = this.clock();
+    const freeGrant = Math.max(0, this.freeAuditAllowance);
     await tx.billingAccount.createMany({
-      data: [{ orgId, periodStart: now, periodEnd: addMonths(now, 1) }],
+      data: [
+        {
+          orgId,
+          periodStart: now,
+          periodEnd: addMonths(now, 1),
+          freeAuditCreditsRemaining: freeGrant,
+          freeAuditCreditsGranted: freeGrant,
+        },
+      ],
       skipDuplicates: true,
     });
     await tx.$queryRaw`SELECT org_id FROM billing_accounts WHERE org_id = ${orgId}::uuid FOR UPDATE`;
