@@ -13,6 +13,22 @@ describe('API origin', () => {
     expect(connectSrc('production', 'http://localhost:4000')).toBe("'self'");
   });
 
+  it.each([
+    'https://localhost.:4000',
+    'https://api.localhost:4000',
+    'https://127.0.0.2:4000',
+    'https://127.1:4000',
+    'https://[::1]:4000',
+    'https://[::ffff:127.0.0.1]:4000',
+    'https://0.0.0.0:4000',
+    'http://api.example.com',
+    'https://api.example.com; connect-src *',
+    'not a URL',
+  ])('ignores unsafe production API configuration: %s', (value) => {
+    expect(browserApiOrigin('production', value)).toBeNull();
+    expect(connectSrc('production', value)).toBe("'self'");
+  });
+
   it('keeps a real public API origin', () => {
     expect(browserApiOrigin('production', 'https://luaflow-web.onrender.com/')).toBe(
       'https://luaflow-web.onrender.com',

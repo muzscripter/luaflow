@@ -10,7 +10,15 @@
 export function isLoopbackOrigin(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    return (
+      host === 'localhost' ||
+      host.endsWith('.localhost') ||
+      host.startsWith('127.') ||
+      host === '0.0.0.0' ||
+      host === '[::1]' ||
+      /^\[::ffff:7f[0-9a-f]{2}:/.test(host)
+    );
   } catch {
     return false;
   }
@@ -22,7 +30,19 @@ export function isLoopbackOrigin(value: string): boolean {
  */
 export function browserApiOrigin(nodeEnv: string, configured: string | undefined): string | null {
   const value = configured?.trim().replace(/\/$/, '');
-  if (value && !(nodeEnv === 'production' && isLoopbackOrigin(value))) return value;
+  if (value) {
+    try {
+      const url = new URL(value);
+      const http = url.protocol === 'http:' || url.protocol === 'https:';
+      const productionSafe = url.protocol === 'https:' && !isLoopbackOrigin(value);
+      if (http && !url.username && !url.password && (nodeEnv !== 'production' || productionSafe)) {
+        // Only an origin belongs in CSP or before /v1; never interpolate a path or CSP syntax.
+        return url.origin;
+      }
+    } catch {
+      // An invalid build setting falls back to the site's own API proxy in production.
+    }
+  }
   return nodeEnv === 'production' ? null : 'http://localhost:4000';
 }
 
