@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/toaster';
 import { NewReleaseDialog } from '@/components/work/release-parts';
 import { cn } from '@/lib/cn';
 import { useConversations } from '@/lib/conversations';
@@ -30,6 +31,7 @@ const dismissKey = (orgId: string) => `shiplua:setup-hidden:${orgId}`;
 export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
   const { org, href, can } = useOrg();
   const router = useRouter();
+  const toast = useToast();
   const projects = useProjects(org.id);
   const connections = useConnections(org.id, can('connection.read'));
   const conversations = useConversations(org.id, '');
@@ -139,6 +141,11 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
     } catch {
       // Hidden for this visit only.
     }
+    toast({
+      title: 'Setup steps hidden',
+      description: 'Refresh the page or clear site data for this studio to show them again.',
+      tone: 'info',
+    });
   };
 
   return (

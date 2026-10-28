@@ -64,15 +64,24 @@ const ReturnToSchema = z
   .max(256)
   .regex(/^\/app\/[a-z0-9-]{1,48}(\/[A-Za-z0-9._~-]{1,64}){0,6}$/, 'Invalid return path');
 
+/**
+ * Reconnect OAuth prompt for Roblox (OIDC space-delimited).
+ * `select_account` is required for third-party apps (otherwise Roblox returns
+ * “Account selection prompt is required for this request”); `consent` reopens the
+ * experience picker and scopes; `login` asks the user to authenticate again.
+ * @see https://create.roblox.com/docs/cloud/auth/oauth2-reference
+ */
+export const ROBLOX_RECONNECT_PROMPT = 'login consent select_account' as const;
+
 export const StartOAuthRequestSchema = z
   .object({
     projectId: IdSchema.optional(),
     returnTo: ReturnToSchema,
     /**
-     * `consent` shows Roblox’s permission screen again so the person can select the experience
-     * and grant universe.analytics:read. The scopes requested do not change.
+     * Reconnect: force login + account picker + consent so the person can select the
+     * experience and grant universe.analytics:read again. Scopes requested do not change.
      */
-    prompt: z.literal('consent').optional(),
+    prompt: z.literal(ROBLOX_RECONNECT_PROMPT).optional(),
   })
   .strict();
 export type StartOAuthRequest = z.infer<typeof StartOAuthRequestSchema>;

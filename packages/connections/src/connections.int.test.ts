@@ -276,7 +276,7 @@ describe('Roblox OAuth connections', () => {
     );
   });
 
-  it('asks Roblox to show the permission screen again when reconnecting', async () => {
+  it('asks Roblox to show login, account picker and consent when reconnecting', async () => {
     const w = await workspace();
     const { authorizationUrl } = await service.startOAuth(
       w.ctx,
@@ -284,12 +284,12 @@ describe('Roblox OAuth connections', () => {
       {
         projectId: w.projectId,
         returnTo: `/app/${w.ctx.org.slug}/integrations`,
-        prompt: 'consent',
+        prompt: 'login consent select_account',
       },
       request,
     );
     const url = new URL(authorizationUrl);
-    expect(url.searchParams.get('prompt')).toBe('consent');
+    expect(url.searchParams.get('prompt')).toBe('login consent select_account');
     expect(url.searchParams.get('scope')).toContain('universe.analytics:read');
   });
 

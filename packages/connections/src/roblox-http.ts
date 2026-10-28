@@ -62,7 +62,8 @@ export class RobloxHttpAdapter implements RobloxPort {
       code_challenge: request.codeChallenge,
       code_challenge_method: 'S256',
     });
-    // Reconnect passes prompt=consent so Roblox shows the experience picker and scopes again.
+    // Reconnect passes prompt=login consent select_account so Roblox shows account picker,
+    // login, and the experience/scope consent screen again (required for third-party apps).
     // There is no documented parameter that pre-selects one universe; the person picks it there.
     if (request.prompt) params.set('prompt', request.prompt);
     return `${this.base}/oauth/v1/authorize?${params.toString()}`;
