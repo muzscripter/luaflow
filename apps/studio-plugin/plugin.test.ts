@@ -14,7 +14,7 @@ describe('Studio plugin package', () => {
       'ModuleScript ShipLua.Config',
       'ModuleScript ShipLua.Snapshot',
       'ModuleScript ShipLua.Ui',
-      'Script shipLua',
+      'Script ShipLua',
     ]);
     expect(template).toContain('__LUAFLOW_API_BASE__');
     expect(template).toContain('__LUAFLOW_SITE_BASE__');
