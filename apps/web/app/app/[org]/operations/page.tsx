@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { AiUnavailable } from '@/components/ai/ai-unavailable';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { AgentCards } from '@/components/ops/agent-cards';
@@ -59,7 +60,13 @@ function OperationsView() {
     <>
       <PageHeader
         title="Agents and approvals"
-        description="Agents and an assistant that read your studio and say what needs a person. They can propose tasks and plans; nothing happens until someone approves it."
+        description={
+          <>
+            Agents and an assistant that read your studio and say what needs a person. They can
+            propose tasks and plans; nothing happens until someone approves it.{' '}
+            <LearnMore href="/docs/agents" />
+          </>
+        }
         actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
         meta={
           agents.data?.model && provider === 'anthropic' ? (

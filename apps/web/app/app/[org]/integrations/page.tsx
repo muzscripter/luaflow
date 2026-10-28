@@ -17,6 +17,7 @@ import { FormError } from '@/components/app/form-error';
 import { AddableExperiences } from '@/components/app/addable-experiences';
 import { AnalyticsAccessList } from '@/components/insights/access';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
@@ -50,7 +51,14 @@ export default function IntegrationsPage() {
             </Link>
           </Button>
         }
-        description="Give ShipLua read-only access to your games’ Roblox data. Accounts and keys here only read game data. Signing in is separate: each ShipLua account has one Roblox account for that, set in Account settings. ShipLua never asks for your Roblox password or cookie."
+        description={
+          <>
+            Give ShipLua read-only access to your games’ Roblox data. Accounts and keys here only
+            read game data. Signing in is separate: each ShipLua account has one Roblox account for
+            that, set in Account settings. ShipLua never asks for your Roblox password or cookie.{' '}
+            <LearnMore href="/docs/integrations" />
+          </>
+        }
       />
       <PageBody className="space-y-6">
         <Suspense>

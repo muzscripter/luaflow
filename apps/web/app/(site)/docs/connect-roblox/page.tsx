@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
 export const metadata: Metadata = { title: 'Connect Roblox' };
@@ -30,14 +31,22 @@ export default function ConnectRoblox() {
         <ol>
           <li>
             In shipLua, open <strong>Integrations</strong> and choose{' '}
-            <strong>Connect Roblox</strong>.
+            <strong>Connect with Roblox</strong>. Leave the experience as “The ones I pick on
+            Roblox”, or link the connection to one experience first.
           </li>
-          <li>On Roblox, pick the experiences or group to share and approve.</li>
           <li>
-            Back in shipLua, link each experience to its Roblox universe. Insights and game health
-            start filling in within an hour; Roblox data is daily.
+            On roblox.com, pick the experiences shipLua may read and approve. You come straight
+            back.
+          </li>
+          <li>
+            Those experiences are linked. Any that are not in shipLua yet can be added from the same
+            page. Roblox analytics are daily.
           </li>
         </ol>
+        <p>
+          Teams that manage keys on the Creator Hub can paste a read-only Open Cloud API key
+          instead. See <Link href="/docs/integrations">Integrations</Link>.
+        </p>
 
         <Callout title="Never your password or cookie">
           shipLua never asks for your Roblox password or <code>.ROBLOSECURITY</code> cookie. Anyone

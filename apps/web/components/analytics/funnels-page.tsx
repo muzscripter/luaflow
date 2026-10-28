@@ -24,6 +24,7 @@ import { Provenance } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
 import { SplitSelect } from '@/components/analytics/split-select';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -75,7 +76,13 @@ export function FunnelsPage({ projectId }: { orgSlug: string; projectId: string 
     <AnalyticsPageShell
       projectId={projectId}
       title="Funnels"
-      info="A funnel counts players who send each event in turn within a time window, from ShipLua SDK events. Conversion is the share of players from step 1 who reach each step."
+      info={
+        <>
+          A funnel counts players who send each event in turn within a time window, from ShipLua SDK
+          events. Conversion is the share of players from step 1 who reach each step.{' '}
+          <LearnMore href="/docs/funnels" />
+        </>
+      }
     >
       {saved.isPending ? (
         <ChartSkeleton height={220} />
@@ -99,7 +106,13 @@ function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () =>
   return (
     <FeatureIntro
       title="See where players drop out"
-      description="Pick two to ten events, like starting the tutorial, opening the shop and buying. ShipLua shows how many players reach each step and how long it takes them."
+      description={
+        <>
+          Pick two to ten events, like starting the tutorial, opening the shop and buying. ShipLua
+          shows how many players reach each step and how long it takes them.{' '}
+          <LearnMore href="/docs/funnels" />
+        </>
+      }
       primaryAction={
         <Button variant="primary" onClick={onStart}>
           <Filter aria-hidden />
@@ -220,7 +233,13 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <section className="rounded-lg bg-surface hairline shadow-panel" aria-label="Funnel steps">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-          <h2 className="text-sm font-medium">Steps</h2>
+          <div className="min-w-0">
+            <h2 className="text-sm font-medium">Steps</h2>
+            <p className="mt-0.5 max-w-xl text-xs leading-5 text-fg-3">
+              Saving keeps the steps, the time window and whether order matters. Reopen one from
+              Saved funnels. <LearnMore href="/docs/saved-funnels" />
+            </p>
+          </div>
           {savedFunnels.length > 0 ? (
             <Select
               aria-label="Open a saved funnel"
@@ -365,7 +384,7 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
           {can('analytics.save') ? (
             <SaveDialog
               title="Save funnel"
-              description="Saved funnels can be reopened by anyone you share them with."
+              description="Choose everyone in the studio, or only you."
               trigger={
                 <Button variant="secondary">
                   <Bookmark aria-hidden />

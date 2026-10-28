@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { LearnMore } from '@/components/dash/hint';
 import { AnswerDocs, AnswerText, SourceList } from '@/components/ai/answer';
 import { DocChip } from '@/components/library/doc-card';
 import {
@@ -527,7 +528,8 @@ function NewConversation({
           </h2>
           <p className="mx-auto max-w-lg text-sm text-fg-3">
             ShipLua reads your tasks, updates, events and game metrics as you, cites what it read,
-            and drafts plans for you to accept. It never changes anything by itself.
+            and drafts plans for you to accept. It never changes anything by itself.{' '}
+            <LearnMore href="/docs/agents" />
           </p>
           {demo ? (
             <div className="pt-1">

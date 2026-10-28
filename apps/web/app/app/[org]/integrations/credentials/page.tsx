@@ -11,6 +11,7 @@ import { KeyRound, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { ConnectionStatus, methodLabel } from '@/components/app/connections';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
 import { Panel, StatusDot, Tag } from '@/components/ui/misc';
@@ -145,7 +146,13 @@ export default function CredentialsPage() {
       <PageHeader
         title="Credentials"
         crumbs={[{ label: 'Integrations', href: href('/integrations') }]}
-        description="Every key and connection ShipLua holds for this studio, which experiences use it, and whether it works. Secret values are stored encrypted and are never sent to your browser or written to logs."
+        description={
+          <>
+            Every key and connection ShipLua holds for this studio, which experiences use it, and
+            whether it works. Secret values are stored encrypted and are never sent to your browser
+            or written to logs. <LearnMore href="/docs/integrations" />
+          </>
+        }
       />
       <PageBody className="space-y-6">
         {!allowed ? (

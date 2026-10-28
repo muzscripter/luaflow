@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Loader2, Pause, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { RUN_STATUS_LABEL, SCHEDULE_LABEL } from '@/components/ops/labels';
@@ -36,7 +37,12 @@ export default function ScheduledPage() {
     <>
       <PageHeader
         title="Scheduled"
-        description="Agents that check your studio on their own. Each run reads, then proposes; nothing changes until a person approves it."
+        description={
+          <>
+            Agents that check your studio on their own. Each run reads, then proposes; nothing
+            changes until a person approves it. <LearnMore href="/docs/agents" />
+          </>
+        }
         actions={
           <Button asChild variant="secondary">
             <Link href={href('/operations?tab=agents')}>Manage agents</Link>

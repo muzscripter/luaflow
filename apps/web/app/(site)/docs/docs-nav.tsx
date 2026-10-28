@@ -12,6 +12,7 @@ export const DOCS_NAV = [
       { href: '/docs/what-shiplua-does', label: 'What shipLua does' },
       { href: '/docs', label: 'Getting started' },
       { href: '/docs/connect-roblox', label: 'Connect Roblox' },
+      { href: '/docs/integrations', label: 'Integrations' },
     ],
   },
   {
@@ -19,6 +20,8 @@ export const DOCS_NAV = [
     items: [
       { href: '/docs/install-sdk', label: 'Install the SDK' },
       { href: '/docs/track-events', label: 'Track events' },
+      { href: '/docs/funnels', label: 'Funnels' },
+      { href: '/docs/saved-funnels', label: 'Saved funnels' },
       { href: '/docs/player-feedback', label: 'Player feedback' },
     ],
   },
@@ -28,7 +31,12 @@ export const DOCS_NAV = [
       { href: '/docs/ab-testing', label: 'A/B testing' },
       { href: '/docs/remote-configs', label: 'Remote configs' },
       { href: '/docs/update-planner', label: 'Update planner' },
+      { href: '/docs/liveops', label: 'LiveOps' },
     ],
+  },
+  {
+    group: 'Run the studio',
+    items: [{ href: '/docs/agents', label: 'Agents' }],
   },
   {
     group: 'Tools',
