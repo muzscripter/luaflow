@@ -1150,8 +1150,8 @@ export class PlatformAdminService {
     input: { label: string; email: string | null; maxUses: number; expiresInDays: number | null },
     request: RequestMeta = {},
   ): Promise<{ id: string; code: string; link: string }> {
-    const body = randomCode(8);
-    const code = `INV-${body.slice(0, 4)}-${body.slice(4, 8)}`;
+    // 160 random bits; even the stored four-character preview leaves 140 bits unknown.
+    const code = `INV-${randomCode(32)}`;
     const id = uuidv7();
     const now = this.clock();
     await this.db.$transaction(async (tx) => {

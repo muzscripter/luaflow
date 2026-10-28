@@ -140,12 +140,18 @@ describe('Invite-only sign-up', () => {
     // The refused account was rolled back with the transaction.
     expect(await db.user.findUnique({ where: { email: blocked } })).toBeNull();
 
-    const { code, link } = await adminService.createAccessInvite(admin, {
+    const { id, code, link } = await adminService.createAccessInvite(admin, {
       label: 'One tester',
       email: null,
       maxUses: 2,
       expiresInDays: 7,
     });
+    expect(code).toMatch(/^INV-[A-HJ-NP-Z2-9]{32}$/);
+    // The preview shown to admins must not reduce the unknown part below 128 bits.
+    const invite = await db.accessInvite.findUniqueOrThrow({ where: { id } });
+    const disclosed = invite.prefix.replace(/^INV-/, '').length;
+    expect((code.slice(4).length - disclosed) * 5).toBeGreaterThanOrEqual(128);
+    expect(code.length).toBeLessThanOrEqual(40);
     expect(link).toBe(`http://app.test/signup?invite=${code}`);
     expect(await errorCode(signUp(email(), code.toLowerCase()))).toBe('ok');
     expect(await errorCode(signUp(email(), code))).toBe('validation_failed');
