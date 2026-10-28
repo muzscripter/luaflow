@@ -137,8 +137,7 @@ function AnomalyRow({
     update.mutate(
       { id: anomaly.id, status },
       {
-        onError: (error) =>
-          toast.fromError(error, 'The anomaly was not updated'),
+        onError: (error) => toast.fromError(error, 'The anomaly was not updated'),
       },
     );
   }

@@ -74,7 +74,10 @@ export function LearnIndex() {
             <div className="space-y-6">
               {chapters.map(({ chapter, lessons }) => (
                 <section key={chapter} aria-labelledby={`ch-${chapter}`}>
-                  <h2 id={`ch-${chapter}`} className="mb-3 flex items-center gap-2 text-sm font-medium text-fg">
+                  <h2
+                    id={`ch-${chapter}`}
+                    className="mb-3 flex items-center gap-2 text-sm font-medium text-fg"
+                  >
                     <BookOpen className="size-3.5 text-fg-3" aria-hidden />
                     {chapter}
                   </h2>

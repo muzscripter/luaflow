@@ -262,7 +262,11 @@ export function Toaster({ children }: { children: ReactNode }) {
                   entry.progress !== undefined ? (
                     <ToastProgress value={entry.progress} description={entry.description} />
                   ) : href && !entry.undo ? (
-                    <ToastDescriptionWithLink description={entry.description} href={href} label={entry.action!.label} />
+                    <ToastDescriptionWithLink
+                      description={entry.description}
+                      href={href}
+                      label={entry.action!.label}
+                    />
                   ) : (
                     entry.description
                   )

@@ -79,7 +79,10 @@ export function friendlyError(
 }
 
 /** One-line description for forms and toast descriptions. */
-export function errorMessage(error: unknown, fallback = 'Something went wrong. Try again.'): string {
+export function errorMessage(
+  error: unknown,
+  fallback = 'Something went wrong. Try again.',
+): string {
   return friendlyError(error, fallback).description;
 }
 
@@ -107,10 +110,7 @@ function titleFor(code: ErrorCode): string {
   }
 }
 
-function actionFor(
-  error: ApiError,
-  message: string,
-): { label: string; href: string } | undefined {
+function actionFor(error: ApiError, message: string): { label: string; href: string } | undefined {
   return actionForMessage(message) ?? actionForCode(error.body.code);
 }
 

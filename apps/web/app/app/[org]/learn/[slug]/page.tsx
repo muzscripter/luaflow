@@ -22,7 +22,8 @@ export default async function LearnLessonPage({
 
   const index = LEARN_LESSONS.findIndex((entry) => entry.slug === slug);
   const prev = index > 0 ? LEARN_LESSONS[index - 1] : undefined;
-  const next = index >= 0 && index < LEARN_LESSONS.length - 1 ? LEARN_LESSONS[index + 1] : undefined;
+  const next =
+    index >= 0 && index < LEARN_LESSONS.length - 1 ? LEARN_LESSONS[index + 1] : undefined;
   const base = `/app/${org}/learn`;
 
   return (
@@ -50,7 +51,10 @@ export default async function LearnLessonPage({
                 <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                   {lesson.meta.docs.map((doc) => (
                     <li key={doc}>
-                      <Link href={doc} className="text-fg underline decoration-line-strong underline-offset-4">
+                      <Link
+                        href={doc}
+                        className="text-fg underline decoration-line-strong underline-offset-4"
+                      >
                         {doc.replace(/^\/docs\/?/, '') || 'Getting started'}
                       </Link>
                     </li>

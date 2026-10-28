@@ -74,7 +74,8 @@ export const LEARN_LESSONS: LearnLessonMeta[] = [
   {
     slug: 'genre-release-prep',
     title: 'Genre release prep',
-    summary: 'What to set up before a genre-typical launch: tracking, funnels, and a first experiment.',
+    summary:
+      'What to set up before a genre-typical launch: tracking, funnels, and a first experiment.',
     chapter: 'Shipping',
     order: 7,
     docs: ['/docs/install-sdk', '/docs/funnels', '/docs/ab-testing', '/docs/update-planner'],
@@ -83,7 +84,8 @@ export const LEARN_LESSONS: LearnLessonMeta[] = [
   {
     slug: 'case-studies',
     title: 'Case studies',
-    summary: 'Short stories of how studios use retention, funnels and tests to decide what to ship.',
+    summary:
+      'Short stories of how studios use retention, funnels and tests to decide what to ship.',
     chapter: 'Shipping',
     order: 8,
     docs: ['/docs/funnels', '/docs/ab-testing', '/docs/agents'],

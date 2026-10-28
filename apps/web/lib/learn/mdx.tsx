@@ -36,14 +36,22 @@ export function renderLearnMdx(source: string): ReactNode[] {
 
     if (/^##\s+/.test(line)) {
       nodes.push(
-        createElement('h2', { key: key++, id: slugify(line.slice(2)) }, inline(line.slice(2).trim())),
+        createElement(
+          'h2',
+          { key: key++, id: slugify(line.slice(2)) },
+          inline(line.slice(2).trim()),
+        ),
       );
       i += 1;
       continue;
     }
     if (/^###\s+/.test(line)) {
       nodes.push(
-        createElement('h3', { key: key++, id: slugify(line.slice(3)) }, inline(line.slice(3).trim())),
+        createElement(
+          'h3',
+          { key: key++, id: slugify(line.slice(3)) },
+          inline(line.slice(3).trim()),
+        ),
       );
       i += 1;
       continue;
@@ -52,7 +60,13 @@ export function renderLearnMdx(source: string): ReactNode[] {
     if (/^[-*]\s+/.test(line)) {
       const items: ReactNode[] = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i] ?? '')) {
-        items.push(createElement('li', { key: items.length }, inline((lines[i] ?? '').replace(/^[-*]\s+/, ''))));
+        items.push(
+          createElement(
+            'li',
+            { key: items.length },
+            inline((lines[i] ?? '').replace(/^[-*]\s+/, '')),
+          ),
+        );
         i += 1;
       }
       nodes.push(createElement('ul', { key: key++ }, items));
@@ -63,7 +77,11 @@ export function renderLearnMdx(source: string): ReactNode[] {
       const items: ReactNode[] = [];
       while (i < lines.length && /^\d+\.\s+/.test(lines[i] ?? '')) {
         items.push(
-          createElement('li', { key: items.length }, inline((lines[i] ?? '').replace(/^\d+\.\s+/, ''))),
+          createElement(
+            'li',
+            { key: items.length },
+            inline((lines[i] ?? '').replace(/^\d+\.\s+/, '')),
+          ),
         );
         i += 1;
       }
@@ -111,11 +129,7 @@ function readCallout(
   };
 }
 
-function readTable(
-  lines: string[],
-  start: number,
-  key: number,
-): { node: ReactNode; next: number } {
+function readTable(lines: string[], start: number, key: number): { node: ReactNode; next: number } {
   const rows: string[][] = [];
   let i = start;
   while (i < lines.length && (lines[i] ?? '').startsWith('|')) {
