@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
 import { ReportProblemDialog } from '@/components/trust/report-problem';
+import { AddGameWizard } from './add-game-wizard';
 import { NewTaskDialog } from '@/components/work/new-task-dialog';
 import { cn } from '@/lib/cn';
 import { CommandPalette } from './command-palette';
@@ -174,6 +175,7 @@ function Frame({ children }: { children: ReactNode }) {
       <CommandPalette />
       {/* Opened by the palette's "New task", so it works with the sidebar hidden too. */}
       <NewTaskDialog hotkey={false} openEvent trigger={<span hidden />} />
+      <AddGameWizard />
       <ReportProblemDialog />
       <StudioSignInPrompt />
     </div>

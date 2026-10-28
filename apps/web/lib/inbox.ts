@@ -3,6 +3,16 @@
 import type { InboxMarkRequest, InboxResponse, InboxTargetDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './api';
+import { messageUnread } from './inbox-items';
+
+export {
+  MESSAGE_KINDS,
+  RELEASE_NOTE_KINDS,
+  isInboxMessage,
+  messageItems,
+  messageUnread,
+  releaseNoteItems,
+} from './inbox-items';
 
 export const inboxKeys = {
   all: ['inbox'] as const,
@@ -15,17 +25,22 @@ export function useInbox() {
   return useQuery({
     queryKey: inboxKeys.list,
     queryFn: () => apiFetch<InboxResponse>('/inbox'),
-  });
-}
-
-/** Unread count for the sidebar badge. Refreshes every few minutes and on focus. */
-export function useInboxUnread() {
-  return useQuery({
-    queryKey: inboxKeys.unread,
-    queryFn: async () => (await apiFetch<{ unread: number }>('/inbox/unread-count')).unread,
     refetchInterval: 5 * 60_000,
     staleTime: 60_000,
   });
+}
+
+/**
+ * Unread messages for the sidebar badge. Release notes are excluded; the count comes from the
+ * inbox list so What's new does not inflate it. Gifts and admin messages count once their kind
+ * is added to MESSAGE_KINDS.
+ */
+export function useInboxUnread() {
+  const inbox = useInbox();
+  return {
+    data: inbox.data ? messageUnread(inbox.data.items) : undefined,
+    isPending: inbox.isPending,
+  };
 }
 
 export function useInboxMutations(csrfToken: string) {

@@ -62,7 +62,7 @@ function Billing() {
   return (
     <QueryState query={overview} permission="see billing for this studio">
       {(data) => (
-        <div className="max-w-3xl space-y-6">
+        <div className="space-y-6">
           {returned ? <ConfirmingNotice /> : null}
           {params.get('checkout') === 'canceled' ? (
             <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-fg-2 hairline">
@@ -227,14 +227,14 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
           : 'What each plan includes.'
       }
     >
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {data.plans.map((plan) => {
           const current = plan.id === data.effectivePlan;
           return (
             <li
               key={plan.id}
               className={cn(
-                'flex flex-col rounded-md bg-surface-2 p-3 hairline',
+                'flex min-h-56 flex-col rounded-lg bg-surface-2 p-4 hairline sm:p-5',
                 current && 'shadow-[inset_0_0_0_1px_rgb(47_91_255/0.5)]',
               )}
             >

@@ -57,9 +57,12 @@ export function PageHeader({
   );
 }
 
-/** Text pages keep a readable measure; analytics and tables use the full panel. */
-export function pageWidth(width: 'default' | 'wide' = 'default') {
-  return cn('mx-auto px-4 sm:px-6', width === 'wide' ? 'max-w-[1600px]' : 'max-w-6xl lg:px-8');
+/**
+ * One content width for every app page. The same max width and the same padding keep the left
+ * edge lined up; tables scroll inside it instead of each page picking its own narrow column.
+ */
+export function pageWidth(_width: 'default' | 'wide' = 'default') {
+  return 'mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8';
 }
 
 export function PageBody({

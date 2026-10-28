@@ -105,13 +105,20 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
     ? [...live].reverse().find((message) => message.role === 'USER')
     : undefined;
   const error = start.error ?? send.error;
-  const starters = [
-    ...studio.map((starter) => ({ text: starter.text, prompt: starter.prompt ?? starter.text })),
-    ...STARTERS.filter((text) => !studio.some((s) => s.text === text)).map((text) => ({
-      text,
-      prompt: text,
-    })),
-  ].slice(0, 3);
+  const starters = (
+    project
+      ? [
+          ...studio.map((starter) => ({
+            text: starter.text,
+            prompt: starter.prompt ?? starter.text,
+          })),
+          ...STARTERS.filter((text) => !studio.some((s) => s.text === text)).map((text) => ({
+            text,
+            prompt: text,
+          })),
+        ]
+      : studio.map((starter) => ({ text: starter.text, prompt: starter.prompt ?? starter.text }))
+  ).slice(0, 3);
 
   return (
     <section aria-label="Agent chat" className="flex h-full min-h-0 flex-col bg-bg">

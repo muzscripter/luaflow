@@ -199,9 +199,9 @@ export function CommandPalette() {
                   value="act:library"
                   keywords={['search', 'library', 'docs', 'pinned']}
                   icon={icon(Library)}
-                  onSelect={() => go(href('/library'))}
+                  onSelect={() => go(href('/ai?tab=docs'))}
                 >
-                  Search the library
+                  Search docs
                 </Item>
                 <Item
                   value="act:sidebar"

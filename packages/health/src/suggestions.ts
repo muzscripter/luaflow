@@ -47,25 +47,34 @@ export function buildSuggestions(facts: SuggestionFacts): AiSuggestionDto[] {
     });
   }
 
-  for (const { season, date, days } of upcomingSeasons(facts.today)) {
-    if (facts.plans.some((plan) => covers(season, date, plan))) continue;
-    const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
-    const small = days <= 7;
-    out.push({
-      id: `season:${season.key}:${date}`,
-      kind: 'season',
-      title: small
-        ? `${season.name} is ${when}: plan a quick themed event?`
-        : `Plan a ${season.name} update for ${game}?`,
-      reason: `${season.name} is ${when} and no event or release is planned for it.`,
-      prompt: small
-        ? `${season.name} is ${when} (${date}) and nothing is planned for it. Look at ${game} and suggest a small themed event we can still run in time: what to change, the tasks with sizes, and when to announce it. Keep it doable in ${days} days.`
-        : `${season.name} is on ${date}, ${days} days away, and nothing is planned for it. Look at ${game} and propose a ${season.name} update: what to add, a release plan with tasks, and a LiveOps event around it.`,
-      projectId,
-      releaseId: null,
-      eventId: null,
-    });
-    break;
+  const hasGameData =
+    facts.project !== null &&
+    (facts.signals.length > 0 ||
+      facts.crash !== null ||
+      facts.players !== null ||
+      facts.runningCampaigns > 0);
+  // A holiday prompt with no stored players, crashes or campaigns is not about this studio.
+  if (hasGameData) {
+    for (const { season, date, days } of upcomingSeasons(facts.today)) {
+      if (facts.plans.some((plan) => covers(season, date, plan))) continue;
+      const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+      const small = days <= 7;
+      out.push({
+        id: `season:${season.key}:${date}`,
+        kind: 'season',
+        title: small
+          ? `${season.name} is ${when}: plan a quick themed event?`
+          : `Plan a ${season.name} update for ${game}?`,
+        reason: `${season.name} is ${when} and no event or release is planned for it.`,
+        prompt: small
+          ? `${season.name} is ${when} (${date}) and nothing is planned for it. Look at ${game} and suggest a small themed event we can still run in time: what to change, the tasks with sizes, and when to announce it. Keep it doable in ${days} days.`
+          : `${season.name} is on ${date}, ${days} days away, and nothing is planned for it. Look at ${game} and propose a ${season.name} update: what to add, a release plan with tasks, and a LiveOps event around it.`,
+        projectId,
+        releaseId: null,
+        eventId: null,
+      });
+      break;
+    }
   }
 
   if (facts.runningCampaigns > 0 && facts.adVerdict === 'lower_ad_spend') {

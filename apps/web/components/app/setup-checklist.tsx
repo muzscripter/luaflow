@@ -9,8 +9,8 @@ import { NewReleaseDialog } from '@/components/work/release-parts';
 import { cn } from '@/lib/cn';
 import { useConversations } from '@/lib/conversations';
 import { useConnections, useMembers, useProjects } from '@/lib/queries';
-import { AddFromStudioDialog } from './add-from-studio';
-import { NewExperienceDialog } from './new-experience';
+import { AddGameButton } from './add-game-wizard';
+import { RobloxAccessLink } from './roblox-access';
 import { useOrg } from './org-context';
 
 interface Step {
@@ -55,7 +55,7 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
     {
       key: 'roblox',
       title: 'Connect Roblox',
-      body: 'Signing in with Roblox only proves who you are. Connect Roblox to this studio so ShipLua can read players, retention and crashes. No passwords or cookies, ever.',
+      body: 'Connect Roblox to this studio so ShipLua can read players, retention and crashes.',
       done: roblox,
       action: can('connection.create') ? (
         <Button asChild size="sm" variant={roblox ? 'ghost' : 'primary'}>
@@ -77,16 +77,7 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
           <Link href={href('/experiences')}>View games</Link>
         </Button>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <AddFromStudioDialog trigger={<Button size="sm">Add from Studio</Button>} />
-          <NewExperienceDialog
-            trigger={
-              <Button size="sm" variant="ghost">
-                Add by ID
-              </Button>
-            }
-          />
-        </div>
+        <AddGameButton size="sm">Add a game</AddGameButton>
       ),
     },
     {
@@ -214,9 +205,12 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
           ),
         )}
       </ol>
-      <p className="mt-2 flex items-center gap-2 px-1 text-2xs text-fg-3">
-        <UserPlus aria-hidden className="size-3.5" />
-        Joining someone else’s studio? Open the invite link they sent you.
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-2xs text-fg-3">
+        <span className="inline-flex items-center gap-2">
+          <UserPlus aria-hidden className="size-3.5" />
+          Joining someone else’s studio? Open the invite link they sent you.
+        </span>
+        <RobloxAccessLink />
       </p>
     </section>
   );

@@ -14,7 +14,8 @@ import { Suspense, useState, type FormEvent } from 'react';
 import { ConnectionStatus, methodLabel } from '@/components/app/connections';
 import { ConnectPaths } from '@/components/app/connect-paths';
 import { FormError } from '@/components/app/form-error';
-import { AddableExperiences } from '@/components/app/addable-experiences';
+import { AddGameButton } from '@/components/app/add-game-wizard';
+import { RobloxAccessNote } from '@/components/app/roblox-access';
 import { AnalyticsAccessList } from '@/components/insights/access';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -50,9 +51,10 @@ export default function IntegrationsPage() {
             </Link>
           </Button>
         }
-        description="Give ShipLua read-only access to your games’ Roblox data. Accounts and keys here only read game data. Signing in is separate: each ShipLua account has one Roblox account for that, set in Account settings. ShipLua never asks for your Roblox password or cookie."
+        description="Read-only access to your games’ Roblox data."
       />
       <PageBody className="space-y-6">
+        <RobloxAccessNote />
         <Suspense>
           <ReturnBanner />
         </Suspense>
@@ -122,7 +124,12 @@ function Connections() {
             <ServerNotice options={options} />
             {/* Nothing connected yet: how to connect comes first. Otherwise what is connected does. */}
             {usable.length === 0 ? connect : null}
-            <AddableExperiences />
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface px-4 py-3 hairline">
+              <p className="text-sm text-fg-2">
+                Add a game from the ones Roblox shared, from Studio, or by universe ID.
+              </p>
+              <AddGameButton size="sm" />
+            </div>
             <Panel
               title="Connections"
               bodyClassName="p-0"

@@ -386,7 +386,7 @@ function ConnectGame() {
       body:
         row && row.state !== 'connected' && row.state !== 'needs_universe'
           ? row.detail
-          : 'Sign in with Roblox and allow analytics reading. The game owner, or a group admin for group games, approves it.',
+          : 'Connect Roblox so ShipLua can read this game. Sign-in and game access are different.',
       done: status.analytics.connected,
       action: { label: 'Connect this game', href: gameHref('integration') },
     },

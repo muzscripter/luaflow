@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RobloxMark } from '@/components/auth/social-sign-in';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
+import { openAddGame } from './add-game-wizard';
 import { StatusDot } from '@/components/ui/misc';
 import { errorMessage, useToast } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
@@ -99,25 +100,6 @@ export function ConnectPaths({
                     : { tone: 'idle', label: 'Not connected' }
           }
         >
-          {latest ? (
-            <p className="text-xs text-fg-3">
-              {activeStudio
-                ? 'Studio is signed in and talking to ShipLua now.'
-                : 'Open the place in Studio and the plugin reconnects by itself.'}
-            </p>
-          ) : (
-            <ol className="list-decimal space-y-1 pl-4 text-xs text-fg-2">
-              <li>
-                Install the plugin with the one-line command in{' '}
-                <Link href={href('/settings?tab=studio')} className="underline underline-offset-4">
-                  Settings › Studio
-                </Link>
-                .
-              </li>
-              <li>Open your place and press Connect in the ShipLua panel.</li>
-              <li>Approve the code it shows. This card turns green on its own.</li>
-            </ol>
-          )}
           <div className="mt-auto flex flex-wrap gap-2 pt-2">
             {!latest && can('studio.connect') ? (
               <Button
@@ -144,10 +126,6 @@ export function ConnectPaths({
                 : { tone: 'idle', label: 'Not connected' }
           }
         >
-          <p className="text-xs text-fg-2">
-            Sign in with Roblox and pick experiences, or paste an Open Cloud API key. You need to
-            own the game, or be allowed by the group owner.
-          </p>
           <div className="mt-auto pt-2">
             <Button size="sm" variant="secondary" onClick={onPickCloud}>
               <Cloud aria-hidden />
@@ -162,10 +140,6 @@ export function ConnectPaths({
           subtitle="No Roblox permissions needed. Your game sends its own events."
           state={{ tone: 'idle', label: 'Per experience' }}
         >
-          <p className="text-xs text-fg-2">
-            Best for group games you can’t get analytics access to. Drop one module in your game
-            with a key from the experience’s Integration page.
-          </p>
           <p className="text-xs text-fg-3">
             Coding agents (MCP):{' '}
             {mcpUsed.length > 0
@@ -179,10 +153,12 @@ export function ConnectPaths({
                   Set up the SDK
                 </Link>
               </Button>
-            ) : (
-              <Button asChild size="sm" variant="secondary">
-                <Link href={href('/new')}>Add an experience first</Link>
+            ) : can('project.create') ? (
+              <Button size="sm" variant="secondary" onClick={() => openAddGame()}>
+                Add a game first
               </Button>
+            ) : (
+              <p className="text-xs text-fg-3">Add a game to set up the SDK.</p>
             )}
           </div>
         </PathCard>

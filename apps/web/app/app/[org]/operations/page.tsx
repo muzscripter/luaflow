@@ -12,6 +12,7 @@ import { AgentCards } from '@/components/ops/agent-cards';
 import { AgentCreator } from '@/components/ops/agent-creator';
 import { RunList } from '@/components/ops/run-list';
 import { RunView } from '@/components/ops/run-view';
+import { ScheduledPanel } from '@/components/ops/scheduled-panel';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/misc';
@@ -21,6 +22,7 @@ import { cn } from '@/lib/cn';
 
 const TABS = [
   { value: 'agents', label: 'Agents' },
+  { value: 'scheduled', label: 'Scheduled' },
   { value: 'runs', label: 'Runs' },
   { value: 'approvals', label: 'Approvals' },
   { value: 'chat', label: 'Assistant' },
@@ -61,11 +63,6 @@ function OperationsView() {
         title="Agents and approvals"
         description="Agents and an assistant that read your studio and say what needs a person. They can propose tasks and plans; nothing happens until someone approves it."
         actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
-        meta={
-          agents.data?.model && provider === 'anthropic' ? (
-            <span className="font-mono">Runs on {agents.data.model}</span>
-          ) : null
-        }
       />
       <PageBody className="space-y-4">
         {provider === 'off' ? <AiUnavailable reason="server" /> : null}
@@ -122,6 +119,8 @@ function OperationsView() {
             }
           </QueryState>
         ) : null}
+
+        {tab === 'scheduled' ? <ScheduledPanel /> : null}
 
         {tab === 'runs' ? (
           runId ? (

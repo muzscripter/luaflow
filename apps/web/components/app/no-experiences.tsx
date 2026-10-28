@@ -2,7 +2,7 @@
 
 import { Boxes } from 'lucide-react';
 import { EmptyState } from '@/components/states';
-import { NewExperienceDialog } from './new-experience';
+import { AddGameButton } from './add-game-wizard';
 import { useOrg } from './org-context';
 
 export function NoExperiences() {
@@ -11,7 +11,7 @@ export function NoExperiences() {
     <EmptyState
       icon={Boxes}
       title="No experiences yet"
-      action={can('project.create') ? <NewExperienceDialog /> : null}
+      action={can('project.create') ? <AddGameButton /> : null}
     >
       {can('project.create')
         ? 'Add your Roblox game to see its players, analytics and code reviews here.'

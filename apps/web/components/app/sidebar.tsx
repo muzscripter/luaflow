@@ -19,7 +19,6 @@ import {
   LogOut,
   MonitorSmartphone,
   PanelLeft,
-  Radar,
   Plus,
   Rocket,
   Search,
@@ -93,7 +92,7 @@ export function Hint({
   );
 }
 
-/** Whether a nav item is the page on screen. "My tasks" and "Tasks" share a path. */
+/** Whether a nav item is the page on screen. "Assigned to me" is a filter on Tasks, not its own item. */
 function useIsActive() {
   const { href } = useOrg();
   const pathname = usePathname();
@@ -101,13 +100,14 @@ function useIsActive() {
   return (item: NavItem) => {
     const target = href(item.path);
     if (item.path === '') return pathname === target;
+    if (item.path === '/ai' && pathname.startsWith(href('/library/docs'))) return true;
+    if (item.path === '/operations' && pathname.startsWith(href('/scheduled'))) return true;
     if (!pathname.startsWith(target)) return false;
     if (item.query) {
       const [key, value] = item.query.split('=');
       return params.get(key ?? '') === value;
     }
-    // A plain item steps aside when a sibling with a query is the one on screen.
-    return !(item.path === '/tasks' && params.get('assignee') === 'me');
+    return true;
   };
 }
 
@@ -517,27 +517,10 @@ function ExperiencesNav({
       })}
       <li>
         <SideLink
-          href={href('/experiences/found')}
-          label="Found on Roblox"
-          icon={<Radar aria-hidden className="size-4 shrink-0" />}
-          active={pathname === href('/experiences/found')}
-          rail={rail}
-          muted
-          onNavigate={onNavigate}
-        />
-      </li>
-      <li>
-        <SideLink
           href={all}
-          label={projects.length === 0 ? 'Add your game' : 'All experiences'}
-          icon={
-            projects.length === 0 ? (
-              <Plus aria-hidden className="size-4 shrink-0" />
-            ) : (
-              <Boxes aria-hidden className="size-4 shrink-0" />
-            )
-          }
-          active={pathname === all}
+          label="Experiences"
+          icon={<Boxes aria-hidden className="size-4 shrink-0" />}
+          active={pathname === all || pathname.startsWith(`${all}/found`)}
           rail={rail}
           muted
           onNavigate={onNavigate}
@@ -787,7 +770,7 @@ function UserMenu({ rail }: { rail: boolean }) {
             <Link href={href('/settings?tab=account')}>Account settings</Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings?tab=usage')}>Plan, usage and billing</Link>
+            <Link href={href('/billing')}>Plan and billing</Link>
           </DropdownMenu.Item>
           {can('billing.manage') ? (
             <DropdownMenu.Item asChild className={menuItem}>

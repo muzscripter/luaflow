@@ -121,7 +121,6 @@ export function StudioAssistant({ project }: { project: ProjectDto }) {
                 ? { used: settings.data.runsThisMonth, limit: settings.data.monthlyRunLimit }
                 : null
             }
-            model={settings.data?.provider === 'anthropic' ? (settings.data.model ?? null) : null}
           />
         ) : null}
         {runs.isPending ? (
@@ -174,13 +173,11 @@ function AskPanel({
   onStarted,
   demo,
   usage,
-  model,
 }: {
   project: ProjectDto;
   onStarted: (id: string) => void;
   demo: boolean;
   usage: { used: number; limit: number } | null;
-  model: string | null;
 }) {
   const { org, csrfToken, href } = useOrg();
   const queryClient = useQueryClient();
@@ -242,8 +239,8 @@ function AskPanel({
           className="block w-full resize-none bg-transparent px-3.5 pt-3 text-sm text-fg placeholder:text-fg-3 focus:outline-none"
         />
         <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2">
-          <span className="truncate pl-1.5 font-mono text-2xs text-fg-3">
-            {model ? `Answers by ${model}` : null}
+          <span className="truncate pl-1.5 text-2xs text-fg-3">
+            Answers from your studio’s data
           </span>
           <Button
             type="submit"
@@ -327,7 +324,6 @@ function thoughtSteps(run: AssistantRunDto): ThoughtStep[] {
   steps.push({
     icon: Sparkles,
     label: 'Wrote the answer',
-    description: run.model ?? undefined,
   });
   return steps;
 }

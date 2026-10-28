@@ -13,16 +13,27 @@ const base: SuggestionFacts = {
 };
 
 describe('buildSuggestions', () => {
-  it('suggests a quick themed event when a holiday is near and nothing is planned', () => {
-    const [first] = buildSuggestions(base);
+  it('suggests a quick themed event when a holiday is near and the game has data', () => {
+    const [first] = buildSuggestions({
+      ...base,
+      players: { trend: 'steady', change: 0 },
+    });
     expect(first).toMatchObject({ kind: 'season', id: 'season:halloween:2026-10-31' });
     expect(first?.title).toContain('Halloween is in 4 days');
     expect(first?.prompt).toContain('Tower Rush');
   });
 
+  it('stays quiet about holidays when the studio has no game data', () => {
+    expect(buildSuggestions(base).some((s) => s.kind === 'season')).toBe(false);
+    expect(buildSuggestions({ ...base, project: null }).some((s) => s.kind === 'season')).toBe(
+      false,
+    );
+  });
+
   it('stays quiet about a season that already has a plan', () => {
     const planned = buildSuggestions({
       ...base,
+      players: { trend: 'steady', change: 0 },
       plans: [{ name: 'Spooky weekend', from: '2026-10-30', to: '2026-11-01' }],
     });
     expect(planned.some((s) => s.kind === 'season')).toBe(false);

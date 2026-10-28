@@ -205,12 +205,6 @@ function RunBody({ run }: { run: AgentRunDetailDto }) {
             ) : null}
             <Tag>{plural(run.toolCalls, 'read')}</Tag>
             {run.proposals > 0 ? <Tag>{plural(run.proposals, 'proposal')}</Tag> : null}
-            {run.model ? (
-              <Tag>
-                <Sparkles aria-hidden className="size-3" />
-                {run.model}
-              </Tag>
-            ) : null}
           </div>
           {steps.length > 0 ? (
             <ChainOfThought title="What it read, step by step" steps={steps} className="pt-1" />

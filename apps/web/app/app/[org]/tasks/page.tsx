@@ -64,13 +64,15 @@ function TasksView() {
         title="Tasks"
         description="Everything the studio is working on, across every experience and update."
         actions={
-          <NewTaskDialog
-            defaults={{
-              ...(releaseId && releaseId !== 'none' ? { releaseId } : {}),
-              ...(projectId ? { projectId } : {}),
-            }}
-            onCreated={(number) => setParam('task', String(number))}
-          />
+          (tasks.data?.length ?? 0) > 0 || filtered ? (
+            <NewTaskDialog
+              defaults={{
+                ...(releaseId && releaseId !== 'none' ? { releaseId } : {}),
+                ...(projectId ? { projectId } : {}),
+              }}
+              onCreated={(number) => setParam('task', String(number))}
+            />
+          ) : undefined
         }
       />
       <PageBody className="space-y-4">

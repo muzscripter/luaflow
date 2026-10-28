@@ -74,7 +74,11 @@ export default function LiveOpsPage() {
       <PageHeader
         title="LiveOps"
         description="Events, sales and seasons on one calendar, each with its owner, prep tasks and readiness."
-        actions={<NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />}
+        actions={
+          (events.data?.length ?? 0) > 0 ? (
+            <NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />
+          ) : undefined
+        }
       />
       <PageBody className="space-y-8">
         <QueryState query={events} loading={<Skeleton className="h-64 w-full" />}>

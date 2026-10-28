@@ -42,16 +42,16 @@ export function LinkedDocs({
         <Skeleton className="h-16 w-full" />
       ) : items.length === 0 ? (
         <p className="text-xs text-fg-3">
-          No docs yet. Ask the AI to write a spec or plan, or link a doc from the Library.
+          No docs yet. Ask the AI to write a spec or plan, or open docs from Agent.
         </p>
       ) : (
         items.map((doc) => <DocCard key={doc.id} doc={doc} />)
       )}
       {can('project.notes') ? (
         <Button asChild variant="ghost" size="sm">
-          <Link href={href('/library?tab=docs')}>
+          <Link href={href('/ai?tab=docs')}>
             <Plus aria-hidden />
-            Browse the Library
+            Browse docs
           </Link>
         </Button>
       ) : null}

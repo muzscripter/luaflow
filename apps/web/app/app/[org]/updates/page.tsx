@@ -63,7 +63,11 @@ export default function ReleasesPage() {
       <PageHeader
         title="Updates"
         description="Updates, event builds and milestones, each drawn as the tasks it is made of."
-        actions={<NewReleaseDialog onCreated={(id) => router.push(href(`/updates/${id}`))} />}
+        actions={
+          (releases.data?.length ?? 0) > 0 ? (
+            <NewReleaseDialog onCreated={(id) => router.push(href(`/updates/${id}`))} />
+          ) : undefined
+        }
       />
       <PageBody className="space-y-8">
         <QueryState query={releases} loading={<Skeleton className="h-64 w-full" />}>

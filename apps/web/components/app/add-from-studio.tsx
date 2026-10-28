@@ -2,16 +2,14 @@
 
 import type { StudioTokenDto } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Loader2, MonitorSmartphone, X } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Dialog } from 'radix-ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
 import { usePendingCandidates } from '@/lib/experience-candidates';
 import { useProjects } from '@/lib/queries';
 import { AddableExperiences } from './addable-experiences';
-import { NewExperienceDialog } from './new-experience';
 import { PluginInstallOptions } from './plugin-install-options';
 import { useOrg } from './org-context';
 import { CandidateCard } from './pending-experiences';
@@ -26,45 +24,15 @@ export function useStudioTokens(orgId: string, poll = false) {
   });
 }
 
-/**
- * "Waiting for Studio": how to connect the plugin, then the game Studio found, ready to add with
- * one click. Watches for a pending candidate or an experience added from the approve page.
- */
-export function AddFromStudioDialog({ trigger }: { trigger?: ReactNode }) {
-  const { can } = useOrg();
-  const [open, setOpen] = useState(false);
-  if (!can('project.create')) return null;
-  return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        {trigger ?? (
-          <Button variant="primary">
-            <MonitorSmartphone aria-hidden />
-            Add from Studio
-          </Button>
-        )}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[8vh] left-1/2 z-50 max-h-[84vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-lg bg-surface p-6 shadow-pop hairline">
-          <Dialog.Title className="font-display text-lg font-semibold tracking-tight">
-            Add a game from Roblox Studio
-          </Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-fg-2">
-            The ShipLua plugin reads which game you have open, so you don’t need to look up any IDs.
-          </Dialog.Description>
-          <Dialog.Close className="absolute top-4 right-4 rounded-md p-1 text-fg-3 hover:text-fg">
-            <X className="size-4" aria-hidden />
-            <span className="sr-only">Close</span>
-          </Dialog.Close>
-          {open ? <Waiting onDone={() => setOpen(false)} /> : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-function Waiting({ onDone }: { onDone: () => void }) {
+/** Plugin install steps and games Studio has already seen. Used by the Add a game wizard. */
+export function StudioAddPanel({
+  onDone,
+  onAddById,
+}: {
+  onDone: () => void;
+  /** Switches the wizard to the universe-ID step. */
+  onAddById?: () => void;
+}) {
   const { org, href } = useOrg();
   const router = useRouter();
   const tokens = useStudioTokens(org.id, true);
@@ -142,17 +110,19 @@ function Waiting({ onDone }: { onDone: () => void }) {
           Waiting for Studio…
         </p>
       ) : null}
-      <p className="text-xs text-fg-3">
-        No Studio on this computer?{' '}
-        <NewExperienceDialog
-          trigger={
-            <button type="button" className="text-fg-2 underline underline-offset-4">
-              Add it by universe ID
-            </button>
-          }
-        />{' '}
-        instead.
-      </p>
+      {onAddById ? (
+        <p className="text-xs text-fg-3">
+          No Studio on this computer?{' '}
+          <button
+            type="button"
+            onClick={onAddById}
+            className="text-fg-2 underline underline-offset-4"
+          >
+            Add it by universe ID
+          </button>{' '}
+          instead.
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -29,6 +29,7 @@ import { useShellLayout } from '@/components/app/shell-layout';
 import { DashCard, Kpi, KpiRow } from '@/components/dash';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
+import { SampleStudioPreview } from '@/components/app/sample-studio';
 import { SetupChecklist } from '@/components/app/setup-checklist';
 import { Signals } from '@/components/insights/signals';
 import { EmptyState } from '@/components/states';
@@ -120,10 +121,11 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       />
       <PageBody width="wide" className="space-y-6">
         <SetupChecklist hasReleases={data.releases.length > 0} />
-        {empty ? (
+        {active.length === 0 ? <SampleStudioPreview /> : null}
+        {empty && active.length > 0 ? (
           <EmptyState
             brand
-            title={active.length === 0 ? 'Welcome to your studio' : 'Nothing on the board yet'}
+            title="Nothing on the board yet"
             action={
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button asChild size="sm" variant="secondary">
@@ -139,11 +141,9 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               </div>
             }
           >
-            {active.length === 0
-              ? 'Connect Roblox or add a game when you are ready. Market discovery works now with public Roblox numbers.'
-              : 'Plan an update or add a task when you are ready. Your games are listed below.'}
+            Plan an update or add a task when you are ready. Your games are listed below.
           </EmptyState>
-        ) : (
+        ) : empty ? null : (
           <KpiRow label="Work this week" minTileWidth="9rem">
             <Kpi label="Open tasks" value={formatNumber(data.counts.open)} href={href('/tasks')} />
             <Kpi

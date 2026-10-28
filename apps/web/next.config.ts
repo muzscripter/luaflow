@@ -16,6 +16,44 @@ const config: NextConfig = {
         destination: '/app/:org/updates/:releaseId',
         permanent: true,
       },
+      {
+        source: '/app/:org/library',
+        has: [{ type: 'query', key: 'tab', value: 'experiences' }],
+        destination: '/app/:org/experiences',
+        permanent: false,
+      },
+      {
+        source: '/app/:org/library',
+        has: [{ type: 'query', key: 'tab', value: 'docs' }],
+        destination: '/app/:org/ai?tab=docs',
+        permanent: false,
+      },
+      {
+        source: '/app/:org/library',
+        destination: '/app/:org/ai',
+        permanent: false,
+      },
+      {
+        source: '/app/:org/scheduled',
+        destination: '/app/:org/operations?tab=scheduled',
+        permanent: false,
+      },
+      {
+        source: '/app/:org/automations',
+        destination: '/app/:org/operations?tab=scheduled',
+        permanent: false,
+      },
+      {
+        source: '/app/:org/experiences/found',
+        destination: '/app/:org/experiences?tab=found',
+        permanent: false,
+      },
+      {
+        source: '/app/:org/settings',
+        has: [{ type: 'query', key: 'tab', value: 'usage' }],
+        destination: '/app/:org/billing',
+        permanent: false,
+      },
     ];
   },
   // /v1 is forwarded to the API at request time in proxy.ts.

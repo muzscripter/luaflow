@@ -31,8 +31,9 @@ import { Kbd, Skeleton } from '@/components/ui/misc';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { inboxTargetHref, useInbox, useInboxMutations } from '@/lib/inbox';
+import { messageItems, messageUnread, releaseNoteItems } from '@/lib/inbox-items';
 
-type Filter = 'all' | 'unread' | 'archived';
+type Filter = 'all' | 'unread' | 'news' | 'archived';
 
 const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
   WELCOME: Sparkles,
@@ -45,8 +46,9 @@ const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
 };
 
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: 'Messages' },
   { value: 'unread', label: 'Unread' },
+  { value: 'news', label: "What's new" },
   { value: 'archived', label: 'Archived' },
 ];
 
@@ -56,7 +58,7 @@ const TAG_LABEL: Record<string, string> = { new: 'New', improved: 'Improved', fi
 function InboxView() {
   const { csrfToken } = useOrg();
   const inbox = useInbox();
-  const { mark, readAll } = useInboxMutations(csrfToken);
+  const { mark } = useInboxMutations(csrfToken);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -74,6 +76,9 @@ function InboxView() {
   };
 
   const items = inbox.data?.items ?? [];
+  const messages = messageItems(items);
+  const notes = releaseNoteItems(items);
+  const unreadMessages = messageUnread(items);
   const selected = items.find((item) => item.key === selectedKey) ?? null;
 
   // Opening a message reads it.
@@ -84,9 +89,14 @@ function InboxView() {
     // Runs when the open message changes.
   }, [selected?.key, selected?.read]);
 
-  const visible = items.filter((item) =>
-    filter === 'archived' ? item.archived : !item.archived && (filter === 'all' || !item.read),
-  );
+  const visible =
+    filter === 'news'
+      ? notes.filter((item) => !item.archived)
+      : messages.filter((item) =>
+          filter === 'archived'
+            ? item.archived
+            : !item.archived && (filter === 'all' || !item.read),
+        );
   const open = (key: string | null) => setParams({ item: key });
   const archive = (item: InboxItemDto) => {
     // Like Linear: archiving moves on to the next message.
@@ -154,8 +164,8 @@ function InboxView() {
                 )}
               >
                 {option.label}
-                {option.value === 'unread' && inbox.data?.unread ? (
-                  <span className="ml-1.5 tabular-nums text-fg-2">{inbox.data.unread}</span>
+                {option.value === 'unread' && unreadMessages > 0 ? (
+                  <span className="ml-1.5 tabular-nums text-fg-2">{unreadMessages}</span>
                 ) : null}
               </button>
             ))}
@@ -166,8 +176,13 @@ function InboxView() {
             className="ml-auto"
             aria-label="Mark all read"
             title="Mark all read"
-            disabled={!inbox.data?.unread || readAll.isPending}
-            onClick={() => readAll.mutate()}
+            disabled={unreadMessages === 0 || mark.isPending}
+            onClick={() => {
+              const keys = messages
+                .filter((item) => !item.read && !item.archived)
+                .map((item) => item.key);
+              if (keys.length > 0) mark.mutate({ keys, read: true });
+            }}
           >
             <CheckCheck aria-hidden />
           </Button>
@@ -246,11 +261,13 @@ function ListSkeleton() {
 const EMPTY_TITLE: Record<Filter, string> = {
   all: 'Inbox zero',
   unread: 'All caught up',
+  news: 'No release notes',
   archived: 'Nothing archived',
 };
 const EMPTY_TEXT: Record<Filter, string> = {
-  all: 'Announcements, product updates and replies to your reports will show up here.',
-  unread: 'You have read everything. New messages will show up here.',
+  all: 'Invites, task assignments, alerts and replies to your reports show up here. Release notes are under What’s new.',
+  unread: 'You have read every message. New ones will show up here.',
+  news: 'Product updates ship on the changelog. They do not count as unread messages.',
   archived: 'Archive a message to move it out of your inbox. It stays here.',
 };
 

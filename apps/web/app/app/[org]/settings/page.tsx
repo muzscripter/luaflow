@@ -8,13 +8,11 @@ import {
   type UpdateOrgRequest,
 } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Gift, Loader2, Monitor } from 'lucide-react';
+import { CreditCard, Loader2, Monitor } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AiToolsPanel } from '@/components/app/ai-tools';
-import { PaymentMethodsList, PlanSummary } from '@/components/billing/plan-summary';
-import { useBillingSummary } from '@/lib/billing';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
 import { StudioInstallPanel, StudioSessionsPanel } from '@/components/app/studio-plugin';
 import { FormError } from '@/components/app/form-error';
@@ -44,21 +42,32 @@ const TABS = [
   { value: 'studio', label: 'Studio' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
-  { value: 'usage', label: 'Plan and billing' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
 function SettingsView() {
-  const { can } = useOrg();
+  const { can, href } = useOrg();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'account';
+  const requested = params.get('tab');
+  const tab: Tab = TABS.find((t) => t.value === requested)?.value ?? 'account';
+  useEffect(() => {
+    if (requested === 'usage') router.replace(href('/billing'));
+  }, [requested, href, router]);
   return (
     <>
       <PageHeader
         title="Settings"
         description="Your account, this studio, what you hear about and how ShipLua's AI works for you."
+        actions={
+          <Button asChild variant="secondary" size="sm">
+            <Link href={href('/billing')}>
+              <CreditCard aria-hidden />
+              Plan and billing
+            </Link>
+          </Button>
+        }
       />
       <PageBody className="space-y-6">
         <SegmentedTabs
@@ -93,7 +102,6 @@ function SettingsView() {
               <AssistantSettingsPanel />
             </>
           ) : null}
-          {tab === 'usage' ? <UsageAndBilling /> : null}
         </div>
       </PageBody>
     </>
@@ -123,63 +131,6 @@ function StudioSummary() {
         </div>
       </div>
     </Panel>
-  );
-}
-
-/** The plan at a glance; the full history, plans and gifts are on Plan and billing. */
-function UsageAndBilling() {
-  const { org, href, can } = useOrg();
-  const canSee = can('billing.read');
-  const overview = useBillingSummary(org.id, canSee);
-  if (!canSee) {
-    return (
-      <Panel title="Plan and billing">
-        <p className="text-sm text-fg-2">
-          The studio owner and admins can see the plan and credits. Ask them if AI jobs stop
-          starting.
-        </p>
-      </Panel>
-    );
-  }
-  return (
-    <>
-      <Panel
-        title="Plan and usage"
-        actions={
-          <Button asChild size="sm" variant="secondary">
-            <Link href={href('/billing')}>
-              <CreditCard aria-hidden />
-              Open Plan and billing
-            </Link>
-          </Button>
-        }
-      >
-        <QueryState query={overview} permission="see billing for this studio">
-          {(data) => <PlanSummary data={data} />}
-        </QueryState>
-      </Panel>
-      {can('billing.manage') && overview.data?.payments.enabled ? (
-        <Panel title="Payment methods">
-          <PaymentMethodsList orgId={org.id} enabled />
-        </Panel>
-      ) : null}
-      <Panel title="More">
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="ghost" size="sm">
-            <Link href={href('/billing#gifts')}>
-              <Gift aria-hidden />
-              Gift a plan or credits
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={href('/billing')}>Redeem a code or invite friends</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={href('/settings?tab=ai')}>AI request limits</Link>
-          </Button>
-        </div>
-      </Panel>
-    </>
   );
 }
 
