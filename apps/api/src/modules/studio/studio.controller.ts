@@ -68,6 +68,7 @@ import { aiRateLimit, perBearerKey } from '../../common/rate-limits.js';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
+import { readUploadStream } from '../../common/read-upload.js';
 import {
   ASSISTANT,
   AUDITS,
@@ -202,7 +203,7 @@ export class StudioController {
     @Meta() meta: RequestMeta,
   ): Promise<AuditReportDto> {
     const { ctx, project } = await this.principal(request);
-    const body = snapshotBody(request);
+    const body = await snapshotBody(request);
     return this.audits.runUpload(
       ctx,
       project.id,
@@ -286,7 +287,7 @@ export class StudioController {
     if (!signal) {
       throw new AppError('not_found', 'That problem is no longer listed. Refresh and pick again.');
     }
-    const scripts = readScripts(snapshotBody(request));
+    const scripts = readScripts(await snapshotBody(request));
     return { fix: await this.fixes.request(ctx, { projectId: project.id, signal, scripts }, meta) };
   }
 
@@ -412,11 +413,8 @@ export class StudioController {
 }
 
 /** The plugin's snapshot body as bytes, unzipped when it was sent gzip-encoded. */
-function snapshotBody(request: FastifyRequest): Buffer {
-  const raw = request.body;
-  if (!Buffer.isBuffer(raw) || raw.length === 0) {
-    throw new AppError('validation_failed', 'Send the place snapshot as the request body.');
-  }
+async function snapshotBody(request: FastifyRequest): Promise<Buffer> {
+  const raw = await readUploadStream(request.body, MAX_UPLOAD_BYTES);
   if (request.headers['content-encoding'] !== 'gzip') {
     return raw;
   }

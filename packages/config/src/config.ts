@@ -29,6 +29,8 @@ const EnvSchema = z.object({
     .default(24 * 7),
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
+  /** BullMQ jobs each worker process runs at once, across every queue. Keep low on Starter. */
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Base URL of the web app, used in emailed links. Defaults to the first WEB_ORIGINS entry.
   APP_URL: z.url().optional(),
@@ -179,6 +181,8 @@ export interface AppConfig {
   webOrigins: readonly string[];
   session: { cookieSecure: boolean; ttlDays: number; idleTimeoutHours: number };
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
+  /** Max concurrent BullMQ jobs per worker process (each queue shares this cap). */
+  workerConcurrency: number;
   logLevel: Env['LOG_LEVEL'];
   appUrl: string;
   /** Public MCP endpoint that Claude Code, Codex and Cursor connect to. */
@@ -412,6 +416,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       loginPerMinute: env.LOGIN_RATE_LIMIT_PER_MINUTE,
       globalPerMinute: env.GLOBAL_RATE_LIMIT_PER_MINUTE,
     },
+    workerConcurrency: env.WORKER_CONCURRENCY,
     logLevel: env.LOG_LEVEL,
     appUrl,
     mcpUrl: `${apiPublicUrl}/v1/mcp`,
