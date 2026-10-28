@@ -1,6 +1,5 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
-  AppError,
   AuditRunParamsSchema,
   AuditUploadQuerySchema,
   CreateProjectRequestSchema,
