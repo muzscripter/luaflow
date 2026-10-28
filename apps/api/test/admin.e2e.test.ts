@@ -40,6 +40,17 @@ async function passTwoStep(client: Client) {
   });
 }
 
+async function currentPolicyVersions() {
+  const current = await call(t, null, 'GET', '/v1/auth/policies/current');
+  const docs = current.json<{ documents: { kind: string; version: string }[] }>().documents;
+  const termsVersion = docs.find((d) => d.kind === 'TERMS')?.version;
+  const dataUseVersion = docs.find((d) => d.kind === 'DATA_USE')?.version;
+  if (!termsVersion || !dataUseVersion) {
+    throw new Error('signup test: current policies missing');
+  }
+  return { termsVersion, dataUseVersion };
+}
+
 describe('platform admin API', () => {
   it('requires an invite by default and rolls back refused accounts', async () => {
     await t.db.featureFlag.deleteMany({ where: { key: 'invite_only' } });
@@ -52,6 +63,7 @@ describe('platform admin API', () => {
         email,
         password: PASSWORD,
         displayName: 'Blocked',
+        ...(await currentPolicyVersions()),
       });
       expect(response.statusCode).toBe(403);
       expect(response.cookies).toHaveLength(0);
@@ -225,12 +237,13 @@ describe('platform admin API', () => {
 
   it('runs invite-only sign-up, admin invites and member referral codes', async () => {
     const admin = adminClient;
-    const signupWith = (email: string, accessCode?: string) =>
+    const signupWith = async (email: string, accessCode?: string) =>
       call(t, null, 'POST', '/v1/auth/signup', {
         email,
         password: PASSWORD,
         displayName: 'Invited',
         ...(accessCode !== undefined ? { accessCode } : {}),
+        ...(await currentPolicyVersions()),
       });
 
     expect((await call(t, null, 'GET', '/v1/auth/signup-mode')).json()).toEqual({
@@ -329,15 +342,7 @@ describe('platform admin API', () => {
         email,
         password: PASSWORD,
         displayName: 'Ban Target',
-        ...(await (async () => {
-          const docs = (
-            await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' })
-          ).json<{ documents: { kind: string; version: string }[] }>().documents;
-          return {
-            termsVersion: docs.find((d) => d.kind === 'TERMS')?.version,
-            dataUseVersion: docs.find((d) => d.kind === 'DATA_USE')?.version,
-          };
-        })()),
+        ...(await currentPolicyVersions()),
       },
     });
     expect(signed.statusCode, signed.body).toBe(201);
