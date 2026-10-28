@@ -68,9 +68,16 @@ const EnvSchema = z.object({
   // Must match a redirect URL registered on the Roblox OAuth app exactly.
   ROBLOX_OAUTH_REDIRECT_URI: z.url().optional(),
   ROBLOX_API_BASE_URL: z.url().default('https://apis.roblox.com'),
+  // Owner sets true after Roblox publishes the OAuth app past the 10-user private beta.
+  // Drives the /security marketing badge (Pending Roblox approval → Live). Does not change
+  // encryption or connection behavior.
+  ROBLOX_OAUTH_REVIEWED: booleanString.default(false),
   // "Sign in with …". Roblox reuses the OAuth client above; each is on when its client is set.
   // Redirect URLs to register: <API_PUBLIC_URL>/v1/auth/oauth/<roblox|google>/callback
   ROBLOX_SIGN_IN: booleanString.default(true),
+  // When true, workspace OWNER/ADMIN must have two-step on before org actions. Defaults on in
+  // production; set explicitly in tests that cover the gate.
+  MFA_REQUIRE_PRIVILEGED: booleanString.optional(),
   GOOGLE_OAUTH_CLIENT_ID: z
     .string()
     .optional()
@@ -186,7 +193,11 @@ export interface AppConfig {
     clientSecret: string | undefined;
     redirectUri: string;
     apiBaseUrl: string;
+    /** True once the owner confirms Roblox finished OAuth app review. */
+    oauthReviewed: boolean;
   };
+  /** OWNER/ADMIN must enroll two-step before privileged org actions. */
+  mfaRequirePrivileged: boolean;
   /** OAuth clients for "Sign in with …"; null when not configured. */
   signIn: {
     roblox: { clientId: string; clientSecret: string; redirectUri: string; baseUrl: string } | null;
@@ -413,7 +424,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       clientSecret: env.ROBLOX_OAUTH_CLIENT_SECRET,
       redirectUri,
       apiBaseUrl: env.ROBLOX_API_BASE_URL,
+      oauthReviewed: env.ROBLOX_OAUTH_REVIEWED,
     },
+    mfaRequirePrivileged: env.MFA_REQUIRE_PRIVILEGED ?? isProduction,
     signIn: { roblox: robloxSignIn, google: googleSignIn },
     assistant: {
       provider: assistantProvider,

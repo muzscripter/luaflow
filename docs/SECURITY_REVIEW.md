@@ -10,7 +10,7 @@ analytics queries. CLAUDE.md security rules apply unchanged.
 | ID   | Severity | Title                                                                                    | Plan                                                                                          |
 | ---- | -------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | S-01 | Medium   | ~40 org routes lack a cross-tenant 404 e2e case                                          | Table-driven test per controller; new analytics routes ship with theirs (done for ingest/SDK) |
-| S-02 | Medium   | Trust-admin console accepts a password-only session; `/v1/admin` needs MFA               | Reuse the admin MFA guard on `/v1/admin/trust`                                                |
+| S-02 | Medium   | ~~Trust-admin console accepts a password-only session~~ **Fixed:** `assertAdminSession` requires `mfaVerifiedAt` on trust-admin routes (same wording as `/admin`) | Done |
 | S-03 | Low      | MCP and Studio bearer principals authorized as `user`, so human-only guard never applies | Authorize them as `agent`/`integration` actors; keep draft-only tools                         |
 | S-04 | Low      | 7 single-column FKs between tenant tables                                                | Composite FKs in a follow-up migration                                                        |
 | S-05 | Low      | Org-scoped tables without RLS and no documented reason                                   | Document or enable RLS                                                                        |

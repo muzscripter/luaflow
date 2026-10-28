@@ -10,10 +10,10 @@ All three are checked on the server for every request:
 2. The email is verified.
 3. The current session passed two-step sign-in.
 
-**Production blocker:** two-step sign-in needs encryption keys from a KMS, and production has no
-managed KMS adapter yet (`LOCAL_DEV_KMS_KEY` is refused in production). Until that adapter exists,
-admin tools can only be used locally or in a staging environment. This is deliberate; do not
-relax the two-step requirement.
+Production uses `SHIPLUA_KMS_KEYS` (comma-separated base64 32-byte keys in the `luaflow-shared`
+Render group) as the secret key service that encrypts authenticator secrets and Roblox tokens.
+`LOCAL_DEV_KMS_KEY` is refused in production. A managed AWS KMS adapter can replace it later
+without changing stored envelope formats. Do not relax the two-step requirement.
 
 ## What it shows
 

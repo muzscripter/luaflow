@@ -140,4 +140,4 @@ Untrusted inputs: everything from the browser, webhook bodies until verified, ev
 | 10-user OAuth cap before review     | business blocker for launch, tracked in plan                                                          |
 | RLS not in Phase 1                  | mitigated by composite FKs + repository filters + isolation tests; RLS in Phase 2                     |
 | Email delivery not in Phase 1       | email verification and password reset ship with the mailer in Phase 2; Phase 1 marks users unverified |
-| MFA                                 | TOTP/WebAuthn planned for Phase 2 (required for OWNER/ADMIN before production launch)                 |
+| MFA                                 | TOTP + recovery codes live when `SHIPLUA_KMS_KEYS` is set; required for OWNER/ADMIN (and platform admin sessions) |

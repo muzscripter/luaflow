@@ -4,8 +4,17 @@ import { PageHeader, Prose } from '@/components/site/prose';
 export const metadata: Metadata = { title: 'Data handling' };
 
 const STORED: [string, string, string][] = [
-  ['Account', 'Email, display name, password hash, session hashes', 'While the account exists'],
+  [
+    'Account',
+    'Email, display name, password hash, session hashes, encrypted authenticator secret and hashed recovery codes when two-step is on',
+    'While the account exists',
+  ],
   ['Workspace', 'Name, members and roles, experiences you create', 'While the workspace exists'],
+  [
+    'Roblox connections',
+    'Envelope-encrypted OAuth refresh/access tokens and scoped Open Cloud API keys, bound to the workspace; deleted on disconnect',
+    'While the connection exists',
+  ],
   [
     'Audit runs',
     'File name, SHA-256 hash, size, script and instance counts, duration',

@@ -21,9 +21,9 @@
 
 - [ ] `SHIPLUA_KMS_KEYS` set on Render (MFA, Roblox connections, Roblox analytics in prod); managed KMS later.
 - [ ] SMTP configured (invites, anomaly emails).
-- [ ] Roblox OAuth app reviewed and published (10-user cap otherwise).
+- [ ] Roblox OAuth app reviewed and published (10-user cap otherwise); then set `ROBLOX_OAUTH_REVIEWED=true`.
 - [ ] Privacy policy and terms legally reviewed, including player data processing and erasure.
-- [ ] Security findings S-01 and S-02 fixed.
+- [ ] Security finding S-01 fixed (S-02 trust-admin MFA is required on the same path as `/admin`).
 - [ ] SDK published as a Creator Store model and documented install path verified by someone new.
 - [ ] Load test ingestion at 10× expected volume; check p95 against the ADR 0010 trigger.
 - [ ] Market: lawyer's written read on Roblox Terms 10.b for showing public counts, and a question to Roblox developer relations about polling explore-api and games.roblox.com, before `MARKET_SOURCE=roblox` in production (docs/research/MARKET_DATA_SOURCES.md §5).

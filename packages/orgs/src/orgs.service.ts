@@ -39,6 +39,13 @@ export interface OrgsServiceOptions {
   /** Public web origin, for building invite links (no trailing slash). */
   appUrl?: string;
   clock?: () => Date;
+  /**
+   * When true, OWNER/ADMIN must have two-step confirmed before any org action.
+   * Defaults off; production turns it on via MFA_REQUIRE_PRIVILEGED / isProduction.
+   */
+  requirePrivilegedMfa?: boolean;
+  /** Returns whether the user has a confirmed authenticator factor. */
+  isMfaEnabled?: (userId: string) => Promise<boolean>;
 }
 
 export interface OrgIcon {
@@ -58,6 +65,10 @@ export interface MembershipContext {
 }
 
 const NOT_FOUND = 'Organization not found.';
+const MFA_REQUIRED =
+  'Turn on two-step sign-in in Settings → Account before continuing as an owner or admin.';
+
+const PRIVILEGED_ROLES: ReadonlySet<string> = new Set(['OWNER', 'ADMIN']);
 
 // Denials of these actions are security-relevant and go to the audit log.
 const AUDITED_DENIALS: ReadonlySet<Action> = new Set<Action>([
@@ -73,6 +84,8 @@ export class OrgsService {
   private readonly invitationTtlMs: number;
   private readonly maxMemberships: number;
   private readonly appUrl: string;
+  private readonly requirePrivilegedMfa: boolean;
+  private readonly isMfaEnabled: ((userId: string) => Promise<boolean>) | undefined;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -84,6 +97,8 @@ export class OrgsService {
     this.invitationTtlMs = (options.invitationTtlHours ?? 72) * 3_600_000;
     this.maxMemberships = options.maxMembershipsPerUser ?? 20;
     this.appUrl = (options.appUrl ?? 'http://localhost:3000').replace(/\/+$/, '');
+    this.requirePrivilegedMfa = options.requirePrivilegedMfa ?? false;
+    this.isMfaEnabled = options.isMfaEnabled;
   }
 
   /** Resolves the caller's membership. Non-members get "not found" so org ids do not leak. */
@@ -107,6 +122,14 @@ export class OrgsService {
     extra: Omit<AuthorizationRequest, 'actor' | 'role' | 'action'> = {},
     request: RequestMeta = {},
   ): Promise<void> {
+    if (
+      this.requirePrivilegedMfa &&
+      PRIVILEGED_ROLES.has(ctx.membership.role) &&
+      this.isMfaEnabled &&
+      !(await this.isMfaEnabled(ctx.membership.userId))
+    ) {
+      throw new AppError('forbidden', MFA_REQUIRED);
+    }
     const decision = authorize({
       actor: { type: 'user', userId: ctx.membership.userId },
       role: ctx.membership.role,

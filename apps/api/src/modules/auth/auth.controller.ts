@@ -226,16 +226,22 @@ export class AuthController {
   }
 
   @Get('me')
-  me(@Auth() auth: RequestAuth): AuthResponse {
+  async me(@Auth() auth: RequestAuth): Promise<AuthResponse> {
     // Only decides whether the admin link shows; every admin route re-checks email and MFA.
     const platformAdmin =
       auth.user.emailVerifiedAt !== null &&
       this.config.platformAdmins.includes(auth.user.email.toLowerCase());
+    const [mfaEnabled, privilegedMfaRequired] = await Promise.all([
+      this.mfa.isEnabled(auth.user.id),
+      this.mfa.holdsPrivilegedRole(auth.user.id),
+    ]);
     return {
       user: toUserDto(auth.user),
       csrfToken: auth.csrfToken,
       platformAdmin,
       emailDelivery: this.config.mail.smtpUrl !== undefined || !this.config.isProduction,
+      mfaEnabled,
+      privilegedMfaRequired,
     };
   }
 

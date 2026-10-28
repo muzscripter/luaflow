@@ -41,3 +41,18 @@ export const ContactRequestSchema = z
   })
   .strict();
 export type ContactRequest = z.infer<typeof ContactRequestSchema>;
+
+/**
+ * Public /security page badges. Never includes keys, client ids, or other secrets — only
+ * whether the control is live, waiting on Roblox app review, or off because the key service
+ * is not configured.
+ */
+export const SecurityControlStateSchema = z.enum(['live', 'pending_approval', 'unavailable']);
+export type SecurityControlState = z.infer<typeof SecurityControlStateSchema>;
+
+export const PublicSecurityControlsSchema = z.object({
+  twoFactor: SecurityControlStateSchema,
+  robloxAccess: SecurityControlStateSchema,
+  keyService: z.enum(['configured', 'missing']),
+});
+export type PublicSecurityControls = z.infer<typeof PublicSecurityControlsSchema>;
