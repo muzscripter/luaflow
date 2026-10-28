@@ -4,8 +4,10 @@ import {
   type InboxItemDto,
   type InboxMarkRequest,
   type InboxResponse,
+  type WhatsNewResponse,
 } from '@luaflow/contracts';
-import { withTenant, type DatabaseClient } from '@luaflow/db';
+import { uuidv7 } from '@luaflow/security';
+import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 
 /** An unusual game number, already grouped and worded (built in @luaflow/analytics). */
 export interface InboxAlert {
@@ -67,8 +69,9 @@ const REPORT_STATUS_WORD: Record<string, string> = {
 
 /**
  * A Linear-style inbox for one person. Items are assembled on read from what already exists
- * (a welcome note, announcements, the changelog, updates on their reports, pending invitations);
- * only read and archive state is stored.
+ * (a welcome note, announcements, updates on their reports, pending invitations, and messages
+ * addressed to them). Release notes are not included; they are What's new. Only read and
+ * archive state is stored for the assembled items.
  */
 export class InboxService {
   private readonly clock: () => Date;
@@ -124,6 +127,34 @@ export class InboxService {
         }),
       ),
     );
+  }
+
+  /** Product release notes, with their own read state so they do not count as inbox unread. */
+  async whatsNew(user: InboxUser): Promise<WhatsNewResponse> {
+    const now = this.clock();
+    const freshSince = new Date(user.createdAt.getTime() - BACKFILL_MS);
+    const keys = CHANGELOG.map((entry) => `whatsnew:${entry.id}`);
+    const states = await this.db.inboxState.findMany({
+      where: { userId: user.id, itemKey: { in: keys } },
+    });
+    const readKeys = new Set(states.filter((state) => state.readAt).map((state) => state.itemKey));
+    const items = CHANGELOG.map((entry) => {
+      const createdAt = new Date(
+        Math.min(new Date(`${entry.date}T12:00:00Z`).getTime(), now.getTime()),
+      );
+      const fresh = createdAt >= freshSince;
+      const read = readKeys.has(`whatsnew:${entry.id}`) || !fresh;
+      return {
+        id: entry.id,
+        date: entry.date,
+        title: entry.title,
+        summary: entry.summary,
+        changes: entry.changes.map((change) => ({ tag: change.tag, text: change.text })),
+        createdAt: createdAt.toISOString(),
+        read,
+      };
+    });
+    return { items, unread: items.filter((item) => !item.read).length };
   }
 
   async markAllRead(user: InboxUser): Promise<void> {
@@ -245,7 +276,7 @@ export class InboxService {
       preview: 'Four steps to get your studio set up.',
       body: [
         'ShipLua keeps your Roblox studio’s work in one place: tasks and releases, game numbers from Roblox, Guardian code reviews, and an AI that can read all of it.',
-        'These steps take a few minutes each. Announcements, product updates and replies to your bug reports will land in this inbox.',
+        'These steps take a few minutes each. Replies, invitations and messages from the ShipLua team land in this inbox. Product updates are under What’s new.',
       ],
       bullets: [],
       actions: [
@@ -277,37 +308,29 @@ export class InboxService {
       createdAt: user.createdAt.toISOString(),
     };
 
-    const changelogSince = new Date(user.createdAt.getTime() - BACKFILL_MS);
-    const changelog: Draft[] = CHANGELOG.filter(
-      (entry) => new Date(`${entry.date}T23:59:59Z`) >= changelogSince,
-    ).map((entry) => ({
-      key: `changelog:${entry.id}`,
-      kind: 'CHANGELOG',
-      title: entry.title,
-      preview: entry.summary,
-      body: [entry.summary],
-      bullets: entry.changes.map((change) => ({ tag: change.tag, text: change.text })),
-      actions: [
-        {
-          label: 'Full changelog',
-          description: 'Every release, newest first.',
-          target: 'changelog',
-        },
-      ],
-      link: null,
-      level: 'NEW',
-      from: 'ShipLua updates',
-      path: null,
-      // Noon UTC on the day it shipped, but never in the future.
-      createdAt: new Date(
-        Math.min(new Date(`${entry.date}T12:00:00Z`).getTime(), now.getTime()),
-      ).toISOString(),
-    }));
+    const messages = await this.db.inboxMessage.findMany({
+      where: { userId: user.id, createdAt: { gte: historySince } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
 
     return [
       welcome,
       ...(await this.studioItems(user, now)),
-      ...changelog,
+      ...messages.map((row): Draft => ({
+        key: `message:${row.id}`,
+        kind: row.kind,
+        title: row.title,
+        preview: row.body.replace(/\s+/g, ' ').slice(0, 180),
+        body: row.body.split(/\n\n+/).filter((paragraph) => paragraph.length > 0),
+        bullets: [],
+        actions: [],
+        link: null,
+        level: null,
+        from: row.fromName,
+        path: row.path,
+        createdAt: row.createdAt.toISOString(),
+      })),
       ...announcements.map((row): Draft => ({
         key: `announcement:${row.id}`,
         kind: 'ANNOUNCEMENT',
@@ -378,5 +401,65 @@ export class InboxService {
         createdAt: row.createdAt.toISOString(),
       })),
     ];
+  }
+}
+
+export interface InboxNotice {
+  kind: 'GIFT' | 'ADMIN';
+  title: string;
+  body: string;
+  fromName?: string;
+}
+
+/**
+ * Writes a message to a studio's owners and admins, or to specific people. Pass the transaction
+ * the grant was made in so the message commits with it.
+ */
+export async function postInboxNotice(
+  tx: TransactionClient,
+  target: { orgId: string } | { userIds: readonly string[] },
+  notice: InboxNotice,
+): Promise<void> {
+  let userIds: string[];
+  let path: string | null = null;
+  if ('orgId' in target) {
+    const org = await tx.organization.findUnique({
+      where: { id: target.orgId },
+      select: {
+        slug: true,
+        memberships: {
+          where: {
+            role: { in: ['OWNER', 'ADMIN'] },
+            user: { deletedAt: null, status: 'ACTIVE' },
+          },
+          select: { userId: true },
+        },
+      },
+    });
+    if (!org) return;
+    userIds = org.memberships.map((membership) => membership.userId);
+    path = `/app/${org.slug}/billing`;
+  } else {
+    const people = await tx.user.findMany({
+      where: { id: { in: [...target.userIds] }, deletedAt: null },
+      select: { id: true },
+    });
+    userIds = people.map((person) => person.id);
+  }
+  const title = notice.title.slice(0, 140);
+  const body = notice.body.slice(0, 4000);
+  const fromName = (notice.fromName ?? 'ShipLua').slice(0, 80);
+  for (const userId of userIds) {
+    await tx.inboxMessage.create({
+      data: {
+        id: uuidv7(),
+        userId,
+        kind: notice.kind,
+        title,
+        body,
+        fromName,
+        path,
+      },
+    });
   }
 }

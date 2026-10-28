@@ -32,6 +32,7 @@ const fakeStripe: StripePort = {
   },
   createPortalSession: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/x' }),
   cancelSubscription: () => Promise.reject(new Error('not used here')),
+  changeSubscriptionPlan: () => Promise.reject(new Error('not used here')),
   listPayments: () => Promise.resolve([]),
   listCards: () => Promise.resolve([]),
   createRefund: () => Promise.reject(new Error('not used here')),

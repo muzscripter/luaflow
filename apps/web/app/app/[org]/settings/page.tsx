@@ -30,6 +30,7 @@ import { AgentPersona } from '@/components/settings/agent-persona';
 import { AiDefaults } from '@/components/settings/ai-defaults';
 import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
+import { DeleteAccount } from '@/components/settings/delete-account';
 import { ProfileSettings } from '@/components/settings/profile-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
@@ -80,6 +81,7 @@ function SettingsView() {
               <SignInMethodsPanel />
               <TwoStepSignIn />
               <Sessions />
+              <DeleteAccount />
             </>
           ) : null}
           {tab === 'studio' ? (

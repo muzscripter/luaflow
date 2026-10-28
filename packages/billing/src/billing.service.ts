@@ -53,6 +53,7 @@ import { normalizeCode } from './access.js';
 import { giftDto, isGiftCode, newGiftCode, quoteGift } from './gifts.js';
 import { HOLD_CREDITS, PURPOSE_LABEL } from './pricing.js';
 import type { StaffAccess } from './staff.js';
+import type { NoticePoster } from './notices.js';
 import { verifyStripeWebhook, type StripeEvent, type StripePort } from './stripe.js';
 
 const DAY_MS = 86_400_000;
@@ -87,6 +88,8 @@ export interface BillingServiceOptions {
   notify?: ((notice: BillingNotice) => Promise<void>) | null;
   /** Runs in the webhook transaction after a studio's real (non-zero) payment, e.g. referrals. */
   onPaid?: ((tx: TransactionClient, orgId: string, now: Date) => Promise<void>) | null;
+  /** Tells the studio's owners and admins about a gift or grant, in the same transaction. */
+  notices?: NoticePoster | null;
   clock?: () => Date;
   /** Overrides catalog FREE freeAuditCredits (env FREE_AUDIT_ALLOWANCE). */
   freeAuditAllowance?: number;
@@ -670,6 +673,15 @@ export class BillingService {
           },
           tx,
         );
+        await this.options.notices?.(
+          tx,
+          { orgId },
+          {
+            kind: 'GIFT',
+            title: `${found.credits} credits added`,
+            body: `A beta code added ${found.credits} credits to ${ctx.org.name}. They expire on ${expiresAt.toISOString().slice(0, 10)}.`,
+          },
+        );
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -754,6 +766,21 @@ export class BillingService {
           request,
         },
         tx,
+      );
+      await this.options.notices?.(
+        tx,
+        { orgId },
+        result.kind === 'plan'
+          ? {
+              kind: 'GIFT',
+              title: `Gift: ${planById(result.plan).name}`,
+              body: `${source} upgraded ${ctx.org.name} to ${planById(result.plan).name} until ${result.until.slice(0, 10)}.`,
+            }
+          : {
+              kind: 'GIFT',
+              title: `Gift: ${result.credits} credits`,
+              body: `${source} added ${result.credits} credits to ${ctx.org.name}. They expire on ${result.expiresAt.slice(0, 10)}.`,
+            },
       );
       return result;
     });

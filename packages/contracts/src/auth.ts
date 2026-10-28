@@ -25,6 +25,15 @@ export const SignupRequestSchema = z
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
 
+/** Self-serve account deletion. Password is required when the account has one. */
+export const DeleteAccountRequestSchema = z
+  .object({
+    confirmEmail: EmailSchema,
+    password: PasswordInputSchema.optional(),
+  })
+  .strict();
+export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequestSchema>;
+
 export const LoginRequestSchema = z
   .object({
     email: EmailSchema,

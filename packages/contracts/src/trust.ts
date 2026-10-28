@@ -292,13 +292,16 @@ export const TrustIdParamsSchema = z.object({ id: IdSchema }).strict();
 export const InboxKindSchema = z.enum([
   'WELCOME',
   'ANNOUNCEMENT',
-  'CHANGELOG',
   'REPORT',
   'INVITATION',
   /** A task someone else assigned to you, in one of your studios. */
   'ASSIGNED',
   /** A game number moved far from its usual range, with what happened around it. */
   'ALERT',
+  /** Credits or a plan the team or a gift added. */
+  'GIFT',
+  /** A note from the ShipLua team to this person. */
+  'ADMIN',
 ]);
 export type InboxKindDto = z.infer<typeof InboxKindSchema>;
 
@@ -371,3 +374,21 @@ export const InboxMarkRequestSchema = z
     message: 'Say whether to mark read or archived',
   });
 export type InboxMarkRequest = z.infer<typeof InboxMarkRequestSchema>;
+
+/** Product release notes. Read state is separate from the inbox so it does not affect the badge. */
+export const WhatsNewItemSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  changes: z.array(z.object({ tag: z.string(), text: z.string() })),
+  createdAt: z.iso.datetime(),
+  read: z.boolean(),
+});
+export type WhatsNewItem = z.infer<typeof WhatsNewItemSchema>;
+
+export const WhatsNewResponseSchema = z.object({
+  items: z.array(WhatsNewItemSchema),
+  unread: z.number().int().nonnegative(),
+});
+export type WhatsNewResponse = z.infer<typeof WhatsNewResponseSchema>;

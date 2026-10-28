@@ -5,6 +5,7 @@ import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@ne
 import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import { PUBLIC_ROUTE } from './decorators.js';
+import { requestMeta } from './request-context.js';
 import { sessionCookieName } from './session-cookie.js';
 import { CONFIG, IDENTITY } from './tokens.js';
 import type { AppConfig } from '@luaflow/config';
@@ -35,7 +36,7 @@ export class SessionGuard implements CanActivate {
     ]);
 
     const token = request.cookies[this.cookieName];
-    const session = token ? await this.identity.authenticate(token) : null;
+    const session = token ? await this.identity.authenticate(token, requestMeta(request)) : null;
     if (session) {
       request.auth = session;
     }

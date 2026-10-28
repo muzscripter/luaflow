@@ -472,6 +472,7 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
             {grant.isSuccess ? <p className="text-sm text-fg-3">Granted.</p> : null}
           </form>
           <CompPlanForm studio={studio} csrfToken={csrfToken} />
+          <SubscriptionTools studio={studio} csrfToken={csrfToken} />
           <form onSubmit={onFreeze} className="space-y-3">
             <p className="text-sm font-medium">
               {studio.billing?.frozen ? 'Resume hosted AI' : 'Put hosted AI on hold'}
@@ -579,6 +580,87 @@ function CompPlanForm({ studio, csrfToken }: { studio: StudioDetail; csrfToken: 
       <FormError message={errorText(set.error)} />
       {set.isSuccess ? <p className="text-sm text-fg-3">Saved.</p> : null}
     </form>
+  );
+}
+
+/** Reset ends a paid subscription now. Changing the paid plan waits for Stripe to confirm. */
+function SubscriptionTools({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const reset = useMutation({
+    mutationFn: (body: { reason: string; confirmSlug: string }) =>
+      apiFetch<void>(`/admin/studios/${studio.id}/subscription/reset`, {
+        method: 'POST',
+        body,
+        csrfToken,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  const change = useMutation({
+    mutationFn: (body: { plan: string; reason: string; confirmSlug: string }) =>
+      apiFetch<{ status: string }>(`/admin/studios/${studio.id}/subscription/plan`, {
+        method: 'PUT',
+        body,
+        csrfToken,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  return (
+    <div className="space-y-6">
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          reset.mutate({
+            reason: formText(form, 'reason'),
+            confirmSlug: formText(form, 'confirm'),
+          });
+        }}
+      >
+        <p className="text-sm font-medium">Reset subscription</p>
+        <p className="text-xs text-fg-3">
+          Cancels a paid subscription now, removes a given plan, and clears included credits.
+          Purchased and promotional credits stay.
+        </p>
+        <ConfirmFields slug={studio.slug} idPrefix="reset" />
+        <Button type="submit" variant="danger" disabled={reset.isPending}>
+          Reset to free
+        </Button>
+        <FormError message={errorText(reset.error)} />
+        {reset.isSuccess ? <p className="text-sm text-fg-3">Reset.</p> : null}
+      </form>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          change.mutate({
+            plan: formText(form, 'plan'),
+            reason: formText(form, 'reason'),
+            confirmSlug: formText(form, 'confirm'),
+          });
+        }}
+      >
+        <p className="text-sm font-medium">Change the paid plan</p>
+        <p className="text-xs text-fg-3">
+          Only for a studio that already pays. The new plan shows here after the payment provider
+          confirms it. A studio that does not pay should be given a plan instead.
+        </p>
+        <Field label="Plan" htmlFor="paid-plan">
+          <Select id="paid-plan" name="plan" defaultValue="STUDIO">
+            <option value="CREATOR">Pro</option>
+            <option value="STUDIO">Pro Plus</option>
+            <option value="STUDIO_PRO">Enterprise</option>
+          </Select>
+        </Field>
+        <ConfirmFields slug={studio.slug} idPrefix="paid" />
+        <Button type="submit" disabled={change.isPending}>
+          Change paid plan
+        </Button>
+        <FormError message={errorText(change.error)} />
+        {change.isSuccess ? <p className="text-sm text-fg-3">Requested.</p> : null}
+      </form>
+    </div>
   );
 }
 
@@ -1097,6 +1179,8 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
 function UsersTab({ csrfToken }: { csrfToken: string }) {
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const users = useQuery({
     queryKey: ['admin', 'users', q],
     queryFn: async () =>
@@ -1116,16 +1200,48 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
     const suspended = row.status !== 'DISABLED';
     const reason = window.prompt(
       suspended
-        ? `Suspend ${row.email}? They are signed out everywhere; nothing they made is deleted. Reason:`
-        : `Restore ${row.email}? Reason:`,
+        ? `Ban ${row.email}? They are signed out everywhere and cannot sign in. Nothing they made is deleted. Reason:`
+        : `Lift the ban on ${row.email}? Reason:`,
     );
     if (reason) suspend.mutate({ id: row.id, suspended, reason });
+  }
+
+  function kick(row: UserRow) {
+    const reason = window.prompt(
+      `Sign ${row.email} out of every session? They can sign in again. Reason:`,
+    );
+    if (!reason) return;
+    setActionError(null);
+    apiFetch<void>(`/admin/users/${row.id}/kick`, {
+      method: 'POST',
+      body: { reason },
+      csrfToken,
+    })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }))
+      .catch((error: unknown) => setActionError(errorText(error)));
+  }
+
+  function erase(row: UserRow) {
+    const reason = window.prompt(
+      `Delete ${row.email} and their personal data? Roblox connections they granted are revoked. Reason:`,
+    );
+    if (!reason) return;
+    const confirmEmail = window.prompt(`Type ${row.email} to confirm.`);
+    if (!confirmEmail) return;
+    setActionError(null);
+    apiFetch<{ connectionsRevoked: number }>(`/admin/users/${row.id}/deletion`, {
+      method: 'POST',
+      body: { reason, confirmEmail },
+      csrfToken,
+    })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['admin'] }))
+      .catch((error: unknown) => setActionError(errorText(error)));
   }
 
   return (
     <div className="space-y-4">
       <SearchBox label="Email or name" onSearch={setQ} />
-      <FormError message={errorText(suspend.error)} />
+      <FormError message={errorText(suspend.error) ?? actionError} />
       <Panel bodyClassName="p-0">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-fg-3">
@@ -1150,10 +1266,21 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">{row.studios}</td>
                 <td className="px-4 py-2 text-right">
-                  {row.isAdmin ? null : (
-                    <Button size="sm" variant="ghost" onClick={() => act(row)}>
-                      {row.status === 'DISABLED' ? 'Restore' : 'Suspend'}
-                    </Button>
+                  {row.isAdmin || row.deleted ? null : (
+                    <span className="inline-flex flex-wrap justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => act(row)}>
+                        {row.status === 'DISABLED' ? 'Unban' : 'Ban'}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => kick(row)}>
+                        Kick
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setOpenId(row.id)}>
+                        Sessions
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => erase(row)}>
+                        Delete
+                      </Button>
+                    </span>
                   )}
                 </td>
               </tr>
@@ -1161,7 +1288,185 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
           </tbody>
         </table>
       </Panel>
+      {openId ? <UserSessions userId={openId} csrfToken={csrfToken} /> : null}
+      <IpBans csrfToken={csrfToken} />
     </div>
+  );
+}
+
+function UserSessions({ userId, csrfToken }: { userId: string; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const detail = useQuery({
+    queryKey: ['admin', 'user', userId],
+    queryFn: () =>
+      apiFetch<{
+        email: string;
+        sessions: {
+          id: string;
+          lastSeenAt: string;
+          ipAddress: string | null;
+          userAgent: string | null;
+          device: string | null;
+        }[];
+      }>(`/admin/users/${userId}`),
+  });
+  const banDevice = useMutation({
+    mutationFn: (sessionId: string) => {
+      const reason = window.prompt(
+        'Ban this browser profile? It is a random id stored in that browser, not a hardware id. Another browser or clearing site data is not covered. Reason:',
+      );
+      if (!reason) return Promise.resolve();
+      return apiFetch<void>(`/admin/users/${userId}/sessions/${sessionId}/device-ban`, {
+        method: 'POST',
+        body: { reason },
+        csrfToken,
+      });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  const send = useMutation({
+    mutationFn: (body: { title: string; body: string; reason: string }) =>
+      apiFetch<void>(`/admin/users/${userId}/message`, { method: 'POST', body, csrfToken }),
+  });
+  if (!detail.data) return <p className="text-sm text-fg-3">Loading sessions…</p>;
+  return (
+    <Panel
+      title={`Sessions for ${detail.data.email}`}
+      description="A browser id is not a hardware id. Browsers cannot read a machine id. The id is random, stored in that browser, and changes if they clear site data, use a private window, or switch browsers. An IP ban can hit everyone on a shared network and miss someone whose address changes."
+    >
+      <ul className="space-y-2 text-sm">
+        {detail.data.sessions.length === 0 ? (
+          <li className="text-fg-3">No open sessions.</li>
+        ) : null}
+        {detail.data.sessions.map((session) => (
+          <li key={session.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 text-fg-2">
+              {session.ipAddress ?? 'No IP'} · browser {session.device ?? 'not recorded'} ·{' '}
+              {formatDateTime(session.lastSeenAt)}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!session.device || banDevice.isPending}
+              onClick={() => banDevice.mutate(session.id)}
+            >
+              Ban browser
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-4 space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          send.mutate({
+            title: formText(form, 'title'),
+            body: formText(form, 'body'),
+            reason: formText(form, 'reason'),
+          });
+        }}
+      >
+        <p className="text-sm font-medium">Message this person</p>
+        <Field label="Title" htmlFor="msg-title">
+          <Input id="msg-title" name="title" required maxLength={140} />
+        </Field>
+        <Field label="Message" htmlFor="msg-body">
+          <Input id="msg-body" name="body" required maxLength={4000} />
+        </Field>
+        <Field label="Reason" htmlFor="msg-reason">
+          <Input id="msg-reason" name="reason" required minLength={8} maxLength={200} />
+        </Field>
+        <Button type="submit" disabled={send.isPending}>
+          Send to inbox
+        </Button>
+        <FormError message={errorText(send.error) ?? errorText(banDevice.error)} />
+        {send.isSuccess ? <p className="text-sm text-fg-3">Sent.</p> : null}
+      </form>
+    </Panel>
+  );
+}
+
+function IpBans({ csrfToken }: { csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const bans = useQuery({
+    queryKey: ['admin', 'bans'],
+    queryFn: async () =>
+      (
+        await apiFetch<{
+          items: {
+            id: string;
+            kind: string;
+            subject: string;
+            reason: string;
+            expiresAt: string | null;
+          }[];
+        }>('/admin/bans')
+      ).items,
+  });
+  const add = useMutation({
+    mutationFn: (body: { ip: string; reason: string; expiresInDays: number | null }) =>
+      apiFetch<void>('/admin/bans/ip', { method: 'POST', body, csrfToken }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'bans'] }),
+  });
+  const lift = useMutation({
+    mutationFn: (id: string) => {
+      const reason = window.prompt('Lift this ban? Reason:');
+      if (!reason) return Promise.resolve();
+      return apiFetch<void>(`/admin/bans/${id}/lift`, {
+        method: 'POST',
+        body: { reason },
+        csrfToken,
+      });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  return (
+    <Panel
+      title="Bans"
+      description="Account bans are the Ban button on a person. An IP ban blocks sign-in from that address only. Copy it from their session. Shared networks, mobile carriers and VPNs mean it can affect other people, or stop matching when their address changes."
+    >
+      <form
+        className="mb-4 flex flex-wrap items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const days = formText(form, 'days');
+          add.mutate({
+            ip: formText(form, 'ip'),
+            reason: formText(form, 'reason'),
+            expiresInDays: days ? Number(days) : null,
+          });
+        }}
+      >
+        <Field label="IP address" htmlFor="ban-ip">
+          <Input id="ban-ip" name="ip" required />
+        </Field>
+        <Field label="Reason" htmlFor="ban-reason">
+          <Input id="ban-reason" name="reason" required minLength={8} />
+        </Field>
+        <Field label="Days, or blank" htmlFor="ban-days">
+          <Input id="ban-days" name="days" type="number" min={1} max={3650} />
+        </Field>
+        <Button type="submit" disabled={add.isPending}>
+          Ban IP
+        </Button>
+      </form>
+      <FormError message={errorText(add.error) ?? errorText(lift.error)} />
+      <ul className="space-y-1 text-sm">
+        {(bans.data ?? []).map((ban) => (
+          <li key={ban.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {ban.kind.toLowerCase()} · {ban.subject} · {ban.reason}
+              {ban.expiresAt ? ` · until ${formatDateTime(ban.expiresAt)}` : ''}
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => lift.mutate(ban.id)}>
+              Lift
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 

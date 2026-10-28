@@ -5,6 +5,7 @@ import {
   CalendarRange,
   Inbox,
   LayoutGrid,
+  Sparkles,
   ListTodo,
   Rocket,
   ScrollText,
@@ -29,6 +30,7 @@ export interface NavItem {
 export const NAV_TOP: NavItem[] = [
   { path: '', label: 'Home', icon: LayoutGrid },
   { path: '/inbox', label: 'Inbox', icon: Inbox },
+  { path: '/whats-new', label: "What's new", icon: Sparkles },
   { path: '/ai', label: 'Agent', icon: Send },
   { path: '/market', label: 'Market', icon: TrendingUp },
 ];

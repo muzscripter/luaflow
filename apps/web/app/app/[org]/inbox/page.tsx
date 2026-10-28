@@ -10,11 +10,12 @@ import {
   Bug,
   CheckCheck,
   CircleDot,
+  Gift,
   Inbox as InboxIcon,
   Mail,
   MailOpen,
   Megaphone,
-  Rocket,
+  MessageSquare,
   Sparkles,
   UserPlus,
   type LucideIcon,
@@ -38,11 +39,12 @@ type Filter = 'all' | 'unread' | 'archived';
 const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
   WELCOME: Sparkles,
   ANNOUNCEMENT: Megaphone,
-  CHANGELOG: Rocket,
   REPORT: Bug,
   INVITATION: UserPlus,
   ASSIGNED: CircleDot,
   ALERT: Activity,
+  GIFT: Gift,
+  ADMIN: MessageSquare,
 };
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -257,7 +259,7 @@ const EMPTY_TITLE: Record<Filter, string> = {
   archived: 'Nothing archived',
 };
 const EMPTY_TEXT: Record<Filter, string> = {
-  all: 'Announcements, product updates and replies to your reports will show up here.',
+  all: 'Replies, invitations and messages from the ShipLua team show up here.',
   unread: 'You have read everything. New messages will show up here.',
   archived: 'Archive a message to move it out of your inbox. It stays here.',
 };
