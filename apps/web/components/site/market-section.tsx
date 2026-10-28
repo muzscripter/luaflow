@@ -103,12 +103,12 @@ export function MarketSection() {
         </div>
         <div className="site-reveal order-1 lg:order-2">
           <p className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-1 text-xs font-medium text-accent">
-            Free with any account
+            Free discovery · any account
           </p>
           <h2 className="t-hero-2 max-w-[14ch]">See what&rsquo;s taking off on Roblox.</h2>
           <p className="t-lead mt-4 max-w-[44ch]">
-            Market tracks public Roblox games so you can spot a trend early, study what works, and
-            find your next idea.
+            Start with Market before you connect a game. Spot a trend early, study what works, and
+            find your next idea &mdash; free with signup.
           </p>
           <ul className="site-stagger mt-8 space-y-5">
             {POINTS.map((point) => (

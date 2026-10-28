@@ -47,13 +47,13 @@ export default function StudiosPage() {
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-8 sm:pt-8">
-        <p className="text-xs font-medium text-accent">Studios</p>
+        <p className="text-xs font-medium text-accent">shipLua</p>
         <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em]">
-          Pick a studio
+          Your studios
         </h1>
         <p className="mt-2 max-w-xl text-sm text-fg-2">
-          Each studio has its own games, team and billing. Change a studio’s icon and Roblox group
-          in its Settings.
+          Open a studio to reach Home — tasks, Market, Agent and live game numbers. Each studio has
+          its own games, team and billing.
         </p>
         <div className="mt-8">
           <QueryState query={orgs} loading={<LoadingState />}>

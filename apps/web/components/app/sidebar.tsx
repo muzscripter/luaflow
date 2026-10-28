@@ -32,6 +32,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DropdownMenu, HoverCard, Tooltip } from 'radix-ui';
 import { Suspense, useState, type ReactNode } from 'react';
+import { LogoMark } from '@/components/brand';
 import { ProfilePlanCard, ProfilePlanLine } from '@/components/billing/profile-plan-card';
 import { SidebarLibrary } from '@/components/library/sidebar-library';
 import { InboxBadge } from '@/components/trust/inbox-badge';
@@ -311,6 +312,16 @@ export function SidebarContents({
         </nav>
       )}
       <div className={cn('flex items-center gap-1 pb-2.5', rail ? 'flex-col px-2' : 'px-2.5')}>
+        <RailHint rail={rail} label="shipLua home">
+          <Link
+            href="/"
+            aria-label="shipLua home"
+            className={cn(iconButton, rail && 'size-8')}
+            onClick={onNavigate}
+          >
+            <LogoMark className="size-4" />
+          </Link>
+        </RailHint>
         <UserMenu rail={rail} />
         <HelpMenu rail={rail} />
       </div>
