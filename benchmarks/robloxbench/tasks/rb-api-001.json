@@ -10,8 +10,6 @@
     "answer": "x-api-key",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "open-cloud"
-  ],
+  "tags": ["open-cloud"],
   "created": "2026-10-28"
 }

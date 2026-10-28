@@ -171,14 +171,14 @@ export default function FeaturesPage() {
           moment, so both groups live through the same outside world and the gap between them is the
           change itself.
         </p>
-        <ul className="site-stagger mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ul className="mt-10 grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
           {STANDOUT.map(({ icon: Icon, title, body, code, needs }) => (
-            <li key={title} className="flex flex-col rounded-xl bg-surface p-6 hairline">
+            <li key={title} className="flex h-full flex-col rounded-xl bg-surface p-6 hairline">
               <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-accent">
                 <Icon className="size-4" aria-hidden />
               </span>
               <h3 className="mt-4 text-[17px] font-semibold tracking-[-0.02em] text-fg">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-fg-2">{body}</p>
+              <p className="mt-2 flex-1 text-[15px] leading-6 text-fg-2">{body}</p>
               {code ? (
                 <code className="mt-4 w-fit max-w-full overflow-x-auto rounded-md bg-bg px-2.5 py-1.5 font-mono text-2xs text-fg-2 hairline">
                   {code}
@@ -191,19 +191,23 @@ export default function FeaturesPage() {
       </section>
 
       <section aria-labelledby="basics" className="mt-24">
-        <h2 id="basics" className="t-h2 site-reveal">
+        <h2 id="basics" className="t-h2">
           The basics, done properly
         </h2>
         <div className="mt-10 space-y-12">
           {BASICS.map((group) => (
             <div key={group.group}>
               <h3 className="text-sm font-medium text-fg-2">{group.group}</h3>
-              <ul className="site-stagger mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-xl bg-line hairline sm:grid-cols-2 lg:grid-cols-4">
+              {/* Divided grid: one shared outline, no staggered reveal partial borders. */}
+              <ul className="mt-4 grid grid-cols-1 overflow-hidden rounded-xl shadow-[inset_0_0_0_1px_var(--color-line)] sm:grid-cols-2 lg:grid-cols-4">
                 {group.items.map(({ icon: Icon, title, body, needs }) => (
-                  <li key={title} className="flex flex-col bg-bg p-5">
+                  <li
+                    key={title}
+                    className="flex h-full flex-col border-line bg-surface p-5 shadow-[inset_0_0_0_1px_var(--color-line)]"
+                  >
                     <Icon className="size-4 text-fg-3" aria-hidden />
                     <p className="mt-3 text-sm font-medium text-fg">{title}</p>
-                    <p className="mt-1.5 text-[13px] leading-5 text-fg-3">{body}</p>
+                    <p className="mt-1.5 flex-1 text-[13px] leading-5 text-fg-3">{body}</p>
                     {needs ? (
                       <p className="mt-auto pt-3 font-mono text-2xs text-fg-4">{needs}</p>
                     ) : null}

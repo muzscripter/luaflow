@@ -9,8 +9,9 @@ const COLUMNS = [
       { href: '/#brain', label: 'Brain demo' },
       { href: '/research', label: 'Intelligence Lab' },
       { href: '/#market', label: 'Market' },
+      { href: '/#benchmark', label: 'RobloxBench' },
       { href: '/roadmap', label: 'Roadmap' },
-      { href: '/#agents', label: 'Coding agents' },
+      { href: '/docs/ai-tools', label: 'Coding agents' },
       { href: '/experiences', label: 'Experiences' },
       { href: '/pricing', label: 'Pricing' },
     ],
@@ -71,7 +72,7 @@ export function SiteFooter() {
       <div className="site-rule mx-auto max-w-[1200px]" />
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs text-fg-3 sm:px-6">
         <span>© {new Date().getFullYear()} shipLua</span>
-        <span>Early access</span>
+        <span className="text-fg-4">Early access</span>
         <p className="w-full text-fg-4">
           Game icons and player counts are public Roblox data. Games shown are examples, not shipLua
           customers.

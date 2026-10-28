@@ -1,8 +1,4 @@
-import {
-  CREDIT_PACKS,
-  type BillingCatalogDto,
-  type CreditPackId,
-} from '@luaflow/contracts';
+import { CREDIT_PACKS, type BillingCatalogDto, type CreditPackId } from '@luaflow/contracts';
 import type { BillingPlan } from '@luaflow/db';
 import {
   DEFAULT_FREE_AUDIT_CREDITS,
@@ -39,8 +35,7 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
   return {
     plans: PLANS.map((plan) => {
       const resolved = entitlementsForPlan(plan.id, {
-        freeAuditAllowance:
-          plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
+        freeAuditAllowance: plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
       });
       return {
         id: plan.id,

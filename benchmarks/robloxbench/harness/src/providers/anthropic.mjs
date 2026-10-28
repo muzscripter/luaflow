@@ -6,7 +6,10 @@ export function createAnthropicProvider({ apiKey, model }) {
     id: 'anthropic',
     model,
     async complete(messages, { temperature = 0 } = {}) {
-      const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+      const system = messages
+        .filter((m) => m.role === 'system')
+        .map((m) => m.content)
+        .join('\n\n');
       const userMessages = messages
         .filter((m) => m.role !== 'system')
         .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));

@@ -58,7 +58,7 @@ function Spark({ hue, seed }: { hue: number; seed: number }) {
 export function MarketSection() {
   return (
     <section id="market" className="scroll-mt-14">
-      <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 py-20 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 py-24 sm:px-6 md:py-28 lg:grid-cols-2 lg:gap-14">
         <div className="site-reveal order-2 lg:order-1">
           <figure
             aria-label="Example Market list of rising games"
@@ -97,14 +97,8 @@ export function MarketSection() {
               ))}
             </ul>
           </figure>
-          <p className="mt-3 text-center text-xs text-fg-3">
-            Example list. Game names and numbers are made up.
-          </p>
         </div>
         <div className="site-reveal order-1 lg:order-2">
-          <p className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-1 text-xs font-medium text-accent">
-            Free with any account
-          </p>
           <h2 className="t-hero-2 max-w-[14ch]">See what&rsquo;s taking off on Roblox.</h2>
           <p className="t-lead mt-4 max-w-[44ch]">
             Market tracks public Roblox games so you can spot a trend early, study what works, and
@@ -112,7 +106,7 @@ export function MarketSection() {
           </p>
           <div className="mt-6 border-l-2 border-accent pl-4">
             <h3 className="text-sm font-medium text-fg">Market trend insights · Coming soon</h3>
-            <p className="mt-2 text-sm leading-6 text-fg-2">
+            <p className="mt-2 text-[15px] leading-6 text-fg-2">
               Go beyond discovery with upcoming insights into rising games, genre momentum and
               shifts in player interest across Roblox.
             </p>
@@ -127,26 +121,29 @@ export function MarketSection() {
             {POINTS.map((point) => (
               <li key={point.title} className="flex gap-3">
                 <point.icon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-                <span className="text-sm leading-6 text-fg-2">
+                <span className="text-[15px] leading-6 text-fg-2">
                   <span className="font-medium text-fg">{point.title}.</span> {point.body}
                 </span>
               </li>
             ))}
           </ul>
-          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/signup"
               className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:bg-brand/90"
             >
-              Browse Market free <ArrowRight className="size-4" aria-hidden />
+              Start free <ArrowRight className="size-4" aria-hidden />
             </Link>
-            <Link href="/pricing" className="text-sm text-fg-2 underline underline-offset-4">
-              What paid plans add
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-fg-2 hairline hover:bg-surface-2 hover:text-fg"
+            >
+              Sign in
             </Link>
           </div>
           <p className="mt-4 text-xs leading-5 text-fg-4">
-            Search, trending and compare are free. Some opportunity details unlock on paid plans.
-            Public numbers only: no revenue or retention for other studios&rsquo; games.
+            Search, trending and compare are free with any account. Public numbers only: no revenue
+            or retention for other studios&rsquo; games.
           </p>
         </div>
       </div>

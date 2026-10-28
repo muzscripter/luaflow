@@ -22,7 +22,8 @@ export function createMockProvider({ model = 'mock-gold' } = {}) {
 /** Minimal fixtures so `provider=mock` can score a few non-luau tasks locally. */
 function goldForPrompt(prompt) {
   const p = prompt.toLowerCase();
-  if (p.includes('x-api-key') || p.includes('which http header carries the key')) return 'x-api-key';
+  if (p.includes('x-api-key') || p.includes('which http header carries the key'))
+    return 'x-api-key';
   if (p.includes('integer number of minutes')) return '15';
   if (p.includes('refresh tokens single-use')) return 'YES';
   if (p.includes('synchronous') && p.includes('asynchronous')) return 'asynchronous';

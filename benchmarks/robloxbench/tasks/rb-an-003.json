@@ -16,8 +16,6 @@
     },
     "allowExtraKeys": false
   },
-  "tags": [
-    "memory"
-  ],
+  "tags": ["memory"],
   "created": "2026-10-28"
 }

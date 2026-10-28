@@ -17,9 +17,6 @@
     "solutionPath": "solution.luau",
     "runtime": "luau"
   },
-  "tags": [
-    "random",
-    "tables"
-  ],
+  "tags": ["random", "tables"],
   "created": "2026-10-28"
 }

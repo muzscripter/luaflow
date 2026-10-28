@@ -51,15 +51,20 @@ export function CountUp({
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (!('IntersectionObserver' in window)) return;
     const final = formatCount(value, format, decimals);
-    el.textContent = formatCount(0, format, decimals);
+    // Keep the SSR final value visible — never paint 0 before the animation starts.
+    el.textContent = final;
     let frame = 0;
     let timer = 0;
     const run = () => {
+      // Animate from the final value's neighbourhood so the mockup never flashes zero.
+      const from = value;
       const start = performance.now();
       const tick = (now: number) => {
         const t = Math.min(1, (now - start) / duration);
         const eased = 1 - Math.pow(1 - t, 4);
-        el.textContent = t < 1 ? formatCount(value * eased, format, decimals) : final;
+        // Ease from ~92% of the final up to 100% — readable throughout.
+        const current = from * (0.92 + 0.08 * eased);
+        el.textContent = t < 1 ? formatCount(current, format, decimals) : final;
         if (t < 1) frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);

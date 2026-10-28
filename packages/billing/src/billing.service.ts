@@ -245,7 +245,10 @@ export class BillingService {
         if (plan.id !== 'FREE' && prices[plan.id]) purchasable[plan.id] = true;
       }
       for (const pack of TOP_UP_PACKS) {
-        if ((CREDIT_PACKS as readonly string[]).includes(pack.id) && prices[pack.id as CreditPackId]) {
+        if (
+          (CREDIT_PACKS as readonly string[]).includes(pack.id) &&
+          prices[pack.id as CreditPackId]
+        ) {
           purchasable[pack.id as CreditPackId] = true;
         }
       }

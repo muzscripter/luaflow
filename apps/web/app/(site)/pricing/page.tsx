@@ -76,9 +76,10 @@ export default async function PricingPage() {
     <div className="relative isolate overflow-hidden">
       <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-28">
         <div className="mx-auto max-w-3xl text-center motion-safe:animate-fade-up">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1 text-xs text-fg-2 ring-1 ring-white/10">
-            <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-            Early access
+          <p className="mb-4">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-white/[0.04] px-2 py-0.5 text-2xs font-medium text-fg-2 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]">
+              Early access
+            </span>
           </p>
           <h1 className="t-hero">Start free. Pay when the AI earns it.</h1>
           <p className="t-lead mx-auto mt-5 max-w-[56ch]">

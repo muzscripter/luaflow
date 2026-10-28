@@ -17,9 +17,6 @@
     "solutionPath": "solution.luau",
     "runtime": "luau"
   },
-  "tags": [
-    "math",
-    "basics"
-  ],
+  "tags": ["math", "basics"],
   "created": "2026-10-28"
 }

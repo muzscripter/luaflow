@@ -17,8 +17,6 @@
     "solutionPath": "solution.luau",
     "runtime": "luau"
   },
-  "tags": [
-    "rate-limit"
-  ],
+  "tags": ["rate-limit"],
   "created": "2026-10-28"
 }

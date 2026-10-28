@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Alert } from '@/components/ui/alert';
 import { cn } from '@/lib/cn';
 
 /** Long-form text styling for docs and policy pages. */
@@ -65,14 +66,17 @@ export function Callout({
   children: ReactNode;
   tone?: 'neutral' | 'warn';
 }) {
+  // Warn uses the shared Alert (warning) so docs match the theme — not a brown/gold box.
+  if (tone === 'warn') {
+    return (
+      <Alert variant="warning" title={title} className="my-6">
+        {children}
+      </Alert>
+    );
+  }
   return (
-    <aside
-      className={cn(
-        'my-6 rounded-lg p-4 text-sm leading-6 [&_p]:my-0',
-        tone === 'warn' ? 'border border-warn/30 bg-warn/[0.06]' : 'bg-surface hairline',
-      )}
-    >
-      <p className={cn('font-medium', tone === 'warn' ? 'text-warn' : 'text-fg')}>{title}</p>
+    <aside className="my-6 rounded-lg bg-surface p-4 text-sm leading-6 hairline [&_p]:my-0">
+      <p className="font-medium text-fg">{title}</p>
       <div className="mt-1 text-fg-2">{children}</div>
     </aside>
   );

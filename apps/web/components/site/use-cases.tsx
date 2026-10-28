@@ -56,9 +56,9 @@ export const USE_CASES = [
 
 export function UseCaseGrid() {
   return (
-    <ul className="site-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {USE_CASES.map((item) => (
-        <li key={item.title} className="flex flex-col rounded-xl bg-surface p-5 hairline">
+        <li key={item.title} className="flex h-full flex-col rounded-xl bg-surface p-5 hairline">
           <div className="flex items-center gap-2.5">
             <span className="flex size-8 items-center justify-center rounded-lg bg-brand/15">
               <item.icon className="size-4 text-accent" aria-hidden />
@@ -66,10 +66,10 @@ export function UseCaseGrid() {
             <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-fg">{item.title}</h3>
           </div>
           <p className="mt-4 text-sm font-medium text-fg">&ldquo;{item.ask}&rdquo;</p>
-          <p className="mt-2 text-sm leading-6 text-fg-2">{item.body}</p>
+          <p className="mt-2 flex-1 text-[15px] leading-6 text-fg-2">{item.body}</p>
           {'soon' in item ? (
             <p className="mt-auto pt-4">
-              <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-2xs text-fg-3 hairline">
+              <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-2xs text-fg-3 hairline">
                 {item.soon}
               </span>
             </p>
@@ -83,14 +83,14 @@ export function UseCaseGrid() {
 export function UseCases() {
   return (
     <section id="use-cases" className="scroll-mt-14">
-      <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
+      <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-28">
         <div className="site-reveal mx-auto mb-10 max-w-3xl text-center">
           <h2 className="t-hero-2">What shipLua does</h2>
           <p className="t-lead mx-auto mt-3 max-w-[52ch]">
             It reads your game&rsquo;s numbers, tells you what to fix, and helps you test and ship
             the fix. Like having a LiveOps team, without hiring one.
           </p>
-          <p className="mx-auto mt-3 max-w-[52ch] text-sm text-fg-3">
+          <p className="mx-auto mt-3 max-w-[52ch] text-[15px] text-fg-3">
             Easy to use, even if you have never done analytics or LiveOps. Start with a free
             account: 200 AI credits a month, and you don&rsquo;t need to connect a game first.
           </p>

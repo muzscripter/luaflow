@@ -15,8 +15,6 @@
     "answer": "v13",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "crashes"
-  ],
+  "tags": ["crashes"],
   "created": "2026-10-28"
 }

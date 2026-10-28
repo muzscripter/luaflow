@@ -10,11 +10,7 @@ export { Hint } from './hint';
 
 export { CardSeparator, DashCard } from './card';
 export { Kpi, KpiRow, TENTATIVE_HINT, type KpiProps } from './kpi';
-export {
-  MetricCard,
-  type MetricCardProps,
-  type MetricPercentile,
-} from './metric-card';
+export { MetricCard, type MetricCardProps, type MetricPercentile } from './metric-card';
 export { DeltaBadge, type DeltaBadgeProps } from './delta-badge';
 export {
   type Better,
@@ -35,7 +31,11 @@ export {
   strongEndLabel,
 } from './percentile';
 export { PercentileBar, type PercentileBarProps } from './percentile-bar';
-export { BrainBriefingCard, type BrainBriefingAction, type BrainBriefingCardProps } from './brain-briefing-card';
+export {
+  BrainBriefingCard,
+  type BrainBriefingAction,
+  type BrainBriefingCardProps,
+} from './brain-briefing-card';
 export { StatusLivePill, type StatusLivePillProps, type StatusLiveTone } from './status-live-pill';
 export { RelativeTime, type RelativeTimeProps } from './relative-time';
 export { TrendChartCard, type TrendChartCardProps } from './trend-chart-card';

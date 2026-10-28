@@ -202,8 +202,7 @@ function ShipLuaActivity() {
     );
   }
 
-  const empty =
-    projectScheduled.length === 0 && activeRuns.length === 0 && awaiting === 0;
+  const empty = projectScheduled.length === 0 && activeRuns.length === 0 && awaiting === 0;
 
   return (
     <div className="rounded-lg bg-surface px-3 py-2.5 hairline shadow-panel">
@@ -226,9 +225,7 @@ function ShipLuaActivity() {
         />
         <StatusLivePill
           label={
-            activeRuns.length > 0
-              ? `Running · ${activeRuns.length}`
-              : 'No active investigation'
+            activeRuns.length > 0 ? `Running · ${activeRuns.length}` : 'No active investigation'
           }
           tone={activeRuns.length > 0 ? 'accent' : 'idle'}
           pulse={activeRuns.length > 0}
@@ -263,16 +260,14 @@ function ScheduledEventsPanel() {
     .filter((e) => e.status === 'PLANNED' || e.phase === 'live' || e.phase === 'upcoming')
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .slice(0, 5)
-    .map(
-      (e): TimelineItem => ({
-        id: e.id,
-        date: e.startsAt,
-        title: e.name,
-        detail: PHASE_LABEL[e.phase],
-        tone: e.phase === 'live' ? 'ok' : 'accent',
-        href: orgHref(`/liveops/${e.id}`),
-      }),
-    );
+    .map((e): TimelineItem => ({
+      id: e.id,
+      date: e.startsAt,
+      title: e.name,
+      detail: PHASE_LABEL[e.phase],
+      tone: e.phase === 'live' ? 'ok' : 'accent',
+      href: orgHref(`/liveops/${e.id}`),
+    }));
 
   return (
     <DashCard
@@ -430,8 +425,8 @@ function RevenueOverviewPanel() {
           </dl>
           <p className="text-2xs text-fg-3">{revenue.disclaimer}</p>
           <p className="text-2xs text-fg-3">
-            Estimated DevEx or USD conversions are not shown here — only actual Robux from
-            Roblox DailyRevenue.
+            Estimated DevEx or USD conversions are not shown here — only actual Robux from Roblox
+            DailyRevenue.
           </p>
         </div>
       )}
@@ -479,16 +474,14 @@ function HealthSummary() {
   const { project, href } = useExperience();
   const health = useHealth(org.id, project.id);
   const report = health.data?.report;
-  const items = (report?.alerts ?? []).map(
-    (alert, index): TimelineItem => ({
-      id: `${alert.check}:${index}`,
-      date: report?.finishedAt ?? report?.createdAt ?? new Date().toISOString(),
-      title: alert.title,
-      detail: alert.advice,
-      tone: alert.severity === 'high' ? 'danger' : alert.severity === 'medium' ? 'warn' : 'idle',
-      href: href('health'),
-    }),
-  );
+  const items = (report?.alerts ?? []).map((alert, index): TimelineItem => ({
+    id: `${alert.check}:${index}`,
+    date: report?.finishedAt ?? report?.createdAt ?? new Date().toISOString(),
+    title: alert.title,
+    detail: alert.advice,
+    tone: alert.severity === 'high' ? 'danger' : alert.severity === 'medium' ? 'warn' : 'idle',
+    href: href('health'),
+  }));
   return (
     <DashCard
       title="Health"

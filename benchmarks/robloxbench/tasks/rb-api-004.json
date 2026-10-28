@@ -10,8 +10,6 @@
     "answer": "asynchronous",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "analytics"
-  ],
+  "tags": ["analytics"],
   "created": "2026-10-28"
 }

@@ -10,9 +10,6 @@
     "answer": "unsafe",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "remotes",
-    "trust"
-  ],
+  "tags": ["remotes", "trust"],
   "created": "2026-10-28"
 }

@@ -46,7 +46,9 @@ export function CollapsiblePanel({
               {title}
             </FoldTitle>
           </h2>
-          {!folded && description ? <p className="mt-0.5 text-xs text-fg-3">{description}</p> : null}
+          {!folded && description ? (
+            <p className="mt-0.5 text-xs text-fg-3">{description}</p>
+          ) : null}
         </div>
         {!folded && actions ? (
           <div className="flex shrink-0 items-center gap-2">{actions}</div>

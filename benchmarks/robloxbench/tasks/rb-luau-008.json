@@ -17,8 +17,6 @@
     "solutionPath": "solution.luau",
     "runtime": "luau"
   },
-  "tags": [
-    "sorting"
-  ],
+  "tags": ["sorting"],
   "created": "2026-10-28"
 }

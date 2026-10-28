@@ -331,7 +331,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
         <Bell className="hidden size-3.5 text-fg-3 sm:block" aria-hidden />
         <Sparkles className="hidden size-3.5 text-[#6f8dff] sm:block" aria-hidden />
         <Maximize2 className="hidden size-3.5 text-fg-3 sm:block" aria-hidden />
-        <DemoDataBadge label="Example" />
+        <DemoDataBadge />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[188px_minmax(0,1fr)] xl:grid-cols-[188px_minmax(0,1fr)_256px]">
