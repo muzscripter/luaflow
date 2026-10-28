@@ -10,10 +10,7 @@ import { createOpenAICompatibleProvider } from './openai-compatible.mjs';
  */
 export function createProvider(opts = {}) {
   const provider = (opts.provider ?? process.env.ROBLOXBENCH_PROVIDER ?? 'mock').toLowerCase();
-  const model =
-    opts.model ??
-    process.env.ROBLOXBENCH_MODEL ??
-    defaultModel(provider);
+  const model = opts.model ?? process.env.ROBLOXBENCH_MODEL ?? defaultModel(provider);
 
   if (provider === 'mock') {
     return createMockProvider({ model });
@@ -28,7 +25,9 @@ export function createProvider(opts = {}) {
   if (provider === 'openai' || provider === 'openai-compatible') {
     const apiKey = process.env.OPENAI_API_KEY ?? process.env.ROBLOXBENCH_API_KEY;
     if (!apiKey) {
-      throw new Error('OPENAI_API_KEY (or ROBLOXBENCH_API_KEY) is required for OpenAI-compatible providers');
+      throw new Error(
+        'OPENAI_API_KEY (or ROBLOXBENCH_API_KEY) is required for OpenAI-compatible providers',
+      );
     }
     const baseUrl =
       process.env.OPENAI_BASE_URL ??
@@ -36,7 +35,9 @@ export function createProvider(opts = {}) {
       'https://api.openai.com/v1';
     return createOpenAICompatibleProvider({ apiKey, model, baseUrl, id: provider });
   }
-  throw new Error(`Unknown provider "${provider}". Use mock | anthropic | openai | openai-compatible.`);
+  throw new Error(
+    `Unknown provider "${provider}". Use mock | anthropic | openai | openai-compatible.`,
+  );
 }
 
 function defaultModel(provider) {

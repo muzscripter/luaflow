@@ -15,9 +15,6 @@
     },
     "allowExtraKeys": false
   },
-  "tags": [
-    "economy",
-    "purchases"
-  ],
+  "tags": ["economy", "purchases"],
   "created": "2026-10-28"
 }

@@ -10,8 +10,6 @@
     "answer": "15",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "oauth"
-  ],
+  "tags": ["oauth"],
   "created": "2026-10-28"
 }

@@ -10,8 +10,6 @@
     "answer": "yes",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "datastore"
-  ],
+  "tags": ["datastore"],
   "created": "2026-10-28"
 }

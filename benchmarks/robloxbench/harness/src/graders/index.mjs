@@ -46,7 +46,10 @@ function gradeExact(grader, completion) {
   const want = normalize(grader.answer ?? grader.correct, grader.normalize ?? 'trim_lower');
   if (got === want) return { status: 'passed' };
   // Also accept first line / last non-empty line matches for chatty models
-  const lines = got.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = got
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (lines.includes(want) || lines[0] === want || lines[lines.length - 1] === want) {
     return { status: 'passed' };
   }

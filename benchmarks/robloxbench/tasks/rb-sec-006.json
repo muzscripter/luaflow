@@ -10,9 +10,6 @@
     "answer": "yes",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "replication",
-    "secrets"
-  ],
+  "tags": ["replication", "secrets"],
   "created": "2026-10-28"
 }

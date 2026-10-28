@@ -53,7 +53,8 @@ const FAQ = [
         Passwords use Argon2id; sessions are random HttpOnly tokens with only a hash stored; CSRF
         checks run on every change; workspace owners and admins need two-factor when the key service
         is available. Agents only read and draft — a person must approve anything that changes work.
-        More on the <Link className="text-fg underline underline-offset-4" href="/security">
+        More on the{' '}
+        <Link className="text-fg underline underline-offset-4" href="/security">
           security model
         </Link>
         .
@@ -70,7 +71,8 @@ const FAQ = [
       <>
         shipLua uses Roblox’s published OAuth and Open Cloud APIs only, never cookie-only endpoints.
         Our terms require you not to use shipLua for anything that breaks Roblox’s terms or the law.
-        See <Link className="text-fg underline underline-offset-4" href="/terms">
+        See{' '}
+        <Link className="text-fg underline underline-offset-4" href="/terms">
           terms of service
         </Link>
         .
@@ -100,7 +102,8 @@ const FAQ = [
           contact page
         </Link>{' '}
         and we will delete your account or studio, except activity log entries kept for security.
-        See <Link className="text-fg underline underline-offset-4" href="/docs/data-handling">
+        See{' '}
+        <Link className="text-fg underline underline-offset-4" href="/docs/data-handling">
           data handling
         </Link>
         .

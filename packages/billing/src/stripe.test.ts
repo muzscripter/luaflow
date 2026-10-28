@@ -39,12 +39,14 @@ describe('StripeHttp errors', () => {
   });
 
   it('maps generic invalid_request_error without leaking Stripe detail', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(
-      Response.json(
-        { error: { type: 'invalid_request_error', message: 'secret account detail' } },
-        { status: 400 },
-      ),
-    );
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { error: { type: 'invalid_request_error', message: 'secret account detail' } },
+          { status: 400 },
+        ),
+      );
     const stripe = new StripeHttp(`sk_test_${'x'.repeat(24)}`, fetchImpl);
     await expect(
       stripe.createPortalSession({ customer: 'cus_x', returnUrl: 'https://example.com' }),

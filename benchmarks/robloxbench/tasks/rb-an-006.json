@@ -10,8 +10,6 @@
     "answer": "no",
     "normalize": "trim_lower"
   },
-  "tags": [
-    "data-quality"
-  ],
+  "tags": ["data-quality"],
   "created": "2026-10-28"
 }

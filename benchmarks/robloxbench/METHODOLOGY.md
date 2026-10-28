@@ -10,11 +10,11 @@ General code benchmarks (HumanEval, LiveCodeBench) and software-engineering benc
 
 ## Related benchmarks (design debt we borrow)
 
-| Benchmark | What we reuse | What we do not copy blindly |
-| --- | --- | --- |
-| **HumanEval** | Function synthesis + hidden unit tests; pass/fail on execution; short prompts | Python-only puzzles; saturated items; no Roblox APIs |
-| **SWE-bench** | Fail-to-pass framing for bugfix; grade only when tests go red→green without inventing narrative scores | Full Docker repo harness; multi-file agent loops (out of scope for v0.1) |
-| **LiveCodeBench** | Scenario diversity beyond codegen; contamination awareness; skip/filter when an environment piece is unavailable | Contest scrapers and continuous monthly refresh (planned later) |
+| Benchmark         | What we reuse                                                                                                    | What we do not copy blindly                                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **HumanEval**     | Function synthesis + hidden unit tests; pass/fail on execution; short prompts                                    | Python-only puzzles; saturated items; no Roblox APIs                     |
+| **SWE-bench**     | Fail-to-pass framing for bugfix; grade only when tests go red→green without inventing narrative scores           | Full Docker repo harness; multi-file agent loops (out of scope for v0.1) |
+| **LiveCodeBench** | Scenario diversity beyond codegen; contamination awareness; skip/filter when an environment piece is unavailable | Contest scrapers and continuous monthly refresh (planned later)          |
 
 Scoring vocabulary:
 

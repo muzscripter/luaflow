@@ -2,13 +2,7 @@
   "suite": "robloxbench",
   "version": "0.1.0",
   "taskCount": 32,
-  "categories": [
-    "luau_scripting",
-    "api_qa",
-    "bug_fix",
-    "security",
-    "analytics"
-  ],
+  "categories": ["luau_scripting", "api_qa", "bug_fix", "security", "analytics"],
   "tasks": [
     {
       "id": "rb-luau-001",
