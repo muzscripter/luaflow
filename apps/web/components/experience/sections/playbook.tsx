@@ -13,6 +13,7 @@ import {
   type PlaybookCheckItem,
 } from '@luaflow/playbook';
 import { Bot, ChevronDown, ScanSearch, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { GameMemoryPanel } from '@/components/playbook/game-memory';
 import { PityCalculator } from '@/components/playbook/pity-calculator';
@@ -27,6 +28,13 @@ import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatMetric } from '@/lib/insights';
+import {
+  PLAYBOOK_STATUS_LABEL,
+  playbookAnswerLabel,
+  playbookAnswerOptions,
+  playbookRowStatus,
+  type PlaybookRowStatus,
+} from '@/lib/playbook-labels';
 import {
   useDismissPlaybookSuggestion,
   usePlaybookCheck,
@@ -53,15 +61,34 @@ const BAND_LABEL = {
 } as const;
 
 type Option = { value: PlaybookAnswerValueDto; label: string };
-const TRAIT_OPTIONS: Option[] = [
-  { value: 'YES', label: 'Yes' },
-  { value: 'NO', label: 'No' },
-];
-const ITEM_OPTIONS: Option[] = [
-  { value: 'YES', label: 'Have it' },
-  { value: 'NO', label: 'Missing' },
-  { value: 'NOT_A_FIT', label: 'Not a fit' },
-];
+
+const STATUS_CHIP: Record<PlaybookRowStatus, string> = {
+  open: 'text-fg-3 bg-bg-subtle',
+  done: 'text-ok bg-ok/10',
+  missing: 'text-warn bg-warn/10',
+  na: 'text-fg-3 bg-surface-2 line-through decoration-fg-4',
+};
+
+function StatusChip({ status }: { status: PlaybookRowStatus }) {
+  const label =
+    status === 'open'
+      ? 'Open'
+      : status === 'done'
+        ? PLAYBOOK_STATUS_LABEL.YES.short
+        : status === 'missing'
+          ? PLAYBOOK_STATUS_LABEL.NO.short
+          : PLAYBOOK_STATUS_LABEL.NOT_A_FIT.short;
+  return (
+    <span
+      className={cn(
+        'hidden shrink-0 rounded px-1.5 py-0.5 text-2xs font-medium sm:inline',
+        STATUS_CHIP[status],
+      )}
+    >
+      {label}
+    </span>
+  );
+}
 
 /** A small radio row for one answer. Choosing the selected option again clears it. */
 function AnswerToggle({
@@ -104,7 +131,7 @@ function AnswerToggle({
 }
 
 const answerLabel = (value: PlaybookAnswerValueDto, trait: boolean) =>
-  (trait ? TRAIT_OPTIONS : ITEM_OPTIONS).find((option) => option.value === value)?.label ?? value;
+  playbookAnswerLabel(value, trait);
 
 /** One suggested answer under its question: where it came from, and accept or dismiss. */
 function SuggestionLine({
@@ -156,13 +183,18 @@ function FillPanel({
   onAcceptAll: () => void;
 }) {
   const waiting = data.suggestions.length;
+  const scanned = Boolean(data.placeScannedAt);
   return (
     <Panel
       title="Fill in the checklist"
       description={
         waiting > 0
-          ? `${waiting} suggested ${waiting === 1 ? 'answer is' : 'answers are'} waiting below. They count once you accept them.`
-          : 'shipLua suggests answers from your place’s code and the AI; you accept each one.'
+          ? scanned
+            ? `${waiting} ${waiting === 1 ? 'answer' : 'answers'} from your place scan ${waiting === 1 ? 'is' : 'are'} waiting below — accept each to count it.`
+            : `${waiting} suggested ${waiting === 1 ? 'answer is' : 'answers are'} waiting below. They count once you accept them.`
+          : scanned
+            ? 'Your place was scanned. shipLua can suggest more when you use Fill in with AI or Check this place in Studio.'
+            : 'shipLua suggests answers from your place’s code and the AI; you accept each one.'
       }
       actions={
         waiting > 1 && canAnswer ? (
@@ -246,7 +278,27 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
   const save = useSetPlaybookAnswer(org.id, data.project.id, csrfToken);
   const dismiss = useDismissPlaybookSuggestion(org.id, data.project.id, csrfToken);
   const canAnswer = can('project.notes');
+  const [showNa, setShowNa] = useState(false);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const toastedSuggestions = useRef<number | null>(null);
   const suggestion = new Map(data.suggestions.map((item) => [item.itemId, item]));
+
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, '');
+    const itemMatch = /^item=(.+)$/.exec(hash);
+    if (itemMatch?.[1]) setHighlightId(itemMatch[1]);
+  }, []);
+
+  useEffect(() => {
+    const n = data.suggestions.length;
+    if (n > 0 && toastedSuggestions.current !== n) {
+      toastedSuggestions.current = n;
+      toast({
+        title: `${n} suggested ${n === 1 ? 'answer' : 'answers'} from your game`,
+        description: 'Review them on the checklist below and accept what fits.',
+      });
+    }
+  }, [data.suggestions.length, toast]);
   const answer = (itemId: string, value: PlaybookAnswerValueDto | null) =>
     save.mutate(
       { itemId, answer: value },
@@ -279,6 +331,14 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
     return trait !== 'NO' && trait !== 'NOT_A_FIT';
   };
   const hiddenCount = PLAYBOOK_CHECKLIST.filter((item) => !fits(item)).length;
+  const checklistProgress = useMemo(() => {
+    const applicable = PLAYBOOK_CHECKLIST.filter((item) => fits(item));
+    const na = applicable.filter((item) => data.answers[item.id] === 'NOT_A_FIT').length;
+    const active = applicable.filter((item) => data.answers[item.id] !== 'NOT_A_FIT');
+    const done = active.filter((item) => data.answers[item.id] === 'YES').length;
+    return { done, total: active.length, na };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fits() derives from data.answers
+  }, [data.answers]);
   const suggested = (itemId: string, trait: boolean) => {
     const item = suggestion.get(itemId);
     return item && !data.answers[itemId] ? (
@@ -418,85 +478,136 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
 
       {fillFirst ? null : fill}
 
-      <GameMemoryPanel projectId={data.project.id} />
+      <details className="rounded-lg bg-surface hairline shadow-panel" open={fillFirst}>
+        <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-fg hover:bg-surface-2">
+          Setup · About your game, checklist, memory
+          <span className="mt-0.5 block text-xs font-normal text-fg-3">
+            {checklistProgress.done}/{checklistProgress.total} done
+            {checklistProgress.na > 0 ? ` · ${checklistProgress.na} N/A` : ''}
+            {hiddenCount > 0 ? ` · ${hiddenCount} hidden` : ''}. Expand to edit.
+          </span>
+        </summary>
+        <div className="space-y-4 border-t border-line p-4">
+          <GameMemoryPanel projectId={data.project.id} />
 
-      <Panel
-        title="About your game"
-        description="These decide which ideas apply. A solo game gets no clan advice; a game without random rewards gets no pity advice."
-      >
-        <ul className="divide-y divide-line">
-          {GAME_TRAITS.map((trait) => (
-            <li
-              key={trait.id}
-              className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0">
-                <span className="text-sm text-fg-2">{trait.question}</span>
-                {suggested(trait.id, true)}
-              </div>
-              <AnswerToggle
-                label={trait.question}
-                options={TRAIT_OPTIONS}
-                value={data.answers[trait.id]}
-                disabled={!canAnswer}
-                onChange={(value) => answer(trait.id, value)}
-              />
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      <Panel
-        title="Checklist"
-        description={
-          hiddenCount > 0
-            ? `${data.have.length} in place. ${hiddenCount} hidden because they don’t fit this game.`
-            : `${data.have.length} in place.`
-        }
-      >
-        <div className="space-y-6">
-          {PLAYBOOK_TOPICS.map((topic) => {
-            const items = PLAYBOOK_CHECKLIST.filter(
-              (item) => item.topic === topic.id && fits(item),
-            );
-            if (items.length === 0) return null;
-            return (
-              <section key={topic.id} aria-labelledby={`playbook-${topic.id}`}>
-                <h3 id={`playbook-${topic.id}`} className="text-xs font-medium text-fg-3">
-                  {topic.title}
-                </h3>
-                <ul className="mt-2 divide-y divide-line">
-                  {items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
+          <Panel
+            title="About your game"
+            description="These decide which ideas apply. A solo game gets no clan advice; a game without random rewards gets no pity advice."
+          >
+            <ul className="divide-y divide-line">
+              {GAME_TRAITS.map((trait) => {
+                const status = playbookRowStatus(data.answers[trait.id]);
+                return (
+                  <li
+                    key={trait.id}
+                    id={`item-${trait.id}`}
+                    className={cn(
+                      'flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between',
+                      highlightId === trait.id && 'rounded-md bg-brand/5 ring-1 ring-brand/30',
+                    )}
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <StatusChip status={status} />
                       <div className="min-w-0">
-                        <span className="text-sm text-fg-2">{item.question}</span>
-                        {suggested(item.id, false)}
+                        <span className="text-sm text-fg-2">{trait.question}</span>
+                        {suggested(trait.id, true)}
                       </div>
-                      <AnswerToggle
-                        label={item.question}
-                        options={ITEM_OPTIONS}
-                        value={data.answers[item.id]}
-                        disabled={!canAnswer}
-                        onChange={(value) => answer(item.id, value)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+                    </div>
+                    <AnswerToggle
+                      label={trait.question}
+                      options={playbookAnswerOptions(true)}
+                      value={data.answers[trait.id]}
+                      disabled={!canAnswer}
+                      onChange={(value) => answer(trait.id, value)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+
+          <Panel
+            title="Checklist"
+            description={`${checklistProgress.done} of ${checklistProgress.total} done${
+              checklistProgress.na > 0 ? ` · ${checklistProgress.na} marked N/A` : ''
+            }${hiddenCount > 0 ? ` · ${hiddenCount} hidden because they don’t fit` : ''}.`}
+            actions={
+              checklistProgress.na > 0 ? (
+                <Button size="sm" variant="ghost" onClick={() => setShowNa((v) => !v)}>
+                  {showNa ? 'Hide N/A' : 'Show N/A'}
+                </Button>
+              ) : null
+            }
+          >
+            <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-bg-subtle">
+              <div
+                className="h-full rounded-full bg-brand transition-[width]"
+                style={{
+                  width:
+                    checklistProgress.total === 0
+                      ? '0%'
+                      : `${Math.round((checklistProgress.done / checklistProgress.total) * 100)}%`,
+                }}
+              />
+            </div>
+            <div className="space-y-6">
+              {PLAYBOOK_TOPICS.map((topic) => {
+                const items = PLAYBOOK_CHECKLIST.filter(
+                  (item) =>
+                    item.topic === topic.id &&
+                    fits(item) &&
+                    (showNa || data.answers[item.id] !== 'NOT_A_FIT'),
+                );
+                if (items.length === 0) return null;
+                return (
+                  <section key={topic.id} aria-labelledby={`playbook-${topic.id}`}>
+                    <h3 id={`playbook-${topic.id}`} className="text-xs font-medium text-fg-3">
+                      {topic.title}
+                    </h3>
+                    <ul className="mt-2 divide-y divide-line">
+                      {items.map((item) => {
+                        const status = playbookRowStatus(data.answers[item.id]);
+                        return (
+                          <li
+                            key={item.id}
+                            id={`item-${item.id}`}
+                            className={cn(
+                              'flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between',
+                              highlightId === item.id && 'rounded-md bg-brand/5 ring-1 ring-brand/30',
+                            )}
+                          >
+                            <div className="flex min-w-0 flex-1 items-start gap-2">
+                              <StatusChip status={status} />
+                              <div className="min-w-0">
+                                <span className="text-sm text-fg-2">{item.question}</span>
+                                {suggested(item.id, false)}
+                              </div>
+                            </div>
+                            <AnswerToggle
+                              label={item.question}
+                              options={playbookAnswerOptions(false)}
+                              value={data.answers[item.id]}
+                              disabled={!canAnswer}
+                              onChange={(value) => answer(item.id, value)}
+                            />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+            {!canAnswer ? (
+              <p className="mt-4 text-xs text-fg-3">
+                Your role can read the checklist but not answer it.
+              </p>
+            ) : null}
+          </Panel>
+          {traitAnswer('random-items') === 'YES' ? <PityCalculator /> : null}
+          {traitAnswer('sells-items') === 'YES' ? <PriceLadderChecker /> : null}
         </div>
-        {!canAnswer ? (
-          <p className="mt-4 text-xs text-fg-3">
-            Your role can read the checklist but not answer it.
-          </p>
-        ) : null}
-      </Panel>
-      {traitAnswer('random-items') === 'YES' ? <PityCalculator /> : null}
-      {traitAnswer('sells-items') === 'YES' ? <PriceLadderChecker /> : null}
+      </details>
     </>
   );
 }
