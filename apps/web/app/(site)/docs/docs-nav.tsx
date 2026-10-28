@@ -13,7 +13,10 @@ export function DocsNav() {
       className="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto md:flex-col md:gap-5"
     >
       {DOCS_NAV.map((section) => (
-        <div key={section.group} className="flex gap-1 md:flex-col">
+        <div
+          key={section.group}
+          className="flex w-max shrink-0 gap-1 md:w-auto md:shrink md:flex-col"
+        >
           <p className="hidden px-2.5 pb-1 text-xs font-semibold text-fg-2 md:block">
             {section.group}
           </p>
