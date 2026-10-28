@@ -1,4 +1,4 @@
-import type { DocLinkDto } from '@luaflow/contracts';
+import { DOC_KINDS, type DocLinkDto } from '@luaflow/contracts';
 import type { DragEvent } from 'react';
 
 /** Library docs dragged into a message box travel as this type, never as plain text. */
@@ -21,8 +21,9 @@ export function readDocDrag(event: DragEvent): DraggedDoc | null {
     const value = JSON.parse(event.dataTransfer.getData(DOC_DRAG_TYPE)) as Partial<DraggedDoc>;
     return typeof value.id === 'string' &&
       typeof value.title === 'string' &&
-      typeof value.kind === 'string'
-      ? { id: value.id, title: value.title, kind: value.kind as DraggedDoc['kind'] }
+      value.kind !== undefined &&
+      DOC_KINDS.includes(value.kind)
+      ? { id: value.id, title: value.title, kind: value.kind }
       : null;
   } catch {
     return null;
