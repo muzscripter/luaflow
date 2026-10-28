@@ -30,6 +30,7 @@ import { DashCard, Kpi, KpiRow } from '@/components/dash';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { SamplePreview } from '@/components/app/sample-preview';
+import { HomeCustomize } from '@/components/app/home-customize';
 import { SetupChecklist } from '@/components/app/setup-checklist';
 import { Signals } from '@/components/insights/signals';
 import { EmptyState } from '@/components/states';
@@ -42,6 +43,8 @@ import { isActiveRun, useAgentRuns } from '@/lib/agents';
 import { cn } from '@/lib/cn';
 import { displayTitle, useConversations } from '@/lib/conversations';
 import { formatNumber, timeAgo } from '@/lib/format';
+import { defaultHomeLayout, type HomeCardId } from '@/lib/home-layout';
+import { useHomeLayout } from '@/lib/use-home-layout';
 import { useMe, useProjects } from '@/lib/queries';
 import { useFolded } from '@/lib/use-folded';
 import {
@@ -52,6 +55,22 @@ import {
   useCommandCenter,
   useTasks,
 } from '@/lib/work';
+
+/** Cards that sit in the main column vs the right rail. Order within each column follows prefs. */
+const MAIN_CARDS = new Set<HomeCardId>([
+  'games',
+  'proposals',
+  'attention',
+  'signals',
+  'releases',
+]);
+const RAIL_CARDS = new Set<HomeCardId>([
+  'myWork',
+  'activity',
+  'conversations',
+  'runs',
+  'workload',
+]);
 
 export default function CommandCenterPage() {
   const { org } = useOrg();
@@ -96,10 +115,67 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
   const { org, href } = useOrg();
   const me = useMe();
   const tasks = useTasks(org.id);
-  const layout = useShellLayout();
+  const shell = useShellLayout();
+  const { layout, update, isHidden } = useHomeLayout(org.id);
   const firstName = me.data?.user.displayName.split(' ')[0];
   const active = projects.filter((p) => p.status === 'ACTIVE');
   const empty = data.counts.open === 0 && data.releases.length === 0 && data.activity.length === 0;
+  const show = (id: HomeCardId) => !isHidden(id);
+  const ordered = (column: Set<HomeCardId>) =>
+    layout.order.filter((id) => column.has(id) && show(id));
+
+  const gamesCard =
+    active.length > 0 && show('games') ? (
+      <Section
+        title="Games"
+        action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
+        flush
+      >
+        <div className="hidden md:block">
+          <PortfolioTable projects={active} />
+        </div>
+        <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface hairline md:hidden">
+          {active.map((project) => (
+            <li key={project.id}>
+              <Link
+                href={href(`/experiences/${project.id}`)}
+                className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-sm text-fg"
+              >
+                <span className="truncate">{project.name}</span>
+                <ArrowRight className="size-3.5 shrink-0 text-fg-3" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    ) : null;
+
+  const mainCards: Partial<Record<HomeCardId, ReactNode>> = {
+    games: gamesCard,
+    proposals: <Proposals />,
+    attention: <Attention items={data.attention} />,
+    signals: (
+      <Signals
+        title={(list) => (
+          <Section
+            title="Game signals"
+            action={<SectionLink href={href('/analytics')}>Insights</SectionLink>}
+          >
+            {list}
+          </Section>
+        )}
+      />
+    ),
+    releases: <Releases data={data} tasks={tasks.data ?? []} />,
+  };
+
+  const railCards: Partial<Record<HomeCardId, ReactNode>> = {
+    myWork: <MyWork tasks={data.myTasks} />,
+    activity: <ActivityFeed items={data.activity} />,
+    conversations: <RecentConversations />,
+    runs: <ActiveRuns />,
+    workload: <Workload rows={data.workload} />,
+  };
 
   return (
     <>
@@ -108,7 +184,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         title="Home"
         help={{
           title: 'Home',
-          body: 'What needs you today: games, tasks, updates and anything waiting for approval.',
+          body: 'What needs you today: games, tasks, updates and anything waiting for approval. Customize which cards show and in what order.',
           href: '/docs/what-shiplua-does',
         }}
         description={
@@ -122,7 +198,17 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
             {firstName ? ` · Hi, ${firstName}` : ''}
           </span>
         }
-        actions={<QuickActions />}
+        actions={
+          <QuickActions
+            customize={
+              <HomeCustomize
+                layout={layout}
+                onChange={update}
+                onReset={() => update(defaultHomeLayout())}
+              />
+            }
+          />
+        }
       />
       <PageBody width="wide" className="space-y-6">
         <SetupChecklist hasReleases={data.releases.length > 0} />
@@ -140,7 +226,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
                       Browse Market
                     </Link>
                   </Button>
-                  <Button size="sm" variant="primary" onClick={() => layout.setAiOpen(true)}>
+                  <Button size="sm" variant="primary" onClick={() => shell.setAiOpen(true)}>
                     <Sparkles aria-hidden className="size-3.5" />
                     Ask shipLua
                   </Button>
@@ -150,7 +236,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               Plan an update or add a task when you are ready. Your games are listed below.
             </EmptyState>
           )
-        ) : (
+        ) : show('kpis') ? (
           <KpiRow label="Work this week" minTileWidth="9rem">
             <Kpi label="Open tasks" value={formatNumber(data.counts.open)} href={href('/tasks')} />
             <Kpi
@@ -187,66 +273,27 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               hint="Open, last 28 days"
             />
           </KpiRow>
-        )}
+        ) : null}
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-6">
-            {/* The studio's games first, like a portfolio; each opens its own menu. */}
-            {active.length > 0 ? (
-              <Section
-                title="Games"
-                action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
-                flush
-              >
-                {/* The full table is for wide screens; phones get a tap-friendly list. */}
-                <div className="hidden md:block">
-                  <PortfolioTable projects={active} />
-                </div>
-                <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface hairline md:hidden">
-                  {active.map((project) => (
-                    <li key={project.id}>
-                      <Link
-                        href={href(`/experiences/${project.id}`)}
-                        className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-sm text-fg"
-                      >
-                        <span className="truncate">{project.name}</span>
-                        <ArrowRight className="size-3.5 shrink-0 text-fg-3" aria-hidden />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            ) : null}
-            {empty ? null : (
-              <>
-                <Proposals />
-                <Attention items={data.attention} />
-                <Signals
-                  title={(list) => (
-                    <Section
-                      title="Game signals"
-                      action={<SectionLink href={href('/analytics')}>Insights</SectionLink>}
-                    >
-                      {list}
-                    </Section>
-                  )}
-                />
-                <Releases data={data} tasks={tasks.data ?? []} />
-              </>
-            )}
+            {empty
+              ? gamesCard
+              : ordered(MAIN_CARDS).map((id) => <div key={id}>{mainCards[id]}</div>)}
           </div>
           <div className="min-w-0 space-y-6">
-            {empty ? null : (
-              <>
-                <MyWork tasks={data.myTasks} />
-                <ActivityFeed items={data.activity} />
-                {/* Phones keep the overview short: these stay on larger screens. */}
-                <div className="hidden space-y-6 md:block">
-                  <RecentConversations />
-                  <ActiveRuns />
-                  <Workload rows={data.workload} />
-                </div>
-              </>
-            )}
+            {empty
+              ? null
+              : ordered(RAIL_CARDS).map((id) => {
+                  const node = railCards[id];
+                  if (!node) return null;
+                  const desktopOnly =
+                    id === 'conversations' || id === 'runs' || id === 'workload';
+                  return (
+                    <div key={id} className={desktopOnly ? 'hidden md:block' : undefined}>
+                      {node}
+                    </div>
+                  );
+                })}
           </div>
         </div>
       </PageBody>
@@ -255,12 +302,13 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
 }
 
 /** The things people start most, in the page header. */
-function QuickActions() {
+function QuickActions({ customize }: { customize?: ReactNode }) {
   const { href, can } = useOrg();
   const router = useRouter();
-  const layout = useShellLayout();
+  const shell = useShellLayout();
   return (
     <>
+      {customize}
       {can('task.write') ? (
         <NewTaskDialog
           hotkey={false}
@@ -283,7 +331,7 @@ function QuickActions() {
           }
         />
       ) : null}
-      <Button size="sm" variant="primary" onClick={() => layout.setAiOpen(true)}>
+      <Button size="sm" variant="primary" onClick={() => shell.setAiOpen(true)}>
         <Sparkles aria-hidden />
         Ask shipLua
       </Button>
