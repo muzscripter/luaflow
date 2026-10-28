@@ -13,6 +13,7 @@ export const DOCS_NAV = [
     items: [
       { href: '/docs/install-sdk', label: 'Install the SDK' },
       { href: '/docs/track-events', label: 'Track events' },
+      { href: '/docs/funnels', label: 'Funnels' },
       { href: '/docs/player-feedback', label: 'Player feedback' },
     ],
   },

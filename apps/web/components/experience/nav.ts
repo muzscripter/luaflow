@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { ANALYTICS_ROUTES } from '@/lib/analytics-routes';
@@ -64,6 +65,7 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
       ...analytics('Overview'),
       { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
       { slug: 'updates', label: 'Update planner', icon: CalendarClock },
+      { slug: 'funding', label: 'Funding', icon: Wallet },
     ],
   },
   { label: 'Analytics', items: analytics('Analytics') },
@@ -83,6 +85,19 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
     ],
   },
 ];
+
+/** Extra words for command search. The visible label stays the menu name. */
+export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
+  funnels: ['funnel', 'funnels', 'conversion', 'drop-off', 'drop off'],
+  explore: ['query', 'metric', 'chart'],
+  realtime: ['live', 'events', 'debugger'],
+  engagement: ['retention', 'session'],
+  distributions: ['percentile', 'histogram'],
+  monetization: ['revenue', 'robux', 'purchase'],
+  health: ['crash', 'memory', 'fps'],
+  anomalies: ['alert', 'spike'],
+  integration: ['sdk', 'ingest', 'connect'],
+};
 
 /** The label of the section a path is on, for the breadcrumb. */
 export function experienceSectionLabel(slug: string): string {

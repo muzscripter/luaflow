@@ -1,18 +1,7 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { PageBody, PageHeader } from '@/components/app/page-header';
-import { WorkLog } from '@/components/app/work-log';
-
-export default function WorkLogPage() {
-  return (
-    <>
-      <PageHeader
-        title="Work log"
-        description="What your coding agent did for you, and what’s left. Only you see your log."
-      />
-      <PageBody>
-        <WorkLog />
-      </PageBody>
-    </>
-  );
+/** Personal agent sessions are a tab of Logs. */
+export default async function WorkLogRedirect({ params }: { params: Promise<{ org: string }> }) {
+  const { org } = await params;
+  redirect(`/app/${org}/logs?tab=work`);
 }

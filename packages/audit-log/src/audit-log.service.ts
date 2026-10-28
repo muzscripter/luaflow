@@ -78,6 +78,12 @@ export const AUDIT_ACTIONS = [
   'analytics.feedback.deleted',
   'campaign_plan.saved',
   'campaign_plan.deleted',
+  'funding_budget.created',
+  'funding_budget.updated',
+  'funding_budget.deleted',
+  'funding_spend.created',
+  'funding_spend.updated',
+  'funding_spend.deleted',
   'agent_token.created',
   'agent_token.revoked',
   'task_draft.created',
@@ -100,6 +106,7 @@ export const AUDIT_ACTIONS = [
   'billing.payment_failed',
   'billing.payment_reversed',
   'billing.beta_code_redeemed',
+  'billing.demo_started',
   'admin.user_suspended',
   'admin.user_restored',
   'admin.credits_granted',
@@ -143,6 +150,15 @@ export const AUDIT_ACTIONS = [
   'remote_config.updated',
   'remote_config.archived',
   'remote_config.rolled_back',
+  'account.erased',
+  'admin.user_deleted',
+  'admin.user_kicked',
+  'admin.ip_banned',
+  'admin.device_banned',
+  'admin.ban_lifted',
+  'admin.subscription_reset',
+  'admin.subscription_plan_changed',
+  'admin.message_sent',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -154,6 +170,11 @@ export interface RequestMeta {
   ipAddress?: string | null;
   userAgent?: string | null;
   requestId?: string | null;
+  /**
+   * Random id the browser keeps in local storage. Hashed onto the session when one is created.
+   * Not written to the audit log, and not a hardware id.
+   */
+  deviceId?: string | null;
 }
 
 export interface AuditEvent {

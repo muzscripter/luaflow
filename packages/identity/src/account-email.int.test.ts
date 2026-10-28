@@ -132,6 +132,22 @@ describe('password reset', () => {
     expect(fresh.emailVerifiedAt).not.toBeNull();
   });
 
+  it('will not email another reset link until the gap has passed', async () => {
+    const { user } = await newUser();
+    await service.requestPasswordReset(user.email, request);
+    await service.requestPasswordReset(user.email, request);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const first = notifier.sent.filter((item) => item.kind === 'reset' && item.userId === user.id);
+    expect(first).toHaveLength(1);
+
+    now = new Date(now.getTime() + 61_000);
+    await service.requestPasswordReset(user.email, request);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const again = notifier.sent.filter((item) => item.kind === 'reset' && item.userId === user.id);
+    expect(again).toHaveLength(2);
+    expect(again[1]?.token).not.toBe(again[0]?.token);
+  });
+
   it('answers the same for unknown emails and survives delivery failures', async () => {
     await expect(
       service.requestPasswordReset('nobody-here@example.com', request),

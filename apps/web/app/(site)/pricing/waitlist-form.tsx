@@ -1,6 +1,10 @@
 'use client';
 
-import { WaitlistRequestSchema, type WaitlistPlan } from '@luaflow/contracts';
+import {
+  WaitlistRequestSchema,
+  type BillingCatalogDto,
+  type WaitlistPlan,
+} from '@luaflow/contracts';
 import { Check } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -8,9 +12,9 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
 
 const PLANS: { id: WaitlistPlan; label: string }[] = [
-  { id: 'CREATOR', label: 'Pro · $15' },
-  { id: 'STUDIO', label: 'Pro Plus · $39' },
-  { id: 'STUDIO_PRO', label: 'Enterprise · $99' },
+  { id: 'CREATOR', label: 'Pro' },
+  { id: 'STUDIO', label: 'Pro Plus' },
+  { id: 'STUDIO_PRO', label: 'Enterprise' },
 ];
 
 function planFromHash(hash: string): WaitlistPlan | null {
@@ -19,7 +23,11 @@ function planFromHash(hash: string): WaitlistPlan | null {
 }
 
 /** Email capture for paid plans. Nothing here starts a charge. */
-export function WaitlistForm() {
+export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null }) {
+  const plans = PLANS.map((plan) => {
+    const current = catalog?.plans.find((item) => item.id === plan.id);
+    return current ? { id: plan.id, label: `${current.name} · $${current.priceUsdMonthly}` } : plan;
+  });
   const [plan, setPlan] = useState<WaitlistPlan>('CREATOR');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +106,7 @@ export function WaitlistForm() {
         <form noValidate onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
           <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <legend className="sr-only">Plan</legend>
-            {PLANS.map((item) => (
+            {plans.map((item) => (
               <label
                 key={item.id}
                 className={`flex cursor-pointer items-center justify-center rounded-lg px-3 py-2.5 text-center text-sm ring-1 ring-inset ${

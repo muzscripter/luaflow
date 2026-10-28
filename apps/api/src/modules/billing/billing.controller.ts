@@ -7,6 +7,7 @@ import {
   OrgParamsSchema,
   RedeemCodeRequestSchema,
   SpendLimitRequestSchema,
+  type BillingCatalogDto,
   type BillingOverviewDto,
   type CheckoutRequest,
   type GiftCheckoutRequest,
@@ -37,6 +38,13 @@ export class BillingController {
     @Inject(BILLING) private readonly billing: BillingService,
   ) {}
 
+  /** Public plan catalog for pricing / unlock screens. No studio data. */
+  @Public()
+  @Get('billing/catalog')
+  catalog(): BillingCatalogDto {
+    return this.billing.catalog();
+  }
+
   @Get('orgs/:orgId/billing')
   async overview(
     @Auth() auth: RequestAuth,
@@ -53,6 +61,18 @@ export class BillingController {
   ): Promise<UsageSummaryDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.billing.usage(ctx);
+  }
+
+  /** Starts the limited demo overlay (when DEMO_ENABLED). Does not replace Early Access. */
+  @Post('orgs/:orgId/billing/demo')
+  @RouteConfig({ rateLimit: billingRateLimit })
+  async startDemo(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<{ demoUntil: string }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.billing.startDemo(ctx, meta);
   }
 
   @Get('orgs/:orgId/billing/ledger')

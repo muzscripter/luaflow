@@ -1,6 +1,7 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import {
+  DeleteAccountRequestSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
   MfaCodeRequestSchema,
@@ -11,6 +12,7 @@ import {
   SignupRequestSchema,
   VerifyEmailRequestSchema,
   type AuthResponse,
+  type DeleteAccountRequest,
   type ForgotPasswordRequest,
   type LoginRequest,
   type LoginResponse,
@@ -31,6 +33,7 @@ import {
 import {
   toUserDto,
   type AccountEmailService,
+  type AccountErasureService,
   type IdentityService,
   type MfaService,
 } from '@luaflow/identity';
@@ -45,6 +48,7 @@ import { clearSessionCookie, setSessionCookie } from '../../common/session-cooki
 import {
   ACCESS,
   ACCOUNT_EMAIL,
+  ACCOUNT_ERASURE,
   CONFIG,
   IDENTITY,
   LOGGER,
@@ -52,7 +56,7 @@ import {
   REFERRALS,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
-import { authRateLimit } from './auth-rate-limit.js';
+import { authRateLimit, signupRateLimit } from './auth-rate-limit.js';
 
 @Controller('auth')
 export class AuthController {
@@ -64,6 +68,7 @@ export class AuthController {
     @Inject(MFA) private readonly mfa: MfaService,
     @Inject(ACCESS) private readonly access: AccessService,
     @Inject(REFERRALS) private readonly referrals: ReferralService,
+    @Inject(ACCOUNT_ERASURE) private readonly erasure: AccountErasureService,
   ) {}
 
   /** Lets the sign-up page ask for an invite code only when one is needed. */
@@ -86,7 +91,7 @@ export class AuthController {
 
   @Public()
   @Post('signup')
-  @RouteConfig({ rateLimit: authRateLimit })
+  @RouteConfig({ rateLimit: signupRateLimit })
   async signup(
     @Body(new ZodValidationPipe(SignupRequestSchema)) body: SignupRequest,
     @Meta() meta: RequestMeta,
@@ -189,6 +194,26 @@ export class AuthController {
     return { recoveryCodes: await this.mfa.regenerateRecoveryCodes(auth.user.id, body.code, meta) };
   }
 
+  @Post('account/deletion')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async deleteAccount(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(DeleteAccountRequestSchema)) body: DeleteAccountRequest,
+    @Meta() meta: RequestMeta,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    await this.erasure.erase({
+      userId: auth.user.id,
+      confirmEmail: body.confirmEmail,
+      password: body.password,
+      actorUserId: auth.user.id,
+      mode: 'self',
+      request: meta,
+    });
+    clearSessionCookie(reply, this.config);
+  }
+
   @Post('logout')
   @HttpCode(204)
   async logout(
@@ -201,16 +226,22 @@ export class AuthController {
   }
 
   @Get('me')
-  me(@Auth() auth: RequestAuth): AuthResponse {
+  async me(@Auth() auth: RequestAuth): Promise<AuthResponse> {
     // Only decides whether the admin link shows; every admin route re-checks email and MFA.
     const platformAdmin =
       auth.user.emailVerifiedAt !== null &&
       this.config.platformAdmins.includes(auth.user.email.toLowerCase());
+    const [mfaEnabled, privilegedMfaRequired] = await Promise.all([
+      this.mfa.isEnabled(auth.user.id),
+      this.mfa.holdsPrivilegedRole(auth.user.id),
+    ]);
     return {
       user: toUserDto(auth.user),
       csrfToken: auth.csrfToken,
       platformAdmin,
       emailDelivery: this.config.mail.smtpUrl !== undefined || !this.config.isProduction,
+      mfaEnabled,
+      privilegedMfaRequired,
     };
   }
 

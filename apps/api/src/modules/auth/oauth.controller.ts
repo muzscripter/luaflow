@@ -43,7 +43,7 @@ import type { RequestAuth } from '../../common/request-context.js';
 import { setSessionCookie } from '../../common/session-cookie.js';
 import { ACCOUNT_EMAIL, CONFIG, LOGGER, SOCIAL } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
-import { authRateLimit } from './auth-rate-limit.js';
+import { authRateLimit, signupRateLimit } from './auth-rate-limit.js';
 
 const COOKIE_PATH = '/v1/auth/oauth';
 
@@ -173,7 +173,7 @@ export class OAuthController {
   @Public()
   @Post('oauth/finish')
   @HttpCode(201)
-  @RouteConfig({ rateLimit: authRateLimit })
+  @RouteConfig({ rateLimit: signupRateLimit })
   async finish(
     @Body(new ZodValidationPipe(FinishSignupRequestSchema)) body: FinishSignupRequest,
     @Req() request: FastifyRequest,

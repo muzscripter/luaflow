@@ -7,11 +7,15 @@ import {
   type FunnelDefinition,
   type FunnelQuery,
   type FunnelResultDto,
+  type SdkStatusDto,
 } from '@luaflow/contracts';
-import { ArrowDown, ArrowUp, Bookmark, Filter, Play, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bookmark, Filter, Loader2, Play, Plus, X } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AnalyticsEmpty } from '@/components/analytics/empty-reason';
 import { ChartCard, ChartSkeleton } from '@/components/analytics/chart-card';
+import { FunnelAssistant } from '@/components/analytics/funnel-assistant';
 import {
   ControlField,
   ControlsRow,
@@ -42,6 +46,7 @@ import {
   useFunnel,
   useSaveAnalysis,
   useSavedAnalyses,
+  useSdkStatus,
   type DateRangeState,
 } from '@/lib/analytics';
 
@@ -137,24 +142,41 @@ function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () =>
   );
 }
 
+const templateSteps = (): Step[] => [
+  newStep('progression', 'Tutorial:Start'),
+  newStep('progression', 'Tutorial:Complete'),
+];
+
 function FunnelBuilder({ projectId }: { projectId: string }) {
-  const { org, csrfToken, can } = useOrg();
+  const { org, csrfToken, can, href } = useOrg();
   const id = useId();
   const toast = useToast();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const savedParam = params.get('saved') ?? '';
   const saved = useSavedAnalyses(org.id, projectId);
   const save = useSaveAnalysis(org.id, projectId, csrfToken);
-  const [steps, setSteps] = useState<Step[]>(() => [
-    newStep('progression', 'Tutorial:Start'),
-    newStep('progression', 'Tutorial:Complete'),
-  ]);
+  const sdk = useSdkStatus(org.id, projectId);
+  const [steps, setSteps] = useState<Step[]>(templateSteps);
   const [windowHours, setWindowHours] = useState(24);
   const [ordered, setOrdered] = useState(true);
   const [split, setSplit] = useState<FunnelSplit>('none');
   const [range, setRange] = useState<DateRangeState>(() => defaultRange('14d'));
   const [submitted, setSubmitted] = useState<FunnelQuery | null>(null);
   const [errors, setErrors] = useState<Record<number, string>>({});
+  const [origin, setOrigin] = useState<'template' | 'saved' | 'draft'>('template');
   const result = useFunnel(org.id, projectId, csrfToken, submitted);
   const savedFunnels = (saved.data ?? []).filter((s) => s.kind === 'FUNNEL');
+  const appliedSaved = useRef<string | null>(null);
+
+  function rememberSaved(analysisId: string) {
+    const next = new URLSearchParams(params.toString());
+    if (analysisId) next.set('saved', analysisId);
+    else next.delete('saved');
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
 
   const update = (key: number, patch: Partial<Step>) =>
     setSteps((list) => list.map((s) => (s.key === key ? { ...s, ...patch } : s)));
@@ -190,13 +212,37 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
     };
   }
 
+  function applyDefinition(def: FunnelDefinition, query: boolean) {
+    setSteps(def.steps.map((s) => ({ ...newStep(s.category, s.name), label: s.label ?? '' })));
+    setWindowHours(def.windowHours);
+    setOrdered(def.ordered);
+    setErrors({});
+    if (query) setSubmitted({ definition: def, ...resolveRange(range), split });
+  }
+
   function run() {
     const def = definition();
     if (!def) return;
-    setSubmitted({ definition: def, ...resolveRange(range), split });
+    const next = { definition: def, ...resolveRange(range), split };
+    if (submitted && JSON.stringify(submitted) === JSON.stringify(next)) {
+      void result.refetch();
+      return;
+    }
+    setSubmitted(next);
   }
 
   function load(analysisId: string) {
+    if (!analysisId) {
+      setSteps(templateSteps());
+      setWindowHours(24);
+      setOrdered(true);
+      setErrors({});
+      setOrigin('template');
+      setSubmitted(null);
+      appliedSaved.current = '';
+      rememberSaved('');
+      return;
+    }
     const parsed = FunnelDefinitionSchema.safeParse(
       savedFunnels.find((s) => s.id === analysisId)?.definition,
     );
@@ -207,36 +253,73 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
       });
       return;
     }
-    setSteps(
-      parsed.data.steps.map((s) => ({ ...newStep(s.category, s.name), label: s.label ?? '' })),
-    );
-    setWindowHours(parsed.data.windowHours);
-    setOrdered(parsed.data.ordered);
-    setErrors({});
-    setSubmitted({ definition: parsed.data, ...resolveRange(range), split });
+    applyDefinition(parsed.data, true);
+    setOrigin('saved');
+    appliedSaved.current = analysisId;
+    rememberSaved(analysisId);
   }
+
+  useEffect(() => {
+    if (!saved.isSuccess || !savedParam || appliedSaved.current === savedParam) return;
+    const parsed = FunnelDefinitionSchema.safeParse(
+      saved.data?.find((s) => s.id === savedParam && s.kind === 'FUNNEL')?.definition,
+    );
+    if (!parsed.success) return;
+    applyDefinition(parsed.data, true);
+    setOrigin('saved');
+    appliedSaved.current = savedParam;
+  }, [saved.isSuccess, saved.data, savedParam]);
+
+  const openSaved = savedFunnels.find((s) => s.id === savedParam);
+  const stepStatus =
+    origin === 'draft'
+      ? 'Draft from the assistant. Save the funnel to keep it in this menu.'
+      : openSaved
+        ? `Loaded “${openSaved.name}”.`
+        : 'Starting template, not a saved funnel.';
 
   return (
     <div className="space-y-6">
+      <FunnelAssistant
+        projectId={projectId}
+        onApply={(def) => {
+          applyDefinition(def, false);
+          setOrigin('draft');
+          appliedSaved.current = '';
+          rememberSaved('');
+        }}
+      />
       <section className="rounded-lg bg-surface hairline shadow-panel" aria-label="Funnel steps">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-          <h2 className="text-sm font-medium">Steps</h2>
+        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-4 py-2.5">
+          <div>
+            <h2 className="text-sm font-medium">Steps</h2>
+            <p className="mt-0.5 text-2xs text-fg-3">{stepStatus}</p>
+          </div>
           {savedFunnels.length > 0 ? (
-            <Select
-              aria-label="Open a saved funnel"
-              value=""
-              className="w-48 [&>select]:h-7 [&>select]:text-xs"
-              onChange={(event) => load(event.target.value)}
-            >
-              <option value="">Saved funnels…</option>
-              {savedFunnels.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <ControlField label="Saved funnel" htmlFor={`${id}-saved`} className="w-56">
+              <Select
+                id={`${id}-saved`}
+                aria-describedby={`${id}-saved-hint`}
+                value={openSaved ? savedParam : ''}
+                onChange={(event) => load(event.target.value)}
+              >
+                <option value="">Starting template</option>
+                {savedFunnels.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            </ControlField>
           ) : null}
         </header>
+        {savedFunnels.length > 0 ? (
+          <p id={`${id}-saved-hint`} className="border-b border-line px-4 py-2 text-xs text-fg-3">
+            Saved funnels are definitions you stored for this game. The menu shows which one is
+            open. Choosing Starting template puts the tutorial steps back and does not delete a
+            save.
+          </p>
+        ) : null}
         <ol className="divide-y divide-line">
           {steps.map((step, index) => {
             const error = errors[step.key];
@@ -375,24 +458,67 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
               onSave={async ({ name, visibility }) => {
                 const def = definition();
                 if (!def) throw new Error('Fix the steps first');
-                return save.mutateAsync({ kind: 'FUNNEL', name, visibility, definition: def });
+                const created = await save.mutateAsync({
+                  kind: 'FUNNEL',
+                  name,
+                  visibility,
+                  definition: def,
+                });
+                toast.success(
+                  'Funnel saved',
+                  `“${created.name}” is in Saved funnels. The menu stays on it after a reload.`,
+                );
+                setOrigin('saved');
+                appliedSaved.current = created.id;
+                rememberSaved(created.id);
+                return created;
               }}
             />
           ) : null}
-          <Button variant="primary" onClick={run}>
-            <Play aria-hidden />
-            Run funnel
+          <Button
+            variant="primary"
+            onClick={run}
+            disabled={result.isFetching}
+            aria-busy={result.isFetching}
+          >
+            {result.isFetching ? (
+              <Loader2 className="animate-spin" aria-hidden />
+            ) : (
+              <Play aria-hidden />
+            )}
+            {result.isFetching ? 'Running funnel' : 'Run funnel'}
           </Button>
         </div>
       </div>
       {submitted ? (
         <QueryState
           query={result}
-          loading={<ChartSkeleton height={220} />}
+          loading={
+            <div role="status" aria-live="polite" className="space-y-3">
+              <p className="text-sm text-fg-2">Running the funnel…</p>
+              <ChartSkeleton height={220} />
+            </div>
+          }
           notFound={NOT_AVAILABLE}
           permission="read analytics"
         >
-          {(data) => <FunnelResult data={data} windowHours={submitted.definition.windowHours} />}
+          {(data) => (
+            <div className="space-y-3">
+              {result.isFetching ? (
+                <p role="status" className="text-sm text-fg-2">
+                  Running the funnel…
+                </p>
+              ) : null}
+              <FunnelResult
+                data={data}
+                windowHours={submitted.definition.windowHours}
+                projectId={projectId}
+                sdk={sdk.data}
+                sdkPending={sdk.isPending}
+                integrationHref={href(`/experiences/${projectId}/integration`)}
+              />
+            </div>
+          )}
         </QueryState>
       ) : (
         <p className="text-sm text-fg-3">
@@ -403,13 +529,58 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
   );
 }
 
-function FunnelResult({ data, windowHours }: { data: FunnelResultDto; windowHours: number }) {
+function FunnelResult({
+  data,
+  windowHours,
+  projectId,
+  sdk,
+  sdkPending,
+  integrationHref,
+}: {
+  data: FunnelResultDto;
+  windowHours: number;
+  projectId: string;
+  sdk: SdkStatusDto | undefined;
+  sdkPending: boolean;
+  integrationHref: string;
+}) {
+  const { href } = useOrg();
   const empty = data.groups.every((g) => (g.steps[0]?.users ?? 0) === 0);
   if (empty) {
+    if (sdkPending) return <ChartSkeleton height={220} />;
+    if (sdk && (sdk.stage === 'no_key' || sdk.stage === 'waiting_for_first_event')) {
+      return <AnalyticsEmpty reason="no_sdk" projectId={projectId} />;
+    }
+    if (sdk?.stage === 'receiving_test_events') {
+      return (
+        <EmptyState
+          icon={Filter}
+          title="Install the SDK and publish live events"
+          action={
+            <Button asChild size="sm">
+              <Link href={integrationHref}>Connect your game</Link>
+            </Button>
+          }
+        >
+          Funnels count live events. Studio test events are arriving, and no live player has reached
+          step 1. Publish with a live key, or install the SDK if this game is not connected yet.
+        </EmptyState>
+      );
+    }
     return (
-      <EmptyState icon={Filter} title="No player reached the first step">
-        No SDK event matched step 1 in this range. Check the event name in the live debugger, or try
-        a longer range.
+      <EmptyState
+        icon={Filter}
+        title="No player reached the first step"
+        action={
+          <Button asChild size="sm" variant="secondary">
+            <Link href={href(`/experiences/${projectId}/realtime?tab=events`)}>
+              Open the live debugger
+            </Link>
+          </Button>
+        }
+      >
+        No live SDK event matched step 1 in this range. Check the event name in the live debugger,
+        or try a longer range.
       </EmptyState>
     );
   }

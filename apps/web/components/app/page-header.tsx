@@ -1,7 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { cn } from '@/lib/cn';
+import { FeatureHelp, type FeatureHelpInfo } from './feature-help';
 import { usePageTrail, type Crumb } from './top-bar';
 
 /**
@@ -18,6 +20,7 @@ export function PageHeader({
   tabs,
   filters,
   width = 'default',
+  help,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -29,6 +32,8 @@ export function PageHeader({
   /** A FilterBar or other controls that shape the whole page. */
   filters?: ReactNode;
   width?: 'default' | 'wide';
+  /** An (i) tooltip and a Learn more link to /docs. */
+  help?: FeatureHelpInfo;
 }) {
   usePageTrail(title, crumbs);
   return (
@@ -36,9 +41,22 @@ export function PageHeader({
       <div className={cn(pageWidth(width), 'pt-5', filters ? 'pb-3' : tabs ? 'pb-0' : 'pb-4')}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold tracking-[-0.015em]">{title}</h1>
+            <div className="flex items-center gap-1.5">
+              <h1 className="truncate text-lg font-semibold tracking-[-0.015em]">{title}</h1>
+              {help ? <FeatureHelp help={help} /> : null}
+            </div>
             {description ? (
-              <p className="mt-1 max-w-2xl text-[13px] text-fg-2">{description}</p>
+              <p className="mt-1 max-w-2xl text-[13px] text-fg-2">
+                {description}
+                {help ? (
+                  <>
+                    {' '}
+                    <Link href={help.href} className="text-fg underline underline-offset-4">
+                      Learn more
+                    </Link>
+                  </>
+                ) : null}
+              </p>
             ) : null}
             {meta ? (
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-3">
@@ -57,9 +75,15 @@ export function PageHeader({
   );
 }
 
-/** Text pages keep a readable measure; analytics and tables use the full panel. */
+/**
+ * One content width for the dashboard. Default and wide share the same horizontal padding so
+ * pages line up; wide only grows the cap for tables.
+ */
 export function pageWidth(width: 'default' | 'wide' = 'default') {
-  return cn('mx-auto px-4 sm:px-6', width === 'wide' ? 'max-w-[1600px]' : 'max-w-6xl lg:px-8');
+  return cn(
+    'mx-auto w-full px-4 sm:px-6 lg:px-8',
+    width === 'wide' ? 'max-w-[1600px]' : 'max-w-[1360px]',
+  );
 }
 
 export function PageBody({

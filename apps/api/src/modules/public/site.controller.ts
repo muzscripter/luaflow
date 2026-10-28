@@ -1,7 +1,9 @@
+import type { AppConfig } from '@luaflow/config';
 import {
   ContactRequestSchema,
   WaitlistRequestSchema,
   type ContactRequest,
+  type PublicSecurityControls,
   type ShowcaseResponse,
   type WaitlistRequest,
 } from '@luaflow/contracts';
@@ -10,8 +12,9 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../../common/decorators.js';
-import { CONTACT, SHOWCASE, WAITLIST } from '../../common/tokens.js';
+import { CONFIG, CONTACT, SHOWCASE, WAITLIST } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+import { publicSecurityControls } from './security-controls.js';
 
 export const contactRateLimit = {
   max: 5,
@@ -32,6 +35,7 @@ export class SiteController {
     @Inject(SHOWCASE) private readonly showcase: ShowcaseService | null,
     @Inject(CONTACT) private readonly contact: ContactService,
     @Inject(WAITLIST) private readonly waitlist: WaitlistService,
+    @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
   @Public()
@@ -48,6 +52,14 @@ export class SiteController {
       };
     }
     return this.showcase.get();
+  }
+
+  /** Badges for the public /security page (no secrets). */
+  @Public()
+  @Get('security')
+  security(@Res({ passthrough: true }) reply: FastifyReply): PublicSecurityControls {
+    void reply.header('cache-control', 'public, max-age=60');
+    return publicSecurityControls(this.config);
   }
 
   @Public()

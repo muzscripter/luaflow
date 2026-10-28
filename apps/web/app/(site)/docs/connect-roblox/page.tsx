@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
 export const metadata: Metadata = { title: 'Connect Roblox' };
@@ -22,7 +23,8 @@ export default function ConnectRoblox() {
             <strong>Connect Roblox</strong> (Integrations in your workspace) asks Roblox for
             read-only access to your experiences: <code>universe.analytics:read</code>,{' '}
             <code>game-pass:read</code> and <code>developer-product:read</code>. shipLua stores the
-            tokens encrypted for your studio only.
+            tokens envelope-encrypted with the same key service as two-factor authentication, bound
+            to your studio, and deletes them when you disconnect.
           </li>
         </ul>
 
@@ -34,6 +36,12 @@ export default function ConnectRoblox() {
           </li>
           <li>On Roblox, pick the experiences or group to share and approve.</li>
           <li>
+            On Roblox’s permission screen, select each experience you want shipLua to read and leave{' '}
+            <strong>Read analytics</strong> on. That is the scope{' '}
+            <code>universe.analytics:read</code>. A linked account that skipped the experience, or
+            that was not given that scope, cannot read its analytics.
+          </li>
+          <li>
             Back in shipLua, link each experience to its Roblox universe. Insights and game health
             start filling in within an hour; Roblox data is daily.
           </li>
@@ -44,9 +52,28 @@ export default function ConnectRoblox() {
           who asks for them is not ShipLua.
         </Callout>
 
+        <h2>If it says analytics were not granted</h2>
+        <p>
+          A message like “is linked but was not given permission to read analytics” means the Roblox
+          account is connected and the experience was not included, or Read analytics was left off.
+          Choose <strong>Reconnect Roblox</strong>. shipLua asks again for{' '}
+          <code>universe.analytics:read</code> and Roblox shows the permission screen. Select this
+          experience and leave Read analytics on.
+        </p>
+        <p>
+          If that permission is not offered, the account cannot manage the experience. An owner can
+          create an Open Cloud API key with <code>universe.analytics:read</code> for only this
+          experience (some keys list it as <code>universe-analytics:read</code>) and add the key on
+          Integrations.
+        </p>
+
         <h2>Limits worth knowing</h2>
         <ul>
-          <li>Roblox OAuth for third-party apps is in beta.</li>
+          <li>
+            Roblox OAuth for third-party apps is in beta. Until Roblox finishes reviewing the
+            shipLua app, OAuth connections stay in a private 10-user cap (see{' '}
+            <Link href="/security">Security</Link>).
+          </li>
           <li>
             Roblox keeps 28 days of some health metrics, and the latest day can be marked projected
             until Roblox finalizes it.

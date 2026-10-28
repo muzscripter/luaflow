@@ -10,11 +10,12 @@ import {
   Bug,
   CheckCheck,
   CircleDot,
+  Gift,
   Inbox as InboxIcon,
   Mail,
   MailOpen,
   Megaphone,
-  Rocket,
+  MessageSquare,
   Sparkles,
   UserPlus,
   type LucideIcon,
@@ -23,6 +24,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
+import { FeatureHelp } from '@/components/app/feature-help';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
@@ -37,11 +39,12 @@ type Filter = 'all' | 'unread' | 'archived';
 const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
   WELCOME: Sparkles,
   ANNOUNCEMENT: Megaphone,
-  CHANGELOG: Rocket,
   REPORT: Bug,
   INVITATION: UserPlus,
   ASSIGNED: CircleDot,
   ALERT: Activity,
+  GIFT: Gift,
+  ADMIN: MessageSquare,
 };
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -136,6 +139,13 @@ function InboxView() {
       >
         <header className="flex items-center gap-2 border-b border-line px-3 py-2.5">
           <h1 className="mr-1 text-[13px] font-medium">Inbox</h1>
+          <FeatureHelp
+            help={{
+              title: 'Inbox',
+              body: 'Things that need you: invites, reviews, and announcements. It is not the task list.',
+              href: '/docs/what-shiplua-does',
+            }}
+          />
           <div
             role="tablist"
             aria-label="Show"
@@ -249,7 +259,7 @@ const EMPTY_TITLE: Record<Filter, string> = {
   archived: 'Nothing archived',
 };
 const EMPTY_TEXT: Record<Filter, string> = {
-  all: 'Announcements, product updates and replies to your reports will show up here.',
+  all: 'Replies, invitations and messages from the ShipLua team show up here.',
   unread: 'You have read everything. New messages will show up here.',
   archived: 'Archive a message to move it out of your inbox. It stays here.',
 };

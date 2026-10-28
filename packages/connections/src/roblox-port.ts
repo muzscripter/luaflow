@@ -108,6 +108,11 @@ export interface AuthorizationRequest {
   nonce: string;
   codeChallenge: string;
   scopes: readonly string[];
+  /**
+   * `consent` forces Roblox’s permission screen so the person can select this experience and
+   * Read analytics again. Omit it on a first connect, where Roblox already shows that screen.
+   */
+  prompt?: 'consent';
 }
 
 export interface RobloxPort {

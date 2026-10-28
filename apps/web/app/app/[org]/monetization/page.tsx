@@ -15,6 +15,11 @@ export default function MonetizationPage() {
     <>
       <PageHeader
         title="Monetization"
+        help={{
+          title: 'Monetization',
+          body: 'How purchases are handled in reviewed scripts. Catalog prices need a Roblox connection.',
+          href: '/docs/connect-roblox',
+        }}
         description="Purchase handling across your experiences, from the latest code review of each. Catalog prices and revenue will appear once Roblox connections are available."
       />
       <PageBody>

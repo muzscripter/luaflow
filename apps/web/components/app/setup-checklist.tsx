@@ -9,8 +9,7 @@ import { NewReleaseDialog } from '@/components/work/release-parts';
 import { cn } from '@/lib/cn';
 import { useConversations } from '@/lib/conversations';
 import { useConnections, useMembers, useProjects } from '@/lib/queries';
-import { AddFromStudioDialog } from './add-from-studio';
-import { NewExperienceDialog } from './new-experience';
+import { AddGameButton } from './add-game-wizard';
 import { useOrg } from './org-context';
 
 interface Step {
@@ -70,23 +69,14 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
     {
       key: 'game',
       title: 'Add your game',
-      body: 'Press Connect in the ShipLua Studio plugin with your place open, and it’s added in one click.',
+      body: 'One wizard: pick the game on Roblox, open it in Studio, or enter a universe ID. Signing in is not this step.',
       done: games,
       action: games ? (
         <Button asChild size="sm" variant="ghost">
           <Link href={href('/experiences')}>View games</Link>
         </Button>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <AddFromStudioDialog trigger={<Button size="sm">Add from Studio</Button>} />
-          <NewExperienceDialog
-            trigger={
-              <Button size="sm" variant="ghost">
-                Add by ID
-              </Button>
-            }
-          />
-        </div>
+        <AddGameButton size="sm" />
       ),
     },
     {

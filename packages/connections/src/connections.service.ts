@@ -9,6 +9,7 @@ import {
   type StartOAuthRequest,
 } from '@luaflow/contracts';
 import {
+  withErasureScope,
   withTenant,
   type CapabilityStatus,
   type Connection,
@@ -226,6 +227,7 @@ export class ConnectionsService {
         nonce,
         codeChallenge: verifierChallenge(verifier),
         scopes: OAUTH_SCOPES,
+        ...(input.prompt ? { prompt: input.prompt } : {}),
       }),
     };
   }
@@ -614,6 +616,88 @@ export class ConnectionsService {
         tx,
       );
     });
+  }
+
+  /**
+   * Account erasure. Revokes at Roblox when a refresh token can still be read, crypto-shreds
+   * every secret, then deletes the connection so the OAuth app's user slot is not held by a
+   * tombstone. Covers grants in studios the person has already left.
+   */
+  async revokeGrantedBy(input: {
+    userId: string;
+    robloxUserId: bigint | null;
+    soleOrgIds: readonly string[];
+    actorUserId: string;
+    request: RequestMeta;
+  }): Promise<{ revoked: number; remoteFailed: number }> {
+    const robloxUserId = input.robloxUserId?.toString() ?? '';
+    const granted = await withErasureScope(this.db, { userId: input.userId, robloxUserId }, (tx) =>
+      tx.connection.findMany({
+        where: {
+          status: { not: 'REVOKED' },
+          OR: [
+            { createdById: input.userId },
+            ...(input.robloxUserId === null ? [] : [{ robloxOwnerUserId: input.robloxUserId }]),
+          ],
+        },
+        select: { id: true, orgId: true, method: true },
+      }),
+    );
+    const extra: { id: string; orgId: string; method: (typeof granted)[number]['method'] }[] = [];
+    for (const orgId of input.soleOrgIds) {
+      const rows = await withTenant(this.db, orgId, (tx) =>
+        tx.connection.findMany({
+          where: { orgId, status: { not: 'REVOKED' } },
+          select: { id: true, orgId: true, method: true },
+        }),
+      );
+      extra.push(...rows);
+    }
+    const connections = new Map<string, (typeof granted)[number]>();
+    for (const row of [...granted, ...extra]) connections.set(row.id, row);
+
+    let revoked = 0;
+    let remoteFailed = 0;
+    for (const connection of connections.values()) {
+      const remoteOk = await this.revokeRemote(connection.orgId, connection.id, connection.method);
+      if (!remoteOk) remoteFailed += 1;
+      await withTenant(this.db, connection.orgId, async (tx) => {
+        const destroyed = await destroySecrets(tx, connection.orgId, connection.id);
+        await tx.connection.deleteMany({ where: { orgId: connection.orgId, id: connection.id } });
+        await this.audit.record(
+          {
+            orgId: connection.orgId,
+            actor: { type: 'USER', userId: input.actorUserId },
+            action: 'connection.revoked',
+            targetType: 'connection',
+            targetId: connection.id,
+            metadata: { secretsDestroyed: destroyed, remoteRevoked: remoteOk, erasure: true },
+            request: input.request,
+          },
+          tx,
+        );
+      });
+      revoked += 1;
+    }
+    return { revoked, remoteFailed };
+  }
+
+  /** Best-effort Roblox revoke. Local secrets are removed either way by the caller. */
+  private async revokeRemote(
+    orgId: string,
+    connectionId: string,
+    method: 'ROBLOX_OAUTH' | 'ROBLOX_API_KEY',
+  ): Promise<boolean> {
+    if (method !== 'ROBLOX_OAUTH') return true;
+    if (!this.encryptor || !this.roblox) return false;
+    const refresh = await withTenant(this.db, orgId, (tx) =>
+      readSecret(tx, this.encryptor!, orgId, connectionId, 'ROBLOX_REFRESH_TOKEN'),
+    );
+    if (!refresh) return false;
+    return this.roblox
+      .revoke(refresh.value)
+      .then(() => true)
+      .catch(() => false);
   }
 
   // ───────────── Worker side ─────────────

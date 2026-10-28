@@ -36,7 +36,7 @@ const SERVICES: Record<
   roblox_oauth: {
     name: 'Roblox OAuth app',
     purpose: 'Connecting Roblox accounts so ShipLua can read experiences, analytics and products.',
-    cost: 'Free. Roblox OAuth is in beta; an unpublished app is capped at 10 users until Roblox reviews it.',
+    cost: 'Free. Tokens are envelope-encrypted with the key service. Until Roblox finishes app review the OAuth app stays in a 10-user private beta (Pending Roblox approval on /security).',
     missing: 'Set ROBLOX_OAUTH_CLIENT_ID and ROBLOX_OAUTH_CLIENT_SECRET on the API.',
   },
   roblox_sign_in: {

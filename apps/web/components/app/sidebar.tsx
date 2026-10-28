@@ -19,7 +19,6 @@ import {
   LogOut,
   MonitorSmartphone,
   PanelLeft,
-  Radar,
   Plus,
   Rocket,
   Search,
@@ -37,6 +36,7 @@ import { ProfilePlanCard, ProfilePlanLine } from '@/components/billing/profile-p
 import { SidebarLibrary } from '@/components/library/sidebar-library';
 import { InboxBadge } from '@/components/trust/inbox-badge';
 import { useInboxUnread } from '@/lib/inbox';
+import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
@@ -93,7 +93,7 @@ export function Hint({
   );
 }
 
-/** Whether a nav item is the page on screen. "My tasks" and "Tasks" share a path. */
+/** Whether a nav item is the page on screen. */
 function useIsActive() {
   const { href } = useOrg();
   const pathname = usePathname();
@@ -106,8 +106,7 @@ function useIsActive() {
       const [key, value] = item.query.split('=');
       return params.get(key ?? '') === value;
     }
-    // A plain item steps aside when a sibling with a query is the one on screen.
-    return !(item.path === '/tasks' && params.get('assignee') === 'me');
+    return true;
   };
 }
 
@@ -460,7 +459,21 @@ function TopNav({ onNavigate, rail }: { onNavigate?: (() => void) | undefined; r
               active={active}
               rail={rail}
               onNavigate={onNavigate}
-              badge={item.path === '/inbox' ? rail ? <InboxDot /> : <InboxBadge /> : undefined}
+              badge={
+                item.path === '/inbox' ? (
+                  rail ? (
+                    <InboxDot />
+                  ) : (
+                    <InboxBadge />
+                  )
+                ) : item.path === '/whats-new' ? (
+                  rail ? (
+                    <WhatsNewDot />
+                  ) : (
+                    <WhatsNewBadge />
+                  )
+                ) : undefined
+              }
             />
           </li>
         );
@@ -475,6 +488,27 @@ function InboxDot() {
   return (
     <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent">
       <span className="sr-only">, {unread} unread</span>
+    </span>
+  );
+}
+
+function WhatsNewBadge() {
+  const unread = useWhatsNew().data?.unread ?? 0;
+  if (unread === 0) return null;
+  return (
+    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-accent tabular-nums">
+      <span className="sr-only">Unread release notes: </span>
+      {unread > 99 ? '99+' : unread}
+    </span>
+  );
+}
+
+function WhatsNewDot() {
+  const unread = useWhatsNew().data?.unread ?? 0;
+  if (unread === 0) return null;
+  return (
+    <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent">
+      <span className="sr-only">, {unread} new</span>
     </span>
   );
 }
@@ -517,19 +551,8 @@ function ExperiencesNav({
       })}
       <li>
         <SideLink
-          href={href('/experiences/found')}
-          label="Found on Roblox"
-          icon={<Radar aria-hidden className="size-4 shrink-0" />}
-          active={pathname === href('/experiences/found')}
-          rail={rail}
-          muted
-          onNavigate={onNavigate}
-        />
-      </li>
-      <li>
-        <SideLink
-          href={all}
-          label={projects.length === 0 ? 'Add your game' : 'All experiences'}
+          href={projects.length === 0 ? href('/experiences') : all}
+          label={projects.length === 0 ? 'Add a game' : 'All experiences'}
           icon={
             projects.length === 0 ? (
               <Plus aria-hidden className="size-4 shrink-0" />
@@ -787,7 +810,7 @@ function UserMenu({ rail }: { rail: boolean }) {
             <Link href={href('/settings?tab=account')}>Account settings</Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings?tab=usage')}>Plan, usage and billing</Link>
+            <Link href={href('/billing')}>Plan and billing</Link>
           </DropdownMenu.Item>
           {can('billing.manage') ? (
             <DropdownMenu.Item asChild className={menuItem}>

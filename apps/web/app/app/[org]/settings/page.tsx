@@ -8,13 +8,10 @@ import {
   type UpdateOrgRequest,
 } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Gift, Loader2, Monitor } from 'lucide-react';
-import Link from 'next/link';
+import { Loader2, Monitor } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AiToolsPanel } from '@/components/app/ai-tools';
-import { PaymentMethodsList, PlanSummary } from '@/components/billing/plan-summary';
-import { useBillingSummary } from '@/lib/billing';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
 import { StudioInstallPanel, StudioSessionsPanel } from '@/components/app/studio-plugin';
 import { FormError } from '@/components/app/form-error';
@@ -33,6 +30,7 @@ import { AgentPersona } from '@/components/settings/agent-persona';
 import { AiDefaults } from '@/components/settings/ai-defaults';
 import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
+import { DeleteAccount } from '@/components/settings/delete-account';
 import { ProfileSettings } from '@/components/settings/profile-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
@@ -44,20 +42,29 @@ const TABS = [
   { value: 'studio', label: 'Studio' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
-  { value: 'usage', label: 'Plan and billing' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
 function SettingsView() {
-  const { can } = useOrg();
+  const { can, org } = useOrg();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const billingRedirect = params.get('tab') === 'usage';
+  useEffect(() => {
+    if (billingRedirect) router.replace(`/app/${org.slug}/billing`);
+  }, [billingRedirect, org.slug, router]);
   const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'account';
+  if (billingRedirect) return null;
   return (
     <>
       <PageHeader
         title="Settings"
+        help={{
+          title: 'Settings',
+          body: 'Your account, this studio, notifications and how the assistant behaves. Plan and payments are on Plan and billing.',
+          href: '/docs/data-handling',
+        }}
         description="Your account, this studio, what you hear about and how ShipLua's AI works for you."
       />
       <PageBody className="space-y-6">
@@ -74,6 +81,7 @@ function SettingsView() {
               <SignInMethodsPanel />
               <TwoStepSignIn />
               <Sessions />
+              <DeleteAccount />
             </>
           ) : null}
           {tab === 'studio' ? (
@@ -93,7 +101,6 @@ function SettingsView() {
               <AssistantSettingsPanel />
             </>
           ) : null}
-          {tab === 'usage' ? <UsageAndBilling /> : null}
         </div>
       </PageBody>
     </>
@@ -123,63 +130,6 @@ function StudioSummary() {
         </div>
       </div>
     </Panel>
-  );
-}
-
-/** The plan at a glance; the full history, plans and gifts are on Plan and billing. */
-function UsageAndBilling() {
-  const { org, href, can } = useOrg();
-  const canSee = can('billing.read');
-  const overview = useBillingSummary(org.id, canSee);
-  if (!canSee) {
-    return (
-      <Panel title="Plan and billing">
-        <p className="text-sm text-fg-2">
-          The studio owner and admins can see the plan and credits. Ask them if AI jobs stop
-          starting.
-        </p>
-      </Panel>
-    );
-  }
-  return (
-    <>
-      <Panel
-        title="Plan and usage"
-        actions={
-          <Button asChild size="sm" variant="secondary">
-            <Link href={href('/billing')}>
-              <CreditCard aria-hidden />
-              Open Plan and billing
-            </Link>
-          </Button>
-        }
-      >
-        <QueryState query={overview} permission="see billing for this studio">
-          {(data) => <PlanSummary data={data} />}
-        </QueryState>
-      </Panel>
-      {can('billing.manage') && overview.data?.payments.enabled ? (
-        <Panel title="Payment methods">
-          <PaymentMethodsList orgId={org.id} enabled />
-        </Panel>
-      ) : null}
-      <Panel title="More">
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="ghost" size="sm">
-            <Link href={href('/billing#gifts')}>
-              <Gift aria-hidden />
-              Gift a plan or credits
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={href('/billing')}>Redeem a code or invite friends</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={href('/settings?tab=ai')}>AI request limits</Link>
-          </Button>
-        </div>
-      </Panel>
-    </>
   );
 }
 

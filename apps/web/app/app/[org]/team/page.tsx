@@ -36,6 +36,11 @@ export default function TeamPage() {
     <>
       <PageHeader
         title="Team"
+        help={{
+          title: 'Team',
+          body: 'Each role sees and changes only what it should. Invites are links you send, not a shared password.',
+          href: '/docs/data-handling',
+        }}
         description="Who can access this studio, what each person can do, and which games they can open."
       />
       <PageBody className="space-y-6">

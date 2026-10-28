@@ -49,7 +49,7 @@ export function LinkedDocs({
       )}
       {can('project.notes') ? (
         <Button asChild variant="ghost" size="sm">
-          <Link href={href('/library?tab=docs')}>
+          <Link href={href('/ai?tab=library&section=docs')}>
             <Plus aria-hidden />
             Browse the Library
           </Link>

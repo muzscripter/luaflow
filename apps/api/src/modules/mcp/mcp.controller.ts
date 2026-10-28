@@ -35,6 +35,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Auth, Meta, Public } from '../../common/decorators.js';
+import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { AGENT_TOKENS, MCP, ORGS, WORK } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -64,7 +65,7 @@ export class McpController {
 
   @Public()
   @Post('mcp')
-  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute', keyGenerator: perIdentityKey } })
   async rpc(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     let principal: AgentPrincipal;
     try {

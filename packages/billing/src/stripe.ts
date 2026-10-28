@@ -16,6 +16,12 @@ export interface StripePort {
     atPeriodEnd: boolean;
     idempotencyKey: string;
   }): Promise<{ status: string; cancelAtPeriodEnd: boolean }>;
+  /** Switches the subscription's price. The local plan updates when Stripe's webhook arrives. */
+  changeSubscriptionPlan(input: {
+    subscription: string;
+    price: string;
+    idempotencyKey: string;
+  }): Promise<{ status: string }>;
   /** The customer's most recent payments, newest first. */
   listPayments(customer: string): Promise<StripePayment[]>;
   /** The customer's saved cards, the default one first. */
@@ -151,6 +157,32 @@ export class StripeHttp implements StripePort {
         )
       : await this.request<{ status: string; cancel_at_period_end: boolean }>('DELETE', path);
     return { status: result.status, cancelAtPeriodEnd: result.cancel_at_period_end };
+  }
+
+  async changeSubscriptionPlan(input: {
+    subscription: string;
+    price: string;
+    idempotencyKey: string;
+  }) {
+    const id = encodeURIComponent(input.subscription);
+    const current = await this.request<{ items?: { data?: { id: string }[] } }>(
+      'GET',
+      `/subscriptions/${id}`,
+    );
+    const itemId = current.items?.data?.[0]?.id;
+    if (!itemId) {
+      throw new AppError('conflict', 'This subscription has no item to change.');
+    }
+    const updated = await this.post<{ status: string }>(
+      `/subscriptions/${id}`,
+      {
+        'items[0][id]': itemId,
+        'items[0][price]': input.price,
+        proration_behavior: 'create_prorations',
+      },
+      input.idempotencyKey,
+    );
+    return { status: updated.status };
   }
 
   async listPayments(customer: string): Promise<StripePayment[]> {

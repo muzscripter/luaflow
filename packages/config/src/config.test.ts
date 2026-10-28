@@ -110,6 +110,25 @@ describe('loadConfig', () => {
         LOCAL_DEV_KMS_KEY: key,
       }),
     ).toThrow(/must not be set in production/);
+    expect(() =>
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        SESSION_COOKIE_SECURE: 'true',
+        WEB_ORIGINS: 'https://app.example.com',
+        REDIS_URL: 'redis://localhost:6379',
+      }),
+    ).toThrow(/SHIPLUA_KMS_KEYS/);
+    expect(
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        SESSION_COOKIE_SECURE: 'true',
+        WEB_ORIGINS: 'https://app.example.com',
+        REDIS_URL: 'redis://localhost:6379',
+        SHIPLUA_KMS_KEYS: key,
+      }).kms.secretKeys,
+    ).toEqual([key]);
   });
 
   it('picks the assistant provider and needs a key for Claude', () => {
@@ -135,10 +154,15 @@ describe('loadConfig', () => {
       stripe: null,
     });
     expect(config.platformAdmins).toEqual([]);
+    expect(config.roblox.oauthReviewed).toBe(false);
+    expect(config.mfaRequirePrivileged).toBe(false);
     expect(
       loadConfig({ ...base, PLATFORM_ADMIN_EMAILS: 'Owner@Example.com, ops@example.com' })
         .platformAdmins,
     ).toEqual(['owner@example.com', 'ops@example.com']);
+    expect(
+      loadConfig({ ...base, ROBLOX_OAUTH_REVIEWED: 'true', MFA_REQUIRE_PRIVILEGED: 'true' }),
+    ).toMatchObject({ roblox: { oauthReviewed: true }, mfaRequirePrivileged: true });
   });
 
   it('refuses live Stripe keys until the owner allows them', () => {

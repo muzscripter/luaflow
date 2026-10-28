@@ -10,6 +10,11 @@ beforeAll(async () => {
   t = await startTestApp({ PLATFORM_ADMIN_EMAILS: ADMIN_EMAIL });
   admin = await signup(t, ADMIN_EMAIL);
   await t.db.user.update({ where: { id: admin.userId }, data: { emailVerifiedAt: new Date() } });
+  // Trust triage needs the same two-step session as /admin (S-02).
+  await t.db.session.updateMany({
+    where: { userId: admin.userId, revokedAt: null },
+    data: { mfaVerifiedAt: new Date() },
+  });
 });
 afterAll(async () => {
   await t.close();
@@ -86,6 +91,23 @@ describe('team triage', () => {
       });
     }
     expect((await call(t, admin, 'GET', '/v1/trust-admin/me')).statusCode).toBe(200);
+
+    await t.db.session.updateMany({
+      where: { userId: admin.userId, revokedAt: null },
+      data: { mfaVerifiedAt: null },
+    });
+    try {
+      const noMfa = await call(t, admin, 'GET', '/v1/trust-admin/me');
+      expect(noMfa.statusCode).toBe(403);
+      expect(noMfa.json()).toMatchObject({
+        error: { code: 'forbidden', message: expect.stringMatching(/two-step/i) },
+      });
+    } finally {
+      await t.db.session.updateMany({
+        where: { userId: admin.userId, revokedAt: null },
+        data: { mfaVerifiedAt: new Date() },
+      });
+    }
   });
 
   it('turns a report into a public known issue, and the reporter sees the reply', async () => {

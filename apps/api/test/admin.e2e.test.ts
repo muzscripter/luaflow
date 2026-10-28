@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto';
+import { base32Decode, totpCode, totpStep } from '@luaflow/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   PASSWORD,
+  WEB_ORIGIN,
   call,
   createOrg,
+  sessionCookieFrom,
   signup,
   startTestApp,
   uniqueEmail,
@@ -47,10 +51,34 @@ describe('platform admin API', () => {
     adminClient = admin;
     const noMfa = await call(t, admin, 'GET', '/v1/admin/me');
     expect(noMfa.statusCode).toBe(403);
-    await passTwoStep(admin);
+    expect(noMfa.json()).toMatchObject({
+      error: { code: 'forbidden', message: expect.stringMatching(/two-step/i) },
+    });
+
+    // Real enroll (not a DB stamp): confirm marks this session MFA-verified for admin.
+    const setup = await call(t, admin, 'POST', '/v1/auth/mfa/setup');
+    expect(setup.statusCode).toBe(201);
+    const key = base32Decode(setup.json<{ secret: string }>().secret);
+    const confirm = await call(t, admin, 'POST', '/v1/auth/mfa/confirm', {
+      code: totpCode(key, totpStep(new Date())),
+    });
+    expect(confirm.statusCode, confirm.body).toBe(200);
+    expect((await call(t, admin, 'GET', '/v1/auth/mfa')).json()).toMatchObject({
+      enabled: true,
+      pendingSetup: false,
+    });
     const me = await call(t, admin, 'GET', '/v1/admin/me');
     expect(me.statusCode, me.body).toBe(200);
     expect(me.json()).toEqual({ email: ADMIN_EMAIL });
+
+    // Non-admin with MFA still gets 404 (not a signal that the area exists).
+    const other = await signup(t, uniqueEmail());
+    await t.db.user.update({
+      where: { id: other.userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    await passTwoStep(other);
+    expect((await call(t, other, 'GET', '/v1/admin/me')).statusCode).toBe(404);
   });
 
   it('grants credits with confirmation, freezes AI, suspends users and runs the kill switch', async () => {
@@ -85,6 +113,13 @@ describe('platform admin API', () => {
       confirmSlug: org.slug,
     });
     expect(granted.statusCode, granted.body).toBe(204);
+    const gifted = await call(t, owner, 'GET', '/v1/inbox');
+    expect(gifted.statusCode).toBe(200);
+    expect(
+      gifted
+        .json<{ items: { kind: string; title: string }[] }>()
+        .items.some((item) => item.kind === 'GIFT' && item.title.includes('500')),
+    ).toBe(true);
     const billing = await call(t, owner, 'GET', `/v1/orgs/${orgId}/billing`);
     expect(billing.json()).toMatchObject({ balances: { promo: 500 } });
 
@@ -191,6 +226,21 @@ describe('platform admin API', () => {
       ).statusCode,
     ).toBe(404);
 
+    const tooShort = await call(t, admin, 'PUT', '/v1/admin/access/invite-only', {
+      enabled: true,
+      reason: 'beta',
+    });
+    expect(tooShort.statusCode).toBe(400);
+    expect(tooShort.json()).toMatchObject({
+      error: {
+        code: 'validation_failed',
+        details: [{ path: 'reason', message: expect.stringMatching(/few words|8/i) }],
+      },
+    });
+    expect((await call(t, null, 'GET', '/v1/auth/signup-mode')).json()).toEqual({
+      inviteOnly: false,
+    });
+
     const on = await call(t, admin, 'PUT', '/v1/admin/access/invite-only', {
       enabled: true,
       reason: 'Closed beta for the first testers',
@@ -228,5 +278,113 @@ describe('platform admin API', () => {
       reason: 'Opening sign-up again',
     });
     expect((await signupWith(uniqueEmail())).statusCode).toBe(201);
+  });
+
+  it('kicks sessions, bans an address and a browser, and sends an inbox message', async () => {
+    const admin = adminClient;
+    const device = randomUUID().replaceAll('-', '');
+    const ip = `203.0.113.${50 + Math.floor(Math.random() * 200)}`;
+    const email = uniqueEmail();
+    const signed = await t.http.inject({
+      method: 'POST',
+      url: '/v1/auth/signup',
+      headers: {
+        origin: WEB_ORIGIN,
+        'content-type': 'application/json',
+        'x-device-id': device,
+      },
+      remoteAddress: ip,
+      payload: { email, password: PASSWORD, displayName: 'Ban Target' },
+    });
+    expect(signed.statusCode, signed.body).toBe(201);
+    const created = signed.json<{ user: { id: string }; csrfToken: string }>();
+    const person: Client = {
+      cookie: sessionCookieFrom(signed),
+      csrfToken: created.csrfToken,
+      userId: created.user.id,
+      email,
+    };
+    const orgId = await createOrg(t, person);
+    const org = await t.db.organization.findUniqueOrThrow({ where: { id: orgId } });
+
+    const sent = await call(t, admin, 'POST', `/v1/admin/users/${person.userId}/message`, {
+      title: 'About your studio',
+      body: 'We looked at the report you sent.',
+      reason: 'Following up on a report',
+    });
+    expect(sent.statusCode, sent.body).toBe(204);
+    const box = await call(t, person, 'GET', '/v1/inbox');
+    expect(
+      box
+        .json<{ items: { kind: string; title: string }[] }>()
+        .items.some((item) => item.kind === 'ADMIN' && item.title === 'About your studio'),
+    ).toBe(true);
+
+    const kicked = await call(t, admin, 'POST', `/v1/admin/users/${person.userId}/kick`, {
+      reason: 'Signed-in on a shared computer',
+    });
+    expect(kicked.statusCode).toBe(204);
+    expect((await call(t, person, 'GET', '/v1/auth/me')).statusCode).toBe(401);
+
+    const detail = await call(t, admin, 'GET', `/v1/admin/users/${person.userId}`);
+    expect(detail.statusCode).toBe(200);
+    // The kicked session is already revoked, so ban the browser from a fresh sign-in.
+    const again = await t.http.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      headers: {
+        origin: WEB_ORIGIN,
+        'content-type': 'application/json',
+        'x-device-id': device,
+      },
+      remoteAddress: '198.51.100.20',
+      payload: { email, password: PASSWORD },
+    });
+    expect(again.statusCode, again.body).toBe(200);
+    const open = await call(t, admin, 'GET', `/v1/admin/users/${person.userId}`);
+    const sessionId = open.json<{ sessions: { id: string; device: string | null }[] }>().sessions[0]
+      ?.id;
+    expect(sessionId).toBeTruthy();
+    const deviceBan = await call(
+      t,
+      admin,
+      'POST',
+      `/v1/admin/users/${person.userId}/sessions/${sessionId}/device-ban`,
+      { reason: 'Repeated signup abuse from this browser' },
+    );
+    expect(deviceBan.statusCode, deviceBan.body).toBe(204);
+    const blockedBrowser = await t.http.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      headers: {
+        origin: WEB_ORIGIN,
+        'content-type': 'application/json',
+        'x-device-id': device,
+      },
+      remoteAddress: '198.51.100.21',
+      payload: { email, password: PASSWORD },
+    });
+    expect(blockedBrowser.statusCode).toBe(403);
+
+    const ipBan = await call(t, admin, 'POST', '/v1/admin/bans/ip', {
+      ip,
+      reason: 'Credential stuffing from this address',
+      expiresInDays: 7,
+    });
+    expect(ipBan.statusCode, ipBan.body).toBe(204);
+    const blockedIp = await t.http.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
+      remoteAddress: ip,
+      payload: { email: uniqueEmail(), password: PASSWORD },
+    });
+    expect(blockedIp.statusCode).toBe(403);
+
+    const reset = await call(t, admin, 'POST', `/v1/admin/studios/${orgId}/subscription/reset`, {
+      reason: 'Closing out a test subscription',
+      confirmSlug: org.slug,
+    });
+    expect(reset.statusCode, reset.body).toBe(204);
   });
 });

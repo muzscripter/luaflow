@@ -11,6 +11,10 @@ beforeAll(async () => {
   t = await startTestApp({ PLATFORM_ADMIN_EMAILS: ADMIN_EMAIL });
   admin = await signup(t, ADMIN_EMAIL);
   await t.db.user.update({ where: { id: admin.userId }, data: { emailVerifiedAt: new Date() } });
+  await t.db.session.updateMany({
+    where: { userId: admin.userId, revokedAt: null },
+    data: { mfaVerifiedAt: new Date() },
+  });
 });
 afterAll(async () => {
   await t.close();
@@ -23,12 +27,17 @@ interface Inbox {
 const inbox = async (client: Client) => (await call(t, client, 'GET', '/v1/inbox')).json<Inbox>();
 
 describe('inbox', () => {
-  it('starts with a welcome message and recent product updates', async () => {
+  it('starts with a welcome message and keeps release notes out of the unread count', async () => {
     const someone = await signup(t);
     const box = await inbox(someone);
     expect(box.items.map((item) => item.kind)).toContain('WELCOME');
-    expect(box.items.some((item) => item.kind === 'CHANGELOG')).toBe(true);
+    expect(box.items.some((item) => item.kind === 'CHANGELOG')).toBe(false);
     expect(box.unread).toBe(box.items.length);
+    const notes = await call(t, someone, 'GET', '/v1/inbox/whats-new');
+    expect(notes.statusCode).toBe(200);
+    const whatsNew = notes.json<{ items: { id: string; read: boolean }[]; unread: number }>();
+    expect(whatsNew.items.length).toBeGreaterThan(0);
+    expect(whatsNew.unread).toBeGreaterThan(0);
     const count = await call(t, someone, 'GET', '/v1/inbox/unread-count');
     expect(count.json()).toEqual({ unread: box.unread });
   });
@@ -45,9 +54,8 @@ describe('inbox', () => {
     expect(after.items.find((item) => item.key === 'welcome')?.read).toBe(true);
     expect((await inbox(b)).items.find((item) => item.key === 'welcome')?.read).toBe(false);
 
-    const changelog = after.items.find((item) => item.kind === 'CHANGELOG');
-    await call(t, a, 'POST', '/v1/inbox/mark', { keys: [changelog?.key], archived: true });
-    const archived = (await inbox(a)).items.find((item) => item.key === changelog?.key);
+    await call(t, a, 'POST', '/v1/inbox/mark', { keys: ['welcome'], archived: true });
+    const archived = (await inbox(a)).items.find((item) => item.key === 'welcome');
     expect(archived).toMatchObject({ archived: true, read: true });
 
     expect((await call(t, a, 'POST', '/v1/inbox/read-all')).statusCode).toBe(204);

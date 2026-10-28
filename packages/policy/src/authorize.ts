@@ -55,6 +55,7 @@ const HUMAN_ONLY_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'connection.create',
   'connection.revoke',
   'billing.manage',
+  'funding.manage',
   'analytics.webhook.manage',
   'analytics.sdk.manage',
   'experiment.launch',

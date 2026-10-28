@@ -1,5 +1,6 @@
 import { ErrorResponseSchema, type ErrorResponse } from '@luaflow/contracts';
 import { browserApiOrigin } from './api-origin';
+import { browserDeviceId } from './device';
 
 /**
  * Where the browser reaches the API. Unset in production, requests stay on the site's own origin
@@ -38,6 +39,7 @@ export async function apiFetch<T>(
       method,
       credentials: 'include',
       headers: {
+        ...deviceHeader(),
         ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(init.csrfToken && method !== 'GET' ? { 'x-csrf-token': init.csrfToken } : {}),
       },
@@ -62,13 +64,18 @@ export async function apiUpload<T>(
     response = await fetch(`${API_ORIGIN}/v1${path}`, {
       method,
       credentials: 'include',
-      headers: { 'content-type': contentType, 'x-csrf-token': csrfToken },
+      headers: { ...deviceHeader(), 'content-type': contentType, 'x-csrf-token': csrfToken },
       body,
     });
   } catch {
     throw networkError();
   }
   return readResponse<T>(response);
+}
+
+function deviceHeader(): Record<string, string> {
+  const id = browserDeviceId();
+  return id ? { 'x-device-id': id } : {};
 }
 
 function networkError() {

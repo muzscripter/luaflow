@@ -2,7 +2,7 @@
 
 import type { ResendVerificationResponse } from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { MailWarning } from 'lucide-react';
+import { MailWarning, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { errorMessage, useToast } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
@@ -13,11 +13,14 @@ import { useMe } from '@/lib/queries';
  * sent (and for how long the link works), already sent a moment ago (with a countdown), or
  * that this server can't send email at all, instead of always claiming "Sent".
  */
+const dismissKey = (userId: string) => `shiplua:verify-dismissed:${userId}`;
+
 export function VerifyEmailBanner() {
   const me = useMe();
   const toast = useToast();
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [dismissed, setDismissed] = useState(true);
   const resend = useMutation({
     mutationFn: () =>
       apiFetch<ResendVerificationResponse>('/auth/email/resend', {
@@ -56,41 +59,73 @@ export function VerifyEmailBanner() {
   }, [waitUntil]);
 
   const user = me.data?.user;
-  if (!user || user.emailVerified) {
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      setDismissed(window.localStorage.getItem(dismissKey(userId)) === '1');
+    } catch {
+      setDismissed(false);
+    }
+  }, [userId]);
+
+  if (!user || user.emailVerified || dismissed) {
     return null;
   }
   const deliveryOff = me.data?.emailDelivery === false;
   const secondsLeft = waitUntil ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0;
+  const hide = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(dismissKey(user.id), '1');
+    } catch {
+      // Hidden for this visit only.
+    }
+  };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/20 bg-warn/[0.06] px-4 py-2 text-xs sm:px-6 lg:px-8">
-      <MailWarning className="size-3.5 shrink-0 text-warn" aria-hidden />
-      {deliveryOff ? (
-        <span className="text-fg-2">
-          Your email <span className="text-fg">{user.email}</span> isn’t confirmed yet, and ShipLua
-          can’t send email right now. Nothing is blocked: you can keep working, and the link will
-          arrive once email is switched back on.
-        </span>
-      ) : (
-        <>
-          <span className="text-fg-2">
-            Confirm your email address. We sent a link to{' '}
-            <span className="text-fg">{user.email}</span>.
-          </span>
-          <button
-            type="button"
-            onClick={() => resend.mutate()}
-            disabled={resend.isPending || secondsLeft > 0}
-            className="text-fg underline underline-offset-4 hover:text-fg-2 disabled:no-underline disabled:opacity-60"
-          >
-            {resend.isPending
-              ? 'Sending…'
-              : secondsLeft > 0
-                ? `Send again in ${secondsLeft}s`
-                : 'Send a new link'}
-          </button>
-        </>
+    <div className="flex items-center gap-2 border-b border-line bg-surface-2/80 px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-8">
+      <MailWarning className="size-3.5 shrink-0 text-accent" aria-hidden />
+      <p className="min-w-0 flex-1 truncate text-fg-2">
+        {deliveryOff ? (
+          <>
+            <span className="sm:hidden">
+              <span className="text-fg">{user.email}</span> isn’t confirmed. Email is off.
+            </span>
+            <span className="hidden sm:inline">
+              <span className="text-fg">{user.email}</span> isn’t confirmed, and ShipLua can’t send
+              email right now. Nothing is blocked.
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="sm:hidden">
+              Confirm <span className="text-fg">{user.email}</span>
+            </span>
+            <span className="hidden sm:inline">
+              Confirm your email. We sent a link to <span className="text-fg">{user.email}</span>.
+            </span>
+          </>
+        )}
+      </p>
+      {deliveryOff ? null : (
+        <button
+          type="button"
+          onClick={() => resend.mutate()}
+          disabled={resend.isPending || secondsLeft > 0}
+          className="shrink-0 text-fg underline underline-offset-4 hover:text-fg-2 disabled:no-underline disabled:opacity-60"
+        >
+          {resend.isPending ? 'Sending…' : secondsLeft > 0 ? `${secondsLeft}s` : 'Resend'}
+        </button>
       )}
+      <button
+        type="button"
+        onClick={hide}
+        className="shrink-0 rounded-md p-1 text-fg-3 hover:text-fg"
+        aria-label="Dismiss email reminder"
+      >
+        <X className="size-3.5" aria-hidden />
+      </button>
     </div>
   );
 }

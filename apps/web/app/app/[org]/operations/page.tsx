@@ -12,6 +12,7 @@ import { AgentCards } from '@/components/ops/agent-cards';
 import { AgentCreator } from '@/components/ops/agent-creator';
 import { RunList } from '@/components/ops/run-list';
 import { RunView } from '@/components/ops/run-view';
+import { ScheduledPanel } from '@/components/ops/scheduled-panel';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/misc';
@@ -21,6 +22,7 @@ import { cn } from '@/lib/cn';
 
 const TABS = [
   { value: 'agents', label: 'Agents' },
+  { value: 'scheduled', label: 'Scheduled' },
   { value: 'runs', label: 'Runs' },
   { value: 'approvals', label: 'Approvals' },
   { value: 'chat', label: 'Assistant' },
@@ -33,7 +35,8 @@ function OperationsView() {
   const pathname = usePathname();
   const params = useSearchParams();
   // Old links to the Ask tab open the assistant.
-  const requested = params.get('tab') === 'ask' ? 'chat' : params.get('tab');
+  const raw = params.get('tab');
+  const requested = raw === 'ask' ? 'chat' : raw;
   const tab: Tab = TABS.find((t) => t.value === requested)?.value ?? 'agents';
   const runId = params.get('run') ?? undefined;
   const chat = params.get('c') ?? undefined;
@@ -60,12 +63,12 @@ function OperationsView() {
       <PageHeader
         title="Agents and approvals"
         description="Agents and an assistant that read your studio and say what needs a person. They can propose tasks and plans; nothing happens until someone approves it."
+        help={{
+          title: 'Agents and approvals',
+          body: 'Agents read what you allow and propose changes. A person approves every task or plan before it exists. Scheduled runs live on the Scheduled tab.',
+          href: '/docs/ai-tools',
+        }}
         actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
-        meta={
-          agents.data?.model && provider === 'anthropic' ? (
-            <span className="font-mono">Runs on {agents.data.model}</span>
-          ) : null
-        }
       />
       <PageBody className="space-y-4">
         {provider === 'off' ? <AiUnavailable reason="server" /> : null}
@@ -104,11 +107,7 @@ function OperationsView() {
           <QueryState query={agents} loading={<Skeleton className="h-48 w-full" />}>
             {({ items }) =>
               items.length === 0 ? (
-                <EmptyState
-                  icon={Bot}
-                  title="No agents yet"
-                  action={can('agent.manage') ? <AgentCreator /> : undefined}
-                >
+                <EmptyState icon={Bot} title="No agents yet">
                   An agent reads what you allow, on the schedule you pick, acting with your role and
                   never more. Start with a studio watcher or an update guard.
                 </EmptyState>
@@ -122,6 +121,8 @@ function OperationsView() {
             }
           </QueryState>
         ) : null}
+
+        {tab === 'scheduled' ? <ScheduledPanel /> : null}
 
         {tab === 'runs' ? (
           runId ? (

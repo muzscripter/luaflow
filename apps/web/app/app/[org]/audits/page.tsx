@@ -16,6 +16,11 @@ export default function AuditsPage() {
     <>
       <PageHeader
         title="Code reviews"
+        help={{
+          title: 'Code reviews',
+          body: 'Findings from the Studio plugin. ShipLua does not publish a fix until a person accepts it.',
+          href: '/docs/first-audit',
+        }}
         description="The 50 most recent code reviews across every experience in this workspace."
       />
       <PageBody>

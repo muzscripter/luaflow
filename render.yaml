@@ -136,3 +136,11 @@ envVarGroups:
       # first, comma separated when rotating (docs/deploy/render.md).
       - key: SHIPLUA_KMS_KEYS
         sync: false
+      # Roblox OAuth confidential client (Creator Dashboard). See docs/deploy/render.md §5.
+      - key: ROBLOX_OAUTH_CLIENT_ID
+        sync: false
+      - key: ROBLOX_OAUTH_CLIENT_SECRET
+        sync: false
+      # Set true only after Roblox publishes the app past the 10-user private beta.
+      - key: ROBLOX_OAUTH_REVIEWED
+        sync: false

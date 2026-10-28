@@ -38,7 +38,7 @@ function NewDoc() {
     );
   }
 
-  const crumbs = [{ label: 'Library', href: href('/library?tab=docs') }];
+  const crumbs = [{ label: 'Library', href: href('/ai?tab=library&section=docs') }];
   if (!can('project.notes')) {
     return (
       <>

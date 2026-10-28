@@ -21,6 +21,8 @@ export interface AccountEmailOptions {
   resetTtlMs?: number;
   /** Minimum gap between verification emails to one user. */
   resendIntervalMs?: number;
+  /** Minimum gap between password-reset emails to one account, regardless of caller IP. */
+  resetMinIntervalMs?: number;
   clock?: Clock;
   /** Called when the notifier fails; delivery problems never change the API response. */
   onDeliveryError?: (error: unknown, purpose: UserTokenPurpose) => void;
@@ -40,6 +42,7 @@ export class AccountEmailService {
   private readonly verificationTtlMs: number;
   private readonly resetTtlMs: number;
   private readonly resendIntervalMs: number;
+  private readonly resetMinIntervalMs: number;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -51,6 +54,7 @@ export class AccountEmailService {
     this.verificationTtlMs = options.verificationTtlMs ?? 24 * 3_600_000;
     this.resetTtlMs = options.resetTtlMs ?? 60 * 60_000;
     this.resendIntervalMs = options.resendIntervalMs ?? 60_000;
+    this.resetMinIntervalMs = options.resetMinIntervalMs ?? 60_000;
   }
 
   /**
@@ -121,13 +125,25 @@ export class AccountEmailService {
 
   /**
    * Always resolves the same way whether or not the email has an account, and does not wait
-   * for delivery, so neither the response nor its timing reveals which emails are registered.
+   * for delivery. A second request for the same account inside the minimum gap is ignored, so
+   * many source addresses cannot flood one inbox. The first request for a real account still
+   * does more database work than an unknown address.
    */
   async requestPasswordReset(email: string, request: RequestMeta): Promise<void> {
     const user = await this.db.user.findUnique({ where: { email } });
     if (!user || user.deletedAt !== null || user.status === 'DISABLED') {
       return;
     }
+    const now = this.clock();
+    const recent = await this.db.userToken.findFirst({
+      where: {
+        userId: user.id,
+        purpose: 'PASSWORD_RESET',
+        createdAt: { gt: new Date(now.getTime() - this.resetMinIntervalMs) },
+      },
+      select: { id: true },
+    });
+    if (recent) return;
     const token = await this.issue(user, 'PASSWORD_RESET', this.resetTtlMs);
     await this.audit.record({
       actor: { type: 'USER', userId: user.id },

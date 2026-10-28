@@ -68,9 +68,16 @@ const EnvSchema = z.object({
   // Must match a redirect URL registered on the Roblox OAuth app exactly.
   ROBLOX_OAUTH_REDIRECT_URI: z.url().optional(),
   ROBLOX_API_BASE_URL: z.url().default('https://apis.roblox.com'),
+  // Owner sets true after Roblox publishes the OAuth app past the 10-user private beta.
+  // Drives the /security marketing badge (Pending Roblox approval → Live). Does not change
+  // encryption or connection behavior.
+  ROBLOX_OAUTH_REVIEWED: booleanString.default(false),
   // "Sign in with …". Roblox reuses the OAuth client above; each is on when its client is set.
   // Redirect URLs to register: <API_PUBLIC_URL>/v1/auth/oauth/<roblox|google>/callback
   ROBLOX_SIGN_IN: booleanString.default(true),
+  // When true, workspace OWNER/ADMIN must have two-step on before org actions. Defaults on in
+  // production; set explicitly in tests that cover the gate.
+  MFA_REQUIRE_PRIVILEGED: booleanString.optional(),
   GOOGLE_OAUTH_CLIENT_ID: z
     .string()
     .optional()
@@ -125,6 +132,17 @@ const EnvSchema = z.object({
   AI_METERING: booleanString.default(true),
   AI_CREDIT_MARKUP: z.coerce.number().min(1).max(10).default(1.5),
   AI_MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(50).default(3),
+  // Free AI-review runs per eligible studio that skip the AI credit hold (1 credit = 1 review).
+  FREE_AUDIT_ALLOWANCE: z.coerce.number().int().min(0).max(100).default(2),
+  FREE_AUDIT_MAX_CONCURRENT: z.coerce.number().int().min(1).max(20).default(2),
+  // Per-studio AI reviews started in a rolling 24h window (abuse cap; not fingerprinting).
+  FREE_AUDIT_ORG_DAILY_CAP: z.coerce.number().int().min(1).max(10_000).default(20),
+  // Platform-wide AI reviews in 24h; omit or 0 to disable the global cap.
+  FREE_AUDIT_GLOBAL_DAILY_CAP: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  // Limited demo experience (separate from Early Access invite-only). Off until enabled.
+  DEMO_ENABLED: booleanString.default(false),
+  DEMO_AI_JOB_CAP: z.coerce.number().int().min(1).max(100).default(5),
+  DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
   BILLING_EMAILS: booleanString.default(false),
@@ -175,7 +193,11 @@ export interface AppConfig {
     clientSecret: string | undefined;
     redirectUri: string;
     apiBaseUrl: string;
+    /** True once the owner confirms Roblox finished OAuth app review. */
+    oauthReviewed: boolean;
   };
+  /** OWNER/ADMIN must enroll two-step before privileged org actions. */
+  mfaRequirePrivileged: boolean;
   /** OAuth clients for "Sign in with …"; null when not configured. */
   signIn: {
     roblox: { clientId: string; clientSecret: string; redirectUri: string; baseUrl: string } | null;
@@ -198,6 +220,16 @@ export interface AppConfig {
     emails: boolean;
     creditMarkup: number;
     maxConcurrentJobs: number;
+    /** Free AI-review runs granted to new studios (skip AI credit hold). */
+    freeAuditAllowance: number;
+    freeAuditMaxConcurrent: number;
+    freeAuditOrgDailyCap: number;
+    /** Null when the platform-wide 24h cap is disabled. */
+    freeAuditGlobalDailyCap: number | null;
+    /** Limited demo experience; separate from Early Access invite-only. */
+    demoEnabled: boolean;
+    demoAiJobCap: number;
+    demoDurationDays: number;
     /** Null when payments are not set up. */
     stripe: {
       secretKey: string;
@@ -269,6 +301,13 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   }
   if (env.LOCAL_DEV_KMS_KEY && env.SHIPLUA_KMS_KEYS.length > 0) {
     problems.push('SHIPLUA_KMS_KEYS: set it or LOCAL_DEV_KMS_KEY, not both');
+  }
+  // Production must have a real key service: without it MFA and stored Roblox secrets silently
+  // look "off" in the UI. Fail boot instead of running half-configured.
+  if (isProduction && env.SHIPLUA_KMS_KEYS.length === 0) {
+    problems.push(
+      'SHIPLUA_KMS_KEYS: required in production (two-step sign-in and encrypted secrets)',
+    );
   }
   const hasOAuthClient = Boolean(env.ROBLOX_OAUTH_CLIENT_ID && env.ROBLOX_OAUTH_CLIENT_SECRET);
   const robloxAdapter =
@@ -385,7 +424,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       clientSecret: env.ROBLOX_OAUTH_CLIENT_SECRET,
       redirectUri,
       apiBaseUrl: env.ROBLOX_API_BASE_URL,
+      oauthReviewed: env.ROBLOX_OAUTH_REVIEWED,
     },
+    mfaRequirePrivileged: env.MFA_REQUIRE_PRIVILEGED ?? isProduction,
     signIn: { roblox: robloxSignIn, google: googleSignIn },
     assistant: {
       provider: assistantProvider,
@@ -403,6 +444,14 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,
       maxConcurrentJobs: env.AI_MAX_CONCURRENT_JOBS,
+      freeAuditAllowance: env.FREE_AUDIT_ALLOWANCE,
+      freeAuditMaxConcurrent: env.FREE_AUDIT_MAX_CONCURRENT,
+      freeAuditOrgDailyCap: env.FREE_AUDIT_ORG_DAILY_CAP,
+      freeAuditGlobalDailyCap:
+        env.FREE_AUDIT_GLOBAL_DAILY_CAP > 0 ? env.FREE_AUDIT_GLOBAL_DAILY_CAP : null,
+      demoEnabled: env.DEMO_ENABLED,
+      demoAiJobCap: env.DEMO_AI_JOB_CAP,
+      demoDurationDays: env.DEMO_DURATION_DAYS,
       stripe: stripeKey
         ? {
             secretKey: stripeKey,

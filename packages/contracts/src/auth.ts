@@ -25,6 +25,15 @@ export const SignupRequestSchema = z
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
 
+/** Self-serve account deletion. Password is required when the account has one. */
+export const DeleteAccountRequestSchema = z
+  .object({
+    confirmEmail: EmailSchema,
+    password: PasswordInputSchema.optional(),
+  })
+  .strict();
+export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequestSchema>;
+
 export const LoginRequestSchema = z
   .object({
     email: EmailSchema,
@@ -55,6 +64,13 @@ export const AuthResponseSchema = z.object({
   platformAdmin: z.boolean().optional(),
   /** On /auth/me only: false when this server has no email provider, so links can't be sent. */
   emailDelivery: z.boolean().optional(),
+  /** On /auth/me only: authenticator two-step is confirmed for this account. */
+  mfaEnabled: z.boolean().optional(),
+  /**
+   * On /auth/me only: this person is OWNER or ADMIN of at least one studio, so two-step is
+   * required before privileged workspace actions. Named apart from login's `mfaRequired`.
+   */
+  privilegedMfaRequired: z.boolean().optional(),
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
@@ -123,6 +139,11 @@ export const MfaStatusSchema = z.object({
   recoveryCodesRemaining: z.number().int(),
   /** False when the server has no key service to protect authenticator secrets. */
   available: z.boolean(),
+  /**
+   * True when setup was started (secret stored) but not confirmed with a code yet.
+   * The UI must not call this "on" — only `enabled` means two-step is active.
+   */
+  pendingSetup: z.boolean(),
 });
 export type MfaStatus = z.infer<typeof MfaStatusSchema>;
 
