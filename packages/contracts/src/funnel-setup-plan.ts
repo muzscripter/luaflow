@@ -1,4 +1,4 @@
-import type { FunnelDefinition } from './analytics-query.js';
+import type { FunnelDefinition, FunnelResultDto } from './analytics-query.js';
 import {
   FUNNEL_STEP_KEYS,
   JOURNEY_FUNNEL,
@@ -11,6 +11,7 @@ import {
   type FunnelStepKey,
   type ScriptEdit,
   type SetupRouteOption,
+  type SetupFunnelStatusDto,
   type SetupSignals,
   type StepPlacement,
 } from './funnel-setup.js';
@@ -628,4 +629,32 @@ export function applyEditToSource(source: string, edit: ScriptEdit): string | nu
   const lineEnd = source.indexOf('\n', at + anchor.length);
   if (lineEnd < 0) return `${source}\n${edit.text}`;
   return `${source.slice(0, lineEnd + 1)}${edit.text}\n${source.slice(lineEnd + 1)}`;
+}
+
+/** The full starter funnel, used to watch for first events whatever steps were kept. */
+export function journeyDefinition(): FunnelDefinition {
+  return setupFunnelDefinition(FUNNEL_STEP_KEYS.map((key) => ({ key })));
+}
+
+/** "Waiting for first events" until step 1 is seen; "live" once every step has players. */
+export function funnelSetupStatus(result: FunnelResultDto): SetupFunnelStatusDto {
+  const counts = result.groups[0]?.steps ?? [];
+  const steps = FUNNEL_STEP_KEYS.map((key, index) => ({
+    key,
+    event: eventName(key),
+    players: counts[index]?.users ?? 0,
+  }));
+  const seen = steps.filter((step) => step.players > 0).length;
+  const state =
+    (steps[0]?.players ?? 0) === 0 ? 'waiting' : seen === steps.length ? 'live' : 'partial';
+  return {
+    state,
+    steps,
+    message:
+      state === 'waiting'
+        ? 'Waiting for first events. Publish the place and join it once; steps show up within a minute.'
+        : state === 'partial'
+          ? 'The funnel is live. Later steps fill in as players reach them.'
+          : 'Every step has been seen. The funnel is live on your dashboard.',
+  };
 }
