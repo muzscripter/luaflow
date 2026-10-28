@@ -274,7 +274,11 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
                     {data.trialAvailable ? 'Start free trial' : `Choose ${plan.name}`}
                   </Button>
                 ) : !plan.purchasable ? (
-                  <p className="text-xs text-fg-3">Not on sale yet.</p>
+                  <p className="text-xs text-fg-3">
+                    {data.payments.enabled
+                      ? 'Checkout for this plan is not ready yet.'
+                      : 'Not on sale yet.'}
+                  </p>
                 ) : null}
               </div>
             </li>

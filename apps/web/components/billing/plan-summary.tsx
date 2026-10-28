@@ -170,7 +170,12 @@ export function PaymentMethodsList({ orgId, enabled }: { orgId: string; enabled:
   if (!enabled) return null;
   if (cards.isPending) return <p className="text-sm text-fg-3">Loading cards…</p>;
   if (cards.isError || !cards.data.available) {
-    return <p className="text-sm text-fg-3">Saved cards could not be loaded right now.</p>;
+    return (
+      <p className="text-sm text-fg-3">
+        Saved cards are unavailable right now. You can still manage billing from Manage payment, or
+        try again in a minute.
+      </p>
+    );
   }
   if (cards.data.cards.length === 0) {
     return (
