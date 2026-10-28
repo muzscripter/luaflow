@@ -2,7 +2,7 @@
 
 import type { ResendVerificationResponse } from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { MailWarning } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { errorMessage, useToast } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
@@ -63,8 +63,8 @@ export function VerifyEmailBanner() {
   const secondsLeft = waitUntil ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/20 bg-warn/[0.06] px-4 py-2 text-xs sm:px-6 lg:px-8">
-      <MailWarning className="size-3.5 shrink-0 text-warn" aria-hidden />
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-accent/20 bg-accent/[0.06] px-4 py-2 text-xs sm:px-6 lg:px-8">
+      <Mail className="size-3.5 shrink-0 text-accent" aria-hidden />
       {deliveryOff ? (
         <span className="text-fg-2">
           Your email <span className="text-fg">{user.email}</span> isn’t confirmed yet, and ShipLua

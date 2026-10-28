@@ -3,6 +3,7 @@
 import { Check, ChevronLeft, ChevronRight, Columns3, Rows2, Rows3, Search } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useId } from 'react';
+import { Select } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import type { Density } from './data-table-prefs';
 
@@ -143,18 +144,18 @@ export function TablePagination({
       </p>
       <div className="flex items-center gap-2">
         <label htmlFor={selectId}>Rows</label>
-        <select
+        <Select
           id={selectId}
           value={pageSize}
           onChange={(e) => onPageSize(Number(e.target.value))}
-          className="h-6 rounded-sm bg-bg-subtle px-1 text-2xs text-fg-2 hairline"
+          className="w-fit [&_.field-select]:h-6 [&_.field-select]:w-auto [&_.field-select]:rounded-sm [&_.field-select]:px-1 [&_.field-select]:text-2xs [&_.field-select]:text-fg-2"
         >
           {pageSizes.map((s) => (
             <option key={s} value={s}>
               {s}
             </option>
           ))}
-        </select>
+        </Select>
         <span className="tabular-nums">
           Page {pageCount === 0 ? 0 : pageIndex + 1} of {pageCount}
         </span>

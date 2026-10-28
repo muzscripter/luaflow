@@ -222,7 +222,7 @@ function Explorer({ projectId, metrics }: { projectId: string; metrics: MetricDe
             Compare with previous period
           </label>
         </ControlsRow>
-        <div className="flex flex-wrap items-end gap-2 [&_select]:h-8 [&_select]:text-xs">
+        <div className="flex flex-wrap items-end gap-2 [&_.field-select]:h-8 [&_.field-select]:text-xs">
           {savedQueries.length > 0 ? (
             <Select
               aria-label="Open a saved query"
@@ -267,7 +267,7 @@ function Explorer({ projectId, metrics }: { projectId: string; metrics: MetricDe
             id: 'triggers',
             title: 'Triggers',
             content: metric?.needsEvent ? (
-              <div className="flex flex-wrap items-end gap-3 [&_input]:h-8 [&_input]:text-xs [&_select]:h-8 [&_select]:text-xs">
+              <div className="flex flex-wrap items-end gap-3 [&_input]:h-8 [&_input]:text-xs [&_.field-select]:h-8 [&_.field-select]:text-xs">
                 <ControlField label="Event category" htmlFor={`${id}-cat`} className="w-36">
                   <Select
                     id={`${id}-cat`}
@@ -310,7 +310,7 @@ function Explorer({ projectId, metrics }: { projectId: string; metrics: MetricDe
             id: 'display',
             title: 'Display',
             content: (
-              <div className="flex flex-wrap items-end gap-3 [&_select]:h-8 [&_select]:text-xs">
+              <div className="flex flex-wrap items-end gap-3 [&_.field-select]:h-8 [&_.field-select]:text-xs">
                 <ControlField label="Chart" htmlFor={`${id}-chart`} className="w-36">
                   <Select
                     id={`${id}-chart`}

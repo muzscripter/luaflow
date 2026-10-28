@@ -45,7 +45,7 @@ export function PriceLadderChecker() {
           return (
             <li key={band.id} className="rounded-md bg-bg-subtle p-3 hairline">
               <p className="flex items-center gap-2 text-sm font-medium text-fg">
-                <StatusDot tone={items.length > 0 ? 'ok' : 'warn'} />
+                <StatusDot tone={items.length > 0 ? 'ok' : 'idle'} />
                 {band.label}
               </p>
               <p className="mt-1 text-2xs text-fg-3">
@@ -63,7 +63,7 @@ export function PriceLadderChecker() {
                   ))}
                 </div>
               ) : (
-                <p className="mt-2 text-xs text-warn">Nothing here yet</p>
+                <p className="mt-2 text-xs text-fg-3">Nothing here yet</p>
               )}
             </li>
           );

@@ -8,8 +8,8 @@ import { Select } from '@/components/ui/field';
 import { SOURCE_LABEL, groupMetrics } from '@/lib/analytics-format';
 
 /**
- * Metric picker grouped by metric group. A native select keeps it keyboard and screen-reader
- * friendly; each option names its source, and the chosen metric's source shows as a badge.
+ * Metric picker grouped by metric group. The themed menu stays readable in both themes;
+ * each option names its source, and the chosen metric's source shows as a badge.
  */
 export function MetricSelect({
   metrics,

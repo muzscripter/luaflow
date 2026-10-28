@@ -21,7 +21,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, Select } from '@/components/ui/field';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
@@ -198,12 +198,7 @@ function ConnectPanel({
 
 function ProjectSelect({ id, projects }: { id: string; projects: ProjectDto[] }) {
   return (
-    <select
-      id={id}
-      name="projectId"
-      defaultValue={projects.length === 1 ? projects[0]?.id : ''}
-      className="h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline"
-    >
+    <Select id={id} name="projectId" defaultValue={projects.length === 1 ? projects[0]?.id : ''}>
       <option value="">The ones I pick on Roblox</option>
       {projects
         .filter((p) => p.status !== 'ARCHIVED')
@@ -212,7 +207,7 @@ function ProjectSelect({ id, projects }: { id: string; projects: ProjectDto[] })
             {project.name}
           </option>
         ))}
-    </select>
+    </Select>
   );
 }
 
@@ -549,7 +544,7 @@ function ConnectionRow({
           </span>
         ))}
         {can('connection.create') && unlinked.length > 0 ? (
-          <select
+          <Select
             aria-label={`Link ${connection.label} to an experience`}
             value=""
             disabled={link.isPending}
@@ -558,7 +553,7 @@ function ConnectionRow({
                 link.mutate({ projectId: event.target.value, linked: false });
               }
             }}
-            className="h-6 rounded-sm bg-bg-subtle px-1.5 text-xs text-fg-2 hairline"
+            className="w-fit [&_.field-select]:h-6 [&_.field-select]:w-auto [&_.field-select]:rounded-sm [&_.field-select]:px-1.5 [&_.field-select]:text-xs [&_.field-select]:text-fg-2"
           >
             <option value="">Link experience…</option>
             {unlinked.map((project) => (
@@ -566,7 +561,7 @@ function ConnectionRow({
                 {project.name}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
       </div>
       {error ? (

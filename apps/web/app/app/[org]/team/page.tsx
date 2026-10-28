@@ -117,19 +117,19 @@ function MemberRow({ member }: { member: MemberDto }) {
       </div>
       <div className="flex items-center gap-2 pl-11 sm:pl-0">
         {editable ? (
-          <select
+          <Select
             aria-label={`Role for ${member.displayName}`}
             value={member.role}
             disabled={change.isPending}
             onChange={(event) => change.mutate(event.target.value as OrgRoleDto)}
-            className="h-7 rounded-md bg-bg-subtle px-2 text-xs text-fg hairline"
+            className="w-fit [&_.field-select]:h-7 [&_.field-select]:w-auto [&_.field-select]:px-2 [&_.field-select]:text-xs"
           >
             {ROLES.map((role) => (
               <option key={role.role} value={role.role}>
                 {role.label}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <span className="text-xs text-fg-2">{label(member.role)}</span>
         )}
@@ -193,18 +193,13 @@ function InviteForm() {
           />
         </Field>
         <Field label="Role" htmlFor="invite-role">
-          <select
-            id="invite-role"
-            name="role"
-            defaultValue="DEVELOPER"
-            className="h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline"
-          >
+          <Select id="invite-role" name="role" defaultValue="DEVELOPER">
             {ROLES.filter((r) => r.role !== 'OWNER').map((role) => (
               <option key={role.role} value={role.role}>
                 {role.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Button type="submit" variant="primary" className="h-9" disabled={invite.isPending}>
           {invite.isPending ? (

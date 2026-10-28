@@ -87,7 +87,7 @@ export function GameFeedbackInbox({ projectId }: { projectId: string }) {
               <div className="flex flex-wrap items-center gap-3 text-xs text-fg-3">
                 {data.averageRating !== null ? (
                   <span className="inline-flex items-center gap-1">
-                    <Star className="size-3.5 fill-current text-warn" aria-hidden />
+                    <Star className="size-3.5 fill-current text-accent" aria-hidden />
                     {data.averageRating.toFixed(1)} average, last 30 days
                   </span>
                 ) : null}
@@ -193,7 +193,7 @@ function Rating({ value }: { value: number }) {
         <Star
           key={n}
           aria-hidden
-          className={cn('size-3', n <= value ? 'fill-current text-warn' : 'text-fg-4')}
+          className={cn('size-3', n <= value ? 'fill-current text-accent' : 'text-fg-4')}
         />
       ))}
     </span>
