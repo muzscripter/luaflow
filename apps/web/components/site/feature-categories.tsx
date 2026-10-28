@@ -74,21 +74,21 @@ export function FeatureCategories() {
     <section
       id="tools"
       aria-labelledby="tools-title"
-      className="mx-auto max-w-[1200px] scroll-mt-20 px-4 py-20 sm:px-6 md:py-24"
+      className="mx-auto max-w-[1200px] scroll-mt-20 px-4 py-24 sm:px-6 md:py-28"
     >
       <p className="t-eyebrow">One connected studio</p>
       <h2 id="tools-title" className="t-hero-2 mt-3 max-w-[24ch]">
         Every tool has a job. Together, they move your game forward.
       </h2>
-      <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-10 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CATEGORIES.map((item) => (
-          <article key={item.name} className="site-glass flex flex-col p-6">
+          <article key={item.name} className="site-glass flex h-full flex-col p-6">
             <div className="flex items-center gap-2 text-sm text-fg-3">
               <item.icon className="size-4" aria-hidden />
               {item.name}
             </div>
             <h3 className="mt-5 text-lg font-medium">{item.title}</h3>
-            <p className="mt-2 mb-6 text-sm leading-7 text-fg-3">{item.body}</p>
+            <p className="mt-2 mb-6 flex-1 text-[15px] leading-7 text-fg-3">{item.body}</p>
             <Link
               href={item.href}
               className="mt-auto inline-flex items-center gap-2 text-sm text-fg-2 hover:text-fg"

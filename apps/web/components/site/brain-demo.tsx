@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowRight, Brain, ChevronRight } from 'lucide-react';
+import { DemoDataBadge } from '@/components/states';
 import { cn } from '@/lib/cn';
 
 export const BRAIN_STEPS = [
@@ -47,7 +48,7 @@ export function BrainDemo() {
     <section
       id="brain"
       aria-labelledby="brain-title"
-      className="mx-auto max-w-[1200px] scroll-mt-20 px-4 py-20 sm:px-6 md:py-24"
+      className="mx-auto max-w-[1200px] scroll-mt-20 px-4 py-24 sm:px-6 md:py-28"
     >
       <div className="mb-8 max-w-2xl">
         <p className="t-eyebrow">Intelligence / Brain</p>
@@ -64,7 +65,7 @@ export function BrainDemo() {
           <span className="flex items-center gap-2 text-sm font-medium">
             <Brain className="size-4 text-brand" aria-hidden /> Brain / Harbor Tycoon
           </span>
-          <span className="rounded-md bg-surface-2 px-2 py-1 text-xs text-fg-2">Example data</span>
+          <DemoDataBadge />
         </div>
         <div className="grid md:grid-cols-[220px_minmax(0,1fr)]">
           <div
