@@ -29,9 +29,9 @@ export default function AiTools() {
 
         <h2>Your editor, through MCP</h2>
         <p>
-          Settings &gt; AI tools creates a personal token and shows the one-line setup for{' '}
-          <strong>Claude Code</strong>, <strong>Cursor</strong>, <strong>VS Code</strong> and{' '}
-          <strong>Codex</strong>. The same tools are available there: studio context, tasks,
+          Settings &gt; Studio, under AI tools, creates a personal token and shows the one-line
+          setup for <strong>Claude Code</strong>, <strong>Cursor</strong>, <strong>VS Code</strong>{' '}
+          and <strong>Codex</strong>. The same tools are available there: studio context, tasks,
           Guardian findings, game metrics, analytics queries, funnels, retention, anomalies and
           experiments. A read token only reads; a drafting token can also propose tasks and draft
           experiments for a person to accept.
@@ -40,8 +40,9 @@ export default function AiTools() {
         <h2>Set it up</h2>
         <ol>
           <li>
-            In shipLua, open <strong>Settings &gt; AI tools</strong> and create a personal token.
-            Pick read-only, or drafting if the agent should propose tasks, events and experiments.
+            In shipLua, open <strong>Settings &gt; Studio</strong> and, under{' '}
+            <strong>AI tools</strong>, create a personal token. Pick read-only, or drafting if the
+            agent should propose tasks, events and experiments.
           </li>
           <li>
             Copy the one-line setup for your agent and run it in your terminal, or paste it into

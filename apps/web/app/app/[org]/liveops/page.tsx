@@ -5,6 +5,7 @@ import { CalendarRange } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
@@ -76,9 +77,14 @@ export default function LiveOpsPage() {
         help={{
           title: 'LiveOps',
           body: 'Events and seasons on one calendar, with the prep tasks that have to be done before they start.',
-          href: '/docs/update-planner',
+          href: '/docs/liveops',
         }}
-        description="Events, sales and seasons on one calendar, each with its owner, prep tasks and readiness."
+        description={
+          <>
+            Events, sales and seasons on one calendar, each with its owner, prep tasks and
+            readiness. <LearnMore href="/docs/liveops" />
+          </>
+        }
         actions={<NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />}
       />
       <PageBody className="space-y-8">

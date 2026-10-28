@@ -30,7 +30,8 @@ export default function DocsHome() {
           </li>
           <li>
             <Link href="/docs/track-events">Track what matters</Link>: tutorial steps, purchases,
-            level ups and errors. Funnels, retention and monetization fill in from these events.
+            level ups and errors. <Link href="/docs/funnels">Funnels</Link>, retention and
+            monetization fill in from these events.
           </li>
           <li>
             <Link href="/docs/ab-testing">Run an A/B test</Link> or change a value for everyone with
@@ -53,9 +54,10 @@ export default function DocsHome() {
         </p>
 
         <Callout title="Let the assistant walk you through it">
-          Inside shipLua, open <strong>Agent</strong> and ask “Help me set up the shipLua SDK for
-          this experience”. It checks what is connected, tells you the next step and drafts tasks
-          for anything left. It never changes your game or publishes anything on its own.
+          Inside shipLua, open <Link href="/docs/agents">Agent</Link> and ask “Help me set up the
+          shipLua SDK for this experience”. It checks what is connected, tells you the next step and
+          drafts tasks for anything left. It never changes your game or publishes anything on its
+          own.
         </Callout>
 
         <h2>Already using Guardian?</h2>

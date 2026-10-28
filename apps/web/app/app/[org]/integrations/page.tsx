@@ -16,6 +16,7 @@ import { ConnectionStatus, methodLabel } from '@/components/app/connections';
 import { AddableExperiences } from '@/components/app/addable-experiences';
 import { AnalyticsAccessList } from '@/components/insights/access';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
@@ -55,7 +56,12 @@ export default function IntegrationsPage() {
             </Button>
           </>
         }
-        description="Read-only access to your games. Signing in with Roblox does not grant this."
+        description={
+          <>
+            Read-only access to your games. Signing in with Roblox does not grant this.{' '}
+            <LearnMore href="/docs/integrations" />
+          </>
+        }
       />
       <PageBody className="space-y-6">
         <Suspense>

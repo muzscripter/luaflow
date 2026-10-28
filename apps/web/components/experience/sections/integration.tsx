@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { AccessBadge, AccessDetail } from '@/components/insights/access';
 import { DemoDataBadge, LoadingState, PermissionDeniedState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,15 @@ import { useSetupStatus } from '../setup-status';
 export function IntegrationPage() {
   const { project } = useExperience();
   return (
-    <SectionPage title="Integration">
+    <SectionPage
+      title="Integration"
+      description={
+        <>
+          Where this game’s numbers come from: Roblox analytics, the Studio plugin and the ShipLua
+          SDK. <LearnMore href="/docs/integrations" />
+        </>
+      }
+    >
       <DataSources />
       <RobloxConnections project={project} />
       <SdkSetup />
