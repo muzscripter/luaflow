@@ -199,6 +199,8 @@ export const StudioFunnelSetupQuerySchema = z
     fileSync: z.enum(['none', 'rojo', 'argon', 'other']).optional(),
     wally: z.enum(['0', '1']).optional(),
     agent: z.enum(['0', '1']).optional(),
+    /** "0" when game.PlaceId is 0: an unpublished place sends no live events. */
+    published: z.enum(['0', '1']).optional(),
   })
   .strict();
 export type StudioFunnelSetupQuery = z.infer<typeof StudioFunnelSetupQuerySchema>;
@@ -240,3 +242,22 @@ export const SetupFunnelStatusSchema = z.object({
   message: z.string(),
 });
 export type SetupFunnelStatusDto = z.infer<typeof SetupFunnelStatusSchema>;
+
+/** What the plugin reports after it changed the open place, so open dashboards refresh. */
+export const StudioActivitySchema = z
+  .object({
+    kind: z.enum(['changes_applied', 'funnel_code_applied', 'sdk_installed']),
+    count: z.number().int().min(0).max(1000).default(0),
+  })
+  .strict();
+export type StudioActivity = z.infer<typeof StudioActivitySchema>;
+
+/** An A/B test drafted from Studio: two to five variants of one remote value. */
+export const StudioExperimentSummarySchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  status: z.string(),
+  variants: z.array(z.object({ key: z.string(), name: z.string(), allocation: z.number() })),
+});
+export type StudioExperimentSummaryDto = z.infer<typeof StudioExperimentSummarySchema>;

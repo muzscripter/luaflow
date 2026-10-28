@@ -120,6 +120,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
+import { LiveEvents } from './common/live-events.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
   ACCOUNT_EMAIL,
@@ -180,6 +181,7 @@ import {
   PROJECTS,
   WORK,
   WORK_SESSIONS,
+  LIVE_EVENTS,
 } from './common/tokens.js';
 import { AgentsModule } from './modules/agents/agents.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
@@ -188,6 +190,7 @@ import { LibraryModule } from './modules/library/library.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
+import { LiveModule } from './modules/live/live.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
@@ -299,6 +302,7 @@ class CoreModule {
         { provide: CONFIG, useValue: deps.config },
         { provide: DATABASE, useValue: deps.db },
         { provide: LOGGER, useValue: deps.logger },
+        { provide: LIVE_EVENTS, useValue: new LiveEvents() },
         { provide: AUDIT_LOG, useFactory: () => new AuditLogService(deps.db) },
         { provide: SYSTEM_LOG, useFactory: () => new SystemLogService(deps.db) },
         {
@@ -1186,6 +1190,7 @@ class CoreModule {
       ],
       exports: [
         CONFIG,
+        LIVE_EVENTS,
         DATABASE,
         LOGGER,
         AUDIT_LOG,
@@ -1262,6 +1267,7 @@ export class AppModule {
         ConnectionsModule,
         AssistantModule,
         StudioModule,
+        LiveModule,
         McpModule,
         AgentsModule,
         BillingModule,

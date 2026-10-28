@@ -32,7 +32,7 @@ const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
 const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 /** Game servers running the shipLua SDK: bearer ingest key only, and Roblox sends no Origin. */
 const INGEST_ROUTE = /^\/v1\/ingest\//;
-const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes)(\?|$)/;
+const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes|funnel-setup\/plan)(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
 const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 

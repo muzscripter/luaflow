@@ -67,6 +67,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { aiRateLimit, perBearerKey } from '../../common/rate-limits.js';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
+import type { LiveEvents } from '../../common/live-events.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { readUploadStream } from '../../common/read-upload.js';
 import {
@@ -76,6 +77,7 @@ import {
   FIXES,
   HEALTH,
   INSIGHTS,
+  LIVE_EVENTS,
   ORGS,
   REVIEWS,
   STUDIO,
@@ -102,6 +104,7 @@ export class StudioController {
     @Inject(FIXES) private readonly fixes: FixService,
     @Inject(HEALTH) private readonly health: HealthService,
     @Inject(INSIGHTS) private readonly insights: InsightsService,
+    @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
   ) {}
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
@@ -204,12 +207,17 @@ export class StudioController {
   ): Promise<AuditReportDto> {
     const { ctx, project } = await this.principal(request);
     const body = await snapshotBody(request);
-    return this.audits.runUpload(
+    const report = await this.audits.runUpload(
       ctx,
       project.id,
       { format: 'studio', fileName: 'Roblox Studio', body, aiReview: query.aiReview },
       meta,
     );
+    this.live.publish(ctx.org.id, project.id, {
+      kind: 'check',
+      detail: 'Check finished in Studio',
+    });
+    return report;
   }
 
   @Public()
@@ -413,7 +421,7 @@ export class StudioController {
 }
 
 /** The plugin's snapshot body as bytes, unzipped when it was sent gzip-encoded. */
-async function snapshotBody(request: FastifyRequest): Promise<Buffer> {
+export async function snapshotBody(request: FastifyRequest): Promise<Buffer> {
   const raw = await readUploadStream(request.body, MAX_UPLOAD_BYTES);
   if (request.headers['content-encoding'] !== 'gzip') {
     return raw;
