@@ -79,10 +79,6 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
             <h1 className="t-hero relative mt-3 max-w-[16ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
               Popular on Roblox right now
             </h1>
-            <p className="relative mt-5 max-w-md rounded-lg bg-bg/85 px-4 py-2.5 text-xs leading-5 text-fg-2 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)] backdrop-blur-md motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
-              Live from Roblox. Scroll, then drag the sphere to look around. Public games shown as
-              examples, not shipLua customers.
-            </p>
             <dl className="relative mt-10 flex flex-wrap items-end justify-center gap-x-12 gap-y-6 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
               <div>
                 <dt className="sr-only">Playing right now</dt>
