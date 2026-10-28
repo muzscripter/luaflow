@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand';
 import { Card, Header } from '@/components/glossy/glass-card';
 import { Glow } from '@/components/glossy/glow';
-import { Providers } from '@/components/providers';
+import { QueryProvider } from '@/components/query-provider';
 
 /**
  * One glass card on a quiet blue glow, the same light as the homepage hero. Every auth page
@@ -15,7 +15,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <Providers>
+    <QueryProvider>
       <div className="relative isolate flex min-h-dvh flex-col overflow-x-hidden bg-bg">
         <Glow placement="top" intensity={0.7} />
         <header className="flex w-full items-center px-4 py-5 sm:px-8">
@@ -36,6 +36,6 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </p>
         </main>
       </div>
-    </Providers>
+    </QueryProvider>
   );
 }

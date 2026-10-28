@@ -55,6 +55,8 @@ jobs:
       - run: pnpm test
       - run: pnpm test:int
       - run: pnpm build
+      - name: Login JavaScript budget
+        run: pnpm --filter @luaflow/web test:bundle
       - name: Dependency audit
         run: pnpm audit --audit-level=high
 
