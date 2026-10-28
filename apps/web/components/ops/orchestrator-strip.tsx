@@ -60,7 +60,7 @@ export function OrchestratorStrip({
   live?: boolean;
   title?: string;
   description?: string;
-  /** When set, specialist tiles become starters (empty chat). */
+  /** When set, specialist tiles prefill the composer (empty chat); caller must not auto-send. */
   onPickSpecialist?: (toolkit: SpecialistToolkit) => void;
   className?: string;
 }) {
