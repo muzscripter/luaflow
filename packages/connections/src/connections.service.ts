@@ -70,7 +70,7 @@ const NOT_FOUND = 'Connection not found.';
 /** Scope-row name for a universe picked on Roblox's OAuth consent screen. */
 const GRANTED_UNIVERSE_SCOPE = 'oauth:granted-universe';
 const REFRESH_MARGIN_MS = 60_000;
-const ACCESS_LOCK_TIMEOUT_MS = 20_000;
+const ACCESS_LOCK_TIMEOUT_MS = 45_000;
 
 type ConnectionWithRelations = Connection & {
   scopes: ConnectionScope[];
@@ -625,6 +625,10 @@ export class ConnectionsService {
    */
   async getAccessCredential(orgId: string, connectionId: string): Promise<AccessCredential> {
     const { roblox, encryptor } = this.requireConnecting();
+    // Set when a refresh happened. Bookkeeping for it runs after the rotated tokens are
+    // committed: Roblox has already spent the old refresh token, so nothing optional may
+    // roll back the transaction that stores the new one.
+    let refreshedScope: string | undefined;
     const outcome = await withTenant(
       this.db,
       orgId,
@@ -665,7 +669,10 @@ export class ConnectionsService {
           tokens = await roblox.refresh(refresh.value);
         } catch (error) {
           if (error instanceof RobloxApiError && error.isInvalidGrant) {
-            return { expired: 'Roblox no longer accepts this connection. Reconnect to continue.' };
+            return {
+              expired:
+                'Roblox no longer accepts this connection. Access was removed on Roblox, or replaced by a newer Roblox approval for ShipLua (signing in with Roblox can do this). Reconnect to continue.',
+            };
           }
           throw error;
         }
@@ -687,11 +694,7 @@ export class ConnectionsService {
           value: tokens.accessToken,
           expiresAt: new Date(now.getTime() + tokens.expiresIn * 1000),
         });
-        await this.writeScopes(tx, orgId, connectionId, parseScopeString(tokens.scope), true);
-        await tx.connection.update({
-          where: { id: connectionId },
-          data: { lastVerifiedAt: now, lastError: null },
-        });
+        refreshedScope = tokens.scope;
         return {
           credential: new AccessCredential(
             { kind: 'oauth', accessToken: tokens.accessToken },
@@ -701,6 +704,16 @@ export class ConnectionsService {
       },
       { timeoutMs: ACCESS_LOCK_TIMEOUT_MS },
     );
+    if (refreshedScope !== undefined) {
+      const scope = refreshedScope;
+      await withTenant(this.db, orgId, async (tx) => {
+        await this.writeScopes(tx, orgId, connectionId, parseScopeString(scope), true);
+        await tx.connection.update({
+          where: { id: connectionId },
+          data: { lastVerifiedAt: this.clock(), lastError: null },
+        });
+      }).catch(() => undefined);
+    }
     if (!outcome.credential) {
       const reason = outcome.expired ?? 'Reconnect Roblox.';
       await this.markExpired(orgId, connectionId, reason);
@@ -906,7 +919,7 @@ export class ConnectionsService {
         'ROBLOX_ACCESS_TOKEN',
         'ROBLOX_REFRESH_TOKEN',
       ]);
-      await tx.connection.update({
+      const updated = await tx.connection.update({
         where: { id: connectionId },
         data: { status: 'EXPIRED', lastError: reason.slice(0, 500) },
       });
@@ -917,6 +930,8 @@ export class ConnectionsService {
           action: 'connection.expired',
           targetType: 'connection',
           targetId: connectionId,
+          // Shown on the Logs page so the person sees which connection and why.
+          metadata: { reason: reason.slice(0, 300), label: updated.label.slice(0, 120) },
         },
         tx,
       );

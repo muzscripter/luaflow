@@ -21,7 +21,7 @@ import {
   ExperimentsService,
   SavedAnalysesService,
 } from '@luaflow/analytics';
-import { AuditLogService } from '@luaflow/audit-log';
+import { AuditLogService, SystemLogService } from '@luaflow/audit-log';
 import {
   AccessService,
   BillingService,
@@ -120,6 +120,7 @@ import {
   ANALYTICS_QUERY,
   ANALYTICS_SAVED,
   AUDIT_LOG,
+  SYSTEM_LOG,
   AUDITS,
   CONFIG,
   ASSISTANT,
@@ -285,6 +286,7 @@ class CoreModule {
         { provide: DATABASE, useValue: deps.db },
         { provide: LOGGER, useValue: deps.logger },
         { provide: AUDIT_LOG, useFactory: () => new AuditLogService(deps.db) },
+        { provide: SYSTEM_LOG, useFactory: () => new SystemLogService(deps.db) },
         {
           provide: CREDITS,
           useFactory: () =>

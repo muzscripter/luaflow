@@ -3,6 +3,7 @@ export const CONFIG = Symbol('CONFIG');
 export const DATABASE = Symbol('DATABASE');
 export const LOGGER = Symbol('LOGGER');
 export const AUDIT_LOG = Symbol('AUDIT_LOG');
+export const SYSTEM_LOG = Symbol('SYSTEM_LOG');
 export const IDENTITY = Symbol('IDENTITY');
 export const ORGS = Symbol('ORGS');
 export const PROJECTS = Symbol('PROJECTS');

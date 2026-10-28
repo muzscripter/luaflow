@@ -397,6 +397,20 @@ function ConnectionRow({
       apiFetch(`/orgs/${org.id}/connections/${connection.id}`, { method: 'DELETE', csrfToken }),
     onSettled: refresh,
   });
+  // Going through Roblox again with the same account updates this connection in place.
+  const reconnect = useMutation({
+    mutationFn: () =>
+      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
+        method: 'POST',
+        body: { returnTo: href('/integrations') },
+        csrfToken,
+      }),
+    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
+  });
+  const needsReconnect =
+    connection.method === 'ROBLOX_OAUTH' &&
+    (connection.status === 'EXPIRED' || connection.status === 'DEGRADED') &&
+    can('connection.create');
   const methods = useQuery({
     queryKey: keys.signInMethods,
     queryFn: () => apiFetch<SignInMethods>('/auth/methods'),
@@ -407,7 +421,7 @@ function ConnectionRow({
     (methods.data?.identities ?? []).some(
       (i) => i.provider === 'roblox' && i.subject === connection.robloxOwner?.userId,
     );
-  const error = check.error ?? link.error ?? revoke.error;
+  const error = check.error ?? link.error ?? revoke.error ?? reconnect.error;
   const linked = projects.filter((p) => connection.projectIds.includes(p.id));
   const unlinked = projects.filter(
     (p) => !connection.projectIds.includes(p.id) && p.status !== 'ARCHIVED',
@@ -438,6 +452,21 @@ function ConnectionRow({
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <ConnectionStatus status={connection.status} />
+          {needsReconnect ? (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={reconnect.isPending || reconnect.isSuccess}
+              onClick={() => reconnect.mutate()}
+            >
+              {reconnect.isPending || reconnect.isSuccess ? (
+                <Loader2 className="animate-spin" aria-hidden />
+              ) : (
+                <LogIn aria-hidden />
+              )}
+              Reconnect
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             size="sm"

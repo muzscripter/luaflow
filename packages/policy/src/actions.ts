@@ -17,6 +17,8 @@ const ACTION_ROLES = {
   /** Limit a member to some games and pick which game teams they are on. */
   'member.games': ['OWNER', 'ADMIN'],
   'audit_log.read': ['OWNER', 'ADMIN'],
+  /** Logs page: background jobs and connection problems. Messages are safe; no secrets. */
+  'logs.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'project.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   'project.create': ['OWNER', 'ADMIN'],
   'project.archive': ['OWNER', 'ADMIN'],
