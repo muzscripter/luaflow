@@ -13,7 +13,7 @@ export default function RemoteConfigs() {
       <PageHeader
         eyebrow="Optimize"
         title="Remote configs"
-        lead="Change gameplay values from ShipLua, for everyone or for a segment, without publishing a new place version."
+        lead="Change gameplay values from shipLua, for everyone or for a segment, without publishing a new place version."
       />
       <Prose className="mt-10">
         <CodeBlock label="Server Script" code={CODE} />
@@ -28,7 +28,7 @@ export default function RemoteConfigs() {
           </li>
           <li>
             Servers check for changes about once a minute. The default you pass in code is used
-            until ShipLua answers.
+            until shipLua answers.
           </li>
           <li>
             Every publish is a new version you can roll back to, and every change is recorded with

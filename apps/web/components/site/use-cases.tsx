@@ -9,8 +9,8 @@ import {
 import Link from 'next/link';
 
 /*
- * Homepage and docs: what ShipLua does, in small words. Each card is a real job a Roblox studio
- * has, the plain question behind it, and what ShipLua does about it. The update planner is still
+ * Homepage and docs: what shipLua does, in small words. Each card is a real job a Roblox studio
+ * has, the plain question behind it, and what shipLua does about it. The update planner is still
  * being built, so it says "Coming soon" until it ships.
  */
 
@@ -19,7 +19,7 @@ export const USE_CASES = [
     icon: FlaskConical,
     title: 'Test what keeps players',
     ask: 'Does faster leveling keep players longer?',
-    body: 'Split players into groups. One group levels up faster, one stays the same. ShipLua shows which group comes back more. The AI can set the test up for you, or you set it up by hand.',
+    body: 'Split players into groups. One group levels up faster, one stays the same. shipLua shows which group comes back more. The AI can set the test up for you, or you set it up by hand.',
   },
   {
     icon: LineChart,
@@ -50,7 +50,7 @@ export const USE_CASES = [
     icon: MessageSquareText,
     title: 'Hear your players',
     ask: 'What are players asking for?',
-    body: 'Players send feedback from inside your game. ShipLua groups it into themes so you see the top asks.',
+    body: 'Players send feedback from inside your game. shipLua groups it into themes so you see the top asks.',
   },
 ] as const;
 
@@ -85,10 +85,14 @@ export function UseCases() {
     <section id="use-cases" className="scroll-mt-14">
       <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
         <div className="site-reveal mx-auto mb-10 max-w-3xl text-center">
-          <h2 className="t-hero-2">What ShipLua does</h2>
+          <h2 className="t-hero-2">What shipLua does</h2>
           <p className="t-lead mx-auto mt-3 max-w-[52ch]">
             It reads your game&rsquo;s numbers, tells you what to fix, and helps you test and ship
             the fix. Like having a LiveOps team, without hiring one.
+          </p>
+          <p className="mx-auto mt-3 max-w-[52ch] text-sm text-fg-3">
+            Easy to use, even if you have never done analytics or LiveOps. Start with a free
+            account: 200 AI credits a month, and you don&rsquo;t need to connect a game first.
           </p>
         </div>
         <div className="site-reveal">
@@ -97,7 +101,7 @@ export function UseCases() {
         <p className="site-reveal mt-6 text-center text-sm text-fg-3">
           New here?{' '}
           <Link href="/docs/what-shiplua-does" className="text-fg-2 underline underline-offset-4">
-            Read what ShipLua does in plain words
+            Read what shipLua does in plain words
           </Link>
           .
         </p>

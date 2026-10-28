@@ -55,7 +55,7 @@ export function SiteHeader() {
       )}
     >
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-8 px-4 sm:px-6">
-        <Link href="/" className="shrink-0 rounded-sm" aria-label="ShipLua home">
+        <Link href="/" className="shrink-0 rounded-sm" aria-label="shipLua home">
           <Wordmark />
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">

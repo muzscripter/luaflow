@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 /*
- * "Built for how you ship games": ShipLua inside Claude Code, Codex and Cursor through the ShipLua
+ * "Built for how you ship games": shipLua inside Claude Code, Codex and Cursor through the shipLua
  * MCP server (/v1/mcp). The exact setup lines live in Settings > AI tools, filled in per workspace.
  * Cards tilt with the light TiltCard; the React Bits one repainted every frame and lagged.
  */
@@ -178,7 +178,7 @@ export function AgentCards() {
           </Link>
         </Button>
         <p className="text-xs text-fg-3">
-          Works through the ShipLua MCP server. Settings &rsaquo; AI tools gives you the one-line
+          Works through the shipLua MCP server. Settings &rsaquo; AI tools gives you the one-line
           setup for each agent, and tokens can be revoked at any time.
         </p>
       </div>

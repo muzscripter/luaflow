@@ -30,7 +30,7 @@ export default function DataHandlingPage() {
       <PageHeader
         eyebrow="Trust"
         title="Data handling"
-        lead="What ShipLua keeps, what it discards and why."
+        lead="What shipLua keeps, what it discards and why."
       />
       <div className="mt-10 overflow-x-auto rounded-lg hairline">
         <table className="w-full min-w-[560px] text-left text-sm">
@@ -87,7 +87,7 @@ export default function DataHandlingPage() {
           plugin. Owners, admins and developers can ask for it; analysts and viewers cannot.
         </p>
         <p>
-          When you ask for one, ShipLua picks the server scripts most likely to matter (ones that
+          When you ask for one, shipLua picks the server scripts most likely to matter (ones that
           handle remotes, data stores, purchases or per-frame work, plus any Guardian flagged),
           masks credentials, and seals them with the workspace’s envelope key. The worker sends them
           to Anthropic’s API, and the sealed copy is erased as soon as the review ends, whether it
@@ -97,7 +97,7 @@ export default function DataHandlingPage() {
         <p>
           The AI can only answer; it has no tools and cannot change anything. Each of its findings
           must name a check from a fixed list and a line that exists in the code sent, or it is
-          dropped. The excerpt you see is copied from your code by ShipLua, not written by the
+          dropped. The excerpt you see is copied from your code by shipLua, not written by the
           model. AI findings are shown apart from Guardian’s and are suggestions to verify.
         </p>
       </Prose>

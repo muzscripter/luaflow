@@ -16,7 +16,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
         <Glow placement="top" intensity={0.7} />
         <header className="flex w-full items-center px-4 py-5 sm:px-8">
-          <Link href="/" aria-label="ShipLua home" className="rounded-sm">
+          <Link href="/" aria-label="shipLua home" className="rounded-sm">
             <Wordmark />
           </Link>
         </header>
@@ -28,7 +28,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             <Header className="p-6 sm:p-8">{children}</Header>
           </Card>
           <p className="mt-6 max-w-sm text-center text-xs leading-5 text-fg-3">
-            Roblox sign-in shares your username and avatar only. ShipLua never asks for a Roblox
+            Roblox sign-in shares your username and avatar only. shipLua never asks for a Roblox
             password or session cookie.
           </p>
         </main>

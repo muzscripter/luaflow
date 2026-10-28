@@ -113,7 +113,7 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
           </dl>
           <p className="relative mt-10 max-w-md text-xs leading-5 text-fg-3">
             Live from Roblox. Scroll, then drag the sphere to look around. Public games shown as
-            examples, not ShipLua customers.
+            examples, not shipLua customers.
           </p>
         </div>
       </div>

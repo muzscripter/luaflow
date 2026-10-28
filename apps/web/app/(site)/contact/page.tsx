@@ -4,13 +4,13 @@ import { ContactForm } from './contact-form';
 export const metadata: Metadata = {
   title: 'Contact',
   description:
-    'Questions, partnerships or early access for your studio. Write to the ShipLua team.',
+    'Questions, partnerships or early access for your studio. Write to the shipLua team.',
 };
 
 const DETAILS = [
   ['Studios and partnerships', 'Bringing a team or several games onto ShipLua.'],
   ['Early access', 'Questions about what works today and what is next.'],
-  ['Security', 'Reports about ShipLua itself. Please include steps to reproduce.'],
+  ['Security', 'Reports about shipLua itself. Please include steps to reproduce.'],
 ];
 
 export default function ContactPage() {

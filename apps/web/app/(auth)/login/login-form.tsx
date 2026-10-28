@@ -116,7 +116,7 @@ export function LoginForm() {
 
   return (
     <div className="animate-fade-up">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Log in to ShipLua</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight">Log in to shipLua</h1>
       <p className="mt-2 text-sm text-fg-2">Welcome back.</p>
       <SocialSignIn next={safeNext(params.get('next'))} />
       <form
@@ -151,7 +151,7 @@ export function LoginForm() {
         </Button>
       </form>
       <p className="mt-6 text-sm text-fg-3">
-        New to ShipLua?{' '}
+        New to shipLua?{' '}
         <Link
           href={`/signup${params.get('next') ? `?next=${encodeURIComponent(params.get('next') ?? '')}` : ''}`}
           className="text-fg underline-offset-4 hover:underline"

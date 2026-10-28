@@ -71,7 +71,7 @@ export default function TrackEvents() {
 
         <Callout title="Check what arrives">
           The <strong>Live events</strong> tab on Realtime shows events within seconds, including
-          test events from Studio, and the SDK status tab lists anything ShipLua refused and why.
+          test events from Studio, and the SDK status tab lists anything shipLua refused and why.
         </Callout>
         <p>
           Next: <Link href="/docs/ab-testing">A/B testing</Link>.

@@ -3,22 +3,22 @@ import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 import { UseCaseGrid } from '@/components/site/use-cases';
 
-export const metadata: Metadata = { title: 'What ShipLua does' };
+export const metadata: Metadata = { title: 'What shipLua does' };
 
 export default function WhatShipLuaDoes() {
   return (
     <>
       <PageHeader
         eyebrow="Start here"
-        title="What ShipLua does"
-        lead="ShipLua reads your Roblox game's numbers, tells you what to fix, and helps you test and ship the fix."
+        title="What shipLua does"
+        lead="shipLua reads your Roblox game's numbers, tells you what to fix, and helps you test and ship the fix."
       />
       <Prose className="mt-10">
         <h2>In one minute</h2>
         <ul>
           <li>
             <strong>See.</strong> How many people play, how many come back, where they quit, and how
-            much Robux you earn. From Roblox and from the ShipLua SDK in your game.
+            much Robux you earn. From Roblox and from the shipLua SDK in your game.
           </li>
           <li>
             <strong>Test.</strong> Give different players a different version of something and keep
@@ -51,11 +51,11 @@ export default function WhatShipLuaDoes() {
             stays in the same group every time they play.
           </li>
           <li>
-            Your server script asks ShipLua which group a player is in and gives them that XP rate.
+            Your server script asks shipLua which group a player is in and gives them that XP rate.
             Two players in the same server can level at different speeds.
           </li>
           <li>
-            After a few days ShipLua shows which group came back more on day 1 and day 7, and
+            After a few days shipLua shows which group came back more on day 1 and day 7, and
             whether it hurt Robux. If the result is not clear yet, it tells you how many more
             players it needs.
           </li>
@@ -80,7 +80,7 @@ export default function WhatShipLuaDoes() {
         <h2>LiveOps without hiring a team</h2>
         <p>
           Small studios rarely have someone whose job is to watch the numbers and plan the next
-          event. ShipLua does that part: it watches for drops, flags problems after an update, and
+          event. shipLua does that part: it watches for drops, flags problems after an update, and
           drafts the plan. You decide what ships.
         </p>
 
@@ -88,7 +88,7 @@ export default function WhatShipLuaDoes() {
         <Callout title="Coming soon">
           This part is being built now. The details below may change before it ships.
         </Callout>
-        <p>Tell ShipLua when you want to update, and it plans the update with you:</p>
+        <p>Tell shipLua when you want to update, and it plans the update with you:</p>
         <ul>
           <li>
             What to add, from your numbers and player feedback: new content, new features, or
@@ -102,14 +102,14 @@ export default function WhatShipLuaDoes() {
           <li>The task list for your team, drafted for you to accept.</li>
         </ul>
 
-        <h2>What ShipLua never does</h2>
+        <h2>What shipLua never does</h2>
         <ul>
           <li>Change your live game without a person saying yes.</li>
           <li>Ask for your Roblox password or cookie.</li>
           <li>Show other studios your numbers.</li>
         </ul>
         <p>
-          Ready? <Link href="/docs">Set up ShipLua in about ten minutes</Link>.
+          Ready? <Link href="/docs">Set up shipLua in about ten minutes</Link>.
         </p>
       </Prose>
     </>

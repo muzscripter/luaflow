@@ -30,8 +30,8 @@ export const metadata: Metadata = {
 };
 
 /*
- * Everything ShipLua does today, in two parts: what sets it apart, then the basics. Keep it to
- * what is live; anything that needs the ShipLua SDK says so.
+ * Everything shipLua does today, in two parts: what sets it apart, then the basics. Keep it to
+ * what is live; anything that needs the shipLua SDK says so.
  */
 
 interface Feature {
@@ -46,16 +46,16 @@ const STANDOUT: (Feature & { code?: string })[] = [
   {
     icon: FlaskConical,
     title: 'A/B tests inside your game',
-    body: 'Try two tutorials, progression curves, prices or menus on different players at the same time. Each player keeps one variant, and anyone ShipLua can’t reach gets your default. Results show each variant’s players, the metric with its 95% range, lift against control and a p-value, plus guardrails that flag a variant that hurts payers or errors.',
+    body: 'Try two tutorials, progression curves, prices or menus on different players at the same time. Each player keeps one variant, and anyone shipLua can’t reach gets your default. Results show each variant’s players, the metric with its 95% range, lift against control and a p-value, plus guardrails that flag a variant that hurts payers or errors.',
     code: 'ShipLua:GetVariant(player, "Tutorial", "Control")',
-    needs: 'Needs the ShipLua SDK. Rolling a winner out needs an owner’s approval.',
+    needs: 'Needs the shipLua SDK. Rolling a winner out needs an owner’s approval.',
   },
   {
     icon: SlidersHorizontal,
     title: 'Remote configs',
     body: 'Change values like starting coins, drop rates or event timers without publishing the place. Target a segment, and keep a safe default in code for when the network is down.',
     code: 'ShipLua:GetConfig(player, "StartingCoins", 100)',
-    needs: 'Needs the ShipLua SDK. Publishing a change needs a person.',
+    needs: 'Needs the shipLua SDK. Publishing a change needs a person.',
   },
   {
     icon: Rocket,
@@ -65,7 +65,7 @@ const STANDOUT: (Feature & { code?: string })[] = [
   {
     icon: Bot,
     title: 'AI agents that ask first',
-    body: 'Ask the built-in agent, or Claude Code, Codex and Cursor through the ShipLua MCP server, to read your numbers and draft the event, tasks or plan. Drafts wait in Approvals; nothing is created or changed until you say yes.',
+    body: 'Ask the built-in agent, or Claude Code, Codex and Cursor through the shipLua MCP server, to read your numbers and draft the event, tasks or plan. Drafts wait in Approvals; nothing is created or changed until you say yes.',
   },
 ];
 
@@ -102,25 +102,25 @@ const BASICS: { group: string; items: Feature[] }[] = [
         icon: Activity,
         title: 'Realtime',
         body: 'Players and events as they arrive, so you see a launch land in minutes.',
-        needs: 'ShipLua SDK',
+        needs: 'shipLua SDK',
       },
       {
         icon: Filter,
         title: 'Funnels',
         body: 'Where new players drop between joining and their first purchase, step by step.',
-        needs: 'ShipLua SDK',
+        needs: 'shipLua SDK',
       },
       {
         icon: Puzzle,
         title: 'Segments and custom events',
         body: 'Track anything with TrackDesign, TrackPurchase and TrackFunnelStep, then slice it by segment.',
-        needs: 'ShipLua SDK',
+        needs: 'shipLua SDK',
       },
       {
         icon: Compass,
         title: 'Explore',
         body: 'Ask your own questions of the raw events when the built-in pages don’t cover it.',
-        needs: 'ShipLua SDK',
+        needs: 'shipLua SDK',
       },
     ],
   },
@@ -140,7 +140,7 @@ const BASICS: { group: string; items: Feature[] }[] = [
       {
         icon: ScanSearch,
         title: 'Code reviews',
-        body: 'Press Check this place in the Studio plugin, or upload a Rojo project, and ShipLua checks for broken data saves, session locking, leaked webhooks and remote spam before you ship.',
+        body: 'Press Check this place in the Studio plugin, or upload a Rojo project, and shipLua checks for broken data saves, session locking, leaked webhooks and remote spam before you ship.',
       },
       {
         icon: Plug,

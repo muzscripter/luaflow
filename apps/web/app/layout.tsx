@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { THEME_SCRIPT } from '@/lib/theme-script';
 
 export const metadata: Metadata = {
-  title: { default: 'ShipLua · Analytics and live ops for Roblox games', template: '%s · ShipLua' },
+  title: { default: 'shipLua · Analytics and live ops for Roblox games', template: '%s · shipLua' },
   description:
     'Plan updates, coordinate your team, watch how your Roblox games perform and let AI handle the operational work, with every change waiting for your approval.',
   icons: { icon: '/icon.svg' },

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { BlurFade } from '@/components/site/fx/blur-fade';
 
 /*
- * "Works with" logo cloud: the tools ShipLua actually connects to today, under a slow spotlight
+ * "Works with" logo cloud: the tools shipLua actually connects to today, under a slow spotlight
  * sweep. Only shipped integrations belong here; GitHub stays off until the push audits exist.
  */
 

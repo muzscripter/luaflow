@@ -41,11 +41,11 @@ export default function InstallSdk() {
         <ul>
           <li>
             <strong>Model file</strong>: download it from your experience&apos;s{' '}
-            <strong>Integration</strong> page in ShipLua (the API address is filled in) and drag it
+            <strong>Integration</strong> page in shipLua (the API address is filled in) and drag it
             into <code>ServerScriptService</code>.
           </li>
           <li>
-            <strong>Wally</strong>: add ShipLua to your server dependencies and run{' '}
+            <strong>Wally</strong>: add shipLua to your server dependencies and run{' '}
             <code>wally install</code>. The package goes live on the Wally index with the first
             public SDK release; until then use the model or Rojo.
           </li>
@@ -62,13 +62,13 @@ export default function InstallSdk() {
         <h2>2. Store the key as a secret</h2>
         <ol>
           <li>
-            In ShipLua, open the experience, then <strong>Integration &gt; Keys</strong>. Create a
+            In shipLua, open the experience, then <strong>Integration &gt; Keys</strong>. Create a
             LIVE key for real servers and a TEST key for Studio.
           </li>
           <li>
             In the Creator Hub, open the experience, then{' '}
             <strong>Secrets &gt; Create Secret</strong>. Name it <code>ShipLuaIngestKey</code>,
-            paste the LIVE key and limit the domain to your ShipLua API host.
+            paste the LIVE key and limit the domain to your shipLua API host.
           </li>
           <li>
             For Studio, add a local secret with the same name and the TEST key. Test events show in
