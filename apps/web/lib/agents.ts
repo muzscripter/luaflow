@@ -29,6 +29,8 @@ export interface AgentListResponse {
   /** What this server can do: "off" means no model is configured. */
   provider: 'anthropic' | 'mock' | 'off';
   model: string | null;
+  /** Studio AI run budget today; same cap the worker enforces. */
+  usage?: { runsToday: number; runsPerDay: number };
 }
 
 export function useAgents(orgId: string) {

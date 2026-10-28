@@ -262,6 +262,14 @@ export class AgentsService {
     });
   }
 
+  /** Today's AI run count vs the server daily cap (same limit createRun enforces). */
+  async usage(ctx: MembershipContext): Promise<{ runsToday: number; runsPerDay: number }> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    const runsToday = await withTenant(this.db, orgId, (tx) => this.runsToday(tx, orgId));
+    return { runsToday, runsPerDay: this.maxRunsPerDay };
+  }
+
   async get(ctx: MembershipContext, agentId: string): Promise<AgentDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;

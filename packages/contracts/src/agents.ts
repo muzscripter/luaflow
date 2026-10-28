@@ -638,7 +638,17 @@ export const AgentSchema = z.object({
 });
 export type AgentDto = z.infer<typeof AgentSchema>;
 
-export const AgentListSchema = z.object({ items: z.array(AgentSchema) });
+/** Studio-wide AI run budget for today (server-enforced). */
+export const AgentUsageSchema = z.object({
+  runsToday: z.number().int().nonnegative(),
+  runsPerDay: z.number().int().positive(),
+});
+export type AgentUsageDto = z.infer<typeof AgentUsageSchema>;
+
+export const AgentListSchema = z.object({
+  items: z.array(AgentSchema),
+  usage: AgentUsageSchema.optional(),
+});
 export type AgentListDto = z.infer<typeof AgentListSchema>;
 
 export const AgentRunStepSchema = z.object({
