@@ -20,6 +20,9 @@ export interface ToolSpec {
 }
 
 export interface StepRequest {
+  /** Rules identical across runs and studios; sent first and cached by providers that can. */
+  sharedSystem?: string;
+  /** This run's part of the system prompt (studio, scope, tools, caps). */
   system: string;
   messages: ModelMessage[];
   /** Every tool the agent may call this run, `finish_run` included. */
@@ -34,6 +37,8 @@ export interface StepResult {
   outputTokens: number | null;
   /** Prompt tokens served from the prompt cache, billed at the cache-read rate. */
   cacheReadTokens?: number | null;
+  /** Prompt tokens written to the prompt cache; included in inputTokens, billed a bit above it. */
+  cacheWriteTokens?: number | null;
 }
 
 /** One model turn of an agent run. Implementations never log prompt text. */

@@ -48,7 +48,8 @@ export class AnthropicModel implements AssistantModel {
       response = await this.client.messages.parse({
         model: this.model,
         max_tokens: this.maxTokens,
-        system: request.system,
+        // The system prompt is the same for every request, so it is cached across studios.
+        system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
         messages: [{ role: 'user', content: request.user }],
         output_config: { effort: this.effort, format: zodOutputFormat(ModelPlanSchema) },
       });
@@ -64,7 +65,11 @@ export class AnthropicModel implements AssistantModel {
     return {
       plan: response.parsed_output,
       model: response.model,
-      inputTokens: response.usage.input_tokens,
+      // Metered as if uncached: cache writes and reads count at the full input rate.
+      inputTokens:
+        response.usage.input_tokens +
+        (response.usage.cache_creation_input_tokens ?? 0) +
+        (response.usage.cache_read_input_tokens ?? 0),
       outputTokens: response.usage.output_tokens,
     };
   }

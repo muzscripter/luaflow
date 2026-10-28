@@ -121,7 +121,8 @@ export class AnthropicReviewModel implements ReviewModel {
           model: this.model,
           max_tokens: this.maxTokens,
           thinking: { type: 'adaptive' },
-          system: request.system,
+          // Same system prompt for every review, so it is cached across studios.
+          system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
           messages: [{ role: 'user', content: request.user }],
           output_config: { effort: 'high', format: zodOutputFormat(schema) },
         })
@@ -149,7 +150,11 @@ export class AnthropicReviewModel implements ReviewModel {
     return {
       output: parsed,
       model: response.model,
-      inputTokens: response.usage.input_tokens,
+      // Metered as if uncached: cache writes and reads count at the full input rate.
+      inputTokens:
+        response.usage.input_tokens +
+        (response.usage.cache_creation_input_tokens ?? 0) +
+        (response.usage.cache_read_input_tokens ?? 0),
       outputTokens: response.usage.output_tokens,
     };
   }
