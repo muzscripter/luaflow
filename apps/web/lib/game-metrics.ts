@@ -3,7 +3,7 @@ import { rangeDays, type Range } from '../components/dash/range';
 import { chartValue } from './insights';
 
 /*
- * Turning the daily Roblox series ShipLua stores (90 days per metric, 28 for performance ones)
+ * Turning the daily Roblox series shipLua stores (90 days per metric, 28 for performance ones)
  * into what the game pages draw: a window of days, its summary against the window before, and
  * the few numbers we can honestly derive from two real series. Nothing here invents a value: a day missing from either
  * side stays missing.

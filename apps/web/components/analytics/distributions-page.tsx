@@ -79,7 +79,7 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
     <AnalyticsPageShell
       projectId={projectId}
       title="Distributions"
-      info="The share of players in each bucket of a value, from ShipLua SDK events. Lifetime adds up each player’s whole history in the range; per player-day counts one value for every day a player played."
+      info="The share of players in each bucket of a value, from shipLua SDK events. Lifetime adds up each player’s whole history in the range; per player-day counts one value for every day a player played."
     >
       <ControlsRow>
         <ControlField label="Metric" htmlFor={`${id}-metric`} className="w-40">

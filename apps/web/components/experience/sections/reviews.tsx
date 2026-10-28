@@ -22,7 +22,7 @@ import { useSetupStatus } from '../setup-status';
 import { SectionPage } from '../section';
 
 /**
- * Code reviews of this game's scripts. They run from Roblox Studio through the ShipLua plugin,
+ * Code reviews of this game's scripts. They run from Roblox Studio through the shipLua plugin,
  * which reads the open place directly; uploading an export is a fallback for Rojo projects.
  */
 export function ReviewsPage() {
@@ -88,7 +88,7 @@ function ReviewFromStudio({
             <p className="text-sm font-medium text-fg">Review from Roblox Studio</p>
             <p className="mt-0.5 text-sm text-fg-3">
               Open this game in Studio and press <b className="text-fg-2">Check this place</b> in
-              the ShipLua panel. The review lands here.
+              the shipLua panel. The review lands here.
               {lastUsed ? ` Studio was last used ${timeAgo(lastUsed)}.` : ''}
             </p>
           </>
@@ -96,7 +96,7 @@ function ReviewFromStudio({
           <>
             <p className="text-sm font-medium text-fg">Connect Roblox Studio to review your code</p>
             <p className="mt-0.5 text-sm text-fg-3">
-              The ShipLua plugin reads the open place’s scripts directly, so there’s nothing to
+              The shipLua plugin reads the open place’s scripts directly, so there’s nothing to
               export. Install it, press Connect in Studio, and confirm the “Is this you?” prompt
               here.
             </p>
@@ -264,7 +264,7 @@ function AuditHistory({ project }: { project: ProjectDto }) {
       {(items) =>
         items.length === 0 ? (
           <EmptyState icon={ShieldCheck} title="No code reviews yet">
-            Press Check this place in the ShipLua panel in Studio to run the first one.
+            Press Check this place in the shipLua panel in Studio to run the first one.
           </EmptyState>
         ) : (
           <ol className="overflow-hidden rounded-lg bg-surface hairline">

@@ -91,7 +91,7 @@ export const MARKET_LIST_INFO: Record<MarketList, MarketListInfo> = {
     label: 'Top earning',
     group: 'charts',
     about:
-      "Roblox's own Top Earning chart. Roblox publishes the order, not amounts or how it ranks, so ShipLua shows the rank and never estimates revenue.",
+      "Roblox's own Top Earning chart. Roblox publishes the order, not amounts or how it ranks, so shipLua shows the rank and never estimates revenue.",
   },
   'chart-top-playing': {
     label: 'Top playing now',
@@ -362,7 +362,7 @@ export const SECTION_INFO: Record<MarketSection, { title: string; about: string 
   recent: {
     title: 'Recently discovered',
     about:
-      'Games ShipLua started tracking most recently, from Roblox charts, related games and studios.',
+      'Games shipLua started tracking most recently, from Roblox charts, related games and studios.',
   },
   popular: { title: 'Most popular', about: 'Most players right now.' },
   gainers: { title: 'Biggest gainers', about: 'Most average players added over the window.' },

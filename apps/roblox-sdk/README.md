@@ -1,6 +1,6 @@
-# ShipLua SDK for Roblox
+# shipLua SDK for Roblox
 
-Server-side Luau module that sends gameplay analytics to ShipLua and reads remote configs and
+Server-side Luau module that sends gameplay analytics to shipLua and reads remote configs and
 experiment variants. It runs on game servers only. Calls never yield or error in gameplay code:
 events go into a bounded queue, and a background thread sends them in batches.
 
@@ -15,11 +15,11 @@ server-only, such as `ServerStorage`), never in `ReplicatedStorage`.
 - **Model file**: run `pnpm --filter @luaflow/roblox-sdk build`, then drag
   `apps/roblox-sdk/dist/ShipLua.rbxmx` into `ServerScriptService` in Studio. The Toolbox model
   will be the same file once it is published.
-- **Rojo**: map `apps/roblox-sdk/src/ShipLua` into `ServerScriptService`. `init.luau` becomes the
-  `ShipLua` ModuleScript and the other files become its children:
+- **Rojo**: map `apps/roblox-sdk/src/shipLua` into `ServerScriptService`. `init.luau` becomes the
+  `shipLua` ModuleScript and the other files become its children:
 
   ```json
-  { "ServerScriptService": { "ShipLua": { "$path": "apps/roblox-sdk/src/ShipLua" } } }
+  { "ServerScriptService": { "ShipLua": { "$path": "apps/roblox-sdk/src/shipLua" } } }
   ```
 
 - **Wally** (once the package is published to the Wally index; until then use Rojo or the
@@ -28,17 +28,17 @@ server-only, such as `ServerStorage`), never in `ReplicatedStorage`.
 
   ```toml
   [server-dependencies]
-  ShipLua = "shiplua/shiplua@0.2.0"
+  shipLua = "shiplua/shiplua@0.2.0"
   ```
 
   ```lua
-  local ShipLua = require(game:GetService("ServerScriptService").ServerPackages.ShipLua)
+  local ShipLua = require(game:GetService("ServerScriptService").ServerPackages.shipLua)
   ```
 
   This folder carries its own `wally.toml` and `default.project.json`, so `wally publish` can
   run from here.
 
-- **Copy**: create a ModuleScript `ShipLua` with the contents of `init.luau`, then one child
+- **Copy**: create a ModuleScript `shipLua` with the contents of `init.luau`, then one child
   ModuleScript per other file (`Config`, `Events`, `Queue`, `Transport`, `Session`,
   `Monetization`, `Performance`, `Errors`, `Remote`, `Shutdown`).
 
@@ -46,18 +46,18 @@ Then turn on **Experience Settings > Security > Allow HTTP Requests**.
 
 ## Put the ingest key in Secrets
 
-The key (`slk_...`, created under Analytics > SDK in ShipLua) decides the experience and the
+The key (`slk_...`, created under Analytics > SDK in shipLua) decides the experience and the
 environment (LIVE or TEST). Keep it out of scripts: anyone who can edit the place can read a
 script.
 
 1. Open the Creator Hub, choose the experience, then **Secrets > Create Secret**.
-2. Name: `ShipLuaIngestKey`. Secret: the key. Domain: your ShipLua API host only, for example
+2. Name: `ShipLuaIngestKey`. Secret: the key. Domain: your shipLua API host only, for example
    `api.example.com` (avoid `*`).
 3. For Studio testing, add a **local secret** with the same name under **File > Experience
    Settings > Security > Local Secrets**, ideally with a TEST key. Live secrets are not available
    in Studio.
 
-ShipLua reads the secret with `HttpService:GetSecret("ShipLuaIngestKey")` and only ever puts it
+shipLua reads the secret with `HttpService:GetSecret("ShipLuaIngestKey")` and only ever puts it
 in the `Authorization` header (`secret:AddPrefix("Bearer ")`). A Secret cannot be printed and
 cannot go in a request body, so the SDK never sees the raw value.
 
@@ -97,7 +97,7 @@ Server tests) are not tracked.
 
 | Option                  | Default    | Notes                                                               |
 | ----------------------- | ---------- | ------------------------------------------------------------------- |
-| `Endpoint`              | (required) | `https://` URL of the ShipLua API. Filled in for site downloads.    |
+| `Endpoint`              | (required) | `https://` URL of the shipLua API. Filled in for site downloads.    |
 | `Key`                   | none       | Fallback when the `ShipLuaIngestKey` secret is missing.             |
 | `Build`                 | none       | Your build label, 1 to 40 characters. Used by experiment targeting. |
 | `Debug`                 | `false`    | Prints what the SDK does; sends from Studio even with a LIVE key.   |
@@ -161,7 +161,7 @@ ShipLua:TrackResource(player, "Sink", "Coins", 250, "Shop", "IronSword")
 Game passes bought through `MarketplaceService:PromptGamePassPurchase` are tracked automatically,
 with the price read once per pass via `GetProductInfoAsync`.
 
-Developer products: call `TrackDeveloperProduct` from your own receipt handler. ShipLua never sets
+Developer products: call `TrackDeveloperProduct` from your own receipt handler. shipLua never sets
 `ProcessReceipt`, so it cannot interfere with granting. The event id comes from `PurchaseId`, so
 a receipt Roblox delivers twice counts once.
 
@@ -225,14 +225,14 @@ two-letter code.
 ### Remote config and experiments
 
 Joining players are resolved in batches of up to 50 after a one-second debounce and cached for
-their session. Reads never yield. Before values arrive, or when ShipLua cannot be reached, you get
+their session. Reads never yield. Before values arrive, or when shipLua cannot be reached, you get
 the server default and then your fallback, so gameplay keeps working.
 
 ```lua
 local coins = ShipLua:GetConfig(player, "StartingCoins", 100)
 
 -- "Grid" when enrolled in that variant; "Control" (the default you pass) when not enrolled, the
--- test is off or ShipLua is unreachable.
+-- test is off or shipLua is unreachable.
 local variant = ShipLua:GetVariant(player, "ShopLayout", "Control")
 if variant == "Grid" then
 	showGridShop(player)
@@ -249,13 +249,13 @@ end
 ### Example: two tutorials, 50/50
 
 Create an experiment with key `Tutorial` and variants `Control` (50) and `Short` (50) in
-ShipLua (any split works, for example 90/10), then start it. Each player is assigned once and
+shipLua (any split works, for example 90/10), then start it. Each player is assigned once and
 keeps the same variant in every server and session, because assignment is a stable hash of the
 experiment and the player.
 
 ```lua
 local function startTutorial(player)
-	-- "Control" is also what players get if the test is stopped or ShipLua is unreachable.
+	-- "Control" is also what players get if the test is stopped or shipLua is unreachable.
 	local variant = ShipLua:GetVariant(player, "Tutorial", "Control")
 	if variant == "Short" then
 		ShortTutorial.run(player) -- a different ScreenGui, steps, or script
@@ -329,7 +329,7 @@ print(ShipLua:GetStats())    -- { queued, dropped, rejected, sent, sending, last
 
 ## Privacy
 
-- The SDK sends the Roblox UserId as a string. ShipLua pseudonymizes it on ingest and never
+- The SDK sends the Roblox UserId as a string. shipLua pseudonymizes it on ingest and never
   stores it as sent; `game.JobId` is hashed too.
 - Do not put personal data in names or properties: no usernames, display names, chat text, email
   addresses or anything a player typed. Properties are stored as sent. The one place for a

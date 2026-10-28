@@ -43,7 +43,7 @@ export default function IntegrationsPage() {
         title="Integrations"
         help={{
           title: 'Integrations',
-          body: 'Signing in with Roblox proves who you are. A connection here is separate: it is permission to read a game. ShipLua never asks for a password or cookie.',
+          body: 'Signing in with Roblox proves who you are. A connection here is separate: it is permission to read a game. shipLua never asks for a password or cookie.',
           href: '/docs/connect-roblox',
         }}
         actions={
@@ -93,7 +93,7 @@ function ReturnBanner() {
     <div role="status" className="flex items-center gap-3 rounded-lg bg-ok/[0.06] p-4 hairline">
       <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden />
       <p className="flex-1 text-sm text-fg">
-        Roblox is connected. Experiences you picked on Roblox are linked; any that aren’t in ShipLua
+        Roblox is connected. Experiences you picked on Roblox are linked; any that aren’t in shipLua
         yet are ready to add below.
       </p>
       {dismiss}
@@ -153,7 +153,7 @@ function ServerNotice({ options }: { options: ConnectionOptionsDto }) {
   if (!options.secretsAvailable) {
     return (
       <ErrorState title="Connecting is turned off on this server">
-        No key service is configured, so ShipLua cannot store Roblox tokens safely. Existing
+        No key service is configured, so shipLua cannot store Roblox tokens safely. Existing
         connections are shown below; new ones can be added once the server has a key service.
       </ErrorState>
     );
@@ -291,7 +291,7 @@ function ConnectionRow({
               onClick={() => {
                 if (
                   window.confirm(
-                    `Disconnect ${connection.label}? ShipLua deletes its stored tokens and stops reading from Roblox through it.`,
+                    `Disconnect ${connection.label}? shipLua deletes its stored tokens and stops reading from Roblox through it.`,
                   )
                 ) {
                   revoke.mutate();

@@ -45,7 +45,7 @@ export function FunnelAssistant({
           Funnel assistant
         </h2>
         <p className="mt-0.5 text-xs text-fg-3">
-          Describe the funnel or the moments you want to track. ShipLua drafts the funnel and the
+          Describe the funnel or the moments you want to track. shipLua drafts the funnel and the
           Luau that sends those events, plus a prompt for Claude Code, Codex, Cursor, or a CLI.
         </p>
       </header>
@@ -72,7 +72,7 @@ export function FunnelAssistant({
           <div className="space-y-3 border-t border-line pt-3">
             <p className="text-sm text-fg-2">{draft.summary}</p>
             <p className="text-xs text-fg-3">
-              Drafted from your description. ShipLua did not call a model and did not read the
+              Drafted from your description. shipLua did not call a model and did not read the
               place. Apply it here, or hand the prompt to your coding agent to place the calls.
             </p>
             <Button type="button" variant="primary" onClick={() => onApply(draft.definition)}>

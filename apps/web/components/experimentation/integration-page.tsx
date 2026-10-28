@@ -52,7 +52,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
-/** ShipLua SDK setup for one game: steps, status and ingest keys. Sits on the Integration page. */
+/** shipLua SDK setup for one game: steps, status and ingest keys. Sits on the Integration page. */
 export function SdkSetup() {
   return (
     <Suspense>
@@ -74,7 +74,7 @@ function SdkSetupBody() {
     <section aria-labelledby="sdk-setup" className="space-y-4">
       <div>
         <h2 id="sdk-setup" className="text-sm font-medium text-fg">
-          ShipLua event SDK
+          shipLua event SDK
         </h2>
         <p className="mt-1 text-sm text-fg-3">
           Your own events for funnels and distributions, plus A/B tests and remote configs in game.
@@ -198,7 +198,7 @@ function AgentSetup() {
     <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:px-5">
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-medium text-fg">
-          Prefer a guide? Let ShipLua’s agent walk you through it
+          Prefer a guide? Let shipLua’s agent walk you through it
         </p>
         <p className="mt-0.5 text-fg-3">
           It explains each step and checks whether events arrive. Store the ingest key in Roblox
@@ -210,7 +210,7 @@ function AgentSetup() {
         variant="secondary"
         onClick={() =>
           layout.askAgent(
-            `Walk me through setting up the ShipLua SDK for ${project.name}, one step at a time. After I say a step is done, check the SDK status and tell me what you see. Don't ask me for the ingest key; I'll store it in Roblox Secrets myself.`,
+            `Walk me through setting up the shipLua SDK for ${project.name}, one step at a time. After I say a step is done, check the SDK status and tell me what you see. Don't ask me for the ingest key; I'll store it in Roblox Secrets myself.`,
           )
         }
       >
@@ -288,7 +288,7 @@ function SetupSteps({ status, onCreate }: { status: SdkStatusDto; onCreate: () =
         <Step number={2} title="Store it in Roblox Secrets">
           <p>
             In Creator Hub, open your experience, then Secrets, and add a secret with this name.
-            Paste the key as its value and allow only the ShipLua API domain.
+            Paste the key as its value and allow only the shipLua API domain.
           </p>
           <div className="grid gap-2">
             <CopyLine label="Name" value={SECRET_NAME} />
@@ -299,9 +299,9 @@ function SetupSteps({ status, onCreate }: { status: SdkStatusDto; onCreate: () =
             file.
           </p>
         </Step>
-        <Step number={3} title="Add the ShipLua SDK to ServerScriptService">
+        <Step number={3} title="Add the shipLua SDK to ServerScriptService">
           <p>
-            Add the ShipLua ModuleScript to ServerScriptService and name it ShipLua. The download
+            Add the shipLua ModuleScript to ServerScriptService and name it ShipLua. The download
             and full reference will be in the{' '}
             <Link href="/docs" className="text-fg underline underline-offset-4">
               SDK docs
@@ -701,7 +701,7 @@ function CreateKeyDialog({
                 className="flex items-start gap-2 rounded-md border border-warn/30 bg-warn/[0.06] px-3 py-2 text-sm text-fg"
               >
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
-                This is the only time ShipLua shows this key. Copy it now; if you lose it, revoke it
+                This is the only time shipLua shows this key. Copy it now; if you lose it, revoke it
                 and create a new one.
               </p>
               <div className="flex items-center gap-2 rounded-md bg-bg-subtle py-1 pr-1 pl-3 hairline">

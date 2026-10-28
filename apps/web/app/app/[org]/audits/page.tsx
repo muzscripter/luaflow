@@ -18,7 +18,7 @@ export default function AuditsPage() {
         title="Code reviews"
         help={{
           title: 'Code reviews',
-          body: 'Findings from the Studio plugin. ShipLua does not publish a fix until a person accepts it.',
+          body: 'Findings from the Studio plugin. shipLua does not publish a fix until a person accepts it.',
           href: '/docs/first-audit',
         }}
         description="The 50 most recent code reviews across every experience in this workspace."
@@ -28,7 +28,7 @@ export default function AuditsPage() {
           {(items) =>
             items.length === 0 ? (
               <EmptyState icon={ShieldCheck} title="No code reviews yet">
-                Connect Roblox Studio with the ShipLua plugin, open your place and press Check this
+                Connect Roblox Studio with the shipLua plugin, open your place and press Check this
                 place.
               </EmptyState>
             ) : (

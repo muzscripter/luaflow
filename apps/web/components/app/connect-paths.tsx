@@ -23,12 +23,12 @@ import { timeAgo } from '@/lib/format';
 
 /*
  * The ways to connect a game, side by side, each with its real state from the server:
- *  - Roblox Studio: the ShipLua plugin, signed in with a code. "Connected" only when the server
+ *  - Roblox Studio: the shipLua plugin, signed in with a code. "Connected" only when the server
  *    holds a Studio sign-in for this studio, "active" only when it was used in the last minutes.
  *    While someone is setting it up, the card checks every few seconds; when a Studio appears it
  *    says so and opens an Agent conversation with the status and next steps.
  *  - Roblox Cloud: OAuth or an Open Cloud key, for Roblox's own analytics.
- *  - ShipLua SDK: for when Cloud permissions aren't available (group games, no owner access).
+ *  - shipLua SDK: for when Cloud permissions aren't available (group games, no owner access).
  * Coding agents over MCP are shown too, from whether a token was ever used, never assumed.
  */
 
@@ -83,7 +83,7 @@ export function ConnectPaths({
         <PathCard
           icon={<MonitorPlay className="size-4" aria-hidden />}
           title="Roblox Studio"
-          subtitle="The ShipLua plugin reads your place and scripts while you work."
+          subtitle="The shipLua plugin reads your place and scripts while you work."
           state={
             studios.isPending
               ? { tone: 'idle', label: 'Checking…' }
@@ -102,7 +102,7 @@ export function ConnectPaths({
           {latest ? (
             <p className="text-xs text-fg-3">
               {activeStudio
-                ? 'Studio is signed in and talking to ShipLua now.'
+                ? 'Studio is signed in and talking to shipLua now.'
                 : 'Open the place in Studio and the plugin reconnects by itself.'}
             </p>
           ) : (
@@ -114,7 +114,7 @@ export function ConnectPaths({
                 </Link>
                 .
               </li>
-              <li>Open your place and press Connect in the ShipLua panel.</li>
+              <li>Open your place and press Connect in the shipLua panel.</li>
               <li>Approve the code it shows. This card turns green on its own.</li>
             </ol>
           )}
@@ -158,7 +158,7 @@ export function ConnectPaths({
 
         <PathCard
           icon={<Code2 className="size-4" aria-hidden />}
-          title="ShipLua SDK"
+          title="shipLua SDK"
           subtitle="No Roblox permissions needed. Your game sends its own events."
           state={{ tone: 'idle', label: 'Per experience' }}
         >
@@ -252,8 +252,8 @@ function StudioChatButton({ studio, active }: { studio: StudioTokenDto; active: 
 
 function studioPrompt(studio: StudioTokenDto, active: boolean): string {
   return [
-    `Roblox Studio is ${active ? 'connected to ShipLua right now' : 'signed in to ShipLua but not active at the moment'} for ${studio.project.name} (signed in by ${studio.user.displayName}).`,
-    'Using only what ShipLua can see, tell me the connection status for this experience: Studio plugin, Roblox Cloud access, and SDK events.',
+    `Roblox Studio is ${active ? 'connected to shipLua right now' : 'signed in to shipLua but not active at the moment'} for ${studio.project.name} (signed in by ${studio.user.displayName}).`,
+    'Using only what shipLua can see, tell me the connection status for this experience: Studio plugin, Roblox Cloud access, and SDK events.',
     'Then give me the next 3 setup steps in order, and offer to create tasks for them.',
   ].join(' ');
 }

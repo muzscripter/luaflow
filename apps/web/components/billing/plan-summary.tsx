@@ -28,7 +28,7 @@ export function PlanBadge({ plan, className }: { plan: string; className?: strin
 /** One line on what happens next with the subscription. */
 export function nextPaymentLine(data: BillingOverviewDto): string {
   if (data.staffAccess)
-    return 'Full access for the ShipLua team: no credit limits and every feature. Nothing is charged.';
+    return 'Full access for the shipLua team: no credit limits and every feature. Nothing is charged.';
   if (data.frozen)
     return 'Hosted AI is on hold for this studio. Your data and work are unaffected.';
   if (data.nextPayment) {
@@ -115,7 +115,7 @@ export function PlanSummary({ data, compact }: { data: BillingOverviewDto; compa
         </div>
         <div className="flex flex-wrap gap-1.5">
           {data.staffAccess ? (
-            <Tag title="This studio is owned by a verified ShipLua team account">Full access</Tag>
+            <Tag title="This studio is owned by a verified shipLua team account">Full access</Tag>
           ) : null}
           {data.comp ? (
             <Tag title={data.comp.source}>

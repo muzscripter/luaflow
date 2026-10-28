@@ -26,7 +26,7 @@ import { uuidv7 } from '@luaflow/security';
 import { summarizeBrowser } from './browser.js';
 
 export interface TrustOptions {
-  /** Lower-cased emails of the ShipLua team (PLATFORM_ADMIN_EMAILS). */
+  /** Lower-cased emails of the shipLua team (PLATFORM_ADMIN_EMAILS). */
   admins: readonly string[];
   clock?: () => Date;
   /** Reports one person may send per rolling day. */

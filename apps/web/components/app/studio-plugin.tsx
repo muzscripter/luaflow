@@ -38,14 +38,14 @@ export function StudioSessionsPanel() {
   return (
     <Panel
       title="Connected Roblox Studios"
-      description="Each Studio signed in with the ShipLua plugin, the experience it works on, and when it was last used."
+      description="Each Studio signed in with the shipLua plugin, the experience it works on, and when it was last used."
       bodyClassName="p-0"
     >
       <QueryState query={tokens} loading={<LoadingState />} permission="view Studio connections">
         {(items) =>
           items.length === 0 ? (
             <EmptyState title="No Studio connected yet" className="m-4">
-              Install the plugin below, open your place and press Connect in the ShipLua panel.
+              Install the plugin below, open your place and press Connect in the shipLua panel.
             </EmptyState>
           ) : (
             <SessionList items={items} />
@@ -187,8 +187,8 @@ function InstallPanel({ collapsed }: { collapsed: boolean }) {
           <li>
             <p className="font-medium text-fg">2. Restart Studio</p>
             <p className="mt-0.5 text-xs text-fg-3">
-              Close every Studio window and open it again. The ShipLua panel opens by itself the
-              first time; later it’s under Plugins → Open ShipLua.
+              Close every Studio window and open it again. The shipLua panel opens by itself the
+              first time; later it’s under Plugins → Open shipLua.
             </p>
           </li>
           <li>

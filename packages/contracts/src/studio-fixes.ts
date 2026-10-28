@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { IdSchema } from './common.js';
 
 /**
- * AI fix suggestions in Studio: a person picks a crash or metric drop ShipLua already measured,
+ * AI fix suggestions in Studio: a person picks a crash or metric drop shipLua already measured,
  * the plugin sends the open place's scripts, and the model proposes small edits tied to that
  * problem. Nothing changes in the place until the person applies an edit in Studio.
  */

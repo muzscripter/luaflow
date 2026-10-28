@@ -243,7 +243,7 @@ function Activity({ task }: { task: TaskDetailDto }) {
             <li key={item.event.id} className="flex items-center gap-2 text-xs text-fg-3">
               <Avatar name={item.event.actor.displayName} className="size-4 text-[8px]" />
               <span className="min-w-0">
-                <span className="text-fg-2">{item.event.actor.displayName ?? 'ShipLua'}</span>{' '}
+                <span className="text-fg-2">{item.event.actor.displayName ?? 'shipLua'}</span>{' '}
                 {EVENT_TEXT[item.event.kind](item.event.data)}
               </span>
               <time dateTime={item.at} className="ml-auto shrink-0">
@@ -345,7 +345,7 @@ export function TaskDetail({
             {taskPrefix(org.slug)}-{task.number}
           </span>
           {task.createdByType === 'AGENT' ? (
-            <span className="text-2xs text-fg-3">Proposed by ShipLua</span>
+            <span className="text-2xs text-fg-3">Proposed by shipLua</span>
           ) : null}
           <span className="flex-1" />
           {onClose ? (

@@ -1,7 +1,7 @@
 import type { Capability, CapabilityState, ConnectionMethod } from '@luaflow/db';
 import type { GrantedScope } from './roblox-port.js';
 
-/** Scopes ShipLua's OAuth app requests (registered with Roblox; read-only). */
+/** Scopes shipLua's OAuth app requests (registered with Roblox; read-only). */
 export const OAUTH_SCOPES = [
   'openid',
   'profile',
@@ -55,7 +55,7 @@ export interface DiscoveryInput {
 
 /**
  * Open Cloud has spelled the analytics read scope both ways: `universe.analytics:read` on OAuth
- * (the form ShipLua requests) and `universe-analytics:read` on some API keys. Either grant covers
+ * (the form shipLua requests) and `universe-analytics:read` on some API keys. Either grant covers
  * analytics.
  */
 const ANALYTICS_READ_SCOPES = new Set(['universe.analytics:read', 'universe-analytics:read']);

@@ -1,6 +1,6 @@
 # Admin operations
 
-`/app/admin` is the ShipLua team's internal area. It is hidden: anyone else gets "not found".
+`/app/admin` is the shipLua team's internal area. It is hidden: anyone else gets "not found".
 
 ## Who can get in
 

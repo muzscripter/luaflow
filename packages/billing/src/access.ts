@@ -77,7 +77,7 @@ export class AccessService {
     }
     if (!inviteOnly) return;
 
-    throw new AppError('forbidden', 'ShipLua is invite-only right now. Enter your invite code.', [
+    throw new AppError('forbidden', 'shipLua is invite-only right now. Enter your invite code.', [
       { path: 'accessCode', message: 'An invite code is needed to sign up' },
     ]);
   }

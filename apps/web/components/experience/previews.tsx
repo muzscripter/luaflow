@@ -85,7 +85,7 @@ export function ConnectPreview({ live = true }: { live?: boolean }) {
         <span className="flex size-14 items-center justify-center rounded-2xl bg-brand/12 shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-brand)_45%,transparent),0_8px_28px_-8px_color-mix(in_oklab,var(--color-brand)_55%,transparent)]">
           <LogoMark className="size-8" />
         </span>
-        <figcaption className="text-2xs text-fg-3">ShipLua</figcaption>
+        <figcaption className="text-2xs text-fg-3">shipLua</figcaption>
       </figure>
     </div>
   );

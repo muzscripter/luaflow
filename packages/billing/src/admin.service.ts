@@ -33,7 +33,7 @@ export interface AdminOptions {
 }
 
 /**
- * The ShipLua team's internal tools. Reads are platform-wide but never include private AI
+ * The shipLua team's internal tools. Reads are platform-wide but never include private AI
  * conversations, scripts or studio documents. Every change needs a reason, is audited, and
  * refuses to act on another platform admin.
  */
@@ -459,7 +459,7 @@ export class PlatformAdminService {
       await this.notices?.(
         tx,
         { userIds: [user.id] },
-        { kind: 'ADMIN', title: input.title, body: input.body, fromName: 'ShipLua team' },
+        { kind: 'ADMIN', title: input.title, body: input.body, fromName: 'shipLua team' },
       );
       await this.audit.record(
         {
@@ -605,7 +605,7 @@ export class PlatformAdminService {
         amount: input.amount,
         source: `admin:${uuidv7()}`,
         expiresAt: new Date(now.getTime() + PROMO_CREDIT_VALIDITY_DAYS * DAY_MS),
-        reason: `From the ShipLua team: ${input.reason}`,
+        reason: `From the shipLua team: ${input.reason}`,
         actorUserId: admin.userId,
       });
       await this.audit.record(
@@ -626,7 +626,7 @@ export class PlatformAdminService {
         {
           kind: 'GIFT',
           title: `${input.amount} credits added`,
-          body: `The ShipLua team added ${input.amount} promotional credits to ${org.name}. ${input.reason}`,
+          body: `The shipLua team added ${input.amount} promotional credits to ${org.name}. ${input.reason}`,
         },
       );
     });
@@ -657,8 +657,8 @@ export class PlatformAdminService {
         const until = addMonths(now, input.months);
         await tx.compPlan.upsert({
           where: { orgId: org.id },
-          create: { orgId: org.id, plan: input.plan, until, source: 'ShipLua team' },
-          update: { plan: input.plan, until, source: 'ShipLua team' },
+          create: { orgId: org.id, plan: input.plan, until, source: 'shipLua team' },
+          update: { plan: input.plan, until, source: 'shipLua team' },
         });
       }
       await this.audit.record(
@@ -683,8 +683,8 @@ export class PlatformAdminService {
           kind: 'GIFT',
           title: input.plan ? `Your plan is now ${planName}` : 'A given plan was removed',
           body: input.plan
-            ? `The ShipLua team set ${org.name} to ${planName} for ${input.months} months, without a charge. ${input.reason}`
-            : `The ShipLua team removed the given plan on ${org.name}. ${input.reason}`,
+            ? `The shipLua team set ${org.name} to ${planName} for ${input.months} months, without a charge. ${input.reason}`
+            : `The shipLua team removed the given plan on ${org.name}. ${input.reason}`,
         },
       );
     });
@@ -1372,7 +1372,7 @@ export class PlatformAdminService {
         {
           kind: 'GIFT',
           title: `Your plan is changing to ${planById(input.plan).name}`,
-          body: `The ShipLua team asked the payment provider to switch ${org.name} to ${planById(input.plan).name}. It shows here once that is confirmed. ${input.reason}`,
+          body: `The shipLua team asked the payment provider to switch ${org.name} to ${planById(input.plan).name}. It shows here once that is confirmed. ${input.reason}`,
         },
       );
     });

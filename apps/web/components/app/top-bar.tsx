@@ -136,10 +136,10 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             {/* On phones the agent opens as its own page; on desktops it is a side panel. */}
             <Link href={href('/ai')} className={cn(barButton, 'lg:hidden')}>
               <Sparkles aria-hidden className="size-4 text-brand" />
-              <span className="sr-only">Ask ShipLua</span>
+              <span className="sr-only">Ask shipLua</span>
             </Link>
             <Hint
-              label={aiOpen ? 'Close the agent' : 'Ask ShipLua'}
+              label={aiOpen ? 'Close the agent' : 'Ask shipLua'}
               shortcut={`${mod}J`}
               side="bottom"
             >
@@ -150,7 +150,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
                 className={cn(barButton, 'max-lg:hidden', aiOpen && 'bg-surface-2 text-fg')}
               >
                 <Sparkles aria-hidden className="size-4 text-brand" />
-                <span className="sr-only">Ask ShipLua</span>
+                <span className="sr-only">Ask shipLua</span>
               </button>
             </Hint>
           </>

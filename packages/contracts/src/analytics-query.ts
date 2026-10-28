@@ -9,7 +9,7 @@ import {
 // ───────────── Metric catalog with provenance ─────────────
 // Every number on an analytics page names where it came from. "roblox" metrics are read from the
 // Analytics Query API into metric_observations (historical, UTC days, can be Projected); "sdk"
-// metrics are computed by ShipLua from its own SDK events (near real time).
+// metrics are computed by shipLua from its own SDK events (near real time).
 
 export const MetricSourceSchema = z.enum(['roblox', 'sdk']);
 export type MetricSource = z.infer<typeof MetricSourceSchema>;
@@ -44,7 +44,7 @@ export const SDK_METRICS = [
 export const SdkMetricIdSchema = z.enum(SDK_METRICS);
 export type SdkMetricId = z.infer<typeof SdkMetricIdSchema>;
 
-/** Roblox Analytics Query API metrics ShipLua caches, by their documented names. */
+/** Roblox Analytics Query API metrics shipLua caches, by their documented names. */
 export const ROBLOX_METRICS = [
   'DailyActiveUsers',
   'MonthlyActiveUsers',

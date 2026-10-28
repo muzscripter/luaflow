@@ -1,4 +1,4 @@
-# ShipLua architecture (analytics platform)
+# shipLua architecture (analytics platform)
 
 This extends `docs/architecture/01-system-architecture.md`, which still describes the identity,
 tenancy, security edge and worker model accurately. This document covers what the analytics
@@ -7,7 +7,7 @@ platform adds and how the pieces fit. Route-level contracts: `docs/analytics/API
 ## 1. Runtime shape (unchanged deployment)
 
 ```
-Roblox game servers ── ShipLua SDK (Luau) ──HTTPS──┐
+Roblox game servers ── shipLua SDK (Luau) ──HTTPS──┐
 Roblox Open Cloud (Analytics Query, Configs, ...) ─┤
 Browser (Next.js app)  ──cookie + CSRF──────────────┤──► apps/api (NestJS on Fastify)
 Studio plugin / MCP clients ──bearer tokens─────────┘        │        │
@@ -43,7 +43,7 @@ because they share tables and hashing; each folder exports services through `src
 
 ## 3. Two analytics sources, never mixed silently
 
-|            | Roblox (Analytics Query API)                                                                                                    | ShipLua SDK                                                                                                         |
+|            | Roblox (Analytics Query API)                                                                                                    | shipLua SDK                                                                                                         |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | How        | Worker reads `POST .../analytics-query-api/v1/universes/{id}/metrics`, async operations polled, cached in `metric_observations` | Game servers post event batches to `/v1/ingest/events`                                                              |
 | Latency    | Daily, UTC buckets, can be `Projected`                                                                                          | Seconds (realtime pages)                                                                                            |
@@ -101,8 +101,8 @@ Postgres stays the single store (ADR 0010):
 
 ## 6. Experimentation and remote config runtime
 
-ShipLua runs its own experiments through the SDK (ADR 0011). Roblox's new Experiments and
-Configs APIs are Experimental/Beta and need the broad `universe:write` scope; ShipLua will sync
+shipLua runs its own experiments through the SDK (ADR 0011). Roblox's new Experiments and
+Configs APIs are Experimental/Beta and need the broad `universe:write` scope; shipLua will sync
 with them later behind an opt-in connection, not depend on them.
 
 - **Resolve:** on player join the SDK calls `POST /v1/ingest/resolve` with up to 50 user ids.

@@ -93,7 +93,7 @@ export function VerifyEmailBanner() {
               <span className="text-fg">{user.email}</span> isn’t confirmed. Email is off.
             </span>
             <span className="hidden sm:inline">
-              <span className="text-fg">{user.email}</span> isn’t confirmed, and ShipLua can’t send
+              <span className="text-fg">{user.email}</span> isn’t confirmed, and shipLua can’t send
               email right now. Nothing is blocked.
             </span>
           </>

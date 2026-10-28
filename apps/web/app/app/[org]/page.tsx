@@ -113,7 +113,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         }}
         description={
           empty
-            ? 'Your studio workspace. Add a game, browse Market, or ask ShipLua — real data only, nothing invented.'
+            ? 'Your studio workspace. Add a game, browse Market, or ask shipLua — real data only, nothing invented.'
             : headline(data)
         }
         meta={
@@ -142,7 +142,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
                   </Button>
                   <Button size="sm" variant="primary" onClick={() => layout.setAiOpen(true)}>
                     <Sparkles aria-hidden className="size-3.5" />
-                    Ask ShipLua
+                    Ask shipLua
                   </Button>
                 </div>
               }
@@ -285,7 +285,7 @@ function QuickActions() {
       ) : null}
       <Button size="sm" variant="primary" onClick={() => layout.setAiOpen(true)}>
         <Sparkles aria-hidden />
-        Ask ShipLua
+        Ask shipLua
       </Button>
     </>
   );
@@ -642,7 +642,7 @@ function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
               <li key={first.id} className="flex items-start gap-3 px-3 py-2.5 text-[13px]">
                 <Avatar name={first.actor.displayName} className="mt-0.5" />
                 <p className="min-w-0 flex-1 text-fg-3">
-                  <span className="text-fg-2">{first.actor.displayName ?? 'ShipLua'}</span>{' '}
+                  <span className="text-fg-2">{first.actor.displayName ?? 'shipLua'}</span>{' '}
                   {many ? `${group.verb} ${group.items.length} tasks: ` : `${group.verb} `}
                   {shown.map((item, index) => (
                     <span key={item.id}>

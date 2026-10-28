@@ -561,8 +561,8 @@ export class MarketDiscoveryService {
       kind: 'discovered',
       text:
         u.firstPlaying !== null
-          ? `First read by ShipLua at ${u.firstPlaying.toLocaleString('en')} players`
-          : 'Added to ShipLua tracking',
+          ? `First read by shipLua at ${u.firstPlaying.toLocaleString('en')} players`
+          : 'Added to shipLua tracking',
     });
     for (const c of firstCharts) {
       if (!c._min.observedAt) continue;

@@ -72,7 +72,7 @@ export function FoundGames() {
             </Button>
           }
         >
-          ShipLua’s own request failed, not Roblox.
+          shipLua’s own request failed, not Roblox.
         </ErrorState>
       ) : accounts.length === 0 ? (
         <NoAccount />
@@ -247,7 +247,7 @@ function NoAccount() {
           </h2>
           <p className="mt-2 max-w-lg text-sm leading-6 text-fg-2">
             Sign in with Roblox and tick the experiences you manage on Roblox’s permission screen.
-            They show up here, ready to add in one click. No universe IDs, no codes, and ShipLua
+            They show up here, ready to add in one click. No universe IDs, no codes, and shipLua
             never sees your password.
           </p>
           <div className="mt-6">

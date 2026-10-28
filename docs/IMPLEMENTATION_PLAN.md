@@ -1,4 +1,4 @@
-# Implementation plan: ShipLua analytics platform
+# Implementation plan: shipLua analytics platform
 
 Order follows dependencies: data in → data out → pages → experimentation → AI on top. Each
 milestone is shippable and keeps existing features working.

@@ -2,7 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 
 /**
- * Popular public Roblox games shown on the website as examples. They are not ShipLua customers
+ * Popular public Roblox games shown on the website as examples. They are not shipLua customers
  * and the footer says so; their names, players and icons are read live from Roblox's public
  * endpoints, cached for two minutes, and treated as untrusted data.
  */

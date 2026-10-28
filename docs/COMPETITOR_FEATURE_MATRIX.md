@@ -1,14 +1,14 @@
-# Competitor feature matrix: GameAnalytics vs Roblox Creator Analytics vs ShipLua
+# Competitor feature matrix: GameAnalytics vs Roblox Creator Analytics vs shipLua
 
 Status legend for ShipLua: **Done** (implemented and tested), **Building** (in the analytics
 platform branch, 2026-10-27), **Improve** (exists, needs work), **Missing**, **Proposed**
 (planned, later phase), **Blocked** (needs an external API, credential or decision), **Out**
 (out of scope for now). Sources: `docs/research/GAMEANALYTICS_RESEARCH.md` (GA, marketing claims
-marked), `docs/ROBLOX_API_CAPABILITIES.md` (Roblox), `docs/research/REPO_AUDIT.md` (ShipLua).
+marked), `docs/ROBLOX_API_CAPABILITIES.md` (Roblox), `docs/research/REPO_AUDIT.md` (shipLua).
 
 ## Onboarding, orgs and setup
 
-| Capability                                         | GameAnalytics                | Roblox Creator Hub | ShipLua                                                         | Priority |
+| Capability                                         | GameAnalytics                | Roblox Creator Hub | shipLua                                                         | Priority |
 | -------------------------------------------------- | ---------------------------- | ------------------ | --------------------------------------------------------------- | -------- |
 | Sign-up with role selection (personalization only) | Yes                          | n/a                | Building (onboarding thread)                                    | P0       |
 | Join / create org / explore demo                   | Yes (create skippable)       | Groups             | Building (onboarding thread)                                    | P0       |
@@ -20,7 +20,7 @@ marked), `docs/ROBLOX_API_CAPABILITIES.md` (Roblox), `docs/research/REPO_AUDIT.m
 
 ## Analytics
 
-| Capability                                              | GameAnalytics                    | Roblox Creator Analytics                | ShipLua                                                             | Priority |
+| Capability                                              | GameAnalytics                    | Roblox Creator Analytics                | shipLua                                                             | Priority |
 | ------------------------------------------------------- | -------------------------------- | --------------------------------------- | ------------------------------------------------------------------- | -------- |
 | Realtime (active, new, returning, revenue, live events) | Yes, ~30 s                       | Realtime CCU only                       | Building (SDK, 24 h hourly + live feed)                             | P1       |
 | DAU / MAU / stickiness                                  | Yes                              | Yes (Query API)                         | Done (Roblox) + Building (SDK)                                      | P0       |
@@ -48,7 +48,7 @@ marked), `docs/ROBLOX_API_CAPABILITIES.md` (Roblox), `docs/research/REPO_AUDIT.m
 
 ## Experimentation and LiveOps
 
-| Capability                                      | GameAnalytics              | Roblox                                       | ShipLua                                                               | Priority |
+| Capability                                      | GameAnalytics              | Roblox                                       | shipLua                                                               | Priority |
 | ----------------------------------------------- | -------------------------- | -------------------------------------------- | --------------------------------------------------------------------- | -------- |
 | Segments (nested AND/OR)                        | Beta, snapshot on Process  | Segmentation dims in Query API               | Building (dynamic + snapshots, event conditions)                      | P1       |
 | A/B tests with variants, allocation, enrollment | Up to 10 variants          | Experiments API (Experimental, 1+2 variants) | Building (2-5 variants, SDK assignment)                               | P1       |
@@ -62,7 +62,7 @@ marked), `docs/ROBLOX_API_CAPABILITIES.md` (Roblox), `docs/research/REPO_AUDIT.m
 
 ## AI and developer tools
 
-| Capability                         | GameAnalytics         | Roblox              | ShipLua                                                          | Priority |
+| Capability                         | GameAnalytics         | Roblox              | shipLua                                                          | Priority |
 | ---------------------------------- | --------------------- | ------------------- | ---------------------------------------------------------------- | -------- |
 | AI chat grounded in data           | Labs (marketing)      | Assistant in Studio | Done (assistant + agents); new analytics tools Building          | P0       |
 | Proactive insights                 | Labs                  | No                  | Done (signals, suggestions); anomaly-driven Building             | P1       |
@@ -75,7 +75,7 @@ marked), `docs/ROBLOX_API_CAPABILITIES.md` (Roblox), `docs/research/REPO_AUDIT.m
 
 ## Business
 
-| Capability             | GameAnalytics                            | ShipLua                                                                  | Priority |
+| Capability             | GameAnalytics                            | shipLua                                                                  | Priority |
 | ---------------------- | ---------------------------------------- | ------------------------------------------------------------------------ | -------- |
 | Free tier without card | Yes                                      | Done (credits)                                                           | P0       |
 | Paid tiers             | AnalyticsIQ Pro $49/mo; PipelineIQ $499+ | Done in test mode: Creator $15, Studio $39, Studio Pro $99 (Stripe test) | P1       |

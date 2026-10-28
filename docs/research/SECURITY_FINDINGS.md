@@ -1,4 +1,4 @@
-# ShipLua security findings
+# shipLua security findings
 
 Code review of `origin/ops-combined` at `3b20746`, 2026-10-27. Line numbers refer to that commit.
 Two later local commits (`b456f0b`, `798a0e8`) and uncommitted work in progress (an `/v1/ingest`
@@ -91,7 +91,7 @@ ACTIVE + verified email), used by every route in
 **What:** the same `PLATFORM_ADMIN_EMAILS` people use both consoles, but `/v1/trust-admin/*`
 accepts a password-only session. Trust-admin can publish announcements that are shown to every
 signed-in user's inbox and on the public status page, and can reply to users' reports, so a
-stolen admin password is enough to post content to all users under the ShipLua team's name.
+stolen admin password is enough to post content to all users under the shipLua team's name.
 
 **Fix:** have `TrustAdminController` (or `TrustService.assertAdmin`) take the session id and
 require `mfaVerifiedAt`, or reuse `PlatformAdminService.authorize`. Add an e2e case for a

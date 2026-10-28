@@ -69,7 +69,7 @@ export interface CreditsOptions {
   maxConcurrentJobs?: number;
   /** How long a hold lives before the sweeper returns it. */
   holdTtlMs?: number;
-  /** Studios owned by the ShipLua team are never held to credit limits (see StaffAccess). */
+  /** Studios owned by the shipLua team are never held to credit limits (see StaffAccess). */
   staff?: StaffAccess;
   /** Free AI-review runs granted when a billing row is first created. */
   freeAuditAllowance?: number;
@@ -166,7 +166,7 @@ export class CreditsService implements AiMeter {
     this.freeAuditAllowance = options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
   }
 
-  /** True for a studio owned by the ShipLua team: no holds, no charges, usage still recorded. */
+  /** True for a studio owned by the shipLua team: no holds, no charges, usage still recorded. */
   async isStaffStudio(tx: TransactionClient, orgId: string): Promise<boolean> {
     return this.staff ? this.staff.isStaffStudio(tx, orgId) : false;
   }
@@ -427,7 +427,7 @@ export class CreditsService implements AiMeter {
     if (flag && !flag.enabled) {
       throw new AppError(
         'provider_unavailable',
-        'Hosted AI is paused across ShipLua right now. Tasks, releases and connected AI tools still work.',
+        'Hosted AI is paused across shipLua right now. Tasks, releases and connected AI tools still work.',
       );
     }
     const account = await this.lock(tx, orgId);
@@ -435,7 +435,7 @@ export class CreditsService implements AiMeter {
     if (account.frozenAt) {
       throw new AppError(
         'forbidden',
-        'AI usage is on hold for this studio. Reply to any ShipLua email or use the contact page to sort it out.',
+        'AI usage is on hold for this studio. Reply to any shipLua email or use the contact page to sort it out.',
       );
     }
     const existing = await tx.creditReservation.findUnique({

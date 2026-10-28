@@ -4,7 +4,7 @@ import { projectWhere, type MembershipContext } from '@luaflow/orgs';
 import type { HealthAuthorizer } from './health.service.js';
 
 const NEVER =
-  'ShipLua never asks for a Roblox password, a .ROBLOSECURITY cookie or a bot account: only Roblox’s own sign-in or an API key you create.';
+  'shipLua never asks for a Roblox password, a .ROBLOSECURITY cookie or a bot account: only Roblox’s own sign-in or an API key you create.';
 
 type Owner = AnalyticsAccessRowDto['owner'];
 
@@ -32,7 +32,7 @@ export function stepsFor(
       return [];
     case 'needs_universe':
       return [
-        'Open the experience in ShipLua, go to Settings and paste its universe ID (Creator Hub shows it on the experience overview).',
+        'Open the experience in shipLua, go to Settings and paste its universe ID (Creator Hub shows it on the experience overview).',
         'Then connect Roblox on Integrations.',
       ];
     case 'not_connected':
@@ -56,7 +56,7 @@ export function stepsFor(
           ];
     case 'not_checked':
       return [
-        'On Integrations, choose Check again so ShipLua can see what the connection can read.',
+        'On Integrations, choose Check again so shipLua can see what the connection can read.',
       ];
     case 'error':
       return [
@@ -88,7 +88,7 @@ export function permissionDetail(input: {
 }
 
 /**
- * For every active experience: can ShipLua read its Roblox analytics, and if not, who has to do
+ * For every active experience: can shipLua read its Roblox analytics, and if not, who has to do
  * what. Built only from stored discovery results, so it never calls Roblox.
  */
 export async function analyticsAccess(
@@ -134,7 +134,7 @@ export async function analyticsAccess(
       let detail: string;
       if (project.robloxUniverseId === null) {
         state = 'needs_universe';
-        detail = 'ShipLua does not know which Roblox experience this is yet.';
+        detail = 'shipLua does not know which Roblox experience this is yet.';
       } else if (pick && pick.connection.status === 'EXPIRED') {
         state = 'error';
         detail = `“${pick.connection.label}” expired on Roblox and needs to be connected again.`;

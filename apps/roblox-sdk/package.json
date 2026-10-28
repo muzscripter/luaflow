@@ -2,7 +2,7 @@
   "name": "@luaflow/roblox-sdk",
   "version": "0.2.0",
   "private": true,
-  "description": "ShipLua analytics SDK for Roblox game servers (Luau)",
+  "description": "shipLua analytics SDK for Roblox game servers (Luau)",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",

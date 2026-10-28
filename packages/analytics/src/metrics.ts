@@ -3,12 +3,12 @@ import type { MetricDefinitionDto, MetricId } from '@luaflow/contracts';
 const SDK_SPLITS = ['platform', 'country', 'build', 'place_version'];
 
 /**
- * Every metric ShipLua shows, with its exact definition and where it comes from. Pages and AI
+ * Every metric shipLua shows, with its exact definition and where it comes from. Pages and AI
  * answers print the definition next to the number so Roblox and SDK numbers are never confused.
  * All days are UTC.
  */
 export const METRIC_DEFINITIONS: readonly MetricDefinitionDto[] = [
-  // ── ShipLua SDK (game-server events, near real time) ──
+  // ── shipLua SDK (game-server events, near real time) ──
   {
     id: 'sdk.active_users',
     label: 'Active users',
@@ -27,7 +27,7 @@ export const METRIC_DEFINITIONS: readonly MetricDefinitionDto[] = [
     unit: 'count',
     better: 'higher',
     group: 'acquisition',
-    definition: 'Active players whose first ShipLua event ever falls in the bucket.',
+    definition: 'Active players whose first shipLua event ever falls in the bucket.',
     needsEvent: false,
     splits: SDK_SPLITS,
   },

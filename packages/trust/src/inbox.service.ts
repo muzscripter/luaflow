@@ -272,11 +272,11 @@ export class InboxService {
     const welcome: Draft = {
       key: 'welcome',
       kind: 'WELCOME',
-      title: 'Welcome to ShipLua',
+      title: 'Welcome to shipLua',
       preview: 'Four steps to get your studio set up.',
       body: [
-        'ShipLua keeps your Roblox studio’s work in one place: tasks and releases, game numbers from Roblox, Guardian code reviews, and an AI that can read all of it.',
-        'These steps take a few minutes each. Replies, invitations and messages from the ShipLua team land in this inbox. Product updates are under What’s new.',
+        'shipLua keeps your Roblox studio’s work in one place: tasks and releases, game numbers from Roblox, Guardian code reviews, and an AI that can read all of it.',
+        'These steps take a few minutes each. Replies, invitations and messages from the shipLua team land in this inbox. Product updates are under What’s new.',
       ],
       bullets: [],
       actions: [
@@ -303,7 +303,7 @@ export class InboxService {
       ],
       link: null,
       level: null,
-      from: 'ShipLua',
+      from: 'shipLua',
       path: null,
       createdAt: user.createdAt.toISOString(),
     };
@@ -350,7 +350,7 @@ export class InboxService {
             : [],
         link: row.linkUrl && row.linkLabel ? { url: row.linkUrl, label: row.linkLabel } : null,
         level: row.level,
-        from: 'ShipLua team',
+        from: 'shipLua team',
         path: null,
         createdAt: row.startsAt.toISOString(),
       })),
@@ -378,7 +378,7 @@ export class InboxService {
           ],
           link: null,
           level: null,
-          from: 'ShipLua team',
+          from: 'shipLua team',
           path: null,
           createdAt: row.updatedAt.toISOString(),
         };
@@ -448,7 +448,7 @@ export async function postInboxNotice(
   }
   const title = notice.title.slice(0, 140);
   const body = notice.body.slice(0, 4000);
-  const fromName = (notice.fromName ?? 'ShipLua').slice(0, 80);
+  const fromName = (notice.fromName ?? 'shipLua').slice(0, 80);
   for (const userId of userIds) {
     await tx.inboxMessage.create({
       data: {

@@ -34,7 +34,7 @@ const KIND_HINT: Record<ReportKindDto, { title: string; details: string }> = {
   },
   IDEA: {
     title: 'Let me schedule an update announcement',
-    details: 'What would you like ShipLua to do, and what would it save you?',
+    details: 'What would you like shipLua to do, and what would it save you?',
   },
 };
 
@@ -108,7 +108,7 @@ export function ReportProblemDialog() {
                   Report a problem or share feedback
                 </Dialog.Title>
                 <Dialog.Description className="mt-0.5 text-sm text-fg-3">
-                  It goes straight to the ShipLua team. You can follow it on{' '}
+                  It goes straight to the shipLua team. You can follow it on{' '}
                   <Link
                     href={href('/help')}
                     onClick={() => setOpen(false)}

@@ -6,7 +6,7 @@ local Config = {}
 
 Config.SDK_NAME = "shiplua-roblox"
 Config.SDK_VERSION = "0.2.0"
--- Filled in when the SDK is downloaded from your ShipLua site; otherwise pass `Endpoint`.
+-- Filled in when the SDK is downloaded from your shipLua site; otherwise pass `Endpoint`.
 Config.DEFAULT_ENDPOINT = "__SHIPLUA_API_BASE__"
 Config.SECRET_NAME = "ShipLuaIngestKey"
 Config.KEY_PREFIX = "slk_"
@@ -123,7 +123,7 @@ function Config.resolve(options: any): (Config?, string?)
 	end
 	local endpoint = string.gsub(out.endpoint :: string, "/+$", "")
 	if endpoint == Config.DEFAULT_ENDPOINT then
-		return nil, 'pass Endpoint = "https://<your ShipLua API host>" (or download the SDK from your ShipLua site)'
+		return nil, 'pass Endpoint = "https://<your shipLua API host>" (or download the SDK from your shipLua site)'
 	end
 	if string.match(endpoint, "^https://[%w%.%-]+[:%d]*[%w%-%._~/]*$") == nil then
 		return nil, 'option "Endpoint" must be an https:// URL without query, e.g. "https://api.example.com"'

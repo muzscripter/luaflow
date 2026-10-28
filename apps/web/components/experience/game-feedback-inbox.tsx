@@ -307,7 +307,7 @@ function NoFeedbackYet() {
   return (
     <div className="space-y-3 p-4">
       <EmptyState icon={Inbox} title="No feedback from your game yet">
-        Build a feedback form in your game, then send what players write with ShipLua SDK 0.2 or
+        Build a feedback form in your game, then send what players write with shipLua SDK 0.2 or
         later. Notes show up here within a minute.
       </EmptyState>
       <CopyBlock value={SUBMIT_FEEDBACK_SNIPPET} label="Copy the server code" />

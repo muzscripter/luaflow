@@ -10,7 +10,7 @@ import type { MembershipContext } from '@luaflow/orgs';
 import { z } from 'zod';
 import { UNTRUSTED, type Tool, type ToolCaller } from './tools.js';
 
-/** Studio docs: read as data, and written only by ShipLua's own assistant for its member. */
+/** Studio docs: read as data, and written only by shipLua's own assistant for its member. */
 export interface McpDocs {
   list(ctx: MembershipContext, query: ListDocsQuery): Promise<DocSummaryDto[]>;
   get(ctx: MembershipContext, docId: string): Promise<DocDto>;
@@ -25,7 +25,7 @@ const BODY_SENT = 20_000;
 
 /**
  * The Library's docs. A run reads them like any other record. Saving one is a write, so it is
- * offered with the proposing tools, only to ShipLua's own runs (which record the conversation it
+ * offered with the proposing tools, only to shipLua's own runs (which record the conversation it
  * came from), and the doc is marked as written by AI for the team to review and edit.
  */
 export function docTools(docs: McpDocs, appUrl: string): Tool[] {
@@ -86,7 +86,7 @@ export function docTools(docs: McpDocs, appUrl: string): Tool[] {
       draft: true,
       run: async (caller, args) => {
         if (!caller.agentRunId) {
-          throw new Error('Docs are saved from ShipLua’s own assistant only.');
+          throw new Error('Docs are saved from shipLua’s own assistant only.');
         }
         const input = args as CreateDocRequest;
         const doc = await docs.create(caller.ctx, input, {

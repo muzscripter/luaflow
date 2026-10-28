@@ -21,7 +21,7 @@ export default function ExportingPage() {
           <li>
             In the file type list choose the XML place format, <code>.rbxlx</code>.
           </li>
-          <li>Upload the saved file to your experience in ShipLua.</li>
+          <li>Upload the saved file to your experience in shipLua.</li>
         </ol>
         <Callout title="Binary .rbxl files are not supported yet" tone="warn">
           The binary format is detected and rejected with a clear message. Save a copy as{' '}

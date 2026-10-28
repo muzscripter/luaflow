@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { AppError } from '@luaflow/contracts';
 
 /**
- * The few Stripe calls ShipLua makes, over plain HTTPS (no SDK). Keys never leave the server
+ * The few Stripe calls shipLua makes, over plain HTTPS (no SDK). Keys never leave the server
  * and are never logged; error messages carry Stripe's error type, not the request.
  */
 export interface StripePort {

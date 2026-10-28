@@ -3,7 +3,7 @@
 -- Joining players are resolved in batches of at most 50 after a short debounce and cached for the
 -- session. Every refreshSeconds one player is re-resolved as a probe; when the returned version
 -- changed, everyone in the server is re-resolved. Reads never yield and fall back to the server
--- defaults, then to the game's own fallback, so a ShipLua outage never changes gameplay.
+-- defaults, then to the game's own fallback, so a shipLua outage never changes gameplay.
 
 local Remote = {}
 Remote.__index = Remote

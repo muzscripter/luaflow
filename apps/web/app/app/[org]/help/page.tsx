@@ -40,7 +40,7 @@ export default function HelpPage() {
           body: 'Known problems, your reports, and the docs for each feature.',
           href: '/docs',
         }}
-        description="Known problems and what we are doing about them, the reports you sent, and a direct line to the ShipLua team."
+        description="Known problems and what we are doing about them, the reports you sent, and a direct line to the shipLua team."
         actions={
           <>
             <Button variant="outline" onClick={() => openReportDialog('IDEA')}>
@@ -133,7 +133,7 @@ export default function HelpPage() {
             More help
           </h2>
           <HelpLink href="/changelog" title="Changelog">
-            What changed in ShipLua, update by update.
+            What changed in shipLua, update by update.
           </HelpLink>
           <HelpLink href="/docs" title="Documentation">
             Setup guides, the Studio plugin and the Guardian rules.
@@ -219,7 +219,7 @@ function ReportRow({ report }: { report: MyReportDto }) {
       </div>
       {report.reply ? (
         <p className="mt-2 rounded-md bg-bg-subtle px-3 py-2 text-sm text-fg-2 hairline">
-          <Tag className="mr-2 align-middle">ShipLua team</Tag>
+          <Tag className="mr-2 align-middle">shipLua team</Tag>
           {report.reply}
         </p>
       ) : null}

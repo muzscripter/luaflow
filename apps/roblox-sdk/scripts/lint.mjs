@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ShipLua');
+const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'shipLua');
 const rules = [
   [/^(?!--!strict\n)/, 'must start with --!strict'],
   [

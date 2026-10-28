@@ -35,7 +35,7 @@ export function RealtimePage() {
   const lastDay = dau?.points.at(-1);
   const [samples, setSamples] = useState<Sample[]>([]);
   const sdkStage = useSdkStatus(org.id, project.id).data?.stage;
-  // ShipLua's own request failed: say so, rather than blaming Roblox for a missing count.
+  // shipLua's own request failed: say so, rather than blaming Roblox for a missing count.
   const failed = live.isError && !live.data;
 
   // One reading per refetch; the page keeps the last hour of them.
@@ -56,7 +56,7 @@ export function RealtimePage() {
         <span className="flex items-center gap-2 text-2xs text-fg-3">
           <StatusDot tone={failed ? 'danger' : live.isFetching ? 'accent' : 'ok'} pulse={!failed} />
           {failed
-            ? 'Couldn’t reach ShipLua'
+            ? 'Couldn’t reach shipLua'
             : live.dataUpdatedAt
               ? `Updated ${time.format(live.dataUpdatedAt)}`
               : 'Reading Roblox'}
@@ -78,7 +78,7 @@ export function RealtimePage() {
           }
           stateText={
             failed
-              ? 'ShipLua’s request failed'
+              ? 'shipLua’s request failed'
               : project.robloxUniverseId
                 ? 'Roblox did not return a count'
                 : 'Link the universe'
@@ -96,7 +96,7 @@ export function RealtimePage() {
                   ? 'unavailable'
                   : 'ready'
           }
-          stateText={failed ? 'ShipLua’s request failed' : 'Roblox did not return visits'}
+          stateText={failed ? 'shipLua’s request failed' : 'Roblox did not return visits'}
         />
         <Kpi
           label="Daily active users, latest day"
@@ -121,8 +121,8 @@ export function RealtimePage() {
         }
         stateDetail={
           failed
-            ? 'ShipLua’s own request failed, not Roblox. It tries again every minute.'
-            : 'Roblox publishes the live count; ShipLua does not store it between visits.'
+            ? 'shipLua’s own request failed, not Roblox. It tries again every minute.'
+            : 'Roblox publishes the live count; shipLua does not store it between visits.'
         }
       >
         <TrendChart
@@ -135,7 +135,7 @@ export function RealtimePage() {
       {sdkStage && sdkStage !== 'no_key' ? (
         <section aria-labelledby="live-events" className="space-y-3">
           <h2 id="live-events" className="text-sm font-medium text-fg">
-            Live events from the ShipLua SDK
+            Live events from the shipLua SDK
           </h2>
           <LiveEvents projectId={project.id} />
         </section>
@@ -144,7 +144,7 @@ export function RealtimePage() {
           title="Live events"
           subtitle="Sessions, purchases and custom events as your servers send them."
           state="unavailable"
-          stateTitle="Needs the ShipLua SDK in your game"
+          stateTitle="Needs the shipLua SDK in your game"
           stateDetail="Roblox does not stream events to outside tools. Add the SDK to your server scripts and events appear here as they arrive."
           stateAction={
             <Button asChild variant="secondary" size="sm">

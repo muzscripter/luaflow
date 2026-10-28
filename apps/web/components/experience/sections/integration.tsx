@@ -28,7 +28,7 @@ export function IntegrationPage() {
       title="Integration"
       description={
         <>
-          Where this game’s numbers come from: Roblox analytics, the Studio plugin and the ShipLua
+          Where this game’s numbers come from: Roblox analytics, the Studio plugin and the shipLua
           SDK. <LearnMore href="/docs/integrations" />
         </>
       }
@@ -118,7 +118,7 @@ function DataSources() {
             ? `Last used ${lastStudio ? timeAgo(lastStudio) : 'not yet'}. Scripts reach code reviews straight from Studio.`
             : 'Sends your scripts for code reviews and keeps this game in sync, without exporting files.'}
         </SourceRow>
-        <SourceRow title="ShipLua event SDK" status={<SdkStage />}>
+        <SourceRow title="shipLua event SDK" status={<SdkStage />}>
           Your own events, such as level complete or shop opened, for funnels and distributions. Set
           it up below.
         </SourceRow>

@@ -1,4 +1,4 @@
-# ShipLua repository audit
+# shipLua repository audit
 
 Audited 2026-10-27 on branch `claude/project-thread-83b9rd`. Baseline is `3b20746` (= `origin/ops-combined`,
 the branch Render deploys). While this audit ran, two commits landed on top of it locally
@@ -13,10 +13,10 @@ spot-checked by hand. Policy actions were taken from the service method each rou
 Product name: the code, packages, Docker/Render service names and DB role still say **LuaFlow**
 (`@luaflow/*`, `luaflow-api`, `luaflow_app`, `__Host-lf_session`, `__LUAFLOW_API_BASE__`), while
 every user-facing string, the plugin (`ShipLua.rbxmx`), MCP tokens (`shiplua_`) and the site say
-**ShipLua**. 19 files still say "LuaFlow" (CLAUDE.md, README, all of `docs/architecture`, three
+**shipLua**. 19 files still say "LuaFlow" (CLAUDE.md, README, all of `docs/architecture`, three
 ADRs, `docs/deploy/*`, `.env.example`, `design/DESIGN.md`, one web string in
 `apps/web/components/app/studio-plugin.tsx:70` that is intentional (it removes old LuaFlow copies);
-about 180 files say "ShipLua".
+about 180 files say "shipLua".
 
 ---
 
@@ -39,7 +39,7 @@ about 180 files say "ShipLua".
 | `apps/api` (`@luaflow/api`)       | NestJS 12.2.0 on `@nestjs/platform-fastify` 12.2.0, Fastify 5.12.7, `@fastify/helmet` 13.2.0, `@fastify/cors` 11.3.1, `@fastify/cookie` 11.1.3, `@fastify/rate-limit` 11.2.1 (Redis store), ioredis 6.0.0, zod 4.6.7 |
 | `apps/worker` (`@luaflow/worker`) | BullMQ 6.3.12, tsx 4.23.15; same domain packages as the API                                                                                                                                                          |
 | `apps/web` (`@luaflow/web`)       | Next.js 16.4.3, React 19.3.1, Tailwind 4.3.3 (`@tailwindcss/postcss`), TanStack Query 5.104.5, radix-ui 1.8.1, motion 14.6.0, lenis 1.3.26, lucide-react 1.61.0, uqr 0.1.3 (QR), Geist fonts                         |
-| `apps/studio-plugin`              | Luau sources (`Api`, `Config`, `ShipLua.server`, `Snapshot`, `Ui`), `scripts/build.mjs` writes `apps/web/lib/generated/studio-plugin.ts`; one test (`plugin.test.ts`)                                                |
+| `apps/studio-plugin`              | Luau sources (`Api`, `Config`, `shipLua.server`, `Snapshot`, `Ui`), `scripts/build.mjs` writes `apps/web/lib/generated/studio-plugin.ts`; one test (`plugin.test.ts`)                                                |
 
 ### Infrastructure libraries (packages)
 
@@ -91,7 +91,7 @@ the org context). Paths below are API paths under `/v1`.
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `/`                                                                         | Marketing home, live showcase strip, anonymous Guardian script-check demo                           | `GET /public/showcase` (server fetch via `API_INTERNAL_URL`, revalidate 60 s), `POST /public/script-check`                 |
 | `/experiences`                                                              | "Popular Roblox games right now" with live player counts (example games, labelled as not customers) | None. Next server fetches `games.roblox.com` / `thumbnails.roblox.com` directly (`lib/example-games.ts`, revalidate 120 s) |
-| `/pricing`                                                                  | Plans; says "ShipLua is free during early access"                                                   | None                                                                                                                       |
+| `/pricing`                                                                  | Plans; says "shipLua is free during early access"                                                   | None                                                                                                                       |
 | `/changelog`, `/changelog/rss.xml`                                          | Release notes from `@luaflow/contracts` changelog data                                              | None                                                                                                                       |
 | `/contact`                                                                  | Contact form (write-only inbox)                                                                     | `POST /public/contact`                                                                                                     |
 | `/docs`, `/docs/rules`, `/docs/data-handling`, `/docs/exporting-your-place` | Static product docs (getting started, Guardian rule list, data handling, how to export a place)     | None                                                                                                                       |
@@ -749,7 +749,7 @@ AI review and game health are grouped under **Game Health / Development**.
 | Team, invitations, invite links, roles                                                                     | `packages/orgs`, `/team`                                                                                         | Keep             | Policy edge cases (last owner, grant ceilings) are unit tested.                                                                                                                                                                            |
 | Auth, MFA, sessions, social sign-in                                                                        | `packages/identity`, `(auth)` pages                                                                              | Keep             | Matches the security rules; MFA unavailable in production without KMS.                                                                                                                                                                     |
 | First-party analytics platform (SDK events, experiments, remote config)                                    | `b456f0b`: schema, contracts, `packages/analytics` skeleton                                                      | Build New        | Tables and contracts only; no services or routes yet.                                                                                                                                                                                      |
-| Naming (LuaFlow vs ShipLua)                                                                                | packages, services, DB role, cookie, docs                                                                        | Rewrite (rename) | Internal identifiers and all architecture docs say LuaFlow; product says ShipLua. Decide whether to rename internals; at least update CLAUDE.md, README and docs.                                                                          |
+| Naming (LuaFlow vs shipLua)                                                                                | packages, services, DB role, cookie, docs                                                                        | Rewrite (rename) | Internal identifiers and all architecture docs say LuaFlow; product says shipLua. Decide whether to rename internals; at least update CLAUDE.md, README and docs.                                                                          |
 
 ### Duplicated or overlapping pages
 

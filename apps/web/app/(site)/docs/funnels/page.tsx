@@ -10,7 +10,7 @@ export default function FunnelsDocs() {
       <PageHeader
         eyebrow="Analytics SDK"
         title="Funnels"
-        lead="A funnel counts players who reach each event in turn, and how long that takes, from ShipLua SDK events."
+        lead="A funnel counts players who reach each event in turn, and how long that takes, from shipLua SDK events."
       />
       <Prose className="mt-10">
         <p>
@@ -70,7 +70,7 @@ export default function FunnelsDocs() {
 
         <h2>Funnel assistant</h2>
         <p>
-          Describe the funnel in a sentence. ShipLua drafts the definition and Luau that calls{' '}
+          Describe the funnel in a sentence. shipLua drafts the definition and Luau that calls{' '}
           <code>ShipLua:TrackFunnelStep</code>, which sends category <code>funnel</code> and the
           name <code>FunnelName:StepName</code>. Use the steps in the builder, copy the Luau, or
           copy the task prompt into Claude Code, Codex, Cursor, or a CLI.

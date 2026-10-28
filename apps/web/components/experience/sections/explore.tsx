@@ -38,7 +38,7 @@ export function ExplorePage() {
 }
 
 /**
- * Any of the Roblox metrics ShipLua stores, side by side over any range. The picked metrics and
+ * Any of the Roblox metrics shipLua stores, side by side over any range. The picked metrics and
  * chart type live in the URL, so a view can be shared or cited. Metrics in different units get
  * their own chart rather than sharing an axis that would mislead.
  */

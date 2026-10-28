@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 
 /*
  * Quick prompts as a row of pills, after the Suggestion pattern in Vercel's AI Elements
- * (https://elements.ai-sdk.dev, Apache-2.0), rebuilt on ShipLua's own tokens with no extra
+ * (https://elements.ai-sdk.dev, Apache-2.0), rebuilt on shipLua's own tokens with no extra
  * dependencies. Prompts wrap within the conversation, including on narrow screens.
  */
 export function Suggestions({ children, className }: { children: ReactNode; className?: string }) {

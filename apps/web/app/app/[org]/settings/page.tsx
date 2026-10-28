@@ -65,7 +65,7 @@ function SettingsView() {
           body: 'Your account, this studio, notifications and how the assistant behaves. Plan and payments are on Plan and billing.',
           href: '/docs/data-handling',
         }}
-        description="Your account, this studio, what you hear about and how ShipLua's AI works for you."
+        description="Your account, this studio, what you hear about and how shipLua's AI works for you."
       />
       <PageBody className="space-y-6">
         <SegmentedTabs

@@ -185,7 +185,7 @@ export function formatDelta(current: number | null, previous: number | null): st
 
 export const SOURCE_LABEL: Record<MetricSource, string> = {
   roblox: 'Roblox',
-  sdk: 'ShipLua SDK',
+  sdk: 'shipLua SDK',
 };
 
 export const GROUP_LABEL: Record<MetricDefinitionDto['group'], string> = {

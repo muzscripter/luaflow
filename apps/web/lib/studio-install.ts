@@ -29,12 +29,12 @@ export function pluginFile(apiBase: string, siteBase = ''): string {
   ).replace('__LUAFLOW_SITE_BASE__', safeOrigin(siteBase, ''));
 }
 
-// Older builds were called LuaFlow, and browsers save repeat downloads as "ShipLua (1)".
+// Older builds were called LuaFlow, and browsers save repeat downloads as "shipLua (1)".
 // Two copies in the folder load twice, so the installers remove them first.
 const OLD_PLUGIN_FILES = ['LuaFlow.rbxmx', 'LuaFlow.rbxm', 'ShipLua.rbxm'];
 
 export function windowsInstaller(origin: string): string {
-  return `# Installs the ShipLua plugin for Roblox Studio on Windows.
+  return `# Installs the shipLua plugin for Roblox Studio on Windows.
 $ErrorActionPreference = 'Stop'
 $dir = Join-Path $env:LOCALAPPDATA 'Roblox\\Plugins'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -47,14 +47,14 @@ $part = Join-Path $dir 'ShipLua.rbxmx.download'
 Invoke-WebRequest -UseBasicParsing -Uri '${origin}/studio/ShipLua.rbxmx' -OutFile $part
 if ((Get-Item -LiteralPath $part).Length -eq 0) { Remove-Item -LiteralPath $part -Force; throw 'The download was empty. Try again.' }
 Move-Item -LiteralPath $part -Destination (Join-Path $dir 'ShipLua.rbxmx') -Force
-Write-Host 'ShipLua is installed.'
-Write-Host 'Restart Roblox Studio: close every Studio window, then open it again. The ShipLua panel opens by itself the first time; later, find it under Plugins > Open ShipLua.'
+Write-Host 'shipLua is installed.'
+Write-Host 'Restart Roblox Studio: close every Studio window, then open it again. The shipLua panel opens by itself the first time; later, find it under Plugins > Open shipLua.'
 `;
 }
 
 export function macInstaller(origin: string): string {
   return `#!/bin/sh
-# Installs the ShipLua plugin for Roblox Studio on macOS.
+# Installs the shipLua plugin for Roblox Studio on macOS.
 set -eu
 dir="$HOME/Documents/Roblox/Plugins"
 mkdir -p "$dir"
@@ -67,7 +67,7 @@ done
 curl -fsSL '${origin}/studio/ShipLua.rbxmx' -o "$dir/ShipLua.rbxmx.download"
 if [ ! -s "$dir/ShipLua.rbxmx.download" ]; then rm -f "$dir/ShipLua.rbxmx.download"; echo 'The download was empty. Try again.' >&2; exit 1; fi
 mv -f "$dir/ShipLua.rbxmx.download" "$dir/ShipLua.rbxmx"
-echo 'ShipLua is installed.'
-echo 'Restart Roblox Studio: quit Studio fully, then open it again. The ShipLua panel opens by itself the first time; later, find it under Plugins > Open ShipLua.'
+echo 'shipLua is installed.'
+echo 'Restart Roblox Studio: quit Studio fully, then open it again. The shipLua panel opens by itself the first time; later, find it under Plugins > Open shipLua.'
 `;
 }

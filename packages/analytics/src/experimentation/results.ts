@@ -202,7 +202,7 @@ export function computeResults(
       ? ` About ${requiredPerVariant.toLocaleString('en-US')} per variant are needed to detect the planned effect.`
       : '';
     summary =
-      `Each variant needs at least ${MIN_USERS_PER_VARIANT} players with ${label} data before ShipLua compares them; the smallest has ${Number.isFinite(minUsers) ? minUsers : 0}.` +
+      `Each variant needs at least ${MIN_USERS_PER_VARIANT} players with ${label} data before shipLua compares them; the smallest has ${Number.isFinite(minUsers) ? minUsers : 0}.` +
       need +
       ' No difference can be read from these numbers yet.';
   } else if (srm.mismatch) {
@@ -262,7 +262,7 @@ export function computeResults(
     caveats,
     suggestedDecision,
     computedAt: computedAt.toISOString(),
-    // SDK data from the experience's own servers; ShipLua has no demo source for experiments.
+    // SDK data from the experience's own servers; shipLua has no demo source for experiments.
     isDemo: false,
   };
 }
@@ -310,7 +310,7 @@ function readCaveats(
   }
   if (experiment.plannedMde === null && read.verdict === 'no_detectable_difference') {
     caveats.push(
-      'No minimum effect was planned, so ShipLua cannot say whether the test had enough players to find a small change.',
+      'No minimum effect was planned, so shipLua cannot say whether the test had enough players to find a small change.',
     );
   }
   if (read.treatments > 1 && significant) {

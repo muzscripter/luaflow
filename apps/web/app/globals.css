@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * ShipLua design tokens.
+ * shipLua design tokens.
  * Zinc neutrals carry the interface. One cool accent marks focus, links and the single data
  * series in charts; it never decorates. Green, amber and red are reserved for real states, and
  * severity has its own muted scale so a finding level never reads as brand colour.
@@ -415,7 +415,7 @@ html[data-theme='light'] select optgroup {
   }
 }
 
-/* Light running along the Roblox to ShipLua line while a game waits to connect. */
+/* Light running along the Roblox to shipLua line while a game waits to connect. */
 .connect-beam {
   left: calc(50% - 1rem);
   background: linear-gradient(90deg, transparent, var(--color-brand), transparent);
@@ -799,7 +799,7 @@ html[data-theme='light'] .btn-primary:hover {
   background-color: var(--color-brand-hover);
 }
 
-/* Light theme: the frame is ShipLua blue and the sidebar reads white on it. */
+/* Light theme: the frame is shipLua blue and the sidebar reads white on it. */
 html[data-theme='light'] .app-frame {
   background: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
 }

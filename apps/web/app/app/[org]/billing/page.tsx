@@ -151,7 +151,7 @@ function PaymentMethodsPanel({ data }: { data: BillingOverviewDto }) {
   return (
     <Panel
       title="Payment methods"
-      description="Cards are kept by Stripe; ShipLua never sees or stores the full number."
+      description="Cards are kept by Stripe; shipLua never sees or stores the full number."
       actions={
         data.payments.portal ? (
           <Button
@@ -383,7 +383,7 @@ function RedeemPanel() {
   return (
     <Panel
       title="Redeem a code"
-      description="Gift codes (GIFT-…) add a plan or credits. Voucher and beta codes from the ShipLua team add promotional credits, one per studio."
+      description="Gift codes (GIFT-…) add a plan or credits. Voucher and beta codes from the shipLua team add promotional credits, one per studio."
     >
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
         <Field label="Code" htmlFor="redeem-code">
@@ -546,7 +546,7 @@ function ReferralPanel() {
         <div className="space-y-3">
           {data.disabled ? (
             <p className="text-sm text-fg-2">
-              Your code was turned off by the ShipLua team. Contact support if this is a mistake.
+              Your code was turned off by the shipLua team. Contact support if this is a mistake.
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">

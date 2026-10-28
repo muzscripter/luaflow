@@ -38,7 +38,7 @@ export function SamplePreview() {
       </div>
       <p className="mt-1 max-w-2xl text-xs leading-5 text-fg-2">
         An example of what this page looks like after a game is connected. Nothing here is yours,
-        and ShipLua is not reading a Roblox account.
+        and shipLua is not reading a Roblox account.
       </p>
       <div className="mt-4">
         <SampleKpis />

@@ -58,7 +58,7 @@ export function UpdatesPage() {
       >
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-fg-2 marker:text-fg-3">
           <li>
-            Connect Roblox’s official Studio MCP and ShipLua MCP to the same agent (
+            Connect Roblox’s official Studio MCP and shipLua MCP to the same agent (
             <Link href="/docs/ai-tools" className="text-fg underline underline-offset-2">
               how
             </Link>
@@ -71,7 +71,7 @@ export function UpdatesPage() {
         </ol>
         <CopyBlock className="mt-3" value={agentUpdatePrompt(project.id)} label="Copy prompt" />
         <p className="mt-3 text-xs leading-5 text-fg-3">
-          No agent? Press “Check this place” in the ShipLua Studio plugin, so the planner knows what
+          No agent? Press “Check this place” in the shipLua Studio plugin, so the planner knows what
           the place contains. The agent reads the place but does not change it unless you ask.
         </p>
       </Panel>
@@ -115,7 +115,7 @@ function HowItsGoing() {
     >
       {!hasData || moved.length === 0 ? (
         <p className="text-sm text-fg-3">
-          No week-on-week numbers yet. Once ShipLua has two weeks of Roblox analytics for this game,
+          No week-on-week numbers yet. Once shipLua has two weeks of Roblox analytics for this game,
           what improved and what slipped shows here.
         </p>
       ) : (

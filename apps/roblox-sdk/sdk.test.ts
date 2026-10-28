@@ -55,17 +55,17 @@ describe('wire rules shared with the Luau validator', () => {
   });
 
   it('uses the same key prefix as the API', () => {
-    expect(files['ShipLua/Config.luau']).toContain(`KEY_PREFIX = "${INGEST_KEY_PREFIX}"`);
+    expect(files['shipLua/Config.luau']).toContain(`KEY_PREFIX = "${INGEST_KEY_PREFIX}"`);
   });
 });
 
-describe('ShipLua model', () => {
+describe('shipLua model', () => {
   it('is one ModuleScript tree holding every module', () => {
     const project = parseRobloxXml(Buffer.from(model), 'rbxmx');
     expect(project.scripts.map((s) => `${s.className} ${s.path}`).sort()).toEqual(
       ['ModuleScript ShipLua', ...modules.map((name) => `ModuleScript ShipLua.${name}`)].sort(),
     );
-    const onDisk = readdirSync(join(here, 'src', 'ShipLua')).filter((f) => f.endsWith('.luau'));
+    const onDisk = readdirSync(join(here, 'src', 'shipLua')).filter((f) => f.endsWith('.luau'));
     expect(onDisk.sort()).toEqual(['init.luau', ...modules.map((m) => `${m}.luau`)].sort());
     for (const source of Object.values(files)) {
       expect(model).toContain(source);

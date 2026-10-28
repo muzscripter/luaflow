@@ -328,7 +328,7 @@ export async function analyticsAvailability(
       connectionId: capability.connectionId,
       availability: {
         state: 'ready',
-        detail: 'ShipLua can read this experience’s analytics from Roblox.',
+        detail: 'shipLua can read this experience’s analytics from Roblox.',
       },
     };
   }

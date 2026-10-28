@@ -82,7 +82,7 @@ export interface BillingServiceOptions {
   /** Base URL of the web app, for checkout return links. */
   appUrl: string;
   metering: boolean;
-  /** Full access for studios the ShipLua team owns (see StaffAccess). */
+  /** Full access for studios the shipLua team owns (see StaffAccess). */
   staff?: StaffAccess | null;
   /** Emails studio owners about billing events; off unless the owner enables billing emails. */
   notify?: ((notice: BillingNotice) => Promise<void>) | null;
@@ -408,7 +408,7 @@ export class BillingService {
     if (account.frozenAt) {
       throw new AppError(
         'forbidden',
-        'Billing is on hold for this studio. Contact ShipLua support.',
+        'Billing is on hold for this studio. Contact shipLua support.',
       );
     }
     const since = new Date(this.clock().getTime() - DAY_MS);
@@ -569,7 +569,7 @@ export class BillingService {
     if (account.frozenAt) {
       throw new AppError(
         'forbidden',
-        'Billing is on hold for this studio. Contact ShipLua support.',
+        'Billing is on hold for this studio. Contact shipLua support.',
       );
     }
     const customer = await this.ensureCustomer(ctx, account, ownerEmail);

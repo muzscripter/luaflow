@@ -81,7 +81,7 @@ function deviceHeader(): Record<string, string> {
 function networkError() {
   return new ApiError(0, {
     code: 'internal',
-    message: 'ShipLua could not be reached. Check your connection and try again.',
+    message: 'shipLua could not be reached. Check your connection and try again.',
   });
 }
 

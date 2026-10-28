@@ -189,7 +189,7 @@ export const ConversationUsageSchema = z.object({
   outputTokens: z.number().int(),
   /** The largest prompt of the latest answer. */
   lastPromptTokens: z.number().int().nullable(),
-  /** The model's documented context window, when ShipLua knows it. */
+  /** The model's documented context window, when shipLua knows it. */
   contextWindow: z.number().int().nullable(),
   /** The studio's daily AI allowance, shared by agents and conversations. */
   runsToday: z.number().int(),

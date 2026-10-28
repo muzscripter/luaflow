@@ -83,7 +83,7 @@ function PersonaForm({ agent }: { agent: AgentPersonaDto }) {
             name="name"
             defaultValue={agent.name ?? ''}
             maxLength={40}
-            placeholder="ShipLua"
+            placeholder="shipLua"
           />
         </Field>
         <Field

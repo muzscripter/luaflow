@@ -5,7 +5,7 @@ import { UseCaseGrid } from '@/components/site/use-cases';
 
 export const metadata: Metadata = { title: 'What shipLua does' };
 
-export default function WhatShipLuaDoes() {
+export default function WhatshipLuaDoes() {
   return (
     <>
       <PageHeader

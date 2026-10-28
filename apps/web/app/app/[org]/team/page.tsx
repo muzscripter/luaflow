@@ -361,7 +361,7 @@ function InviteLinks() {
       {created ? (
         <div className="mt-4 space-y-1.5">
           <p className="text-xs text-fg-2">
-            Copy it now. ShipLua keeps only a fingerprint of the link, so it is shown once.
+            Copy it now. shipLua keeps only a fingerprint of the link, so it is shown once.
           </p>
           <CopyBlock value={created.url} label="invite link" />
         </div>

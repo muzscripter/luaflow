@@ -15,7 +15,7 @@ import { formText } from '@/lib/form';
 import { JOB_ROLE_LABEL, START_WITH_LABEL, splitName } from '@/lib/onboarding';
 import { keys, useMe, useOrgs } from '@/lib/queries';
 
-/** Step 1 of 2: "Let's get to know you". Nothing here is required to use ShipLua later. */
+/** Step 1 of 2: "Let's get to know you". Nothing here is required to use shipLua later. */
 export default function WelcomePage() {
   const me = useMe();
   const orgs = useOrgs();
@@ -71,7 +71,7 @@ export default function WelcomePage() {
   return (
     <OnboardingFrame step="Step 1 of 2">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Let’s get to know you</h1>
-      <p className="mt-2 text-sm text-fg-2">So ShipLua can start you in the right place.</p>
+      <p className="mt-2 text-sm text-fg-2">So shipLua can start you in the right place.</p>
       <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
         <FormError message={error} />
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">

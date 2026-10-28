@@ -50,7 +50,7 @@ const json = (value: unknown) =>
 const value = (v: unknown) => v as Prisma.InputJsonValue;
 
 /**
- * Values the game reads at runtime through the ShipLua SDK. Every published state is a numbered
+ * Values the game reads at runtime through the shipLua SDK. Every published state is a numbered
  * version with a snapshot, written in the same transaction as the change and its audit row, so
  * any change can be reviewed and rolled back. Publishing is human-only in policy.
  *

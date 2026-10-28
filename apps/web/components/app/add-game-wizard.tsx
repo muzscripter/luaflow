@@ -62,8 +62,8 @@ export function AddGameWizard({ trigger }: { trigger: ReactNode }) {
             Add a game
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-sm leading-6 text-fg-2">
-            Signing in with Roblox only tells ShipLua who you are. It does not let ShipLua read a
-            game. Adding a game is separate: you choose which experiences ShipLua may read. ShipLua
+            Signing in with Roblox only tells shipLua who you are. It does not let shipLua read a
+            game. Adding a game is separate: you choose which experiences shipLua may read. shipLua
             never asks for your Roblox password or cookie.
           </Dialog.Description>
           <Dialog.Close className="absolute top-4 right-4 rounded-md p-1 text-fg-3 hover:text-fg">
@@ -91,7 +91,7 @@ function WizardBody({ onDone }: { onDone: () => void }) {
     {
       id: 'studio',
       label: 'From Roblox Studio',
-      hint: 'Open the place and press Connect in the ShipLua plugin.',
+      hint: 'Open the place and press Connect in the shipLua plugin.',
       show: true,
     },
     {
@@ -142,7 +142,7 @@ function WizardBody({ onDone }: { onDone: () => void }) {
         Can’t grant analytics access, for example a group game you don’t own? Add the game anyway,
         then{' '}
         <Link href="/docs/install-sdk" className="text-fg-2 underline underline-offset-4">
-          install the ShipLua SDK
+          install the shipLua SDK
         </Link>
         . It sends the events you choose, and it is not a second way to sign in.{' '}
         <Link href="/docs/connect-roblox" className="text-fg-2 underline underline-offset-4">
@@ -172,8 +172,8 @@ function RobloxStep({ projects, onDone }: { projects: ProjectDto[]; onDone: () =
       {can('connection.create') ? (
         <div className="rounded-md bg-bg-subtle p-3 hairline">
           <p className="text-sm text-fg-2">
-            You’ll go to roblox.com and tick the experiences ShipLua may read. That permission is
-            not your ShipLua sign-in, and you can remove it later from Roblox or from Integrations.
+            You’ll go to roblox.com and tick the experiences shipLua may read. That permission is
+            not your shipLua sign-in, and you can remove it later from Roblox or from Integrations.
           </p>
           <FormError message={start.error instanceof ApiError ? start.error.body.message : null} />
           <Button
@@ -346,7 +346,7 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
       <FormError message={error && Object.keys(fieldErrors).length === 0 ? error.message : null} />
       {added ? (
         <p role="status" className="text-xs text-ok">
-          {added} added. ShipLua is checking what it can read.
+          {added} added. shipLua is checking what it can read.
         </p>
       ) : null}
       <Button type="submit" disabled={add.isPending}>

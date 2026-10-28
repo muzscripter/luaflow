@@ -16,7 +16,7 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 import { formText } from '@/lib/form';
 import { isApiError, useMe } from '@/lib/queries';
 
-// Internal tools for the ShipLua team. The API re-checks admin access on every request;
+// Internal tools for the shipLua team. The API re-checks admin access on every request;
 // this page only decides what to draw.
 
 type Overview = {
@@ -216,7 +216,7 @@ export default function AdminPage() {
   return (
     <>
       <PageHeader
-        title="ShipLua admin"
+        title="shipLua admin"
         description={`Signed in as ${access.data.email}. Every change here asks for a reason and goes in the audit log.`}
         actions={
           <Button asChild size="sm" variant="ghost">

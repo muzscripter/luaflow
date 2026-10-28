@@ -19,7 +19,7 @@ function bearer(request: FastifyRequest): string | undefined {
 }
 
 /**
- * Game servers running the ShipLua SDK. Authenticated by the ingest key only (no cookie, no
+ * Game servers running the shipLua SDK. Authenticated by the ingest key only (no cookie, no
  * Origin), rate limited per key. A valid key with a malformed batch is answered 400 and the
  * refusal is counted, so the SDK status page can show what went wrong.
  */

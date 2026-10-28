@@ -121,7 +121,7 @@ type TaskRow = Prisma.TaskGetPayload<{ include: typeof taskInclude }>;
 
 type Names = ReadonlyMap<string, string>;
 
-/** Who proposed a draft: an MCP token or a ShipLua agent run, acting for a member. */
+/** Who proposed a draft: an MCP token or a shipLua agent run, acting for a member. */
 export interface DraftOrigin {
   source: string;
   tokenId?: string | null;
@@ -519,7 +519,7 @@ export class WorkService {
   // ───────────── Drafts from AI tools ─────────────
 
   /**
-   * Saves a task an AI tool proposed, through the MCP server or a ShipLua agent run. It stays off
+   * Saves a task an AI tool proposed, through the MCP server or a shipLua agent run. It stays off
    * the board until a person accepts it, and accepting runs as that person.
    */
   async createDraft(
@@ -810,7 +810,7 @@ export class WorkService {
   }
 
   /**
-   * With "always allow" on, a plan ShipLua's assistant drafted in the member's own conversation
+   * With "always allow" on, a plan shipLua's assistant drafted in the member's own conversation
    * is accepted at once, as that member and with their permissions. Anything their role cannot
    * accept, or that no longer fits, stays a draft for them to decide.
    */
@@ -2072,7 +2072,7 @@ export class WorkService {
     if (pending >= MAX_PENDING_DRAFTS) {
       throw new AppError(
         'plan_limit_reached',
-        `There are already ${MAX_PENDING_DRAFTS} drafts waiting. Review them in ShipLua first.`,
+        `There are already ${MAX_PENDING_DRAFTS} drafts waiting. Review them in shipLua first.`,
       );
     }
   }
@@ -2252,7 +2252,7 @@ export class WorkService {
     return ids;
   }
 
-  /** The conversation a ShipLua run answered, when it still exists. */
+  /** The conversation a shipLua run answered, when it still exists. */
   private async runConversation(
     tx: TransactionClient,
     orgId: string,

@@ -138,7 +138,7 @@ export class ReferralService {
         amount: REFERRAL_RULES.referredCredits,
         source,
         expiresAt,
-        reason: 'Referral bonus for joining ShipLua',
+        reason: 'Referral bonus for joining shipLua',
       });
       return null;
     });
@@ -185,7 +185,7 @@ export class ReferralService {
           amount: REFERRAL_RULES.referrerCredits,
           source,
           expiresAt,
-          reason: 'Referral reward: someone you invited joined ShipLua',
+          reason: 'Referral reward: someone you invited joined shipLua',
           actorUserId: referral.referrerUserId,
         });
         await this.audit.record(

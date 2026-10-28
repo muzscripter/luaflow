@@ -1,10 +1,10 @@
 import type { AgentTokenDto } from '@luaflow/contracts';
 
 /**
- * How to add, remove and check ShipLua's MCP server in each coding agent, for PowerShell on Windows
+ * How to add, remove and check shipLua's MCP server in each coding agent, for PowerShell on Windows
  * and for a macOS or Linux shell. Written from each client's own MCP documentation (checked
  * October 2026). Every client connects over Streamable HTTP with a personal token in the
- * Authorization header; ShipLua does not offer OAuth sign-in for MCP yet.
+ * Authorization header; shipLua does not offer OAuth sign-in for MCP yet.
  */
 
 export type ClientId = 'claude' | 'codex' | 'cursor' | 'vscode';
@@ -38,10 +38,10 @@ export const CLIENTS: Client[] = [
     name: 'Claude Code',
     description: 'Anthropic’s coding agent in your terminal.',
     method: 'One terminal command',
-    verify: 'In Claude Code, type /mcp. ShipLua should be listed as connected.',
+    verify: 'In Claude Code, type /mcp. shipLua should be listed as connected.',
     trouble: [
       'If /mcp shows it failed, the old entry may still be there. Run the remove step below, then the command again.',
-      'The command adds ShipLua for every project (--scope user). An older entry added inside one project folder can hide it; remove that one too.',
+      'The command adds shipLua for every project (--scope user). An older entry added inside one project folder can hide it; remove that one too.',
     ],
   },
   {
@@ -49,7 +49,7 @@ export const CLIENTS: Client[] = [
     name: 'Codex',
     description: 'OpenAI’s coding agent, in the terminal or the IDE extension.',
     method: 'A block in config.toml',
-    verify: 'Run codex mcp list. ShipLua should be listed; ask Codex to call get_studio.',
+    verify: 'Run codex mcp list. shipLua should be listed; ask Codex to call get_studio.',
     trouble: [
       'If Codex says the server needs a token, SHIPLUA_TOKEN is not set in the terminal Codex started from. Open a new terminal after setting it.',
     ],
@@ -59,7 +59,7 @@ export const CLIENTS: Client[] = [
     name: 'Cursor',
     description: 'The AI code editor.',
     method: 'Install link or mcp.json',
-    verify: 'Open Cursor Settings, then MCP. ShipLua should show its tools with a green dot.',
+    verify: 'Open Cursor Settings, then MCP. shipLua should show its tools with a green dot.',
     trouble: [
       'Cursor reads SHIPLUA_TOKEN when it starts. Quit it completely (not just the window) and open it again.',
     ],
@@ -69,7 +69,7 @@ export const CLIENTS: Client[] = [
     name: 'VS Code',
     description: 'Visual Studio Code with GitHub Copilot agent mode.',
     method: 'A .vscode/mcp.json file',
-    verify: 'Run “MCP: List Servers” from the command palette. ShipLua should be running.',
+    verify: 'Run “MCP: List Servers” from the command palette. shipLua should be running.',
     trouble: [
       'To enter a different token, run “MCP: Reset Cached Tools” and start the server again.',
     ],
@@ -131,7 +131,7 @@ function vscodeConfig(url: string): string {
         },
       },
       inputs: [
-        { type: 'promptString', id: 'shiplua-token', description: 'ShipLua token', password: true },
+        { type: 'promptString', id: 'shiplua-token', description: 'shipLua token', password: true },
       ],
     },
     null,
@@ -142,7 +142,7 @@ function vscodeConfig(url: string): string {
 const claudeAdd = (url: string, secret: string) =>
   `claude mcp add --transport http --scope user shiplua ${url} --header "Authorization: Bearer ${secret}"`;
 
-/** Steps to add ShipLua with a new token. */
+/** Steps to add shipLua with a new token. */
 export function installSteps(id: ClientId, shell: Shell, url: string, secret: string): Step[] {
   switch (id) {
     case 'claude':
@@ -150,8 +150,8 @@ export function installSteps(id: ClientId, shell: Shell, url: string, secret: st
         {
           text:
             shell === 'windows'
-              ? 'Run this in PowerShell. It clears any old ShipLua entry, then adds ShipLua for all your projects.'
-              : 'Run this in your terminal. It clears any old ShipLua entry, then adds ShipLua for all your projects.',
+              ? 'Run this in PowerShell. It clears any old shipLua entry, then adds shipLua for all your projects.'
+              : 'Run this in your terminal. It clears any old shipLua entry, then adds shipLua for all your projects.',
           codeLabel: 'Claude Code command',
           code: `${claudeRemoveAll(shell)}\n${claudeAdd(url, secret)}`,
         },
@@ -182,7 +182,7 @@ export function installSteps(id: ClientId, shell: Shell, url: string, secret: st
           code: vscodeConfig(url),
         },
         {
-          text: 'When VS Code asks for the ShipLua token, paste this.',
+          text: 'When VS Code asks for the shipLua token, paste this.',
           codeLabel: 'token',
           code: secret,
         },
@@ -190,19 +190,19 @@ export function installSteps(id: ClientId, shell: Shell, url: string, secret: st
   }
 }
 
-/** Removes ShipLua from both scopes it may have been added to. Missing entries are not an error. */
+/** Removes shipLua from both scopes it may have been added to. Missing entries are not an error. */
 function claudeRemoveAll(shell: Shell): string {
   const quiet = shell === 'windows' ? '2>$null' : '2>/dev/null';
   return `claude mcp remove shiplua --scope user ${quiet}; claude mcp remove shiplua --scope local ${quiet}`;
 }
 
-/** Steps to take ShipLua out of a client, so a revoked token isn't left behind. */
+/** Steps to take shipLua out of a client, so a revoked token isn't left behind. */
 export function removeSteps(id: ClientId, shell: Shell): Step[] {
   switch (id) {
     case 'claude':
       return [
         {
-          text: 'Run this. If you added ShipLua inside a project folder, run it from that folder too.',
+          text: 'Run this. If you added shipLua inside a project folder, run it from that folder too.',
           codeLabel: 'remove command',
           code: claudeRemoveAll(shell),
         },
@@ -233,14 +233,14 @@ export function removeSteps(id: ClientId, shell: Shell): Step[] {
 }
 
 /**
- * A prompt the person pastes into the coding agent itself, which then sets ShipLua up. It holds the
+ * A prompt the person pastes into the coding agent itself, which then sets shipLua up. It holds the
  * token, so it is meant for that one tool only.
  */
 export function installPrompt(id: ClientId, shell: Shell, url: string, secret: string): string {
   const client = CLIENTS.find((c) => c.id === id)!;
   const os = shell === 'windows' ? 'Windows, using PowerShell' : 'macOS or Linux';
   const lines = [
-    `Set up the ShipLua MCP server in ${client.name} on this computer (${os}).`,
+    `Set up the shipLua MCP server in ${client.name} on this computer (${os}).`,
     '',
     `Server name: shiplua`,
     `URL: ${url} (Streamable HTTP)`,

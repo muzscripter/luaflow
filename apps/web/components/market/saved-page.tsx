@@ -102,7 +102,7 @@ function Games({ data }: { data: MarketSavedResponse }) {
           </Button>
         }
       >
-        Press the bookmark on any game card or game page to follow it. ShipLua keeps the numbers
+        Press the bookmark on any game card or game page to follow it. shipLua keeps the numbers
         from that moment so you can see whether it took off.
       </EmptyState>
     );

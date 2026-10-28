@@ -52,7 +52,7 @@ export default function ConnectRoblox() {
 
         <Callout title="Never your password or cookie">
           shipLua never asks for your Roblox password or <code>.ROBLOSECURITY</code> cookie. Anyone
-          who asks for them is not ShipLua.
+          who asks for them is not shipLua.
         </Callout>
 
         <h2>If it says analytics were not granted</h2>

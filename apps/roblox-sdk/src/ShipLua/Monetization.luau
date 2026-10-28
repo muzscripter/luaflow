@@ -2,7 +2,7 @@
 -- Purchase tracking. Game passes are tracked automatically from
 -- MarketplaceService.PromptGamePassPurchaseFinished, with the price looked up once per pass.
 -- Developer products are tracked only when the game calls ShipLua:TrackDeveloperProduct from its
--- own receipt handler: ShipLua never sets ProcessReceipt, so it cannot break purchase granting.
+-- own receipt handler: shipLua never sets ProcessReceipt, so it cannot break purchase granting.
 
 local Monetization = {}
 Monetization.__index = Monetization

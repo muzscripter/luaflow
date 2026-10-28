@@ -1,5 +1,5 @@
 /**
- * The playbook's chapters. The guidance is ShipLua's own paraphrase of common Roblox design
+ * The playbook's chapters. The guidance is shipLua's own paraphrase of common Roblox design
  * practice, built from a community psychology playbook and general game design knowledge. It is
  * general advice, never a measurement of anyone's game.
  */
@@ -75,7 +75,7 @@ export const playbookTopic = (id: string): PlaybookTopic | undefined =>
 
 /** Said wherever the playbook is shown, so nobody mistakes it for data about their game. */
 export const PLAYBOOK_NOTE =
-  'General design guidance paraphrased by ShipLua from community practice, not data about your game and not Roblox policy. Test changes against your own numbers.';
+  'General design guidance paraphrased by shipLua from community practice, not data about your game and not Roblox policy. Test changes against your own numbers.';
 
 /** The playbook should help earning feel good, never make stopping feel impossible. */
 export const PLAYBOOK_ETHICS =

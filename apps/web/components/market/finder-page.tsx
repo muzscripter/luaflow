@@ -598,7 +598,7 @@ function Filters({
           </div>
         </div>
         <div>
-          <p className="mb-1 text-xs text-fg-2">First discovered by ShipLua</p>
+          <p className="mb-1 text-xs text-fg-2">First discovered by shipLua</p>
           <div className="space-y-1.5">
             <Commit
               type="date"

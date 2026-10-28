@@ -134,7 +134,7 @@ function AllWork() {
               <Button asChild variant="secondary" size="sm">
                 <Link href={href('/ai')}>
                   <Plus aria-hidden />
-                  Ask ShipLua something
+                  Ask shipLua something
                 </Link>
               </Button>
             }

@@ -1,6 +1,6 @@
 # Deployment setup
 
-How ShipLua runs today and how to move it to its own domain. Creating the services is covered in
+How shipLua runs today and how to move it to its own domain. Creating the services is covered in
 [deploy/render.md](deploy/render.md); this page covers what comes after.
 
 ## What runs today

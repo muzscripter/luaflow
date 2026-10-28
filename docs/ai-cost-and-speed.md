@@ -1,9 +1,9 @@
 # AI cost and speed
 
-What ShipLua does to keep AI cheap and fast, which Claude API features we use, which we skip, and
+What shipLua does to keep AI cheap and fast, which Claude API features we use, which we skip, and
 why. Checked against the Claude docs on 2026-10-27.
 
-## What ShipLua's AI does, in plain words
+## What shipLua's AI does, in plain words
 
 - **Ask it about your game.** "Why did players drop on Saturday?" It reads your stored Roblox
   numbers, releases, tasks and player feedback, answers in a few lines, and links what it read.
@@ -46,21 +46,21 @@ it, no preamble and no closing offers.
 
 ## Features we looked at
 
-| Feature        | Fits ShipLua?              | Why                                                                                                                                                                                                                                                                                                                                                         |
+| Feature        | Fits shipLua?              | Why                                                                                                                                                                                                                                                                                                                                                         |
 | -------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Prompt caching | **Yes, done**              | Biggest free win. Same answers, much cheaper input.                                                                                                                                                                                                                                                                                                         |
 | Tool search    | **Not yet**                | The assistant offers about 40 tools. With caching, their definitions are already billed at 10%. Tool search adds a search step to most answers, which costs a turn and makes replies slower. Worth it past roughly 80 to 100 tools, or once third-party MCP tools get plugged in.                                                                           |
-| Memory tool    | **No**                     | It lets the model write its own memory files. ShipLua's game memory (PR #31) is better for us: the AI only suggests a line and a team member keeps or removes it, it is stored per studio in our database with tenant checks, and it shows on the game page. We keep that.                                                                                  |
-| Managed Agents | **Not for the core agent** | It runs the agent loop on Anthropic's servers. ShipLua's loop checks every tool call against the member's permissions (ADR-0006) and keeps all studio data in our database; Managed Agents stores session history on Anthropic's side and is not ZDR-eligible. Could fit later for a separate, sandboxed job (for example running a script in a container). |
+| Memory tool    | **No**                     | It lets the model write its own memory files. shipLua's game memory (PR #31) is better for us: the AI only suggests a line and a team member keeps or removes it, it is stored per studio in our database with tenant checks, and it shows on the game page. We keep that.                                                                                  |
+| Managed Agents | **Not for the core agent** | It runs the agent loop on Anthropic's servers. shipLua's loop checks every tool call against the member's permissions (ADR-0006) and keeps all studio data in our database; Managed Agents stores session history on Anthropic's side and is not ZDR-eligible. Could fit later for a separate, sandboxed job (for example running a script in a container). |
 | Advisor tool   | **Next step**              | Lets the cheap default model (Haiku 5.5) ask Opus 5.5 for a short plan on hard questions, inside one request. Good fit for "plan my next update" style questions. Needs billing to price the advisor's tokens at Opus rates first, so it is not switched on in this pass.                                                                                   |
 | Batch API      | **Not yet**                | 50% off, but results can take up to 24 hours and each request is one model turn. Our scheduled agents take several tool-calling turns, so a batched run could take hours. Fits a future single-turn job, such as a weekly written summary per game or re-scoring all feedback themes overnight.                                                             |
-| Fast mode      | **No**                     | Only on Opus models, and it costs 2x. ShipLua defaults to Haiku 5.5, which is already fast and cheap. It could be an opt-in for Opus users who want speed.                                                                                                                                                                                                  |
+| Fast mode      | **No**                     | Only on Opus models, and it costs 2x. shipLua defaults to Haiku 5.5, which is already fast and cheap. It could be an opt-in for Opus users who want speed.                                                                                                                                                                                                  |
 
 ## Open-source analytics tools and MCP servers we could reuse
 
 Licences are from memory as of late 2026; read the LICENSE file before copying any code.
 MIT, Apache-2.0 and BSD can be reused in a closed commercial product with attribution. AGPL and
-GPL code cannot be mixed into ShipLua's closed code; run it as a separate service or only take
+GPL code cannot be mixed into shipLua's closed code; run it as a separate service or only take
 ideas.
 
 | Project                  | What it is                                        | Licence                                   | How we could use it                                                                        |
@@ -78,7 +78,7 @@ ideas.
 | Evidence                 | Reports as code                                   | MIT                                       | Weekly report layout ideas                                                                 |
 | GameAnalytics Roblox SDK | Roblox analytics SDK                              | MIT                                       | Event naming and session handling ideas for our Roblox SDK                                 |
 | Roblox Studio MCP server | Roblox's own Studio MCP                           | MIT                                       | Already the route for agents to read the open place                                        |
-| MCP reference servers    | Official example MCP servers                      | MIT                                       | Server patterns for ShipLua MCP                                                            |
+| MCP reference servers    | Official example MCP servers                      | MIT                                       | Server patterns for shipLua MCP                                                            |
 | Plausible                | Web analytics                                     | AGPL-3.0                                  | Ideas only, or run as a separate service                                                   |
 | Matomo                   | Web analytics                                     | GPL-3.0                                   | Ideas only                                                                                 |
 | Metabase                 | BI dashboards                                     | AGPL-3.0                                  | Ideas only, or run as a separate service                                                   |

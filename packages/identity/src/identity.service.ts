@@ -383,7 +383,7 @@ export class IdentityService {
         throw new AppError('conflict', 'An account with this email already exists.');
       }
       if (isUniqueViolation(error, 'subject')) {
-        throw new AppError('conflict', 'That account is already connected to a ShipLua user.', [
+        throw new AppError('conflict', 'That account is already connected to a shipLua user.', [
           { path: 'identity', message: 'identity_in_use' },
         ]);
       }

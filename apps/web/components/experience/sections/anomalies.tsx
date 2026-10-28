@@ -5,7 +5,7 @@ import { AlertWebhook } from '@/components/insights/alerts';
 import { useExperience } from '../experience-context';
 import { SectionPage } from '../section';
 
-/** Unusual days ShipLua found, then Roblox's own alerts for this game. */
+/** Unusual days shipLua found, then Roblox's own alerts for this game. */
 export function AnomaliesPage() {
   const { project } = useExperience();
   return (

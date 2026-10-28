@@ -42,7 +42,7 @@ export function AnomaliesPage({ projectId }: { orgSlug: string; projectId: strin
     <AnalyticsPageShell
       projectId={projectId}
       title="Anomalies"
-      info="ShipLua compares each day of every tracked metric with what its recent history predicted, and lists the days that moved much more than usual. A move lines up in time with a change; it does not prove a cause."
+      info="shipLua compares each day of every tracked metric with what its recent history predicted, and lists the days that moved much more than usual. A move lines up in time with a change; it does not prove a cause."
     >
       <AnomalyList projectId={projectId} />
     </AnalyticsPageShell>
@@ -88,7 +88,7 @@ export function AnomalyList({ projectId }: { projectId: string }) {
                 title={items.length === 0 ? 'No anomalies found yet' : 'Nothing here'}
               >
                 {items.length === 0
-                  ? 'ShipLua checks every metric once a day. Unusual days show up here with a link to explore them.'
+                  ? 'shipLua checks every metric once a day. Unusual days show up here with a link to explore them.'
                   : status === 'OPEN'
                     ? 'Every anomaly has been looked at.'
                     : 'No anomalies with this status.'}

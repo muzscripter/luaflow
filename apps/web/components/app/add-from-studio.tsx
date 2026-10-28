@@ -51,7 +51,7 @@ export function AddFromStudioDialog({ trigger }: { trigger?: ReactNode }) {
             Add a game from Roblox Studio
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-fg-2">
-            The ShipLua plugin reads which game you have open, so you don’t need to look up any IDs.
+            The shipLua plugin reads which game you have open, so you don’t need to look up any IDs.
           </Dialog.Description>
           <Dialog.Close className="absolute top-4 right-4 rounded-md p-1 text-fg-3 hover:text-fg">
             <X className="size-4" aria-hidden />
@@ -120,7 +120,7 @@ function Waiting({ onDone }: { onDone: () => void }) {
         </ul>
       ) : null}
       <ol className="space-y-4 text-sm">
-        <Step n={1} done={installed} title="Install the ShipLua plugin">
+        <Step n={1} done={installed} title="Install the shipLua plugin">
           {installed ? (
             'A Studio is already signed in to this workspace.'
           ) : (
@@ -133,7 +133,7 @@ function Waiting({ onDone }: { onDone: () => void }) {
           )}
         </Step>
         <Step n={2} done={false} title="Open your game and press Connect">
-          In Studio, open the place you want to add, then press <b>Connect</b> in the ShipLua panel
+          In Studio, open the place you want to add, then press <b>Connect</b> in the shipLua panel
           (Plugins tab). Approve the code in the browser tab it opens and pick “Add as a new
           experience”.
         </Step>

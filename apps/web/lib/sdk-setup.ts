@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, apiUrl } from './api';
 
 /*
- * ShipLua SDK setup for one experience: ingest keys and the ingestion status that drives the
+ * shipLua SDK setup for one experience: ingest keys and the ingestion status that drives the
  * Integration page. Routes: analytics/sdk/* in docs/analytics/API_ROUTES.md.
  */
 
@@ -177,6 +177,6 @@ export const QUICK_START_LUAU = [
   'ShipLua.Init({ Build = "1.0.0" })',
   '',
   'Players.PlayerAdded:Connect(function(player)',
-  '\tShipLua:TrackDesign(player, "Tutorial:Complete")',
+  '\tshipLua:TrackDesign(player, "Tutorial:Complete")',
   'end)',
 ];

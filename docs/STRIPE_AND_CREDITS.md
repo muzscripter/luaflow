@@ -1,6 +1,6 @@
 # Stripe and credits
 
-How ShipLua charges for hosted AI, and how to run payments in Stripe **test mode**. Live
+How shipLua charges for hosted AI, and how to run payments in Stripe **test mode**. Live
 payments stay off until the owner approves production billing (see "Going live").
 
 ## Credits

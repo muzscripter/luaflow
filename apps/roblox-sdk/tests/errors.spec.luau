@@ -1,6 +1,6 @@
 local T = require("./harness")
-local Errors = require("../src/ShipLua/Errors")
-local Performance = require("../src/ShipLua/Performance")
+local Errors = require("../src/shipLua/Errors")
+local Performance = require("../src/shipLua/Performance")
 
 local describe, it, expect = T.describe, T.it, T.expect
 

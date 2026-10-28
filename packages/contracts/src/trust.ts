@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { IdSchema } from './common.js';
 
 // Trust and feedback: in-app reports from signed-in people, the public list of known issues, and
-// announcements. Known issues and announcements are written by the ShipLua team (platform admins).
+// announcements. Known issues and announcements are written by the shipLua team (platform admins).
 
 const PlainLine = (max: number, message: string) =>
   z
@@ -300,7 +300,7 @@ export const InboxKindSchema = z.enum([
   'ALERT',
   /** Credits or a plan the team or a gift added. */
   'GIFT',
-  /** A note from the ShipLua team to this person. */
+  /** A note from the shipLua team to this person. */
   'ADMIN',
 ]);
 export type InboxKindDto = z.infer<typeof InboxKindSchema>;

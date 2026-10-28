@@ -5,14 +5,14 @@ import { SOURCE_LABEL } from '@/lib/analytics-format';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
 
-/** Where a number came from: Roblox's Analytics Query API, or ShipLua's own SDK events. */
+/** Where a number came from: Roblox's Analytics Query API, or shipLua's own SDK events. */
 export function SourceBadge({ source }: { source: MetricSource }) {
   return (
     <Tag
       title={
         source === 'roblox'
           ? 'Read from Roblox’s Analytics Query API, by UTC day'
-          : 'Computed by ShipLua from events your game server sends with the SDK'
+          : 'Computed by shipLua from events your game server sends with the SDK'
       }
     >
       <span

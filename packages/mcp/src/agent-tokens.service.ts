@@ -45,7 +45,7 @@ const LAST_USED_WRITE_INTERVAL_MS = 60_000;
 /** How long revoked and expired tokens stay on the settings page. */
 const RECENTLY_ENDED_MS = 14 * 86_400_000;
 const INVALID =
-  'This ShipLua token is not valid. Create a new one in ShipLua under Settings, AI tools.';
+  'This shipLua token is not valid. Create a new one in shipLua under Settings, AI tools.';
 
 /**
  * Personal tokens for Claude Code, Codex and Cursor. A token is tied to one person in one studio and

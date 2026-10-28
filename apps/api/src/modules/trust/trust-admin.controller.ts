@@ -26,7 +26,7 @@ const idParams = new ZodValidationPipe(TrustIdParamsSchema);
 const writeRateLimit = { max: 60, timeWindow: '1 minute', keyGenerator: perIdentityKey };
 
 /**
- * The ShipLua team's triage tools: reports, known issues and announcements. Every route checks
+ * The shipLua team's triage tools: reports, known issues and announcements. Every route checks
  * PLATFORM_ADMIN_EMAILS, a verified email, and a two-step-verified session. Non-admins get 404.
  */
 @Controller('trust-admin')

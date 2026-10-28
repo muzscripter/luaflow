@@ -2,7 +2,7 @@
   "name": "@luaflow/agents",
   "version": "0.0.0",
   "private": true,
-  "description": "ShipLua agents: a step loop on the Messages API where every tool call is gated by the policy engine and the only write is a draft for a person",
+  "description": "shipLua agents: a step loop on the Messages API where every tool call is gated by the policy engine and the only write is a draft for a person",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

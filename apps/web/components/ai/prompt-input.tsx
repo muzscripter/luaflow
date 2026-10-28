@@ -12,7 +12,7 @@ import { isDocDrag, readDocDrag, type DraggedDoc } from '@/lib/doc-drag';
 import { DocPicker } from './doc-picker';
 
 /*
- * The message box for ShipLua's assistant. After the Prompt Input pattern in Vercel's AI Elements
+ * The message box for shipLua's assistant. After the Prompt Input pattern in Vercel's AI Elements
  * (https://elements.ai-sdk.dev, Apache-2.0), rebuilt on our tokens: it grows with the text, sends
  * on Enter (Shift+Enter for a new line), and carries its controls (model, context) in a footer.
  * With `attach`, Library docs can be dropped or picked, and local files (txt/md/csv and stubs for

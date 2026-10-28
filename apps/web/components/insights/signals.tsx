@@ -87,7 +87,7 @@ function SignalRow({ signal }: { signal: InsightSignalDto }) {
                           0,
                           200,
                         ),
-                        description: `${row.statement}\n\nFrom ShipLua Insights. This lines up with the update; it is not shown to be caused by it.`,
+                        description: `${row.statement}\n\nFrom shipLua Insights. This lines up with the update; it is not shown to be caused by it.`,
                         status: 'TODO',
                         projectId: project.id,
                         releaseId: release.id,

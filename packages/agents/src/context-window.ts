@@ -1,5 +1,5 @@
 /**
- * Documented context windows (input tokens) for the Claude models ShipLua may be configured with.
+ * Documented context windows (input tokens) for the Claude models shipLua may be configured with.
  * Unknown models return null and the app shows token counts without a percentage.
  */
 export function contextWindowFor(model: string | null): number | null {

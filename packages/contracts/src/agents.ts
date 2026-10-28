@@ -297,7 +297,7 @@ export const TaskDraftSchema = z.object({
   release: z.object({ id: IdSchema, name: z.string() }).nullable(),
   findingId: IdSchema.nullable(),
   source: z.string(),
-  /** Set when a ShipLua agent proposed it; null for drafts from an MCP tool. */
+  /** Set when a shipLua agent proposed it; null for drafts from an MCP tool. */
   agentRunId: IdSchema.nullable(),
   status: TaskDraftStatusSchema,
   proposedBy: z.object({ id: IdSchema, displayName: z.string() }),
@@ -468,7 +468,7 @@ export const AGENT_READ_TOOLS = [
   {
     name: 'get_retention',
     label: 'Retention cohorts',
-    detail: 'Day N retention, revenue or playtime per player by first-play day (ShipLua SDK).',
+    detail: 'Day N retention, revenue or playtime per player by first-play day (shipLua SDK).',
   },
   {
     name: 'get_funnel',
@@ -484,12 +484,12 @@ export const AGENT_READ_TOOLS = [
   {
     name: 'get_sdk_status',
     label: 'SDK setup',
-    detail: 'Whether the ShipLua SDK is installed and sending events. Never any key.',
+    detail: 'Whether the shipLua SDK is installed and sending events. Never any key.',
   },
   {
     name: 'list_anomalies',
     label: 'Anomalies',
-    detail: 'Unusual daily values ShipLua detected, with their status.',
+    detail: 'Unusual daily values shipLua detected, with their status.',
   },
   {
     name: 'list_experiments',

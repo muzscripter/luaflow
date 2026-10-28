@@ -1,6 +1,6 @@
--- ShipLua for Roblox Studio: check the open place's scripts, ask the assistant, and review AI
+-- shipLua for Roblox Studio: check the open place's scripts, ask the assistant, and review AI
 -- fix suggestions for measured crashes and metric drops, from a panel inside Studio. Sign-in
--- uses a short code you approve on the ShipLua website, so the plugin never sees your password
+-- uses a short code you approve on the shipLua website, so the plugin never sees your password
 -- and never asks for your Roblox cookie.
 local Selection = game:GetService("Selection")
 local HttpService = game:GetService("HttpService")
@@ -46,12 +46,12 @@ end
 -- ───────────── Panel ─────────────
 
 local toolbar = plugin:CreateToolbar("ShipLua")
-local toggle = toolbar:CreateButton("ShipLuaPanel", "Open the ShipLua panel: check scripts and ask the assistant", "", "Open ShipLua")
+local toggle = toolbar:CreateButton("ShipLuaPanel", "Open the shipLua panel: check scripts and ask the assistant", "", "Open shipLua")
 toggle.ClickableWhenViewportHidden = true
 
 local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 340, 560, 280, 320)
 local widget = plugin:CreateDockWidgetPluginGui("ShipLuaPanel", info)
-widget.Title = "ShipLua"
+widget.Title = "shipLua"
 widget.Name = "ShipLua"
 
 toggle.Click:Connect(function()
@@ -230,18 +230,18 @@ local function renderPlaceStatus()
 	end
 	local card = Ui.card(body, Ui.ACCENT)
 	if current.status == "proposed" then
-		Ui.text(card, "This game isn't in ShipLua yet", { bold = true })
+		Ui.text(card, "This game isn't in shipLua yet", { bold = true })
 		Ui.text(card, "We suggested it to your studio. An owner or admin can add it here:", { size = 12, dim = true })
 		Ui.copyable(card, current.reviewUrl or "")
 	elseif current.status == "other_experience" and type(current.project) == "table" then
 		Ui.text(card, "This place belongs to " .. tostring(current.project.name), { bold = true })
-		Ui.text(card, "Checks from here still go to " .. (link and link.project.name or "the connected experience") .. ". Turn on auto-switch in ShipLua Settings, Studio tab, or sign out and connect again.", { size = 12, dim = true })
+		Ui.text(card, "Checks from here still go to " .. (link and link.project.name or "the connected experience") .. ". Turn on auto-switch in shipLua Settings, Studio tab, or sign out and connect again.", { size = 12, dim = true })
 	elseif current.status == "switched" and type(current.project) == "table" then
 		Ui.text(card, "Now working on " .. tostring(current.project.name), { bold = true })
-		Ui.text(card, "You opened one of its places, so ShipLua switched to it.", { size = 12, dim = true })
+		Ui.text(card, "You opened one of its places, so shipLua switched to it.", { size = 12, dim = true })
 	elseif current.status == "unpublished" then
 		Ui.text(card, "This place isn't published yet", { bold = true })
-		Ui.text(card, "Publish it once (File, Publish to Roblox) and ShipLua can add it as its own experience.", { size = 12, dim = true })
+		Ui.text(card, "Publish it once (File, Publish to Roblox) and shipLua can add it as its own experience.", { size = 12, dim = true })
 	end
 end
 
@@ -643,7 +643,7 @@ local function applyProposal(proposal: any): (boolean, string)
 				else "The code to replace appears more than once now. Nothing was changed; edit it by hand."
 	end
 	local before = (target :: any).Source
-	local recording = ChangeHistoryService:TryBeginRecording("ShipLuaFix", "ShipLua fix: " .. proposal.title)
+	local recording = ChangeHistoryService:TryBeginRecording("ShipLuaFix", "shipLua fix: " .. proposal.title)
 	local done, problem = pcall(function()
 		ScriptEditorService:UpdateSourceAsync(target, function(old: string): string?
 			local matches, at = findOnce(old, proposal.find)
@@ -670,18 +670,18 @@ end
 -- ───────────── Views ─────────────
 
 local function header(parent: Instance)
-	Ui.text(parent, "ShipLua", { size = 18, bold = true })
+	Ui.text(parent, "shipLua", { size = 18, bold = true })
 end
 
 local function renderSignedOut()
 	header(body)
 	Ui.text(body, "Check your scripts for bugs that lose data or money, and ask the assistant about your game without leaving Studio.", { dim = true })
-	Ui.button(body, if busy then "Starting…" else "Connect to ShipLua", function()
+	Ui.button(body, if busy then "Starting…" else "Connect to shipLua", function()
 		if not busy then
 			startPairing()
 		end
 	end, { primary = true })
-	Ui.text(body, "You will get a short code to enter on the ShipLua website. No password goes through Studio.", { size = 12, dim = true })
+	Ui.text(body, "You will get a short code to enter on the shipLua website. No password goes through Studio.", { size = 12, dim = true })
 
 	local advanced = Ui.list(body, 4)
 	Ui.text(advanced, "Server", { size = 12, dim = true })
@@ -891,7 +891,7 @@ local function renderProposal(parent: Instance, proposal: any)
 end
 
 local function renderFixes(current: Link)
-	Ui.text(body, "Pick a crash or metric drop ShipLua measured. The AI reads the scripts most related to it and suggests edits. Nothing changes until you press Apply and confirm.", { size = 12, dim = true })
+	Ui.text(body, "Pick a crash or metric drop shipLua measured. The AI reads the scripts most related to it and suggests edits. Nothing changes until you press Apply and confirm.", { size = 12, dim = true })
 	if not current.canReview then
 		Ui.text(body, "Your role cannot send scripts to the AI. Ask an owner, admin or developer.", { dim = true })
 		return
@@ -907,7 +907,7 @@ local function renderFixes(current: Link)
 		return
 	end
 	if not fixAvailable then
-		Ui.text(body, "AI fix suggestions are not set up on this ShipLua server.", { dim = true })
+		Ui.text(body, "AI fix suggestions are not set up on this shipLua server.", { dim = true })
 		return
 	end
 	if #fixSignals == 0 then
@@ -1036,7 +1036,7 @@ local function renderHome()
 		if answer then
 			renderAnswer(body)
 		end
-		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update planner for this game on the ShipLua website.", { size = 11, dim = true })
+		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update planner for this game on the shipLua website.", { size = 11, dim = true })
 	end
 
 	local footer = Ui.list(body, 4)
@@ -1063,7 +1063,7 @@ render = function()
 	elseif link then
 		renderHome()
 	end
-	Ui.text(body, "ShipLua plugin v" .. Config.version, { size = 11, dim = true })
+	Ui.text(body, "shipLua plugin v" .. Config.version, { size = 11, dim = true })
 end
 
 render()

@@ -1,9 +1,9 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local T = require("./harness")
-local Events = require("../src/ShipLua/Events")
-local Feedback = require("../src/ShipLua/Feedback")
-local Transport = require("../src/ShipLua/Transport")
+local Events = require("../src/shipLua/Events")
+local Feedback = require("../src/shipLua/Feedback")
+local Transport = require("../src/shipLua/Transport")
 
 local describe, it, expect = T.describe, T.it, T.expect
 

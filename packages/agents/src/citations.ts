@@ -5,7 +5,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const str = (value: unknown) => (typeof value === 'string' ? value : null);
 
-/** One record, recognised by its shape. Shapes come from ShipLua's own DTOs, never from model text. */
+/** One record, recognised by its shape. Shapes come from shipLua's own DTOs, never from model text. */
 function recognise(node: Record<string, unknown>): CitedSource | null {
   const id = str(node.id);
   const name = str(node.name);

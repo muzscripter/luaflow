@@ -78,7 +78,7 @@ export function Timeline({
 
 export interface ActivityItem {
   id: string;
-  /** Who did it: a member name, "ShipLua", "Roblox". */
+  /** Who did it: a member name, "shipLua", "Roblox". */
   actor: ReactNode;
   /** What they did, lower case: "ran an audit on". */
   action: ReactNode;
