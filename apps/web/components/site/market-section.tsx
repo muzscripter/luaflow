@@ -1,9 +1,10 @@
-import { Search, TrendingUp, Users } from 'lucide-react';
+import { ArrowRight, Search, TrendingUp, Users } from 'lucide-react';
+import Link from 'next/link';
 import { DemoDataBadge } from '@/components/states';
 import { CountUp } from '@/components/site/fx/count-up';
 
 /*
- * Homepage: the Market, ShipLua's game discovery. The preview is laid out like Market's "Rising
+ * Homepage: the Market, shipLua's game discovery. The preview is laid out like Market's "Rising
  * now" list; games and numbers are fictional and labelled. Claims stay inside what Market reads:
  * public player counts over time, visits, likes and genres, never other studios' revenue.
  */
@@ -19,7 +20,7 @@ const POINTS = [
   {
     icon: TrendingUp,
     title: 'Trending and rising',
-    body: 'Games gaining players fastest, from player counts ShipLua reads from Roblox through the day.',
+    body: 'Games gaining players fastest, from player counts shipLua reads from Roblox through the day.',
   },
   {
     icon: Search,
@@ -101,6 +102,9 @@ export function MarketSection() {
           </p>
         </div>
         <div className="site-reveal order-1 lg:order-2">
+          <p className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-1 text-xs font-medium text-accent">
+            Free with any account
+          </p>
           <h2 className="t-hero-2 max-w-[14ch]">See what&rsquo;s taking off on Roblox.</h2>
           <p className="t-lead mt-4 max-w-[44ch]">
             Market tracks public Roblox games so you can spot a trend early, study what works, and
@@ -116,7 +120,19 @@ export function MarketSection() {
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-xs text-fg-4">
+          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link
+              href="/signup"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:bg-brand/90"
+            >
+              Browse Market free <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            <Link href="/pricing" className="text-sm text-fg-2 underline underline-offset-4">
+              What paid plans add
+            </Link>
+          </div>
+          <p className="mt-4 text-xs leading-5 text-fg-4">
+            Search, trending and compare are free. Some opportunity details unlock on paid plans.
             Public numbers only: no revenue or retention for other studios&rsquo; games.
           </p>
         </div>

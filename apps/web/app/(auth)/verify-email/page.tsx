@@ -76,7 +76,7 @@ export default function VerifyEmailPage() {
           </p>
         )}
         <Button asChild variant="secondary">
-          <Link href={signedIn ? '/app' : '/login'}>{signedIn ? 'Go to ShipLua' : 'Sign in'}</Link>
+          <Link href={signedIn ? '/app' : '/login'}>{signedIn ? 'Go to shipLua' : 'Sign in'}</Link>
         </Button>
       </div>
     );
@@ -87,7 +87,7 @@ export default function VerifyEmailPage() {
       <h1 className="font-display text-2xl font-semibold tracking-tight">Email confirmed</h1>
       <p className="text-sm text-fg-2">Thanks. Your address is verified.</p>
       <Button asChild variant="primary">
-        <Link href="/app">Continue to ShipLua</Link>
+        <Link href="/app">Continue to shipLua</Link>
       </Button>
     </div>
   );

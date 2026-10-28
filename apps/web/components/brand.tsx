@@ -1,7 +1,7 @@
 import { cn } from '@/lib/cn';
 
 /**
- * ShipLua mark: a crescent moon with a blue star, the update going out. One shape and one dot,
+ * shipLua mark: a crescent moon with a blue star, the update going out. One shape and one dot,
  * drawn on a 24px grid so it holds at 16px. "plain" sits straight on the page; "tile" puts it
  * on a rounded square for app icons and the browser tab.
  */
@@ -33,7 +33,7 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
       <LogoMark />
-      <span className="text-[15px] font-semibold tracking-[-0.025em]">ShipLua</span>
+      <span className="text-[15px] font-semibold tracking-[-0.025em]">shipLua</span>
     </span>
   );
 }

@@ -27,7 +27,7 @@ export default function AbTesting() {
         <h2>How it works</h2>
         <ul>
           <li>
-            You create a test in ShipLua with a key (for example <code>Tutorial</code>), 2 to 5
+            You create a test in shipLua with a key (for example <code>Tutorial</code>), 2 to 5
             variants and a split such as 50/50 or 90/10.
           </li>
           <li>
@@ -40,7 +40,7 @@ export default function AbTesting() {
             prices shown, reward sizes.
           </li>
           <li>
-            If the test is off, the player is not enrolled, or ShipLua cannot be reached, the player
+            If the test is off, the player is not enrolled, or shipLua cannot be reached, the player
             gets the default you pass. The game never waits for ShipLua.
           </li>
         </ul>
@@ -51,7 +51,7 @@ export default function AbTesting() {
           Pick a primary metric (day 1 or day 7 retention, sessions, playtime, payer conversion,
           Robux per player or error rate) and guardrails that must not get worse. Results show each
           variant with a 95% range, the lift against control, and a check that the split really came
-          out as planned. ShipLua only calls a variant better or worse when the test says so;
+          out as planned. shipLua only calls a variant better or worse when the test says so;
           otherwise it tells you how many more players it needs.
         </p>
 

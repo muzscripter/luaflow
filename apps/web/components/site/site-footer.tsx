@@ -65,10 +65,10 @@ export function SiteFooter() {
       </div>
       <div className="site-rule mx-auto max-w-[1200px]" />
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs text-fg-3 sm:px-6">
-        <span>© {new Date().getFullYear()} ShipLua</span>
+        <span>© {new Date().getFullYear()} shipLua</span>
         <span>Early access</span>
         <p className="w-full text-fg-4">
-          Game icons and player counts are public Roblox data. Games shown are examples, not ShipLua
+          Game icons and player counts are public Roblox data. Games shown are examples, not shipLua
           customers.
         </p>
       </div>

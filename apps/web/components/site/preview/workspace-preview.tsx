@@ -32,7 +32,7 @@ import { cn } from '@/lib/cn';
 import { GameIcon, type PreviewGame } from './game';
 
 /*
- * The hero: the ShipLua app as it is laid out now (studio menu, the game's own menu, a compact
+ * The hero: the shipLua app as it is laid out now (studio menu, the game's own menu, a compact
  * top bar and the agent beside the page). The game's public counts come from Roblox; the studio,
  * tasks and analytics are illustrative, sized like a top game, and the page says so under the
  * frame. On load the numbers count up, the chart draws and the agent's steps arrive one by one.
@@ -240,7 +240,7 @@ function ToolCall({ name, detail, delay }: { name: string; detail: string; delay
   );
 }
 
-/** The agent's run: its words and the ShipLua tools it called, the way the chat panel shows them. */
+/** The agent's run: its words and the shipLua tools it called, the way the chat panel shows them. */
 function AgentPanel({ game }: { game: PreviewGame }) {
   return (
     <aside className="hidden min-w-0 flex-col border-l border-line bg-bg-subtle/50 xl:flex">
@@ -309,7 +309,7 @@ function AgentPanel({ game }: { game: PreviewGame }) {
 export function WorkspacePreview({ game }: { game: PreviewGame }) {
   return (
     <figure
-      aria-label={`Example ShipLua workspace showing ${game.name}`}
+      aria-label={`Example shipLua workspace showing ${game.name}`}
       className="overflow-hidden rounded-xl bg-surface text-left shadow-pop"
     >
       {/* Top bar */}

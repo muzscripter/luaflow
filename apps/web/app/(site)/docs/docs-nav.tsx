@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/cn';
 
-/** The resource center, grouped the way a studio sets ShipLua up. */
+/** The resource center, grouped the way a studio sets shipLua up. */
 export const DOCS_NAV = [
   {
     group: 'Start here',
     items: [
-      { href: '/docs/what-shiplua-does', label: 'What ShipLua does' },
+      { href: '/docs/what-shiplua-does', label: 'What shipLua does' },
       { href: '/docs', label: 'Getting started' },
       { href: '/docs/connect-roblox', label: 'Connect Roblox' },
     ],

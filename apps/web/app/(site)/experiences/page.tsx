@@ -33,7 +33,7 @@ export default async function ExperiencesPage() {
         <div className="site-reveal mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">
           <div>
             <h2 className="text-xl font-semibold tracking-[-0.02em]">
-              Run your studio on ShipLua?
+              Run your studio on shipLua?
             </h2>
             <p className="mt-1.5 text-sm text-fg-2">
               Tell us about your game and we&rsquo;ll add it once you approve the listing.

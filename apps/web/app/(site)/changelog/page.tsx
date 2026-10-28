@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 
 export const metadata: Metadata = {
   title: 'Changelog',
-  description: 'What changed in ShipLua, release by release.',
+  description: 'What changed in shipLua, release by release.',
   alternates: { types: { 'application/rss+xml': '/changelog/rss.xml' } },
 };
 
@@ -25,7 +25,7 @@ export default function ChangelogPage() {
     <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 md:py-24">
       <PageHeader
         eyebrow="Changelog"
-        title="What's new in ShipLua"
+        title="What's new in shipLua"
         lead="Every change that reaches the live site, newest first."
       />
       <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-fg-3">

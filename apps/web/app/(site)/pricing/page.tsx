@@ -5,7 +5,7 @@ import { PricingTier } from '@/components/glossy/pricing-tier';
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'ShipLua is in early access. Start free; paid plans come with a 7-day free trial when they open.',
+    'shipLua is in early access. Start free; paid plans come with a 7-day free trial when they open.',
 };
 
 /*
@@ -30,7 +30,7 @@ const EVERY_PLAN: ReactNode[] = [
   <Feature
     key="analytics"
     title="Game analytics"
-    detail="Players, retention, crashes and revenue from Roblox and the ShipLua SDK"
+    detail="Players, retention, crashes and revenue from Roblox and the shipLua SDK"
   />,
   <Feature
     key="work"
@@ -40,7 +40,7 @@ const EVERY_PLAN: ReactNode[] = [
   <Feature
     key="studio"
     title="Studio plugin and MCP"
-    detail="Claude Code, Codex and Cursor read your game through ShipLua"
+    detail="Claude Code, Codex and Cursor read your game through shipLua"
   />,
   <Feature
     key="team"
@@ -62,7 +62,7 @@ const TIERS: {
   {
     name: 'Individual',
     price: '$0',
-    pitch: 'Try ShipLua on one game. Early access, with tight limits.',
+    pitch: 'Try shipLua on one game. Early access, with tight limits.',
     credits: '200 AI credits a month',
     market: 'Top 3 Market opportunities',
     extra: [],
@@ -109,7 +109,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Why is everything in early access?',
-    a: 'We’re building ShipLua with a small group of studios. New accounts may need an invite code, and free limits are kept small while we watch costs. Card payments are still in test mode, so paid plans open at launch and nothing is charged before then.',
+    a: 'We’re building shipLua with a small group of studios. New accounts may need an invite code, and free limits are kept small while we watch costs. Card payments are still in test mode, so paid plans open at launch and nothing is charged before then.',
   },
   {
     q: 'What happens when I run out of credits?',
@@ -117,7 +117,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Can I bring my own AI subscription?',
-    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the ShipLua MCP server and use your own plan, not ShipLua credits.',
+    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits.',
   },
 ];
 

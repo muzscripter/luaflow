@@ -45,18 +45,18 @@ const PRINCIPLES = [
 const FAQ = [
   {
     q: 'Where do the numbers come from?',
-    a: "Roblox's Analytics API gives daily players, retention, session length, crash rate and revenue once you connect with read-only access. Funnels, A/B tests and custom events come from the ShipLua SDK, a small server-side Luau module you add to your game; it is in development.",
+    a: "Roblox's Analytics API gives daily players, retention, session length, crash rate and revenue once you connect with read-only access. Funnels, A/B tests and custom events come from the shipLua SDK, a small server-side Luau module you add to your game; it is in development.",
   },
   {
     q: 'Can the AI change my game?',
-    a: 'No. Agents read, investigate and draft: tasks, events, experiment rollouts. Anything that changes work or data waits for an owner or admin, and ShipLua cannot edit a live place, product or price.',
+    a: 'No. Agents read, investigate and draft: tasks, events, experiment rollouts. Anything that changes work or data waits for an owner or admin, and shipLua cannot edit a live place, product or price.',
   },
   {
     q: 'Does it work with Rojo and Wally?',
     a: (
       <>
         Yes. Code reviews run from the Studio plugin on the place you have open, or from an uploaded
-        Rojo project, and your coding agent can reach ShipLua through its MCP server.{' '}
+        Rojo project, and your coding agent can reach shipLua through its MCP server.{' '}
         <Link className="text-fg underline underline-offset-4" href="/docs/exporting-your-place">
           Exporting guide
         </Link>
@@ -65,7 +65,7 @@ const FAQ = [
   },
   {
     q: 'Do you need my Roblox password or cookie?',
-    a: 'Never. ShipLua uses Roblox OAuth 2.0 and scoped API keys only. Treat any tool that asks for your .ROBLOSECURITY cookie as compromised.',
+    a: 'Never. shipLua uses Roblox OAuth 2.0 and scoped API keys only. Treat any tool that asks for your .ROBLOSECURITY cookie as compromised.',
   },
 ];
 
@@ -96,8 +96,8 @@ export default async function HomePage() {
       label: 'Understand',
       status: 'Available',
       title: 'See what players do, and what changed it.',
-      body: "Daily players, retention, session length, crash rate and revenue from Roblox's Analytics API, with every update marked on the chart. Funnels and custom events come from the ShipLua SDK.",
-      note: 'Funnels need the ShipLua SDK in your game. Example with illustrative numbers.',
+      body: "Daily players, retention, session length, crash rate and revenue from Roblox's Analytics API, with every update marked on the chart. Funnels and custom events come from the shipLua SDK.",
+      note: 'Funnels need the shipLua SDK in your game. Example with illustrative numbers.',
       panel: <FunnelPreview />,
     },
     {
@@ -161,7 +161,7 @@ export default async function HomePage() {
           </div>
           <p className="mt-3 text-center text-xs text-fg-3">
             {heroSource
-              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a ShipLua customer. Its name, icon, player count, likes, favorites and visits are live from Roblox; the analytics are illustrative.`
+              ? `An example workspace. ${heroGame.name} is a public Roblox game shown for illustration, not a shipLua customer. Its name, icon, player count, likes, favorites and visits are live from Roblox; the analytics are illustrative.`
               : 'An example workspace. The studio, game and numbers are fictional.'}
           </p>
         </div>

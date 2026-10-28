@@ -21,7 +21,7 @@ export function OnboardingFrame({
   return (
     <div className="flex min-h-dvh flex-col bg-frame">
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
-        <Link href="/" aria-label="ShipLua home" className="rounded-sm">
+        <Link href="/" aria-label="shipLua home" className="rounded-sm">
           <Wordmark />
         </Link>
         {aside}

@@ -4,7 +4,7 @@ import { PageHeader, Prose } from '@/components/site/prose';
 
 export const metadata: Metadata = {
   title: 'Privacy policy',
-  description: 'What ShipLua stores, who can see it, who processes it and how to delete it.',
+  description: 'What shipLua stores, who can see it, who processes it and how to delete it.',
 };
 
 export default function PrivacyPage() {
@@ -13,7 +13,7 @@ export default function PrivacyPage() {
       <PageHeader
         eyebrow="Legal"
         title="Privacy policy"
-        lead="What ShipLua stores, who can see it, and how to have it deleted. Last updated 27 October 2026."
+        lead="What shipLua stores, who can see it, and how to have it deleted. Last updated 27 October 2026."
       />
       <Prose className="mt-10">
         <h2>What we store</h2>
@@ -23,7 +23,7 @@ export default function PrivacyPage() {
             hashes of your sign-in sessions.
           </li>
           <li>
-            <strong>Roblox sign-in:</strong> your Roblox user ID, username and avatar. ShipLua never
+            <strong>Roblox sign-in:</strong> your Roblox user ID, username and avatar. shipLua never
             asks for, sees or stores your Roblox password or cookie.
           </li>
           <li>
