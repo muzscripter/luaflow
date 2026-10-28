@@ -6,13 +6,14 @@ import type {
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
-  JOURNEY_STEPS,
   SaveExperimentRequestSchema,
   SaveSetupFunnelSchema,
   SetupSignalsSchema,
   StudioActivitySchema,
   StudioFunnelSetupQuerySchema,
   StudioSnapshotSchema,
+  funnelSetupStatus,
+  journeyDefinition,
   planFunnelSetup,
   setupFunnelDefinition,
   type FunnelSetupPlanDto,
@@ -120,26 +121,20 @@ export class StudioSetupController {
     const principal = await this.principal(request);
     const { ctx, project } = principal;
     const definition = setupFunnelDefinition(body.steps);
-    const input = {
-      kind: 'FUNNEL' as const,
-      name: body.name,
+    const { analysis, created } = await this.saved.upsertStudioFunnel(
+      ctx,
+      project.id,
+      body.name,
       definition,
-      visibility: 'STUDIO' as const,
-    };
-    const existing = (await this.saved.list(ctx, project.id)).find(
-      (item) => item.kind === 'FUNNEL' && item.name === body.name && item.visibility === 'STUDIO',
     );
-    const row = existing
-      ? await this.saved.update(ctx, project.id, existing.id, input)
-      : await this.saved.create(ctx, project.id, input);
     this.live.publish(ctx.org.id, project.id, {
       kind: 'funnel',
       detail: 'Funnel saved from Studio',
     });
     return {
-      analysisId: row.id,
-      name: row.name,
-      created: !existing,
+      analysisId: analysis.id,
+      name: analysis.name,
+      created,
       definition,
       dashboardUrl: `${this.studio.link(principal).dashboardUrl}/funnels`,
     };
@@ -151,35 +146,15 @@ export class StudioSetupController {
   @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: perBearerKey } })
   async status(@Req() request: FastifyRequest): Promise<SetupFunnelStatusDto> {
     const { ctx, project } = await this.principal(request);
-    const keys = Object.keys(JOURNEY_STEPS) as (keyof typeof JOURNEY_STEPS)[];
-    const definition = setupFunnelDefinition(keys.map((key) => ({ key })));
     const now = Date.now();
     const day = (time: number) => new Date(time).toISOString().slice(0, 10);
     const result = await this.query.funnel(ctx, project.id, {
-      definition,
+      definition: journeyDefinition(),
       from: day(now - STATUS_DAYS * DAY_MS),
       to: day(now),
       split: 'none',
     });
-    const counts = result.groups[0]?.steps ?? [];
-    const steps = keys.map((key, index) => ({
-      key,
-      event: definition.steps[index]?.name ?? '',
-      players: counts[index]?.users ?? 0,
-    }));
-    const first = steps[0]?.players ?? 0;
-    const seen = steps.filter((step) => step.players > 0).length;
-    const state = first === 0 ? 'waiting' : seen === steps.length ? 'live' : 'partial';
-    return {
-      state,
-      steps,
-      message:
-        state === 'waiting'
-          ? 'Waiting for first events. Publish the place and join it once; steps show up within a minute.'
-          : state === 'partial'
-            ? 'The funnel is live. Later steps fill in as players reach them.'
-            : 'Every step has been seen. The funnel is live on your dashboard.',
-    };
+    return funnelSetupStatus(result);
   }
 
   @Public()

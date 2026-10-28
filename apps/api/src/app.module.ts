@@ -849,6 +849,7 @@ class CoreModule {
             ANALYTICS_ANOMALIES,
             AUDIT_LOG,
             ORGS,
+            ANALYTICS_SAVED,
           ],
           useFactory: (
             work: WorkService,
@@ -861,8 +862,13 @@ class CoreModule {
             anomalies: AnomaliesService,
             audit: AuditLogService,
             orgs: OrgsService,
+            saved: SavedAnalysesService,
           ) =>
             new McpServer(work, projects, audits, {
+              saveSetupFunnel: async (ctx, projectId, name, definition) => {
+                const result = await saved.upsertStudioFunnel(ctx, projectId, name, definition);
+                return { id: result.analysis.id, created: result.created };
+              },
               version: '0.1.0',
               appUrl: deps.config.appUrl,
               insights,

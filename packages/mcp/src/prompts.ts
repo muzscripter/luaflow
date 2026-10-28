@@ -24,6 +24,25 @@ const game = (args: Record<string, string>) =>
 
 export const MCP_PROMPTS: McpPrompt[] = [
   {
+    name: 'set_up_funnels',
+    title: 'Set up funnels',
+    description:
+      'Proposes the starter funnel for your game, adds the tracking code only after you approve a preview of every change, and saves the funnel on your dashboard.',
+    arguments: [
+      { name: 'projectId', description: 'shipLua experience id (optional)', required: false },
+    ],
+    text: (args) =>
+      [
+        `Set up funnels for my Roblox game. ${game(args)}`,
+        'Work out how my code is edited, best first: project files with default.project.json (Rojo) or another file sync (edit the files, never Studio, or the next sync overwrites it); the shipLua plugin in Studio through shiplua-mcp (studio_status says if it is connected); otherwise give me copy-paste steps. If wally.toml exists, install or update the SDK there. Tell me which route you picked and why in one sentence.',
+        'Read the server scripts (not LocalScripts, not packages) and call plan_funnel_setup. Show me the steps it proposes (join, core action, first reward, first purchase, day-1 return) as a short numbered list and ask me to approve or edit them. One question at a time; put the recommended option first.',
+        'If the SDK is missing or out of date, offer to install or update it first. If the plan warns about existing funnel or analytics code, do not add a second copy of the same moment.',
+        'Then ask: "Want me to add the tracking code? You will approve it first." Show every edit as a diff. Apply nothing until I say yes; through shiplua-mcp the shipLua panel in Studio asks me too. If an edit fails, undo the edits of that change and tell me which one failed.',
+        'After the code is in, call save_setup_funnel with the steps I approved, give me the dashboard link, and call get_funnel_setup_status: until events arrive, say "waiting for first events" and what to do (publish, join once).',
+        HONEST,
+      ].join('\n\n'),
+  },
+  {
     name: 'instrument_funnel',
     title: 'Instrument a funnel',
     description:
