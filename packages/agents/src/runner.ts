@@ -8,6 +8,7 @@ import {
   type ContentBlock,
   type FinishRun,
   type ModelMessage,
+  type ThinkingEffort,
   type ToolSpec,
 } from './model-port.js';
 
@@ -67,6 +68,8 @@ export interface RunnerInput {
   user: string;
   /** Replaces the default finish_run spec, for conversation answers. */
   finishSpec?: ToolSpec;
+  /** Adaptive thinking effort for providers that support it. */
+  thinkingEffort?: ThinkingEffort;
   caps?: Partial<RunnerCaps>;
   onStep(step: StepRecord): Promise<void>;
   clock?: () => number;
@@ -148,6 +151,7 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
       system: input.system,
       messages,
       tools: specs,
+      ...(input.thinkingEffort ? { thinkingEffort: input.thinkingEffort } : {}),
     });
     usage.model = result.model;
     add('inputTokens', result.inputTokens);

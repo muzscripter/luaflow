@@ -828,6 +828,25 @@ html[data-theme='light'] .app-sidebar {
   --color-line-strong: rgb(255 255 255 / 0.3);
 }
 
+/*
+ * Native <select> option lists ignore most Tailwind utilities. Pin color-scheme and option
+ * colours to the active theme so settings like "Usual experience" stay readable (no white-on-white).
+ */
+html[data-theme='light'] .field-select {
+  color-scheme: light;
+  color: var(--color-fg);
+  background-color: var(--color-bg-subtle);
+}
+html[data-theme='dark'] .field-select {
+  color-scheme: dark;
+  color: var(--color-fg);
+  background-color: var(--color-bg-subtle);
+}
+.field-select option {
+  color: var(--color-fg);
+  background-color: var(--color-surface);
+}
+
 /* Menus, popovers and tooltips open with a short fade and scale from their trigger, and close
    the same way (Radix waits for the closing animation). */
 @media (prefers-reduced-motion: no-preference) {

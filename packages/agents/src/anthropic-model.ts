@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ModelRejectedError, ModelUnavailableError } from '@luaflow/assistant';
 import type { AgentModel, ContentBlock, StepRequest, StepResult } from './model-port.js';
+import { modelSupportsThinking } from './model-roster.js';
 
 export interface AnthropicAgentModelOptions {
   apiKey: string;
@@ -36,6 +37,8 @@ export class AnthropicAgentModel implements AgentModel {
 
   async step(request: StepRequest): Promise<StepResult> {
     let response: Anthropic.Message;
+    const useThinking = modelSupportsThinking(this.model, 'anthropic');
+    const effort = request.thinkingEffort ?? 'medium';
     try {
       response = await this.client.messages.create({
         model: this.model,
@@ -44,6 +47,13 @@ export class AnthropicAgentModel implements AgentModel {
         // tools reuses them, and the top-level breakpoint caches the whole conversation so far,
         // so each later step of this run re-reads its history at the cache-read rate.
         cache_control: { type: 'ephemeral' },
+        ...(useThinking
+          ? {
+              // Opus/Sonnet 5.5 refuse disabling thinking; adaptive + effort is the supported path.
+              thinking: { type: 'adaptive' as const },
+              output_config: { effort },
+            }
+          : {}),
         system: [
           ...(request.sharedSystem
             ? [

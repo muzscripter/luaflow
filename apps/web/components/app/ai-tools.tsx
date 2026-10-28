@@ -535,8 +535,11 @@ export function AiToolsPanel() {
                     aria-expanded={open === c.id}
                     onClick={() => setOpen(open === c.id ? null : c.id)}
                     className={cn(
-                      'flex h-full w-full flex-col rounded-lg bg-bg-subtle p-3.5 text-left hairline hover:bg-surface-2',
-                      open === c.id && 'bg-surface-2 shadow-[0_0_0_1px_var(--color-accent)]',
+                      'flex h-full w-full flex-col rounded-lg bg-bg-subtle p-3.5 text-left hairline transition-[box-shadow,background-color] duration-200 hover:bg-surface-2',
+                      'hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_35%,transparent),0_8px_20px_-12px_color-mix(in_srgb,var(--color-accent)_35%,transparent)]',
+                      'focus-visible:shadow-[0_0_0_1px_var(--color-accent)] motion-reduce:transition-none',
+                      open === c.id &&
+                        'bg-surface-2 shadow-[0_0_0_1px_var(--color-accent),0_8px_20px_-12px_color-mix(in_srgb,var(--color-accent)_40%,transparent)]',
                     )}
                   >
                     <span className="text-sm font-medium text-fg">{c.name}</span>

@@ -19,6 +19,8 @@ export interface ToolSpec {
   input_schema: Record<string, unknown>;
 }
 
+export type ThinkingEffort = 'low' | 'medium' | 'high' | 'max';
+
 export interface StepRequest {
   /** Rules identical across runs and studios; sent first and cached by providers that can. */
   sharedSystem?: string;
@@ -27,6 +29,11 @@ export interface StepRequest {
   messages: ModelMessage[];
   /** Every tool the agent may call this run, `finish_run` included. */
   tools: ToolSpec[];
+  /**
+   * Adaptive thinking effort for providers that support it. When set, Anthropic sends
+   * `thinking: {type:'adaptive'}` and `output_config.effort`. Ignored by mock / unsupported models.
+   */
+  thinkingEffort?: ThinkingEffort;
 }
 
 export interface StepResult {

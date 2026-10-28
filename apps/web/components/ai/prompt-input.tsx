@@ -1,9 +1,12 @@
 'use client';
 
-import { ArrowUp, Loader2 } from 'lucide-react';
+import { ArrowUp, Loader2, Upload } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useOrg } from '@/components/app/org-context';
 import { DocChip } from '@/components/library/doc-card';
 import { Button } from '@/components/ui/button';
+import { apiFetch } from '@/lib/api';
+import { CHAT_FILE_ACCEPT, extractChatFile } from '@/lib/chat-files';
 import { cn } from '@/lib/cn';
 import { isDocDrag, readDocDrag, type DraggedDoc } from '@/lib/doc-drag';
 import { DocPicker } from './doc-picker';
@@ -12,8 +15,8 @@ import { DocPicker } from './doc-picker';
  * The message box for ShipLua's assistant. After the Prompt Input pattern in Vercel's AI Elements
  * (https://elements.ai-sdk.dev, Apache-2.0), rebuilt on our tokens: it grows with the text, sends
  * on Enter (Shift+Enter for a new line), and carries its controls (model, context) in a footer.
- * With `attach`, Library docs can be dropped on it or picked with the paperclip; the assistant
- * reads them as data. Files from the computer are not accepted.
+ * With `attach`, Library docs can be dropped or picked, and local files (txt/md/csv and stubs for
+ * pdf/doc/xlsx/images) become Library NOTES with untrusted extracts the assistant reads as data.
  */
 
 const LIMIT = 2000;
@@ -54,16 +57,51 @@ export function PromptInput({
   hint?: boolean;
   className?: string;
 }) {
+  const { org, csrfToken } = useOrg();
   const [text, setText] = useState('');
   const [docs, setDocs] = useState<DraggedDoc[]>([]);
   const [dropping, setDropping] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const addDoc = (doc: DraggedDoc) =>
     setDocs((current) =>
       current.some((item) => item.id === doc.id) || current.length >= MAX_DOCS
         ? current
         : [...current, doc],
     );
+  async function onFiles(list: FileList | null) {
+    if (!list || !attach || disabled || docs.length >= MAX_DOCS) return;
+    setUploading(true);
+    try {
+      for (const file of [...list].slice(0, MAX_DOCS - docs.length)) {
+        const drafted = await extractChatFile(file);
+        const created = await apiFetch<{ doc: { id: string; title: string; kind: DraggedDoc['kind'] } }>(
+          `/orgs/${org.id}/docs`,
+          {
+            method: 'POST',
+            csrfToken,
+            body: {
+              kind: drafted.kind,
+              title: drafted.title,
+              body: drafted.body,
+            },
+          },
+        );
+        addDoc({ id: created.doc.id, title: created.doc.title, kind: created.doc.kind });
+      }
+    } catch {
+      // Leave a short hint in the box rather than a toast dependency here.
+      setText((current) =>
+        current.trim()
+          ? current
+          : 'That file could not be attached. Use TXT, MD, CSV, PDF, DOC/DOCX, XLSX or an image under 2 MB.',
+      );
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  }
   useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;
@@ -160,11 +198,36 @@ export function PromptInput({
       <div className="flex items-center gap-1 px-2 pt-1 pb-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
           {attach ? (
-            <DocPicker
-              onPick={addDoc}
-              picked={docs.map((doc) => doc.id)}
-              disabled={disabled || docs.length >= MAX_DOCS}
-            />
+            <>
+              <DocPicker
+                onPick={addDoc}
+                picked={docs.map((doc) => doc.id)}
+                disabled={disabled || uploading || docs.length >= MAX_DOCS}
+              />
+              <button
+                type="button"
+                aria-label="Attach a file"
+                title="Attach a file (TXT, MD, CSV, PDF, DOC, XLSX, image)"
+                disabled={disabled || uploading || docs.length >= MAX_DOCS}
+                onClick={() => fileInput.current?.click()}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg disabled:opacity-50"
+              >
+                {uploading ? (
+                  <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                ) : (
+                  <Upload aria-hidden className="size-3.5" />
+                )}
+                <span className="hidden sm:inline">File</span>
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept={CHAT_FILE_ACCEPT}
+                className="sr-only"
+                multiple
+                onChange={(event) => void onFiles(event.target.files)}
+              />
+            </>
           ) : null}
           {footer}
         </div>

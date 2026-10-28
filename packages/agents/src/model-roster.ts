@@ -12,6 +12,14 @@ export interface ModelOption {
   strengths: string[];
   tier: 'deep' | 'balanced' | 'fast' | 'demo';
   isDefault: boolean;
+  /** Adaptive thinking + effort on the Messages API (Opus/Sonnet/Fable 5+). */
+  supportsThinking: boolean;
+}
+
+/** Models known to accept `thinking: {type:'adaptive'}` and `output_config.effort`. */
+export function modelSupportsThinking(id: string, provider: 'anthropic' | 'mock'): boolean {
+  if (provider !== 'anthropic') return false;
+  return /^(claude-opus-|claude-sonnet-|claude-fable-)/.test(id);
 }
 
 interface Known {
@@ -76,6 +84,7 @@ export function describeModel(
       strengths: ['No AI provider is connected', 'Answers are labelled demo output'],
       tier: 'demo',
       isDefault,
+      supportsThinking: false,
     };
   }
   const known = KNOWN.find((entry) => entry.pattern.test(id))?.info;
@@ -88,6 +97,7 @@ export function describeModel(
     strengths: [...(known?.strengths ?? []), 'Reads your studio through tools'],
     tier: known?.tier ?? 'balanced',
     isDefault,
+    supportsThinking: modelSupportsThinking(id, provider),
   };
 }
 

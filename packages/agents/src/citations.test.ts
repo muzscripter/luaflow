@@ -86,6 +86,10 @@ describe('model roster', () => {
     expect(describeModel('claude-haiku-5-5', 'anthropic', false)).toMatchObject({
       label: 'Claude Haiku 5.5',
       tier: 'fast',
+      supportsThinking: false,
+    });
+    expect(describeModel('claude-opus-5-5', 'anthropic', true)).toMatchObject({
+      supportsThinking: true,
     });
     expect(describeModel('custom-model', 'anthropic', false).label).toBe('custom-model');
   });

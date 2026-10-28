@@ -6,6 +6,7 @@ import {
   type ConversationDetailDto,
   type ConversationSummaryDto,
 } from '@luaflow/contracts';
+import type { ThinkingEffort } from '@luaflow/contracts';
 import {
   Archive,
   ArchiveRestore,
@@ -45,6 +46,7 @@ import { PromptInput } from '@/components/ai/prompt-input';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
 import { ModelSelector } from '@/components/ai/model-selector';
+import { ThinkingSelector } from '@/components/ai/thinking-selector';
 import { Suggestion, SuggestionCard, Suggestions } from '@/components/ai/suggestion';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -54,6 +56,11 @@ import { Input, Select } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/misc';
 import { DraftList } from '@/components/work/task-drafts';
 import { useWorkLookups } from '@/components/work/task-parts';
+import {
+  ConversationMenu,
+  ConversationMenuButton,
+  ConversationRowShell,
+} from '@/components/ops/conversation-menu';
 import { runDurationMs, traceStep } from '@/components/ops/run-view';
 import { ThinkingTrace, type TraceStep } from '@/components/ai/thinking-trace';
 import { useActiveProject } from '@/lib/active-project';
@@ -254,36 +261,47 @@ function ConversationGroup({
           const context = item.context.event ?? item.context.release ?? item.context.project;
           return (
             <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(item.id)}
-                aria-current={item.id === selectedId ? 'true' : undefined}
-                className={cn(
-                  'flex w-full gap-2.5 py-2.5 pr-3 pl-5 text-left transition-colors hover:bg-surface-2',
-                  item.id === selectedId && 'bg-surface-2',
-                )}
-              >
-                <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">
-                  {item.answering ? (
-                    <Loader2 aria-label="Answering" className="size-3.5 animate-spin text-fg-2" />
-                  ) : (
-                    <MessageSquare className="size-3.5 text-fg-2" aria-hidden />
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline gap-2">
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-fg">
-                      {displayTitle(item)}
+              <ConversationMenu conversation={item} onOpen={() => onSelect(item.id)}>
+                <ConversationRowShell
+                  menu={
+                    <ConversationMenuButton conversation={item} onOpen={() => onSelect(item.id)} />
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelect(item.id)}
+                    aria-current={item.id === selectedId ? 'true' : undefined}
+                    className={cn(
+                      'flex w-full gap-2.5 py-2.5 pr-9 pl-5 text-left transition-colors hover:bg-surface-2',
+                      item.id === selectedId && 'bg-surface-2',
+                    )}
+                  >
+                    <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">
+                      {item.answering ? (
+                        <Loader2
+                          aria-label="Answering"
+                          className="size-3.5 animate-spin text-fg-2"
+                        />
+                      ) : (
+                        <MessageSquare className="size-3.5 text-fg-2" aria-hidden />
+                      )}
                     </span>
-                    <span className="shrink-0 text-2xs text-fg-3">
-                      {timeAgo(item.lastMessageAt)}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-fg">
+                          {displayTitle(item)}
+                        </span>
+                        <span className="shrink-0 text-2xs text-fg-3">
+                          {timeAgo(item.lastMessageAt)}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-fg-3">
+                        {context ? context.name : 'Studio'}
+                      </span>
                     </span>
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs text-fg-3">
-                    {context ? context.name : 'Studio'}
-                  </span>
-                </span>
-              </button>
+                  </button>
+                </ConversationRowShell>
+              </ConversationMenu>
             </li>
           );
         })}
@@ -462,11 +480,16 @@ function NewConversation({
   const active = useActiveProject(org.id);
   const models = useAiModels(org.id);
   const [model, setModel] = useState<string | null>(null);
+  const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort | null>(null);
   const [picked, setContext] = useState<Context | null>(null);
   // Starts with the experience picked in the sidebar, until the member changes it here.
   const context = picked ?? { ...NO_CONTEXT, projectId: active.project?.id ?? '' };
   const starters = useStarters();
   const allowed = can('agent.run.create');
+  const selectedModel =
+    models.data?.models.find((entry) => entry.id === model) ??
+    models.data?.models.find((entry) => entry.isDefault) ??
+    models.data?.models[0];
   const send = (text: string, extra?: Partial<Context>, docIds: string[] = []) => {
     const merged = { ...context, ...extra };
     start.mutate(
@@ -477,6 +500,7 @@ function NewConversation({
         ...(merged.releaseId ? { releaseId: merged.releaseId } : {}),
         ...(merged.eventId ? { eventId: merged.eventId } : {}),
         ...(model ? { model } : {}),
+        ...(thinkingEffort && selectedModel?.supportsThinking ? { thinkingEffort } : {}),
       },
       { onSuccess: ({ conversation }) => onStarted(conversation.id) },
     );
@@ -525,12 +549,21 @@ function NewConversation({
                 <ContextBar value={context} onChange={setContext} disabled={start.isPending} />
               }
               footer={
-                <ModelSelector
-                  models={models.data?.models ?? []}
-                  value={model}
-                  onChange={setModel}
-                  disabled={start.isPending}
-                />
+                <>
+                  <ModelSelector
+                    models={models.data?.models ?? []}
+                    value={model}
+                    onChange={setModel}
+                    disabled={start.isPending}
+                  />
+                  {selectedModel?.supportsThinking ? (
+                    <ThinkingSelector
+                      value={thinkingEffort}
+                      onChange={setThinkingEffort}
+                      disabled={start.isPending}
+                    />
+                  ) : null}
+                </>
               }
             />
             <FormError message={errorText(start.error)} />
@@ -886,6 +919,19 @@ function Thread({
                     disabled={update.isPending}
                     onChange={(model) => update.mutate({ id, body: { model } })}
                   />
+                  {(
+                    models.data?.models.find((entry) => entry.id === conversation.model) ??
+                    models.data?.models.find((entry) => entry.isDefault) ??
+                    models.data?.models[0]
+                  )?.supportsThinking ? (
+                    <ThinkingSelector
+                      value={conversation.thinkingEffort}
+                      disabled={update.isPending}
+                      onChange={(thinkingEffort) =>
+                        update.mutate({ id, body: { thinkingEffort } })
+                      }
+                    />
+                  ) : null}
                   <ContextUsage usage={conversation.usage} demo={demo} />
                 </>
               }
@@ -912,14 +958,21 @@ export function LiveSteps({ message }: { message: MessageDto }) {
     .filter((step): step is TraceStep => step !== null);
   const current = steps.find((step) => step.status === 'running');
   const label = queued
-    ? 'Waiting for a worker'
+    ? 'Queued — waiting for a worker'
     : current
       ? current.label
       : steps.length === 0
-        ? 'Thinking about what to check'
-        : 'Thinking about what to check next';
+        ? 'Running — starting the next check'
+        : 'Running — choosing the next check';
+  const statusLabel = queued ? 'Queued' : current ? 'Running tools' : 'Running';
   return (
     <div className="rounded-lg bg-surface px-3.5 py-3 hairline">
+      <p className="mb-2 flex flex-wrap items-center gap-x-2 text-2xs font-medium tracking-wide text-fg-3 uppercase">
+        <span role="status">{statusLabel}</span>
+        {message.run?.model ? (
+          <span className="font-mono font-normal normal-case text-fg-4">{message.run.model}</span>
+        ) : null}
+      </p>
       <ThinkingTrace
         status="running"
         startedAt={Date.parse(message.createdAt)}
@@ -927,7 +980,8 @@ export function LiveSteps({ message }: { message: MessageDto }) {
         steps={steps}
       />
       <p className="mt-2.5 text-2xs text-fg-3">
-        Acting with your role. Up to 12 reads, then an answer.
+        Acting with your role. Up to 12 reads, then an answer. No fake progress — status reflects
+        the real queue and steps.
       </p>
     </div>
   );

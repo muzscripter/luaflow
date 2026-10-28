@@ -25,6 +25,13 @@ export const ModelIdSchema = z
   .max(64)
   .regex(/^[a-z0-9][a-z0-9.-]*$/, 'Unknown model');
 
+/**
+ * Adaptive thinking effort for models that support it (Opus/Sonnet 5.5+). Maps to
+ * `thinking: {type:'adaptive'}` + `output_config.effort` on the Messages API.
+ */
+export const ThinkingEffortSchema = z.enum(['low', 'medium', 'high', 'max']);
+export type ThinkingEffort = z.infer<typeof ThinkingEffortSchema>;
+
 /** One model the member may pick, as the server describes it. */
 export const AiModelOptionSchema = z.object({
   id: z.string(),
@@ -34,6 +41,8 @@ export const AiModelOptionSchema = z.object({
   strengths: z.array(z.string()),
   tier: z.enum(['deep', 'balanced', 'fast', 'demo']),
   isDefault: z.boolean(),
+  /** When true the thinking-mode dropdown is shown and effort is sent to the provider. */
+  supportsThinking: z.boolean(),
 });
 export type AiModelOptionDto = z.infer<typeof AiModelOptionSchema>;
 
@@ -74,6 +83,8 @@ export const StartConversationRequestSchema = z
     releaseId: IdSchema.optional(),
     eventId: IdSchema.optional(),
     model: ModelIdSchema.optional(),
+    /** Adaptive thinking effort; ignored when the model does not support it. */
+    thinkingEffort: ThinkingEffortSchema.optional(),
     docIds: AttachedDocsSchema.optional(),
   })
   .strict();
@@ -102,6 +113,8 @@ export const UpdateConversationRequestSchema = z
     eventId: IdSchema.nullable().optional(),
     /** Null goes back to the server default. */
     model: ModelIdSchema.nullable().optional(),
+    /** Null resets to the server default (medium) for models that support thinking. */
+    thinkingEffort: ThinkingEffortSchema.nullable().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
@@ -117,6 +130,8 @@ export const ConversationSummarySchema = z.object({
   context: ConversationContextSchema,
   /** The picked model, or null for the server default. */
   model: z.string().nullable(),
+  /** Adaptive thinking effort, or null for the server default. */
+  thinkingEffort: ThinkingEffortSchema.nullable(),
   /** True while an answer is being written. */
   answering: z.boolean(),
   lastMessageAt: z.iso.datetime(),
