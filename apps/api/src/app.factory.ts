@@ -120,7 +120,7 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
-    allowedHeaders: ['content-type', 'x-csrf-token', 'idempotency-key'],
+    allowedHeaders: ['content-type', 'x-csrf-token', 'idempotency-key', 'x-device-id'],
     exposedHeaders: ['x-request-id'],
     maxAge: 600,
   });

@@ -3,18 +3,118 @@ name: CI
 on:
   push:
     # ops-combined is the branch Render deploys, so it gets the same checks as main.
-    branches: [main, ops-combined, release]
+    # Do NOT use workflow-level paths-ignore: required checks (verify, secret-scan)
+    # never report when the whole workflow is skipped, so docs-only PRs hang.
+    branches: [main, ops-combined]
   pull_request:
+    branches: [main, ops-combined]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Path filter: docs/root-markdown-only PRs skip heavy verify + integration.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.filter.outputs.full }}
+      integration: ${{ steps.filter.outputs.integration }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Detect which jobs to run
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+          fi
+          # First push of a branch / missing before SHA → run everything.
+          if [ -z "${BASE}" ] || [ "${BASE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "integration=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only "$BASE" "$HEAD" || true)"
+          if [ -z "$CHANGED" ]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "integration=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # full: anything outside docs/** and root-level *.md (same intent as the
+          # former paths-ignore, but at job level so required checks still report).
+          if echo "$CHANGED" | grep -vE '^(docs/|[^/]+\.md$)' >/dev/null; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "full=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$CHANGED" | grep -E '^(apps|packages)/' >/dev/null; then
+            echo "integration=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "integration=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Heavy verify — skipped on docs/markdown-only changes to save Actions minutes.
+  verify_full:
+    name: verify-full
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - name: Login JavaScript budget
+        run: pnpm --filter @luaflow/web test:bundle
+      - name: Dependency audit
+        run: pnpm audit --audit-level=high
+
+  # Required check name `verify` (see docs/GITHUB_SECURITY.md). Always runs so
+  # branch protection cannot hang when verify-full is skipped for docs-only PRs.
   verify:
+    needs: [changes, verify_full]
+    if: always() && needs.changes.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require verify-full when it was scheduled
+        run: |
+          set -euo pipefail
+          full="${{ needs.changes.outputs.full }}"
+          result="${{ needs.verify_full.result }}"
+          echo "full=${full} verify_full=${result}"
+          if [ "${full}" = "true" ]; then
+            if [ "${result}" != "success" ]; then
+              echo "Heavy verify failed or did not complete"
+              exit 1
+            fi
+          else
+            echo "Docs/markdown-only change — heavy verify skipped; reporting success"
+          fi
+
+  integration:
+    needs: changes
+    if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -32,9 +132,9 @@ jobs:
       MIGRATION_DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_test
       SHADOW_DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_shadow
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -49,27 +149,20 @@ jobs:
       - name: Migrations match schema (drift check)
         run: pnpm --filter @luaflow/db migrate:diff-check
       - run: pnpm db:deploy
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
       - run: pnpm test:int
-      - run: pnpm build
-      - name: Login JavaScript budget
-        run: pnpm --filter @luaflow/web test:bundle
-      - name: Dependency audit
-        run: pnpm audit --audit-level=high
 
   secret-scan:
     runs-on: ubuntu-latest
-    # gitleaks lists a pull request's commits, which needs read access to pull requests.
+    # gitleaks-action@v3 lists PR commits and may comment findings; needs write on PRs.
+    # GITLEAKS_LICENSE is required for org-owned private repos (noop on personal accounts).
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
