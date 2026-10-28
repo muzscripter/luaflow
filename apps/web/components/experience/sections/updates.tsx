@@ -8,6 +8,7 @@ import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { CopyBlock } from '@/components/ui/copy-field';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Panel, Tag } from '@/components/ui/misc';
 import { DraftList, gameUpdate, useTaskDrafts } from '@/components/work/task-drafts';
 import { cn } from '@/lib/cn';
@@ -89,17 +90,19 @@ function ProposedUpdates() {
   );
   if (items.length === 0) return null;
   return (
-    <Panel
+    <CollapsiblePanel
+      foldKey={`lf:proposals-folded:${org.id}:updates:${project.id}`}
       title={
-        <span className="flex items-center gap-2">
+        <span className="inline-flex items-center gap-2">
           <Sparkles aria-hidden className="size-3.5 text-brand" />
           Proposed updates
+          <span className="text-fg-3 tabular-nums">{items.length}</span>
         </span>
       }
-      description="Untick any step you do not want. Accepting creates the update, its tasks and the lead-up event."
+      description="Untick any step you do not want. Accepting creates the update, its tasks and the lead-up event. Minimize a card to keep the list short."
     >
       <DraftList items={items} />
-    </Panel>
+    </CollapsiblePanel>
   );
 }
 

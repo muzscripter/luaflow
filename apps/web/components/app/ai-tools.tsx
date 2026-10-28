@@ -17,7 +17,8 @@ import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Field, Input, Select } from '@/components/ui/field';
-import { Panel, StatusDot, Tag } from '@/components/ui/misc';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
+import { StatusDot, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
@@ -516,7 +517,8 @@ export function AiToolsPanel() {
 
   return (
     <section id="ai-tools" className="scroll-mt-16">
-      <Panel
+      <CollapsiblePanel
+        foldKey={`lf:panel-folded:${org.id}:ai-tools`}
         title="AI tools"
         description="Let your coding agent read this studio’s tasks, updates, LiveOps events and code review findings while it works on your game. Anything it proposes waits for you."
       >
@@ -651,7 +653,7 @@ export function AiToolsPanel() {
             tool (open its card for the steps).
           </p>
         </div>
-      </Panel>
+      </CollapsiblePanel>
     </section>
   );
 }

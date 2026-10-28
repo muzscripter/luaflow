@@ -16,6 +16,7 @@ import { RunView } from '@/components/ops/run-view';
 import { ScheduledPanel } from '@/components/ops/scheduled-panel';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Skeleton } from '@/components/ui/misc';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { useAgentRuns, useAgents } from '@/lib/agents';
@@ -157,14 +158,22 @@ function OperationsView() {
               accepts or dismisses them.
             </EmptyState>
           ) : (
-            <section className="rounded-lg bg-surface p-4 hairline">
-              <p className="mb-3 text-xs text-fg-3">
-                {can('task.write')
-                  ? 'Accept a proposal to add it to the board as your task, or dismiss it.'
-                  : 'Someone who can create tasks decides on these.'}
-              </p>
+            <CollapsiblePanel
+              foldKey={`lf:proposals-folded:${org.id}:approvals`}
+              title={
+                <span className="inline-flex items-center gap-2">
+                  Proposed by AI
+                  <span className="text-fg-3 tabular-nums">{pending.length}</span>
+                </span>
+              }
+              description={
+                can('task.write')
+                  ? 'Accept a proposal to add it to the board as your task, or dismiss it. Minimize a card to keep the list short.'
+                  : 'Someone who can create tasks decides on these.'
+              }
+            >
               <DraftList items={pending} />
-            </section>
+            </CollapsiblePanel>
           )
         ) : null}
 
