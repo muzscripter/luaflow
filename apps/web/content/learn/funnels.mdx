@@ -1,0 +1,22 @@
+---
+slug: funnels
+---
+
+## Anatomy of a funnel
+
+A funnel has two to ten steps. Each step is an SDK event (category + name, or a prefix). Conversion is the share of players who sent step 1 and later reached that step. Drop-off is who left between steps.
+
+- **In order** — each step counts only after the previous one, inside the window from step 1.
+- **Any order** — after step 1, later steps can arrive in any order before the window ends.
+
+Windows run from 1 hour to 30 days. Funnels use **live** events only; Studio test traffic does not fill them.
+
+## Empty is a diagnosis
+
+If nobody reached step 1 and the SDK is waiting for a first event, the page is telling you to [install and connect](/docs/install-sdk) — not that your tutorial is broken. Publish with a live key before you rewrite the flow.
+
+## Save what works
+
+[Save a funnel](/docs/saved-funnels) when the steps are right. The definition (not the date range) is what teammates reopen. After save, the menu keeps that funnel selected across reloads.
+
+Full product notes: [Funnels](/docs/funnels).

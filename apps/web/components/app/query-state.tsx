@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { EmptyState, ErrorState, PermissionDeniedState } from '@/components/states';
 import { Skeleton } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
+import { errorMessage } from '@/lib/api-errors';
 import { isApiError } from '@/lib/queries';
 
 /** One place for loading, not-found, permission and error states of a query-backed view. */
@@ -42,7 +43,7 @@ export function QueryState<T>({
               </Button>
             }
           >
-            {error.message}
+            {errorMessage(error)}
           </ErrorState>
         )}
       </div>

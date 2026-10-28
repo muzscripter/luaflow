@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError } from './api';
+import { errorMessage, friendlyError, isDisplayableMessage } from './api-errors';
+
+describe('isDisplayableMessage', () => {
+  it('rejects nullish literals and empty strings', () => {
+    expect(isDisplayableMessage(undefined)).toBe(false);
+    expect(isDisplayableMessage(null)).toBe(false);
+    expect(isDisplayableMessage('')).toBe(false);
+    expect(isDisplayableMessage('null')).toBe(false);
+    expect(isDisplayableMessage('undefined')).toBe(false);
+    expect(isDisplayableMessage('[object Object]')).toBe(false);
+  });
+
+  it('accepts normal sentences', () => {
+    expect(isDisplayableMessage('Funnel saved')).toBe(true);
+    expect(isDisplayableMessage('The SDK is not connected yet.')).toBe(true);
+  });
+});
+
+describe('friendlyError', () => {
+  it('uses the API safe message when present', () => {
+    const error = new ApiError(400, {
+      code: 'validation_failed',
+      message: 'Name is required.',
+    });
+    expect(friendlyError(error)).toEqual({
+      title: 'Check your input',
+      description: 'Name is required.',
+    });
+  });
+
+  it('falls back by code when the message is unusable', () => {
+    const error = new ApiError(500, { code: 'internal', message: 'undefined' });
+    expect(friendlyError(error).description).toMatch(/our side/i);
+    expect(friendlyError(error).description).not.toContain('undefined');
+  });
+
+  it('suggests SDK setup when the message says so', () => {
+    const error = new ApiError(400, {
+      code: 'validation_failed',
+      message: 'The SDK is not connected for this game.',
+    });
+    expect(friendlyError(error).action).toEqual({
+      label: 'Set up the SDK',
+      href: '/docs/install-sdk',
+    });
+  });
+
+  it('errorMessage never returns nullish text', () => {
+    expect(errorMessage(null)).not.toMatch(/null|undefined/i);
+    expect(errorMessage({ body: { message: null } })).not.toMatch(/null|undefined/i);
+  });
+});

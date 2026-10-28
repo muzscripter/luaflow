@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Bot,
   Cable,
   CreditCard,
@@ -30,6 +31,7 @@ export interface NavItem {
 export const NAV_TOP: NavItem[] = [
   { path: '', label: 'Home', icon: LayoutGrid },
   { path: '/inbox', label: 'Inbox', icon: Inbox },
+  { path: '/learn', label: 'Learn', icon: BookOpen },
   { path: '/whats-new', label: "What's new", icon: Sparkles },
   { path: '/ai', label: 'Agent', icon: Send },
   { path: '/market', label: 'Market', icon: TrendingUp },

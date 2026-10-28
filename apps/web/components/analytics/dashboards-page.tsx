@@ -252,8 +252,7 @@ function DashboardView({
           setEditing(false);
           toast({ title: 'Dashboard saved' });
         },
-        onError: (error) =>
-          toast({ title: 'The dashboard was not saved', description: errorText(error) }),
+        onError: (error) => toast.fromError(error, 'The dashboard was not saved'),
       },
     );
   }
@@ -262,8 +261,7 @@ function DashboardView({
     if (!window.confirm(`Delete “${dashboard.name}”? This can’t be undone.`)) return;
     remove.mutate(dashboard.id, {
       onSuccess: () => router.push(base),
-      onError: (error) =>
-        toast({ title: 'The dashboard was not deleted', description: errorText(error) }),
+      onError: (error) => toast.fromError(error, 'The dashboard was not deleted'),
     });
   }
 

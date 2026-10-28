@@ -19,6 +19,7 @@ import {
   summarize,
   summarizes,
 } from '@/lib/game-metrics';
+import { MetricMeaningTip } from '@/components/learn/metric-meaning';
 import { chartValue, formatMetric } from '@/lib/insights';
 import { useExperience } from '../experience-context';
 import {
@@ -107,7 +108,7 @@ function Revenue() {
     return (
       <Kpi
         key={id}
-        label={label ?? m.label}
+        label={<MetricMeaningTip metricId={id} label={label ?? m.label} />}
         value={formatMetric(m.unit, summary.value)}
         tentative={summary.tentative}
         spark={spark.map((p) => chartValue(m.unit, p.value))}

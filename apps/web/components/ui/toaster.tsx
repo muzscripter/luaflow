@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
+import Link from 'next/link';
 import {
   createContext,
   useCallback,
@@ -10,13 +11,15 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { errorMessage as mapErrorMessage, friendlyError } from '@/lib/api-errors';
 import { SwipeToast } from './swipe-toast';
 
 /*
- * App-wide toasts. `toast()` shows one in the bottom corner and returns its id. For a change that
- * can be taken back, pass `undo`: the change is held, the toast offers Undo, and `commit` runs
- * only once the toast closes without Undo (it burned down or was swiped away). Closing the tab
- * before then simply leaves things as they were.
+ * App-wide toasts. `toast()` shows one in the top-right corner (above bottom chrome such as the
+ * Studio sign-in prompt) and returns its id. For a change that can be taken back, pass `undo`:
+ * the change is held, the toast offers Undo, and `commit` runs only once the toast closes without
+ * Undo (it burned down or was swiped away). Closing the tab before then simply leaves things as
+ * they were.
  *
  * `tone` picks the icon and fuse colour. A `loading` toast stays until it is updated or
  * dismissed; `toast.promise()` shows one while work runs and turns it into a success or error
@@ -24,6 +27,13 @@ import { SwipeToast } from './swipe-toast';
  */
 
 export type ToastTone = 'default' | 'success' | 'error' | 'warning' | 'info' | 'loading';
+
+export interface ToastAction {
+  label: string;
+  onClick?: () => void;
+  /** In-app or absolute path; resolved against the current org when it starts with `/` and looks local. */
+  href?: string;
+}
 
 export interface ToastInput {
   title: ReactNode;
@@ -35,8 +45,8 @@ export interface ToastInput {
   undo?: () => void;
   /** Runs when the toast closes any way other than Undo. */
   commit?: () => void;
-  /** A labelled button other than Undo, e.g. "Open" or "Retry". */
-  action?: { label: string; onClick: () => void };
+  /** A labelled button other than Undo, e.g. "Open", "Retry", or "Set up the SDK". */
+  action?: ToastAction;
   duration?: number;
 }
 
@@ -59,9 +69,11 @@ export interface ToastApi {
   update: (id: number, input: Partial<ToastInput>) => void;
   dismiss: (id: number) => void;
   success: (title: ReactNode, description?: ReactNode) => number;
-  error: (title: ReactNode, description?: ReactNode) => number;
+  error: (title: ReactNode, description?: ReactNode, action?: ToastAction) => number;
   warning: (title: ReactNode, description?: ReactNode) => number;
   promise: <T>(work: Promise<T>, messages: PromiseMessages<T>) => Promise<T>;
+  /** Error toast from any thrown value, with friendly copy and a setup action when relevant. */
+  fromError: (error: unknown, title?: string) => number;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -94,13 +106,42 @@ function defaultDuration(input: ToastInput): number {
   return 3500;
 }
 
+/** Strip values that would render as the words "null" / "undefined" in a toast. */
+function cleanNode(value: ReactNode): ReactNode | undefined {
+  if (value === null || value === undefined || value === false) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return undefined;
+    return trimmed;
+  }
+  if (typeof value === 'number' && Number.isNaN(value)) return undefined;
+  return value;
+}
+
 /** The text of an error worth showing: the API's safe message, never a stack. */
 export function errorMessage(error: unknown, fallback = 'Something went wrong.'): string {
-  if (error && typeof error === 'object' && 'body' in error) {
-    const body = (error as { body?: { message?: unknown } }).body;
-    if (typeof body?.message === 'string' && body.message) return body.message;
+  return mapErrorMessage(error, fallback);
+}
+
+/** Prefix an in-app path with the current org slug when we are under `/app/:slug`. */
+function resolveHref(href: string | undefined): string | undefined {
+  if (!href) return undefined;
+  if (/^https?:\/\//i.test(href)) return href;
+  if (
+    href.startsWith('/docs') ||
+    href.startsWith('/login') ||
+    href.startsWith('/signup') ||
+    href.startsWith('/app/') ||
+    href.startsWith('/status') ||
+    href.startsWith('/changelog')
+  ) {
+    return href;
   }
-  return fallback;
+  if (typeof window !== 'undefined' && href.startsWith('/')) {
+    const match = window.location.pathname.match(/^\/app\/([^/]+)/);
+    if (match?.[1]) return `/app/${match[1]}${href}`;
+  }
+  return href;
 }
 
 export function Toaster({ children }: { children: ReactNode }) {
@@ -110,14 +151,23 @@ export function Toaster({ children }: { children: ReactNode }) {
 
   const show = useCallback((input: ToastInput) => {
     const id = nextId++;
-    setEntries((current) => [...current.slice(-4), { ...input, id, open: true, version: 0 }]);
+    const title = cleanNode(input.title) ?? 'Notice';
+    const description = cleanNode(input.description);
+    setEntries((current) => [
+      ...current.slice(-4),
+      { ...input, title, description, id, open: true, version: 0 },
+    ]);
     return id;
   }, []);
   const update = useCallback((id: number, input: Partial<ToastInput>) => {
     setEntries((current) =>
-      current.map((entry) =>
-        entry.id === id ? { ...entry, ...input, version: entry.version + 1 } : entry,
-      ),
+      current.map((entry) => {
+        if (entry.id !== id) return entry;
+        const next = { ...entry, ...input, version: entry.version + 1 };
+        if ('title' in input) next.title = cleanNode(input.title) ?? entry.title;
+        if ('description' in input) next.description = cleanNode(input.description);
+        return next;
+      }),
     );
   }, []);
   const dismiss = useCallback((id: number) => {
@@ -133,8 +183,20 @@ export function Toaster({ children }: { children: ReactNode }) {
     fn.update = update;
     fn.dismiss = dismiss;
     fn.success = (title, description) => show({ title, description, tone: 'success' });
-    fn.error = (title, description) => show({ title, description, tone: 'error' });
+    fn.error = (title, description, action) =>
+      show({ title, description, tone: 'error', ...(action ? { action } : {}) });
     fn.warning = (title, description) => show({ title, description, tone: 'warning' });
+    fn.fromError = (error, title) => {
+      const mapped = friendlyError(error);
+      return show({
+        title: title ?? mapped.title,
+        description: mapped.description,
+        tone: 'error',
+        ...(mapped.action
+          ? { action: { label: mapped.action.label, href: mapped.action.href } }
+          : {}),
+      });
+    };
     fn.promise = async (work, messages) => {
       const id = show({
         title: messages.loading,
@@ -152,14 +214,18 @@ export function Toaster({ children }: { children: ReactNode }) {
         });
         return value;
       } catch (error) {
+        const mapped = friendlyError(error);
         update(id, {
           tone: 'error',
           title:
             typeof messages.error === 'function'
               ? messages.error(error)
-              : (messages.error ?? 'That didn’t work'),
-          description: errorMessage(error),
+              : (messages.error ?? mapped.title),
+          description: mapped.description,
           duration: 7000,
+          ...(mapped.action
+            ? { action: { label: mapped.action.label, href: mapped.action.href } }
+            : {}),
         });
         throw error;
       }
@@ -172,28 +238,37 @@ export function Toaster({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-label="Notifications"
-        className="pointer-events-none fixed right-4 bottom-[calc(16px+env(safe-area-inset-bottom,0px))] z-50 flex w-[min(356px,calc(100vw-32px))] flex-col items-end sm:right-6 sm:bottom-6"
+        className="pointer-events-none fixed top-[calc(12px+env(safe-area-inset-top,0px))] right-4 z-50 flex w-[min(356px,calc(100vw-32px))] flex-col items-end sm:top-4 sm:right-6"
       >
         {entries.map((entry) => {
           const tone = entry.tone ?? 'default';
+          const href = resolveHref(entry.action?.href); // runtime path, not React context
           const actionLabel = entry.undo ? 'Undo' : (entry.action?.label ?? '');
+          const onAction = entry.undo
+            ? entry.undo
+            : entry.action?.onClick
+              ? entry.action.onClick
+              : undefined;
           return (
             <div key={entry.id} className="pointer-events-auto w-full">
               <SwipeToast
                 key={entry.version}
                 inline
+                edge="top"
                 open={entry.open}
                 icon={ICONS[tone]}
                 title={entry.title}
                 description={
                   entry.progress !== undefined ? (
                     <ToastProgress value={entry.progress} description={entry.description} />
+                  ) : href && !entry.undo ? (
+                    <ToastDescriptionWithLink description={entry.description} href={href} label={entry.action!.label} />
                   ) : (
                     entry.description
                   )
                 }
-                actionLabel={actionLabel}
-                onAction={entry.undo ?? entry.action?.onClick}
+                actionLabel={entry.undo || entry.action?.onClick ? actionLabel : ''}
+                onAction={onAction}
                 duration={defaultDuration(entry)}
                 dismissible={tone !== 'loading'}
                 background="var(--color-tip)"
@@ -210,6 +285,28 @@ export function Toaster({ children }: { children: ReactNode }) {
         })}
       </div>
     </ToastContext.Provider>
+  );
+}
+
+function ToastDescriptionWithLink({
+  description,
+  href,
+  label,
+}: {
+  description?: ReactNode;
+  href: string;
+  label: string;
+}) {
+  return (
+    <span className="flex flex-col gap-1">
+      {description ? <span>{description}</span> : null}
+      <Link
+        href={href}
+        className="font-medium text-tip-fg underline underline-offset-2 hover:opacity-90"
+      >
+        {label}
+      </Link>
+    </span>
   );
 }
 
