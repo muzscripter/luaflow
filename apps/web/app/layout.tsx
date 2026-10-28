@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { siteUrl } from '@/lib/site-url';
 
 const description =
-  'Powerful for studios, easy for everyone who ships. Analytics, Market discovery, live ops and AI agents for Roblox — with every change waiting for your approval.';
+  'Plan updates, coordinate your team, watch how your Roblox games perform and let AI handle the operational work, with every change waiting for your approval.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),

@@ -88,7 +88,7 @@ export function SiteHeader() {
         >
           {signedIn ? (
             <Button asChild variant="primary" size="md">
-              <Link href="/app">Open workspace</Link>
+              <Link href="/app">Continue to dashboard</Link>
             </Button>
           ) : (
             <>
@@ -132,7 +132,7 @@ export function SiteHeader() {
           ))}
           {signedIn ? (
             <Button asChild variant="primary" size="lg" className="mt-3 w-full">
-              <Link href="/app">Open workspace</Link>
+              <Link href="/app">Continue to dashboard</Link>
             </Button>
           ) : (
             <div className="mt-3 grid grid-cols-2 gap-2">
