@@ -14,7 +14,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
-    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts --passWithNoTests"
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
   },
   "dependencies": {
     "@luaflow/audit-log": "workspace:*",
