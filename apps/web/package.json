@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
+    "@luaflow/billing": "workspace:*",
     "@luaflow/contracts": "workspace:*",
     "@luaflow/guardian": "workspace:*",
     "@luaflow/playbook": "workspace:*",

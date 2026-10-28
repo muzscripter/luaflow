@@ -1,4 +1,5 @@
 export * from './catalog.js';
+export * from './public-catalog.js';
 export * from './entitlements.js';
 export * from './pricing.js';
 export * from './credits.js';

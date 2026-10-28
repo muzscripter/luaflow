@@ -52,6 +52,7 @@ import { entitlementsForPlan } from './entitlements.js';
 import { normalizeCode } from './access.js';
 import { giftDto, isGiftCode, newGiftCode, quoteGift } from './gifts.js';
 import { HOLD_CREDITS, PURPOSE_LABEL } from './pricing.js';
+import { buildPublicCatalog, type PublicCatalogPurchasable } from './public-catalog.js';
 import type { StaffAccess } from './staff.js';
 import type { NoticePoster } from './notices.js';
 import { verifyStripeWebhook, type StripeEvent, type StripePort } from './stripe.js';
@@ -238,43 +239,22 @@ export class BillingService {
   catalog(): BillingCatalogDto {
     const stripe = this.options.stripe;
     const prices = this.options.prices;
-    const freeAuditAllowance = this.options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
-    return {
-      plans: PLANS.map((plan) => {
-        const resolved = entitlementsForPlan(plan.id, {
-          freeAuditAllowance:
-            plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
-        });
-        return {
-          id: plan.id,
-          name: plan.name,
-          priceUsdMonthly: plan.priceUsdMonthly,
-          monthlyCredits: plan.monthlyCredits,
-          summary: plan.summary,
-          highlights: [...plan.highlights],
-          limits: { ...resolved.limits },
-          purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
-        };
-      }),
-      packs: TOP_UP_PACKS.filter((pack): pack is typeof pack & { id: CreditPackId } =>
-        (CREDIT_PACKS as readonly string[]).includes(pack.id),
-      ).map((pack) => ({
-        id: pack.id,
-        credits: pack.credits,
-        priceUsd: pack.priceUsd,
-        purchasable: stripe !== null && Boolean(prices[pack.id]),
-      })),
-      terms: {
-        purchasedValidityDays: PURCHASED_CREDIT_VALIDITY_DAYS,
-        promoValidityDays: PROMO_CREDIT_VALIDITY_DAYS,
-        trialDays: TRIAL_DAYS,
-        trialCredits: TRIAL_CREDITS,
-      },
-      holdEstimates: { ...HOLD_CREDITS },
-      freeAuditAllowance,
-      demoEnabled: this.options.demoEnabled === true,
-      earlyAccess: true,
-    };
+    const purchasable: PublicCatalogPurchasable = {};
+    if (stripe !== null) {
+      for (const plan of PLANS) {
+        if (plan.id !== 'FREE' && prices[plan.id]) purchasable[plan.id] = true;
+      }
+      for (const pack of TOP_UP_PACKS) {
+        if ((CREDIT_PACKS as readonly string[]).includes(pack.id) && prices[pack.id as CreditPackId]) {
+          purchasable[pack.id as CreditPackId] = true;
+        }
+      }
+    }
+    return buildPublicCatalog({
+      purchasable,
+      freeAuditAllowance: this.options.freeAuditAllowance,
+      demoEnabled: this.options.demoEnabled,
+    });
   }
 
   /**
