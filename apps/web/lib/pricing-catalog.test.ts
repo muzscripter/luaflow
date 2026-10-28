@@ -1,4 +1,8 @@
+import { buildPublicCatalog } from '@luaflow/billing/public-catalog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+
 import { fallbackPricingCatalog, loadPricingCatalog } from './pricing-catalog';
 
 afterEach(() => {
@@ -7,6 +11,10 @@ afterEach(() => {
 });
 
 describe('server pricing catalog', () => {
+  it('derives the offline fallback from the billing public catalog', () => {
+    expect(fallbackPricingCatalog()).toEqual(buildPublicCatalog());
+  });
+
   it('uses the private API while production browser requests stay same-origin', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('API_INTERNAL_URL', 'luaflow-api:10000');
@@ -23,7 +31,7 @@ describe('server pricing catalog', () => {
     });
   });
 
-  it('falls back to local plan config when production has no API address', async () => {
+  it('falls back to the billing catalog when production has no API address', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('API_INTERNAL_URL', '');
     vi.stubEnv('NEXT_PUBLIC_API_ORIGIN', '');
@@ -32,12 +40,7 @@ describe('server pricing catalog', () => {
 
     const catalog = await loadPricingCatalog();
     expect(fetch).not.toHaveBeenCalled();
-    expect(catalog.plans.map((plan) => plan.id)).toEqual([
-      'FREE',
-      'CREATOR',
-      'STUDIO',
-      'STUDIO_PRO',
-    ]);
+    expect(catalog).toEqual(buildPublicCatalog());
     expect(catalog.plans.every((plan) => plan.purchasable === false)).toBe(true);
     expect(catalog.earlyAccess).toBe(true);
   });

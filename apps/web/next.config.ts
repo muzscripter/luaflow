@@ -4,7 +4,7 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ['@luaflow/contracts', '@luaflow/policy'],
+  transpilePackages: ['@luaflow/billing', '@luaflow/contracts', '@luaflow/policy'],
   // Place uploads (up to 50 MB) pass through proxy.ts on their way to the API.
   experimental: { proxyClientMaxBodySize: '51mb' },
   // Releases were renamed Updates; old links and bookmarks keep working.
