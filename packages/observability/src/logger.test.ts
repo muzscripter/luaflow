@@ -29,6 +29,9 @@ describe('createLogger', () => {
         body: { email: 'a@example.com', password: 'hunter2hunter2' },
         refreshToken: 'rt-123',
         connection: { apiKey: 'key-123' },
+        challengeToken: 'mfa-challenge-token',
+        recoveryCodes: ['recovery-code-one'],
+        deviceCode: 'device-code-secret',
       },
       'request',
     );
@@ -41,6 +44,9 @@ describe('createLogger', () => {
       'hunter2hunter2',
       'rt-123',
       'key-123',
+      'mfa-challenge-token',
+      'recovery-code-one',
+      'device-code-secret',
     ]) {
       expect(output).not.toContain(secret);
     }

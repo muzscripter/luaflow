@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   UniverseIdSchema,
+  ContactRequestSchema,
   CreateOrgRequestSchema,
   LoginRequestSchema,
   OrgSlugSchema,
@@ -35,6 +36,19 @@ describe('contracts', () => {
     expect(
       CreateOrgRequestSchema.safeParse({ name: 'Bad\u0000Name', slug: 'good-slug' }).success,
     ).toBe(false);
+  });
+
+  it('rejects header-breaking characters on the contact form', () => {
+    const base = {
+      name: 'Ada',
+      email: 'ada@example.com',
+      subject: 'Hello',
+      message: 'This is a real message.',
+    };
+    expect(ContactRequestSchema.safeParse(base).success).toBe(true);
+    expect(ContactRequestSchema.safeParse({ ...base, name: 'Ada\r\nBcc: x' }).success).toBe(false);
+    expect(ContactRequestSchema.safeParse({ ...base, subject: 'Hi\nBcc: x' }).success).toBe(false);
+    expect(ContactRequestSchema.safeParse({ ...base, message: 'ok\u0000no' }).success).toBe(false);
   });
 });
 

@@ -17,12 +17,13 @@ import type { TrustService } from '@luaflow/trust';
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth } from '../../common/decorators.js';
+import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { TRUST } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const idParams = new ZodValidationPipe(TrustIdParamsSchema);
-const writeRateLimit = { max: 60, timeWindow: '1 minute' };
+const writeRateLimit = { max: 60, timeWindow: '1 minute', keyGenerator: perIdentityKey };
 
 /**
  * The ShipLua team's triage tools: reports, known issues and announcements. Every route checks

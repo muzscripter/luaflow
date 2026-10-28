@@ -16,6 +16,10 @@ const SENSITIVE_FIELDS = [
   'clientSecret',
   'codeVerifier',
   'secret',
+  'challengeToken',
+  'recoveryCodes',
+  'recoveryCode',
+  'deviceCode',
 ];
 
 /**

@@ -30,14 +30,38 @@ export const ShowcaseResponseSchema = z.object({
 });
 export type ShowcaseResponse = z.infer<typeof ShowcaseResponseSchema>;
 
+/** Names and subjects are single lines: a newline here would be an email-header injection. */
+const SingleLine = /^[^\p{Cc}]+$/u;
+/** Message bodies may contain tabs and line breaks, and nothing else from the control range. */
+const BodyControlChar = /[^\P{Cc}\t\n\r]/u;
+
 export const ContactRequestSchema = z
   .object({
-    name: z.string().trim().min(1, 'Enter your name').max(100),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Enter your name')
+      .max(100)
+      .regex(SingleLine, 'Name contains invalid characters'),
     email: z.email('Enter a valid email').max(254),
-    subject: z.string().trim().min(1, 'Add a subject').max(150),
-    message: z.string().trim().min(10, 'Tell us a little more').max(5000),
+    subject: z
+      .string()
+      .trim()
+      .min(1, 'Add a subject')
+      .max(150)
+      .regex(SingleLine, 'Subject contains invalid characters'),
+    message: z
+      .string()
+      .trim()
+      .min(10, 'Tell us a little more')
+      .max(5000)
+      .refine((value) => !BodyControlChar.test(value), 'The message contains invalid characters'),
     /** Honeypot field: hidden from people, filled by bots. */
-    website: z.string().max(200).optional(),
+    website: z
+      .string()
+      .max(200)
+      .regex(/^[^\p{Cc}]*$/u)
+      .optional(),
   })
   .strict();
 export type ContactRequest = z.infer<typeof ContactRequestSchema>;

@@ -8,11 +8,12 @@ import type { InboxService } from '@luaflow/trust';
 import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth } from '../../common/decorators.js';
+import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { INBOX } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
-const markRateLimit = { max: 120, timeWindow: '1 minute' };
+const markRateLimit = { max: 120, timeWindow: '1 minute', keyGenerator: perIdentityKey };
 
 /** A signed-in person's inbox. Release notes are What's new, not inbox items. */
 @Controller('inbox')
