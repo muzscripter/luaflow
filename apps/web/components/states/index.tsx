@@ -1,5 +1,6 @@
 import { AlertTriangle, Lock, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { LogoMark } from '@/components/brand';
 import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { cn } from '@/lib/cn';
 
@@ -33,15 +34,19 @@ export function EmptyState({
   children,
   action,
   className,
+  brand = false,
 }: {
   title: string;
   icon?: LucideIcon;
   children?: ReactNode;
   action?: ReactNode;
   className?: string;
+  /** When true (or when no Lucide icon is passed), show the shipLua moon mark. */
+  brand?: boolean;
 }) {
   // A spotlight card: a soft light and a field of dots follow the pointer, so an empty view
   // still feels alive. Content sits above the light (relative z-20), as in the source.
+  const showBrand = brand || !Icon;
   return (
     <CardSpotlight
       radius={280}
@@ -50,7 +55,11 @@ export function EmptyState({
         className,
       )}
     >
-      {Icon ? (
+      {showBrand ? (
+        <div className="relative z-20 mb-4 flex size-10 items-center justify-center rounded-lg bg-surface-2 shadow-panel">
+          <LogoMark className="size-5" />
+        </div>
+      ) : Icon ? (
         <div className="relative z-20 mb-4 flex size-10 items-center justify-center rounded-lg bg-surface-2 shadow-panel">
           <Icon className="size-4.5 text-accent" aria-hidden />
         </div>

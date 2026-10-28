@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { siteUrl } from '@/lib/site-url';
 
 const description =
-  'Plan updates, coordinate your team, watch how your Roblox games perform and let AI handle the operational work, with every change waiting for your approval.';
+  'Powerful for studios, easy for everyone who ships. Analytics, Market discovery, live ops and AI agents for Roblox — with every change waiting for your approval.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -22,7 +22,11 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     description,
   },
-  icons: { icon: '/icon.svg' },
+  // Favicon is public/icon.svg (moon + star). apple-icon.png is also discovered from app/.
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export const viewport: Viewport = {

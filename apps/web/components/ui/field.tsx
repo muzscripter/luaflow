@@ -15,10 +15,17 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return <input className={cn(control, 'h-9', className)} {...props} />;
 }
 
+/** Options use semantic tokens so the open list stays readable in light and dark themes. */
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <span className={cn('relative block', className)}>
-      <select className={cn(control, 'h-9 appearance-none pr-8')} {...props} />
+      <select
+        className={cn(
+          control,
+          'field-select h-9 appearance-none pr-8 [&>option]:bg-surface [&>option]:text-fg',
+        )}
+        {...props}
+      />
       <ChevronDown
         aria-hidden
         className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-fg-3"

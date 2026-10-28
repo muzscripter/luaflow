@@ -103,7 +103,8 @@ export function WriteDocDialog({
                     setOpen(false);
                     toast({
                       title: 'Writing your doc',
-                      description: 'It appears in the Library when the answer is done.',
+                      description:
+                        'Queued for a worker, then runs with live steps — no fake progress. It appears in the Library when the answer finishes.',
                     });
                     router.push(href(`/ai?c=${conversationId}`));
                   },
