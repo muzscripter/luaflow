@@ -573,7 +573,8 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
                             id={`item-${item.id}`}
                             className={cn(
                               'flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between',
-                              highlightId === item.id && 'rounded-md bg-brand/5 ring-1 ring-brand/30',
+                              highlightId === item.id &&
+                                'rounded-md bg-brand/5 ring-1 ring-brand/30',
                             )}
                           >
                             <div className="flex min-w-0 flex-1 items-start gap-2">

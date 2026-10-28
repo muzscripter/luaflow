@@ -18,9 +18,8 @@ async function settle(page: Page): Promise<void> {
 }
 
 async function seedSession(request: APIRequestContext): Promise<{
-  cookie: string;
-  cookieName: string;
-  sessionValue: string;
+  email: string;
+  password: string;
   orgSlug: string;
   projectId: string;
 }> {
@@ -51,7 +50,7 @@ async function seedSession(request: APIRequestContext): Promise<{
     data: { name: 'Playbook Studio', slug: orgSlug },
   });
   expect(org.ok(), await org.text()).toBeTruthy();
-  const orgId = (await org.json() as { org: { id: string } }).org.id;
+  const orgId = ((await org.json()) as { org: { id: string } }).org.id;
 
   const project = await request.post(`${API}/orgs/${orgId}/projects`, {
     headers: {
@@ -63,9 +62,9 @@ async function seedSession(request: APIRequestContext): Promise<{
     data: { name: 'Harbor Tycoon' },
   });
   expect(project.ok(), await project.text()).toBeTruthy();
-  const projectId = (await project.json() as { project: { id: string } }).project.id;
+  const projectId = ((await project.json()) as { project: { id: string } }).project.id;
 
-  return { cookie, cookieName, sessionValue: session!, orgSlug, projectId };
+  return { email, password, orgSlug, projectId };
 }
 
 test.describe('playbook checklist rework', () => {
@@ -74,12 +73,19 @@ test.describe('playbook checklist rework', () => {
   });
 
   test('capture playbook surfaces', async ({ page, request, baseURL }, testInfo) => {
-    test.skip(!process.env.PLAYWRIGHT_APP_STACK, 'Set PLAYWRIGHT_APP_STACK=1 with API + DB running');
+    test.skip(
+      !process.env.PLAYWRIGHT_APP_STACK,
+      'Set PLAYWRIGHT_APP_STACK=1 with API + DB running',
+    );
     test.setTimeout(120_000);
 
-    const { orgSlug, projectId } = await seedSession(request);
-    const { cookies } = await request.storageState();
-    await page.context().addCookies(cookies);
+    const { email, password, orgSlug, projectId } = await seedSession(request);
+
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.getByLabel(/^Email$/i).fill(email);
+    await page.getByLabel(/^Password$/i).fill(password);
+    await page.getByRole('button', { name: /log in/i }).click();
+    await page.waitForURL(/\/app\//, { timeout: 60_000 });
 
     await page.goto(`/app/${orgSlug}/experiences/${projectId}/playbook`, {
       waitUntil: 'domcontentloaded',

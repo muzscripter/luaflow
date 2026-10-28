@@ -12,9 +12,7 @@ export const PLAYBOOK_STATUS_LABEL: Record<
 
 export type PlaybookRowStatus = 'open' | 'done' | 'missing' | 'na';
 
-export function playbookRowStatus(
-  value: PlaybookAnswerValueDto | undefined,
-): PlaybookRowStatus {
+export function playbookRowStatus(value: PlaybookAnswerValueDto | undefined): PlaybookRowStatus {
   if (value === undefined) return 'open';
   if (value === 'YES') return 'done';
   if (value === 'NOT_A_FIT') return 'na';
@@ -40,9 +38,6 @@ export function playbookAnswerOptions(trait: boolean): {
   ];
 }
 
-export function playbookAnswerLabel(
-  value: PlaybookAnswerValueDto,
-  trait: boolean,
-): string {
+export function playbookAnswerLabel(value: PlaybookAnswerValueDto, trait: boolean): string {
   return playbookAnswerOptions(trait).find((o) => o.value === value)?.label ?? value;
 }
