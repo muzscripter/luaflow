@@ -96,7 +96,7 @@ export function ContributionHeatmap({ data }: { data: ContributionsDto }) {
             </div>
             <div
               role="img"
-              aria-label={`${data.total} contributions between ${data.from} and ${data.to}`}
+              aria-label={`${data.total} things done in this studio between ${data.from} and ${data.to}`}
               className="flex gap-[3px]"
             >
               {columns.map((column, index) => (
@@ -105,7 +105,7 @@ export function ContributionHeatmap({ data }: { data: ContributionsDto }) {
                     cell ? (
                       <span
                         key={cell.day}
-                        title={`${cell.count === 0 ? 'No' : cell.count} contribution${cell.count === 1 ? '' : 's'} on ${longDate(cell.day)}`}
+                        title={`${cell.count === 0 ? 'No' : cell.count} thing${cell.count === 1 ? '' : 's'} done on ${longDate(cell.day)}`}
                         className={cn('size-[11px] rounded-[3px]', LEVELS[level(cell.count, max)])}
                       />
                     ) : (
