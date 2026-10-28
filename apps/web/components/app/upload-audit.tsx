@@ -42,8 +42,7 @@ export function UploadAudit({
   const usage = useAiReviewUsage(org.id, canReview);
   const left = usage.data ? Math.max(0, usage.data.limit - usage.data.used) : 0;
   const freeLeft = usage.data?.freeAudit.remaining ?? 0;
-  const offerReview =
-    canReview && usage.data?.available === true && (left > 0 || freeLeft > 0);
+  const offerReview = canReview && usage.data?.available === true && (left > 0 || freeLeft > 0);
   const [aiReview, setAiReview] = useState(false);
   // Sending code to the AI provider is opt-in; the choice is remembered on this browser.
   useEffect(() => {

@@ -49,10 +49,7 @@ export interface ReviewScheduler {
 export interface FreeAuditMeter {
   tryConsume(tx: TransactionClient, orgId: string): Promise<boolean>;
   refund(tx: TransactionClient, orgId: string): Promise<void>;
-  balance(
-    tx: TransactionClient,
-    orgId: string,
-  ): Promise<{ remaining: number; granted: number }>;
+  balance(tx: TransactionClient, orgId: string): Promise<{ remaining: number; granted: number }>;
   /** Optional platform-wide 24h check before consuming. */
   assertGlobalCap?: () => Promise<void>;
 }

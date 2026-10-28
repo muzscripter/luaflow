@@ -139,8 +139,8 @@ export default async function PricingPage() {
           </div>
         ) : (
           <p className="mt-16 text-center text-sm text-fg-3">
-            Plan details could not be loaded right now. Create a workspace to see live limits, or try
-            again shortly.
+            Plan details could not be loaded right now. Create a workspace to see live limits, or
+            try again shortly.
           </p>
         )}
 

@@ -239,7 +239,8 @@ export class BillingService {
     return {
       plans: PLANS.map((plan) => {
         const resolved = entitlementsForPlan(plan.id, {
-          freeAuditAllowance: plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
+          freeAuditAllowance:
+            plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
         });
         return {
           id: plan.id,
@@ -283,7 +284,10 @@ export class BillingService {
   ): Promise<{ demoUntil: string }> {
     await this.authorizer.assertAllowed(ctx, 'billing.manage');
     if (!this.options.demoEnabled) {
-      throw new AppError('provider_unavailable', 'The limited demo is not available on this server.');
+      throw new AppError(
+        'provider_unavailable',
+        'The limited demo is not available on this server.',
+      );
     }
     const days = this.options.demoDurationDays ?? 7;
     const now = this.clock();
@@ -342,7 +346,8 @@ export class BillingService {
     }
     return entitlementsForPlan(best, {
       demo,
-      freeAuditAllowance: best === 'FREE' ? freeAuditAllowance : planById(best).limits.freeAuditCredits,
+      freeAuditAllowance:
+        best === 'FREE' ? freeAuditAllowance : planById(best).limits.freeAuditCredits,
     });
   }
 

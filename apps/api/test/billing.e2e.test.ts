@@ -68,7 +68,10 @@ describe('billing API', () => {
       freeAuditAllowance: 2,
       earlyAccess: true,
     });
-    expect(catalog.json<{ plans: { id: string; limits: { marketOpportunities: number } }[] }>().plans[0]?.limits.marketOpportunities).toBe(3);
+    expect(
+      catalog.json<{ plans: { id: string; limits: { marketOpportunities: number } }[] }>().plans[0]
+        ?.limits.marketOpportunities,
+    ).toBe(3);
 
     const unverified = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/checkout`, {
       kind: 'credits',

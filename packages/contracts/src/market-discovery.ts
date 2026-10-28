@@ -271,9 +271,7 @@ export const MARKET_UNLOCK_FEATURES = [
 ] as const;
 export const MarketUnlockFeatureSchema = z.enum(MARKET_UNLOCK_FEATURES);
 export type MarketUnlockFeature = z.infer<typeof MarketUnlockFeatureSchema>;
-export const MarketUnlockQuerySchema = z
-  .object({ feature: MarketUnlockFeatureSchema })
-  .strict();
+export const MarketUnlockQuerySchema = z.object({ feature: MarketUnlockFeatureSchema }).strict();
 export type MarketUnlockQuery = z.infer<typeof MarketUnlockQuerySchema>;
 
 export const MarketUnlockSchema = z.object({

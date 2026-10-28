@@ -50,9 +50,7 @@ export function entitlementsForPlan(
 ): ResolvedEntitlements {
   const base = planById(plan).limits;
   const freeAudit =
-    options.freeAuditAllowance !== undefined
-      ? options.freeAuditAllowance
-      : base.freeAuditCredits;
+    options.freeAuditAllowance !== undefined ? options.freeAuditAllowance : base.freeAuditCredits;
   let limits: PlanLimits = { ...base, freeAuditCredits: freeAudit };
   const demo = options.demo === true;
   if (demo) {

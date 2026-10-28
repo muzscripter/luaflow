@@ -1,7 +1,4 @@
-import {
-  MARKET_LOCKED_PREVIEW_COUNT,
-  marketUnlock,
-} from '@luaflow/billing';
+import { MARKET_LOCKED_PREVIEW_COUNT, marketUnlock } from '@luaflow/billing';
 import type {
   MarketLockedOpportunityTeaser,
   MarketOpportunitiesResponse,
