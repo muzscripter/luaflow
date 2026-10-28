@@ -43,3 +43,8 @@ export function useOrg(): OrgContextValue {
   }
   return value;
 }
+
+/** Null outside an org layout (site, auth, and the root providers around Toaster). */
+export function useOrgOptional(): OrgContextValue | null {
+  return useContext(OrgContext);
+}

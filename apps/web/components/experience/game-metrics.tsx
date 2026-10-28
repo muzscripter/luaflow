@@ -41,6 +41,7 @@ import {
 import { chartValue, formatMetric, useInsights, useRefreshInsights } from '@/lib/insights';
 import { useReleases } from '@/lib/work';
 import { useExperience } from './experience-context';
+import { MetricMeaningTip } from '@/components/learn/metric-meaning';
 import { ConnectAnalyticsButton, useAnalyticsRow } from './section';
 
 /*
@@ -238,7 +239,7 @@ export function MetricKpis({
         return (
           <Kpi
             key={id}
-            label={label}
+            label={<MetricMeaningTip metricId={id} label={label} />}
             value={formatMetric(m.unit, summary.value)}
             tentative={summary.tentative}
             {...(how === 'max' ? { hint: 'Highest day in range' } : {})}

@@ -1,0 +1,19 @@
+---
+slug: ab-testing
+---
+
+## When to run a test
+
+Run an A/B test when you can name one primary metric and a clear change (UI, economy value, or difficulty). Prefer a [remote config](/docs/remote-configs) for a global switch with no variants.
+
+## How shipLua assigns players
+
+Variants are sticky for the life of the experiment. Assignment happens in the experience through the SDK. Do not ship a second overlapping test on the same surface without a plan for interactions.
+
+## Reading a result
+
+- Decide the primary metric before launch (retention, conversion, revenue per player).
+- Wait for the planned sample; early peeking invents winners.
+- Record a decision in the experiment so the studio history stays honest.
+
+Walkthrough: [A/B testing](/docs/ab-testing).

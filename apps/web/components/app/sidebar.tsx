@@ -12,6 +12,7 @@ import {
   ChevronRight,
   CircleHelp,
   CreditCard,
+  FileText,
   Gift,
   Activity,
   LayoutGrid,
@@ -705,8 +706,14 @@ function HelpMenu({ rail }: { rail: boolean }) {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href="/docs">
+            <Link href={href('/learn')}>
               <BookOpen className="size-3.5" aria-hidden />
+              Learn
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href="/docs">
+              <FileText className="size-3.5" aria-hidden />
               Docs
             </Link>
           </DropdownMenu.Item>

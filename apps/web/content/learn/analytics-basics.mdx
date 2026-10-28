@@ -1,0 +1,25 @@
+---
+slug: analytics-basics
+---
+
+## Two sources of truth
+
+shipLua never mixes **Roblox analytics** with **SDK events**. Roblox numbers are daily, cover every player, and the latest day may be marked projected. SDK numbers arrive in seconds and only cover what you track. Every chart says which source it uses.
+
+Start with three questions:
+
+1. Who is playing today? (daily players, peak concurrent)
+2. Who comes back? (D1 / D7 retention)
+3. Who pays, and for what? (Robux, top products)
+
+## Connect before you optimise
+
+If Roblox analytics are empty, [connect Roblox](/docs/connect-roblox) for that experience. If funnels and custom events are empty, [install the SDK](/docs/install-sdk) and send a first live event from a published place.
+
+## How to read a chart
+
+- Prefer ranges of at least seven days before judging a change.
+- Mark release days on the trend so a spike has a story.
+- Treat projected Roblox points as provisional; wait a day before shipping a decision on them.
+
+See also the [getting started guide](/docs) and [track events](/docs/track-events).

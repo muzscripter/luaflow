@@ -483,7 +483,9 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
                 });
                 toast.success(
                   'Funnel saved',
-                  `“${created.name}” is in Saved funnels. The menu stays on it after a reload.`,
+                  created.name
+                    ? `“${created.name}” is in Saved funnels. The menu stays on it after a reload.`
+                    : 'It is in Saved funnels. The menu stays on it after a reload.',
                 );
                 setOrigin('saved');
                 appliedSaved.current = created.id;

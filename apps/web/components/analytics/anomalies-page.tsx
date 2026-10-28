@@ -9,7 +9,6 @@ import { AnalyticsPageShell } from '@/components/analytics/page-shell';
 import { PillGroup } from '@/components/analytics/pill-group';
 import { SourceBadge } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
-import { errorText } from '@/components/analytics/dialog';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
@@ -138,8 +137,7 @@ function AnomalyRow({
     update.mutate(
       { id: anomaly.id, status },
       {
-        onError: (error) =>
-          toast({ title: 'The anomaly was not updated', description: errorText(error) }),
+        onError: (error) => toast.fromError(error, 'The anomaly was not updated'),
       },
     );
   }

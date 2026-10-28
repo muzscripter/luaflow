@@ -6,7 +6,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api-errors';
 import { cn } from '@/lib/cn';
 import { formText } from '@/lib/form';
 
@@ -68,8 +68,7 @@ export function DialogActions({ pending, submitLabel }: { pending: boolean; subm
   );
 }
 
-export const errorText = (error: unknown) =>
-  error instanceof ApiError ? error.body.message : 'Something went wrong. Try again.';
+export const errorText = (error: unknown) => errorMessage(error);
 
 /** Name and visibility for a saved query or funnel. */
 export function SaveDialog({

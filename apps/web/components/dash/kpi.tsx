@@ -12,7 +12,8 @@ import type { DashState } from './state';
 export const TENTATIVE_HINT = 'Roblox marks some recent points as projected';
 
 export interface KpiProps {
-  label: string;
+  /** Short name for the tile; may include a “what this means” tip. */
+  label: ReactNode;
   /** Already formatted, e.g. "1,204" or "2.3%". */
   value: ReactNode;
   delta?: DeltaBadgeProps;
@@ -69,9 +70,9 @@ function KpiBody(props: KpiProps) {
   } = props;
   return (
     <>
-      <span className="block truncate text-2xs font-medium text-fg-3">{label}</span>
+      <span className="block min-w-0 text-2xs font-medium text-fg-3">{label}</span>
       {state === 'loading' ? (
-        <span className="mt-1.5 block" role="status" aria-label={`Loading ${label}`}>
+        <span className="mt-1.5 block" role="status" aria-label="Loading metric">
           <Skeleton className="h-6 w-20" />
         </span>
       ) : state === 'ready' ? (
