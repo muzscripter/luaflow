@@ -1,8 +1,8 @@
-# GameAnalytics competitor research (for ShipLua)
+# GameAnalytics competitor research (for shipLua)
 
 Researched 2026-10-27 from public marketing pages and docs.gameanalytics.com, read through a summarising fetch tool. I did not sign in to the GameAnalytics web tool. Anything about in-app screens that the public docs do not describe is marked **[not verified]**. Claims that come only from marketing pages are marked **[marketing]**.
 
-Note: the task calls the product ShipLua. The repo's CLAUDE.md calls it LuaFlow. Both names mean the same product here.
+Note: the task calls the product shipLua. The repo's CLAUDE.md calls it LuaFlow. Both names mean the same product here.
 
 ## 0. Sources and fetch status
 

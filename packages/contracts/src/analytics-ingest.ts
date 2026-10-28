@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { IdSchema } from './common.js';
 
-// ───────────── ShipLua SDK wire format (game server → POST /v1/ingest/events) ─────────────
+// ───────────── shipLua SDK wire format (game server → POST /v1/ingest/events) ─────────────
 // The SDK runs only on Roblox game servers. A batch is authenticated with an ingest key
 // (`Authorization: Bearer slk_...`); the key decides the experience and environment, never
 // the body. Every string is length-limited; unknown keys fail.

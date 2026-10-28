@@ -19,6 +19,7 @@ export const REVIEWS = Symbol('REVIEWS');
 export const FIXES = Symbol('FIXES');
 export const SHOWCASE = Symbol('SHOWCASE');
 export const CONTACT = Symbol('CONTACT');
+export const WAITLIST = Symbol('WAITLIST');
 export const WORK = Symbol('WORK');
 export const SOCIAL = Symbol('SOCIAL');
 export const LIVE_STATS = Symbol('LIVE_STATS');

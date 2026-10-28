@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 /*
  * A conversation checkpoint, drawn as a labelled rule between messages. After the Checkpoint
  * pattern in Vercel's AI Elements (https://elements.ai-sdk.dev, Apache-2.0). It marks a point in
- * this chat only: restoring hides later messages from ShipLua and winds its notes back. It is not
+ * this chat only: restoring hides later messages from shipLua and winds its notes back. It is not
  * a Git checkpoint and never touches tasks, plans, releases or code, and the copy says so.
  */
 export function Checkpoint({

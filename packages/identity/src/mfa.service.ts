@@ -56,7 +56,7 @@ export class MfaService implements SecondFactor {
     options: MfaServiceOptions = {},
   ) {
     this.clock = options.clock ?? systemClock;
-    this.issuer = options.issuer ?? 'ShipLua';
+    this.issuer = options.issuer ?? 'shipLua';
   }
 
   async status(userId: string): Promise<MfaStatus> {

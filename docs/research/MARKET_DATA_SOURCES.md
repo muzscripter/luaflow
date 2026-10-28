@@ -6,7 +6,7 @@ Rules for this document:
 
 - **Verified** means read on the cited page, or a live response fetched on 2026-10-27 (WebFetch; direct `curl` from this environment is blocked by the proxy).
 - **UNVERIFIED** means no official page says it. Do not build on it without a spike.
-- Nothing here needs a `.ROBLOSECURITY` cookie. Every recommended call is unauthenticated, or uses ShipLua's own Open Cloud API key.
+- Nothing here needs a `.ROBLOSECURITY` cookie. Every recommended call is unauthenticated, or uses shipLua's own Open Cloud API key.
 
 ## 1. Summary
 

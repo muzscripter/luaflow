@@ -108,7 +108,7 @@ function ReconnectAnalytics({ row }: { row: AnalyticsAccessRowDto }) {
   );
 }
 
-/** Every experience in the studio and whether ShipLua can read its Roblox analytics. */
+/** Every experience in the studio and whether shipLua can read its Roblox analytics. */
 export function AnalyticsAccessList() {
   const { org, can } = useOrg();
   const access = useAnalyticsAccess(org.id, can('analytics.read'));
@@ -118,7 +118,7 @@ export function AnalyticsAccessList() {
       <header className="border-b border-line px-4 py-2.5">
         <h2 className="text-sm font-medium">Analytics access</h2>
         <p className="mt-0.5 text-xs text-fg-3">
-          Whether ShipLua can read each experience’s Roblox analytics, and who has to approve it if
+          Whether shipLua can read each experience’s Roblox analytics, and who has to approve it if
           not.
         </p>
       </header>

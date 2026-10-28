@@ -827,7 +827,7 @@ function UserMenu({ rail }: { rail: boolean }) {
             <DropdownMenu.Item asChild className={menuItem}>
               <Link href="/app/admin">
                 <ShieldCheck className="size-3.5" aria-hidden />
-                ShipLua admin
+                shipLua admin
               </Link>
             </DropdownMenu.Item>
           ) : null}

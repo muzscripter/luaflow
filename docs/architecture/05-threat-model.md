@@ -134,10 +134,10 @@ Untrusted inputs: everything from the browser, webhook bodies until verified, ev
 
 ## 8. Residual risks and open items
 
-| Risk                                | Status                                                                                                |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Roblox OAuth is Beta and may change | adapters have contract tests; monitor docs; API-key path as fallback                                  |
-| 10-user OAuth cap before review     | business blocker for launch, tracked in plan                                                          |
-| RLS not in Phase 1                  | mitigated by composite FKs + repository filters + isolation tests; RLS in Phase 2                     |
-| Email delivery not in Phase 1       | email verification and password reset ship with the mailer in Phase 2; Phase 1 marks users unverified |
+| Risk                                | Status                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Roblox OAuth is Beta and may change | adapters have contract tests; monitor docs; API-key path as fallback                                              |
+| 10-user OAuth cap before review     | business blocker for launch, tracked in plan                                                                      |
+| RLS not in Phase 1                  | mitigated by composite FKs + repository filters + isolation tests; RLS in Phase 2                                 |
+| Email delivery not in Phase 1       | email verification and password reset ship with the mailer in Phase 2; Phase 1 marks users unverified             |
 | MFA                                 | TOTP + recovery codes live when `SHIPLUA_KMS_KEYS` is set; required for OWNER/ADMIN (and platform admin sessions) |

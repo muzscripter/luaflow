@@ -259,7 +259,7 @@ const EMPTY_TITLE: Record<Filter, string> = {
   archived: 'Nothing archived',
 };
 const EMPTY_TEXT: Record<Filter, string> = {
-  all: 'Replies, invitations and messages from the ShipLua team show up here.',
+  all: 'Replies, invitations and messages from the shipLua team show up here.',
   unread: 'You have read everything. New messages will show up here.',
   archived: 'Archive a message to move it out of your inbox. It stays here.',
 };

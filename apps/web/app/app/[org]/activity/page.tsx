@@ -227,7 +227,7 @@ export default function ActivityPage() {
                       className="w-48 [&_.field-select]:h-8 [&_.field-select]:text-[13px]"
                     >
                       <option value="everyone">Everyone</option>
-                      <option value="agents">Agents and ShipLua</option>
+                      <option value="agents">Agents and shipLua</option>
                       {(members.data ?? []).map((m) => (
                         <option key={m.userId} value={m.userId}>
                           {m.displayName}
@@ -276,7 +276,7 @@ function describe(entry: AuditLogEntry): string {
 
 function actorName(entry: AuditLogEntry, names: Map<string, string>) {
   if (entry.actorType === 'SYSTEM') {
-    return 'ShipLua';
+    return 'shipLua';
   }
   if (entry.actorType === 'AGENT') {
     return 'Agent';

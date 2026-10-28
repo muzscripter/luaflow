@@ -81,7 +81,7 @@ export function DiscoverPage() {
   return (
     <MarketShell
       title="Market"
-      description="Find Roblox games that are taking off, see why, and follow them. Built from ShipLua's own readings of Roblox's public numbers."
+      description="Find Roblox games that are taking off, see why, and follow them. Built from shipLua's own readings of Roblox's public numbers."
       meta={
         data ? (
           <MarketMeta isDemo={data.isDemo} tracked={data.tracked} observedAt={data.observedAt} />

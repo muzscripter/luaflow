@@ -1,6 +1,6 @@
-# ShipLua documents
+# shipLua documents
 
-ShipLua was called LuaFlow during early development; the design documents below keep that name.
+shipLua was called LuaFlow during early development; the design documents below keep that name.
 
 ## Operations
 

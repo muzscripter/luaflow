@@ -1,5 +1,5 @@
 --!strict
--- A tiny test harness for the pure ShipLua modules, run with Lune (`lune run tests/run.luau`).
+-- A tiny test harness for the pure shipLua modules, run with Lune (`lune run tests/run.luau`).
 
 local Harness = {}
 

@@ -267,7 +267,7 @@ function Intel({ d }: { d: MarketIntelDto }) {
               <h2 className="text-base font-semibold">Similar and competing games</h2>
               <p className="text-xs text-fg-3">
                 {d.similarSource === 'related'
-                  ? "From Roblox's own related-games list, limited to games ShipLua tracks."
+                  ? "From Roblox's own related-games list, limited to games shipLua tracks."
                   : `Tracked games in the same ${g.subgenre ? 'tag' : 'genre'}, biggest first.`}
               </p>
             </div>

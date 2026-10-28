@@ -193,7 +193,7 @@ describe('SocialSignInService', () => {
     expect((stolen as SocialSignInError).code).toBe('identity_in_use');
     expect((stolen as SocialSignInError).intent).toBe('link');
 
-    // One Roblox account per ShipLua account: a second one is refused, not added.
+    // One Roblox account per shipLua account: a second one is refused, not added.
     const second = await rejection(signInWith(roblox, robloxProfile(), { link: userId }));
     expect((second as SocialSignInError).code).toBe('provider_already_linked');
     expect((second as SocialSignInError).intent).toBe('link');

@@ -121,10 +121,10 @@ export interface BillingOverviewDto {
   metering: boolean;
   /** The next charge Stripe will make, when one is scheduled. */
   nextPayment: { date: string; amountUsd: number; reason: 'renewal' | 'trial_end' } | null;
-  /** A plan given as a gift or by the ShipLua team, while it lasts. */
+  /** A plan given as a gift or by the shipLua team, while it lasts. */
   comp: { plan: BillingPlanId; until: string; source: string } | null;
   gifts: { enabled: boolean; months: number[] };
-  /** A studio owned by the ShipLua team: no credit limits, every plan feature. */
+  /** A studio owned by the shipLua team: no credit limits, every plan feature. */
   staffAccess: boolean;
   /** Free AI-review runs left that skip the AI credit hold. */
   freeAudit: { remaining: number; granted: number };

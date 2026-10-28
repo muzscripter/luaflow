@@ -84,14 +84,13 @@ export function SocialSignIn({ next }: { next: string }) {
   const providers = useAuthProviders();
   const available = new Set(providers.data?.providers ?? []);
   const loaded = providers.data !== undefined;
-  const noneReady = loaded && available.size === 0;
-  // With at least one provider live, only live ones show; before any is set up, both are drawn
-  // switched off so the page says what is coming instead of hiding the row.
-  const shown = available.size > 0 ? ALL_PROVIDERS.filter((p) => available.has(p)) : ALL_PROVIDERS;
+  const missing = loaded ? ALL_PROVIDERS.filter((provider) => !available.has(provider)) : [];
+  // Both providers always show, on login and sign-up. One the server has no keys for stays
+  // switched off instead of disappearing, so the two pages never disagree.
   return (
     <div className="mt-6">
       <div className="grid gap-2.5">
-        {shown.map((provider) => {
+        {ALL_PROVIDERS.map((provider) => {
           const Mark = PROVIDER_MARK[provider];
           const ready = available.has(provider);
           const className =
@@ -117,9 +116,11 @@ export function SocialSignIn({ next }: { next: string }) {
           );
         })}
       </div>
-      {noneReady ? (
-        <p className="mt-2 text-xs text-fg-3">
-          Roblox and Google sign-in are not switched on for this server yet.
+      {missing.length > 0 ? (
+        <p className="mt-2 text-xs text-fg-2">
+          {missing.length === 1
+            ? `${PROVIDER_NAME[missing[0] ?? 'google']} sign-in is not switched on for this server yet.`
+            : 'Roblox and Google sign-in are not switched on for this server yet.'}
         </p>
       ) : null}
       <div className="mt-6 flex items-center gap-3 text-xs text-fg-3" aria-hidden>

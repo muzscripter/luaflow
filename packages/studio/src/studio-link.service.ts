@@ -78,7 +78,7 @@ const LAST_USED_WRITE_INTERVAL_MS = 5 * 60_000;
 /** How recent a sign-in must be to be offered as "Is this you?". */
 const NEARBY_WINDOW_MS = 10 * 60_000;
 const EXPIRED_CODE = 'That code has expired or was already used. Start again from Studio.';
-const SIGNED_OUT = 'This Studio is signed out. Connect it again from the ShipLua plugin.';
+const SIGNED_OUT = 'This Studio is signed out. Connect it again from the shipLua plugin.';
 
 function newUserCode(): string {
   let code = '';

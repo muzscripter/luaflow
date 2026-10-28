@@ -54,7 +54,7 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
     {
       key: 'roblox',
       title: 'Connect Roblox',
-      body: 'Signing in with Roblox only proves who you are. Connect Roblox to this studio so ShipLua can read players, retention and crashes. No passwords or cookies, ever.',
+      body: 'Signing in with Roblox only proves who you are. Connect Roblox to this studio so shipLua can read players, retention and crashes. No passwords or cookies, ever.',
       done: roblox,
       action: can('connection.create') ? (
         <Button asChild size="sm" variant={roblox ? 'ghost' : 'primary'}>
@@ -81,7 +81,7 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
     },
     {
       key: 'ask',
-      title: 'Ask ShipLua something',
+      title: 'Ask shipLua something',
       body: 'Try “What should I fix before the next update?” It answers from your own data and shows where each number came from.',
       done: conversations.data.length > 0,
       action: (
@@ -102,7 +102,7 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
     {
       key: 'release',
       title: 'Plan your next update',
-      body: 'Give it a name and a date. ShipLua tracks how ready it is and what changed after it shipped.',
+      body: 'Give it a name and a date. shipLua tracks how ready it is and what changed after it shipped.',
       done: hasReleases,
       action: can('release.manage') ? (
         <NewReleaseDialog

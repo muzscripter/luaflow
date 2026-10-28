@@ -87,7 +87,7 @@ export const PlaybookCheckSchema = z.object({
   answers: z.record(z.string(), PlaybookAnswerValueSchema),
   /** Suggested answers for unanswered questions; they count only once a member accepts them. */
   suggestions: z.array(PlaybookSuggestionSchema),
-  /** When ShipLua last read the place's scripts (plugin scan or upload), if ever. */
+  /** When shipLua last read the place's scripts (plugin scan or upload), if ever. */
   placeScannedAt: z.string().datetime().nullable(),
   unanswered: z.array(z.string()),
   have: z.array(z.string()),

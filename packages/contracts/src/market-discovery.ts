@@ -5,7 +5,7 @@ import { UniverseIdSchema } from './projects.js';
 
 /**
  * Market discovery: the finder, discovery sections, opportunities, game intelligence, compare,
- * studios and each member's saved games. Every number comes from ShipLua's own stored readings of
+ * studios and each member's saved games. Every number comes from shipLua's own stored readings of
  * Roblox's public endpoints; anything without enough readings is null, never estimated.
  */
 

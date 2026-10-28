@@ -89,13 +89,13 @@ export default function LogsPage() {
         title="Logs"
         help={{
           title: 'Logs',
-          body: 'System is what ShipLua did for the studio. Work log is what your coding agent did for you, and only you see it.',
+          body: 'System is what shipLua did for the studio. Work log is what your coding agent did for you, and only you see it.',
           href: '/docs/data-handling',
         }}
         description={
           section === 'work'
             ? 'What your coding agent did for you, and what’s left. Only you see your log.'
-            : 'What ShipLua did in the background for this studio and what went wrong. Messages never contain keys or tokens.'
+            : 'What shipLua did in the background for this studio and what went wrong. Messages never contain keys or tokens.'
         }
         actions={
           section === 'system' ? (
@@ -159,7 +159,7 @@ export default function LogsPage() {
             ) : items.length === 0 ? (
               <EmptyState icon={ScrollText} title="Nothing logged yet">
                 {level === 'all' && category === 'all'
-                  ? 'When ShipLua checks Roblox, refreshes metrics or runs a review, it shows up here.'
+                  ? 'When shipLua checks Roblox, refreshes metrics or runs a review, it shows up here.'
                   : 'Nothing matches these filters.'}
               </EmptyState>
             ) : (

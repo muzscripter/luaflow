@@ -31,8 +31,8 @@ const OPTIONS: { key: keyof NotificationPrefsDto; label: string; description: st
   },
   {
     key: 'productNews',
-    label: 'ShipLua announcements',
-    description: 'New features and changes to ShipLua itself. A few times a month at most.',
+    label: 'shipLua announcements',
+    description: 'New features and changes to shipLua itself. A few times a month at most.',
   },
 ];
 
@@ -53,7 +53,7 @@ export function NotificationSettings() {
         <div className="space-y-4">
           {data.emailDelivery === 'off' ? (
             <p className="rounded-md bg-bg-subtle px-3 py-2 text-xs text-fg-2 hairline">
-              ShipLua does not send these emails yet. Your choices are saved now and used as soon as
+              shipLua does not send these emails yet. Your choices are saved now and used as soon as
               it does.
             </p>
           ) : null}

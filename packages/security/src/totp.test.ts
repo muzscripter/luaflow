@@ -37,8 +37,8 @@ describe('totp', () => {
   });
 
   it('builds an otpauth URI', () => {
-    const uri = totpUri(RFC_SECRET, 'a@example.com', 'ShipLua');
-    expect(uri).toMatch(/^otpauth:\/\/totp\/ShipLua%3Aa%40example\.com\?/);
+    const uri = totpUri(RFC_SECRET, 'a@example.com', 'shipLua');
+    expect(uri).toMatch(/^otpauth:\/\/totp\/shipLua%3Aa%40example\.com\?/);
     expect(uri).toContain('secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
   });
 

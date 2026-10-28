@@ -268,7 +268,7 @@ export class StudioController {
 
   /**
    * Body: the snapshot JSON, as for checks. The signal is read again from stored data, so the
-   * problem the model sees is ShipLua's, never text from the plugin.
+   * problem the model sees is shipLua's, never text from the plugin.
    */
   @Public()
   @Post('studio/fixes')
@@ -300,7 +300,7 @@ export class StudioController {
     return { fix: await this.fixes.get(ctx, project.id, params.fixId) };
   }
 
-  /** The plugin reports what the person did with one edit; ShipLua never applies edits. */
+  /** The plugin reports what the person did with one edit; shipLua never applies edits. */
   @Public()
   @Post('studio/fixes/:fixId/proposals/:index/decision')
   @HttpCode(200)
@@ -438,7 +438,7 @@ function readScripts(body: Buffer): SourceScript[] {
   if (!parsed.success) {
     throw new AppError(
       'validation_failed',
-      'The snapshot from Studio is not in the expected format. Update the ShipLua plugin.',
+      'The snapshot from Studio is not in the expected format. Update the shipLua plugin.',
     );
   }
   return parseStudioSnapshot(parsed.data).scripts;

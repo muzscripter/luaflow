@@ -164,7 +164,7 @@ const EnvSchema = z.object({
   STRIPE_PRICE_CREDITS_1000: z.string().startsWith('price_').optional(),
   STRIPE_PRICE_CREDITS_3000: z.string().startsWith('price_').optional(),
 
-  // Platform administrators (the ShipLua team), by verified email. Empty means no /admin access.
+  // Platform administrators (the shipLua team), by verified email. Empty means no /admin access.
   PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
 });
 

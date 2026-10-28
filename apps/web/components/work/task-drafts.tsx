@@ -45,7 +45,7 @@ export function useTaskDrafts(orgId: string) {
 }
 
 /**
- * Proposals from Claude Code, Codex, Cursor or a ShipLua agent. Nothing reaches the board until
+ * Proposals from Claude Code, Codex, Cursor or a shipLua agent. Nothing reaches the board until
  * someone who can write tasks accepts it. Text here came from an AI tool, so it is shown as
  * plain text only. Dismissing hides the proposal at once and only tells the server when the
  * Undo toast closes; `onChanged` lets the caller refresh whatever list it came from.

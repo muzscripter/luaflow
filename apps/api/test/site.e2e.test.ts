@@ -64,6 +64,25 @@ describe('public website endpoints', () => {
       payload: { name: '', email: 'nope', subject: 'x', message: 'short', extra: true },
     });
     expect(bad.statusCode).toBe(400);
+    const joined = await t.http.inject({
+      method: 'POST',
+      url: '/v1/public/waitlist',
+      headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
+      payload: { email: 'Studio@Example.com', plan: 'CREATOR' },
+    });
+    expect(joined.statusCode).toBe(202);
+    const waitlist = t.mailer.last('team@example.com', 'waitlist');
+    expect(waitlist?.text).toContain('studio@example.com');
+    expect(waitlist?.text).toContain('CREATOR');
+    await expect(t.db.$queryRaw`SELECT count(*) FROM pricing_waitlist`).rejects.toThrow();
+    const botWaitlist = await t.http.inject({
+      method: 'POST',
+      url: '/v1/public/waitlist',
+      headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
+      payload: { email: 'bot@example.com', plan: 'STUDIO', website: 'https://spam.example' },
+    });
+    expect(botWaitlist.statusCode).toBe(202);
+    expect(t.mailer.sent.filter((message) => message.kind === 'waitlist')).toHaveLength(1);
     const noOrigin = await t.http.inject({
       method: 'POST',
       url: '/v1/public/contact',

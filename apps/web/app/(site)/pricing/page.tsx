@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { PricingTier } from '@/components/glossy/pricing-tier';
+import { WaitlistForm } from './waitlist-form';
 import { loadPricingCatalog } from '@/lib/pricing-catalog';
 
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'shipLua is in early access. Start free; paid plans come with a 7-day free trial when they open.',
+    'shipLua is in early access. Start free. Paid plans are on a waitlist until billing is live.',
 };
 
 function Feature({ title, detail }: { title: string; detail?: string }): ReactNode {
@@ -14,7 +15,7 @@ function Feature({ title, detail }: { title: string; detail?: string }): ReactNo
     <>
       <span className="block font-medium text-fg">{title}</span>
       {detail ? (
-        <span className="mt-0.5 block text-[13px] leading-5 text-fg-3">{detail}</span>
+        <span className="mt-0.5 block text-[13px] leading-5 text-fg-2">{detail}</span>
       ) : null}
     </>
   );
@@ -54,7 +55,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Why is everything in early access?',
-    a: 'We’re building shipLua with a small group of studios. New accounts may need an invite code, and free limits are kept small while we watch costs. Card payments are still in test mode, so paid plans open at launch and nothing is charged before then. A limited demo is separate from early access when it is turned on.',
+    a: 'We’re building shipLua with a small group of studios. New accounts may need an invite code, and free limits are kept small while we watch costs. Paid plans are not open to buy yet. Join the waitlist and nothing is charged before billing is live. A limited demo is separate from early access when it is turned on.',
   },
   {
     q: 'What happens when I run out of credits?',
@@ -81,12 +82,13 @@ export default async function PricingPage() {
           <h1 className="t-hero">Start free. Pay when the AI earns it.</h1>
           <p className="t-lead mx-auto mt-5 max-w-[56ch]">
             Analytics, tasks, LiveOps and the Studio plugin are on every plan. Plans differ in how
-            much hosted AI you get each month. Paid plans start with a 7-day free trial.
+            much hosted AI you get each month. Paid plans open from the waitlist, with a 7-day trial
+            once billing is live.
           </p>
         </div>
 
         {catalog ? (
-          <div className="mt-16 grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-16 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
             {catalog.plans.map((plan) => {
               const paid = plan.priceUsdMonthly > 0;
               const market =
@@ -97,22 +99,18 @@ export default async function PricingPage() {
                 <PricingTier
                   key={plan.id}
                   featured={plan.id === featuredId}
-                  className="site-reveal site-spotlight"
+                  className="site-spotlight h-full"
                   name={plan.name}
-                  status={paid ? 'Opens at launch' : 'Available now'}
+                  status={paid ? 'Waitlist' : 'Available now'}
                   price={`$${plan.priceUsdMonthly}`}
                   period="/ month"
                   pitch={plan.summary}
                   cta={
                     paid
-                      ? { label: 'Start free, trial later', href: '/signup' }
+                      ? { label: 'Join the waitlist', href: `#waitlist-${plan.id}` }
                       : { label: 'Create a workspace', href: '/signup' }
                   }
-                  note={
-                    paid
-                      ? `${catalog.terms.trialDays}-day free trial, ${catalog.terms.trialCredits} credits, cancel anytime.`
-                      : 'No card needed.'
-                  }
+                  note={paid ? 'No charge until billing is live.' : 'No card needed.'}
                   features={[
                     <Feature
                       key="credits"
@@ -143,6 +141,8 @@ export default async function PricingPage() {
             try again shortly.
           </p>
         )}
+
+        <WaitlistForm catalog={catalog} />
 
         <section aria-labelledby="every-plan" className="mx-auto mt-20 max-w-4xl">
           <h2
@@ -188,7 +188,7 @@ export default async function PricingPage() {
           </div>
         </section>
 
-        <p className="mt-10 text-center text-xs text-fg-3">
+        <p className="mt-10 text-center text-xs text-fg-2">
           Prices in US dollars per studio. Nothing is charged automatically during early access.
           {catalog?.demoEnabled
             ? ' A limited demo is available separately from early access.'

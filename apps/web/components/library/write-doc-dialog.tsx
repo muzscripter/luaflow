@@ -82,7 +82,7 @@ export function WriteDocDialog({
             </Dialog.Close>
           </div>
           <Dialog.Description className="mb-4 text-xs text-fg-3">
-            ShipLua writes it from your studio&rsquo;s tasks, updates and numbers, saves it to the
+            shipLua writes it from your studio&rsquo;s tasks, updates and numbers, saves it to the
             Library and opens the conversation, where you can ask for changes.
           </Dialog.Description>
           <form

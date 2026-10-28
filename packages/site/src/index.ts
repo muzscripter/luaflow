@@ -1,4 +1,5 @@
 export { ContactService, type ContactLogger } from './contact.js';
+export { WaitlistService } from './waitlist.js';
 export { SHOWCASE_GAMES, SHOWCASE_STUDIOS, type ShowcaseEntry } from './entries.js';
 export {
   DemoGames,

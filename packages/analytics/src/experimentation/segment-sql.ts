@@ -194,7 +194,7 @@ export async function countSegment(
 }
 
 /**
- * Which of `playerKeys` are in the segment now. Players ShipLua has not seen yet (no
+ * Which of `playerKeys` are in the segment now. Players shipLua has not seen yet (no
  * analytics_players row) are never members, even of "did not" segments.
  */
 export async function segmentMembers(

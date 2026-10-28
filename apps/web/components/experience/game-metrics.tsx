@@ -197,7 +197,7 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
         stateDetail={
           data?.refreshing
             ? 'This takes about a minute.'
-            : 'Read it now with “Read again”. ShipLua keeps it fresh every day after that.'
+            : 'Read it now with “Read again”. shipLua keeps it fresh every day after that.'
         }
         height={160}
       >
@@ -447,7 +447,7 @@ export function MetricTrend({
 
 /**
  * Range and compare for a game page, inside the page's filter provider. Compare is offered only
- * when ShipLua stores a full window before the range.
+ * when shipLua stores a full window before the range.
  */
 export function GameFilterBar({ right }: { right?: ReactNode }) {
   const { range } = useDashboardFilters();

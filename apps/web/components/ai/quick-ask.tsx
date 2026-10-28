@@ -14,7 +14,7 @@ import { cn } from '@/lib/cn';
 import { useConversationMutations } from '@/lib/conversations';
 
 /**
- * "Ask ShipLua" from anywhere: a small dialog that starts a conversation about the experience
+ * "Ask shipLua" from anywhere: a small dialog that starts a conversation about the experience
  * picked in the sidebar and opens it in the AI workspace. Cmd+K or Ctrl+K opens it.
  */
 const noop = () => () => {};
@@ -66,7 +66,7 @@ export function QuickAsk({
           className={cn('rounded-md p-1.5 text-fg-2 hover:bg-surface-2 hover:text-fg', className)}
         >
           <Sparkles aria-hidden className="size-4 text-brand" />
-          <span className="sr-only">Ask ShipLua</span>
+          <span className="sr-only">Ask shipLua</span>
         </Dialog.Trigger>
       ) : (
         <Dialog.Trigger
@@ -76,7 +76,7 @@ export function QuickAsk({
           )}
         >
           <Sparkles aria-hidden className="size-4 text-brand" />
-          <span className="flex-1 text-left">Ask ShipLua</span>
+          <span className="flex-1 text-left">Ask shipLua</span>
           <Kbd>{shortcut}</Kbd>
         </Dialog.Trigger>
       )}
@@ -84,7 +84,7 @@ export function QuickAsk({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-up" />
         <Dialog.Content className="fixed top-[12vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 rounded-xl bg-surface p-3 shadow-pop data-[state=open]:animate-fade-up">
           <div className="mb-2 flex items-center gap-2 px-1">
-            <Dialog.Title className="flex-1 text-sm font-medium text-fg">Ask ShipLua</Dialog.Title>
+            <Dialog.Title className="flex-1 text-sm font-medium text-fg">Ask shipLua</Dialog.Title>
             <Dialog.Close className="rounded-md p-1 text-fg-3 hover:text-fg">
               <X aria-hidden className="size-4" />
               <span className="sr-only">Close</span>

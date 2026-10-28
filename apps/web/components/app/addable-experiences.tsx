@@ -24,7 +24,7 @@ export function useAddableExperiences(orgId: string, enabled: boolean) {
 
 /**
  * One-click adds from the Roblox accounts connected to the studio, so nobody looks up a universe
- * ID for a game ShipLua can already see. Nothing when there is nothing to add.
+ * ID for a game shipLua can already see. Nothing when there is nothing to add.
  */
 export function AddableExperiences({
   onAdded,

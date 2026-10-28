@@ -755,7 +755,7 @@ export class ConnectionsService {
           if (error instanceof RobloxApiError && error.isInvalidGrant) {
             return {
               expired:
-                'Roblox no longer accepts this connection. Access was removed on Roblox, or replaced by a newer Roblox approval for ShipLua (signing in with Roblox can do this). Reconnect to continue.',
+                'Roblox no longer accepts this connection. Access was removed on Roblox, or replaced by a newer Roblox approval for shipLua (signing in with Roblox can do this). Reconnect to continue.',
             };
           }
           throw error;

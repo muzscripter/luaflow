@@ -44,5 +44,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(join(here, '..', 'dist', 'ShipLua.rbxmx'), template);
   mkdirSync(dirname(GENERATED), { recursive: true });
   writeFileSync(GENERATED, generatedModule(template));
-  console.log(`ShipLua plugin ${pkg.version}: ${template.length} bytes`);
+  console.log(`shipLua plugin ${pkg.version}: ${template.length} bytes`);
 }

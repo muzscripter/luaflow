@@ -1,4 +1,4 @@
-# ShipLua design system (analytics pages)
+# shipLua design system (analytics pages)
 
 The visual language stays the one in `apps/web/app/globals.css` (Tailwind 4 tokens) and
 `docs/architecture/` design notes. This document sets the page grammar the analytics,
@@ -25,7 +25,7 @@ then neutral tints; compare periods are the same hue at lower opacity with a das
 
 Every experience analytics page has the same four bands:
 
-1. **Header**: title, one-line description, source badge (Roblox / ShipLua SDK / Demo), freshness
+1. **Header**: title, one-line description, source badge (Roblox / shipLua SDK / Demo), freshness
    ("updated 4 min ago" or "daily, through Oct 26").
 2. **Tabs** (secondary navigation within the area, e.g. Realtime: Charts · Live events · SDK status).
 3. **Controls row**: date range, granularity, compare, split, filters, environment (LIVE/TEST

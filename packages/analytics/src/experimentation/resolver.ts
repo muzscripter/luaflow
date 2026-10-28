@@ -126,9 +126,9 @@ export function stateVersion(state: ResolverState, environment: string, now: Dat
 }
 
 /**
- * What the ShipLua SDK on a game server gets from POST /v1/ingest/resolve. The ingest
+ * What the shipLua SDK on a game server gets from POST /v1/ingest/resolve. The ingest
  * controller authenticates the key (which fixes org, experience and environment) and hashes
- * user ids with the experience salt before calling this. ShipLua runs these experiments itself;
+ * user ids with the experience salt before calling this. shipLua runs these experiments itself;
  * Roblox's own Experiments/Configs are not read here (a later sync would merge them upstream).
  */
 export class RemoteConfigResolver {

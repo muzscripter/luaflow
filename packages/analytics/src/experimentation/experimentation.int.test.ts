@@ -523,12 +523,12 @@ describe('experiments', () => {
 
   it('keeps AI drafts waiting until a person accepts or dismisses them', async () => {
     const { ctx, orgId, projectId } = await workspace();
-    const proposal = { proposedBy: 'ShipLua assistant', playbookRef: 'first-sixty-seconds' };
+    const proposal = { proposedBy: 'shipLua assistant', playbookRef: 'first-sixty-seconds' };
     const draft = await experiments.create(ctx, projectId, experimentInput(), request, proposal);
     expect(draft).toMatchObject({
       status: 'DRAFT',
       proposalPending: true,
-      proposedBy: 'ShipLua assistant',
+      proposedBy: 'shipLua assistant',
       playbookRef: 'first-sixty-seconds',
     });
     expect(
@@ -536,7 +536,7 @@ describe('experiments', () => {
     ).toBe('conflict');
     const accepted = await experiments.acceptProposal(ctx, projectId, draft.id, request);
     expect(accepted.proposalPending).toBe(false);
-    expect(accepted.proposedBy).toBe('ShipLua assistant');
+    expect(accepted.proposedBy).toBe('shipLua assistant');
     expect(await code(experiments.acceptProposal(ctx, projectId, draft.id, request))).toBe(
       'conflict',
     );

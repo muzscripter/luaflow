@@ -25,7 +25,7 @@ Production needs an SMTP provider and a sending domain:
    Mailgun; check their current free tiers and prices).
 3. Add the provider's DNS records: SPF, DKIM, and a DMARC record (start with `p=none`, move to
    `quarantine` once reports are clean).
-4. Set `SMTP_URL` and `MAIL_FROM` (for example `ShipLua <hello@shiplua.com>`) in Render.
+4. Set `SMTP_URL` and `MAIL_FROM` (for example `shipLua <hello@shiplua.com>`) in Render.
 5. Send a test from the staging site before turning on `BILLING_EMAILS`.
 
 For a support inbox, a forwarding service or Google Workspace / Zoho Mail on the same domain is

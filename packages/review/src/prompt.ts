@@ -4,9 +4,9 @@ import type { ReviewScript } from './select.js';
 
 export const MAX_MODEL_FINDINGS = 25;
 
-const SYSTEM = `You review Roblox Luau code for ShipLua, a tool Roblox studios use to keep their games safe and stable.
+const SYSTEM = `You review Roblox Luau code for shipLua, a tool Roblox studios use to keep their games safe and stable.
 
-You are given the riskiest scripts from one game, a fixed list of checks, and the issues ShipLua's static rules already found.
+You are given the riskiest scripts from one game, a fixed list of checks, and the issues shipLua's static rules already found.
 
 How to review:
 - Report only real problems you can point to in the code shown, at the line where they happen. Lines are numbered "N| code"; cite N.

@@ -29,20 +29,20 @@ export function pluginInstall(appUrl: string) {
     mac: `curl -fsSL ${appUrl}/studio/install.sh | sh`,
     folders: PLUGIN_FOLDERS,
     /** A prompt a member can give their own coding agent (Claude Code, Codex, Cursor). */
-    agentPrompt: `Install the ShipLua Roblox Studio plugin for me: download ${download} and save it as ShipLua.rbxmx in Roblox Studio's local Plugins folder (${PLUGIN_FOLDERS.windows} on Windows, ${PLUGIN_FOLDERS.mac} on macOS; create the folder if it is missing). Do not open the file in Studio. Then tell me to restart Roblox Studio and press Connect in the ShipLua panel.`,
+    agentPrompt: `Install the shipLua Roblox Studio plugin for me: download ${download} and save it as ShipLua.rbxmx in Roblox Studio's local Plugins folder (${PLUGIN_FOLDERS.windows} on Windows, ${PLUGIN_FOLDERS.mac} on macOS; create the folder if it is missing). Do not open the file in Studio. Then tell me to restart Roblox Studio and press Connect in the shipLua panel.`,
   };
 }
 
 /**
  * How to set up what an answer needs, with this deployment's real links: the Studio plugin, a
- * place scan, Roblox's own Studio MCP, ShipLua MCP for a member's agent, the SDK and Roblox
+ * place scan, Roblox's own Studio MCP, shipLua MCP for a member's agent, the SDK and Roblox
  * analytics. Static guidance; it reads nothing about the studio beyond its address.
  */
 export function setupHelpTool(appUrl: string): Tool {
   return {
     name: 'get_setup_help',
     title: 'Setup help',
-    description: `Real links, download files and steps for setting things up, so you never invent a URL: the ShipLua Studio plugin (download file, one-line installers, a prompt the member's own agent can run to install it), scanning a place so ShipLua can read its scripts, Roblox's official Studio MCP, connecting a member's own agent to ShipLua MCP, the ShipLua analytics SDK, and connecting Roblox analytics. Topics: ${SETUP_TOPICS.join(', ')}. Pass projectId for links into that game.`,
+    description: `Real links, download files and steps for setting things up, so you never invent a URL: the shipLua Studio plugin (download file, one-line installers, a prompt the member's own agent can run to install it), scanning a place so shipLua can read its scripts, Roblox's official Studio MCP, connecting a member's own agent to shipLua MCP, the shipLua analytics SDK, and connecting Roblox analytics. Topics: ${SETUP_TOPICS.join(', ')}. Pass projectId for links into that game.`,
     input: z
       .object({
         topic: z.enum(SETUP_TOPICS),
@@ -57,7 +57,7 @@ export function setupHelpTool(appUrl: string): Tool {
       const plugin = pluginInstall(appUrl);
       const guide: Record<SetupTopic, Record<string, unknown>> = {
         studio_plugin: {
-          title: 'Install the ShipLua Studio plugin',
+          title: 'Install the shipLua Studio plugin',
           download: plugin.download,
           commands: { windows: plugin.windows, mac: plugin.mac },
           pluginsFolder: plugin.folders,
@@ -65,33 +65,33 @@ export function setupHelpTool(appUrl: string): Tool {
           steps: [
             'Download the file into the Plugins folder, or run one installer command. Do not open the file in Studio or drag it into a place: that adds it as a model.',
             'Close every Studio window and open Studio again.',
-            'Open the place, press Connect in the ShipLua panel (Plugins tab), allow HTTP requests, and approve the code in the browser.',
+            'Open the place, press Connect in the shipLua panel (Plugins tab), allow HTTP requests, and approve the code in the browser.',
           ],
           settings: `${app}/settings?tab=studio`,
         },
         place_scan: {
-          title: 'Let ShipLua read the place',
+          title: 'Let shipLua read the place',
           steps: [
-            'Open the right place in Studio with the ShipLua plugin connected. The panel says which experience its checks go to; if it is another game, press Connect again, or turn on "Auto-connect to the game I open" in Settings › Studio.',
-            'Press "Check this place" in the ShipLua panel. ShipLua checks the scripts with Guardian and notes what the code shows for the playbook questions (selling items, random rewards, saved progression).',
+            'Open the right place in Studio with the shipLua plugin connected. The panel says which experience its checks go to; if it is another game, press Connect again, or turn on "Auto-connect to the game I open" in Settings › Studio.',
+            'Press "Check this place" in the shipLua panel. shipLua checks the scripts with Guardian and notes what the code shows for the playbook questions (selling items, random rewards, saved progression).',
             'Without Studio: upload an exported .rbxlx or a Rojo project on the game’s Reviews page.',
           ],
           reviews: `${game}${projectId ? '/reviews' : ''}`,
           playbook: projectId ? `${game}/playbook` : null,
           studioSettings: `${app}/settings?tab=studio`,
-          note: 'ShipLua’s own AI cannot open Studio. It reads what a scan stored; a member’s own agent with Roblox Studio MCP can read the open place directly.',
+          note: 'shipLua’s own AI cannot open Studio. It reads what a scan stored; a member’s own agent with Roblox Studio MCP can read the open place directly.',
         },
         roblox_studio_mcp: {
           title: 'Roblox’s own Studio MCP',
           docs: ROBLOX_STUDIO_MCP_DOCS,
           steps: [
             'Roblox Studio has an MCP server built in that runs locally. Follow Roblox’s guide to connect it to an AI app on the same computer (for example Claude Desktop, Claude Code or Cursor).',
-            'Add ShipLua MCP to the same app (topic shiplua_mcp). The agent can then read the open place with Roblox’s tools and send ShipLua suggestions, such as playbook answers, which wait for a member.',
+            'Add shipLua MCP to the same app (topic shiplua_mcp). The agent can then read the open place with Roblox’s tools and send shipLua suggestions, such as playbook answers, which wait for a member.',
           ],
-          note: 'It runs on the member’s computer, so ShipLua’s own AI cannot use it.',
+          note: 'It runs on the member’s computer, so shipLua’s own AI cannot use it.',
         },
         shiplua_mcp: {
-          title: 'Connect your own agent to ShipLua',
+          title: 'Connect your own agent to shipLua',
           page: `${app}/operations`,
           docs: `${appUrl}/docs/ai-tools`,
           steps: [
@@ -100,7 +100,7 @@ export function setupHelpTool(appUrl: string): Tool {
           ],
         },
         analytics_sdk: {
-          title: 'Install the ShipLua analytics SDK',
+          title: 'Install the shipLua analytics SDK',
           docs: `${appUrl}/docs/install-sdk`,
           page: projectId ? `${game}/integration` : game,
         },

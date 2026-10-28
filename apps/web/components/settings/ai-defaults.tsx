@@ -44,8 +44,8 @@ export function AiDefaults() {
               label="Server default"
               detail={
                 options.find((model) => model.id === serverDefault)?.label
-                  ? `Whatever ShipLua is set to, now ${options.find((model) => model.id === serverDefault)?.label}.`
-                  : 'Whatever ShipLua is set to.'
+                  ? `Whatever shipLua is set to, now ${options.find((model) => model.id === serverDefault)?.label}.`
+                  : 'Whatever shipLua is set to.'
               }
               selected={picked === null}
               disabled={update.isPending}

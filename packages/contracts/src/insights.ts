@@ -4,7 +4,7 @@ import { HealthAvailabilitySchema } from './health.js';
 
 // ───────────── Roblox analytics insights ─────────────
 
-/** Metrics ShipLua reads from the Analytics Query API, by their documented Roblox names. */
+/** Metrics shipLua reads from the Analytics Query API, by their documented Roblox names. */
 export const INSIGHT_METRICS = [
   'DailyActiveUsers',
   'ForwardD1Retention',
@@ -190,7 +190,7 @@ export const AcquisitionMixSchema = z.object({
       share: z.number(),
     }),
   ),
-  /** Each source exactly as Roblox named it, with ShipLua's group. */
+  /** Each source exactly as Roblox named it, with shipLua's group. */
   sources: z.array(
     z.object({
       source: z.string(),
@@ -209,7 +209,7 @@ export const AdReadinessSchema = z.object({
   headline: z.string(),
   /** Where new players came from over the window, or null before Roblox returned it. */
   mix: AcquisitionMixSchema.nullable(),
-  /** Concrete next steps for the ad budget, each a rule of thumb ShipLua says it is. */
+  /** Concrete next steps for the ad budget, each a rule of thumb shipLua says it is. */
   advice: z.array(z.string()),
   /** Context next to the mix (retention), never a gate on the verdict. */
   checks: z.array(
@@ -227,7 +227,7 @@ export const AdReadinessSchema = z.object({
       text: z.string(),
     }),
   ),
-  /** Things ShipLua cannot know, said plainly: spend, CPI and ROAS need numbers you enter. */
+  /** Things shipLua cannot know, said plainly: spend, CPI and ROAS need numbers you enter. */
   limits: z.array(z.string()),
   isMock: z.boolean(),
 });
@@ -342,7 +342,7 @@ export const AnalyticsAccessRowSchema = z.object({
   state: AnalyticsAccessStateSchema,
   /** One plain sentence about where things stand. */
   detail: z.string(),
-  /** Who owns the experience on Roblox, when ShipLua has read it. */
+  /** Who owns the experience on Roblox, when shipLua has read it. */
   owner: z.object({ kind: z.enum(['user', 'group']), id: z.string() }).nullable(),
   /** Who has to approve access on Roblox, in plain words. */
   approver: z.string(),

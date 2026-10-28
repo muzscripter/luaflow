@@ -34,7 +34,7 @@ export default function PlayerFeedback() {
       <Prose className="mt-10">
         <p>
           You design the form: a text box, a few buttons for the kind of feedback, maybe stars. The
-          form sends the text to your server, and the server passes it to ShipLua.
+          form sends the text to your server, and the server passes it to shipLua.
         </p>
         <CodeBlock label="LocalScript" code={CLIENT} />
         <CodeBlock label="Server Script" code={SERVER} />

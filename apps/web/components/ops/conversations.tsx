@@ -401,7 +401,7 @@ export function useStarters(): Starter[] {
   if (starters.length === 0) {
     starters.push({
       icon: Sparkles,
-      text: 'What should I connect before ShipLua can read a game?',
+      text: 'What should I connect before shipLua can read a game?',
     });
   }
   return starters.slice(0, 4);
@@ -541,7 +541,7 @@ function NewConversation({
             What are we shipping next?
           </h2>
           <p className="mx-auto max-w-lg text-sm text-fg-3">
-            ShipLua reads your tasks, updates, events and game metrics as you, cites what it read,
+            shipLua reads your tasks, updates, events and game metrics as you, cites what it read,
             and drafts plans for you to accept. It never changes anything by itself.{' '}
             <LearnMore href="/docs/agents" />
           </p>
@@ -869,7 +869,7 @@ function Thread({
         <div className="mx-auto max-w-2xl space-y-6">
           {conversation.compactedCount > 0 ? (
             <p className="text-center text-2xs text-fg-3">
-              ShipLua no longer sees the {conversation.compactedCount} oldest{' '}
+              shipLua no longer sees the {conversation.compactedCount} oldest{' '}
               {conversation.compactedCount === 1 ? 'message' : 'messages'} word for word. Its notes
               cover them.
             </p>
@@ -899,7 +899,7 @@ function Thread({
               >
                 <History aria-hidden className="size-3.5" />
                 {rewound.length} {rewound.length === 1 ? 'message' : 'messages'} set aside by a
-                restored checkpoint. ShipLua no longer reads {rewound.length === 1 ? 'it' : 'them'}.
+                restored checkpoint. shipLua no longer reads {rewound.length === 1 ? 'it' : 'them'}.
               </button>
               {showRewound ? (
                 <div className="mt-3 space-y-4 opacity-60">
@@ -998,7 +998,7 @@ export function LiveSteps({ message }: { message: MessageDto }) {
   );
 }
 
-/** What ShipLua keeps from the conversation, shown on request. Separate from the allowance. */
+/** What shipLua keeps from the conversation, shown on request. Separate from the allowance. */
 function NotesLine({ conversation }: { conversation: ConversationDetailDto }) {
   const [open, setOpen] = useState(false);
   return (
@@ -1009,12 +1009,12 @@ function NotesLine({ conversation }: { conversation: ConversationDetailDto }) {
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? 'Hide notes' : 'What ShipLua remembers here'}
+        {open ? 'Hide notes' : 'What shipLua remembers here'}
       </button>
       {open ? (
         <div className="mt-2 rounded-md bg-bg-subtle p-3 hairline">
           <p className="mb-1 text-fg-2">
-            ShipLua reads these notes with the last {CONVERSATION_WINDOW} messages instead of the
+            shipLua reads these notes with the last {CONVERSATION_WINDOW} messages instead of the
             whole history, which keeps long conversations inside the model&apos;s context window.
           </p>
           <p className="whitespace-pre-wrap text-fg">

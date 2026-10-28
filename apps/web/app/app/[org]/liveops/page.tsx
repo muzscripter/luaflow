@@ -94,7 +94,7 @@ export default function LiveOpsPage() {
               return (
                 <EmptyState icon={CalendarRange} title="No events planned">
                   Add your next event with its dates and owner, then link the tasks it needs.
-                  ShipLua shows how ready it is and reminds you on the Overview before it starts.
+                  shipLua shows how ready it is and reminds you on the Overview before it starts.
                 </EmptyState>
               );
             }
@@ -121,7 +121,7 @@ export default function LiveOpsPage() {
                   ),
                 )}
                 <p className="text-xs text-fg-3">
-                  Times are in your timezone. ShipLua plans events; it does not switch anything on
+                  Times are in your timezone. shipLua plans events; it does not switch anything on
                   inside your game.
                 </p>
               </>

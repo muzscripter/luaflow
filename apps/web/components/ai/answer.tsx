@@ -19,7 +19,7 @@ const KIND_LABEL: Record<string, string> = {
   doc: 'Doc',
 } satisfies Record<CitedSourceDto['kind'] | 'teammate' | 'member', string>;
 
-/** Where a cited record opens. Targets come from ShipLua's own records, never from model text. */
+/** Where a cited record opens. Targets come from shipLua's own records, never from model text. */
 export function sourceHref(
   source: CitedSourceDto,
   href: (path?: string) => string,

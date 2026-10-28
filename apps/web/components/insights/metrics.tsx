@@ -67,7 +67,7 @@ const trendTone = {
 } as const;
 
 /**
- * Roblox's numbers for one experience, read by ShipLua and stored: a few plain sentences first,
+ * Roblox's numbers for one experience, read by shipLua and stored: a few plain sentences first,
  * then one tile per metric, then the chosen metric on a chart with releases marked. How the
  * numbers were read stays behind "How these numbers were read".
  */
@@ -161,9 +161,9 @@ function Overview({
           {!ready ? (
             <ProjectAccess projectId={project.id} fallback={data.availability.detail} />
           ) : data.refreshing ? (
-            'ShipLua is reading this experience’s analytics from Roblox. This takes a minute.'
+            'shipLua is reading this experience’s analytics from Roblox. This takes a minute.'
           ) : (
-            'Nothing read from Roblox yet. Read it now, and ShipLua keeps it fresh every day after that.'
+            'Nothing read from Roblox yet. Read it now, and shipLua keeps it fresh every day after that.'
           )}
         </div>
       </InsightSection>
@@ -379,7 +379,7 @@ function ReadDetails({ data }: { data: InsightsOverviewDto }) {
       </summary>
       <div className="space-y-3 border-t border-line px-3 py-3 text-xs text-fg-2">
         <p className="max-w-2xl">
-          ShipLua reads Roblox&apos;s Analytics Query API with the connection on Integrations, one
+          shipLua reads Roblox&apos;s Analytics Query API with the connection on Integrations, one
           value per day, and keeps a copy so pages and AI answers never wait on Roblox. Roblox marks
           some recent days as projected or not statistically significant; those are labelled
           provisional. Crash data is kept by Roblox for 28 days, the rest much longer.

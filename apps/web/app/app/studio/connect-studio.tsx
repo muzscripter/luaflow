@@ -19,7 +19,7 @@ import { keys, useMe, useOrgs } from '@/lib/queries';
 /** Select value for "add the open game as a new experience". */
 const ADD_NEW = 'add-new';
 
-/** Approves a sign-in code shown by the ShipLua plugin in Roblox Studio. */
+/** Approves a sign-in code shown by the shipLua plugin in Roblox Studio. */
 export function ConnectStudio() {
   const params = useSearchParams();
   const me = useMe();
@@ -127,7 +127,7 @@ export function ConnectStudio() {
                 Studio is connected
               </h1>
               <p className="text-sm text-fg-2">
-                Go back to Roblox Studio. The ShipLua panel now works on {done.project} in{' '}
+                Go back to Roblox Studio. The shipLua panel now works on {done.project} in{' '}
                 {done.workspace}. You can disconnect it any time from Settings.
               </p>
               <Button asChild>
@@ -138,7 +138,7 @@ export function ConnectStudio() {
             <>
               <p className="text-2xs font-medium text-fg-3">Roblox Studio</p>
               <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight">
-                Connect the ShipLua plugin
+                Connect the shipLua plugin
               </h1>
               <p className="mt-2 text-sm text-fg-2">
                 Enter the code shown in Studio and choose which experience the plugin works on. It
@@ -245,7 +245,7 @@ export function ConnectStudio() {
                     </p>
                   ) : adding ? (
                     <p className="text-xs text-fg-3">
-                      ShipLua adds {gameName} to {org?.org.name} and connects Studio to it.
+                      shipLua adds {gameName} to {org?.org.name} and connects Studio to it.
                     </p>
                   ) : pairing.data && !pairing.data.universeId ? (
                     <p className="text-xs text-fg-3">
@@ -277,7 +277,7 @@ export function ConnectStudio() {
                     </Button>
                   </div>
                   <p className="text-xs text-fg-3">
-                    Only connect a code you started yourself. ShipLua never asks for your Roblox
+                    Only connect a code you started yourself. shipLua never asks for your Roblox
                     password or cookie.
                   </p>
                 </form>

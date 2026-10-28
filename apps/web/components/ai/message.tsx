@@ -15,7 +15,7 @@ export function Message({
 }: {
   from: 'user' | 'assistant';
   children: ReactNode;
-  /** Show ShipLua's mark beside an assistant reply, in a conversation. */
+  /** Show shipLua's mark beside an assistant reply, in a conversation. */
   mark?: boolean;
   className?: string;
 }) {

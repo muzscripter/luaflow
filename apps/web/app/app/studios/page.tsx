@@ -31,7 +31,7 @@ export default function StudiosPage() {
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
         <Link
           href="/"
-          aria-label="ShipLua home"
+          aria-label="shipLua home"
           className="flex size-8 items-center justify-center rounded-md hover:bg-surface-2"
         >
           <LogoMark className="size-6" />

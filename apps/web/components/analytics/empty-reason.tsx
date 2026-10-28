@@ -34,7 +34,7 @@ export function AnalyticsEmpty({
       return (
         <EmptyState
           icon={Code2}
-          title="The ShipLua SDK isn’t sending events yet"
+          title="The shipLua SDK isn’t sending events yet"
           action={action('Set up the SDK', `${base}/integration`)}
           className={className}
         >
@@ -74,7 +74,7 @@ export function AnalyticsEmpty({
           action={action('Open Insights', `${base}?tab=insights`)}
           className={className}
         >
-          ShipLua reads Roblox once a day and keeps 28 days of crash data. Read it now from
+          shipLua reads Roblox once a day and keeps 28 days of crash data. Read it now from
           Insights, or pick days that have already been read.
         </EmptyState>
       );

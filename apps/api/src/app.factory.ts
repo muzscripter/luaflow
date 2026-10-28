@@ -30,7 +30,7 @@ const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
 const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
 /** Stripe also signs the exact bytes; it sends no Origin header either. */
 const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
-/** Game servers running the ShipLua SDK: bearer ingest key only, and Roblox sends no Origin. */
+/** Game servers running the shipLua SDK: bearer ingest key only, and Roblox sends no Origin. */
 const INGEST_ROUTE = /^\/v1\/ingest\//;
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes)(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;

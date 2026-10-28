@@ -6,9 +6,9 @@ import type {
 } from '@luaflow/contracts';
 
 /**
- * The Roblox metrics ShipLua reads, with what each means in plain words. Names, units and
+ * The Roblox metrics shipLua reads, with what each means in plain words. Names, units and
  * retention come from the Analytics Query API reference (re-checked 2026-10-27). Thresholds below
- * are ShipLua's own rules of thumb and are labelled as such wherever they are shown.
+ * are shipLua's own rules of thumb and are labelled as such wherever they are shown.
  */
 export interface MetricInfo {
   metric: InsightMetricId;
@@ -19,7 +19,7 @@ export interface MetricInfo {
   group: InsightMetricDto['group'];
   /** How long Roblox keeps it: performance data 28 days, the rest about four years. */
   retentionDays: number;
-  /** How often ShipLua reads it again. */
+  /** How often shipLua reads it again. */
   refreshHours: number;
   /** A relative move after a release that is worth a look (0.15 = 15%). */
   watchAt: number;
@@ -259,7 +259,7 @@ export function compareAroundRelease(
   const isTentative = tentative([...before, ...after]);
   let statement: string;
   if (!enough) {
-    statement = `${info.label}: not enough days yet to compare before and after ${releaseName} (${before.length} before, ${after.length} after; ShipLua waits for ${MIN_DAYS} on each side).`;
+    statement = `${info.label}: not enough days yet to compare before and after ${releaseName} (${before.length} before, ${after.length} after; shipLua waits for ${MIN_DAYS} on each side).`;
   } else if (b === null || a === null || change === null) {
     statement = `${info.label}: no comparison, Roblox reported zero before ${releaseName}.`;
   } else {

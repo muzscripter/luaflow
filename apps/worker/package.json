@@ -2,7 +2,7 @@
   "name": "@luaflow/worker",
   "version": "0.0.0",
   "private": true,
-  "description": "ShipLua background worker (BullMQ processors)",
+  "description": "shipLua background worker (BullMQ processors)",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

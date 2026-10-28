@@ -37,7 +37,7 @@ export default function WhatsNewPage() {
     <>
       <PageHeader
         title="What's new"
-        description="What changed in ShipLua. Opening this page marks the current notes as read."
+        description="What changed in shipLua. Opening this page marks the current notes as read."
       />
       <PageBody>
         <QueryState query={notes} loading={<p className="text-sm text-fg-3">Loading…</p>}>

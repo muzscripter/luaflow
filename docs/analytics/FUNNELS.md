@@ -1,7 +1,7 @@
 # Funnels and saved funnels
 
 Funnels answer “of the players who did step 1, how many reached each later step, and how long did
-that take?” The numbers come from ShipLua SDK events on the **live** environment. Roblox analytics
+that take?” The numbers come from shipLua SDK events on the **live** environment. Roblox analytics
 and Studio test events are not included. A chart says so when the SDK has never sent an event.
 
 The page is `/app/<studio>/experiences/<id>/funnels`, in the game’s Analytics menu, and in
@@ -69,7 +69,7 @@ Scope of this MVP:
 - Output is a funnel definition (category `funnel`, names the Luau will send), Luau that calls
   `ShipLua:TrackFunnelStep`, a task prompt, and the `draft_funnel` arguments.
 - It does **not** call a language model, read the place, or install code. Placing the calls is
-  the handoff to Claude Code, Codex, Cursor, or any client connected to the ShipLua MCP server.
+  the handoff to Claude Code, Codex, Cursor, or any client connected to the shipLua MCP server.
 - If the description does not name two events, the draft uses `Tutorial:Start` and
   `Tutorial:Complete` and says that it assumed them.
 - A later slice can replace the planner with a model behind the same response shape. The model

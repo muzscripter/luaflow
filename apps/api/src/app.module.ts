@@ -76,6 +76,7 @@ import {
 import { GameTeamsService, OrgsService } from '@luaflow/orgs';
 import {
   ContactService,
+  WaitlistService,
   DemoGames,
   RobloxGameLookup,
   RobloxPublicGames,
@@ -153,6 +154,7 @@ import {
   DOCS,
   MCP,
   CONTACT,
+  WAITLIST,
   TRUST,
   INBOX,
   HEALTH,
@@ -764,6 +766,15 @@ class CoreModule {
             }),
         },
         {
+          provide: WAITLIST,
+          useFactory: () =>
+            new WaitlistService(deps.db, {
+              mailer: deps.mailer,
+              inbox: deps.config.site.contactInbox ?? null,
+              logger: deps.logger,
+            }),
+        },
+        {
           provide: TRUST,
           useFactory: () =>
             new TrustService(deps.db, {
@@ -1224,6 +1235,7 @@ class CoreModule {
         DOCS,
         MCP,
         CONTACT,
+        WAITLIST,
         TRUST,
         INBOX,
         ANALYTICS_QUERY,

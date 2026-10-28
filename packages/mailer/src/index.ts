@@ -10,6 +10,7 @@ export { SmtpMailer } from './smtp-mailer.js';
 export {
   aiPausedEmail,
   contactEmail,
+  waitlistEmail,
   lowCreditsEmail,
   paymentFailedEmail,
   subscriptionEndedEmail,

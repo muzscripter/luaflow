@@ -69,6 +69,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(dirname(GENERATED), { recursive: true });
   writeFileSync(GENERATED, generatedJson(files));
   console.log(
-    `ShipLua SDK ${pkg.version}: ${Object.keys(files).length} modules, ${model.length} bytes`,
+    `shipLua SDK ${pkg.version}: ${Object.keys(files).length} modules, ${model.length} bytes`,
   );
 }

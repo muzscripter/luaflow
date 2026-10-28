@@ -48,7 +48,7 @@ export function DeleteAccount() {
         <form onSubmit={onSubmit} className="space-y-3">
           <p className="text-sm text-fg-2">
             Your name, email, password, sign-in sessions and two-step secret are erased. Roblox
-            connections you granted are revoked and removed, including the tokens ShipLua stored, so
+            connections you granted are revoked and removed, including the tokens shipLua stored, so
             they no longer use a slot on the Roblox app. Work you shared with a studio stays, shown
             as Deleted user. If you are the only owner of a studio that still has other people,
             transfer ownership first. A live subscription has to be canceled first.

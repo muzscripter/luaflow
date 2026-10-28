@@ -1,8 +1,5 @@
 import 'server-only';
-import {
-  PublicSecurityControlsSchema,
-  type PublicSecurityControls,
-} from '@luaflow/contracts';
+import { PublicSecurityControlsSchema, type PublicSecurityControls } from '@luaflow/contracts';
 
 /** Public /security badges from the API. Null when the API cannot be reached. */
 export async function getPublicSecurityControls(): Promise<PublicSecurityControls | null> {

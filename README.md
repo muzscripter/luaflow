@@ -1,4 +1,4 @@
-# ShipLua
+# shipLua
 
 Workflow and planning platform for Roblox studios: script audits, releases, LiveOps and supervised AI agents, built on read-only, scoped access.
 
@@ -26,7 +26,7 @@ Without Roblox OAuth credentials the API uses a mock Roblox adapter; everything 
 
 ## Studio plugin
 
-Settings → Studio plugin shows a one-line install command (PowerShell on Windows, shell on macOS) that downloads `ShipLua.rbxmx` into Studio's plugins folder. In Studio, open ShipLua, press Sign in, and approve the code on the web. The plugin reads the open place, never changes it, and never handles Roblox cookies or passwords.
+Settings → Studio plugin shows a one-line install command (PowerShell on Windows, shell on macOS) that downloads `ShipLua.rbxmx` into Studio's plugins folder. In Studio, open shipLua, press Sign in, and approve the code on the web. The plugin reads the open place, never changes it, and never handles Roblox cookies or passwords.
 
 ## Checks
 

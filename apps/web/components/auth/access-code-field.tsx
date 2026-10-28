@@ -65,8 +65,8 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
       htmlFor="accessCode"
       hint={
         inviteOnly
-          ? 'ShipLua is invite-only for now. Use a valid, unused code from your invite.'
-          : 'Optional. A friend’s referral code or an invite from the ShipLua team.'
+          ? 'shipLua is invite-only for now. Use a valid, unused code from your invite.'
+          : 'Optional. A friend’s referral code or an invite from the shipLua team.'
       }
       error={error}
     >

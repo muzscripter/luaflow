@@ -56,8 +56,8 @@ export function estimatePlan(input: ExperimentPlanRequest, baseline: Baseline): 
   if (required === null) {
     summary =
       users < 30
-        ? `Too little ShipLua SDK data for ${label} in the last ${PLAN_WINDOW_DAYS} days (${users} players) to size the test. Install the SDK or wait for more players before planning a run time.`
-        : `${label} has no spread to size against (for example 0% or 100%), so ShipLua cannot estimate the players needed.`;
+        ? `Too little shipLua SDK data for ${label} in the last ${PLAN_WINDOW_DAYS} days (${users} players) to size the test. Install the SDK or wait for more players before planning a run time.`
+        : `${label} has no spread to size against (for example 0% or 100%), so shipLua cannot estimate the players needed.`;
   } else {
     const needed = Math.ceil((required * variants * 100) / enrollmentPercent);
     const day = baseline.reach.findIndex((count) => count >= needed);

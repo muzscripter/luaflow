@@ -65,7 +65,7 @@ function Item({
 }
 
 /**
- * cmdk's ranking, except "Ask ShipLua" always matches but ranks last, so typing a page name and
+ * cmdk's ranking, except "Ask shipLua" always matches but ranks last, so typing a page name and
  * pressing Enter opens the page; Enter asks only when nothing else matches.
  */
 const rank = (value: string, search: string, keywords?: string[]) =>
@@ -132,7 +132,7 @@ export function CommandPalette() {
             />
             <Command.List className="scrollbar-thin max-h-[min(420px,60vh)] overflow-y-auto pb-1.5">
               <Command.Empty className="px-4 py-6 text-center text-[13px] text-fg-3">
-                Nothing matches.{canAsk ? ' Press Enter on “Ask ShipLua” to ask instead.' : ''}
+                Nothing matches.{canAsk ? ' Press Enter on “Ask shipLua” to ask instead.' : ''}
               </Command.Empty>
               {gamePages ? (
                 <Command.Group heading={gamePages.name} className={group}>

@@ -79,7 +79,7 @@ export function GameHomePage() {
               </Button>
             }
           >
-            ShipLua’s own request failed, not Roblox. Your data is safe.
+            shipLua’s own request failed, not Roblox. Your data is safe.
           </ErrorState>
         ) : status.pending ? (
           <LoadingState />
@@ -377,7 +377,7 @@ function ConnectGame() {
   const steps: Step[] = [
     {
       title: 'Link the Roblox universe',
-      body: 'Tell ShipLua which Roblox experience this is, so it knows whose numbers to read.',
+      body: 'Tell shipLua which Roblox experience this is, so it knows whose numbers to read.',
       done: status.universeLinked,
       action: { label: 'Open game settings', href: gameHref('settings') },
     },
@@ -478,7 +478,7 @@ function ConnectGame() {
           >
             <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-brand" />
             {row?.state === 'not_checked'
-              ? 'Checking what Roblox lets ShipLua read…'
+              ? 'Checking what Roblox lets shipLua read…'
               : 'Waiting for Roblox analytics…'}
           </p>
           <Link

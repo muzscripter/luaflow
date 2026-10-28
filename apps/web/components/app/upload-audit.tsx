@@ -108,7 +108,7 @@ export function UploadAudit({
       setState({
         kind: 'error',
         title: 'Use “Choose folder” for folders',
-        message: 'Browsers only let ShipLua read a folder you pick with the folder button.',
+        message: 'Browsers only let shipLua read a folder you pick with the folder button.',
       });
       return;
     }

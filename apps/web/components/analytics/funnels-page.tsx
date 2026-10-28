@@ -83,7 +83,7 @@ export function FunnelsPage({ projectId }: { orgSlug: string; projectId: string 
       title="Funnels"
       info={
         <>
-          A funnel counts players who send each event in turn within a time window, from ShipLua SDK
+          A funnel counts players who send each event in turn within a time window, from shipLua SDK
           events. Conversion is the share of players from step 1 who reach each step.{' '}
           <LearnMore href="/docs/funnels" />
         </>
@@ -113,7 +113,7 @@ function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () =>
       title="See where players drop out"
       description={
         <>
-          Pick two to ten events, like starting the tutorial, opening the shop and buying. ShipLua
+          Pick two to ten events, like starting the tutorial, opening the shop and buying. shipLua
           shows how many players reach each step and how long it takes them.{' '}
           <LearnMore href="/docs/funnels" />
         </>

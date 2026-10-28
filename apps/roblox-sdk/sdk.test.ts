@@ -59,7 +59,7 @@ describe('wire rules shared with the Luau validator', () => {
   });
 });
 
-describe('ShipLua model', () => {
+describe('shipLua model', () => {
   it('is one ModuleScript tree holding every module', () => {
     const project = parseRobloxXml(Buffer.from(model), 'rbxmx');
     expect(project.scripts.map((s) => `${s.className} ${s.path}`).sort()).toEqual(

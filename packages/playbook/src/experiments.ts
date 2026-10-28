@@ -22,7 +22,7 @@ const RETENTION_GUARDS: ExperimentMetric[] = ['error_rate', 'sessions_per_user']
 const MONEY_GUARDS: ExperimentMetric[] = ['d1_retention', 'error_rate'];
 
 /**
- * Only ideas a game can switch per player with a remote config, judged on a metric the ShipLua
+ * Only ideas a game can switch per player with a remote config, judged on a metric the shipLua
  * SDK measures. Community and long-term ideas (Discord, clips, update rhythm) are not A/B tests.
  */
 export const EXPERIMENT_TEMPLATES: readonly ExperimentTemplate[] = [

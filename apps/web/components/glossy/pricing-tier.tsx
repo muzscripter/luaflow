@@ -35,7 +35,7 @@ export function PricingTier({
   return (
     <article
       className={cn(
-        'relative isolate flex flex-col overflow-hidden rounded-[24px] bg-[#0b0c10] p-7 sm:p-8',
+        'relative isolate flex h-full flex-col overflow-hidden rounded-[24px] bg-[#0b0c10] p-7 sm:p-8',
         'shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_rgb(255_255_255/0.08),0_2px_4px_rgb(0_0_0/0.5),0_24px_48px_-20px_rgb(0_0_0/0.8)]',
         featured &&
           'shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_0_0_1px_color-mix(in_oklab,var(--color-brand,#2f5bff)_70%,transparent),0_2px_4px_rgb(0_0_0/0.5),0_32px_80px_-32px_color-mix(in_oklab,var(--color-brand,#2f5bff)_45%,transparent)]',
@@ -77,11 +77,11 @@ export function PricingTier({
             <span className="text-5xl font-semibold tracking-[-0.04em] text-fg tabular-nums">
               {price}
             </span>
-            {period ? <span className="text-base text-fg-3">{period}</span> : null}
+            {period ? <span className="text-base text-fg-2">{period}</span> : null}
           </>
         )}
       </p>
-      <p className="mt-4 text-sm leading-6 text-fg-2">{pitch}</p>
+      <p className="mt-4 min-h-12 text-sm leading-6 text-fg-2">{pitch}</p>
       <Link
         href={cta.href}
         className={cn(
@@ -93,11 +93,11 @@ export function PricingTier({
       >
         {cta.label}
       </Link>
-      {note ? <p className="mt-3 text-center text-xs text-fg-3">{note}</p> : null}
+      {note ? <p className="mt-3 text-center text-xs text-fg-2">{note}</p> : null}
       <p className="mt-8 text-sm font-medium text-fg">Includes:</p>
       <ul className="mt-4 space-y-3">
         {features.map((feature, index) => (
-          <li key={index} className="flex items-start gap-3 text-sm text-fg-2">
+          <li key={index} className="flex items-start gap-3 text-sm leading-6 text-fg-2">
             <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-fg" />
             <span>{feature}</span>
           </li>

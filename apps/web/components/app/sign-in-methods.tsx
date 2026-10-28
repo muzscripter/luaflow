@@ -53,7 +53,7 @@ export function SignInMethodsPanel() {
     <section id="sign-in" className="scroll-mt-16">
       <Panel
         title="Sign-in methods"
-        description="One ShipLua account, more than one way in. Your email and your Roblox account both open this same account, and you can link one Roblox account to it. To switch to another, disconnect this one first."
+        description="One shipLua account, more than one way in. Your email and your Roblox account both open this same account, and you can link one Roblox account to it. To switch to another, disconnect this one first."
       >
         <FormError message={error} />
         {connected && connected in PROVIDER_NAME && !error ? (

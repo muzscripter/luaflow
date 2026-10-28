@@ -64,7 +64,7 @@ const adminRateLimit = { max: 60, timeWindow: '1 minute', keyGenerator: perIdent
 /** Money and membership changes: few per minute, so a stuck button can't fire a burst. */
 const moneyRateLimit = { max: 10, timeWindow: '1 minute', keyGenerator: perIdentityKey };
 
-/** Internal tools for the ShipLua team. Every route re-checks admin access on the server. */
+/** Internal tools for the shipLua team. Every route re-checks admin access on the server. */
 @Controller('admin')
 export class AdminController {
   constructor(

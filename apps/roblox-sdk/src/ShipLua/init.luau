@@ -1,7 +1,7 @@
 --!strict
--- ShipLua analytics SDK for Roblox game servers.
+-- shipLua analytics SDK for Roblox game servers.
 --
---   local ShipLua = require(game.ServerScriptService.ShipLua)
+--   local shipLua = require(game.ServerScriptService.shipLua)
 --   ShipLua.Init({ Endpoint = "https://api.example.com", Build = "1.0.0" })
 --   ShipLua:TrackDesign(player, "Quest:Complete:Dragon")
 --
@@ -11,7 +11,7 @@
 
 local RunService = game:GetService("RunService")
 if RunService:IsClient() then
-	error("ShipLua runs on the server only: require it from a Script in ServerScriptService, never a LocalScript.", 2)
+	error("shipLua runs on the server only: require it from a Script in ServerScriptService, never a LocalScript.", 2)
 end
 
 local HttpService = game:GetService("HttpService")
@@ -67,10 +67,10 @@ local state: State = {
 local function log(level: "debug" | "warn" | "error", message: string)
 	if level == "debug" then
 		if state.config and state.config.debug then
-			print("[ShipLua] " .. message)
+			print("[shipLua] " .. message)
 		end
 	else
-		warn("[ShipLua] " .. message)
+		warn("[shipLua] " .. message)
 	end
 end
 
@@ -82,7 +82,7 @@ local function reject(reason: string)
 	end
 	state.warnedReasons[reason] = true
 	state.warnedCount += 1
-	warn("[ShipLua] Not tracked: " .. reason)
+	warn("[shipLua] Not tracked: " .. reason)
 end
 
 local function userIdOf(player: any): (string?, string?)
@@ -454,7 +454,7 @@ end
 
 -- ───────────── Public API ─────────────
 
--- Starts ShipLua. Call once, from one server Script. Errors on invalid options.
+-- Starts shipLua. Call once, from one server Script. Errors on invalid options.
 function ShipLua.Init(options: Config.Options?)
 	if state.config then
 		log("warn", "ShipLua.Init was called more than once; the first options stay in use.")
@@ -462,7 +462,7 @@ function ShipLua.Init(options: Config.Options?)
 	end
 	local config, problem = Config.resolve(options)
 	if config == nil then
-		error("[ShipLua] " .. tostring(problem), 2)
+		error("[shipLua] " .. tostring(problem), 2)
 	end
 	local resolved = config :: Config.Config
 	state.config = resolved
@@ -634,7 +634,7 @@ function ShipLua.GetConfig(self: any, player: Player, key: string, fallback: any
 end
 
 -- The player's variant, or `default` (nil when omitted) when the player is not enrolled, the test
--- is not running, or ShipLua has not answered yet. Never yields, so a game always has a value.
+-- is not running, or shipLua has not answered yet. Never yields, so a game always has a value.
 function ShipLua.GetVariant(self: any, player: Player, experimentKey: string, default: string?): string?
 	checkSelf(self, "GetVariant")
 	local remote = state.remote

@@ -66,7 +66,7 @@ export default function IntegrationsDocs() {
 
         <Callout title="Never your password or cookie">
           shipLua never asks for your Roblox password or <code>.ROBLOSECURITY</code> cookie. Anyone
-          who asks for them is not ShipLua. Roblox OAuth for third-party apps is in beta, and an
+          who asks for them is not shipLua. Roblox OAuth for third-party apps is in beta, and an
           unpublished app is capped at 10 users until Roblox reviews it.
         </Callout>
       </Prose>

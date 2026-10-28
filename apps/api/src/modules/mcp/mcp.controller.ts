@@ -72,7 +72,7 @@ export class McpController {
       principal = await this.tokens.authenticate(bearer(request));
     } catch (error) {
       if (error instanceof AppError && error.code === 'unauthenticated') {
-        void reply.header('www-authenticate', 'Bearer realm="ShipLua", error="invalid_token"');
+        void reply.header('www-authenticate', 'Bearer realm="shipLua", error="invalid_token"');
         void reply.code(401).send({ error: { code: error.code, message: error.message } });
         return;
       }

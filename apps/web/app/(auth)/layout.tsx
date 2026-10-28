@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand';
@@ -10,10 +11,12 @@ import { Providers } from '@/components/providers';
  * (sign up, log in, invites, password reset) sits in the same card so the entrance feels like
  * one door.
  */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <Providers>
-      <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
+      <div className="relative isolate flex min-h-dvh flex-col overflow-x-hidden bg-bg">
         <Glow placement="top" intensity={0.7} />
         <header className="flex w-full items-center px-4 py-5 sm:px-8">
           <Link href="/" aria-label="shipLua home" className="rounded-sm">

@@ -124,7 +124,7 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
           case 'studio_plugin': {
             const commands = installCommands(origin);
             return (
-              <SetupCard key={topic} title="ShipLua Studio plugin">
+              <SetupCard key={topic} title="shipLua Studio plugin">
                 <div className="flex flex-wrap gap-2">
                   <Button asChild size="sm" variant="primary">
                     <a href={commands.download} download>
@@ -171,13 +171,13 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
             );
           case 'shiplua_mcp':
             return (
-              <SetupCard key={topic} title="Connect your agent to ShipLua">
+              <SetupCard key={topic} title="Connect your agent to shipLua">
                 <LinkButton href={href('/operations')}>Create a token</LinkButton>
               </SetupCard>
             );
           case 'analytics_sdk':
             return (
-              <SetupCard key={topic} title="ShipLua analytics SDK">
+              <SetupCard key={topic} title="shipLua analytics SDK">
                 <LinkButton href="/docs/install-sdk">Install guide</LinkButton>
                 {projectId ? (
                   <LinkButton href={game(projectId, '/integration')}>Integration</LinkButton>

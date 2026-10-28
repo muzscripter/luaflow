@@ -9,7 +9,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'btn-primary bg-fg text-bg hover:bg-fg/85',
-        /** The one AI action on a screen, e.g. sending to ShipLua. Never more than one per view. */
+        /** The one AI action on a screen, e.g. sending to shipLua. Never more than one per view. */
         brand:
           'bg-brand text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] hover:bg-brand-hover',
         secondary: 'bg-surface-2 text-fg hairline hover:bg-surface-3',

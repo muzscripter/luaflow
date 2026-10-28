@@ -73,7 +73,7 @@ export function useSetAffected(csrfToken: string) {
   });
 }
 
-// ───────────── The ShipLua team ─────────────
+// ───────────── The shipLua team ─────────────
 
 /** True for the team, false for everyone else (the API answers 404). */
 export function useIsTrustAdmin() {

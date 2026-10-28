@@ -168,7 +168,7 @@ function parseSources(value: unknown) {
 }
 
 /**
- * ShipLua agents: saved recipes (what to read, whether it may propose, when it runs) and their
+ * shipLua agents: saved recipes (what to read, whether it may propose, when it runs) and their
  * runs. A run acts for one member and can never do more than that member may; every tool call
  * is decided by the policy engine and recorded. The only write a run can make is a task draft.
  */

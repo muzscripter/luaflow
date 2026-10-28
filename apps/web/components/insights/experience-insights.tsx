@@ -62,7 +62,7 @@ export function WorthAsking({ project }: { project: ProjectDto }) {
   return (
     <InsightSection
       title="Worth asking"
-      note="Picked by fixed checks on your data. ShipLua answers only when you ask."
+      note="Picked by fixed checks on your data. shipLua answers only when you ask."
     >
       <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface hairline">
         {items.map((s) => (

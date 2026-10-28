@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { EmailSchema, IdSchema } from './common.js';
 
-// ───────────── Platform admin (the ShipLua team) ─────────────
+// ───────────── Platform admin (the shipLua team) ─────────────
 
 const ReasonSchema = z
   .string()

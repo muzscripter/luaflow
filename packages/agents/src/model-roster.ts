@@ -6,7 +6,7 @@ export interface ModelOption {
   id: string;
   provider: 'anthropic' | 'mock';
   label: string;
-  /** Documented input context window in tokens, or null when ShipLua does not know it. */
+  /** Documented input context window in tokens, or null when shipLua does not know it. */
   contextWindow: number | null;
   /** Short, factual notes for the picker, e.g. "Deepest planning", "Fastest". */
   strengths: string[];
@@ -28,7 +28,7 @@ interface Known {
   strengths: string[];
 }
 
-/** Claude models ShipLua knows how to describe; anything else is listed by its id. */
+/** Claude models shipLua knows how to describe; anything else is listed by its id. */
 const KNOWN: { pattern: RegExp; info: Known }[] = [
   {
     pattern: /^claude-opus-/,

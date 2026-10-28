@@ -6,7 +6,7 @@ import { Callout, PageHeader, Prose } from '@/components/site/prose';
 export const metadata: Metadata = { title: 'A/B testing' };
 
 const TUTORIAL = `local function startTutorial(player)
-	-- "Control" is also what players get if the test is off or ShipLua is unreachable.
+	-- "Control" is also what players get if the test is off or shipLua is unreachable.
 	local variant = ShipLua:GetVariant(player, "Tutorial", "Control")
 	if variant == "Short" then
 		ShortTutorial.Run(player) -- a different ScreenGui, steps or script
@@ -41,7 +41,7 @@ export default function AbTesting() {
           </li>
           <li>
             If the test is off, the player is not enrolled, or shipLua cannot be reached, the player
-            gets the default you pass. The game never waits for ShipLua.
+            gets the default you pass. The game never waits for shipLua.
           </li>
         </ul>
         <CodeBlock label="Server Script" code={TUTORIAL} />

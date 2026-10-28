@@ -49,7 +49,7 @@ const pct = (share: number) => `${Math.round(share * 100)}%`;
 
 /**
  * Should the game run ads, and how much: read from where new players come from. When Home
- * recommendations already bring more players than ads, spend can come down. ShipLua has no ad
+ * recommendations already bring more players than ads, spend can come down. shipLua has no ad
  * account access: it never starts, pauses or changes a campaign, and never shows cost per
  * install or return on ad spend it cannot measure.
  */
@@ -217,7 +217,7 @@ function CampaignPlans({ project }: { project: ProjectDto }) {
         <div>
           <h3 className="text-sm font-medium text-fg">Campaign plans</h3>
           <p className="text-xs text-fg-3">
-            Entered by your team. ShipLua works out cost per play and click rate only from the
+            Entered by your team. shipLua works out cost per play and click rate only from the
             numbers you enter, and never connects to an ad account.
           </p>
         </div>

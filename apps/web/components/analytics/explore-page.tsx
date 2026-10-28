@@ -117,7 +117,7 @@ export function ExplorePage({ projectId }: { orgSlug: string; projectId: string 
     <AnalyticsPageShell
       projectId={projectId}
       title="Explore"
-      info="Pick a metric from Roblox or from ShipLua SDK events, then split, filter and compare it. Every day is a UTC day. Save a query to reuse it on a dashboard."
+      info="Pick a metric from Roblox or from shipLua SDK events, then split, filter and compare it. Every day is a UTC day. Save a query to reuse it on a dashboard."
     >
       <QueryState
         query={catalog}
@@ -128,7 +128,7 @@ export function ExplorePage({ projectId }: { orgSlug: string; projectId: string 
         {(metrics) =>
           metrics.length === 0 ? (
             <EmptyState icon={Compass} title="No metrics available yet">
-              Connect Roblox or add the ShipLua SDK to see metrics here.
+              Connect Roblox or add the shipLua SDK to see metrics here.
             </EmptyState>
           ) : (
             <Explorer projectId={projectId} metrics={metrics} />

@@ -150,7 +150,7 @@ function TestConnection({ client, tokens }: { client: Client; tokens: AgentToken
       {call ? (
         <p className="flex items-center gap-1.5">
           <Check aria-hidden className="size-3.5 text-ok" />
-          <span className="text-fg">Working. ShipLua got a call from {client.name}.</span>
+          <span className="text-fg">Working. shipLua got a call from {client.name}.</span>
         </p>
       ) : now - since > TEST_TIMEOUT_MS ? (
         <p className="text-fg-2">
@@ -162,7 +162,7 @@ function TestConnection({ client, tokens }: { client: Client; tokens: AgentToken
       ) : (
         <p className="flex items-center gap-1.5 text-fg-3">
           <Loader2 aria-hidden className="size-3.5 animate-spin" />
-          Ask {client.name} to “call get_studio from ShipLua”. Waiting for the call…
+          Ask {client.name} to “call get_studio from shipLua”. Waiting for the call…
         </p>
       )}
     </div>
@@ -267,7 +267,7 @@ function CreateToken({
   return (
     <>
       <p className="text-xs text-warn">
-        Copy the token now. ShipLua keeps only a fingerprint, so it is shown this once.
+        Copy the token now. shipLua keeps only a fingerprint, so it is shown this once.
       </p>
       <Steps steps={installSteps(client.id, shell, created.mcpUrl, created.secret)} />
       {client.id === 'cursor' ? (
@@ -299,12 +299,12 @@ function CreateToken({
           {live?.lastUsedAt ? (
             <>
               <Check aria-hidden className="size-3.5 text-ok" />
-              <span className="text-fg">Connected. ShipLua saw its first call.</span>
+              <span className="text-fg">Connected. shipLua saw its first call.</span>
             </>
           ) : (
             <>
               <Loader2 aria-hidden className="size-3.5 animate-spin text-fg-3" />
-              <span className="text-fg-3">Waiting for {client.name} to call ShipLua…</span>
+              <span className="text-fg-3">Waiting for {client.name} to call shipLua…</span>
             </>
           )}
         </p>
@@ -356,7 +356,7 @@ function ClientPanel({
         {state.kind === 'stale' || state.kind === 'disconnected' ? (
           <Callout tone={state.kind === 'stale' ? 'warn' : 'plain'}>
             <p className="text-fg">
-              Remove the old ShipLua entry from {client.name} first, so it doesn’t keep sending a
+              Remove the old shipLua entry from {client.name} first, so it doesn’t keep sending a
               revoked token.
             </p>
             <Steps steps={remove} />
@@ -374,7 +374,7 @@ function ClientPanel({
     body = (
       <Callout tone="plain">
         <p className="text-fg">
-          {client.name} is disconnected: its token no longer works. Finish by taking ShipLua out of{' '}
+          {client.name} is disconnected: its token no longer works. Finish by taking shipLua out of{' '}
           {client.name}, so it stops trying.
         </p>
         <Steps steps={remove} />
@@ -396,8 +396,8 @@ function ClientPanel({
           <Callout tone="plain">
             <p className="text-fg-2">
               {state.kind === 'connected'
-                ? `ShipLua got a call from ${client.name} ${timeAgo(state.usedAt)}.`
-                : `A token exists but ${client.name} hasn’t called ShipLua with it yet.`}{' '}
+                ? `shipLua got a call from ${client.name} ${timeAgo(state.usedAt)}.`
+                : `A token exists but ${client.name} hasn’t called shipLua with it yet.`}{' '}
               {client.verify}
             </p>
             <TestConnection client={client} tokens={tokens} />
@@ -492,7 +492,7 @@ function tokenNote(token: AgentTokenDto): string {
 }
 
 /**
- * Connect Claude Code, Codex, Cursor or VS Code to ShipLua's MCP server with a personal token.
+ * Connect Claude Code, Codex, Cursor or VS Code to shipLua's MCP server with a personal token.
  * Tools read this studio as the member; proposals wait for a person.
  */
 export function AiToolsPanel() {
@@ -620,7 +620,7 @@ export function AiToolsPanel() {
                             onClick={() => {
                               if (
                                 window.confirm(
-                                  `Revoke “${token.label}”? The tool using it stops working at once. Remove ShipLua from that tool too.`,
+                                  `Revoke “${token.label}”? The tool using it stops working at once. Remove shipLua from that tool too.`,
                                 )
                               ) {
                                 revoke.mutate(token.id);
@@ -647,7 +647,7 @@ export function AiToolsPanel() {
           </div>
           <p className="text-xs text-fg-3">
             Sign-in with OAuth for MCP is not available yet, so every client uses a token you can
-            revoke here. Revoking stops the token at once; to tidy up, also remove ShipLua from the
+            revoke here. Revoking stops the token at once; to tidy up, also remove shipLua from the
             tool (open its card for the steps).
           </p>
         </div>

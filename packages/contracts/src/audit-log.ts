@@ -28,7 +28,7 @@ export const AuditLogEntrySchema = z.object({
 });
 export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>;
 
-/** Logs: what ShipLua did in the background and what went wrong, in plain words. */
+/** Logs: what shipLua did in the background and what went wrong, in plain words. */
 export const SystemLogLevelSchema = z.enum(['error', 'warning', 'info', 'success']);
 export type SystemLogLevel = z.infer<typeof SystemLogLevelSchema>;
 

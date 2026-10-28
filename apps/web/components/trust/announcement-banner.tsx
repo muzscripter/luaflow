@@ -21,7 +21,7 @@ const LEVEL_STYLE: Record<AnnouncementLevelDto, { band: string; icon: string }> 
 const LEVEL_ICON = { NEW: Megaphone, INFO: Info, MAINTENANCE: Wrench, INCIDENT: AlertTriangle };
 
 /**
- * The newest live announcement from the ShipLua team, under the top bar. Dismissing hides it on
+ * The newest live announcement from the shipLua team, under the top bar. Dismissing hides it on
  * this browser; incidents cannot be dismissed while they are live.
  */
 export function AnnouncementBanner() {

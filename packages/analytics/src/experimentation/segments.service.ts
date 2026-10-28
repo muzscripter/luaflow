@@ -38,7 +38,7 @@ export function parseDefinition(value: unknown): SegmentDefinition {
 }
 
 /**
- * Reusable audiences over ShipLua's per-player totals. Segments are dynamic: membership is
+ * Reusable audiences over shipLua's per-player totals. Segments are dynamic: membership is
  * evaluated when used (estimate, experiment targeting, config rules). Snapshots freeze the
  * definition and size at one moment for comparison.
  */

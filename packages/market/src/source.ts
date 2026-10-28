@@ -457,7 +457,7 @@ export class RobloxMarketSource implements MarketSource {
     const response = await http(url, {
       headers: {
         accept: 'application/json',
-        'user-agent': `ShipLuaMarket/0.1 (+${this.options.contactUrl ?? 'https://shiplua.com'})`,
+        'user-agent': `shipLuaMarket/0.1 (+${this.options.contactUrl ?? 'https://shiplua.com'})`,
       },
       signal: AbortSignal.timeout(this.options.timeoutMs ?? 8000),
     });

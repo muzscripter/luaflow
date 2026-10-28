@@ -214,7 +214,7 @@ function SegmentBuilder({
             </Panel>
             <Panel
               title="Conditions"
-              description="Built from each player’s ShipLua totals and the events your game sends."
+              description="Built from each player’s shipLua totals and the events your game sends."
             >
               <ConditionEditor root={tree} onChange={setTree} disabled={!editable} />
               {issues.length ? (
@@ -332,7 +332,7 @@ function EstimateCard({
       </div>
       <p className="mt-3 border-t border-line pt-3 text-2xs text-fg-3">
         {conditions} {conditions === 1 ? 'condition' : 'conditions'}. Membership is worked out on
-        ShipLua’s servers; your game never sees segment rules or other players’ data.
+        shipLua’s servers; your game never sees segment rules or other players’ data.
       </p>
     </Panel>
   );

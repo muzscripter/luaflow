@@ -4,7 +4,7 @@ const DEVICE_ID = /^[A-Za-z0-9_-]{16,64}$/;
 /**
  * A random id kept in this browser's local storage and sent with API requests.
  * It is not a hardware id. Browsers cannot read a machine id. Clearing site data, a private
- * window, or another browser produces a different id. ShipLua uses it only to enforce a ban
+ * window, or another browser produces a different id. shipLua uses it only to enforce a ban
  * on this browser profile.
  */
 export function browserDeviceId(): string | null {

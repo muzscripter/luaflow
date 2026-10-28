@@ -3,7 +3,7 @@ import { IdSchema } from './common.js';
 import { EventCategorySchema } from './analytics-ingest.js';
 
 // ───────────── Segments ─────────────
-// A condition tree over a player's ShipLua totals (analytics_players) plus "did event" checks.
+// A condition tree over a player's shipLua totals (analytics_players) plus "did event" checks.
 // Evaluated server-side only; the game never sees definitions or other players' data.
 
 export const SEGMENT_FIELDS = [
@@ -367,7 +367,7 @@ export const ExperimentPlanSchema = z.object({
   plannedMde: z.number(),
   variants: z.number().int(),
   enrollmentPercent: z.number().int(),
-  /** The metric over the last 28 days of ShipLua SDK data, per player; null without data. */
+  /** The metric over the last 28 days of shipLua SDK data, per player; null without data. */
   baseline: z.object({ mean: z.number().nullable(), users: z.number().int() }),
   /** Players per variant for 80% power at alpha 0.05; null when the baseline is too thin. */
   requiredPerVariant: z.number().int().nullable(),
@@ -475,7 +475,7 @@ export const RollbackRemoteConfigRequestSchema = z
   .object({ version: z.number().int().min(1) })
   .strict();
 
-// ───────────── SDK runtime (game server ← ShipLua) ─────────────
+// ───────────── SDK runtime (game server ← shipLua) ─────────────
 
 /** POST /v1/ingest/resolve: per-player config values and experiment variants. */
 export const ResolveRequestSchema = z

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const DETAILS = [
-  ['Studios and partnerships', 'Bringing a team or several games onto ShipLua.'],
+  ['Studios and partnerships', 'Bringing a team or several games onto shipLua.'],
   ['Early access', 'Questions about what works today and what is next.'],
   ['Security', 'Reports about shipLua itself. Please include steps to reproduce.'],
 ];

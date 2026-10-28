@@ -79,7 +79,7 @@ const SMALL_GAME_DAU = 50;
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
 /**
- * Roblox analytics for one experience, cached in ShipLua so pages and AI answers never ask
+ * Roblox analytics for one experience, cached in shipLua so pages and AI answers never ask
  * Roblox directly. A worker reads Roblox (on request, or in the daily sweep); everything else
  * reads the stored observations, each with Roblox's own status and the time it was fetched.
  */
@@ -497,7 +497,7 @@ export class InsightsService {
   /**
    * What to do about the ad budget, from where new players come from (Roblox acquisition
    * sources): Home recommendations versus ads. Retention is shown next to it as context. It
-   * never estimates spend, installs, CPI or ROAS: Roblox does not expose them to ShipLua.
+   * never estimates spend, installs, CPI or ROAS: Roblox does not expose them to shipLua.
    */
   async adReadiness(ctx: MembershipContext, projectId: string): Promise<AdReadinessDto> {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
@@ -575,11 +575,11 @@ export class InsightsService {
       advice,
       checks,
       limits: [
-        'Roblox gives ShipLua where players came from, but not your ad spend, so ShipLua shows no cost per install or return on ad spend unless you enter a campaign’s spend yourself.',
+        'Roblox gives shipLua where players came from, but not your ad spend, so shipLua shows no cost per install or return on ad spend unless you enter a campaign’s spend yourself.',
         'Spend advice is a rule of thumb from the mix, not a forecast: check the mix again after every change.',
         'Retention is shown for context only. It never blocks a small, capped test: on a new game the test is how you get enough players to measure retention at all.',
-        'Rewarded video ads shown inside your game earn money; they are not the cost of advertising it. ShipLua keeps the two apart.',
-        'ShipLua never starts, pauses or edits a campaign. Those decisions stay in the Ads Manager.',
+        'Rewarded video ads shown inside your game earn money; they are not the cost of advertising it. shipLua keeps the two apart.',
+        'shipLua never starts, pauses or edits a campaign. Those decisions stay in the Ads Manager.',
       ],
       isMock: overview.isMock || rows.some((row) => row.isMock),
     };

@@ -46,7 +46,7 @@ export async function ensureSettings(
 }
 
 /**
- * Accepts event batches from game servers running the ShipLua SDK. The ingest key alone decides
+ * Accepts event batches from game servers running the shipLua SDK. The ingest key alone decides
  * the studio, experience and environment. Raw events are deduplicated by the SDK's event id;
  * only newly inserted LIVE events update player totals, daily rollups and experiment exposures,
  * so retries can never double count. TEST events are stored for the live debugger only.

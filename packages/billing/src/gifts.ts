@@ -40,7 +40,7 @@ export function quoteGift(input: GiftCheckoutRequest): GiftQuote | null {
       months: input.months,
       credits: null,
       amountCents: plan.priceUsdMonthly * input.months * 100,
-      label: `ShipLua ${plan.name} gift, ${input.months} month${input.months === 1 ? '' : 's'}`,
+      label: `shipLua ${plan.name} gift, ${input.months} month${input.months === 1 ? '' : 's'}`,
     };
   }
   const pack = TOP_UP_PACKS.find((candidate) => candidate.id === input.pack);
@@ -51,7 +51,7 @@ export function quoteGift(input: GiftCheckoutRequest): GiftQuote | null {
     months: null,
     credits: pack.credits,
     amountCents: pack.priceUsd * 100,
-    label: `ShipLua gift, ${pack.credits.toLocaleString('en-US')} AI credits`,
+    label: `shipLua gift, ${pack.credits.toLocaleString('en-US')} AI credits`,
   };
 }
 

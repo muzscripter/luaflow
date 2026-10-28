@@ -153,7 +153,7 @@ export function PlayerChart({
           className="flex items-center justify-center rounded-lg border border-dashed border-line text-xs text-fg-3"
           style={{ height }}
         >
-          Not enough readings in this range yet. History builds up from the day ShipLua started
+          Not enough readings in this range yet. History builds up from the day shipLua started
           tracking this game.
         </div>
       ) : (

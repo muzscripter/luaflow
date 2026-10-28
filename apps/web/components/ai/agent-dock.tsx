@@ -185,7 +185,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
           />
           <LogoMark className="relative size-7" />
           <div className="relative">
-            <p className="text-sm font-medium text-fg">Ask ShipLua</p>
+            <p className="text-sm font-medium text-fg">Ask shipLua</p>
             <p className="mt-1 text-xs text-fg-3">
               {project ? `About ${project.name}. ` : `About ${org.name}. `}
               It reads your studio as you and only proposes changes.

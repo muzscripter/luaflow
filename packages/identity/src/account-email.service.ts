@@ -96,7 +96,7 @@ export class AccountEmailService {
       await this.db.userToken.deleteMany({ where: { tokenHash: hashToken(token) } });
       throw new AppError(
         'provider_unavailable',
-        'We couldn’t send the email. Email delivery isn’t working on ShipLua right now; try again later.',
+        'We couldn’t send the email. Email delivery isn’t working on shipLua right now; try again later.',
       );
     }
     return { status: 'sent', validForSeconds: Math.round(this.verificationTtlMs / 1000) };

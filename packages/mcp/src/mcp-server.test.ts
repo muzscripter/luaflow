@@ -217,7 +217,7 @@ describe('McpServer', () => {
     expect((res.body as { error: { code: number } }).error.code).toBe(-32601);
   });
 
-  it('offers workflow prompts that pair Roblox Studio MCP with ShipLua tools', async () => {
+  it('offers workflow prompts that pair Roblox Studio MCP with shipLua tools', async () => {
     const { server } = setup();
     const list = await server.handle(principal('DEVELOPER', 'READ'), rpc(1, 'prompts/list'));
     const prompts = (list.body as { result: { prompts: { name: string }[] } }).result.prompts;

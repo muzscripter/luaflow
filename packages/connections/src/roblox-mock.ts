@@ -15,7 +15,7 @@ import type {
 import { demoBenchmark, demoMetric } from './analytics-demo.js';
 import { RobloxApiError } from './roblox-port.js';
 
-/** Scopes the mock pretends to grant: the ones ShipLua's OAuth app requests. */
+/** Scopes the mock pretends to grant: the ones shipLua's OAuth app requests. */
 const MOCK_SCOPES = [
   'openid',
   'profile',
