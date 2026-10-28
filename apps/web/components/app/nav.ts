@@ -49,7 +49,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { path: '/tasks', label: 'Tasks', icon: ListTodo },
       { path: '/work-log', label: 'Work log', icon: NotebookPen },
-      { path: '/releases', label: 'Releases', icon: Rocket },
+      { path: '/updates', label: 'Updates', icon: Rocket },
       { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
       { path: '/library', label: 'Library', icon: Library },
       { path: '/scheduled', label: 'Scheduled', icon: CalendarClock },

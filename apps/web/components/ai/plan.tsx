@@ -125,6 +125,8 @@ export function PlanSteps({
   onToggle,
   created,
   decided,
+  renderTitle,
+  aside,
 }: {
   steps: PlanStep[];
   /** 1-based step numbers ticked for accepting. */
@@ -132,6 +134,10 @@ export function PlanSteps({
   onToggle?: (step: number) => void;
   created: TaskDraftDto['createdTasks'];
   decided: boolean;
+  /** Replaces a step's title, e.g. with an input while the plan is being edited. */
+  renderTitle?: ((step: number, title: string) => ReactNode) | undefined;
+  /** Extra controls under a step, e.g. who it is assigned to. */
+  aside?: ((step: number) => ReactNode) | undefined;
 }) {
   const { href } = useOrg();
   return (
@@ -150,7 +156,7 @@ export function PlanSteps({
                 decided && !task ? 'text-fg-3 line-through' : 'text-fg',
               )}
             >
-              {step.title}
+              {renderTitle && !decided ? renderTitle(number, step.title) : step.title}
             </span>
             <span className="mt-0.5 flex flex-wrap gap-x-2 text-2xs text-fg-3">
               {step.category ? (
@@ -167,6 +173,7 @@ export function PlanSteps({
               ) : null}
               {decided && !task ? <span>Not created</span> : null}
             </span>
+            {aside && !decided && ticked ? aside(number) : null}
           </span>
         );
         return (

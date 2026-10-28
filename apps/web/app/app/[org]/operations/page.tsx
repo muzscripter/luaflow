@@ -110,7 +110,7 @@ function OperationsView() {
                   action={can('agent.manage') ? <AgentCreator /> : undefined}
                 >
                   An agent reads what you allow, on the schedule you pick, acting with your role and
-                  never more. Start with a studio watcher or a release guard.
+                  never more. Start with a studio watcher or an update guard.
                 </EmptyState>
               ) : (
                 <AgentCards

@@ -27,7 +27,7 @@ export interface RunnerTool {
 /** A record a tool returned, which an answer may cite by its ref (e.g. "task:42"). */
 export interface CitedSource {
   ref: string;
-  kind: 'task' | 'release' | 'event' | 'finding' | 'experience' | 'metric' | 'playbook';
+  kind: 'task' | 'release' | 'event' | 'finding' | 'experience' | 'metric' | 'playbook' | 'doc';
   label: string;
   /** Where the app opens it; ids and numbers only. */
   target: Record<string, string | number>;

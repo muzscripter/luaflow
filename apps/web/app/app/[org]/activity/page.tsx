@@ -48,8 +48,8 @@ const DESCRIBE: Record<string, string> = {
   'studio.fix_applied': 'applied an AI fix in Studio',
   'studio.fix_dismissed': 'dismissed an AI fix in Studio',
   'task.deleted': 'deleted a task',
-  'release.created': 'created a release',
-  'release.updated': 'updated a release',
+  'release.created': 'created an update',
+  'release.updated': 'updated an update',
   'liveops_event.created': 'planned a LiveOps event',
   'liveops_event.updated': 'updated a LiveOps event',
   'liveops_event.deleted': 'deleted a LiveOps event',
@@ -115,7 +115,7 @@ function inTab(entry: AuditLogEntry, tab: Tab): boolean {
 
 const TAB_LABELS: { value: Tab; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'work', label: 'Tasks and releases' },
+  { value: 'work', label: 'Tasks and updates' },
   { value: 'games', label: 'Games' },
   { value: 'team', label: 'Team' },
   { value: 'connections', label: 'Roblox and Studio' },

@@ -55,6 +55,9 @@ function recognise(node: Record<string, unknown>): CitedSource | null {
       target: { type: 'finding', id, projectId },
     };
   }
+  if (id && title && str(node.kind) && 'excerpt' in node && 'fromAi' in node) {
+    return { ref: `doc:${id}`, kind: 'doc', label: title, target: { type: 'doc', id } };
+  }
   if (id && name && 'robloxUniverseId' in node) {
     return {
       ref: `experience:${id}`,

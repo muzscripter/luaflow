@@ -11,6 +11,7 @@ import {
   ConversationParamsSchema,
   SendMessageRequestSchema,
   StartConversationRequestSchema,
+  GenerateDocRequestSchema,
   UpdateConversationRequestSchema,
   CreateAgentRequestSchema,
   OrgParamsSchema,
@@ -29,6 +30,8 @@ import {
   type ConversationSummaryDto,
   type SendMessageRequest,
   type StartConversationRequest,
+  type GenerateDocRequest,
+  type GenerateDocResponseDto,
   type UpdateConversationRequest,
   type CreateAgentRequest,
   type UpdateAgentRequest,
@@ -193,6 +196,19 @@ export class AgentsController {
   ): Promise<{ conversation: ConversationDetailDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { conversation: await this.agents.startConversation(ctx, body, meta) };
+  }
+
+  @Post('orgs/:orgId/docs/generate')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: aiRateLimit })
+  async generateDoc(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(GenerateDocRequestSchema)) body: GenerateDocRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<GenerateDocResponseDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.agents.generateDoc(ctx, body, meta);
   }
 
   @Get('orgs/:orgId/conversations/:conversationId')

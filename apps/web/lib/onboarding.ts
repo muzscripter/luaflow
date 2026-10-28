@@ -13,7 +13,7 @@ export const JOB_ROLE_LABEL: Record<JobRole, string> = {
 export const START_WITH_LABEL: Record<StartWith, string> = {
   analytics: 'Game analytics and health',
   code: 'Code reviews and the Studio plugin',
-  liveops: 'LiveOps events and releases',
+  liveops: 'LiveOps events and updates',
   agent: 'The AI agent and MCP',
 };
 

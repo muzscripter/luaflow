@@ -116,12 +116,12 @@ export function ReleaseBoard() {
   const total = COLUMNS.reduce((sum, column) => sum + column.cards.length, 0);
   return (
     <figure
-      aria-label="Sample release board for a Halloween update"
+      aria-label="Sample update board for a Halloween update"
       className="overflow-hidden rounded-xl bg-surface hairline"
     >
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3">
         <span className="text-[13px] text-fg">Update 42 · Halloween</span>
-        <span className="text-2xs text-fg-3">Release Fri 30 Oct</span>
+        <span className="text-2xs text-fg-3">Update Fri 30 Oct</span>
         <span className="text-2xs text-fg-3">{total} of 14 tasks shown</span>
         <span className="ml-auto">
           <DemoDataBadge />

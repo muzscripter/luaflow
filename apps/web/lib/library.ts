@@ -111,7 +111,7 @@ export function resultPath(result: SearchResultDto): string {
     case 'task':
       return result.number ? `/tasks?task=${result.number}` : '/tasks';
     case 'release':
-      return `/releases/${result.id}`;
+      return `/updates/${result.id}`;
     case 'event':
       return `/liveops/${result.id}`;
     case 'agent':

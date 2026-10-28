@@ -65,7 +65,7 @@ function AnalyticsRoute() {
 }
 
 const DESCRIPTION =
-  'What Roblox measured for one experience, in plain words first, with your releases marked on the same days.';
+  'What Roblox measured for one experience, in plain words first, with your updates marked on the same days.';
 
 function Analytics({ projects }: { projects: ProjectDto[] }) {
   const { org, href } = useOrg();
@@ -193,7 +193,7 @@ function HealthSection({ project, shipped }: { project: ProjectDto; shipped: Rel
         return (
           <Section
             title="Performance"
-            note="Crashes, memory and server speed from Roblox's analytics, last 14 days. Dashed lines mark the day a release shipped."
+            note="Crashes, memory and server speed from Roblox's analytics, last 14 days. Dashed lines mark the day an update shipped."
             aside={aside}
           >
             {usable ? (

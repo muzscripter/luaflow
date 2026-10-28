@@ -22,7 +22,7 @@ const KIND: Record<SearchKind, { label: string; icon: LucideIcon }> = {
   conversation: { label: 'Conversations', icon: MessageSquare },
   experience: { label: 'Experiences', icon: Boxes },
   task: { label: 'Tasks', icon: ListTodo },
-  release: { label: 'Releases', icon: Rocket },
+  release: { label: 'Updates', icon: Rocket },
   event: { label: 'LiveOps', icon: CalendarRange },
   agent: { label: 'Agents', icon: Bot },
   doc: { label: 'Docs', icon: FileText },
@@ -40,7 +40,7 @@ export function SearchResults({ q }: { q: string }) {
   if (search.data.length === 0) {
     return (
       <EmptyState title={`Nothing matches “${q.trim()}”`}>
-        Search looks at conversation titles and messages, experiences, tasks, releases, LiveOps
+        Search looks at conversation titles and messages, experiences, tasks, updates, LiveOps
         events and agents.
       </EmptyState>
     );

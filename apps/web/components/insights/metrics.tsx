@@ -292,7 +292,7 @@ function MetricDetail({
     value: chartValue(metric.unit, p.value),
   }));
   const labels = points.map((p) => p.label);
-  const question = `Look at ${metric.label.toLowerCase()} for ${project.name} over the last few weeks. What changed, which releases or events line up with it, and what should we check first? Keep what was measured apart from what might explain it.`;
+  const question = `Look at ${metric.label.toLowerCase()} for ${project.name} over the last few weeks. What changed, which updates or events line up with it, and what should we check first? Keep what was measured apart from what might explain it.`;
   return (
     <InsightSection
       id="metric"
@@ -308,7 +308,7 @@ function MetricDetail({
           unit: metric.unit,
           points,
           markIndex: null,
-          note: `Dashed lines mark the day a release shipped. A line up with a change shows timing, not a cause.${
+          note: `Dashed lines mark the day an update shipped. A line up with a change shows timing, not a cause.${
             isMock ? ' Demo numbers, not from Roblox.' : ''
           }`,
         }}

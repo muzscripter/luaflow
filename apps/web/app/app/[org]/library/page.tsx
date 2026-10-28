@@ -61,7 +61,7 @@ function LibraryView() {
     <>
       <PageHeader
         title="Library"
-        description="Your conversations, the experiences you work on and the studio's docs. Pin what you come back to."
+        description="Specs, plans, reports and other docs, your conversations and the experiences you work on. Drag a doc into a chat to hand it to the AI."
         actions={
           <Button asChild variant="brand">
             <Link href={href('/ai')}>
@@ -85,7 +85,7 @@ function LibraryView() {
             onKeyDown={(event) => {
               if (event.key === 'Escape') setQ('');
             }}
-            placeholder="Search conversations, experiences, docs, tasks, releases and more"
+            placeholder="Search conversations, experiences, docs, tasks, updates and more"
             aria-label="Search the studio"
             maxLength={100}
             className="h-10 pr-10 pl-9"
@@ -200,7 +200,7 @@ function AllConversations() {
               </Button>
             }
           >
-            Ask about your releases, tasks, findings or game numbers. Only you see your
+            Ask about your updates, tasks, findings or game numbers. Only you see your
             conversations.
           </EmptyState>
         ) : (

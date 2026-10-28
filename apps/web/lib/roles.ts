@@ -15,7 +15,7 @@ export const ROLES: { role: OrgRoleDto; label: string; description: string }[] =
   {
     role: 'PROJECT_MANAGER',
     label: 'Project manager',
-    description: 'Plan releases and events, manage and assign tasks, approve AI proposals.',
+    description: 'Plan updates and events, manage and assign tasks, approve AI proposals.',
   },
   {
     role: 'DEVELOPER',

@@ -210,9 +210,9 @@ export default async function HomePage() {
             </p>
             <ul className="site-stagger mt-8 space-y-4 text-sm leading-6 text-fg-2">
               <li>
-                <span className="font-medium text-fg">Know what moved revenue.</span> Each release
-                is marked, so a jump after the trading board or a dip after a price change is plain
-                to see.
+                <span className="font-medium text-fg">Know what moved revenue.</span> Each update is
+                marked, so a jump after the trading board or a dip after a price change is plain to
+                see.
               </li>
               <li>
                 <span className="font-medium text-fg">Test prices before everyone sees them.</span>{' '}

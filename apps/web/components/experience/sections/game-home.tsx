@@ -290,23 +290,23 @@ function RecentReleases() {
       date: r.releasedAt!,
       title: r.name,
       tone: 'accent' as const,
-      href: href(`/releases/${r.id}`),
+      href: href(`/updates/${r.id}`),
     }));
   return (
     <DashCard
-      title="Releases"
+      title="Updates"
       description="Shipped updates, marked on the chart."
       actions={
-        <Link href={href('/releases')} className="text-2xs text-fg-3 hover:text-fg">
-          All releases
+        <Link href={href('/updates')} className="text-2xs text-fg-3 hover:text-fg">
+          All updates
         </Link>
       }
     >
       <Timeline
         items={items}
         state={releases.isPending ? 'loading' : items.length === 0 ? 'empty' : 'ready'}
-        stateTitle="No releases shipped yet"
-        stateDetail="Mark a release as shipped and it appears here and on the chart."
+        stateTitle="No updates shipped yet"
+        stateDetail="Mark an update as shipped and it appears here and on the chart."
       />
     </DashCard>
   );

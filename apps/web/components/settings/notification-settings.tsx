@@ -27,7 +27,7 @@ const OPTIONS: { key: keyof NotificationPrefsDto; label: string; description: st
   {
     key: 'weeklyDigest',
     label: 'Weekly studio summary',
-    description: 'Monday morning: releases, open tasks and how your games did last week.',
+    description: 'Monday morning: updates, open tasks and how your games did last week.',
   },
   {
     key: 'productNews',

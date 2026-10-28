@@ -255,7 +255,7 @@ function CreateToken({
             Create token
           </Button>
           <p className="text-xs text-fg-3 sm:col-span-3">
-            Read only lets it read tasks, releases, events and findings. Read and propose also lets
+            Read only lets it read tasks, updates, events and findings. Read and propose also lets
             it propose tasks and plans, which wait for a person to accept them.
           </p>
         </form>
@@ -518,7 +518,7 @@ export function AiToolsPanel() {
     <section id="ai-tools" className="scroll-mt-16">
       <Panel
         title="AI tools"
-        description="Let your coding agent read this studio’s tasks, releases, LiveOps events and code review findings while it works on your game. Anything it proposes waits for you."
+        description="Let your coding agent read this studio’s tasks, updates, LiveOps events and code review findings while it works on your game. Anything it proposes waits for you."
       >
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2 text-xs text-fg-3">

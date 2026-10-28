@@ -99,9 +99,14 @@ export function QuickAsk({
             autoFocus
             busy={start.isPending}
             placeholder="What should we work on next?"
-            onSend={(text) =>
+            attach
+            onSend={(text, docIds) =>
               start.mutate(
-                { text, ...(project ? { projectId: project.id } : {}) },
+                {
+                  text,
+                  ...(project ? { projectId: project.id } : {}),
+                  ...(docIds.length ? { docIds } : {}),
+                },
                 {
                   onSuccess: ({ conversation }) => {
                     setOpen(false);

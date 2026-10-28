@@ -10,7 +10,10 @@ import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Panel, Skeleton, Tag } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { startDocDrag } from '@/lib/doc-drag';
 import { DOC_KIND_LABEL, useDocs } from '@/lib/docs';
+import { DOC_KIND_ICON } from './doc-card';
+import { WriteDocDialog } from './write-doc-dialog';
 import { timeAgo } from '@/lib/format';
 
 const FILTERS = [
@@ -24,12 +27,15 @@ export function DocsList() {
   const [filter, setFilter] = useState<'all' | DocKind>('all');
   const docs = useDocs(org.id, filter === 'all' ? null : filter);
   const newDoc = (
-    <Button asChild variant="secondary" size="sm">
-      <Link href={href('/library/docs/new')}>
-        <Plus aria-hidden />
-        New doc
-      </Link>
-    </Button>
+    <div className="flex items-center gap-2">
+      <WriteDocDialog />
+      <Button asChild variant="secondary" size="sm">
+        <Link href={href('/library/docs/new')}>
+          <Plus aria-hidden />
+          New doc
+        </Link>
+      </Button>
+    </div>
   );
 
   return (
@@ -42,8 +48,8 @@ export function DocsList() {
         {(items) =>
           items.length === 0 ? (
             <EmptyState title="No docs yet" icon={FileText} action={newDoc}>
-              Write your game design document, a case study of a game you admire, or a postmortem
-              after an update. The assistant can read them when you ask about your game.
+              Keep update specs, plans, reports and your game design document here. Ask the AI to
+              write one, or start from a template. The assistant reads them when you plan.
             </EmptyState>
           ) : (
             <Panel bodyClassName="p-0">
@@ -52,13 +58,17 @@ export function DocsList() {
                   <li key={doc.id}>
                     <Link
                       href={href(`/library/docs/${doc.id}`)}
+                      draggable
+                      onDragStart={(event) => startDocDrag(event, doc)}
+                      title="Drag into a chat to hand it to the AI"
                       className="flex items-start gap-3 px-4 py-3 hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
                     >
-                      <FileText className="mt-0.5 size-4 shrink-0 text-fg-3" aria-hidden />
+                      <DocIcon kind={doc.kind} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="truncate text-sm text-fg">{doc.title}</span>
                           <Tag>{DOC_KIND_LABEL[doc.kind]}</Tag>
+                          {doc.fromAi ? <Tag>AI</Tag> : null}
                         </span>
                         {doc.excerpt ? (
                           <span className="mt-0.5 line-clamp-1 block text-xs text-fg-3">
@@ -67,8 +77,10 @@ export function DocsList() {
                         ) : null}
                       </span>
                       <span className="shrink-0 text-right text-xs text-fg-3">
-                        {doc.project ? (
-                          <span className="block truncate">{doc.project.name}</span>
+                        {doc.release || doc.event || doc.project ? (
+                          <span className="block max-w-40 truncate">
+                            {(doc.release ?? doc.event ?? doc.project)!.name}
+                          </span>
                         ) : null}
                         <span className="block">{timeAgo(doc.updatedAt)}</span>
                       </span>
@@ -82,4 +94,9 @@ export function DocsList() {
       </QueryState>
     </div>
   );
+}
+
+function DocIcon({ kind }: { kind: DocKind }) {
+  const Icon = DOC_KIND_ICON[kind];
+  return <Icon className="mt-0.5 size-4 shrink-0 text-fg-3" aria-hidden />;
 }

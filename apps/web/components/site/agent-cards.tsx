@@ -140,7 +140,7 @@ export function AgentCards() {
       <div className="site-reveal mx-auto max-w-3xl text-center">
         <h2 className="t-hero-2">Built for how you ship games</h2>
         <p className="t-lead mx-auto mt-3 max-w-[52ch]">
-          Your game&rsquo;s numbers, tasks and releases inside the coding agent you already use.
+          Your game&rsquo;s numbers, tasks and updates inside the coding agent you already use.
           Agents read and draft; anything that changes work waits for a person in ShipLua.
         </p>
       </div>

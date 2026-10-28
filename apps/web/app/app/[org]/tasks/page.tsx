@@ -62,7 +62,7 @@ function TasksView() {
     <>
       <PageHeader
         title="Tasks"
-        description="Everything the studio is working on, across every experience and release."
+        description="Everything the studio is working on, across every experience and update."
         actions={
           <NewTaskDialog
             defaults={{
@@ -128,13 +128,13 @@ function TasksView() {
               ))}
             </Select>
             <Select
-              aria-label="Release"
+              aria-label="Update"
               value={releaseId ?? ''}
               onChange={(event) => setParam('release', event.target.value || null)}
               className="lg:w-44"
             >
-              <option value="">Any release</option>
-              <option value="none">No release</option>
+              <option value="">Any update</option>
+              <option value="none">No update</option>
               {lookups.releases.map((release) => (
                 <option key={release.id} value={release.id}>
                   {release.name}

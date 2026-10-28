@@ -56,7 +56,7 @@ export default function AbTesting() {
         </p>
 
         <Callout title="People launch, AI drafts">
-          The assistant can propose a test from your numbers, but only a member with release rights
+          The assistant can propose a test from your numbers, but only a member with update rights
           can start or stop one. Every launch is recorded in the activity log.
         </Callout>
 

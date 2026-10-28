@@ -3,11 +3,39 @@ import { IdSchema } from './common.js';
 
 // ───────────── Docs: game design documents, case studies, postmortems and notes ─────────────
 
-export const DOC_KINDS = ['DESIGN', 'CASE_STUDY', 'POSTMORTEM', 'NOTES'] as const;
+export const DOC_KINDS = [
+  'DESIGN',
+  'SPEC',
+  'PLAN',
+  'REPORT',
+  'CASE_STUDY',
+  'POSTMORTEM',
+  'NOTES',
+] as const;
 export const DocKindSchema = z.enum(DOC_KINDS);
 export type DocKind = z.infer<typeof DocKindSchema>;
 
 export const DOC_BODY_MAX = 100_000;
+
+const EXCERPT_LENGTH = 160;
+
+/** The first words of a doc, without heading marks, for lists, cards and search. */
+export function docExcerpt(body: string): string {
+  const text = body
+    .replace(/^#+\s*/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH - 1)}…` : text;
+}
+
+/** A doc as a card in a conversation: what the answer wrote or the member attached. */
+export const DocLinkSchema = z.object({
+  id: IdSchema,
+  title: z.string(),
+  kind: DocKindSchema,
+  excerpt: z.string(),
+});
+export type DocLinkDto = z.infer<typeof DocLinkSchema>;
 
 const NoControlChars = /^[^\p{Cc}]*$/u;
 /** Control characters other than tab and line breaks, which a doc body may hold. */
@@ -32,6 +60,13 @@ export const DocSummarySchema = z.object({
   kind: DocKindSchema,
   title: z.string(),
   project: NamedRefSchema.nullable(),
+  /** The update or LiveOps event the doc is about. */
+  release: NamedRefSchema.nullable(),
+  event: NamedRefSchema.nullable(),
+  /** Set when the AI wrote it: the conversation it came from, if the member can still open it. */
+  conversation: z.object({ id: IdSchema, title: z.string().nullable() }).nullable(),
+  /** True when the AI wrote it. */
+  fromAi: z.boolean(),
   /** The first words of the body, for lists. */
   excerpt: z.string(),
   updatedBy: z.string().nullable(),
@@ -42,6 +77,10 @@ export type DocSummaryDto = z.infer<typeof DocSummarySchema>;
 export const DocSchema = DocSummarySchema.extend({
   body: z.string(),
   createdAt: z.iso.datetime(),
+  /** Tasks that carry the doc out. */
+  tasks: z.array(
+    z.object({ id: IdSchema, number: z.number().int(), title: z.string(), status: z.string() }),
+  ),
   /** Whether this member may edit and archive it. */
   canEdit: z.boolean(),
 });
@@ -50,7 +89,13 @@ export type DocDto = z.infer<typeof DocSchema>;
 export const DocParamsSchema = z.object({ orgId: IdSchema, docId: IdSchema }).strict();
 
 export const ListDocsQuerySchema = z
-  .object({ projectId: IdSchema.optional(), kind: DocKindSchema.optional() })
+  .object({
+    projectId: IdSchema.optional(),
+    kind: DocKindSchema.optional(),
+    releaseId: IdSchema.optional(),
+    eventId: IdSchema.optional(),
+    conversationId: IdSchema.optional(),
+  })
   .strict();
 export type ListDocsQuery = z.infer<typeof ListDocsQuerySchema>;
 
@@ -60,9 +105,32 @@ export const CreateDocRequestSchema = z
     title: DocTitleSchema,
     body: DocBodySchema.default(''),
     projectId: IdSchema.nullable().default(null),
+    releaseId: IdSchema.nullable().default(null),
+    eventId: IdSchema.nullable().default(null),
   })
   .strict();
 export type CreateDocRequest = z.input<typeof CreateDocRequestSchema>;
+
+/**
+ * "Write it for me": the AI drafts a doc from a short prompt and saves it to the Library. The
+ * member reviews and edits it there; it is marked as written by AI.
+ */
+export const GenerateDocRequestSchema = z
+  .object({
+    prompt: z.string().trim().min(3, 'Say what the doc should cover').max(1000),
+    /** Optional notes the AI should build on, such as decisions already made. */
+    summary: z.string().trim().max(3000).optional(),
+    kind: DocKindSchema.optional(),
+    projectId: IdSchema.optional(),
+    releaseId: IdSchema.optional(),
+    eventId: IdSchema.optional(),
+  })
+  .strict();
+export type GenerateDocRequest = z.infer<typeof GenerateDocRequestSchema>;
+
+/** A doc the AI was asked to write: the conversation that writes it. */
+export const GenerateDocResponseSchema = z.object({ conversationId: IdSchema });
+export type GenerateDocResponseDto = z.infer<typeof GenerateDocResponseSchema>;
 
 export const UpdateDocRequestSchema = z
   .object({
@@ -70,6 +138,8 @@ export const UpdateDocRequestSchema = z
     title: DocTitleSchema.optional(),
     body: DocBodySchema.optional(),
     projectId: IdSchema.nullable().optional(),
+    releaseId: IdSchema.nullable().optional(),
+    eventId: IdSchema.nullable().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');

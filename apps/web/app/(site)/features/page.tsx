@@ -60,7 +60,7 @@ const STANDOUT: (Feature & { code?: string })[] = [
   {
     icon: Rocket,
     title: 'Every update on the chart',
-    body: 'Releases are marked on every graph, and release impact compares the days before and after each one. You see whether Update 41 moved retention instead of guessing.',
+    body: 'Updates are marked on every graph, and update impact compares the days before and after each one. You see whether Update 41 moved retention instead of guessing.',
   },
   {
     icon: Bot,
@@ -129,13 +129,13 @@ const BASICS: { group: string; items: Feature[] }[] = [
     items: [
       {
         icon: ListTodo,
-        title: 'Tasks and releases',
+        title: 'Tasks and updates',
         body: 'A board for each update with owners, blockers and the critical path, in the order your team ships.',
       },
       {
         icon: CalendarRange,
         title: 'LiveOps calendar',
-        body: 'Plan events against your release dates, so the Halloween event and Update 42 land together.',
+        body: 'Plan events against your update dates, so the Halloween event and Update 42 land together.',
       },
       {
         icon: ScanSearch,

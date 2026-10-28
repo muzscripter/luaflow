@@ -29,11 +29,11 @@ export const TEMPLATES: {
   },
   {
     template: 'RELEASE_GUARD',
-    label: 'Release guard',
-    pitch: 'Opens the next release, checks its tasks and blockers, and says whether it can ship.',
+    label: 'Update guard',
+    pitch: 'Opens the next update, checks its tasks and blockers, and says whether it can ship.',
     icon: Rocket,
     defaults: {
-      name: 'Release guard',
+      name: 'Update guard',
       reads: ['list_releases', 'get_release', 'list_tasks', 'get_task'],
       schedule: 'DAILY',
     },
@@ -66,7 +66,7 @@ export const TOOL_LABEL: Record<string, string> = Object.fromEntries(
 );
 TOOL_LABEL.draft_task = 'Propose a task';
 TOOL_LABEL.draft_work_plan = 'Propose a plan';
-TOOL_LABEL.draft_release_plan = 'Propose a release plan';
+TOOL_LABEL.draft_release_plan = 'Propose an update plan';
 TOOL_LABEL.draft_event_plan = 'Propose an event plan';
 TOOL_LABEL.propose_task_update = 'Propose a task change';
 TOOL_LABEL.draft_update_plan = 'Propose a game update';
@@ -116,7 +116,7 @@ export const TOOL_STEP: Record<string, [string, string]> = {
   draft_update_plan: ['Planning the update', 'Proposed the update'],
   draft_task: ['Writing up a task', 'Proposed a task'],
   draft_work_plan: ['Writing up a plan', 'Proposed a plan'],
-  draft_release_plan: ['Writing up a release plan', 'Proposed a release plan'],
+  draft_release_plan: ['Writing up an update plan', 'Proposed an update plan'],
   draft_event_plan: ['Writing up an event plan', 'Proposed an event plan'],
   propose_task_update: ['Writing up a task change', 'Proposed a task change'],
   propose_experiment: ['Drafting an A/B test', 'Drafted an A/B test'],

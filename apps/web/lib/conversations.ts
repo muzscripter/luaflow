@@ -78,10 +78,14 @@ export function useConversationMutations(orgId: string, csrfToken: string) {
       onSuccess: ({ conversation }) => store(conversation),
     }),
     send: useMutation({
-      mutationFn: ({ id, text }: { id: string; text: string }) =>
+      mutationFn: ({ id, text, docIds }: { id: string; text: string; docIds?: string[] }) =>
         apiFetch<{ conversation: ConversationDetailDto }>(
           `/orgs/${orgId}/conversations/${id}/messages`,
-          { method: 'POST', body: { text }, csrfToken },
+          {
+            method: 'POST',
+            body: { text, ...(docIds?.length ? { docIds } : {}) },
+            csrfToken,
+          },
         ),
       onSuccess: ({ conversation }) => store(conversation),
     }),

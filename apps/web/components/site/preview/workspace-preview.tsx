@@ -49,7 +49,7 @@ const STUDIO_NAV: { label: string; icon: Icon; count?: number }[] = [
 
 const WORKSPACE_NAV: { label: string; icon: Icon }[] = [
   { label: 'Tasks', icon: ListTodo },
-  { label: 'Releases', icon: Rocket },
+  { label: 'Updates', icon: Rocket },
   { label: 'LiveOps', icon: CalendarRange },
 ];
 
@@ -464,7 +464,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
           <div className="grid grid-cols-1 gap-3 px-4 pt-1 pb-4 sm:grid-cols-2">
             <section className="rounded-lg p-3 hairline">
               <h3 className="flex items-center justify-between text-xs text-fg-2">
-                Releases <span className="text-2xs text-fg-4">All releases</span>
+                Updates <span className="text-2xs text-fg-4">All updates</span>
               </h3>
               <ul className="mt-2 space-y-1.5 text-[12px]">
                 {RELEASES.map((release) => (

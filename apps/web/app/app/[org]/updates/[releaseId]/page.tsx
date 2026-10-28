@@ -6,6 +6,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigat
 import { Suspense } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { AfterRelease } from '@/components/insights/release-impact';
+import { LinkedDocs } from '@/components/library/linked-docs';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
@@ -85,7 +86,7 @@ function Summary({ release }: { release: ReleaseDetailDto }) {
       </>
     );
   if (release.status === 'CANCELED') return <>Canceled. Its tasks stay on the board.</>;
-  if (r.total === 0) return <>Add the tasks that make up this release to see how ready it is.</>;
+  if (r.total === 0) return <>Add the tasks that make up this update to see how ready it is.</>;
   const days = release.targetDate ? daysFrom(localToday(), release.targetDate) : null;
   const when =
     days === null
@@ -113,7 +114,7 @@ function Settings({ release }: { release: ReleaseDetailDto }) {
   const save = (body: Parameters<typeof updateRelease.mutate>[0]['body']) =>
     updateRelease.mutate({ id: release.id, body });
   return (
-    <Panel title="Release settings" bodyClassName="space-y-3">
+    <Panel title="Update settings" bodyClassName="space-y-3">
       <label className="block text-xs text-fg-3" htmlFor="release-name-edit">
         Name
       </label>
@@ -206,14 +207,14 @@ function ReleaseView() {
     router.replace(number ? `${pathname}?task=${number}` : pathname, { scroll: false });
 
   return (
-    <QueryState query={query} notFound="This release does not exist or was removed.">
+    <QueryState query={query} notFound="This update does not exist or was removed.">
       {(release) => {
         const checks = readinessChecks(release);
         const shippable = release.status === 'PLANNED' || release.status === 'IN_PROGRESS';
         return (
           <>
             <PageHeader
-              crumbs={[{ label: 'Releases', href: href('/releases') }]}
+              crumbs={[{ label: 'Updates', href: href('/updates') }]}
               title={release.name}
               meta={
                 <>
@@ -238,7 +239,7 @@ function ReleaseView() {
                         if (
                           open === 0 ||
                           window.confirm(
-                            `${open} ${open === 1 ? 'task is' : 'tasks are'} still open. Mark this release as released anyway?`,
+                            `${open} ${open === 1 ? 'task is' : 'tasks are'} still open. Mark this update as released anyway?`,
                           )
                         ) {
                           updateRelease.mutate({ id: release.id, body: { status: 'RELEASED' } });
@@ -282,8 +283,8 @@ function ReleaseView() {
                   </section>
                   <AfterRelease release={release} />
                   {release.tasks.length === 0 ? (
-                    <EmptyState icon={ListChecks} title="No tasks in this release">
-                      Create tasks here, or set the release on existing tasks from their detail
+                    <EmptyState icon={ListChecks} title="No tasks in this update">
+                      Create tasks here, or set the update on existing tasks from their detail
                       panel.
                     </EmptyState>
                   ) : (
@@ -301,6 +302,11 @@ function ReleaseView() {
                       <p className="text-sm whitespace-pre-wrap text-fg-2">{release.description}</p>
                     </Panel>
                   ) : null}
+                  <LinkedDocs
+                    link={{ releaseId: release.id }}
+                    projectId={release.projectId}
+                    prompt={`Write the spec for the update “${release.name}”: goals, what changes for players, steps, risks and how we measure it.`}
+                  />
                   <Settings key={release.id + release.status} release={release} />
                 </div>
               </div>

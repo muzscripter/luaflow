@@ -25,7 +25,7 @@ export function openReportDialog(kind: ReportKindDto = 'BUG') {
 
 const KIND_HINT: Record<ReportKindDto, { title: string; details: string }> = {
   BUG: {
-    title: 'The Releases page stays blank',
+    title: 'The Updates page stays blank',
     details: 'What did you do, what did you expect, and what happened instead?',
   },
   FEEDBACK: {
@@ -33,7 +33,7 @@ const KIND_HINT: Record<ReportKindDto, { title: string; details: string }> = {
     details: 'What works, what gets in the way, what you would change.',
   },
   IDEA: {
-    title: 'Let me schedule a release announcement',
+    title: 'Let me schedule an update announcement',
     details: 'What would you like ShipLua to do, and what would it save you?',
   },
 };

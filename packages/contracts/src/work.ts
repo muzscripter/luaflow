@@ -99,6 +99,7 @@ export const TaskEventKindSchema = z.enum([
   'due_date',
   'release',
   'event',
+  'doc',
   'project',
   'title',
   'description',
@@ -130,6 +131,10 @@ export const TaskDetailSchema = TaskSummarySchema.extend({
   blocking: z.array(TaskRefSchema),
   comments: z.array(TaskCommentSchema),
   events: z.array(TaskEventSchema),
+  /** The spec or plan the task carries out. */
+  doc: z.object({ id: IdSchema, title: z.string(), kind: z.string() }).nullable(),
+  /** The conversation the AI proposed it in; shown only to the member who had it. */
+  conversation: z.object({ id: IdSchema, title: z.string().nullable() }).nullable(),
   finding: z
     .object({
       id: IdSchema,
@@ -155,6 +160,8 @@ export const CreateTaskRequestSchema = z
     projectId: IdSchema.nullable().optional(),
     releaseId: IdSchema.nullable().optional(),
     eventId: IdSchema.nullable().optional(),
+    /** The spec or plan in the Library the task carries out. */
+    docId: IdSchema.nullable().optional(),
   })
   .strict();
 export type CreateTaskRequest = z.infer<typeof CreateTaskRequestSchema>;
@@ -171,6 +178,7 @@ export const UpdateTaskRequestSchema = z
     projectId: IdSchema.nullable().optional(),
     releaseId: IdSchema.nullable().optional(),
     eventId: IdSchema.nullable().optional(),
+    docId: IdSchema.nullable().optional(),
     /** Position inside its status column; lower comes first. */
     rank: z.number().finite().optional(),
   })
@@ -251,7 +259,7 @@ export type ReleaseDetailDto = z.infer<typeof ReleaseDetailSchema>;
 const ReleaseNameSchema = z
   .string()
   .trim()
-  .min(1, 'Name the release')
+  .min(1, 'Name the update')
   .max(100)
   .regex(/^[^\p{Cc}]+$/u, 'Name contains invalid characters');
 

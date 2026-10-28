@@ -7,7 +7,16 @@ import type {
   ProjectDto,
   TaskSummaryDto,
 } from '@luaflow/contracts';
-import { ArrowRight, Check, Loader2, MessageSquare, Plus, Rocket, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Loader2,
+  MessageSquare,
+  Plus,
+  Rocket,
+  Sparkles,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -31,6 +40,7 @@ import { cn } from '@/lib/cn';
 import { displayTitle, useConversations } from '@/lib/conversations';
 import { formatNumber, timeAgo } from '@/lib/format';
 import { useMe, useProjects } from '@/lib/queries';
+import { useFolded } from '@/lib/use-folded';
 import {
   PRIORITY_LABEL,
   STATUS_LABEL,
@@ -93,7 +103,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         width="wide"
         title="Home"
         description={
-          empty ? 'Nothing is planned yet. Add a task or plan a release.' : headline(data)
+          empty ? 'Nothing is planned yet. Add a task or plan an update.' : headline(data)
         }
         meta={
           <span>
@@ -229,11 +239,11 @@ function QuickActions() {
       ) : null}
       {can('release.manage') ? (
         <NewReleaseDialog
-          onCreated={(id) => router.push(href(`/releases/${id}`))}
+          onCreated={(id) => router.push(href(`/updates/${id}`))}
           trigger={
             <Button size="sm" variant="secondary">
               <Rocket aria-hidden />
-              Plan a release
+              Plan an update
             </Button>
           }
         />
@@ -314,7 +324,10 @@ function ActiveRuns() {
   );
 }
 
-/** A titled panel on the overview. `flush` lets a table or list run edge to edge. */
+/**
+ * A titled panel on the overview. The title folds it away, remembered on this browser, so each
+ * person keeps only the sections they read. `flush` lets a table or list run edge to edge.
+ */
 function Section({
   title,
   action,
@@ -326,20 +339,40 @@ function Section({
   flush?: boolean;
   children: ReactNode;
 }) {
+  const { org } = useOrg();
+  const [folded, toggle] = useFolded(`lf:home-folded:${org.id}:${title}`);
+  const heading = (
+    <button
+      type="button"
+      aria-expanded={!folded}
+      onClick={toggle}
+      className="-mx-1 inline-flex items-center gap-1 rounded-sm px-1 text-[13px] font-medium text-fg hover:text-fg-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+    >
+      <ChevronDown
+        aria-hidden
+        className={cn(
+          'size-3.5 text-fg-3 transition-transform duration-200',
+          folded && '-rotate-90',
+        )}
+      />
+      {title}
+    </button>
+  );
+  const body = folded ? null : children;
   if (flush) {
     return (
       <section className="space-y-2">
         <header className="flex items-baseline justify-between gap-4 px-0.5">
-          <h2 className="text-[13px] font-medium text-fg">{title}</h2>
-          {action}
+          <h2>{heading}</h2>
+          {folded ? null : action}
         </header>
-        {children}
+        {body}
       </section>
     );
   }
   return (
-    <DashCard title={title} actions={action} padding="none">
-      {children}
+    <DashCard title={heading} actions={folded ? null : action} padding="none" collapsed={folded}>
+      {body}
     </DashCard>
   );
 }
@@ -389,7 +422,7 @@ function targetHref(item: AttentionItemDto, href: (path?: string) => string): st
     case 'task':
       return href(`/tasks?task=${item.target.number}`);
     case 'release':
-      return href(`/releases/${item.target.releaseId}`);
+      return href(`/updates/${item.target.releaseId}`);
     case 'finding':
       return href(`/experiences/${item.target.projectId}/reviews`);
     case 'event':
@@ -400,7 +433,7 @@ function targetHref(item: AttentionItemDto, href: (path?: string) => string): st
 const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
   overdue_task: 'Overdue',
   blocked_task: 'Blocked',
-  release_at_risk: 'Release',
+  release_at_risk: 'Update',
   critical_finding: 'Code review',
   unassigned_urgent: 'Unassigned',
   event_soon: 'LiveOps',
@@ -457,15 +490,15 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
   const router = useRouter();
   return (
     <Section
-      title="Upcoming releases"
-      action={<SectionLink href={href('/releases')}>All releases</SectionLink>}
+      title="Upcoming updates"
+      action={<SectionLink href={href('/updates')}>All updates</SectionLink>}
     >
       {data.releases.length === 0 ? (
         <div className="flex flex-col items-start gap-3 px-3 py-3 text-[13px] text-fg-2 sm:flex-row sm:items-center sm:justify-between">
-          No release is planned. Give the next update a date to track how ready it is.
+          No update is planned. Give the next update a date to track how ready it is.
           <NewReleaseDialog
-            onCreated={(id) => router.push(href(`/releases/${id}`))}
-            trigger={<Button size="sm">New release</Button>}
+            onCreated={(id) => router.push(href(`/updates/${id}`))}
+            trigger={<Button size="sm">New update</Button>}
           />
         </div>
       ) : (
@@ -475,7 +508,7 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
             return (
               <li key={release.id}>
                 <Link
-                  href={href(`/releases/${release.id}`)}
+                  href={href(`/updates/${release.id}`)}
                   className="block h-full rounded-md bg-bg p-3 hairline hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                   <span className="block text-xs text-fg-3">
@@ -524,7 +557,7 @@ function activityText(item: ActivityItemDto): string {
     case 'due_date':
       return data.to ? 'set a due date on' : 'cleared the due date on';
     case 'release':
-      return data.to ? 'added to a release' : 'removed from its release';
+      return data.to ? 'added to an update' : 'removed from its update';
     case 'dependency_added':
       return 'linked a dependency on';
     case 'dependency_removed':

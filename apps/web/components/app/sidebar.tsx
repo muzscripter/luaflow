@@ -31,7 +31,7 @@ import {
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DropdownMenu, HoverCard, Tooltip } from 'radix-ui';
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { ProfilePlanCard, ProfilePlanLine } from '@/components/billing/profile-plan-card';
 import { SidebarLibrary } from '@/components/library/sidebar-library';
 import { InboxBadge } from '@/components/trust/inbox-badge';
@@ -49,6 +49,7 @@ import { useMe, useOrgs, useProjects } from '@/lib/queries';
 import { NAV_GROUPS, NAV_TOP, type NavItem } from './nav';
 import { useOrg } from './org-context';
 import { useShellLayout } from './shell-layout';
+import { useFolded } from '@/lib/use-folded';
 import { StudioIcon } from './studio-icon';
 import { ThemeMenuItems } from './theme-switch';
 
@@ -168,29 +169,6 @@ function navIcon(Icon: NavItem['icon'], active: boolean) {
   );
 }
 
-/** A group heading that folds its items away, remembered on this browser. */
-function useFolded(key: string) {
-  const storageKey = `lf:nav-folded:${key}`;
-  const [folded, setFolded] = useState(false);
-  useEffect(() => {
-    try {
-      setFolded(window.localStorage.getItem(storageKey) === '1');
-    } catch {
-      // non-essential
-    }
-  }, [storageKey]);
-  const toggle = () =>
-    setFolded((value) => {
-      try {
-        window.localStorage.setItem(storageKey, value ? '0' : '1');
-      } catch {
-        // non-essential
-      }
-      return !value;
-    });
-  return [folded, toggle] as const;
-}
-
 /** A folding group in the full sidebar; on the rail, a thin rule and the icons. */
 function Group({
   id,
@@ -203,7 +181,7 @@ function Group({
   rail: boolean;
   children: ReactNode;
 }) {
-  const [folded, toggle] = useFolded(id);
+  const [folded, toggle] = useFolded(`lf:nav-folded:${id}`);
   if (rail) {
     return (
       <div role="group" aria-label={label} className="mt-2 border-t border-line pt-2">

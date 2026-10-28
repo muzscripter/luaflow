@@ -96,7 +96,7 @@ function ProposedUpdates() {
           Proposed updates
         </span>
       }
-      description="Untick any step you do not want. Accepting creates the release, its tasks and the lead-up event."
+      description="Untick any step you do not want. Accepting creates the update, its tasks and the lead-up event."
     >
       <DraftList items={items} />
     </Panel>
@@ -307,14 +307,14 @@ function ComingUp() {
     <Panel title="Coming up" description="Updates and events already planned for this game.">
       {releases.length === 0 && events.length === 0 ? (
         <EmptyState title="Nothing scheduled" icon={CalendarClock}>
-          Ask the AI to plan the next update, or add a release yourself.
+          Ask the AI to plan the next update, or add an update yourself.
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
           {releases.map((release) => (
             <li key={release.id} className="flex items-baseline justify-between gap-3 py-2">
               <Link
-                href={href(`/releases/${release.id}`)}
+                href={href(`/updates/${release.id}`)}
                 className="min-w-0 truncate text-sm text-fg hover:underline"
               >
                 {release.name}

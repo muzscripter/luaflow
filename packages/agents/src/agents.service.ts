@@ -23,6 +23,10 @@ import {
   type CreateAgentRequest,
   type TaskDraftDto,
   type UpdateAgentRequest,
+  docExcerpt as excerpt,
+  type DocKind,
+  type GenerateDocRequest,
+  type GenerateDocResponseDto,
 } from '@luaflow/contracts';
 import {
   Prisma,
@@ -140,6 +144,17 @@ const CONVERSATION_SOURCE = 'Assistant chat';
 const CONVERSATION_NOT_FOUND = 'Conversation not found.';
 
 const MAX_CHECKPOINTS = 20;
+
+/** How a doc kind reads in the request the assistant gets. */
+const DOC_KIND_WORDS: Record<DocKind, string> = {
+  DESIGN: 'a game design doc',
+  SPEC: 'an update spec',
+  PLAN: 'a plan',
+  REPORT: 'a report',
+  CASE_STUDY: 'a case study',
+  POSTMORTEM: 'a postmortem',
+  NOTES: 'a set of notes',
+};
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
 
@@ -583,6 +598,7 @@ export class AgentsService {
       ctx,
       source: agent?.name ?? (turn ? CONVERSATION_SOURCE : QUESTION_SOURCE),
       agentRunId: run.id,
+      conversationId: run.conversationId,
     };
     const offered = this.tools.filter((tool) =>
       tool.draft ? canPropose : reads.includes(tool.name),
@@ -626,6 +642,7 @@ export class AgentsService {
           proposes: offered.filter((tool) => tool.draft).map((tool) => tool.name),
           caps,
           memory,
+          attachments: turn.attachments,
         })
       : buildPrompt({
           orgName: org.name,
@@ -774,7 +791,7 @@ export class AgentsService {
   ): Promise<ConversationDetailDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;
-    const { conversation, messages, runs, runsToday, steps, checkpoints } = await withTenant(
+    const { conversation, messages, runs, runsToday, steps, checkpoints, docs } = await withTenant(
       this.db,
       orgId,
       async (tx) => {
@@ -793,12 +810,26 @@ export class AgentsService {
             take: 50,
           }),
         ]);
-        const steps = await tx.agentRunStep.findMany({
-          where: { orgId, runId: { in: runs.map((run) => run.id) } },
-          orderBy: [{ runId: 'asc' }, { index: 'asc' }],
-          take: 2000,
-        });
-        return { conversation, messages, runs, runsToday, steps, checkpoints };
+        const attachedIds = [...new Set(messages.flatMap((message) => message.docIds))];
+        const [steps, docs] = await Promise.all([
+          tx.agentRunStep.findMany({
+            where: { orgId, runId: { in: runs.map((run) => run.id) } },
+            orderBy: [{ runId: 'asc' }, { index: 'asc' }],
+            take: 2000,
+          }),
+          // Docs the answers wrote, and docs the member attached, that they may still open.
+          tx.doc.findMany({
+            where: {
+              orgId,
+              archivedAt: null,
+              ...optionalGameWhere(ctx),
+              OR: [{ agentRunId: { in: runs.map((run) => run.id) } }, { id: { in: attachedIds } }],
+            },
+            select: { id: true, title: true, kind: true, body: true, agentRunId: true },
+            take: 200,
+          }),
+        ]);
+        return { conversation, messages, runs, runsToday, steps, checkpoints, docs };
       },
     );
     const drafts = await this.drafts.listDraftsByRuns(
@@ -809,6 +840,13 @@ export class AgentsService {
       this.conversationSummaries(tx, orgId, [conversation]),
     );
     const runById = new Map(runs.map((run) => [run.id, run]));
+    const docLink = (doc: (typeof docs)[number]) => ({
+      id: doc.id,
+      title: doc.title,
+      kind: doc.kind,
+      excerpt: excerpt(doc.body),
+    });
+    const docById = new Map(docs.map((doc) => [doc.id, doc]));
     const stepsByRun = new Map<string, AgentRunStepDto[]>();
     for (const step of steps) {
       const list = stepsByRun.get(step.runId) ?? [];
@@ -856,6 +894,14 @@ export class AgentsService {
             message.role === 'ASSISTANT' && message.runId
               ? drafts.filter((draft) => draft.agentRunId === message.runId)
               : [],
+          docs:
+            message.role === 'ASSISTANT' && message.runId
+              ? docs.filter((doc) => doc.agentRunId === message.runId).map(docLink)
+              : [],
+          attachments: message.docIds.flatMap((id) => {
+            const doc = docById.get(id);
+            return doc ? [docLink(doc)] : [];
+          }),
           compacted:
             !message.rewoundAt &&
             (liveIndex.get(message.id) ?? 0) <
@@ -908,10 +954,46 @@ export class AgentsService {
           eventId: links.eventId ?? null,
         },
       });
-      return this.addTurn(tx, ctx, conversation.id, links.projectId ?? null, input.text, request);
+      return this.addTurn(
+        tx,
+        ctx,
+        conversation.id,
+        links.projectId ?? null,
+        input.text,
+        request,
+        input.docIds,
+      );
     });
     await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
     return this.getConversation(ctx, run.conversationId!);
+  }
+
+  /**
+   * "Write a doc": a conversation whose first message asks the assistant to write and save one,
+   * so the member sees it being written and can keep refining it in the same thread.
+   */
+  async generateDoc(
+    ctx: MembershipContext,
+    input: GenerateDocRequest,
+    request: RequestMeta,
+  ): Promise<GenerateDocResponseDto> {
+    await this.authorizer.assertAllowed(ctx, 'project.notes', {}, request);
+    const lines = [
+      `Write ${input.kind ? DOC_KIND_WORDS[input.kind] : 'a document'} and save it to the Library with save_doc.`,
+      `What it should cover: ${input.prompt}`,
+      ...(input.summary ? [`Build on these notes:\n${input.summary}`] : []),
+    ];
+    const conversation = await this.startConversation(
+      ctx,
+      {
+        text: lines.join('\n\n'),
+        ...(input.projectId ? { projectId: input.projectId } : {}),
+        ...(input.releaseId ? { releaseId: input.releaseId } : {}),
+        ...(input.eventId ? { eventId: input.eventId } : {}),
+      },
+      request,
+    );
+    return { conversationId: conversation.id };
   }
 
   async sendMessage(
@@ -933,7 +1015,15 @@ export class AgentsService {
       if (busy > 0) {
         throw new AppError('conflict', 'Wait for the answer before sending another message.');
       }
-      return this.addTurn(tx, ctx, conversation.id, conversation.projectId, input.text, request);
+      return this.addTurn(
+        tx,
+        ctx,
+        conversation.id,
+        conversation.projectId,
+        input.text,
+        request,
+        input.docIds,
+      );
     });
     await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
     return this.getConversation(ctx, conversationId);
@@ -984,6 +1074,10 @@ export class AgentsService {
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
       const conversation = await this.ownConversation(tx, ctx, conversationId);
+      // Docs and tasks it made stay in the studio; they only lose the link back.
+      const link = { orgId, conversationId: conversation.id };
+      await tx.doc.updateMany({ where: link, data: { conversationId: null } });
+      await tx.task.updateMany({ where: link, data: { conversationId: null } });
       await tx.conversation.delete({ where: { id: conversation.id } });
       await this.audit.record(
         {
@@ -1162,8 +1256,19 @@ export class AgentsService {
     projectId: string | null,
     text: string,
     request: RequestMeta,
+    docIds: string[] = [],
   ): Promise<AgentRun> {
     const orgId = ctx.org.id;
+    if (docIds.length > 0) {
+      const found = await tx.doc.count({
+        where: { orgId, id: { in: docIds }, archivedAt: null, ...optionalGameWhere(ctx) },
+      });
+      if (found !== new Set(docIds).size) {
+        throw new AppError('validation_failed', 'One of the attached docs was not found.', [
+          { path: 'docIds', message: 'Unknown doc' },
+        ]);
+      }
+    }
     const active = await tx.agentRun.count({
       where: {
         orgId,
@@ -1191,7 +1296,15 @@ export class AgentsService {
     });
     const now = this.clock();
     await tx.conversationMessage.create({
-      data: { id: uuidv7(), orgId, conversationId, role: 'USER', text, runId: run.id },
+      data: {
+        id: uuidv7(),
+        orgId,
+        conversationId,
+        role: 'USER',
+        text,
+        runId: run.id,
+        docIds: [...new Set(docIds)],
+      },
     });
     // Writing in an archived conversation brings it back to the list.
     await tx.conversation.update({
@@ -1651,6 +1764,12 @@ export class AgentsService {
       const current = at >= 0 ? messages[at]! : null;
       const before = at >= 0 ? messages.slice(0, at) : messages;
       const window = before.slice(-CONVERSATION_WINDOW);
+      const attachments = current?.docIds.length
+        ? await tx.doc.findMany({
+            where: { orgId, id: { in: current.docIds }, archivedAt: null },
+            select: { id: true, title: true, kind: true },
+          })
+        : [];
       const [project, release, event] = await Promise.all([
         conversation.projectId
           ? tx.project.findFirst({
@@ -1681,6 +1800,7 @@ export class AgentsService {
         history: window.map((message) => ({ role: message.role, text: message.text })),
         compacted: before.length - window.length,
         message: current?.text ?? run.question ?? '',
+        attachments,
         needsTitle: conversation.titleSource === 'AUTO' && !conversation.title,
         firstMessage: messages.find((message) => message.role === 'USER')?.text ?? '',
       };

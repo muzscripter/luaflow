@@ -174,7 +174,7 @@ export function NewReleaseDialog({
         setFieldErrors(details);
         setError(Object.keys(details).length ? null : caught.body.message);
       } else {
-        setError('The release was not saved. Check your connection and try again.');
+        setError('The update was not saved. Check your connection and try again.');
       }
     }
   }
@@ -185,7 +185,7 @@ export function NewReleaseDialog({
         {trigger ?? (
           <Button variant="primary">
             <Plus aria-hidden />
-            New release
+            New update
           </Button>
         )}
       </Dialog.Trigger>
@@ -196,7 +196,7 @@ export function NewReleaseDialog({
             <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
               <div>
                 <Dialog.Title className="text-base font-semibold tracking-tight">
-                  New release
+                  New update
                 </Dialog.Title>
                 <Dialog.Description className="mt-0.5 text-sm text-fg-3">
                   An update, event build or milestone. Add tasks to it after.
@@ -254,7 +254,7 @@ export function NewReleaseDialog({
               </Dialog.Close>
               <Button type="submit" variant="primary" disabled={createRelease.isPending}>
                 {createRelease.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                Create release
+                Create update
               </Button>
             </div>
           </form>
