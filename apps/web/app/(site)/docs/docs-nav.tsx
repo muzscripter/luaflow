@@ -8,7 +8,10 @@ import { DOCS_NAV } from './nav';
 export function DocsNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Documentation" className="flex gap-1 overflow-x-auto md:flex-col md:gap-5">
+    <nav
+      aria-label="Documentation"
+      className="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto md:flex-col md:gap-5"
+    >
       {DOCS_NAV.map((section) => (
         <div key={section.group} className="flex gap-1 md:flex-col">
           <p className="hidden px-2.5 pb-1 text-xs font-semibold text-fg-2 md:block">
