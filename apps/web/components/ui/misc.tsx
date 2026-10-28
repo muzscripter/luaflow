@@ -54,6 +54,7 @@ export function Panel({
   children,
   className,
   bodyClassName,
+  id,
 }: {
   title?: ReactNode;
   description?: ReactNode;
@@ -61,9 +62,10 @@ export function Panel({
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
+  id?: string;
 }) {
   return (
-    <section className={cn('rounded-lg bg-surface hairline shadow-panel', className)}>
+    <section id={id} className={cn('rounded-lg bg-surface hairline shadow-panel', className)}>
       {title || actions ? (
         <header className="flex min-h-11 items-center justify-between gap-4 border-b border-line px-4 py-2.5">
           <div className="min-w-0">

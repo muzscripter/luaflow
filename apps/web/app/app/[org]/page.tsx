@@ -152,7 +152,23 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
                 action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
                 flush
               >
-                <PortfolioTable projects={active} />
+                {/* The full table is for wide screens; phones get a tap-friendly list. */}
+                <div className="hidden md:block">
+                  <PortfolioTable projects={active} />
+                </div>
+                <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface hairline md:hidden">
+                  {active.map((project) => (
+                    <li key={project.id}>
+                      <Link
+                        href={href(`/experiences/${project.id}`)}
+                        className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-sm text-fg"
+                      >
+                        <span className="truncate">{project.name}</span>
+                        <ArrowRight className="size-3.5 shrink-0 text-fg-3" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </Section>
             ) : null}
             {empty ? null : (
@@ -178,9 +194,12 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               <>
                 <MyWork tasks={data.myTasks} />
                 <ActivityFeed items={data.activity} />
-                <RecentConversations />
-                <ActiveRuns />
-                <Workload rows={data.workload} />
+                {/* Phones keep the overview short: these stay on larger screens. */}
+                <div className="hidden space-y-6 md:block">
+                  <RecentConversations />
+                  <ActiveRuns />
+                  <Workload rows={data.workload} />
+                </div>
               </>
             )}
           </div>
