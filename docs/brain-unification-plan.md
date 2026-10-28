@@ -12,11 +12,11 @@
 
 Consolidate every hosted AI “agent,” assistant chat, and scheduled AI watcher into **one Brain**:
 
-| Role | Meaning | Not |
-| ---- | ------- | --- |
-| **Brain** | The only reasoning / chat entity. Conversations, one-shot asks, and scheduled investigations all call the same model loop (`agent.run` today). | Not a fleet of separate chat personalities. |
-| **Coordinator** | Scheduler / orchestrator for Brain runs: due schedules, monitoring ticks, approval gates, run status, budgets. Shown as **status** (Active / Paused, last / next run, what it monitors), not as a second chat. | Not a second conversational agent. |
-| **Toolkits** | Deterministic code (and closed MCP tool groups) Brain calls: retention, monetization, LiveOps, growth, experiments, realtime, code review / fix, update planning, funnels, etc. | Not unconstrained sub-agents inventing APIs. |
+| Role            | Meaning                                                                                                                                                                                                        | Not                                          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Brain**       | The only reasoning / chat entity. Conversations, one-shot asks, and scheduled investigations all call the same model loop (`agent.run` today).                                                                 | Not a fleet of separate chat personalities.  |
+| **Coordinator** | Scheduler / orchestrator for Brain runs: due schedules, monitoring ticks, approval gates, run status, budgets. Shown as **status** (Active / Paused, last / next run, what it monitors), not as a second chat. | Not a second conversational agent.           |
+| **Toolkits**    | Deterministic code (and closed MCP tool groups) Brain calls: retention, monetization, LiveOps, growth, experiments, realtime, code review / fix, update planning, funnels, etc.                                | Not unconstrained sub-agents inventing APIs. |
 
 Writes stay propose-only until a person approves (existing draft / approval path). Untrusted tool output stays data, never instructions (CLAUDE.md).
 
@@ -43,46 +43,46 @@ Source of truth for job types: `packages/jobs/src/catalog.ts`. Agent loop: `pack
 
 ### 3.1 Model / chat paths → Brain
 
-| Current | Location | Maps to |
-| ------- | -------- | ------- |
-| Conversations + messages | `packages/agents`, `/app/[org]/ai` | **Brain chat** (primary) |
-| `agent.run` MANUAL / QUESTION | `AgentsService.runNow` / `ask` | **Brain run** |
-| Saved `Agent` recipes (`STUDIO_WATCHER`, `RELEASE_GUARD`, `AUDIT_ON_UPLOAD`, `CUSTOM`) | `Agent` model + Operations | **Coordinator-scheduled Brain tasks** (config + status); not separate chats |
-| `agent.run` SCHEDULE via `agents-tick` (5 min) | Worker system queue | **Coordinator** triggers Brain |
-| `AUDIT_UPLOAD` agents | Post-audit hook | **Coordinator** event → Brain |
-| `generateDoc` / Library write | `POST .../docs/generate` | Brain conversation aimed at a doc |
-| MCP HTTP + agent tokens | `packages/mcp` | External IDE as **Brain client** (same tools); tokens stay Integrations |
-| Answer feedback / ratings | Chat + admin | Quality on Brain answers |
+| Current                                                                                | Location                           | Maps to                                                                     |
+| -------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------- |
+| Conversations + messages                                                               | `packages/agents`, `/app/[org]/ai` | **Brain chat** (primary)                                                    |
+| `agent.run` MANUAL / QUESTION                                                          | `AgentsService.runNow` / `ask`     | **Brain run**                                                               |
+| Saved `Agent` recipes (`STUDIO_WATCHER`, `RELEASE_GUARD`, `AUDIT_ON_UPLOAD`, `CUSTOM`) | `Agent` model + Operations         | **Coordinator-scheduled Brain tasks** (config + status); not separate chats |
+| `agent.run` SCHEDULE via `agents-tick` (5 min)                                         | Worker system queue                | **Coordinator** triggers Brain                                              |
+| `AUDIT_UPLOAD` agents                                                                  | Post-audit hook                    | **Coordinator** event → Brain                                               |
+| `generateDoc` / Library write                                                          | `POST .../docs/generate`           | Brain conversation aimed at a doc                                           |
+| MCP HTTP + agent tokens                                                                | `packages/mcp`                     | External IDE as **Brain client** (same tools); tokens stay Integrations     |
+| Answer feedback / ratings                                                              | Chat + admin                       | Quality on Brain answers                                                    |
 
 ### 3.2 Toolkits (deterministic or closed AI specialists under Brain)
 
-| Toolkit | Current code | Notes |
-| ------- | ------------ | ----- |
-| Retention | Tools: `get_retention`, `get_game_metrics`, `get_period_summary`, `get_playbook_check`; legacy `AssistantTask.RETENTION_IDEAS` | Prefer tools over structured assistant |
-| Monetization | `get_game_metrics`, `query_analytics`, `get_playbook`, `get_ad_readiness`; legacy `MONETIZATION_REVIEW` | Same |
-| LiveOps | `list_events`, `get_event`, `get_update_timing`, `list_releases`, `draft_event_plan`, `draft_update_plan` | Update planner timing is deterministic |
-| Growth | `get_ad_readiness`, `compare_similar_games`, `get_player_feedback`, `get_funnel` | Market compare stays labeled for source |
-| Experiments | `list_experiments`, `get_experiment_results`, `plan_experiment`, `get_experiment_ideas` | Propose-only live assignment |
-| Realtime | `get_sdk_status`, `list_anomalies`, `query_analytics`, `show_chart` + live CCU UI | Anomaly **detection** is deterministic |
-| Code review | `review.run` / `AiReview` | Opt-in after Guardian; sealed scripts |
-| Code fix | `fix.run` / `FixSuggestion` | Studio plugin; human applies |
-| Studio / work | Orchestrator tools: briefing, tasks, docs, setup, `draft_*` proposals | Coordinator surfaces status + approvals |
-| Funnels | `draft_funnel` (rules planner, **no model**) | Deterministic toolkit |
+| Toolkit       | Current code                                                                                                                   | Notes                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| Retention     | Tools: `get_retention`, `get_game_metrics`, `get_period_summary`, `get_playbook_check`; legacy `AssistantTask.RETENTION_IDEAS` | Prefer tools over structured assistant  |
+| Monetization  | `get_game_metrics`, `query_analytics`, `get_playbook`, `get_ad_readiness`; legacy `MONETIZATION_REVIEW`                        | Same                                    |
+| LiveOps       | `list_events`, `get_event`, `get_update_timing`, `list_releases`, `draft_event_plan`, `draft_update_plan`                      | Update planner timing is deterministic  |
+| Growth        | `get_ad_readiness`, `compare_similar_games`, `get_player_feedback`, `get_funnel`                                               | Market compare stays labeled for source |
+| Experiments   | `list_experiments`, `get_experiment_results`, `plan_experiment`, `get_experiment_ideas`                                        | Propose-only live assignment            |
+| Realtime      | `get_sdk_status`, `list_anomalies`, `query_analytics`, `show_chart` + live CCU UI                                              | Anomaly **detection** is deterministic  |
+| Code review   | `review.run` / `AiReview`                                                                                                      | Opt-in after Guardian; sealed scripts   |
+| Code fix      | `fix.run` / `FixSuggestion`                                                                                                    | Studio plugin; human applies            |
+| Studio / work | Orchestrator tools: briefing, tasks, docs, setup, `draft_*` proposals                                                          | Coordinator surfaces status + approvals |
+| Funnels       | `draft_funnel` (rules planner, **no model**)                                                                                   | Deterministic toolkit                   |
 
 **Legacy experience assistant** (`assistant.run`, `AssistantTask` enum, Studio assistant panel): toolkit-shaped prompts **without** the tool loop. Unification: fold tasks into Brain starters + toolkits; keep routes until migration complete; no feature removal.
 
 ### 3.3 Coordinator / data jobs (not Brain chat)
 
-| Job / tick | AI? | Role after unification |
-| ---------- | --- | ---------------------- |
-| `connections.discover` | No | Data / integrations |
-| `health.refresh` | No | Data for Overview / Health |
-| `insights.refresh` (+ hourly tick) | No | Data for Overview / Analytics |
-| `analytics.anomalies` (+ 6 h tick) | No | Deterministic signal → may **wake** Coordinator → optional Brain investigation |
-| `sweep` (15 min) | No | Maintenance |
-| `market-tick` | No | Market collector (non-AI) |
-| Guardian audit | No | Deterministic input to code-review toolkit |
-| Playbook / update-timing / funnel rules / `buildSuggestions` | No | Deterministic toolkit inputs or Brain prefills |
+| Job / tick                                                   | AI? | Role after unification                                                         |
+| ------------------------------------------------------------ | --- | ------------------------------------------------------------------------------ |
+| `connections.discover`                                       | No  | Data / integrations                                                            |
+| `health.refresh`                                             | No  | Data for Overview / Health                                                     |
+| `insights.refresh` (+ hourly tick)                           | No  | Data for Overview / Analytics                                                  |
+| `analytics.anomalies` (+ 6 h tick)                           | No  | Deterministic signal → may **wake** Coordinator → optional Brain investigation |
+| `sweep` (15 min)                                             | No  | Maintenance                                                                    |
+| `market-tick`                                                | No  | Market collector (non-AI)                                                      |
+| Guardian audit                                               | No  | Deterministic input to code-review toolkit                                     |
+| Playbook / update-timing / funnel rules / `buildSuggestions` | No  | Deterministic toolkit inputs or Brain prefills                                 |
 
 ### 3.4 Planned (roadmap) — do not duplicate queues
 
@@ -96,14 +96,14 @@ LiveOps Director, `DailySummary`, `BrainEntry`, release-monitor specialist jobs 
 
 **Target:** one **Brain** workspace. Coordinator is a **status strip / Scheduled panel**, not a second chat.
 
-| Area | Behavior |
-| ---- | -------- |
-| **Status** | Active / Paused (studio or per scheduled task). Last run, next run (from schedule + `agents-tick` cadence). |
-| **Monitors** | What Coordinator watches (template + allowed toolkits / project scope), plain language. |
-| **Run history + chat** | Same conversation/run list as today; history and live chat in one place. Orchestrator strip shows toolkit lanes from **real** `AgentRunStep`s only. |
-| **Settings** | Answer modes (tone: Concise / Balanced / Detailed — today’s persona), default game (`project`), default model, thinking effort where supported. Rename “Agent persona” → Brain defaults in UI copy. |
-| **Approvals** | Keep human gate; link from “What needs a person?”. |
-| **Library** | Remains a Brain tab or linked section; no feature cut. |
+| Area                   | Behavior                                                                                                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**             | Active / Paused (studio or per scheduled task). Last run, next run (from schedule + `agents-tick` cadence).                                                                                         |
+| **Monitors**           | What Coordinator watches (template + allowed toolkits / project scope), plain language.                                                                                                             |
+| **Run history + chat** | Same conversation/run list as today; history and live chat in one place. Orchestrator strip shows toolkit lanes from **real** `AgentRunStep`s only.                                                 |
+| **Settings**           | Answer modes (tone: Concise / Balanced / Detailed — today’s persona), default game (`project`), default model, thinking effort where supported. Rename “Agent persona” → Brain defaults in UI copy. |
+| **Approvals**          | Keep human gate; link from “What needs a person?”.                                                                                                                                                  |
+| **Library**            | Remains a Brain tab or linked section; no feature cut.                                                                                                                                              |
 
 **Routes (migration):**
 
@@ -134,12 +134,12 @@ Rollback: redirects and labels are reversible; do not delete assistant/agent tab
 
 Reuse existing credits holds/settlement (`packages/billing`). One credit ≈ one US cent of list AI usage after markup. Coordinator must reserve allowance **before** enqueue (already true for metered jobs).
 
-| Plan id | Display name | Monthly AI credits | Notes |
-| ------- | ------------ | ------------------ | ----- |
-| `FREE` | Individual | 200 | + 2 free AI code reviews (skip credit hold); Market caps unchanged |
-| `CREATOR` | Pro | 1_000 | |
-| `STUDIO` | Pro Plus | 3_000 | Scheduled Brain tasks called out in plan highlights |
-| `STUDIO_PRO` | Enterprise | 8_000 | |
+| Plan id      | Display name | Monthly AI credits | Notes                                                              |
+| ------------ | ------------ | ------------------ | ------------------------------------------------------------------ |
+| `FREE`       | Individual   | 200                | + 2 free AI code reviews (skip credit hold); Market caps unchanged |
+| `CREATOR`    | Pro          | 1_000              |                                                                    |
+| `STUDIO`     | Pro Plus     | 3_000              | Scheduled Brain tasks called out in plan highlights                |
+| `STUDIO_PRO` | Enterprise   | 8_000              |                                                                    |
 
 **Holds (up-front estimates):** see `HOLD_CREDITS` — conversation 40, agent_run 60, plus assistant / review / fix holds. Measured cost settles after the job; remainder released.
 
@@ -159,15 +159,15 @@ No client-only gate: HTTP, worker, and tools re-check entitlements.
 
 Docs-only and UI renames first; schema last. Each code PR: DESIGN.md, Brain/Coordinator/toolkits wording, six-question dashboard discipline, Playwright shots, Mika merges.
 
-| Phase | PR theme | Scope | Gate |
-| ----- | -------- | ----- | ---- |
-| **P0** | This doc | `docs/brain-unification-plan.md` | Review only |
-| **P1** | Terminology UI | Labels/nav/docs links: Agent → Brain; scheduled → Coordinator; toolkits copy. Redirects `/brain` ↔ `/ai`. No behavior change | Green CI + screenshots |
-| **P2** | Brain page shell | Status (Active/Paused, last/next, monitors) + run history + chat + settings (answer modes, default game) composed on one page; Operations approvals linked | Green + e2e smoke |
-| **P3** | Assistant fold-in | Experience/Studio assistant tasks → Brain starters + toolkits; keep `assistant.*` APIs behind flag or thin wrappers | No removed Studio capability |
-| **P4** | Coordinator triggers | Anomaly / release / audit upload → optional Brain investigation with budget; align with GameOps roadmap Director tick (no new queue transport) | Quota + tenant tests |
-| **P5** | Meters & docs | Display names, `/docs/agents` → Brain docs redirects, Learn catalog; optional meter alias | Docs + billing display only |
-| **P6** | Deprecate (later) | Remove dead `assistant.run` UI paths only after usage metrics; schema cleanup only with migration + dual-read plan | Explicit approval |
+| Phase  | PR theme             | Scope                                                                                                                                                      | Gate                         |
+| ------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| **P0** | This doc             | `docs/brain-unification-plan.md`                                                                                                                           | Review only                  |
+| **P1** | Terminology UI       | Labels/nav/docs links: Agent → Brain; scheduled → Coordinator; toolkits copy. Redirects `/brain` ↔ `/ai`. No behavior change                               | Green CI + screenshots       |
+| **P2** | Brain page shell     | Status (Active/Paused, last/next, monitors) + run history + chat + settings (answer modes, default game) composed on one page; Operations approvals linked | Green + e2e smoke            |
+| **P3** | Assistant fold-in    | Experience/Studio assistant tasks → Brain starters + toolkits; keep `assistant.*` APIs behind flag or thin wrappers                                        | No removed Studio capability |
+| **P4** | Coordinator triggers | Anomaly / release / audit upload → optional Brain investigation with budget; align with GameOps roadmap Director tick (no new queue transport)             | Quota + tenant tests         |
+| **P5** | Meters & docs        | Display names, `/docs/agents` → Brain docs redirects, Learn catalog; optional meter alias                                                                  | Docs + billing display only  |
+| **P6** | Deprecate (later)    | Remove dead `assistant.run` UI paths only after usage metrics; schema cleanup only with migration + dual-read plan                                         | Explicit approval            |
 
 **Out of scope for early phases:** homepage hero rewrite; new Roblox scopes; Managed Agents; inventing benchmark/revenue numbers; merging without Mika.
 
