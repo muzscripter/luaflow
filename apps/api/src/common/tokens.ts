@@ -28,6 +28,7 @@ export const INSIGHTS = Symbol('INSIGHTS');
 export const PLAYBOOK = Symbol('PLAYBOOK');
 export const GAME_MEMORY = Symbol('GAME_MEMORY');
 export const CAMPAIGNS = Symbol('CAMPAIGNS');
+export const FUNDING = Symbol('FUNDING');
 export const ANALYTICS_WEBHOOKS = Symbol('ANALYTICS_WEBHOOKS');
 export const CREDITS = Symbol('CREDITS');
 export const BILLING = Symbol('BILLING');

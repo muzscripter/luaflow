@@ -125,6 +125,17 @@ const EnvSchema = z.object({
   AI_METERING: booleanString.default(true),
   AI_CREDIT_MARKUP: z.coerce.number().min(1).max(10).default(1.5),
   AI_MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(50).default(3),
+  // Free AI-review runs per eligible studio that skip the AI credit hold (1 credit = 1 review).
+  FREE_AUDIT_ALLOWANCE: z.coerce.number().int().min(0).max(100).default(2),
+  FREE_AUDIT_MAX_CONCURRENT: z.coerce.number().int().min(1).max(20).default(2),
+  // Per-studio AI reviews started in a rolling 24h window (abuse cap; not fingerprinting).
+  FREE_AUDIT_ORG_DAILY_CAP: z.coerce.number().int().min(1).max(10_000).default(20),
+  // Platform-wide AI reviews in 24h; omit or 0 to disable the global cap.
+  FREE_AUDIT_GLOBAL_DAILY_CAP: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  // Limited demo experience (separate from Early Access invite-only). Off until enabled.
+  DEMO_ENABLED: booleanString.default(false),
+  DEMO_AI_JOB_CAP: z.coerce.number().int().min(1).max(100).default(5),
+  DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
   BILLING_EMAILS: booleanString.default(false),
@@ -198,6 +209,16 @@ export interface AppConfig {
     emails: boolean;
     creditMarkup: number;
     maxConcurrentJobs: number;
+    /** Free AI-review runs granted to new studios (skip AI credit hold). */
+    freeAuditAllowance: number;
+    freeAuditMaxConcurrent: number;
+    freeAuditOrgDailyCap: number;
+    /** Null when the platform-wide 24h cap is disabled. */
+    freeAuditGlobalDailyCap: number | null;
+    /** Limited demo experience; separate from Early Access invite-only. */
+    demoEnabled: boolean;
+    demoAiJobCap: number;
+    demoDurationDays: number;
     /** Null when payments are not set up. */
     stripe: {
       secretKey: string;
@@ -403,6 +424,14 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,
       maxConcurrentJobs: env.AI_MAX_CONCURRENT_JOBS,
+      freeAuditAllowance: env.FREE_AUDIT_ALLOWANCE,
+      freeAuditMaxConcurrent: env.FREE_AUDIT_MAX_CONCURRENT,
+      freeAuditOrgDailyCap: env.FREE_AUDIT_ORG_DAILY_CAP,
+      freeAuditGlobalDailyCap:
+        env.FREE_AUDIT_GLOBAL_DAILY_CAP > 0 ? env.FREE_AUDIT_GLOBAL_DAILY_CAP : null,
+      demoEnabled: env.DEMO_ENABLED,
+      demoAiJobCap: env.DEMO_AI_JOB_CAP,
+      demoDurationDays: env.DEMO_DURATION_DAYS,
       stripe: stripeKey
         ? {
             secretKey: stripeKey,

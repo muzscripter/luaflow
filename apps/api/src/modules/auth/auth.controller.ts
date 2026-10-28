@@ -52,7 +52,7 @@ import {
   REFERRALS,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
-import { authRateLimit } from './auth-rate-limit.js';
+import { authRateLimit, signupRateLimit } from './auth-rate-limit.js';
 
 @Controller('auth')
 export class AuthController {
@@ -86,7 +86,7 @@ export class AuthController {
 
   @Public()
   @Post('signup')
-  @RouteConfig({ rateLimit: authRateLimit })
+  @RouteConfig({ rateLimit: signupRateLimit })
   async signup(
     @Body(new ZodValidationPipe(SignupRequestSchema)) body: SignupRequest,
     @Meta() meta: RequestMeta,

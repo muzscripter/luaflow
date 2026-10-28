@@ -26,6 +26,7 @@ import {
   AccessService,
   BillingService,
   CreditsService,
+  FreeAuditService,
   StaffAccess,
   PlatformAdminService,
   ReferralService,
@@ -41,7 +42,8 @@ import {
   type DiscoveryScheduler,
   type RobloxPort,
 } from '@luaflow/connections';
-import { withTenant, type DatabaseClient } from '@luaflow/db';
+import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db';
+import { AppError } from '@luaflow/contracts';
 import {
   AccountEmailService,
   GoogleSignIn,
@@ -91,6 +93,7 @@ import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
 import { InboxService, TrustService } from '@luaflow/trust';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
+import { FundingService } from '@luaflow/funding';
 import {
   AnalyticsWebhooksService,
   CampaignsService,
@@ -155,6 +158,7 @@ import {
   PLAYBOOK,
   GAME_MEMORY,
   CAMPAIGNS,
+  FUNDING,
   ANALYTICS_WEBHOOKS,
   ANALYTICS_INGEST,
   ANALYTICS_SDK,
@@ -183,6 +187,7 @@ import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
+import { FundingModule } from './modules/funding/funding.module.js';
 import { AnalyticsIngestModule } from './modules/analytics/ingest.module.js';
 import { GameFeedbackService, IngestService, SdkService } from '@luaflow/analytics';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
@@ -298,6 +303,7 @@ class CoreModule {
             new CreditsService(deps.db, {
               markup: deps.config.billing.creditMarkup,
               maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
+              freeAuditAllowance: deps.config.billing.freeAuditAllowance,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -389,6 +395,9 @@ class CoreModule {
               prices: stripeConfig?.prices ?? {},
               appUrl: deps.config.appUrl,
               metering: deps.config.billing.metering,
+              freeAuditAllowance: deps.config.billing.freeAuditAllowance,
+              demoEnabled: deps.config.billing.demoEnabled,
+              demoDurationDays: deps.config.billing.demoDurationDays,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
               ...(deps.clock ? { clock: deps.clock } : {}),
@@ -644,6 +653,12 @@ class CoreModule {
             new CampaignsService(deps.db, orgs, audit),
         },
         {
+          provide: FUNDING,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new FundingService(deps.db, orgs, audit),
+        },
+        {
           provide: GAME_MEMORY,
           inject: [ORGS],
           useFactory: (orgs: OrgsService) => new GameMemoryService(deps.db, orgs),
@@ -892,11 +907,40 @@ class CoreModule {
                 });
               },
             };
+            const freeAudit = new FreeAuditService({
+              allowance: deps.config.billing.freeAuditAllowance,
+              maxConcurrent: deps.config.billing.freeAuditMaxConcurrent,
+              globalDailyCap: deps.config.billing.freeAuditOrgDailyCap,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            const globalCap = deps.config.billing.freeAuditGlobalDailyCap;
             service = new ReviewService(deps.db, audit, orgs, {
               model,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
+              freeAudit: {
+                tryConsume: (tx, orgId) => freeAudit.tryConsume(tx, orgId),
+                refund: (tx, orgId) => freeAudit.refund(tx, orgId),
+                balance: (tx, orgId) => freeAudit.balance(tx, orgId),
+                assertGlobalCap:
+                  globalCap === null
+                    ? undefined
+                    : async () => {
+                        const since = new Date(
+                          (deps.clock?.() ?? new Date()).getTime() - 86_400_000,
+                        );
+                        const count = await withPlatformAdmin(deps.db, (tx) =>
+                          tx.aiReview.count({ where: { createdAt: { gte: since } } }),
+                        );
+                        if (count >= globalCap) {
+                          throw new AppError(
+                            'rate_limited',
+                            'AI review is temporarily at capacity. Try again later.',
+                          );
+                        }
+                      },
+              },
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -1130,6 +1174,7 @@ class CoreModule {
         PLAYBOOK,
         GAME_MEMORY,
         CAMPAIGNS,
+        FUNDING,
         ANALYTICS_WEBHOOKS,
         ANALYTICS_INGEST,
         ANALYTICS_SDK,
@@ -1191,6 +1236,7 @@ export class AppModule {
         LibraryModule,
         GameHealthModule,
         InsightsModule,
+        FundingModule,
         AnalyticsIngestModule,
         ExperimentationModule,
         AnalyticsModule,

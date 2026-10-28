@@ -273,6 +273,9 @@ model Organization {
   aiUsageEvents      AiUsageEvent[]
   betaRedemptions    BetaRedemption[]
 
+  fundingBudgets     FundingBudget[]
+  fundingSpendEntries FundingSpendEntry[]
+
   @@unique([slug])
   @@map("organizations")
 }
@@ -438,6 +441,8 @@ model Project {
   analyticsWebhook   AnalyticsWebhook?
   analyticsEvents    AnalyticsWebhookEvent[]
   campaignPlans      CampaignPlan[]
+  fundingBudgets     FundingBudget[]
+  fundingSpendEntries FundingSpendEntry[]
 
   analyticsIngestKeys AnalyticsIngestKey[]
   analyticsSettings   AnalyticsSettings?
@@ -1070,6 +1075,8 @@ model AiReview {
   outputTokens   Int?      @map("output_tokens")
   errorMessage   String?   @map("error_message") @db.VarChar(500)
   requestedById  String?   @map("requested_by_id") @db.Uuid
+  /// True when this review consumed a free audit credit instead of an AI credit hold.
+  usedFreeAudit  Boolean   @default(false) @map("used_free_audit")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
 
@@ -1163,6 +1170,7 @@ model Release {
   liveOpsEvents LiveOpsEvent[]
   conversations Conversation[]
   docs          Doc[]
+  fundingSpendEntries FundingSpendEntry[]
 
   @@unique([orgId, id])
   @@index([orgId, status, targetDate])
@@ -1226,6 +1234,7 @@ model Task {
   events       TaskEvent[]
   blockedBy    TaskDependency[] @relation("TaskBlocked")
   blocking     TaskDependency[] @relation("TaskBlocking")
+  fundingSpendEntries FundingSpendEntry[]
 
   @@unique([orgId, id])
   @@unique([orgId, number])
@@ -1848,6 +1857,73 @@ model CampaignPlan {
   @@map("campaign_plans")
 }
 
+enum FundingSpendCategory {
+  UPDATE
+  ADS
+  CONTRACTOR
+  TOOLS
+  OTHER
+}
+
+/// Funding allocated to one experience for updates / LiveOps. Studio planning only —
+/// not a Roblox DevEx payout, Stripe payout, or tax record.
+model FundingBudget {
+  id                String    @id @db.Uuid
+  orgId             String    @map("org_id") @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  name              String    @db.VarChar(100)
+  /// Total amount allocated in `currency`. Member-entered planning figure.
+  totalAllocated    Decimal   @map("total_allocated") @db.Decimal(14, 2)
+  currency          String    @default("USD") @db.VarChar(8)
+  periodStartsOn    DateTime? @map("period_starts_on") @db.Date
+  periodEndsOn      DateTime? @map("period_ends_on") @db.Date
+  notes             String?   @db.VarChar(2000)
+  /// Warn when recorded spend reaches this percent of totalAllocated (1–100).
+  alertThresholdPct Int       @default(80) @map("alert_threshold_pct")
+  createdById       String    @map("created_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org          Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project      Project             @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  spendEntries FundingSpendEntry[]
+
+  @@unique([orgId, id])
+  @@index([orgId, projectId, createdAt(sort: Desc)])
+  @@map("funding_budgets")
+}
+
+/// A manual spend line against a funding budget (update cost, ads, contractors, …).
+model FundingSpendEntry {
+  id          String               @id @db.Uuid
+  orgId       String               @map("org_id") @db.Uuid
+  projectId   String               @map("project_id") @db.Uuid
+  budgetId    String               @map("budget_id") @db.Uuid
+  amount      Decimal              @db.Decimal(14, 2)
+  currency    String               @default("USD") @db.VarChar(8)
+  category    FundingSpendCategory
+  spentOn     DateTime             @map("spent_on") @db.Date
+  notes       String?              @db.VarChar(2000)
+  /// Optional link to a planned update (Release).
+  releaseId   String?              @map("release_id") @db.Uuid
+  /// Optional link to a task.
+  taskId      String?              @map("task_id") @db.Uuid
+  createdById String               @map("created_by_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org     Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  budget  FundingBudget @relation(fields: [orgId, budgetId], references: [orgId, id], onDelete: Cascade)
+  project Project       @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  release Release?      @relation(fields: [orgId, releaseId], references: [orgId, id], onDelete: SetNull)
+  task    Task?         @relation(fields: [orgId, taskId], references: [orgId, id], onDelete: SetNull)
+
+  @@unique([orgId, id])
+  @@index([orgId, budgetId, spentOn(sort: Desc)])
+  @@index([orgId, projectId, spentOn(sort: Desc)])
+  @@map("funding_spend_entries")
+}
+
 // ───────────────────────────── Billing, credits and beta ─────────────────────────────
 // Stripe is the source of truth for payments; these tables are the product's entitlement and
 // credit ledger. Every credit change happens inside one transaction that first locks the
@@ -1890,6 +1966,12 @@ model BillingAccount {
   /// Set by a platform admin after a dispute or abuse; hosted AI stops until cleared.
   frozenAt             DateTime?          @map("frozen_at") @db.Timestamptz(3)
   frozenReason         String?            @map("frozen_reason") @db.VarChar(200)
+  /// Free AI-review runs left that skip the studio AI credit hold (acquisition allowance).
+  freeAuditCreditsRemaining Int            @default(2) @map("free_audit_credits_remaining")
+  /// How many free AI-review runs this studio was granted (for balance display).
+  freeAuditCreditsGranted   Int            @default(2) @map("free_audit_credits_granted")
+  /// When set and in the future, the studio is on the limited demo overlay (not Early Access).
+  demoUntil            DateTime?          @map("demo_until") @db.Timestamptz(3)
   createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
