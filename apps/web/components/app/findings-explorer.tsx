@@ -5,6 +5,7 @@ import { Search, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/states';
+import { Select } from '@/components/ui/field';
 import { SEVERITIES, SeverityBadge, severityLabel } from '@/components/ui/severity';
 import { cn } from '@/lib/cn';
 import { FindingDetail, StatusPill } from './finding-detail';
@@ -98,11 +99,11 @@ export function FindingsExplorer({
         </div>
         <div className="flex flex-1 items-center gap-2 md:justify-end">
           {categories.length > 1 ? (
-            <select
+            <Select
               aria-label="Filter by category"
               value={category ?? ''}
               onChange={(event) => setCategory(event.target.value || null)}
-              className="h-7 rounded-md bg-bg-subtle px-2 text-xs text-fg-2 capitalize hairline"
+              className="w-fit [&_.field-select]:h-7 [&_.field-select]:w-auto [&_.field-select]:px-2 [&_.field-select]:text-xs [&_.field-select]:text-fg-2 [&_.field-select]:capitalize"
             >
               <option value="">All categories</option>
               {categories.map((c) => (
@@ -110,7 +111,7 @@ export function FindingsExplorer({
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : null}
           <label className="relative flex-1 md:max-w-56">
             <span className="sr-only">Search findings</span>

@@ -98,7 +98,7 @@ function EditBar({ widget, editing }: { widget: Widget; editing: WidgetEditing }
       <Select
         aria-label={`Width of ${widget.title}`}
         value={widget.w}
-        className="w-28 [&>select]:h-7 [&>select]:text-xs"
+        className="w-28 [&_.field-select]:h-7 [&_.field-select]:text-xs"
         onChange={(event) => editing.onResize(Number(event.target.value))}
       >
         {WIDTHS.map((w) => (

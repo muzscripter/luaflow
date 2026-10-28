@@ -224,7 +224,7 @@ export default function ActivityPage() {
                       aria-label="Who"
                       value={person}
                       onChange={(event) => setParam('person', event.target.value, 'everyone')}
-                      className="w-48 [&_select]:h-8 [&_select]:text-[13px]"
+                      className="w-48 [&_.field-select]:h-8 [&_.field-select]:text-[13px]"
                     >
                       <option value="everyone">Everyone</option>
                       <option value="agents">Agents and ShipLua</option>

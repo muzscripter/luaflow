@@ -84,7 +84,7 @@ export function VerifyEmailBanner() {
   };
 
   return (
-    <div className="flex items-center gap-2 border-b border-line bg-surface-2/80 px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-8">
+    <div className="flex items-center gap-2 border-b border-accent/20 bg-accent/[0.06] px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-8">
       <MailWarning className="size-3.5 shrink-0 text-accent" aria-hidden />
       <p className="min-w-0 flex-1 truncate text-fg-2">
         {deliveryOff ? (

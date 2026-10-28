@@ -34,10 +34,10 @@ const verdictText: Record<AdVerdict, { title: string; tone: string }> = {
   no_source_data: { title: 'Waiting for acquisition data', tone: 'text-fg-2' },
 };
 
-/** One colour per acquisition group: Home and organic sources from the chart scale, paid ads in amber so they stand apart. */
+/** Chart-scale colours per acquisition group. Paid ads use brand cobalt so they stay apart from Home. */
 const GROUP_COLOR: Record<AcquisitionGroup, string> = {
   home: 'var(--color-chart-1)',
-  ads: 'var(--color-warn)',
+  ads: 'var(--color-brand)',
   search: 'var(--color-chart-2)',
   charts: 'var(--color-chart-3)',
   friends: 'var(--color-chart-4)',

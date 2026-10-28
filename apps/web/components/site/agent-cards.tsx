@@ -77,8 +77,8 @@ function CodexDraft() {
     <div className="w-full max-w-[290px] rounded-xl bg-white p-4 text-[12px] text-[#111113] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)]">
       <p className="font-semibold">Fix trade window on mobile</p>
       <p className="mt-1 text-[11px] text-[#6b6b73]">TradeUI.client.lua · draft task</p>
-      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#fdf3e6] px-2 py-0.5 text-[10px] font-medium text-[#9a5b00]">
-        <span aria-hidden className="size-1.5 rounded-full bg-[#9a5b00]" />
+      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand">
+        <span aria-hidden className="size-1.5 rounded-full bg-brand" />
         From 14 player reports
       </span>
       <div className="mt-3 space-y-0.5 rounded-md bg-[#f5f5f6] p-2 font-mono text-[10px] leading-4">
@@ -97,7 +97,7 @@ function CodexDraft() {
 
 function CursorPanel() {
   const findings: [string, string][] = [
-    ['bg-warn', 'Finish pet idle animations'],
+    ['bg-brand', 'Finish pet idle animations'],
     ['bg-accent', 'Wire the event shop UI'],
     ['bg-fg-4', 'Test the update on mobile'],
   ];

@@ -852,22 +852,15 @@ html[data-theme='light'] .app-sidebar {
 }
 
 /*
- * Native <select> option lists ignore most Tailwind utilities. Pin color-scheme and option
- * colours to the active theme so settings like "Usual experience" stay readable (no white-on-white).
+ * Leftover native <select> popups. Do not paint option text with the theme foreground: on Linux
+ * the menu stays white and light text disappears. color-scheme asks the OS list to follow the
+ * theme. The app Select draws its own menu in surface and foreground tokens.
  */
-html[data-theme='light'] .field-select {
+html[data-theme='light'] select {
   color-scheme: light;
-  color: var(--color-fg);
-  background-color: var(--color-bg-subtle);
 }
-html[data-theme='dark'] .field-select {
+html[data-theme='dark'] select {
   color-scheme: dark;
-  color: var(--color-fg);
-  background-color: var(--color-bg-subtle);
-}
-.field-select option {
-  color: var(--color-fg);
-  background-color: var(--color-surface);
 }
 
 /* Menus, popovers and tooltips open with a short fade and scale from their trigger, and close

@@ -40,7 +40,7 @@ import { AiUnavailable } from '@/components/ai/ai-unavailable';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Textarea } from '@/components/ui/field';
+import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ThoughtLine } from '@/components/ui/thought-line';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -651,11 +651,10 @@ function ProfileForm({
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Updates" htmlFor="profile-cadence">
-          <select
+          <Select
             id="profile-cadence"
             name="updateCadence"
             defaultValue={profile.updateCadence ?? ''}
-            className="h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline"
           >
             <option value="">Not set</option>
             {CADENCES.map((c) => (
@@ -663,7 +662,7 @@ function ProfileForm({
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Next update" htmlFor="profile-next">
           <Input

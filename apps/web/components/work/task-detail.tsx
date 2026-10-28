@@ -56,7 +56,7 @@ function TaskDoc({
         value={task.doc?.id ?? ''}
         onChange={(event) => onChange(event.target.value || null)}
         disabled={docs.isPending}
-        className="[&_select]:h-8"
+        className="[&_.field-select]:h-8"
       >
         <option value="">None</option>
         {task.doc && !items.some((doc) => doc.id === task.doc?.id) ? (
@@ -441,7 +441,7 @@ export function TaskDetail({
                 aria-label="Update"
                 value={task.releaseId ?? ''}
                 onChange={(event) => update({ releaseId: event.target.value || null })}
-                className="[&_select]:h-8"
+                className="[&_.field-select]:h-8"
               >
                 <option value="">None</option>
                 {lookups.releases.map((release) => (
@@ -460,7 +460,7 @@ export function TaskDetail({
                 aria-label="LiveOps event"
                 value={task.eventId ?? ''}
                 onChange={(event) => update({ eventId: event.target.value || null })}
-                className="[&_select]:h-8"
+                className="[&_.field-select]:h-8"
               >
                 <option value="">None</option>
                 {lookups.events
@@ -481,7 +481,7 @@ export function TaskDetail({
                 aria-label="Experience"
                 value={task.projectId ?? ''}
                 onChange={(event) => update({ projectId: event.target.value || null })}
-                className="[&_select]:h-8"
+                className="[&_.field-select]:h-8"
               >
                 <option value="">Whole studio</option>
                 {lookups.projects.map((project) => (
