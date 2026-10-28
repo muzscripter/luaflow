@@ -17,6 +17,7 @@
     "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts --passWithNoTests"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "0.133.0",
     "@luaflow/audit-log": "workspace:*",
     "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",

@@ -8,10 +8,11 @@ import {
   type FunnelQuery,
   type FunnelResultDto,
 } from '@luaflow/contracts';
-import { ArrowDown, ArrowUp, Bookmark, Filter, Play, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bookmark, Filter, Loader2, Play, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { ChartCard, ChartSkeleton } from '@/components/analytics/chart-card';
+import { FunnelAssistantPanel } from '@/components/analytics/funnel-assistant';
 import {
   ControlField,
   ControlsRow,
@@ -21,22 +22,22 @@ import { SaveDialog } from '@/components/analytics/dialog';
 import { FeatureIntro } from '@/components/analytics/feature-intro';
 import { AnalyticsPageShell } from '@/components/analytics/page-shell';
 import { Provenance } from '@/components/analytics/provenance';
-import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
 import { SplitSelect } from '@/components/analytics/split-select';
 import { useOrg } from '@/components/app/org-context';
-import { QueryState } from '@/components/app/query-state';
-import { EmptyState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toaster';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
+import { isApiError } from '@/lib/queries';
 import {
   biggestDrop,
   defaultRange,
   formatDuration,
   formatPercent,
   formatWindow,
+  funnelRunMessage,
   isValidStepName,
   resolveRange,
   useFunnel,
@@ -132,6 +133,7 @@ function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () =>
         'Ordered or any-order steps, within a window from 1 hour to 30 days',
         'Split by platform, country or build to compare who converts',
         'Median time between steps shows where players hesitate',
+        'Describe a funnel to get Luau you can paste. Nothing is added to the live game until you put it there.',
       ]}
     />
   );
@@ -152,8 +154,10 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
   const [split, setSplit] = useState<FunnelSplit>('none');
   const [range, setRange] = useState<DateRangeState>(() => defaultRange('14d'));
   const [submitted, setSubmitted] = useState<FunnelQuery | null>(null);
+  const [runToken, setRunToken] = useState(0);
   const [errors, setErrors] = useState<Record<number, string>>({});
-  const result = useFunnel(org.id, projectId, csrfToken, submitted);
+  const result = useFunnel(org.id, projectId, csrfToken, submitted, runToken);
+  const running = submitted !== null && (result.isPending || result.isFetching);
   const savedFunnels = (saved.data ?? []).filter((s) => s.kind === 'FUNNEL');
 
   const update = (key: number, patch: Partial<Step>) =>
@@ -194,6 +198,20 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
     const def = definition();
     if (!def) return;
     setSubmitted({ definition: def, ...resolveRange(range), split });
+    setRunToken((token) => token + 1);
+  }
+
+  function applyDraft(definition: FunnelDefinition) {
+    setSteps(
+      definition.steps.map((step) => ({
+        ...newStep(step.category, step.name),
+        label: step.label ?? '',
+      })),
+    );
+    setWindowHours(definition.windowHours);
+    setOrdered(definition.ordered);
+    setErrors({});
+    setSubmitted(null);
   }
 
   function load(analysisId: string) {
@@ -214,13 +232,21 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
     setOrdered(parsed.data.ordered);
     setErrors({});
     setSubmitted({ definition: parsed.data, ...resolveRange(range), split });
+    setRunToken((token) => token + 1);
   }
 
   return (
     <div className="space-y-6">
+      <FunnelAssistantPanel projectId={projectId} onApply={applyDraft} />
       <section className="rounded-lg bg-surface hairline shadow-panel" aria-label="Funnel steps">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-          <h2 className="text-sm font-medium">Steps</h2>
+          <div>
+            <h2 className="text-sm font-medium">Steps</h2>
+            <p className="mt-0.5 max-w-md text-xs text-fg-3">
+              A saved funnel recalls these steps, the window and the order. It is not a copy of the
+              results.
+            </p>
+          </div>
           {savedFunnels.length > 0 ? (
             <Select
               aria-label="Open a saved funnel"
@@ -365,7 +391,7 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
           {can('analytics.save') ? (
             <SaveDialog
               title="Save funnel"
-              description="Saved funnels can be reopened by anyone you share them with."
+              description="Saves the steps, window and order. Running it later counts players again; the results are not stored."
               trigger={
                 <Button variant="secondary">
                   <Bookmark aria-hidden />
@@ -379,42 +405,56 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
               }}
             />
           ) : null}
-          <Button variant="primary" onClick={run}>
-            <Play aria-hidden />
-            Run funnel
+          <Button variant="primary" onClick={run} disabled={running} aria-busy={running}>
+            {running ? <Loader2 className="animate-spin" aria-hidden /> : <Play aria-hidden />}
+            {running ? 'Running…' : 'Run funnel'}
           </Button>
         </div>
       </div>
-      {submitted ? (
-        <QueryState
-          query={result}
-          loading={<ChartSkeleton height={220} />}
-          notFound={NOT_AVAILABLE}
-          permission="read analytics"
-        >
-          {(data) => <FunnelResult data={data} windowHours={submitted.definition.windowHours} />}
-        </QueryState>
-      ) : (
-        <p className="text-sm text-fg-3">
-          Set up the steps, then run the funnel to see conversion.
-        </p>
-      )}
+      <div aria-live="polite">
+        {submitted === null ? (
+          <p className="text-sm text-fg-3">
+            Set up the steps, then run the funnel to see conversion.
+          </p>
+        ) : running ? (
+          <LoadingState label="Running funnel…" />
+        ) : result.isError ? (
+          <ErrorState
+            title="The funnel could not be run"
+            requestId={isApiError(result.error) ? result.error.body.requestId : undefined}
+            action={
+              <Button size="sm" onClick={() => void result.refetch()}>
+                Try again
+              </Button>
+            }
+          >
+            {result.error.message}
+          </ErrorState>
+        ) : result.data ? (
+          <FunnelResult data={result.data} windowHours={submitted.definition.windowHours} />
+        ) : null}
+      </div>
     </div>
   );
 }
 
 function FunnelResult({ data, windowHours }: { data: FunnelResultDto; windowHours: number }) {
-  const empty = data.groups.every((g) => (g.steps[0]?.users ?? 0) === 0);
-  if (empty) {
+  const outcome = funnelRunMessage(data.groups);
+  if (outcome.empty) {
     return (
-      <EmptyState icon={Filter} title="No player reached the first step">
-        No SDK event matched step 1 in this range. Check the event name in the live debugger, or try
-        a longer range.
-      </EmptyState>
+      <div role="status">
+        <EmptyState icon={Filter} title="No player reached the first step">
+          No SDK event matched step 1 in this range. Check the event name in the live debugger, or
+          try a longer range.
+        </EmptyState>
+      </div>
     );
   }
   return (
     <div className="space-y-4">
+      <p role="status" className="text-sm text-ok">
+        {outcome.message}
+      </p>
       {data.groups.map((group) => {
         const drop = biggestDrop(group.steps);
         const first = group.steps[0]?.users ?? 0;

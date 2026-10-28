@@ -1,3 +1,5 @@
+import { matchesName, nameMatch } from './event-match.js';
+
 export interface FunnelOptions {
   windowMs: number;
   ordered: boolean;
@@ -63,6 +65,56 @@ export function median(values: readonly number[]): number | null {
   return sorted.length % 2 === 1
     ? (sorted[mid] ?? 0)
     : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+}
+
+export interface SequenceEvent {
+  player: string;
+  category: string;
+  name: string;
+  atMs: number;
+}
+
+/**
+ * Step counts for one event sequence. This is the same journey math the query uses after it
+ * has loaded each player's event times: ordered or any-order matching, the window, and medians.
+ * The database query also caps how many players and events it reads; this function does not.
+ */
+export function countFunnelSequence(
+  events: readonly SequenceEvent[],
+  steps: readonly { category: string; name: string; label?: string }[],
+  options: FunnelOptions,
+): FunnelStepResult[] {
+  const matchers = steps.map((step) => ({
+    category: step.category,
+    match: nameMatch(step.name, false),
+  }));
+  const byPlayer = new Map<string, number[][]>();
+  for (const event of events) {
+    const hits: number[] = [];
+    for (let i = 0; i < matchers.length; i++) {
+      const matcher = matchers[i];
+      if (
+        matcher &&
+        event.category === matcher.category &&
+        matchesName(matcher.match, event.name)
+      ) {
+        hits.push(i);
+      }
+    }
+    if (hits.length === 0) continue;
+    let times = byPlayer.get(event.player);
+    if (!times) {
+      times = steps.map(() => []);
+      byPlayer.set(event.player, times);
+    }
+    for (const index of hits) times[index]?.push(event.atMs);
+  }
+  for (const times of byPlayer.values()) {
+    for (const list of times) list.sort((a, b) => a - b);
+  }
+  const journeys = [...byPlayer.values()].map((times) => evaluateJourney(times, options));
+  const labels = steps.map((step) => step.label ?? `${step.category} ${step.name}`);
+  return aggregateJourneys(journeys, labels, options.ordered);
 }
 
 export interface FunnelStepResult {

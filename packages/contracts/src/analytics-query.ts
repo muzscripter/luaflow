@@ -249,6 +249,33 @@ export const FunnelResultSchema = z.object({
 });
 export type FunnelResultDto = z.infer<typeof FunnelResultSchema>;
 
+/** MCP prompt the funnel assistant tells a coding agent to run. The server already hosts it. */
+export const FUNNEL_MCP_PROMPT = 'instrument_funnel';
+
+/** A person describes a funnel. The server drafts a definition and pasteable Luau. It does not write the game. */
+export const FunnelAssistRequestSchema = z
+  .object({
+    description: z.string().trim().min(8).max(2_000),
+  })
+  .strict();
+export type FunnelAssistRequest = z.infer<typeof FunnelAssistRequestSchema>;
+
+export const FunnelAssistResultSchema = z
+  .object({
+    definition: FunnelDefinitionSchema,
+    /** Server Script the game can paste. Nothing runs until a person adds it. */
+    luau: z.string().min(1).max(20_000),
+    /** Copy into Claude Code, Codex or Cursor. The place is not edited from here. */
+    agentPrompt: z.string().min(1).max(30_000),
+    mcpPrompt: z.literal(FUNNEL_MCP_PROMPT),
+    summary: z.string().min(1).max(400),
+    /** True when no live model produced the draft. The UI must say so. */
+    isMock: z.boolean(),
+    notes: z.array(z.string().max(400)).max(8),
+  })
+  .strict();
+export type FunnelAssistResult = z.infer<typeof FunnelAssistResultSchema>;
+
 // ───────────── Retention and cohorts ─────────────
 
 export const RetentionQuerySchema = z

@@ -3,6 +3,7 @@ import {
   type AnalyticsQueryService,
   type AnomaliesService,
   type DashboardsService,
+  type FunnelAssistant,
   type SavedAnalysesService,
 } from '@luaflow/analytics';
 import {
@@ -12,6 +13,7 @@ import {
   AnomalyParamsSchema,
   DashboardParamsSchema,
   DistributionQuerySchema,
+  FunnelAssistRequestSchema,
   FunnelQuerySchema,
   ProductsQuerySchema,
   ProjectParamsSchema,
@@ -24,6 +26,8 @@ import {
   type DashboardDto,
   type DistributionQuery,
   type DistributionResultDto,
+  type FunnelAssistRequest,
+  type FunnelAssistResult,
   type FunnelQuery,
   type FunnelResultDto,
   type MetricDefinitionDto,
@@ -55,11 +59,13 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { z } from 'zod';
 import { Auth } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
+import { aiRateLimit } from '../../common/rate-limits.js';
 import {
   ANALYTICS_ANOMALIES,
   ANALYTICS_DASHBOARDS,
   ANALYTICS_QUERY,
   ANALYTICS_SAVED,
+  FUNNEL_ASSISTANT,
   ORGS,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -84,6 +90,7 @@ export class AnalyticsQueryController {
   constructor(
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(ANALYTICS_QUERY) private readonly analytics: AnalyticsQueryService,
+    @Inject(FUNNEL_ASSISTANT) private readonly funnels: FunnelAssistant,
     @Inject(ANALYTICS_SAVED) private readonly saved: SavedAnalysesService,
     @Inject(ANALYTICS_DASHBOARDS) private readonly dashboards: DashboardsService,
     @Inject(ANALYTICS_ANOMALIES) private readonly anomalies: AnomaliesService,
@@ -146,6 +153,18 @@ export class AnalyticsQueryController {
     @Body(new ZodValidationPipe(FunnelQuerySchema)) body: FunnelQuery,
   ): Promise<FunnelResultDto> {
     return this.analytics.funnel(await this.context(auth, params), params.projectId, body);
+  }
+
+  /** Drafts a funnel definition and Luau. Does not write the place or save the funnel. */
+  @Post('funnels/assist')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: aiRateLimit })
+  async assist(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+    @Body(new ZodValidationPipe(FunnelAssistRequestSchema)) body: FunnelAssistRequest,
+  ): Promise<FunnelAssistResult> {
+    return this.funnels.draft(await this.context(auth, params), params.projectId, body.description);
   }
 
   @Post('retention')

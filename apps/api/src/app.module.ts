@@ -16,9 +16,11 @@ import {
   analyticsAgentTools,
   segmentQueryFilter,
   AnomaliesService,
-  GameAlertsService,
+  createFunnelDraftModel,
   DashboardsService,
   ExperimentsService,
+  FunnelAssistant,
+  GameAlertsService,
   SavedAnalysesService,
 } from '@luaflow/analytics';
 import { AuditLogService, SystemLogService } from '@luaflow/audit-log';
@@ -124,6 +126,7 @@ import {
   ANALYTICS_ANOMALIES,
   ANALYTICS_DASHBOARDS,
   ANALYTICS_QUERY,
+  FUNNEL_ASSISTANT,
   ANALYTICS_SAVED,
   AUDIT_LOG,
   SYSTEM_LOG,
@@ -1124,6 +1127,19 @@ class CoreModule {
             }),
         },
         {
+          provide: FUNNEL_ASSISTANT,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new FunnelAssistant(
+              deps.db,
+              orgs,
+              createFunnelDraftModel(
+                { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                deps.config.nodeEnv,
+              ),
+            ),
+        },
+        {
           provide: ANALYTICS_SAVED,
           inject: [ORGS],
           useFactory: (orgs: OrgsService) => new SavedAnalysesService(deps.db, orgs),
@@ -1206,6 +1222,7 @@ class CoreModule {
         TRUST,
         INBOX,
         ANALYTICS_QUERY,
+        FUNNEL_ASSISTANT,
         ANALYTICS_SAVED,
         ANALYTICS_DASHBOARDS,
         ANALYTICS_ANOMALIES,

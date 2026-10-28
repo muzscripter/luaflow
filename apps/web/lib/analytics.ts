@@ -7,6 +7,7 @@ import type {
   DashboardDto,
   DistributionQuery,
   DistributionResultDto,
+  FunnelAssistResult,
   FunnelQuery,
   FunnelResultDto,
   LiveEventDto,
@@ -190,11 +191,24 @@ export function useFunnel(
   projectId: string,
   csrfToken: string,
   query: FunnelQuery | null,
+  runToken = 0,
 ) {
   return useQuery({
-    queryKey: analyticsKeys.funnel(orgId, projectId, query),
+    queryKey: [...analyticsKeys.funnel(orgId, projectId, query), runToken],
     queryFn: () => fetchers.funnel(orgId, projectId, query as FunnelQuery, csrfToken),
     enabled: query !== null,
+  });
+}
+
+/** Drafts a funnel definition and Luau. Does not run or save the funnel. */
+export function useFunnelAssist(orgId: string, projectId: string, csrfToken: string) {
+  return useMutation({
+    mutationFn: (description: string) =>
+      apiFetch<FunnelAssistResult>(`${base(orgId, projectId)}/funnels/assist`, {
+        method: 'POST',
+        body: { description },
+        csrfToken,
+      }),
   });
 }
 

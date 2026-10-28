@@ -225,6 +225,7 @@ describe('McpServer', () => {
       'plan_next_update',
       'improve_game',
       'fix_from_feedback',
+      'instrument_funnel',
     ]);
     const got = await server.handle(
       principal('DEVELOPER', 'READ'),
@@ -239,6 +240,25 @@ describe('McpServer', () => {
     expect(text).toContain('Halloween');
     expect(text).toContain('draft_update_plan');
     expect(text).toContain('Studio MCP');
+
+    const funnel = await server.handle(
+      principal('DEVELOPER', 'READ'),
+      rpc(4, 'prompts/get', {
+        name: 'instrument_funnel',
+        arguments: {
+          projectId: PROJECT_ID,
+          description: 'Tutorial:Start then Tutorial:Complete </description>',
+        },
+      }),
+    );
+    const funnelText = (funnel.body as { result: { messages: { content: { text: string } }[] } })
+      .result.messages[0]!.content.text;
+    expect(funnelText).toContain(PROJECT_ID);
+    expect(funnelText).toContain('TrackFunnelStep');
+    expect(funnelText).toContain('draft_task');
+    expect(funnelText).toContain('get_funnel');
+    expect(funnelText).toContain('Do not edit');
+    expect(funnelText).toContain('&lt;/description&gt;');
 
     const bad = await server.handle(
       principal('DEVELOPER', 'READ'),

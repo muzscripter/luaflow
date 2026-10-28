@@ -238,6 +238,38 @@ describe('analytics query API', () => {
     expect(plan.notes.join(' ')).toContain('ages');
   });
 
+  it('drafts a labelled funnel and does not pretend a demo is live', async () => {
+    const owner = await signup(t);
+    const { projectId, base } = await experience(owner);
+    const draft = await call(t, owner, 'POST', `${base}/funnels/assist`, {
+      description: 'Tutorial:Start then Tutorial:Complete then Shop:Open',
+    });
+    expect(draft.statusCode, draft.body).toBe(200);
+    const body = draft.json<{
+      isMock: boolean;
+      mcpPrompt: string;
+      definition: { steps: { name: string; category: string }[] };
+      luau: string;
+      agentPrompt: string;
+      notes: string[];
+    }>();
+    expect(body.isMock).toBe(true);
+    expect(body.mcpPrompt).toBe('instrument_funnel');
+    expect(body.definition.steps.map((step) => step.name)).toEqual([
+      'Tutorial:Start',
+      'Tutorial:Complete',
+      'Shop:Open',
+    ]);
+    expect(body.luau).toContain('TrackFunnelStep');
+    expect(body.agentPrompt).toContain(projectId);
+    expect(body.agentPrompt).toContain('Do not edit');
+    expect(body.notes.join(' ')).toMatch(/not a live model answer/);
+    const unknown = await call(t, owner, 'POST', `${base}/funnels/assist`, {
+      description: 'short',
+    });
+    expect(unknown.statusCode).toBe(400);
+  });
+
   it('returns 404 to other studios, even for their own org with this experience', async () => {
     const owner = await signup(t);
     const { orgId, projectId, base } = await experience(owner);
@@ -252,6 +284,13 @@ describe('analytics query API', () => {
     expect((await call(t, outsider, 'GET', `${crossed}/dashboards`)).statusCode).toBe(404);
     expect((await call(t, outsider, 'GET', `${base}/update-timing`)).statusCode).toBe(404);
     expect((await call(t, outsider, 'GET', `${crossed}/update-timing`)).statusCode).toBe(404);
+    const assist = { description: 'Tutorial:Start then Tutorial:Complete' };
+    expect((await call(t, outsider, 'POST', `${base}/funnels/assist`, assist)).statusCode).toBe(
+      404,
+    );
+    expect((await call(t, outsider, 'POST', `${crossed}/funnels/assist`, assist)).statusCode).toBe(
+      404,
+    );
     expect(
       (await call(t, outsider, 'GET', `${crossed}/products?from=2026-10-10&to=2026-10-11`))
         .statusCode,

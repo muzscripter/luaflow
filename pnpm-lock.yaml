@@ -384,6 +384,9 @@ importers:
 
   packages/analytics:
     dependencies:
+      '@anthropic-ai/sdk':
+        specifier: 0.133.0
+        version: 0.133.0(zod@4.6.7)
       '@luaflow/audit-log':
         specifier: workspace:*
         version: link:../audit-log

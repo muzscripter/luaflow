@@ -336,6 +336,24 @@ export function heatAlpha(value: number | null, max: number): number {
 }
 
 /** Index of the step with the largest drop-off after the first, or null. */
+/** One line for a finished funnel run: empty, or how many players reached the ends. */
+export function funnelRunMessage(groups: { steps: { users: number }[] }[]): {
+  empty: boolean;
+  message: string;
+} {
+  const empty = groups.length === 0 || groups.every((group) => (group.steps[0]?.users ?? 0) === 0);
+  if (empty) {
+    return { empty: true, message: 'No player reached the first step in this range.' };
+  }
+  const steps = groups[0]?.steps ?? [];
+  const first = steps[0]?.users ?? 0;
+  const last = steps.at(-1)?.users ?? 0;
+  return {
+    empty: false,
+    message: `Funnel ran. ${formatNumber(first)} players reached step 1, and ${formatNumber(last)} reached the last step.`,
+  };
+}
+
 export function biggestDrop(steps: { dropOff: number }[]): number | null {
   let best: number | null = null;
   steps.forEach((step, index) => {

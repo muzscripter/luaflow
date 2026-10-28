@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateJourneys, evaluateJourney, median } from './funnel-math.js';
+import { aggregateJourneys, countFunnelSequence, evaluateJourney, median } from './funnel-math.js';
+import { instantRange } from './time.js';
 
 const H = 3_600_000;
 const options = { windowMs: 24 * H, ordered: true, startMin: 0, startMax: 100 * H };
@@ -50,5 +51,66 @@ describe('funnel step matching', () => {
     expect(median([])).toBeNull();
     expect(median([3, 1, 2])).toBe(2);
     expect(median([4, 1, 3, 2])).toBe(2.5);
+  });
+});
+
+describe('countFunnelSequence', () => {
+  const { start, end } = instantRange('2026-10-10', '2026-10-12');
+  const options = {
+    windowMs: 24 * 3_600_000,
+    ordered: true,
+    startMin: start.getTime(),
+    startMax: end.getTime(),
+  };
+  const at = (iso: string) => Date.parse(iso);
+  const ev = (player: string, category: string, name: string, iso: string) => ({
+    player,
+    category,
+    name,
+    atMs: at(iso),
+  });
+  // Same players and times as the funnel rows in query.int.test.ts, plus a finish that
+  // happens before player 3 starts (it must not count).
+  const tutorial = [
+    ev('p1', 'session_start', 'Session', '2026-10-10T10:00:00Z'),
+    ev('p1', 'funnel', 'Tutorial:Start', '2026-10-10T10:01:00Z'),
+    ev('p1', 'funnel', 'Tutorial:Step1', '2026-10-10T10:05:00Z'),
+    ev('p1', 'funnel', 'Tutorial:Finish', '2026-10-10T10:20:00Z'),
+    ev('p2', 'session_start', 'Session', '2026-10-10T11:00:00Z'),
+    ev('p2', 'funnel', 'Tutorial:Start', '2026-10-10T11:01:00Z'),
+    ev('p2', 'funnel', 'Tutorial:Step1', '2026-10-10T11:11:00Z'),
+    ev('p3', 'funnel', 'Tutorial:Finish', '2026-10-11T08:00:00Z'),
+    ev('p3', 'session_start', 'Session', '2026-10-11T09:00:00Z'),
+    ev('p3', 'funnel', 'Tutorial:Start', '2026-10-11T09:01:00Z'),
+    ev('p1', 'design', 'Shop:Open', '2026-10-10T10:30:00Z'),
+  ];
+
+  it('counts a known tutorial sequence, including an early step that does not count', () => {
+    const steps = countFunnelSequence(
+      tutorial,
+      [
+        { category: 'funnel', name: 'Tutorial:Start' },
+        { category: 'funnel', name: 'Tutorial:Step1' },
+        { category: 'funnel', name: 'Tutorial:Finish', label: 'Done' },
+      ],
+      options,
+    );
+    expect(steps.map((step) => step.users)).toEqual([3, 2, 1]);
+    expect(steps.map((step) => step.conversion)).toEqual([1, 2 / 3, 1 / 3]);
+    expect(steps[1]?.medianSecondsFromPrevious).toBe(420);
+    expect(steps[2]?.medianSecondsFromPrevious).toBe(900);
+    expect(steps[2]?.label).toBe('Done');
+  });
+
+  it('counts a session followed by any tutorial event', () => {
+    const steps = countFunnelSequence(
+      tutorial,
+      [
+        { category: 'session_start', name: 'Session' },
+        { category: 'funnel', name: 'Tutorial:*' },
+      ],
+      options,
+    );
+    expect(steps.map((step) => step.users)).toEqual([3, 3]);
   });
 });

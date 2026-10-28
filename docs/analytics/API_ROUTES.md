@@ -16,29 +16,30 @@ Request and response shapes are the zod schemas in `packages/contracts/src/analy
 
 ## Analytics (`analytics.read` unless noted)
 
-| Method         | Path                                | Notes                                                                 |
-| -------------- | ----------------------------------- | --------------------------------------------------------------------- |
-| GET            | `analytics/metrics`                 | metric catalog                                                        |
-| POST           | `analytics/query`                   | `AnalyticsQuerySchema` → `QueryResultSchema`                          |
-| GET            | `analytics/realtime?environment=`   | `RealtimeSchema`                                                      |
-| POST           | `analytics/funnels/query`           | `FunnelQuerySchema` → `FunnelResultSchema`                            |
-| POST           | `analytics/retention`               | `RetentionQuerySchema` → `RetentionResultSchema`                      |
-| POST           | `analytics/distributions`           | `DistributionQuerySchema` → `DistributionResultSchema`                |
-| GET            | `analytics/products?from=&to=`      | `ProductsResultSchema`                                                |
-| GET/POST       | `analytics/saved`                   | saved queries and funnels (`analytics.save` to write)                 |
-| PATCH/DELETE   | `analytics/saved/:analysisId`       | own items, or any with `analytics.save` + STUDIO visibility           |
-| GET/POST       | `analytics/dashboards`              | GET includes predefined dashboards                                    |
-| GET/PUT/DELETE | `analytics/dashboards/:dashboardId` |                                                                       |
-| GET            | `analytics/anomalies`               |                                                                       |
-| PATCH          | `analytics/anomalies/:anomalyId`    | `analytics.save`                                                      |
-| GET            | `analytics/sdk/status`              | `SdkStatusSchema`                                                     |
-| GET            | `analytics/sdk/events`              | `LiveEventsQuerySchema` → `{ items: LiveEvent[] }`                    |
-| POST           | `analytics/sdk/keys`                | `analytics.sdk.manage`, returns the secret once                       |
-| DELETE         | `analytics/sdk/keys/:keyId`         | `analytics.sdk.manage`                                                |
-| GET            | `game-feedback`                     | `feedback.read`; `GameFeedbackQuerySchema` → `GameFeedbackListSchema` |
-| PATCH          | `game-feedback/:feedbackId`         | `feedback.write`; `{ status: NEW \| REVIEWED \| ARCHIVED }`           |
-| DELETE         | `game-feedback/:feedbackId`         | `feedback.write`, audited                                             |
-| PUT            | `game-feedback/settings`            | `analytics.sdk.manage`; `{ retentionDays }` (7 to 365), audited       |
+| Method         | Path                                | Notes                                                                                                                               |
+| -------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| GET            | `analytics/metrics`                 | metric catalog                                                                                                                      |
+| POST           | `analytics/query`                   | `AnalyticsQuerySchema` → `QueryResultSchema`                                                                                        |
+| GET            | `analytics/realtime?environment=`   | `RealtimeSchema`                                                                                                                    |
+| POST           | `analytics/funnels/query`           | `FunnelQuerySchema` → `FunnelResultSchema`                                                                                          |
+| POST           | `analytics/funnels/assist`          | `FunnelAssistRequestSchema` → `FunnelAssistResultSchema` (`assistant.run`). Drafts a definition and Luau. Does not write the place. |
+| POST           | `analytics/retention`               | `RetentionQuerySchema` → `RetentionResultSchema`                                                                                    |
+| POST           | `analytics/distributions`           | `DistributionQuerySchema` → `DistributionResultSchema`                                                                              |
+| GET            | `analytics/products?from=&to=`      | `ProductsResultSchema`                                                                                                              |
+| GET/POST       | `analytics/saved`                   | saved queries and funnels (`analytics.save` to write)                                                                               |
+| PATCH/DELETE   | `analytics/saved/:analysisId`       | own items, or any with `analytics.save` + STUDIO visibility                                                                         |
+| GET/POST       | `analytics/dashboards`              | GET includes predefined dashboards                                                                                                  |
+| GET/PUT/DELETE | `analytics/dashboards/:dashboardId` |                                                                                                                                     |
+| GET            | `analytics/anomalies`               |                                                                                                                                     |
+| PATCH          | `analytics/anomalies/:anomalyId`    | `analytics.save`                                                                                                                    |
+| GET            | `analytics/sdk/status`              | `SdkStatusSchema`                                                                                                                   |
+| GET            | `analytics/sdk/events`              | `LiveEventsQuerySchema` → `{ items: LiveEvent[] }`                                                                                  |
+| POST           | `analytics/sdk/keys`                | `analytics.sdk.manage`, returns the secret once                                                                                     |
+| DELETE         | `analytics/sdk/keys/:keyId`         | `analytics.sdk.manage`                                                                                                              |
+| GET            | `game-feedback`                     | `feedback.read`; `GameFeedbackQuerySchema` → `GameFeedbackListSchema`                                                               |
+| PATCH          | `game-feedback/:feedbackId`         | `feedback.write`; `{ status: NEW \| REVIEWED \| ARCHIVED }`                                                                         |
+| DELETE         | `game-feedback/:feedbackId`         | `feedback.write`, audited                                                                                                           |
+| PUT            | `game-feedback/settings`            | `analytics.sdk.manage`; `{ retentionDays }` (7 to 365), audited                                                                     |
 
 ## Experimentation
 

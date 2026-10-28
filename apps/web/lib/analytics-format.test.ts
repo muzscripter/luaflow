@@ -7,6 +7,7 @@ import {
   addDays,
   anomalyWindow,
   biggestDrop,
+  funnelRunMessage,
   bucketLabel,
   dashboardKey,
   dayCount,
@@ -214,6 +215,17 @@ describe('chart shaping', () => {
     expect(heatAlpha(0, 1)).toBe(0.08);
     expect(heatAlpha(1, 1)).toBe(0.7);
     expect(heatAlpha(2, 1)).toBe(0.7);
+  });
+
+  it('describes a finished funnel run', () => {
+    expect(funnelRunMessage([{ steps: [{ users: 0 }, { users: 0 }] }])).toEqual({
+      empty: true,
+      message: 'No player reached the first step in this range.',
+    });
+    expect(funnelRunMessage([{ steps: [{ users: 4 }, { users: 1 }] }])).toEqual({
+      empty: false,
+      message: 'Funnel ran. 4 players reached step 1, and 1 reached the last step.',
+    });
   });
 
   it('finds the biggest funnel drop after step 1', () => {
