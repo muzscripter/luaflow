@@ -135,12 +135,10 @@ export default async function HomePage() {
           <div className="absolute inset-0 bg-[radial-gradient(55%_55%_at_30%_42%,rgb(9_9_11/0.78),rgb(9_9_11/0.25)_70%,transparent)]" />
         </div>
         <div className="mx-auto max-w-[1200px] px-4 pt-8 sm:px-6 md:pt-10">
-          <h1 className="t-hero max-w-[22ch] motion-safe:animate-fade-up">
-            Powerful for studios. Easy for everyone who ships.
+          <h1 className="t-hero max-w-[21ch] motion-safe:animate-fade-up">
+            Understand, optimize and operate your Roblox game.{' '}
+            <span className="text-fg-3">Analytics, live ops and AI agents in one workspace.</span>
           </h1>
-          <p className="t-lead mt-3 max-w-[68ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
-            See what players do, spot what&rsquo;s rising, and let AI handle the busywork.
-          </p>
           <LaunchCountdown />
           <div className="mt-5 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
             <Button asChild size="lg" className={BRAND_BUTTON}>
@@ -149,17 +147,11 @@ export default async function HomePage() {
                 <ArrowRight />
               </Link>
             </Button>
-            <LiquidLink href="/signup" className="h-10 rounded-lg px-4 text-[14px]">
-              Browse Market free
-            </LiquidLink>
             <LiquidLink href="/#what" className="h-10 rounded-lg px-4 text-[14px]">
               <Play className="size-4" aria-hidden />
               See how it works
             </LiquidLink>
           </div>
-          <p className="mt-3 text-xs text-fg-3 motion-safe:animate-fade-up motion-safe:[animation-delay:180ms]">
-            Free during early access. No card. Market discovery is free with any account.
-          </p>
         </div>
 
         <div id="product" className="mx-auto mt-6 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-8">
@@ -286,18 +278,15 @@ export default async function HomePage() {
             <div className="site-aurora" />
             <div className="site-grain" />
           </div>
-          <h2 className="t-hero-2 mx-auto max-w-[18ch]">
+          <h2 className="t-hero-2 mx-auto max-w-[16ch]">
             Make your next update the one that sticks.{' '}
-            <span className="text-fg-3">Start free during early access.</span>
+            <span className="text-fg-3">Free during early access.</span>
           </h2>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <Button asChild size="lg" className={BRAND_BUTTON}>
               <Link href="/signup">
                 Create a workspace <ArrowRight />
               </Link>
-            </Button>
-            <Button asChild size="lg" variant="secondary">
-              <Link href="/signup">Browse Market free</Link>
             </Button>
             <SpecularButton
               href="/contact"
@@ -311,9 +300,7 @@ export default async function HomePage() {
               Talk to us
             </SpecularButton>
           </div>
-          <p className="mt-6 text-xs text-fg-3">
-            No card, no Roblox password. Market is free to explore.
-          </p>
+          <p className="mt-6 text-xs text-fg-3">No card, no Roblox password.</p>
         </div>
       </section>
     </>
