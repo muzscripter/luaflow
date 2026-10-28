@@ -25,13 +25,12 @@ export default function IntegrationsDocs() {
         <h2>Connect with Roblox</h2>
         <ol>
           <li>
-            Open <strong>Integrations</strong> and choose <strong>Connect with Roblox</strong>.
-            Leave the experience as “The ones I pick on Roblox”, or link the connection to one
-            experience first.
+            Open <strong>Integrations</strong>, choose <strong>Add a game</strong>, then{' '}
+            <strong>Pick it on Roblox</strong> and <strong>Connect with Roblox</strong>.
           </li>
           <li>
-            On roblox.com, pick the experiences shipLua may read and approve. You come straight
-            back.
+            On roblox.com, pick the experiences shipLua may read, leave{' '}
+            <strong>Read analytics</strong> on, and approve. You come straight back.
           </li>
           <li>
             Those experiences are linked. Any that are not in shipLua yet can be added from the same

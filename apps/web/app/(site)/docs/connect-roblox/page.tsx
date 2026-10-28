@@ -31,9 +31,8 @@ export default function ConnectRoblox() {
         <h2>Steps</h2>
         <ol>
           <li>
-            In shipLua, open <strong>Integrations</strong> and choose{' '}
-            <strong>Connect with Roblox</strong>. Leave the experience as “The ones I pick on
-            Roblox”, or link the connection to one experience first.
+            In shipLua, open <strong>Integrations</strong>, choose <strong>Add a game</strong>, then{' '}
+            <strong>Pick it on Roblox</strong> and <strong>Connect with Roblox</strong>.
           </li>
           <li>
             On Roblox’s permission screen, select each experience you want shipLua to read and leave{' '}

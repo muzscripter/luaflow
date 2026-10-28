@@ -50,8 +50,8 @@ export default function AgentsDocs() {
           agent acts with your role and never more.
         </p>
         <p>
-          <strong>Scheduled</strong> lists agents that check on their own, with the next run, and
-          says how soon a due one starts.
+          The <strong>Scheduled</strong> tab in <strong>Agents and approvals</strong> lists agents
+          that check on their own, with the next run, and says how soon a due one starts.
         </p>
         <Callout title="A person still says yes">
           Agents can propose tasks, plans and events. Nothing is created, and nothing is published,
