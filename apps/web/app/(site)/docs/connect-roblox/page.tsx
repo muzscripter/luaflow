@@ -31,10 +31,9 @@ export default function ConnectRoblox() {
         <h2>Steps</h2>
         <ol>
           <li>
-            In shipLua, open <strong>Integrations</strong> and choose{' '}
-            <strong>Connect Roblox</strong>.
+            In shipLua, open <strong>Integrations</strong>, choose <strong>Add a game</strong>, then{' '}
+            <strong>Pick it on Roblox</strong> and <strong>Connect with Roblox</strong>.
           </li>
-          <li>On Roblox, pick the experiences or group to share and approve.</li>
           <li>
             On Roblox’s permission screen, select each experience you want shipLua to read and leave{' '}
             <strong>Read analytics</strong> on. That is the scope{' '}
@@ -46,6 +45,10 @@ export default function ConnectRoblox() {
             start filling in within an hour; Roblox data is daily.
           </li>
         </ol>
+        <p>
+          Teams that manage keys on the Creator Hub can paste a read-only Open Cloud API key
+          instead. See <Link href="/docs/integrations">Integrations</Link>.
+        </p>
 
         <Callout title="Never your password or cookie">
           shipLua never asks for your Roblox password or <code>.ROBLOSECURITY</code> cookie. Anyone

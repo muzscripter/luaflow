@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Loader2, Pause, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { QueryState } from '@/components/app/query-state';
 import { RUN_STATUS_LABEL, SCHEDULE_LABEL } from '@/components/ops/labels';
 import { EmptyState, ErrorState } from '@/components/states';
@@ -36,7 +37,7 @@ export function ScheduledPanel() {
       {scheduled.data ? (
         <p className="text-xs text-fg-3">
           Due agents start within {scheduled.data.checkEveryMinutes} minutes. Each run reads, then
-          proposes. Nothing changes until a person approves it.
+          proposes. Nothing changes until a person approves it. <LearnMore href="/docs/agents" />
         </p>
       ) : null}
       {agents.data?.provider === 'off' ? (

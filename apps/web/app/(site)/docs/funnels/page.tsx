@@ -58,6 +58,10 @@ export default function FunnelsDocs() {
           studio; “Only me” stays with you.
         </p>
         <p>
+          See <Link href="/docs/saved-funnels">Saved funnels</Link> for sharing and reopening a
+          definition.
+        </p>
+        <p>
           The menu shows which funnel is open. After a reload, a funnel you opened stays selected
           (the address has <code>?saved=</code>). Until you pick one, the steps are the tutorial
           template, and the page says so. Saving confirms with a toast and selects the funnel you

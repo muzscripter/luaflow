@@ -1,6 +1,7 @@
 'use client';
 
 import { HelpCircle } from 'lucide-react';
+import Link from 'next/link';
 import { Tooltip } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
@@ -74,5 +75,20 @@ export function InfoTip({
         <HelpCircle aria-hidden className="size-3.5" />
       </button>
     </Hint>
+  );
+}
+
+/** A docs link for in-app help. A normal link, so it stays clickable and in the tab order. */
+export function LearnMore({ href, className }: { href: string; className?: string }) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        'font-medium text-fg underline decoration-line-strong underline-offset-2 hover:decoration-fg',
+        className,
+      )}
+    >
+      Learn more
+    </Link>
   );
 }
