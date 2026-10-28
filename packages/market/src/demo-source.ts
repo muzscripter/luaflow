@@ -145,6 +145,17 @@ export class DemoMarketSource implements MarketSource {
     return Promise.resolve([]);
   }
 
+  search(query: string): Promise<RelatedGame[]> {
+    this.calls += 1;
+    const q = query.trim().toLowerCase();
+    return Promise.resolve(
+      [...this.byId.values()]
+        .filter((g) => q && g.name.toLowerCase().includes(q))
+        .slice(0, 40)
+        .map((g) => ({ universeId: g.universeId, rootPlaceId: g.universeId, name: g.name })),
+    );
+  }
+
   passes(universeId: string): Promise<GamePasses | null> {
     this.calls += 1;
     const n = Number(universeId) % 5;

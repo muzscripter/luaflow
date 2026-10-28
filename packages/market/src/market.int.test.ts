@@ -65,6 +65,11 @@ class FakeSource implements MarketSource {
     return Promise.resolve([]);
   }
 
+  search(): Promise<RelatedGame[]> {
+    this.tick();
+    return Promise.resolve([{ universeId: FLAT, rootPlaceId: FLAT, name: 'Game' }]);
+  }
+
   passes(): Promise<GamePasses | null> {
     this.tick();
     return Promise.resolve({ prices: [50, 400, 100], count: 3 });

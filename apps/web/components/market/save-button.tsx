@@ -77,12 +77,43 @@ export function SaveButton({
       >
         <Icon className="size-3.5" aria-hidden />
       </button>
+      <CompareToggle universeId={universeId} name={name} />
       <GameMenu
         universeId={universeId}
         name={name}
         className="size-7 justify-center rounded-full bg-black/55 px-0 text-white backdrop-blur hover:bg-black/75"
       />
     </div>
+  );
+}
+
+/** One-click compare on every card; the tray at the bottom then opens the comparison. */
+function CompareToggle({ universeId, name }: { universeId: string; name: string }) {
+  const compare = useCompareSet();
+  const toast = useToast();
+  const on = compare.has(universeId);
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!on && compare.ids.length >= COMPARE_MAX) {
+          toast({ title: `Compare up to ${COMPARE_MAX} games`, description: 'Remove one first.' });
+          return;
+        }
+        compare.toggle(universeId);
+      }}
+      aria-pressed={on}
+      aria-label={on ? `Remove ${name} from compare` : `Add ${name} to compare`}
+      title={on ? 'In compare' : 'Compare'}
+      className={cn(
+        'inline-flex size-7 items-center justify-center rounded-full backdrop-blur transition-colors',
+        on ? 'bg-brand text-white' : 'bg-black/55 text-white hover:bg-black/75',
+      )}
+    >
+      <GitCompareArrows className="size-3.5" aria-hidden />
+    </button>
   );
 }
 

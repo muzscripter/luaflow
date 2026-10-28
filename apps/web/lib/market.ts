@@ -13,6 +13,7 @@ import type {
   MarketMomentum,
   MarketOpportunitiesResponse,
   MarketResponse,
+  MarketRobloxSearchResponse,
   MarketSavedIds,
   MarketSavedResponse,
   MarketSection,
@@ -116,6 +117,25 @@ export function useMarketGame(universeId: string) {
     queryKey: marketKeys.game(universeId),
     queryFn: () => apiFetch<MarketGameDetailDto>(`/market/games/${universeId}`),
     staleTime: 60_000,
+  });
+}
+
+/** A roblox.com game link (any locale) or a bare place id. */
+export function isRobloxLink(text: string): boolean {
+  const t = text.trim();
+  return /roblox\.com\/(?:[a-z]{2}\/)?games\/\d{1,20}/i.test(t) || /^\d{5,20}$/.test(t);
+}
+
+/** Roblox's own search, for names Market does not track yet. Off until enabled. */
+export function useRobloxSearch(q: string, enabled: boolean) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: ['market', 'roblox-search', term.toLowerCase()],
+    queryFn: () =>
+      apiFetch<MarketRobloxSearchResponse>(`/market/roblox-search?q=${encodeURIComponent(term)}`),
+    enabled: enabled && term.length >= 2,
+    staleTime: 10 * 60_000,
+    retry: false,
   });
 }
 

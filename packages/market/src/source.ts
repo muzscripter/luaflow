@@ -75,6 +75,8 @@ export interface MarketSource {
   related(universeId: string): Promise<RelatedGame[]>;
   /** Public games of one user or group, newest first. */
   creatorGames(type: 'User' | 'Group', creatorId: string): Promise<RelatedGame[]>;
+  /** Roblox's own game search (the roblox.com search box), sponsored results left out. */
+  search(query: string): Promise<RelatedGame[]>;
   /** Game passes listed for one experience (public, no cookie). */
   passes(universeId: string): Promise<GamePasses | null>;
   /** A group's member count and description (public, no cookie). */
@@ -194,6 +196,27 @@ const SortContentResponse = z.object({
     .catch([]),
 });
 
+const OmniSearchResponse = z.object({
+  searchResults: z
+    .array(
+      z.object({
+        contentGroupType: z.string().nullish().catch(null),
+        contents: z
+          .array(
+            z.object({
+              universeId: id,
+              rootPlaceId: id,
+              name: z.string(),
+              isSponsored: z.boolean().catch(false),
+              contentType: z.string().nullish().catch(null),
+            }),
+          )
+          .catch([]),
+      }),
+    )
+    .catch([]),
+});
+
 const GamePassesResponse = z.object({
   gamePasses: z
     .array(
@@ -218,8 +241,8 @@ function genreOf(value: string | null | undefined): string | null {
 }
 
 /**
- * Roblox's public game endpoints (games.roblox.com, thumbnails.roblox.com) and the explore-api
- * behind roblox.com/charts. None needs a cookie. explore-api is undocumented and the games
+ * Roblox's public game endpoints (games.roblox.com, thumbnails.roblox.com), the explore-api
+ * behind roblox.com/charts and the search-api behind its search box. None needs a cookie. explore-api is undocumented and the games
  * endpoints are legacy with no published limits (MARKET_DATA_SOURCES.md), so calls are spaced,
  * 429s stop the run, and responses are parsed strictly.
  */
@@ -334,6 +357,26 @@ export class RobloxMarketSource implements MarketSource {
         ? [{ universeId: g.id, rootPlaceId: g.rootPlace.id, name: clean(g.name, 200) }]
         : [],
     );
+  }
+
+  async search(query: string): Promise<RelatedGame[]> {
+    const q = clean(query.trim(), 80);
+    if (!q) return [];
+    const body = await this.get(
+      `https://apis.roblox.com/search-api/omni-search?searchQuery=${encodeURIComponent(q)}&sessionId=${this.options.sessionId}&pageType=all`,
+      OmniSearchResponse,
+    );
+    const seen = new Set<string>();
+    return body.searchResults
+      .flatMap((r) => r.contents)
+      .filter((c) => !c.isSponsored && (c.contentType ?? 'Game') === 'Game')
+      .filter((c) => !seen.has(c.universeId) && seen.add(c.universeId))
+      .slice(0, 40)
+      .map((c) => ({
+        universeId: c.universeId,
+        rootPlaceId: c.rootPlaceId,
+        name: clean(c.name, 200),
+      }));
   }
 
   async passes(universeId: string): Promise<GamePasses | null> {

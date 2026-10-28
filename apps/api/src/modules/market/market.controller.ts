@@ -5,6 +5,7 @@ import {
   MarketGameParamsSchema,
   MarketOpportunitiesQuerySchema,
   MarketQuerySchema,
+  MarketRobloxSearchQuerySchema,
   MarketStudioParamsSchema,
   MarketStudiosQuerySchema,
   TrackMarketGameRequestSchema,
@@ -21,19 +22,21 @@ import {
   type MarketOpportunitiesResponse,
   type MarketQuery,
   type MarketResponse,
+  type MarketRobloxSearchQuery,
+  type MarketRobloxSearchResponse,
   type MarketStudioDetailDto,
   type MarketStudiosQuery,
   type MarketStudiosResponse,
   type TrackMarketGameRequest,
 } from '@luaflow/contracts';
 import type { BillingService } from '@luaflow/billing';
-import type { MarketDiscoveryService, MarketService } from '@luaflow/market';
+import type { MarketDiscoveryService, MarketLookupService, MarketService } from '@luaflow/market';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth } from '../../common/decorators.js';
 import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { BILLING, MARKET, MARKET_DISCOVERY } from '../../common/tokens.js';
+import { BILLING, MARKET, MARKET_DISCOVERY, MARKET_LOOKUP } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { limitOpportunities } from './opportunity-limit.js';
 
@@ -46,6 +49,7 @@ export class MarketController {
   constructor(
     @Inject(MARKET) private readonly market: MarketService,
     @Inject(MARKET_DISCOVERY) private readonly discovery: MarketDiscoveryService,
+    @Inject(MARKET_LOOKUP) private readonly lookup: MarketLookupService,
     @Inject(BILLING) private readonly billing: BillingService,
   ) {}
 
@@ -67,12 +71,22 @@ export class MarketController {
 
   @Post('track')
   @HttpCode(202)
-  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 hour', keyGenerator: perIdentityKey } })
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 hour', keyGenerator: perIdentityKey } })
   track(
     @Auth() _auth: RequestAuth,
     @Body(new ZodValidationPipe(TrackMarketGameRequestSchema)) body: TrackMarketGameRequest,
   ): Promise<{ universeId: string }> {
-    return this.market.track(body.link);
+    return this.lookup.open(body.link);
+  }
+
+  /** Roblox's own search, for names the tracked set does not have yet. */
+  @Get('roblox-search')
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '10 minutes', keyGenerator: perIdentityKey } })
+  robloxSearch(
+    @Auth() _auth: RequestAuth,
+    @Query(new ZodValidationPipe(MarketRobloxSearchQuerySchema)) query: MarketRobloxSearchQuery,
+  ): Promise<MarketRobloxSearchResponse> {
+    return this.lookup.search(query.q);
   }
 
   @Get('discover')
