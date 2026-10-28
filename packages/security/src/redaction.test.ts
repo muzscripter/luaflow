@@ -6,14 +6,17 @@ describe('redactDeep', () => {
     const result = redactDeep({
       email: 'a@example.com',
       password: 'hunter2hunter2',
+      challengeToken: 'mfa-challenge-token',
       nested: { refresh_token: 'abc', apiKey: 'xyz', list: [{ clientSecret: 's' }] },
     }) as {
       email: string;
       password: string;
+      challengeToken: string;
       nested: { refresh_token: string; apiKey: string; list: { clientSecret: string }[] };
     };
     expect(result.email).toBe('a@example.com');
     expect(result.password).toBe(REDACTED);
+    expect(result.challengeToken).toBe(REDACTED);
     expect(result.nested.refresh_token).toBe(REDACTED);
     expect(result.nested.apiKey).toBe(REDACTED);
     expect(result.nested.list[0]?.clientSecret).toBe(REDACTED);

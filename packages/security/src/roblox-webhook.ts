@@ -45,14 +45,15 @@ export function verifyRobloxWebhookSignature(params: {
     return { ok: false, reason: 'malformed_header' };
   }
   const timestamp = Number(t);
-  if (Math.abs(now - timestamp) > tolerance) {
-    return { ok: false, reason: 'stale' };
-  }
   const body = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
   const expected = createHmac('sha256', secret).update(`${t}.${body}`, 'utf8').digest();
   const provided = Buffer.from(v1, 'base64');
+  // Signature first: a stale-versus-bad reply would tell an attacker the timestamp parsed.
   if (!timingSafeEqualBuffers(expected, provided)) {
     return { ok: false, reason: 'bad_signature' };
+  }
+  if (Math.abs(now - timestamp) > tolerance) {
+    return { ok: false, reason: 'stale' };
   }
   return { ok: true, timestamp };
 }

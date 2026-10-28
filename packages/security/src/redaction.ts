@@ -14,7 +14,7 @@ export const REDACT_HEADER_NAMES = [
 
 /** Object keys whose values are always redacted, at any depth. */
 export const SENSITIVE_KEY_PATTERN =
-  /^(password|passwd|pass|secret|token|apikey|api_key|accesstoken|access_token|refreshtoken|refresh_token|idtoken|id_token|clientsecret|client_secret|code_verifier|codeverifier|csrftoken|csrf_token|authorization|cookie|set-cookie|x-api-key|x-csrf-token|privatekey|private_key|ciphertext|encrypteddatakey)$/i;
+  /^(password|passwd|pass|secret|token|apikey|api_key|accesstoken|access_token|refreshtoken|refresh_token|idtoken|id_token|clientsecret|client_secret|code_verifier|codeverifier|csrftoken|csrf_token|authorization|cookie|set-cookie|x-api-key|x-csrf-token|privatekey|private_key|ciphertext|encrypteddatakey|challengetoken|recoverycodes|recoverycode|devicecode)$/i;
 
 // JWTs, long base64/base64url runs (tokens, keys) and Roblox cookie values.
 const VALUE_PATTERNS: readonly RegExp[] = [
