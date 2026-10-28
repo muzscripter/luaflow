@@ -1,8 +1,9 @@
-import type {
-  AnalyticsQueryService,
-  AnomaliesService,
-  DashboardsService,
-  SavedAnalysesService,
+import {
+  UpdateTimingService,
+  type AnalyticsQueryService,
+  type AnomaliesService,
+  type DashboardsService,
+  type SavedAnalysesService,
 } from '@luaflow/analytics';
 import {
   AnalysisParamsSchema,
@@ -34,6 +35,7 @@ import {
   type SaveAnalysisRequest,
   type SaveDashboardRequest,
   type SavedAnalysisDto,
+  type UpdateTimingDto,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import {
@@ -89,6 +91,17 @@ export class AnalyticsQueryController {
 
   private context(auth: RequestAuth, params: { orgId: string }) {
     return this.orgs.getMembershipContext(params.orgId, auth.user.id);
+  }
+
+  /** When this game's players are on and a good moment to ship, for the update planner. */
+  @Get('update-timing')
+  @RouteConfig(QUERY_LIMIT)
+  async updateTiming(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+  ): Promise<UpdateTimingDto> {
+    const ctx = await this.context(auth, params);
+    return new UpdateTimingService(this.analytics).timing(ctx, params.projectId);
   }
 
   @Get('metrics')

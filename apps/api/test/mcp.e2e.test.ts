@@ -383,6 +383,71 @@ describe('MCP server', () => {
     const events = (await structured('list_events')).structuredContent as { items: unknown[] };
     expect(events.items).toHaveLength(1);
 
+    // A game update: a release with categorised steps, codes and a lead-up event linked to it.
+    const live = new Date(Date.now() + 6 * 86_400_000);
+    const lead = new Date(live.getTime() - 2 * 86_400_000);
+    const gameUpdate = (
+      await structured('draft_update_plan', {
+        name: 'Update 3: Pets',
+        projectId: project.id,
+        objective: 'Lift day 1 retention',
+        tasks: [
+          { title: 'Pet hatching', category: 'CONTENT', size: 'LARGE' },
+          { title: 'Music volume slider', category: 'SETTINGS', size: 'SMALL' },
+        ],
+        update: {
+          releaseAt: live.toISOString(),
+          timingReason: 'General default: no player data yet.',
+          codes: [{ code: 'PETS3', reward: '250 coins' }],
+          preUpdateEvent: {
+            name: 'Pets countdown',
+            startsAt: lead.toISOString(),
+            endsAt: live.toISOString(),
+            promotionPlan: 'Group shout: join for the code.',
+          },
+        },
+      })
+    ).structuredContent as { id: string; kind: string };
+    expect(gameUpdate.kind).toBe('RELEASE_PLAN');
+    const tooLate = await structured('draft_update_plan', {
+      name: 'Late lead-up',
+      projectId: project.id,
+      tasks: [],
+      update: {
+        releaseAt: live.toISOString(),
+        timingReason: 'Saturday peak.',
+        preUpdateEvent: {
+          name: 'Countdown',
+          startsAt: lead.toISOString(),
+          endsAt: new Date(live.getTime() + 3_600_000).toISOString(),
+        },
+      },
+    });
+    expect(tooLate.isError).toBe(true);
+    const shipped = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/task-drafts/${gameUpdate.id}/accept`,
+      {},
+    );
+    expect(shipped.statusCode, shipped.body).toBe(201);
+    const releaseId = shipped.json<{ draft: { created: { id: string } } }>().draft.created.id;
+    const release = (await call(t, owner, 'GET', `/v1/orgs/${orgId}/releases/${releaseId}`)).json<{
+      release: { description: string; targetDate: string; tasks: { labels: string[] }[] };
+    }>().release;
+    expect(release.description).toContain('PETS3 (250 coins)');
+    expect(release.targetDate).toBe(live.toISOString().slice(0, 10));
+    expect(release.tasks.map((task) => task.labels).flat()).toEqual(
+      expect.arrayContaining(['content', 'settings']),
+    );
+    const withLead = (await structured('list_events')).structuredContent as {
+      items: { name: string; release: { id: string } | null }[];
+    };
+    expect(withLead.items.find((item) => item.name === 'Pets countdown')?.release?.id).toBe(
+      releaseId,
+    );
+
     // A release plan with an assignee outside the studio is refused up front.
     const bad = await structured('draft_release_plan', {
       name: 'Summer update',

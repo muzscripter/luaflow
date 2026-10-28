@@ -216,4 +216,82 @@ describe('McpServer', () => {
     const res = await server.handle(principal('DEVELOPER', 'READ'), rpc(1, 'resources/list'));
     expect((res.body as { error: { code: number } }).error.code).toBe(-32601);
   });
+
+  it('offers workflow prompts that pair Roblox Studio MCP with ShipLua tools', async () => {
+    const { server } = setup();
+    const list = await server.handle(principal('DEVELOPER', 'READ'), rpc(1, 'prompts/list'));
+    const prompts = (list.body as { result: { prompts: { name: string }[] } }).result.prompts;
+    expect(prompts.map((prompt) => prompt.name)).toEqual([
+      'plan_next_update',
+      'improve_game',
+      'fix_from_feedback',
+    ]);
+    const got = await server.handle(
+      principal('DEVELOPER', 'READ'),
+      rpc(2, 'prompts/get', {
+        name: 'plan_next_update',
+        arguments: { projectId: PROJECT_ID, focus: 'Halloween' },
+      }),
+    );
+    const text = (got.body as { result: { messages: { content: { text: string } }[] } }).result
+      .messages[0]!.content.text;
+    expect(text).toContain(PROJECT_ID);
+    expect(text).toContain('Halloween');
+    expect(text).toContain('draft_update_plan');
+    expect(text).toContain('Studio MCP');
+
+    const bad = await server.handle(
+      principal('DEVELOPER', 'READ'),
+      rpc(3, 'prompts/get', { name: 'plan_next_update', arguments: { projectId: 'x; drop' } }),
+    );
+    expect((bad.body as { error: { message: string } }).error.message).toMatch(/projectId/);
+  });
+
+  it('only lists draft_update_plan for drafting tokens and checks its go-live details', async () => {
+    const { server, work } = setup();
+    (work as unknown as Record<string, unknown>).draftReleasePlan = vi.fn(() =>
+      Promise.resolve({ id: 'd', title: 'Update 3' }),
+    );
+    const names = async (scope: 'READ' | 'DRAFT') => {
+      const res = await server.handle(principal('DEVELOPER', scope), rpc(1, 'tools/list'));
+      return (res.body as { result: { tools: { name: string }[] } }).result.tools.map(
+        (tool) => tool.name,
+      );
+    };
+    expect(await names('READ')).not.toContain('draft_update_plan');
+    expect(await names('DRAFT')).toContain('draft_update_plan');
+
+    const missing = await server.handle(
+      principal('DEVELOPER', 'DRAFT'),
+      rpc(2, 'tools/call', {
+        name: 'draft_update_plan',
+        arguments: { name: 'Update 3', projectId: PROJECT_ID, tasks: [] },
+      }),
+    );
+    expect((missing.body as { result: { isError: boolean } }).result.isError).toBe(true);
+
+    const ok = await server.handle(
+      principal('DEVELOPER', 'DRAFT'),
+      rpc(3, 'tools/call', {
+        name: 'draft_update_plan',
+        arguments: {
+          name: 'Update 3',
+          projectId: PROJECT_ID,
+          tasks: [{ title: 'Add a sprint toggle', category: 'SETTINGS', size: 'SMALL' }],
+          update: {
+            releaseAt: '2026-10-31T14:00:00-04:00',
+            timingReason: 'Two hours before the Saturday peak.',
+            codes: [{ code: 'SPOOKY3', reward: '500 coins' }],
+            preUpdateEvent: {
+              name: 'Countdown',
+              startsAt: '2026-10-29T14:00:00-04:00',
+              endsAt: '2026-10-31T14:00:00-04:00',
+            },
+          },
+        },
+      }),
+    );
+    expect((ok.body as { result: { isError?: boolean } }).result.isError).toBeUndefined();
+    expect(work.draftReleasePlan).toHaveBeenCalledTimes(1);
+  });
 });

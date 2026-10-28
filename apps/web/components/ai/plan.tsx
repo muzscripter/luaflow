@@ -1,6 +1,6 @@
 'use client';
 
-import type { TaskDraftDto } from '@luaflow/contracts';
+import type { TaskDraftDto, UpdateCategory } from '@luaflow/contracts';
 import { ListChecks } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -19,9 +19,23 @@ export interface PlanStep {
   description?: string | undefined;
   size?: 'SMALL' | 'MEDIUM' | 'LARGE' | undefined;
   dependsOn?: number[] | undefined;
+  category?: UpdateCategory | undefined;
 }
 
 const SIZE_LABEL = { SMALL: 'Small', MEDIUM: 'Medium', LARGE: 'Large' } as const;
+
+/** Patch-note words for the kind of work a step of a game update is. */
+export const UPDATE_CATEGORY_LABEL: Record<UpdateCategory, string> = {
+  CONTENT: 'New content',
+  FEATURE: 'Feature',
+  QOL: 'Quality of life',
+  SETTINGS: 'Settings',
+  BALANCE: 'Balance',
+  FIX: 'Fix',
+  CODES: 'Codes',
+  EVENT: 'Event',
+  PROMOTION: 'Promotion',
+};
 
 /** "6 steps: 3 small, 2 medium, 1 large. 2 depend on others." Only sizes the plan gave. */
 export function planScope(steps: PlanStep[]): string {
@@ -139,6 +153,11 @@ export function PlanSteps({
               {step.title}
             </span>
             <span className="mt-0.5 flex flex-wrap gap-x-2 text-2xs text-fg-3">
+              {step.category ? (
+                <span className="font-medium text-fg-2">
+                  {UPDATE_CATEGORY_LABEL[step.category]}
+                </span>
+              ) : null}
               {step.size ? <span>{SIZE_LABEL[step.size]}</span> : null}
               {waitsOn.length > 0 ? (
                 <span className={cn(missing && 'text-warn')}>

@@ -71,6 +71,7 @@ import {
   type TaskDraftDto,
   type TaskListQuery,
   type TaskSummaryDto,
+  type UpdateTimingDto,
 } from '@luaflow/contracts';
 import { assertGame, type MembershipContext } from '@luaflow/orgs';
 import {
@@ -89,6 +90,7 @@ import {
 import type { Action } from '@luaflow/policy';
 import { experimentPlanningTools } from './experiment-tools.js';
 import { setupHelpTool } from './setup-help.js';
+import { updateTools } from './update-tools.js';
 import { z } from 'zod';
 
 /** What the tools read and write. Every call goes through the services' own authorization. */
@@ -212,6 +214,8 @@ export interface McpAnalytics {
   sdkStatus?(ctx: MembershipContext, projectId: string): Promise<unknown>;
   /** What live players keep raising in the in-game feedback of an experience. */
   feedbackThemes?(ctx: MembershipContext, projectId: string, days: number): Promise<unknown>;
+  /** When the game's players are on, and a suggested moment to ship an update. */
+  updateTiming?(ctx: MembershipContext, projectId: string): Promise<UpdateTimingDto>;
 }
 export interface McpFindings {
   listFindings(
@@ -606,6 +610,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     ...(deps.market ? [marketTool(deps.market, deps.projects)] : []),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
     ...(deps.analytics ? experimentPlanningTools(deps.analytics, deps.playbook) : []),
+    ...updateTools(deps.analytics?.updateTiming?.bind(deps.analytics), deps.work, origin),
     ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
   ];
 }

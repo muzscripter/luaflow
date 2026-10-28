@@ -5,6 +5,7 @@ import type { GameFeedbackService } from './feedback/feedback.service.js';
 import type { AnomaliesService } from './query/anomalies.service.js';
 import type { SdkService } from './ingest/sdk.service.js';
 import type { AnalyticsQueryService } from './query/query.service.js';
+import { UpdateTimingService } from './query/update-timing.js';
 
 /**
  * The analytics side of the shared agent/MCP tool set (`McpAnalytics` in @luaflow/mcp). Every
@@ -20,7 +21,9 @@ export function analyticsAgentTools(services: {
   feedback?: GameFeedbackService;
 }) {
   const { query, anomalies, experiments, sdk, feedback } = services;
+  const timing = new UpdateTimingService(query);
   return {
+    updateTiming: (ctx: MembershipContext, projectId: string) => timing.timing(ctx, projectId),
     ...(feedback
       ? {
           feedbackThemes: (ctx: MembershipContext, projectId: string, days: number) =>
