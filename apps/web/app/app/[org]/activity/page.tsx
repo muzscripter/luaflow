@@ -163,6 +163,11 @@ export default function ActivityPage() {
     <>
       <PageHeader
         title="Team activity"
+        help={{
+          title: 'Team activity',
+          body: 'An append-only record of what changed in this studio. It is not the same as the system log.',
+          href: '/docs/data-handling',
+        }}
         description="Everything that changed in this studio, newest first. Entries can't be edited or deleted."
       />
       <PageBody>

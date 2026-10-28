@@ -64,6 +64,11 @@ export function AddFromStudioDialog({ trigger }: { trigger?: ReactNode }) {
   );
 }
 
+/** The Studio steps, also used inside the Add a game wizard. */
+export function StudioConnectPanel({ onDone }: { onDone: () => void }) {
+  return <Waiting onDone={onDone} />;
+}
+
 function Waiting({ onDone }: { onDone: () => void }) {
   const { org, href } = useOrg();
   const router = useRouter();

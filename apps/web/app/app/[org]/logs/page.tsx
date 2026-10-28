@@ -14,6 +14,7 @@ import {
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
+import { WorkLog } from '@/components/app/work-log';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,7 @@ export default function LogsPage() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const section = params.get('tab') === 'work' ? 'work' : 'system';
   const level = LEVELS.find((l) => l.value === params.get('level'))?.value ?? 'all';
   const category = CATEGORIES.find((c) => c.value === params.get('category'))?.value ?? 'all';
   const setParam = (key: string, value: string) => {
@@ -85,21 +87,45 @@ export default function LogsPage() {
     <>
       <PageHeader
         title="Logs"
-        description="What ShipLua did in the background for this studio and what went wrong: Roblox connection problems, metric refreshes, code reviews and Studio sign-ins. Messages never contain keys or tokens."
+        help={{
+          title: 'Logs',
+          body: 'System is what ShipLua did for the studio. Work log is what your coding agent did for you, and only you see it.',
+          href: '/docs/data-handling',
+        }}
+        description={
+          section === 'work'
+            ? 'What your coding agent did for you, and what’s left. Only you see your log.'
+            : 'What ShipLua did in the background for this studio and what went wrong. Messages never contain keys or tokens.'
+        }
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={logs.isFetching}
-            onClick={() => void logs.refetch()}
-          >
-            <RefreshCw className={logs.isFetching ? 'animate-spin' : undefined} aria-hidden />
-            Refresh
-          </Button>
+          section === 'system' ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={logs.isFetching}
+              onClick={() => void logs.refetch()}
+            >
+              <RefreshCw className={logs.isFetching ? 'animate-spin' : undefined} aria-hidden />
+              Refresh
+            </Button>
+          ) : null
+        }
+        tabs={
+          <SegmentedTabs
+            label="Logs"
+            tabs={[
+              { value: 'system', label: 'System' },
+              { value: 'work', label: 'Work log' },
+            ]}
+            value={section}
+            onChange={(value) => setParam('tab', value === 'system' ? 'all' : value)}
+          />
         }
       />
       <PageBody className="space-y-4">
-        {!allowed ? (
+        {section === 'work' ? (
+          <WorkLog />
+        ) : !allowed ? (
           <PermissionDeniedState action="view logs" />
         ) : (
           <>

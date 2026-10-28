@@ -275,7 +275,8 @@
 html[data-theme='dark'] {
   color-scheme: dark;
   /* The homepage's look: near-black zinc, one cobalt glow at the top of the page, a little
-     grain, and cards lit along their top edge. */
+     grain, and cards lit along their top edge. Secondary text is lifted so small labels clear
+     WCAG AA on the page background. */
   --color-frame: #050506;
   --color-bg: #09090b;
   --color-bg-subtle: #0d0d10;
@@ -285,9 +286,9 @@ html[data-theme='dark'] {
   --color-line: #222226;
   --color-line-strong: #2e2e33;
   --color-fg: #f4f4f5;
-  --color-fg-2: #a1a1aa;
-  --color-fg-3: #71717a;
-  --color-fg-4: #52525b;
+  --color-fg-2: #c8c8d0;
+  --color-fg-3: #a3a3ad;
+  --color-fg-4: #8b8b96;
   --color-accent: #93a4f4;
   --color-chart-grid: #1c1c21;
   --color-chart-dash: #34343b;
@@ -316,9 +317,9 @@ html[data-theme='light'] {
   --color-line: #e1e7f7;
   --color-line-strong: #c7d1ef;
   --color-fg: #0b1437;
-  --color-fg-2: #3a4566;
-  --color-fg-3: #5d6888;
-  --color-fg-4: #95a0bf;
+  --color-fg-2: #2c3658;
+  --color-fg-3: #3e4b6e;
+  --color-fg-4: #5c6888;
   --color-accent: #2f5bff;
   --color-brand: #2f5bff;
   --color-brand-hover: #2148e6;
@@ -360,6 +361,28 @@ html[data-theme='light'] .shadow-pop {
 }
 html[data-theme='light'] ::selection {
   background: rgb(47 91 255 / 0.18);
+}
+
+/*
+ * Native <select> popups ignore an inherited text colour and paint a light menu. In dark mode
+ * that menu is white while the option text stays light, so it is unreadable. color-scheme on the
+ * select itself, plus explicit option colours, keeps the menu with the theme.
+ */
+html[data-theme='dark'] select {
+  color-scheme: dark;
+}
+html[data-theme='dark'] select option,
+html[data-theme='dark'] select optgroup {
+  background-color: #18181b;
+  color: #f4f4f5;
+}
+html[data-theme='light'] select {
+  color-scheme: light;
+}
+html[data-theme='light'] select option,
+html[data-theme='light'] select optgroup {
+  background-color: #ffffff;
+  color: #0b1437;
 }
 
 @layer components {

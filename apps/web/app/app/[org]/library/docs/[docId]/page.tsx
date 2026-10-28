@@ -23,7 +23,7 @@ export default function DocPage() {
   const { docId } = useParams<{ docId: string }>();
   const { org, href } = useOrg();
   const doc = useDoc(org.id, docId);
-  const crumbs = [{ label: 'Library', href: href('/library?tab=docs') }];
+  const crumbs = [{ label: 'Library', href: href('/ai?tab=library&section=docs') }];
   return (
     <QueryState
       query={doc}
@@ -62,7 +62,7 @@ function DocReader({ doc }: { doc: DocDto }) {
       <PageHeader
         title={doc.title}
         meta={meta(doc)}
-        crumbs={[{ label: 'Library', href: href('/library?tab=docs') }]}
+        crumbs={[{ label: 'Library', href: href('/ai?tab=library&section=docs') }]}
       />
       <PageBody className="space-y-4">
         <DocLinks doc={doc} />
@@ -147,7 +147,7 @@ function DocEditor({ doc }: { doc: DocDto }) {
 
   function onArchive() {
     if (!window.confirm(`Archive “${doc.title}”? It leaves the library and search.`)) return;
-    archive.mutate(doc.id, { onSuccess: () => router.push(href('/library?tab=docs')) });
+    archive.mutate(doc.id, { onSuccess: () => router.push(href('/ai?tab=library&section=docs')) });
   }
 
   return (
@@ -155,7 +155,7 @@ function DocEditor({ doc }: { doc: DocDto }) {
       <PageHeader
         title={title.trim() || 'Untitled doc'}
         meta={meta(doc)}
-        crumbs={[{ label: 'Library', href: href('/library?tab=docs') }]}
+        crumbs={[{ label: 'Library', href: href('/ai?tab=library&section=docs') }]}
         actions={
           <>
             {saved && !dirty ? (

@@ -40,6 +40,11 @@ export function MarketShell({
         width="wide"
         title={title}
         description={description}
+        help={{
+          title: 'Market',
+          body: 'Public Roblox charts and games you save. This is not your studio’s own analytics.',
+          href: '/docs/what-shiplua-does',
+        }}
         actions={actions}
         meta={meta}
         crumbs={crumbs}

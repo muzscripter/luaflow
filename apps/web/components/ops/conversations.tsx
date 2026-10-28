@@ -27,6 +27,7 @@ import {
   Rocket,
   Search,
   ShieldAlert,
+  Sparkles,
   Trash2,
   TrendingDown,
   type LucideIcon,
@@ -336,7 +337,10 @@ export function useStarters(): Starter[] {
   const suggested = useAiSuggestions(org.id, project?.id, can('analytics.read'));
   const starters: Starter[] = [];
   // Checks over the studio's own data come first: they are about this game, this week.
+  const hasGame = Boolean(project);
   for (const suggestion of (suggested.data ?? []).slice(0, 2)) {
+    // A holiday prompt with no game is not about this studio.
+    if (suggestion.kind === 'season' && !hasGame) continue;
     starters.push({
       icon: SUGGESTION_ICON[suggestion.kind],
       text: suggestion.title,
@@ -380,14 +384,24 @@ export function useStarters(): Starter[] {
       text: 'Which critical code review findings have no task yet?',
     });
   }
-  starters.push({
-    icon: CalendarRange,
-    text: nextEvent
-      ? 'Draft a prep plan for our next weekend event'
-      : 'Plan a weekend event with its prep tasks',
-  });
-  if (!center.data?.releases.length) {
+  const hasWork =
+    hasGame || Boolean(nextEvent) || Boolean(nextRelease) || overdue > 0 || starters.length > 0;
+  if (hasWork && nextEvent) {
+    starters.push({
+      icon: CalendarRange,
+      text: 'Draft a prep plan for our next weekend event',
+    });
+  } else if (hasWork && !nextEvent && (hasGame || (center.data?.releases.length ?? 0) > 0)) {
+    starters.push({ icon: CalendarRange, text: 'Plan a weekend event with its prep tasks' });
+  }
+  if (hasGame && !center.data?.releases.length) {
     starters.push({ icon: Rocket, text: 'Draft an update plan for our next update' });
+  }
+  if (starters.length === 0) {
+    starters.push({
+      icon: Sparkles,
+      text: 'What should I connect before ShipLua can read a game?',
+    });
   }
   return starters.slice(0, 4);
 }
@@ -543,7 +557,7 @@ function NewConversation({
               onSend={(text, docIds) => send(text, undefined, docIds)}
               attach
               busy={start.isPending}
-              placeholder="Plan our Halloween update, or ask what to work on next…"
+              placeholder="Ask what to work on next…"
               autoFocus
               header={
                 <ContextBar value={context} onChange={setContext} disabled={start.isPending} />
@@ -705,9 +719,6 @@ function Thread({
               {message.run?.isMock ? <DemoDataBadge label="Demo answer" /> : null}
               {message.run?.confidence ? (
                 <span>Confidence: {message.run.confidence.toLowerCase()}</span>
-              ) : null}
-              {message.run?.model && !message.run.isMock ? (
-                <span className="font-mono">{message.run.model}</span>
               ) : null}
               {message.run ? (
                 <button

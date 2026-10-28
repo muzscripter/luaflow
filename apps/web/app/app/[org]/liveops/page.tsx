@@ -73,6 +73,11 @@ export default function LiveOpsPage() {
     <>
       <PageHeader
         title="LiveOps"
+        help={{
+          title: 'LiveOps',
+          body: 'Events and seasons on one calendar, with the prep tasks that have to be done before they start.',
+          href: '/docs/update-planner',
+        }}
         description="Events, sales and seasons on one calendar, each with its owner, prep tasks and readiness."
         actions={<NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />}
       />
@@ -81,13 +86,7 @@ export default function LiveOpsPage() {
           {(items) => {
             if (items.length === 0) {
               return (
-                <EmptyState
-                  icon={CalendarRange}
-                  title="No events planned"
-                  action={
-                    <NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />
-                  }
-                >
+                <EmptyState icon={CalendarRange} title="No events planned">
                   Add your next event with its dates and owner, then link the tasks it needs.
                   ShipLua shows how ready it is and reminds you on the Overview before it starts.
                 </EmptyState>

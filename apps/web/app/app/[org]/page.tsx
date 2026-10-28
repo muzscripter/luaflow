@@ -29,6 +29,7 @@ import { useShellLayout } from '@/components/app/shell-layout';
 import { DashCard, Kpi, KpiRow } from '@/components/dash';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
+import { SamplePreview } from '@/components/app/sample-preview';
 import { SetupChecklist } from '@/components/app/setup-checklist';
 import { Signals } from '@/components/insights/signals';
 import { EmptyState } from '@/components/states';
@@ -105,6 +106,11 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       <PageHeader
         width="wide"
         title="Home"
+        help={{
+          title: 'Home',
+          body: 'What needs you today: games, tasks, updates and anything waiting for approval.',
+          href: '/docs/what-shiplua-does',
+        }}
         description={
           empty
             ? 'Your studio workspace. Add a game, browse Market, or ask ShipLua — real data only, nothing invented.'
@@ -120,29 +126,30 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       />
       <PageBody width="wide" className="space-y-6">
         <SetupChecklist hasReleases={data.releases.length > 0} />
+        {active.length === 0 ? <SamplePreview /> : null}
         {empty ? (
-          <EmptyState
-            brand
-            title={active.length === 0 ? 'Welcome to your studio' : 'Nothing on the board yet'}
-            action={
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button asChild size="sm" variant="secondary">
-                  <Link href={href('/market')}>
-                    <Radar aria-hidden className="size-3.5" />
-                    Browse Market
-                  </Link>
-                </Button>
-                <Button size="sm" variant="primary" onClick={() => layout.setAiOpen(true)}>
-                  <Sparkles aria-hidden className="size-3.5" />
-                  Ask ShipLua
-                </Button>
-              </div>
-            }
-          >
-            {active.length === 0
-              ? 'Connect Roblox or add a game when you are ready. Market discovery works now with public Roblox numbers.'
-              : 'Plan an update or add a task when you are ready. Your games are listed below.'}
-          </EmptyState>
+          active.length === 0 ? null : (
+            <EmptyState
+              brand
+              title="Nothing on the board yet"
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href={href('/market')}>
+                      <Radar aria-hidden className="size-3.5" />
+                      Browse Market
+                    </Link>
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => layout.setAiOpen(true)}>
+                    <Sparkles aria-hidden className="size-3.5" />
+                    Ask ShipLua
+                  </Button>
+                </div>
+              }
+            >
+              Plan an update or add a task when you are ready. Your games are listed below.
+            </EmptyState>
+          )
         ) : (
           <KpiRow label="Work this week" minTileWidth="9rem">
             <Kpi label="Open tasks" value={formatNumber(data.counts.open)} href={href('/tasks')} />

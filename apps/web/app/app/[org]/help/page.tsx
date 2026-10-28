@@ -35,6 +35,11 @@ export default function HelpPage() {
     <>
       <PageHeader
         title="Help and feedback"
+        help={{
+          title: 'Help',
+          body: 'Known problems, your reports, and the docs for each feature.',
+          href: '/docs',
+        }}
         description="Known problems and what we are doing about them, the reports you sent, and a direct line to the ShipLua team."
         actions={
           <>

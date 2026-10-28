@@ -43,8 +43,8 @@ export function AiDefaults() {
             <ModelChoice
               label="Server default"
               detail={
-                serverDefault
-                  ? `Whatever ShipLua is set to, now ${options.find((m) => m.id === serverDefault)?.label ?? serverDefault}.`
+                options.find((model) => model.id === serverDefault)?.label
+                  ? `Whatever ShipLua is set to, now ${options.find((model) => model.id === serverDefault)?.label}.`
                   : 'Whatever ShipLua is set to.'
               }
               selected={picked === null}
@@ -55,7 +55,6 @@ export function AiDefaults() {
               <ModelChoice
                 key={model.id}
                 label={model.label}
-                mono={model.id}
                 detail={[
                   ...model.strengths,
                   model.contextWindow ? `${formatTokens(model.contextWindow)} context` : null,
