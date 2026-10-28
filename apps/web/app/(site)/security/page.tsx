@@ -128,7 +128,11 @@ function resolveItem(
   // If the API is unreachable, prefer the launch defaults: 2FA is shipped; Roblox waits on review.
   const apiState =
     controls?.[item.from] ??
-    (item.from === 'twoFactor' ? 'live' : item.from === 'robloxAccess' ? 'pending_approval' : undefined);
+    (item.from === 'twoFactor'
+      ? 'live'
+      : item.from === 'robloxAccess'
+        ? 'pending_approval'
+        : undefined);
   let body = item.body;
   if (item.from === 'twoFactor' && apiState === 'unavailable') {
     body =

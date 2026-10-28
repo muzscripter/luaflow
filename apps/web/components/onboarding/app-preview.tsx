@@ -13,7 +13,7 @@ export function AppPreview() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none w-[44rem] overflow-hidden rounded-xl bg-bg shadow-[0_24px_64px_rgb(0_0_0/0.55)] hairline select-none"
+      className="pointer-events-none w-full overflow-hidden rounded-xl bg-bg shadow-[0_24px_64px_rgb(0_0_0/0.55)] hairline select-none"
     >
       <div className="flex h-10 items-center gap-2 border-b border-line px-3 text-xs">
         <LogoMark />

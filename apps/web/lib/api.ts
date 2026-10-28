@@ -1,14 +1,14 @@
 import { ErrorResponseSchema, type ErrorResponse } from '@luaflow/contracts';
+import { browserApiOrigin } from './api-origin';
 import { browserDeviceId } from './device';
 
 /**
  * Where the browser reaches the API. Unset in production, requests stay on the site's own origin
- * and proxy.ts forwards /v1 to the API, so a missing build variable can never point visitors at
- * localhost. Local development talks to the API on port 4000.
+ * and proxy.ts forwards /v1 to the API. A localhost build value is ignored in production so a
+ * copied dev setting cannot point visitors at their own machine.
  */
 const API_ORIGIN =
-  process.env.NEXT_PUBLIC_API_ORIGIN ??
-  (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4000');
+  browserApiOrigin(process.env.NODE_ENV ?? 'production', process.env.NEXT_PUBLIC_API_ORIGIN) ?? '';
 
 /** Absolute URL of an API route, for full-page navigations (OAuth sign-in starts there). */
 export function apiUrl(path: string): string {

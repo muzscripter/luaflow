@@ -66,6 +66,19 @@ export const ContactRequestSchema = z
   .strict();
 export type ContactRequest = z.infer<typeof ContactRequestSchema>;
 
+/** Paid plans a studio can ask to hear about. Matches BillingPlan, without the free plan. */
+export const WAITLIST_PLANS = ['CREATOR', 'STUDIO', 'STUDIO_PRO'] as const;
+export type WaitlistPlan = (typeof WAITLIST_PLANS)[number];
+
+export const WaitlistRequestSchema = z
+  .object({
+    email: z.email('Enter a valid email').max(254),
+    plan: z.enum(WAITLIST_PLANS),
+    /** Honeypot field: hidden from people, filled by bots. */
+    website: z.string().max(200).optional(),
+  })
+  .strict();
+export type WaitlistRequest = z.infer<typeof WaitlistRequestSchema>;
 /**
  * Public /security page badges. Never includes keys, client ids, or other secrets — only
  * whether the control is live, waiting on Roblox app review, or off because the key service

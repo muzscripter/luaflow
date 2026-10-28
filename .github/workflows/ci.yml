@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     # ops-combined is the branch Render deploys, so it gets the same checks as main.
-    branches: [main, ops-combined]
+    branches: [main, ops-combined, release]
   pull_request:
 
 permissions:

@@ -26,16 +26,19 @@ export function OnboardingFrame({
         </Link>
         {aside}
       </header>
-      <main id="main" className="flex flex-1 items-start justify-center px-4 pb-12 sm:pt-6">
-        <div className="grid w-full max-w-6xl overflow-hidden rounded-xl bg-bg hairline lg:grid-cols-2">
-          <div className="flex justify-center px-6 py-10 sm:px-12 sm:py-14">
+      <main
+        id="main"
+        className="flex flex-1 items-start justify-center px-4 py-6 lg:items-center lg:py-10"
+      >
+        <div className="grid w-full max-w-6xl items-stretch overflow-hidden rounded-xl bg-bg hairline lg:grid-cols-2">
+          <div className="flex justify-center px-5 py-8 sm:px-10 sm:py-12">
             <div className="w-full max-w-sm animate-fade-up">
-              {step ? <p className="mb-3 text-2xs font-medium text-fg-3">{step}</p> : null}
+              {step ? <p className="mb-3 text-xs font-medium text-fg-2">{step}</p> : null}
               {children}
             </div>
           </div>
-          <div className="relative hidden overflow-hidden border-l border-line bg-[linear-gradient(160deg,var(--color-bg)_30%,rgb(47_91_255/0.18))] lg:block">
-            <div className="absolute top-16 left-14">
+          <div className="relative hidden min-h-[28rem] items-center border-l border-line bg-[linear-gradient(160deg,var(--color-bg)_30%,rgb(47_91_255/0.18))] p-6 lg:flex xl:p-10">
+            <div className="w-full min-w-0">
               <AppPreview />
             </div>
           </div>

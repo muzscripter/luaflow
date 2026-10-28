@@ -1,16 +1,18 @@
 import type { AppConfig } from '@luaflow/config';
 import {
   ContactRequestSchema,
+  WaitlistRequestSchema,
   type ContactRequest,
   type PublicSecurityControls,
   type ShowcaseResponse,
+  type WaitlistRequest,
 } from '@luaflow/contracts';
-import type { ContactService, ShowcaseService } from '@luaflow/site';
+import type { ContactService, ShowcaseService, WaitlistService } from '@luaflow/site';
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../../common/decorators.js';
-import { CONFIG, CONTACT, SHOWCASE } from '../../common/tokens.js';
+import { CONFIG, CONTACT, SHOWCASE, WAITLIST } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { publicSecurityControls } from './security-controls.js';
 
@@ -20,12 +22,19 @@ export const contactRateLimit = {
   keyGenerator: (request: FastifyRequest) => `contact:${request.ip}`,
 };
 
+export const waitlistRateLimit = {
+  max: 5,
+  timeWindow: '1 hour',
+  keyGenerator: (request: FastifyRequest) => `waitlist:${request.ip}`,
+};
+
 /** Public website data. Anonymous; returns nothing about any workspace. */
 @Controller('public')
 export class SiteController {
   constructor(
     @Inject(SHOWCASE) private readonly showcase: ShowcaseService | null,
     @Inject(CONTACT) private readonly contact: ContactService,
+    @Inject(WAITLIST) private readonly waitlist: WaitlistService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -62,6 +71,18 @@ export class SiteController {
     @Req() request: FastifyRequest,
   ): Promise<{ received: true }> {
     await this.contact.submit(body, request.ip);
+    return { received: true };
+  }
+
+  @Public()
+  @Post('waitlist')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: waitlistRateLimit })
+  async postWaitlist(
+    @Body(new ZodValidationPipe(WaitlistRequestSchema)) body: WaitlistRequest,
+    @Req() request: FastifyRequest,
+  ): Promise<{ received: true }> {
+    await this.waitlist.submit(body, request.ip);
     return { received: true };
   }
 }

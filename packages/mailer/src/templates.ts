@@ -128,6 +128,30 @@ export function contactEmail(input: {
   return { kind: 'contact', to: input.to, subject, text, html };
 }
 
+/** A pricing-page waitlist signup forwarded to the team inbox. The email is visitor input. */
+export function waitlistEmail(input: {
+  to: string;
+  id: string;
+  email: string;
+  plan: string;
+}): MailMessage {
+  const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+  const email = oneLine(input.email);
+  const plan = oneLine(input.plan);
+  const text = `Email: ${email}\nPlan: ${plan}\nReference: ${input.id}\n`;
+  const html = `<!doctype html><html lang="en"><body style="margin:0;padding:24px;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#18181b">
+<p style="margin:0 0 4px;font-size:13px;color:#71717a">Email</p><p style="margin:0 0 16px;font-size:15px">${escape(email)}</p>
+<p style="margin:0 0 4px;font-size:13px;color:#71717a">Plan</p><p style="margin:0 0 16px;font-size:15px">${escape(plan)}</p>
+<p style="margin:0;font-size:12px;color:#71717a">Reference ${escape(input.id)}</p></body></html>`;
+  return {
+    kind: 'waitlist',
+    to: input.to,
+    subject: `Waitlist: ${plan} · ${email}`.slice(0, 200),
+    text,
+    html,
+  };
+}
+
 // ───────────── Billing notices (to studio owners) ─────────────
 
 const day = (date: Date) =>
