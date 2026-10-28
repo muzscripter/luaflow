@@ -39,7 +39,7 @@ export function ControlsRow({ children }: { children: ReactNode }) {
     <div
       role="group"
       aria-label="Controls"
-      className="flex flex-wrap items-end gap-x-3 gap-y-3 [&_select]:h-8 [&_select]:text-xs [&_input]:h-8 [&_input]:text-xs"
+      className="flex flex-wrap items-end gap-x-3 gap-y-3 [&_.field-select]:h-8 [&_.field-select]:text-xs [&_input]:h-8 [&_input]:text-xs"
     >
       {children}
     </div>
