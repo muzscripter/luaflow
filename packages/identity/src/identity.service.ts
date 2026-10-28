@@ -136,8 +136,13 @@ export class IdentityService {
       });
     } catch (error) {
       if (isUniqueViolation(error, 'email')) {
-        // Phase 2: respond identically and email the existing owner instead (anti-enumeration).
-        throw new AppError('conflict', 'An account with this email already exists.');
+        // Same status and wording whether the email is taken or not discoverable: do not confirm
+        // that an account exists. (Once mail is on, send the owner a "you already have an account"
+        // note instead of changing this response.)
+        throw new AppError(
+          'validation_failed',
+          'We couldn’t create that account. If you already have one, sign in instead.',
+        );
       }
       throw error;
     }
@@ -325,7 +330,8 @@ export class IdentityService {
 
   /**
    * Creates an account without a password, linked to a Roblox or Google identity, and signs it
-   * in. A duplicate email is a conflict; a duplicate identity is "identity_in_use".
+   * in. A duplicate email is a generic validation failure (no enumeration); a duplicate identity
+   * is "identity_in_use".
    */
   async createLinkedAccount(
     input: {
@@ -380,7 +386,10 @@ export class IdentityService {
       });
     } catch (error) {
       if (isUniqueViolation(error, 'email')) {
-        throw new AppError('conflict', 'An account with this email already exists.');
+        throw new AppError(
+          'validation_failed',
+          'We couldn’t create that account. If you already have one, sign in instead.',
+        );
       }
       if (isUniqueViolation(error, 'subject')) {
         throw new AppError('conflict', 'That account is already connected to a shipLua user.', [

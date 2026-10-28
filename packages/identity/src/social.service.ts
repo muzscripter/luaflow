@@ -207,8 +207,12 @@ export class SocialSignInService {
         );
         return { kind: 'signed_in', issued, next };
       } catch (error) {
-        // Invite-only signup continues on the form so the user can supply a code.
-        if (!(error instanceof AppError) || error.code !== 'forbidden') {
+        // Invite-only, or an email that is already registered: continue on the form without
+        // revealing which. Identity-in-use still becomes a sign-in error below.
+        if (
+          !(error instanceof AppError) ||
+          (error.code !== 'forbidden' && error.code !== 'validation_failed')
+        ) {
           throw this.conflictToSignInError(error, next);
         }
       }

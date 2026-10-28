@@ -1227,7 +1227,8 @@ export class PlatformAdminService {
         tx,
       );
     });
-    return { id, code, link: `${this.appUrl}/signup?invite=${encodeURIComponent(code)}` };
+    // Hash fragment only — the code reaches the API in the signup POST body, never as ?invite=.
+    return { id, code, link: `${this.appUrl}/signup#invite=${encodeURIComponent(code)}` };
   }
 
   async revokeAccessInvite(admin: PlatformAdmin, id: string, request: RequestMeta = {}) {

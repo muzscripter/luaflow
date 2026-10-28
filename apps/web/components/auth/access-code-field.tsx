@@ -2,27 +2,45 @@
 
 import type { SignupMode } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Field, Input } from '@/components/ui/field';
 import { apiFetch } from '@/lib/api';
 
 const STORED_CODE = 'shiplua.inviteCode';
 
+/** Read an invite from the URL hash (`#invite=…`) or a legacy `?invite=` query, then clear it. */
+function takeInviteFromLocation(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const url = new URL(window.location.href);
+    const fromHash = url.hash.match(/(?:^|#|&)invite=([^&]*)/i)?.[1] ?? '';
+    const fromQuery = url.searchParams.get('invite') ?? '';
+    const raw = (fromHash || fromQuery).slice(0, 40);
+    if (!raw) return '';
+    const code = decodeURIComponent(raw).slice(0, 40);
+    url.searchParams.delete('invite');
+    // Drop only the invite from the hash; keep an empty hash out of the address bar.
+    url.hash = '';
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    window.sessionStorage.setItem(STORED_CODE, code);
+    return code;
+  } catch {
+    return '';
+  }
+}
+
 /** The invite code from the link, kept for the length of a Roblox sign-in round trip. */
 export function useInviteCode(): string {
-  const params = useSearchParams();
-  const fromLink = params.get('invite')?.slice(0, 40) ?? '';
-  const [stored, setStored] = useState('');
+  const [code, setCode] = useState('');
   useEffect(() => {
     try {
-      if (fromLink) window.sessionStorage.setItem(STORED_CODE, fromLink);
-      else setStored(window.sessionStorage.getItem(STORED_CODE) ?? '');
+      const fromLink = takeInviteFromLocation();
+      setCode(fromLink || window.sessionStorage.getItem(STORED_CODE) || '');
     } catch {
-      // Storage can be off; the code then only works on this page.
+      // Storage can be off; the code then only works if typed by hand.
     }
-  }, [fromLink]);
-  return fromLink || stored;
+  }, []);
+  return code;
 }
 
 export function forgetInviteCode() {
@@ -35,7 +53,8 @@ export function forgetInviteCode() {
 
 /**
  * The optional "Invite code" field. Shown open when sign-up is invite-only or the link carried
- * a code; otherwise it stays behind a small link so it doesn't look required.
+ * a code; otherwise it stays behind a small link so it doesn't look required. The value is sent
+ * only in the signup POST body — never left in a query string.
  */
 export function AccessCodeField({ error }: { error?: string | undefined }) {
   const code = useInviteCode();

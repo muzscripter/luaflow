@@ -173,7 +173,8 @@ describe('SocialSignInService', () => {
     const error = await rejection(
       social.finishSignup(result.ticket, { email: taken.user.email, displayName: 'X' }, request),
     );
-    expect((error as AppError).code).toBe('conflict');
+    expect((error as AppError).code).toBe('validation_failed');
+    expect((error as AppError).message.toLowerCase()).not.toMatch(/already exists|taken|registered/);
     // The ticket survives a failed attempt so another email can be tried.
     expect(await social.pendingSignup(result.ticket)).not.toBeNull();
   });

@@ -299,7 +299,8 @@ describe('platform admin API', () => {
     const referral = await call(t, member, 'POST', '/v1/auth/referral');
     expect(referral.statusCode, referral.body).toBe(201);
     const mine = referral.json<{ code: string; link: string }>();
-    expect(mine.link).toContain(`/signup?invite=${mine.code}`);
+    expect(mine.link).toContain(`/signup#invite=${mine.code}`);
+    expect(mine.link).not.toContain('?invite=');
     expect((await signupWith(uniqueEmail(), mine.code)).statusCode).toBe(400);
     const access = await call(t, admin, 'GET', '/v1/admin/access');
     expect(access.json()).toMatchObject({ inviteOnly: true });

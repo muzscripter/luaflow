@@ -77,10 +77,12 @@ describe('signup', () => {
     );
   });
 
-  it('rejects duplicate emails', async () => {
+  it('rejects duplicate emails without confirming the address is taken', async () => {
     const address = email();
     await signup(address);
-    await expectAppError(signup(address), 'conflict');
+    const error = await expectAppError(signup(address), 'validation_failed');
+    expect(error.message.toLowerCase()).not.toMatch(/already exists|taken|registered/);
+    expect(error.message).toMatch(/sign in/i);
   });
 });
 
