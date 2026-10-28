@@ -15,12 +15,12 @@ Connect wizard stays on Game home when analytics are not connected.
 
 ## Related surfaces
 
-| Surface | Role |
-| ------- | ---- |
-| **Brain** (`/ai`) | Orchestrator chat + Library; answer style per member |
-| **Coordinator** (`…/updates`) | Next-update plan and ship timing for one game |
-| **Playbook** (`…/playbook`) | Ideas that fit; setup (traits/checklist) secondary |
-| **Agents and approvals** | Scheduled watchers, run history, proposal accept |
+| Surface                       | Role                                                 |
+| ----------------------------- | ---------------------------------------------------- |
+| **Brain** (`/ai`)             | Orchestrator chat + Library; answer style per member |
+| **Coordinator** (`…/updates`) | Next-update plan and ship timing for one game        |
+| **Playbook** (`…/playbook`)   | Ideas that fit; setup (traits/checklist) secondary   |
+| **Agents and approvals**      | Scheduled watchers, run history, proposal accept     |
 
 ## Clearest wins applied
 

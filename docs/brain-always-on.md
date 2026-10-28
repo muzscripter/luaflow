@@ -4,14 +4,14 @@
 
 ## What exists today
 
-| Piece | Behavior |
-| ----- | -------- |
-| Schedules | `HOURLY` / `DAILY` / `WEEKLY` on agents (`packages/agents` schedules) |
-| Worker tick | `agents-tick` every **5 minutes** on the `system` queue (`apps/worker`) |
-| Run queue | `agent.run` → `assistant` queue |
-| Caps (server-enforced) | Default **20** agents / org, **100** runs / day; `plan_limit_reached` skips further due starts |
-| UI | Agents and approvals → Scheduled (Active via next run / Paused); Overview **Monitoring** pills; Brain chat + run history under Operations |
-| Plan marketing | Pro Plus mentions “Scheduled agents”; no separate plan JSON field for schedule count yet |
+| Piece                  | Behavior                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Schedules              | `HOURLY` / `DAILY` / `WEEKLY` on agents (`packages/agents` schedules)                                                                     |
+| Worker tick            | `agents-tick` every **5 minutes** on the `system` queue (`apps/worker`)                                                                   |
+| Run queue              | `agent.run` → `assistant` queue                                                                                                           |
+| Caps (server-enforced) | Default **20** agents / org, **100** runs / day; `plan_limit_reached` skips further due starts                                            |
+| UI                     | Agents and approvals → Scheduled (Active via next run / Paused); Overview **Monitoring** pills; Brain chat + run history under Operations |
+| Plan marketing         | Pro Plus mentions “Scheduled agents”; no separate plan JSON field for schedule count yet                                                  |
 
 Studio watcher template defaults to daily briefing-style reads. There is **no** product mode named “always-on” beyond picking `HOURLY`.
 

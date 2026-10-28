@@ -15,9 +15,10 @@ export default function AgentsDocs() {
       <Prose className="mt-10">
         <h2>Brain</h2>
         <p>
-          <strong>Brain</strong> in the sidebar is a conversation (orchestrator + specialist toolkits). It reads your tasks, updates,
-          events and game metrics with your role, cites what it read, and drafts plans for you to
-          accept. It never changes the game by itself. Only you can see your conversations.
+          <strong>Brain</strong> in the sidebar is a conversation (orchestrator + specialist
+          toolkits). It reads your tasks, updates, events and game metrics with your role, cites
+          what it read, and drafts plans for you to accept. It never changes the game by itself.
+          Only you can see your conversations.
         </p>
 
         <h2>Agents and approvals</h2>

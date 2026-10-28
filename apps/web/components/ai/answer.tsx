@@ -1,6 +1,11 @@
 'use client';
 
-import type { AgentToneDto, CitedSourceDto, ConversationRunDto, DocLinkDto } from '@luaflow/contracts';
+import type {
+  AgentToneDto,
+  CitedSourceDto,
+  ConversationRunDto,
+  DocLinkDto,
+} from '@luaflow/contracts';
 import { useOrg } from '@/components/app/org-context';
 import { DocCard } from '@/components/library/doc-card';
 import { AnswerMarkdown, chartSlots } from './answer-markdown';

@@ -104,12 +104,7 @@ export const NotificationPrefsSchema = z.object({
 export type NotificationPrefsDto = z.infer<typeof NotificationPrefsSchema>;
 
 /** Brain answer style for this member. Same tools and citations in every mode; only how it writes. */
-export const AgentToneSchema = z.enum([
-  'UNDERSTANDING',
-  'PROFESSIONAL',
-  'SCIENTIST',
-  'LEARNING',
-]);
+export const AgentToneSchema = z.enum(['UNDERSTANDING', 'PROFESSIONAL', 'SCIENTIST', 'LEARNING']);
 export type AgentToneDto = z.infer<typeof AgentToneSchema>;
 
 /** "Your agent": how the member's assistant introduces itself and answers in this studio. */
