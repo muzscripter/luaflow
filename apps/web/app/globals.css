@@ -148,11 +148,6 @@
    * while the option text inherits the light foreground, so the rows (funnel categories included)
    * are unreadable. Option colors follow the active theme; light mode already contrasted.
    */
-  select option,
-  select optgroup {
-    background-color: var(--color-surface);
-    color: var(--color-fg);
-  }
 }
 
 @layer components {
@@ -284,9 +279,6 @@
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  select {
-    color-scheme: dark;
-  }
   /* The homepage's look: near-black zinc, one cobalt glow at the top of the page, a little
      grain, and cards lit along their top edge. Secondary text is lifted so small labels clear
      WCAG AA on the page background. */
@@ -948,4 +940,22 @@ html[data-theme='light'] .app-panel {
 .app-panel thead.sticky,
 .app-panel th.sticky {
   background-color: var(--color-bg);
+}
+/*
+ * Native select menus. Inside .app-panel, --color-surface is a faint white wash, so an option
+ * that uses that variable opens as a white list with the light foreground on top of it. These
+ * colors are fixed so the menu matches the theme instead of the panel wash.
+ */
+html[data-theme='dark'] select {
+  color-scheme: dark;
+}
+html[data-theme='dark'] select option,
+html[data-theme='dark'] select optgroup {
+  background-color: #111114;
+  color: #f4f4f5;
+}
+html[data-theme='light'] select option,
+html[data-theme='light'] select optgroup {
+  background-color: #ffffff;
+  color: #0b1437;
 }
