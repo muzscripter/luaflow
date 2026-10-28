@@ -29,7 +29,11 @@ export const HOME_CARDS = [
   { id: 'signals', label: 'Game signals', question: 'What changed?' },
   { id: 'attention', label: 'Needs attention', question: 'Why · what should we focus on?' },
   { id: 'runs', label: 'Running now', question: 'What is the Coordinator monitoring?' },
-  { id: 'conversations', label: 'Recent conversations', question: 'What is the Coordinator monitoring?' },
+  {
+    id: 'conversations',
+    label: 'Recent conversations',
+    question: 'What is the Coordinator monitoring?',
+  },
   { id: 'proposals', label: 'Waiting for you', question: 'What needs a person?' },
   { id: 'myWork', label: 'My work', question: 'What needs a person?' },
   { id: 'workload', label: 'Team workload', question: 'What needs a person?' },

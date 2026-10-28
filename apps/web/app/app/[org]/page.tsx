@@ -57,20 +57,8 @@ import {
 } from '@/lib/work';
 
 /** Cards that sit in the main column vs the right rail. Order within each column follows prefs. */
-const MAIN_CARDS = new Set<HomeCardId>([
-  'games',
-  'proposals',
-  'attention',
-  'signals',
-  'releases',
-]);
-const RAIL_CARDS = new Set<HomeCardId>([
-  'myWork',
-  'activity',
-  'conversations',
-  'runs',
-  'workload',
-]);
+const MAIN_CARDS = new Set<HomeCardId>(['games', 'proposals', 'attention', 'signals', 'releases']);
+const RAIL_CARDS = new Set<HomeCardId>(['myWork', 'activity', 'conversations', 'runs', 'workload']);
 
 export default function CommandCenterPage() {
   const { org } = useOrg();
@@ -286,8 +274,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               : ordered(RAIL_CARDS).map((id) => {
                   const node = railCards[id];
                   if (!node) return null;
-                  const desktopOnly =
-                    id === 'conversations' || id === 'runs' || id === 'workload';
+                  const desktopOnly = id === 'conversations' || id === 'runs' || id === 'workload';
                   return (
                     <div key={id} className={desktopOnly ? 'hidden md:block' : undefined}>
                       {node}
