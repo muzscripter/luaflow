@@ -3,15 +3,11 @@ name: CI
 on:
   push:
     # ops-combined is the branch Render deploys, so it gets the same checks as main.
+    # Do NOT use workflow-level paths-ignore: required checks (verify, secret-scan)
+    # never report when the whole workflow is skipped, so docs-only PRs hang.
     branches: [main, ops-combined]
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
   pull_request:
     branches: [main, ops-combined]
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
 
 permissions:
   contents: read
@@ -21,9 +17,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Fast path: no Postgres. Keep the job id `verify` — branch protection requires it
-  # (see docs/GITHUB_SECURITY.md).
-  verify:
+  # Path filter: docs/root-markdown-only PRs skip heavy verify + integration.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.filter.outputs.full }}
+      integration: ${{ steps.filter.outputs.integration }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Detect which jobs to run
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+          fi
+          # First push of a branch / missing before SHA → run everything.
+          if [ -z "${BASE}" ] || [ "${BASE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "integration=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only "$BASE" "$HEAD" || true)"
+          if [ -z "$CHANGED" ]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "integration=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # full: anything outside docs/** and root-level *.md (same intent as the
+          # former paths-ignore, but at job level so required checks still report).
+          if echo "$CHANGED" | grep -vE '^(docs/|[^/]+\.md$)' >/dev/null; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "full=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$CHANGED" | grep -E '^(apps|packages)/' >/dev/null; then
+            echo "integration=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "integration=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Heavy verify — skipped on docs/markdown-only changes to save Actions minutes.
+  verify_full:
+    name: verify-full
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -45,36 +89,27 @@ jobs:
       - name: Dependency audit
         run: pnpm audit --audit-level=high
 
-  # Detect whether apps/ or packages/ changed so docs-adjacent / config-only
-  # PRs can skip the Postgres + integration job.
-  changes:
+  # Required check name `verify` (see docs/GITHUB_SECURITY.md). Always runs so
+  # branch protection cannot hang when verify-full is skipped for docs-only PRs.
+  verify:
+    needs: [changes, verify_full]
+    if: always() && needs.changes.result == 'success'
     runs-on: ubuntu-latest
-    outputs:
-      integration: ${{ steps.filter.outputs.integration }}
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - id: filter
-        name: Detect apps/packages changes
+      - name: Require verify-full when it was scheduled
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
-            HEAD="${{ github.event.pull_request.head.sha }}"
+          full="${{ needs.changes.outputs.full }}"
+          result="${{ needs.verify_full.result }}"
+          echo "full=${full} verify_full=${result}"
+          if [ "${full}" = "true" ]; then
+            if [ "${result}" != "success" ]; then
+              echo "Heavy verify failed or did not complete"
+              exit 1
+            fi
           else
-            BASE="${{ github.event.before }}"
-            HEAD="${{ github.sha }}"
-          fi
-          # First push of a branch / missing before SHA → run integration.
-          if [ -z "${BASE}" ] || [ "${BASE}" = "0000000000000000000000000000000000000000" ]; then
-            echo "integration=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if git diff --name-only "$BASE" "$HEAD" | grep -E '^(apps|packages)/' >/dev/null; then
-            echo "integration=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "integration=false" >> "$GITHUB_OUTPUT"
+            echo "Docs/markdown-only change — heavy verify skipped; reporting success"
           fi
 
   integration:
