@@ -11,6 +11,7 @@ import { QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
 import { CopyButton } from '@/components/ui/copy-field';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Panel, Tag } from '@/components/ui/misc';
 import { PaymentMethodsList, PlanSummary, shortDate } from '@/components/billing/plan-summary';
 import { ApiError } from '@/lib/api';
@@ -583,7 +584,7 @@ function UsagePanel() {
   const { org } = useOrg();
   const usage = useBillingUsage(org.id);
   return (
-    <Panel title="Usage, last 30 days">
+    <CollapsiblePanel foldKey={`lf:panel-folded:${org.id}:billing-usage`} title="Usage, last 30 days">
       {usage.isPending ? (
         <p className="text-sm text-fg-3">Loading…</p>
       ) : usage.isError ? (
@@ -623,7 +624,7 @@ function UsagePanel() {
           </table>
         </>
       )}
-    </Panel>
+    </CollapsiblePanel>
   );
 }
 
@@ -641,7 +642,12 @@ function LedgerPanel() {
   const { org } = useOrg();
   const ledger = useBillingLedger(org.id);
   return (
-    <Panel title="Credit history" description="Every change to the balance, newest first.">
+    <CollapsiblePanel
+      foldKey={`lf:panel-folded:${org.id}:billing-ledger`}
+      title="Credit history"
+      description="Every change to the balance, newest first."
+      defaultFolded
+    >
       {ledger.isPending ? (
         <p className="text-sm text-fg-3">Loading…</p>
       ) : ledger.isError ? (
@@ -676,6 +682,6 @@ function LedgerPanel() {
           </tbody>
         </table>
       )}
-    </Panel>
+    </CollapsiblePanel>
   );
 }

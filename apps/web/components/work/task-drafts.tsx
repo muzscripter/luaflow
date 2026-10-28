@@ -8,17 +8,19 @@ import type {
   UpdateDetails as UpdateDetailsDto,
 } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Sparkles } from 'lucide-react';
+import { ChevronDown, Loader2, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Confirmation } from '@/components/ai/confirmation';
 import { Plan, PlanSteps, planScope } from '@/components/ai/plan';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Tag } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError, apiFetch } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { formatDateTime, plural, timeAgo } from '@/lib/format';
 import { eventWindow } from '@/lib/liveops';
 import { PRIORITY_LABEL, STATUS_LABEL, formatDay, workKeys } from '@/lib/work';
@@ -125,7 +127,11 @@ export function DraftList({
     });
   };
 
+  const [minimized, setMinimized] = useState<string[]>([]);
   const visible = items.filter((draft) => !hidden.includes(draft.id));
+  const toggleMinimized = (id: string) =>
+    setMinimized((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+
   return (
     <>
       <FormError message={error} />
@@ -136,6 +142,7 @@ export function DraftList({
           const chosen = stepsOf(draft);
           const review = reviews.of(draft.id);
           const decided = draft.status !== 'PENDING';
+          const collapsed = minimized.includes(draft.id);
           const createdHref = draft.created
             ? href(
                 draft.created.type === 'release'
@@ -184,7 +191,7 @@ export function DraftList({
                   ? `${ACCEPT_LABEL[draft.kind]} with ${plural(chosen.length, 'step')}`
                   : ACCEPT_LABEL[draft.kind]}
               </Button>
-              {plan && plan.length > 0 ? (
+              {plan && plan.length > 0 && !collapsed ? (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -210,11 +217,42 @@ export function DraftList({
           ) : null;
           const onToggle =
             !decided && canDecide(draft) ? (step: number) => toggleStep(draft.id, step) : undefined;
+          const minimize = (
+            <MinimizeToggle
+              collapsed={collapsed}
+              onToggle={() => toggleMinimized(draft.id)}
+              label={draft.title}
+            />
+          );
+          if (collapsed) {
+            return (
+              <li key={draft.id}>
+                <MinimizedProposal
+                  title={draft.title}
+                  meta={requester}
+                  kind={gameUpdate(draft) ? 'Game update' : PLAN_KIND[draft.kind]}
+                  actions={
+                    <>
+                      {minimize}
+                      {actions}
+                    </>
+                  }
+                />
+              </li>
+            );
+          }
           if (plan && draft.payload && draft.payload.kind !== 'TASK_UPDATE') {
             return (
               <li key={draft.id}>
                 <Plan
-                  kind={gameUpdate(draft) ? 'Game update' : PLAN_KIND[draft.kind]}
+                  kind={
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {minimize}
+                      <span className="min-w-0 truncate">
+                        {gameUpdate(draft) ? 'Game update' : PLAN_KIND[draft.kind]}
+                      </span>
+                    </span>
+                  }
                   title={draft.title}
                   objective={
                     'objective' in draft.payload.plan ? draft.payload.plan.objective : undefined
@@ -246,7 +284,12 @@ export function DraftList({
           return (
             <li key={draft.id}>
               <Confirmation
-                requester={requester}
+                requester={
+                  <span className="flex items-center gap-1.5">
+                    {minimize}
+                    <span className="min-w-0 truncate">{requester}</span>
+                  </span>
+                }
                 title={
                   <span className="flex items-start gap-2">
                     {draft.kind === 'TASK' ? (
@@ -264,6 +307,58 @@ export function DraftList({
         })}
       </ul>
     </>
+  );
+}
+
+function MinimizeToggle({
+  collapsed,
+  onToggle,
+  label,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={!collapsed}
+      aria-label={collapsed ? `Expand proposal: ${label}` : `Minimize proposal: ${label}`}
+      onClick={onToggle}
+      className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-fg-3 hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+    >
+      <ChevronDown
+        aria-hidden
+        className={cn('size-3.5 transition-transform duration-200', collapsed && '-rotate-90')}
+      />
+    </button>
+  );
+}
+
+/** One-line view of a proposal: title, who asked, and accept/dismiss still reachable. */
+function MinimizedProposal({
+  title,
+  meta,
+  kind,
+  actions,
+}: {
+  title: ReactNode;
+  meta: ReactNode;
+  kind: ReactNode;
+  actions: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-md bg-bg-subtle px-3 py-2 hairline shadow-[inset_2px_0_0_0_var(--color-accent)]">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-2xs text-fg-3">
+          {kind}
+          <span className="mx-1.5 text-fg-4">·</span>
+          {meta}
+        </p>
+        <p className="truncate text-sm text-fg">{title}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{actions}</div>
+    </div>
   );
 }
 
@@ -589,18 +684,24 @@ export function TaskDrafts({ onAccepted }: { onAccepted?: (number: number) => vo
   if (items.length === 0) return null;
 
   return (
-    <section aria-labelledby="drafts-heading" className="rounded-lg bg-surface p-4 hairline">
-      <h2 id="drafts-heading" className="flex items-center gap-2 text-sm font-semibold text-fg">
-        <Sparkles aria-hidden className="size-3.5 text-fg-3" />
-        Proposed by AI
-        <span className="text-fg-3 tabular-nums">{items.length}</span>
-      </h2>
-      <p className="mt-0.5 mb-3 text-xs text-fg-3">
-        {can('task.write')
-          ? 'Accept a proposal to add it to the board as your work, or dismiss it.'
-          : 'Someone who can create tasks decides on these.'}
-      </p>
+    <CollapsiblePanel
+      id="drafts"
+      foldKey={`lf:proposals-folded:${org.id}:tasks`}
+      title={
+        <span className="inline-flex items-center gap-2">
+          <Sparkles aria-hidden className="size-3.5 text-fg-3" />
+          Proposed by AI
+          <span className="text-fg-3 tabular-nums">{items.length}</span>
+        </span>
+      }
+      description={
+        can('task.write')
+          ? 'Accept a proposal to add it to the board as your work, or dismiss it. Minimize a card to keep the list short.'
+          : 'Someone who can create tasks decides on these.'
+      }
+      bodyClassName="space-y-0 pt-3"
+    >
       <DraftList items={items} onAccepted={onAccepted} />
-    </section>
+    </CollapsiblePanel>
   );
 }

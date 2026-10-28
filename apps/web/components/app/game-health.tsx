@@ -9,6 +9,7 @@ import { FormError } from '@/components/app/form-error';
 import { HealthChart } from '@/components/app/health-chart';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 import { DemoDataBadge, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/misc';
@@ -78,19 +79,27 @@ export function GameHealth({ project }: { project: ProjectDto }) {
             <Panel title="Game health" description="Crashes, memory and server speed from Roblox.">
               <p className="text-sm text-fg-2">{availability.detail}</p>
               <div className="mt-3">
-                <Button asChild size="sm">
-                  <Link
-                    href={
-                      availability.state === 'needs_universe'
-                        ? href(`/experiences/${project.id}/settings`)
-                        : href(`/experiences/${project.id}/integration`)
-                    }
-                  >
-                    {availability.state === 'needs_universe'
-                      ? 'Open settings'
-                      : 'Open integrations'}
-                  </Link>
-                </Button>
+                {availability.state === 'needs_scope' ? (
+                  <RobloxConnectButton
+                    projectId={project.id}
+                    returnTo={href(`/experiences/${project.id}/integration`)}
+                    label="Reconnect"
+                  />
+                ) : (
+                  <Button asChild size="sm">
+                    <Link
+                      href={
+                        availability.state === 'needs_universe'
+                          ? href(`/experiences/${project.id}/settings`)
+                          : href(`/experiences/${project.id}/integration`)
+                      }
+                    >
+                      {availability.state === 'needs_universe'
+                        ? 'Open settings'
+                        : 'Open integrations'}
+                    </Link>
+                  </Button>
+                )}
               </div>
             </Panel>
           );
@@ -129,9 +138,18 @@ export function GameHealth({ project }: { project: ProjectDto }) {
                 message={refresh.error instanceof ApiError ? refresh.error.body.message : null}
               />
               {availability.state !== 'ready' ? (
-                <p className="border-b border-line px-4 py-2 text-xs text-warn">
-                  {availability.detail}
-                </p>
+                <div className="border-b border-line px-4 py-2 text-xs text-warn">
+                  <p>{availability.detail}</p>
+                  {availability.state === 'needs_scope' ? (
+                    <div className="mt-2">
+                      <RobloxConnectButton
+                        projectId={project.id}
+                        returnTo={href(`/experiences/${project.id}/integration`)}
+                        label="Reconnect"
+                      />
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
               {!report || working ? (
                 <p className="flex items-center gap-2 px-4 py-6 text-sm text-fg-2">
