@@ -10,7 +10,10 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Redis } from 'ioredis';
 import { AppModule, type AppDependencies } from './app.module.js';
 import { uuidv7 } from '@luaflow/security';
-import { configureAuthRateLimit } from './modules/auth/auth-rate-limit.js';
+import {
+  configureAuthRateLimit,
+  configureSignupRateLimit,
+} from './modules/auth/auth-rate-limit.js';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const BODY_LIMIT_BYTES = 1_048_576;
@@ -36,6 +39,11 @@ const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
   const { config, logger } = deps;
   configureAuthRateLimit(config.rateLimits.loginPerMinute);
+  // Production keeps the tight signup cap (5/min/IP). E2E suites share one IP and create many
+  // accounts in parallel, so under NODE_ENV=test reuse the (already raised) login budget.
+  if (config.nodeEnv === 'test') {
+    configureSignupRateLimit(config.rateLimits.loginPerMinute);
+  }
 
   const adapter = new FastifyAdapter({
     loggerInstance: logger,

@@ -9,7 +9,8 @@ export const authRateLimit = {
 
 /**
  * Stricter IP throttle for sign-up (invite / referral codes). Codes are hashed server-side;
- * this only slows brute-force guessing — no device fingerprinting.
+ * this only slows brute-force guessing — no device fingerprinting. Default 5/min for production;
+ * tests raise it via configureSignupRateLimit (see app.factory) so parallel e2e on one IP works.
  */
 export const signupRateLimit = {
   max: 5,
@@ -19,4 +20,8 @@ export const signupRateLimit = {
 
 export function configureAuthRateLimit(perMinute: number) {
   authRateLimit.max = perMinute;
+}
+
+export function configureSignupRateLimit(perMinute: number) {
+  signupRateLimit.max = perMinute;
 }
