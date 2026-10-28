@@ -67,7 +67,7 @@ export default function ScheduledPage() {
                     </Button>
                   }
                 >
-                  Give an agent a schedule, such as a daily release check or a weekly game health
+                  Give an agent a schedule, such as a daily update check or a weekly game health
                   review, and it shows up here with its next run.
                 </EmptyState>
               );

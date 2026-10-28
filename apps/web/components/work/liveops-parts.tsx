@@ -167,7 +167,7 @@ export function NewEventDialog({
                   </Select>
                 </Field>
                 <Field
-                  label="Ships with release"
+                  label="Ships with update"
                   htmlFor="event-release"
                   error={fieldErrors.releaseId}
                 >

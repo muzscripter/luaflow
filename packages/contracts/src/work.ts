@@ -251,7 +251,7 @@ export type ReleaseDetailDto = z.infer<typeof ReleaseDetailSchema>;
 const ReleaseNameSchema = z
   .string()
   .trim()
-  .min(1, 'Name the release')
+  .min(1, 'Name the update')
   .max(100)
   .regex(/^[^\p{Cc}]+$/u, 'Name contains invalid characters');
 

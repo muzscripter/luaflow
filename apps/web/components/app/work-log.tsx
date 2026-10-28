@@ -196,7 +196,7 @@ function SessionCard({ session }: { session: WorkSessionDto }) {
             {session.project ? <span>{session.project.name}</span> : null}
             {session.targetUpdate ? <span>for {session.targetUpdate}</span> : null}
             {session.release ? (
-              <Link href={href(`/releases/${session.release.id}`)} className="hover:text-fg">
+              <Link href={href(`/updates/${session.release.id}`)} className="hover:text-fg">
                 {session.release.name}
               </Link>
             ) : null}

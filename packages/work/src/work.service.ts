@@ -84,7 +84,7 @@ export interface WorkServiceOptions {
 }
 
 const TASK_NOT_FOUND = 'Task not found.';
-const RELEASE_NOT_FOUND = 'Release not found.';
+const RELEASE_NOT_FOUND = 'Update not found.';
 const EVENT_NOT_FOUND = 'Event not found.';
 /** Events per studio, past ones included. */
 const MAX_EVENTS = 2000;
@@ -2094,8 +2094,8 @@ export class WorkService {
         select: { id: true },
       });
       if (!release) {
-        throw new AppError('validation_failed', 'That release is not in this studio.', [
-          { path: 'releaseId', message: 'Unknown release' },
+        throw new AppError('validation_failed', 'That update is not in this studio.', [
+          { path: 'releaseId', message: 'Unknown update' },
         ]);
       }
     }

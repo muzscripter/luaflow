@@ -235,7 +235,7 @@ function ProposalPanel({ experiment }: { experiment: ExperimentDto }) {
       <p className="mt-0.5 mb-3 text-xs text-fg-3">
         {experiment.proposedBy} drafted this test. Check the variants, metric and dates, edit
         anything that does not fit the game, then accept it as your draft. Nothing reaches players
-        until someone with release rights starts it.
+        until someone with update rights starts it.
         {can('experiment.manage') ? '' : ' Someone who can manage experiments decides on it.'}
       </p>
       <FormError message={error} />

@@ -29,6 +29,7 @@ export function DashCard({
   as: Component = 'section',
   className,
   bodyClassName,
+  collapsed,
   children,
 }: {
   title?: ReactNode;
@@ -40,6 +41,8 @@ export function DashCard({
   as?: 'section' | 'div' | 'article';
   className?: string;
   bodyClassName?: string;
+  /** Only the header shows, as when a person folded the card away. */
+  collapsed?: boolean;
   children?: ReactNode;
 }) {
   const hasHeader = Boolean(title || description || actions);
@@ -53,7 +56,12 @@ export function DashCard({
     >
       {variant === 'corners' ? <CornerTicks /> : null}
       {hasHeader ? (
-        <header className="flex min-h-9 items-center justify-between gap-3 border-b border-line px-3 py-1.5">
+        <header
+          className={cn(
+            'flex min-h-9 items-center justify-between gap-3 px-3 py-1.5',
+            !collapsed && 'border-b border-line',
+          )}
+        >
           <div className="min-w-0">
             {title ? <h2 className="truncate text-[13px] font-medium text-fg">{title}</h2> : null}
             {description ? <p className="truncate text-2xs text-fg-3">{description}</p> : null}
@@ -61,7 +69,7 @@ export function DashCard({
           {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
         </header>
       ) : null}
-      <div className={cn(PADDING[padding], bodyClassName)}>{children}</div>
+      {collapsed ? null : <div className={cn(PADDING[padding], bodyClassName)}>{children}</div>}
     </Component>
   );
 }

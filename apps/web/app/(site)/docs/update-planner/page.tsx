@@ -42,7 +42,7 @@ export default function UpdatePlanner() {
           “Update 4”: fix the crash in the shop, add a sprint toggle in settings, a new map that
           fits your progression, a <code>MAP4</code> code, and a two-day countdown event. It
           suggests going live Saturday 2 PM New York time, two hours before your busiest hour. You
-          untick what you don’t want and accept. ShipLua creates the release, the tasks and the
+          untick what you don’t want and accept. ShipLua creates the update, the tasks and the
           event.
         </p>
 
@@ -60,7 +60,7 @@ export default function UpdatePlanner() {
         </ul>
 
         <Callout title="The AI proposes, you decide">
-          Nothing changes in your game or your task board until someone who manages releases accepts
+          Nothing changes in your game or your task board until someone who manages updates accepts
           the plan. Big balance or progression changes are offered as an{' '}
           <Link href="/docs/ab-testing">A/B test</Link> first, so you can see what keeps players
           longer before everyone gets it.

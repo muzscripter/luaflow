@@ -98,7 +98,7 @@ export function DraftList({
       }
       if (draft.created) {
         toast({
-          title: draft.created.type === 'release' ? 'Release created' : 'Event created',
+          title: draft.created.type === 'release' ? 'Update created' : 'Event created',
           description: draft.created.name,
         });
       }
@@ -133,7 +133,7 @@ export function DraftList({
           const createdHref = draft.created
             ? href(
                 draft.created.type === 'release'
-                  ? `/releases/${draft.created.id}`
+                  ? `/updates/${draft.created.id}`
                   : `/liveops/${draft.created.id}`,
               )
             : null;
@@ -185,7 +185,7 @@ export function DraftList({
           ) : draft.kind === 'RELEASE_PLAN' || draft.kind === 'EVENT_PLAN' ? (
             <span className="text-xs text-fg-3">
               {draft.kind === 'RELEASE_PLAN'
-                ? 'Someone who manages releases decides on this.'
+                ? 'Someone who manages updates decides on this.'
                 : 'Someone who manages LiveOps decides on this.'}
             </span>
           ) : null;
@@ -243,7 +243,7 @@ export function DraftList({
 const ASKS: Record<TaskDraftDto['kind'], string> = {
   TASK: 'wants to add a task',
   TASK_UPDATE: 'wants to change a task',
-  RELEASE_PLAN: 'proposes a release plan',
+  RELEASE_PLAN: 'proposes an update plan',
   EVENT_PLAN: 'proposes a LiveOps event plan',
   WORK_PLAN: 'proposes a plan of tasks',
 };
@@ -251,7 +251,7 @@ const ASKS: Record<TaskDraftDto['kind'], string> = {
 const PLAN_KIND: Record<TaskDraftDto['kind'], string> = {
   TASK: 'Task',
   TASK_UPDATE: 'Task change',
-  RELEASE_PLAN: 'Release plan',
+  RELEASE_PLAN: 'Update plan',
   EVENT_PLAN: 'LiveOps event plan',
   WORK_PLAN: 'Work plan',
 };
@@ -375,7 +375,7 @@ function UpdateDetails({ update }: { update: UpdateDetailsDto }) {
 const ACCEPT_LABEL: Record<TaskDraftDto['kind'], string> = {
   TASK: 'Accept',
   TASK_UPDATE: 'Apply change',
-  RELEASE_PLAN: 'Create release',
+  RELEASE_PLAN: 'Create update',
   EVENT_PLAN: 'Create event',
   WORK_PLAN: 'Create tasks',
 };
@@ -423,7 +423,7 @@ function DraftBody({
       ]);
     if (c.dueDate !== undefined) rows.push(['Due date', c.dueDate ? formatDay(c.dueDate) : 'None']);
     if (c.releaseId !== undefined)
-      rows.push(['Release', lookups.releaseName(c.releaseId ?? null) ?? 'None']);
+      rows.push(['Update', lookups.releaseName(c.releaseId ?? null) ?? 'None']);
     if (c.eventId !== undefined)
       rows.push(['Event', lookups.eventName(c.eventId ?? null) ?? 'None']);
     return (

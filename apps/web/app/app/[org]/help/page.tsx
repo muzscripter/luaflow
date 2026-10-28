@@ -128,7 +128,7 @@ export default function HelpPage() {
             More help
           </h2>
           <HelpLink href="/changelog" title="Changelog">
-            What changed in ShipLua, release by release.
+            What changed in ShipLua, update by update.
           </HelpLink>
           <HelpLink href="/docs" title="Documentation">
             Setup guides, the Studio plugin and the Guardian rules.

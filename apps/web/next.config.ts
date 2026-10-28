@@ -7,6 +7,17 @@ const config: NextConfig = {
   transpilePackages: ['@luaflow/contracts', '@luaflow/policy'],
   // Place uploads (up to 50 MB) pass through proxy.ts on their way to the API.
   experimental: { proxyClientMaxBodySize: '51mb' },
+  // Releases were renamed Updates; old links and bookmarks keep working.
+  async redirects() {
+    return [
+      { source: '/app/:org/releases', destination: '/app/:org/updates', permanent: true },
+      {
+        source: '/app/:org/releases/:releaseId',
+        destination: '/app/:org/updates/:releaseId',
+        permanent: true,
+      },
+    ];
+  },
   // /v1 is forwarded to the API at request time in proxy.ts.
   async headers() {
     return [

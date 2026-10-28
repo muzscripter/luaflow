@@ -184,7 +184,7 @@ function Settings({ event }: { event: LiveOpsEventDetailDto }) {
         ))}
       </Select>
       <label className="block text-xs text-fg-3" htmlFor="event-release-edit">
-        Ships with release
+        Ships with update
       </label>
       <Select
         id="event-release-edit"

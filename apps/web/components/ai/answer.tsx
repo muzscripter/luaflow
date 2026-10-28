@@ -8,7 +8,7 @@ import { InlineCitation } from './inline-citation';
 
 const KIND_LABEL: Record<CitedSourceDto['kind'], string> = {
   task: 'Task',
-  release: 'Release',
+  release: 'Update',
   event: 'LiveOps event',
   finding: 'code review finding',
   experience: 'Experience',
@@ -27,7 +27,7 @@ export function sourceHref(
     case 'task':
       return typeof t.number === 'number' ? href(`/tasks?task=${t.number}`) : undefined;
     case 'release':
-      return str(t.id) ? href(`/releases/${str(t.id)}`) : undefined;
+      return str(t.id) ? href(`/updates/${str(t.id)}`) : undefined;
     case 'event':
       return str(t.id) ? href(`/liveops/${str(t.id)}`) : undefined;
     case 'finding':

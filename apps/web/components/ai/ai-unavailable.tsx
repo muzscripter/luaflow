@@ -41,7 +41,7 @@ export function AiUnavailable({ reason }: { reason: 'server' | 'studio' }) {
       }
     >
       Whoever runs this ShipLua server turns AI on by adding an Anthropic API key to its settings.
-      Nobody in the studio can change this from here. Tasks, releases, LiveOps and code reviews work
+      Nobody in the studio can change this from here. Tasks, updates, LiveOps and code reviews work
       without it.
     </ErrorState>
   );

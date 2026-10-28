@@ -30,11 +30,11 @@ export function AfterRelease({ release }: { release: ReleaseDetailDto }) {
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
         <div className="min-w-0">
           <h2 id="after-release" className="text-sm font-medium text-fg">
-            After release
+            After update
           </h2>
           <p className="mt-0.5 text-xs text-fg-3">
-            {data.windowDays} days before against {data.windowDays} days after, release day left
-            out. This shows timing, not a cause.
+            {data.windowDays} days before against {data.windowDays} days after, update day left out.
+            This shows timing, not a cause.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -50,7 +50,7 @@ export function AfterRelease({ release }: { release: ReleaseDetailDto }) {
       </header>
       {data.unavailable || rows.length === 0 ? (
         <p className="px-4 py-3 text-sm text-fg-2">
-          {data.unavailable ?? 'Roblox has no days around this release yet.'}
+          {data.unavailable ?? 'Roblox has no days around this update yet.'}
         </p>
       ) : (
         <ul className="divide-y divide-line">

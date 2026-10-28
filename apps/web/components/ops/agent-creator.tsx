@@ -243,7 +243,7 @@ export function AgentCreator({
                   hint={
                     draft.template === 'CUSTOM'
                       ? 'Plain words. It can only read and propose; it cannot change the game.'
-                      : 'Optional. For example which release matters most this month.'
+                      : 'Optional. For example which update matters most this month.'
                   }
                 >
                   <Textarea
@@ -254,7 +254,7 @@ export function AgentCreator({
                     onChange={(event) => setDraft({ ...draft, instructions: event.target.value })}
                     placeholder={
                       draft.template === 'CUSTOM'
-                        ? 'Every Monday, list tasks nobody has touched in two weeks and say which release they block.'
+                        ? 'Every Monday, list tasks nobody has touched in two weeks and say which update they block.'
                         : ''
                     }
                   />

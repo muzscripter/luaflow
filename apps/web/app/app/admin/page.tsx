@@ -1170,7 +1170,7 @@ function AiTab({ csrfToken }: { csrfToken: string }) {
         }
       >
         <p className="text-sm text-fg-2">
-          Hosted AI is {enabled ? 'on' : 'paused'}. Tasks, releases, LiveOps and connected AI tools
+          Hosted AI is {enabled ? 'on' : 'paused'}. Tasks, updates, LiveOps and connected AI tools
           keep working either way.
         </p>
         <FormError message={errorText(toggle.error)} />

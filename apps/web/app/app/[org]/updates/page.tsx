@@ -26,7 +26,7 @@ function ReleaseRow({ release, tasks }: { release: ReleaseDto; tasks: TaskSummar
   return (
     <li className="border-b border-line last:border-b-0">
       <Link
-        href={href(`/releases/${release.id}`)}
+        href={href(`/updates/${release.id}`)}
         className="grid grid-cols-1 gap-3 px-4 py-4 hover:bg-surface-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_120px] md:items-center md:gap-6 sm:px-5"
       >
         <div className="min-w-0">
@@ -61,16 +61,16 @@ export default function ReleasesPage() {
   return (
     <>
       <PageHeader
-        title="Releases"
+        title="Updates"
         description="Updates, event builds and milestones, each drawn as the tasks it is made of."
-        actions={<NewReleaseDialog onCreated={(id) => router.push(href(`/releases/${id}`))} />}
+        actions={<NewReleaseDialog onCreated={(id) => router.push(href(`/updates/${id}`))} />}
       />
       <PageBody className="space-y-8">
         <QueryState query={releases} loading={<Skeleton className="h-64 w-full" />}>
           {(items) => {
             if (items.length === 0) {
               return (
-                <EmptyState icon={Rocket} title="No releases planned" action={<NewReleaseDialog />}>
+                <EmptyState icon={Rocket} title="No updates planned" action={<NewReleaseDialog />}>
                   Create your next update with a target date, then add tasks to it. ShipLua shows
                   how ready it is and what is holding it up.
                 </EmptyState>

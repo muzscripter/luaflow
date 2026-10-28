@@ -368,7 +368,7 @@ export function useStarters(): Starter[] {
       : 'Plan a weekend event with its prep tasks',
   });
   if (!center.data?.releases.length) {
-    starters.push({ icon: Rocket, text: 'Draft a release plan for our next update' });
+    starters.push({ icon: Rocket, text: 'Draft an update plan for our next update' });
   }
   return starters.slice(0, 4);
 }
@@ -410,13 +410,13 @@ function ContextBar({
       </Select>
       {releases.length > 0 ? (
         <Select
-          aria-label="Release"
+          aria-label="Update"
           value={value.releaseId}
           disabled={disabled}
           onChange={(event) => onChange({ ...value, releaseId: event.target.value })}
           className={select}
         >
-          <option value="">No release</option>
+          <option value="">No update</option>
           {releases.map((release) => (
             <option key={release.id} value={release.id}>
               {release.name}
@@ -500,7 +500,7 @@ function NewConversation({
             What are we shipping next?
           </h2>
           <p className="mx-auto max-w-lg text-sm text-fg-3">
-            ShipLua reads your tasks, releases, events and game metrics as you, cites what it read,
+            ShipLua reads your tasks, updates, events and game metrics as you, cites what it read,
             and drafts plans for you to accept. It never changes anything by itself.
           </p>
           {demo ? (

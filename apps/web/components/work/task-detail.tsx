@@ -52,7 +52,7 @@ const EVENT_TEXT: Record<TaskEventDto['kind'], (data: Record<string, unknown> | 
     typeof data?.to === 'string'
       ? `set the due date to ${formatDay(data.to)}`
       : 'removed the due date',
-  release: (data) => (data?.to ? 'moved this to a release' : 'removed this from its release'),
+  release: (data) => (data?.to ? 'moved this to an update' : 'removed this from its update'),
   event: (data) =>
     data?.to ? 'linked this to a LiveOps event' : 'removed this from its LiveOps event',
   project: () => 'changed the experience',
@@ -387,10 +387,10 @@ export function TaskDetail({
               <span className="px-1.5">{task.dueDate ? formatDay(task.dueDate) : 'None'}</span>
             )}
           </Property>
-          <Property label="Release">
+          <Property label="Update">
             {editable ? (
               <Select
-                aria-label="Release"
+                aria-label="Update"
                 value={task.releaseId ?? ''}
                 onChange={(event) => update({ releaseId: event.target.value || null })}
                 className="[&_select]:h-8"

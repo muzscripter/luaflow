@@ -116,10 +116,10 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
       done: hasReleases,
       action: can('release.manage') ? (
         <NewReleaseDialog
-          onCreated={(id) => router.push(href(`/releases/${id}`))}
+          onCreated={(id) => router.push(href(`/updates/${id}`))}
           trigger={
             <Button size="sm" variant="ghost">
-              New release
+              New update
             </Button>
           }
         />

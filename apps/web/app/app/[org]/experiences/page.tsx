@@ -21,7 +21,7 @@ export default function ExperiencesPage() {
     <>
       <PageHeader
         title="Experiences"
-        description="Each Roblox game you run, with its health, insights, releases and code reviews."
+        description="Each Roblox game you run, with its health, insights, updates and code reviews."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="primary">

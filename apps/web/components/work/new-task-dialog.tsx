@@ -204,7 +204,7 @@ export function NewTaskDialog({
                 <Field label="Due date" htmlFor="task-due" error={fieldErrors.dueDate}>
                   <Input id="task-due" name="dueDate" type="date" />
                 </Field>
-                <Field label="Release" htmlFor="task-release" error={fieldErrors.releaseId}>
+                <Field label="Update" htmlFor="task-release" error={fieldErrors.releaseId}>
                   <Select
                     id="task-release"
                     name="releaseId"

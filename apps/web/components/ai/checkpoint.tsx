@@ -32,7 +32,7 @@ export function Checkpoint({
       <span aria-hidden className="h-px min-w-6 flex-1 bg-line" />
       <span
         className="inline-flex items-center gap-1 rounded-full bg-bg-subtle px-2 py-0.5 text-fg-2 hairline"
-        title="A conversation checkpoint. It does not undo tasks, releases or code."
+        title="A conversation checkpoint. It does not undo tasks, updates or code."
       >
         <Bookmark aria-hidden className="size-3 text-accent" />
         {label}
