@@ -190,6 +190,7 @@ export class ConnectionsService {
     sessionId: string,
     input: StartOAuthRequest,
     request: RequestMeta,
+    callbackUri?: string,
   ): Promise<{ authorizationUrl: string }> {
     await this.authorizer.assertAllowed(ctx, 'connection.create', {}, request);
     const { roblox, encryptor } = this.requireConnecting();
@@ -218,11 +219,13 @@ export class ConnectionsService {
         orgId: ctx.org.id,
         projectId: input.projectId ?? null,
         redirectAfter: input.returnTo,
+        callbackUri: callbackUri ?? null,
         expiresAt: new Date(this.clock().getTime() + this.flowTtlMs),
       },
     });
     return {
       authorizationUrl: roblox.authorizationUrl({
+        redirectUri: callbackUri,
         state,
         nonce,
         codeChallenge: verifierChallenge(verifier),
@@ -290,7 +293,7 @@ export class ConnectionsService {
           Buffer.from(`lf:v1:oauth:${flow.id}`),
         )
       ).toString('utf8');
-      tokens = await roblox.exchangeCode(query.code, verifier);
+      tokens = await roblox.exchangeCode(query.code, verifier, flow.callbackUri ?? undefined);
       if (!tokens.idToken) {
         throw new RobloxApiError(400, 'invalid_id_token', 'Roblox did not return an ID token.');
       }

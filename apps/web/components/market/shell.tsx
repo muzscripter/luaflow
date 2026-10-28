@@ -54,6 +54,7 @@ export function MarketShell({
             label="Market sections"
             items={[
               { href: href('/market'), label: 'Discover', exact: true },
+              { href: href('/market/insights'), label: 'Trend insights' },
               { href: href('/market/finder'), label: 'Game finder' },
               { href: href('/market/opportunities'), label: 'Opportunities' },
               { href: href('/market/studios'), label: 'Studios' },

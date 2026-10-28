@@ -35,6 +35,13 @@ export function browserApiOrigin(nodeEnv: string, configured: string | undefined
       const url = new URL(value);
       const http = url.protocol === 'http:' || url.protocol === 'https:';
       const productionSafe = url.protocol === 'https:' && !isLoopbackOrigin(value);
+      // These are two hosts of this same app. Keep cookies and OAuth starts on the
+      // visitor's host even if an older Render build setting names the other one.
+      if (
+        nodeEnv === 'production' &&
+        ['https://shiplua.com', 'https://luaflow-web.onrender.com'].includes(url.origin)
+      )
+        return null;
       if (http && !url.username && !url.password && (nodeEnv !== 'production' || productionSafe)) {
         // Only an origin belongs in CSP or before /v1; never interpolate a path or CSP syntax.
         return url.origin;

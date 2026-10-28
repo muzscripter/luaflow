@@ -797,6 +797,7 @@ model EncryptedSecret {
 // Short-lived OAuth authorization request, bound to the user and session that started it.
 // Looked up by state before the workspace is known, so it sits outside row-level security.
 model OAuthFlow {
+  callbackUri String? @map("callback_uri") @db.VarChar(512)
   id            String    @id @db.Uuid
   stateHash     Bytes     @map("state_hash")
   nonceHash     Bytes     @map("nonce_hash")
@@ -2211,6 +2212,9 @@ model FeatureFlag {
 /// An invite from the ShipLua team that lets someone create an account while sign-up is
 /// invite-only. Only a hash of the code is stored.
 model AccessInvite {
+  credits Int @default(0)
+  orgId String? @map("org_id") @db.Uuid
+  role OrgRole @default(DEVELOPER)
   id          String    @id @db.Uuid
   codeHash    String    @map("code_hash") @db.VarChar(64)
   prefix      String    @db.VarChar(8)
@@ -2231,6 +2235,9 @@ model AccessInvite {
 }
 
 model AccessInviteUse {
+  credits Int @default(0)
+  targetOrgId String? @map("target_org_id") @db.Uuid
+  creditsOrgId String? @map("credits_org_id") @db.Uuid
   id        String   @id @db.Uuid
   inviteId  String   @map("invite_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid

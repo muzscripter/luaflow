@@ -28,11 +28,51 @@ const PHASES = [
   },
   {
     id: 'market-insights',
-    status: 'Planned',
+    status: 'Available with collected data',
     title: 'Market trend insights',
-    body: 'Upcoming insights into rising Roblox games, genre momentum and changes in public player counts. Build context around what is gaining attention before choosing your next idea.',
+    body: 'Top tracked experiences, observed players and lifetime visits, rising weekly averages and genre comparisons from stored Roblox observations. Missing history stays unavailable.',
     href: '/#market',
     link: 'Preview Market',
+  },
+];
+
+// Goal wording follows docs/ai-gameops-roadmap.md §5. Quarter labels are planning buckets,
+// not dates: that source commits only the Nov 25 launch target, not quarterly delivery dates.
+const QUARTER_GOALS = [
+  {
+    quarter: 'Q1',
+    source: 'Phase 1 · launch foundations',
+    goals: [
+      'Factual daily owner summaries and a Brain feed with evidence and budget state.',
+      'Release regression monitoring and versioned Terms / Data Use Policy acceptance.',
+    ],
+  },
+  {
+    quarter: 'Q2',
+    source: 'Phase 2 · modules and measured advice',
+    goals: [
+      'Growth and LiveOps modules; Launch Prep tracking validation.',
+      'Library module installation and removal, recommendation feedback and measured outcomes.',
+      'Creator research and imports from permitted sources.',
+    ],
+  },
+  {
+    quarter: 'Q3',
+    source: 'Phase 3 · finance and planning',
+    goals: [
+      'Revenue-share tracking, team splits and a DevEx calculator.',
+      'Economy scenarios, goal tracking and one-year valuation projections with assumptions and ranges.',
+      'Approved-source competitor watchlists and expiring shareable snapshots.',
+    ],
+  },
+  {
+    quarter: 'Q4',
+    source: 'Phase 4 · learning and ecosystem',
+    goals: [
+      'Consent-linked curation and offline evaluation, then small-model canaries after validation.',
+      'Natural-language query plans that preview bounded read-only queries.',
+      'Expand Library and docs into Learn; consider a public API only after validation.',
+    ],
   },
 ];
 
@@ -42,7 +82,7 @@ export default function RoadmapPage() {
       <PageHeader
         eyebrow="Roadmap"
         title="What's next for shipLua"
-        lead="From early access to launch, and the Roblox market insights we are building next."
+        lead="From early access to launch, with documented goals for the service and observed Roblox market insights."
       />
       <p className="mt-6 text-sm text-fg-2">
         Launch target:{' '}
@@ -70,10 +110,37 @@ export default function RoadmapPage() {
           </li>
         ))}
       </ol>
+      <section aria-labelledby="quarterly-goals" className="mt-16">
+        <h2 id="quarterly-goals" className="t-h2">
+          Quarterly goals
+        </h2>
+        <p className="mt-4 max-w-3xl text-sm leading-6 text-fg-2">
+          Q1–Q4 organize the four documented implementation phases in order. They have no assigned
+          year or committed quarterly delivery dates. These are planned goals; the source sets a
+          launch target of November 25, 2026 for Phase 1.
+        </p>
+        <p className="mt-2 text-xs text-fg-3">
+          Source: docs/ai-gameops-roadmap.md, section 5 · Phased implementation plan.
+        </p>
+        <ol className="mt-6 divide-y divide-line border-y border-line">
+          {QUARTER_GOALS.map((item) => (
+            <li key={item.quarter} className="grid gap-4 py-6 md:grid-cols-[220px_1fr]">
+              <div>
+                <h3 className="text-lg font-medium text-accent">{item.quarter}</h3>
+                <p className="mt-2 text-xs text-fg-3">{item.source} · Planned</p>
+              </div>
+              <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-fg-2">
+                {item.goals.map((goal) => (
+                  <li key={goal}>{goal}</li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </section>
       <p className="mt-8 max-w-2xl text-sm leading-6 text-fg-3">
-        Plans may change as we learn from studios. Market trend insights are upcoming; no release
-        date is committed yet. Market uses public Roblox data, never another studio's private
-        revenue or retention.
+        Plans may change as we learn from studios. Market uses stored public Roblox observations,
+        never another studio's private revenue or retention.
       </p>
       <Link
         href="/contact"

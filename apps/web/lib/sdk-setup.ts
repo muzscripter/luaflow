@@ -163,7 +163,9 @@ export function apiHost(): string {
   try {
     return new URL(
       url,
-      typeof window === 'undefined' ? 'https://shiplua.com' : window.location.origin,
+      typeof window === 'undefined' || window.location.hostname === 'luaflow-web.onrender.com'
+        ? 'https://shiplua.com'
+        : window.location.origin,
     ).host;
   } catch {
     return 'shiplua.com';

@@ -79,10 +79,24 @@ export class ConnectionsController {
     @Auth() auth: RequestAuth,
     @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
     @Body(new ZodValidationPipe(StartOAuthRequestSchema)) body: StartOAuthRequest,
+    @Req() request: FastifyRequest,
     @Meta() meta: RequestMeta,
   ): Promise<StartOAuthResponse> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    return this.connections.startOAuth(ctx, auth.sessionId, body, meta);
+    return this.connections.startOAuth(
+      ctx,
+      auth.sessionId,
+      body,
+      meta,
+      `${this.callbackOrigin(request)}/v1/connections/roblox/oauth/callback`,
+    );
+  }
+
+  private callbackOrigin(request: FastifyRequest): string {
+    const origin = request.headers['x-shiplua-origin'];
+    return typeof origin === 'string' && this.config.webOrigins.includes(origin)
+      ? origin
+      : new URL(this.config.roblox.redirectUri).origin;
   }
 
   /**
@@ -108,7 +122,7 @@ export class ConnectionsController {
         target = '/app?connection_error=failed';
       }
     }
-    await reply.redirect(new URL(target, this.config.appUrl).toString(), 303);
+    await reply.redirect(new URL(target, this.callbackOrigin(request)).toString(), 303);
   }
 
   @Post('orgs/:orgId/connections/api-keys')

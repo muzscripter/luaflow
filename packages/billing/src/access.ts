@@ -90,7 +90,14 @@ export class AccessService {
   ): Promise<boolean> {
     const invite = await tx.accessInvite.findUnique({ where: { codeHash: hashBetaCode(code) } });
     if (!invite) return false;
+    const target = invite.orgId
+      ? await tx.organization.findFirst({
+          where: { id: invite.orgId, deletedAt: null },
+          select: { id: true },
+        })
+      : null;
     const unusable =
+      (invite.orgId !== null && !target) ||
       invite.revokedAt !== null ||
       (invite.expiresAt !== null && invite.expiresAt <= now) ||
       (invite.email !== null && invite.email !== input.email);
@@ -99,12 +106,12 @@ export class AccessService {
         { path: 'accessCode', message: 'Ask for a new invite' },
       ]);
     }
-    // Atomically claim an unused invite, including legacy codes with maxUses > 1.
+    // A row-locked conditional update enforces the limit even for concurrent signups.
     const counted = await tx.accessInvite.updateMany({
       where: {
         id: invite.id,
         revokedAt: null,
-        uses: 0,
+        uses: { lt: invite.maxUses },
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
       data: { uses: { increment: 1 } },
@@ -115,8 +122,20 @@ export class AccessService {
       ]);
     }
     await tx.accessInviteUse.create({
-      data: { id: uuidv7(), inviteId: invite.id, userId: input.userId, createdAt: now },
+      data: {
+        id: uuidv7(),
+        inviteId: invite.id,
+        userId: input.userId,
+        credits: invite.credits,
+        targetOrgId: invite.orgId,
+        createdAt: now,
+      },
     });
+    if (target) {
+      await tx.membership.create({
+        data: { id: uuidv7(), orgId: target.id, userId: input.userId, role: invite.role },
+      });
+    }
     return true;
   }
 

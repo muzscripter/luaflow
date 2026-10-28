@@ -7,6 +7,7 @@ export interface RobloxSettings {
   clientId: string | undefined;
   clientSecret: string | undefined;
   redirectUri: string;
+  allowedRedirectUris?: readonly string[];
   apiBaseUrl: string;
 }
 
@@ -20,6 +21,9 @@ export function createRobloxPort(settings: RobloxSettings, nodeEnv: string): Rob
       clientId: settings.clientId,
       clientSecret: settings.clientSecret,
       redirectUri: settings.redirectUri,
+      ...(settings.allowedRedirectUris
+        ? { allowedRedirectUris: settings.allowedRedirectUris }
+        : {}),
       baseUrl: settings.apiBaseUrl,
     });
   }
