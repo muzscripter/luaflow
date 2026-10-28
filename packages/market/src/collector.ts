@@ -27,6 +27,13 @@ const SAMPLE_RETENTION_DAYS = 120;
 const CHART_RETENTION_DAYS = 90;
 /** How often one game's related list and one creator's game list are asked for again. */
 const EXPAND_EVERY_MS = 7 * DAY_MS;
+const SAMPLE_SELECT = {
+  universeId: true,
+  iconUrl: true,
+  thumbnailUrl: true,
+  sampledAt: true,
+  peakPlaying: true,
+} as const;
 /** Games whose passes and group facts are refreshed per run, most played first. */
 const PROFILES_PER_RUN = 3;
 /** A 24-hour window counts when at least 5 of its 8 three-hour buckets have a reading. */
@@ -157,103 +164,127 @@ export class MarketCollector {
       const due = await this.db.marketUniverse.findMany({
         where: { nextSampleAt: { lte: now }, isDemo: this.source.isDemo },
         orderBy: { nextSampleAt: 'asc' },
-        select: {
-          universeId: true,
-          iconUrl: true,
-          thumbnailUrl: true,
-          sampledAt: true,
-          peakPlaying: true,
-        },
+        select: SAMPLE_SELECT,
         take: BATCH,
       });
       if (due.length === 0) return;
-      const ids = due.map((u) => u.universeId);
-      const games = await this.source.games(ids);
-      const votes = await this.source.votes(ids);
-      const missingIcons = due.filter((u) => !u.iconUrl && games.has(u.universeId));
-      const icons =
-        missingIcons.length > 0
-          ? await this.source.icons(missingIcons.map((u) => u.universeId))
-          : new Map<string, string>();
-      const missingThumbs = due.filter((u) => !u.thumbnailUrl && games.has(u.universeId));
-      const thumbs =
-        missingThumbs.length > 0
-          ? await this.source.thumbnails(missingThumbs.map((u) => u.universeId))
-          : new Map<string, string>();
-      for (const u of due) {
-        const stats = games.get(u.universeId);
-        if (!stats) {
-          // Private or deleted: hidden everywhere, checked again daily in case it comes back.
-          await this.db.marketUniverse.update({
-            where: { universeId: u.universeId },
-            data: { hiddenAt: now, tier: 'DORMANT', nextSampleAt: nextSampleAt(now, 'DORMANT') },
-          });
-          result.hidden += 1;
-          continue;
-        }
-        if (this.source.history && !u.sampledAt) {
-          const past = this.source.history(u.universeId, 56);
-          await this.db.marketSample.createMany({
-            data: past.map((p) => ({
-              universeId: u.universeId,
-              sampledAt: p.at,
-              playing: p.playing,
-            })),
-            skipDuplicates: true,
-          });
-        }
-        const vote = votes.get(u.universeId);
-        const newPeak = u.peakPlaying === null || stats.playing > u.peakPlaying;
-        await this.db.$transaction([
-          this.db.marketSample.create({
-            data: {
-              universeId: u.universeId,
-              sampledAt: now,
-              playing: stats.playing,
-              visits: BigInt(stats.visits),
-            },
-          }),
-          this.db.marketUniverse.update({
-            where: { universeId: u.universeId },
-            data: {
-              rootPlaceId: stats.rootPlaceId,
-              name: stats.name,
-              creatorName: stats.creatorName,
-              creatorType: stats.creatorType,
-              creatorId: stats.creatorId,
-              genre: stats.genre,
-              subgenre: stats.subgenre,
-              maxPlayers: stats.maxPlayers,
-              links: socialLinks(stats.description, 'game'),
-              ...(u.sampledAt === null ? { firstPlaying: stats.playing } : {}),
-              ...(newPeak ? { peakPlaying: stats.playing, peakAt: now } : {}),
-              ...(thumbs.get(u.universeId) ? { thumbnailUrl: thumbs.get(u.universeId) } : {}),
-              robloxCreatedAt: stats.createdAt,
-              robloxUpdatedAt: stats.updatedAt,
-              playing: stats.playing,
-              visits: BigInt(stats.visits),
-              favorites: BigInt(stats.favorites),
-              ...(vote ? { upVotes: vote.upVotes, downVotes: vote.downVotes } : {}),
-              ...(icons.get(u.universeId) ? { iconUrl: icons.get(u.universeId) } : {}),
-              sampledAt: now,
-              hiddenAt: null,
-            },
-          }),
-        ]);
-        result.sampled += 1;
+      await this.sampleBatch(due, now, result);
+    }
+  }
+
+  /**
+   * Samples up to 50 tracked games right away, so a game someone just searched for or pasted
+   * has numbers before the next background run. Four Roblox calls at most.
+   */
+  async sampleNow(universeIds: readonly string[]): Promise<number> {
+    const due = await this.db.marketUniverse.findMany({
+      where: { universeId: { in: universeIds.slice(0, BATCH) }, isDemo: this.source.isDemo },
+      select: SAMPLE_SELECT,
+    });
+    if (due.length === 0) return 0;
+    const result = { sampled: 0, hidden: 0, scored: 0 };
+    await this.sampleBatch(due, this.clock(), result);
+    return result.sampled;
+  }
+
+  private async sampleBatch(
+    due: {
+      universeId: string;
+      iconUrl: string | null;
+      thumbnailUrl: string | null;
+      sampledAt: Date | null;
+      peakPlaying: number | null;
+    }[],
+    now: Date,
+    result: Pick<CollectorResult, 'sampled' | 'hidden' | 'scored'>,
+  ) {
+    const ids = due.map((u) => u.universeId);
+    const games = await this.source.games(ids);
+    const votes = await this.source.votes(ids);
+    const missingIcons = due.filter((u) => !u.iconUrl && games.has(u.universeId));
+    const icons =
+      missingIcons.length > 0
+        ? await this.source.icons(missingIcons.map((u) => u.universeId))
+        : new Map<string, string>();
+    const missingThumbs = due.filter((u) => !u.thumbnailUrl && games.has(u.universeId));
+    const thumbs =
+      missingThumbs.length > 0
+        ? await this.source.thumbnails(missingThumbs.map((u) => u.universeId))
+        : new Map<string, string>();
+    for (const u of due) {
+      const stats = games.get(u.universeId);
+      if (!stats) {
+        // Private or deleted: hidden everywhere, checked again daily in case it comes back.
+        await this.db.marketUniverse.update({
+          where: { universeId: u.universeId },
+          data: { hiddenAt: now, tier: 'DORMANT', nextSampleAt: nextSampleAt(now, 'DORMANT') },
+        });
+        result.hidden += 1;
+        continue;
       }
-      const seen = ids.filter((id) => games.has(id));
-      const fresh = new Set(due.filter((u) => u.sampledAt === null).map((u) => u.universeId));
-      await this.rollup(
-        seen.filter((id) => !fresh.has(id)),
-        new Date(now.getTime() - DAY_MS),
-        now,
-      );
-      // A first reading may come with history (demo only); roll all of it and take its peak.
-      const firsts = seen.filter((id) => fresh.has(id));
-      await this.rollup(firsts, new Date(now.getTime() - SAMPLE_RETENTION_DAYS * DAY_MS), now);
-      if (this.source.history && firsts.length > 0) {
-        await this.db.$executeRaw`
+      if (this.source.history && !u.sampledAt) {
+        const past = this.source.history(u.universeId, 56);
+        await this.db.marketSample.createMany({
+          data: past.map((p) => ({
+            universeId: u.universeId,
+            sampledAt: p.at,
+            playing: p.playing,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      const vote = votes.get(u.universeId);
+      const newPeak = u.peakPlaying === null || stats.playing > u.peakPlaying;
+      await this.db.$transaction([
+        this.db.marketSample.create({
+          data: {
+            universeId: u.universeId,
+            sampledAt: now,
+            playing: stats.playing,
+            visits: BigInt(stats.visits),
+          },
+        }),
+        this.db.marketUniverse.update({
+          where: { universeId: u.universeId },
+          data: {
+            rootPlaceId: stats.rootPlaceId,
+            name: stats.name,
+            creatorName: stats.creatorName,
+            creatorType: stats.creatorType,
+            creatorId: stats.creatorId,
+            genre: stats.genre,
+            subgenre: stats.subgenre,
+            maxPlayers: stats.maxPlayers,
+            links: socialLinks(stats.description, 'game'),
+            ...(u.sampledAt === null ? { firstPlaying: stats.playing } : {}),
+            ...(newPeak ? { peakPlaying: stats.playing, peakAt: now } : {}),
+            ...(thumbs.get(u.universeId) ? { thumbnailUrl: thumbs.get(u.universeId) } : {}),
+            robloxCreatedAt: stats.createdAt,
+            robloxUpdatedAt: stats.updatedAt,
+            playing: stats.playing,
+            visits: BigInt(stats.visits),
+            favorites: BigInt(stats.favorites),
+            ...(vote ? { upVotes: vote.upVotes, downVotes: vote.downVotes } : {}),
+            ...(icons.get(u.universeId) ? { iconUrl: icons.get(u.universeId) } : {}),
+            sampledAt: now,
+            hiddenAt: null,
+          },
+        }),
+      ]);
+      result.sampled += 1;
+    }
+    const seen = ids.filter((id) => games.has(id));
+    const fresh = new Set(due.filter((u) => u.sampledAt === null).map((u) => u.universeId));
+    await this.rollup(
+      seen.filter((id) => !fresh.has(id)),
+      new Date(now.getTime() - DAY_MS),
+      now,
+    );
+    // A first reading may come with history (demo only); roll all of it and take its peak.
+    const firsts = seen.filter((id) => fresh.has(id));
+    await this.rollup(firsts, new Date(now.getTime() - SAMPLE_RETENTION_DAYS * DAY_MS), now);
+    if (this.source.history && firsts.length > 0) {
+      await this.db.$executeRaw`
           UPDATE market_universes u SET peak_playing = p.playing, peak_at = p.sampled_at
           FROM (
             SELECT DISTINCT ON (universe_id) universe_id, playing, sampled_at
@@ -261,9 +292,8 @@ export class MarketCollector {
             ORDER BY universe_id, playing DESC, sampled_at ASC
           ) p
           WHERE p.universe_id = u.universe_id`;
-      }
-      result.scored += await this.score(seen, now);
     }
+    result.scored += await this.score(seen, now);
   }
 
   /** Recomputes averages from samples and sets each game's tier and next sample time. */

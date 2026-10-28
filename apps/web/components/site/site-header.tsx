@@ -46,9 +46,12 @@ export function SiteHeader() {
     <header
       className={cn(
         'sticky top-0 z-40 transition-[background-color,border-color] duration-200',
-        scrolled || open
-          ? 'border-b border-line bg-bg/90 backdrop-blur-md'
-          : 'border-b border-transparent',
+        // Scrolled: clear glass that lets the page show through, with a light top edge.
+        open
+          ? 'border-b border-white/[0.08] bg-bg/85 backdrop-blur-xl backdrop-saturate-150'
+          : scrolled
+            ? 'border-b border-white/[0.07] bg-white/[0.03] shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-xl backdrop-saturate-150'
+            : 'border-b border-transparent',
       )}
     >
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-8 px-4 sm:px-6">

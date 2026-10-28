@@ -1,18 +1,27 @@
 'use client';
 
 import type { MarketCardDto } from '@luaflow/contracts';
-import { GitCompareArrows, Plus, X } from 'lucide-react';
+import { GitCompareArrows, Lightbulb, Plus, Scale, Trophy, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { EmptyState } from '@/components/states';
 import { Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { COMPARE_MAX, useCompareSet } from '@/lib/market-compare';
-import { MOMENTUM_LABEL, useMarketCompare, useMarketFinder } from '@/lib/market';
+import {
+  MOMENTUM_LABEL,
+  isRobloxLink,
+  useMarketCompare,
+  useMarketFinder,
+  useRobloxSearch,
+} from '@/lib/market';
+import { errorText } from '@/components/analytics/dialog';
 import { GameImage, Growth, formatDay, likePct, num } from './bits';
+import { compareInsights } from '@/lib/market-insights';
 import { PlayerChart } from './player-chart';
+import { useOpenRobloxLink } from './roblox-search';
 import { MarketShell } from './shell';
 
 interface Metric {
@@ -164,6 +173,13 @@ export function ComparePage() {
           <div className="h-80 animate-pulse rounded-xl bg-surface hairline" aria-busy="true" />
         ) : (
           <>
+            {games.length === 1 ? (
+              <p className="rounded-lg bg-surface px-3 py-2.5 text-sm text-fg-2 hairline">
+                Add one more game above to see them head to head.
+              </p>
+            ) : (
+              <HeadToHead games={games.map(({ game }) => game)} />
+            )}
             <section className="rounded-xl bg-surface p-4 hairline">
               <h2 className="mb-3 text-sm font-medium">Players over time</h2>
               <PlayerChart
@@ -242,15 +258,36 @@ export function ComparePage() {
 function AddGame({ onAdd, exclude }: { onAdd: (id: string) => void; exclude: string[] }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const [settled, setSettled] = useState('');
+  const openLink = useOpenRobloxLink();
   const term = q.trim();
+  // Wait for typing to pause before asking Roblox; tracked results stay instant.
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(term), 450);
+    return () => clearTimeout(t);
+  }, [term]);
   const results = useMarketFinder(
     new URLSearchParams({ q: term, sort: 'popularity', pageSize: '8' }).toString(),
   );
-  const list = term
+  const tracked = term
     ? (results.data?.games ?? []).filter((g) => !exclude.includes(g.universeId))
     : [];
+  const link = isRobloxLink(term);
+  const roblox = useRobloxSearch(
+    settled,
+    !link && settled === term && results.isSuccess && tracked.length === 0,
+  );
+  const list =
+    tracked.length > 0
+      ? tracked
+      : (roblox.data?.games ?? []).filter((g) => !exclude.includes(g.universeId));
+  const pick = (id: string) => {
+    onAdd(id);
+    setQ('');
+    setOpen(false);
+  };
   return (
-    <div className="relative w-64">
+    <div className="relative w-72">
       <Plus
         className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-3"
         aria-hidden
@@ -261,34 +298,184 @@ function AddGame({ onAdd, exclude }: { onAdd: (id: string) => void; exclude: str
           setQ(e.target.value);
           setOpen(true);
         }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && link) {
+            e.preventDefault();
+            openLink.open(term, pick);
+          }
+        }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder="Add a game"
-        aria-label="Add a game to compare"
+        placeholder="Add a game: name or Roblox link"
+        aria-label="Add a game to compare by name or Roblox link"
         className="h-8 rounded-full pl-8"
       />
-      {open && list.length > 0 ? (
-        <ul className="absolute z-30 mt-1 w-80 overflow-hidden rounded-md bg-surface-2 p-1 shadow-pop hairline">
-          {list.map((g) => (
-            <li key={g.universeId}>
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onAdd(g.universeId);
-                  setQ('');
-                  setOpen(false);
-                }}
-                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-surface-3"
-              >
-                <GameImage game={g} wide={false} className="size-6 rounded" />
-                <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                <span className="font-mono text-xs text-fg-3">{num(g.playing)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      {open && term ? (
+        <div className="absolute z-30 mt-1 w-80 overflow-hidden rounded-md bg-surface-2 p-1 shadow-pop hairline">
+          {link ? (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => openLink.open(term, pick)}
+              disabled={openLink.pending}
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-surface-3 disabled:opacity-60"
+            >
+              <Plus className="size-3.5 text-fg-3" aria-hidden />
+              {openLink.pending ? 'Loading from Roblox…' : 'Add the game at this link'}
+            </button>
+          ) : list.length > 0 ? (
+            <ul>
+              {tracked.length === 0 ? (
+                <li className="px-2 py-1 text-2xs text-fg-3">From Roblox search</li>
+              ) : null}
+              {list.map((g) => (
+                <li key={g.universeId}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pick(g.universeId)}
+                    className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-surface-3"
+                  >
+                    <GameImage game={g} wide={false} className="size-6 rounded" />
+                    <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                    <span className="font-mono text-xs text-fg-3">{num(g.playing)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-2 py-1.5 text-xs text-fg-3">
+              {roblox.isFetching || results.isFetching || settled !== term
+                ? 'Searching…'
+                : roblox.isError
+                  ? errorText(roblox.error)
+                  : 'No games found.'}
+            </p>
+          )}
+        </div>
       ) : null}
     </div>
+  );
+}
+
+/** How many comparable metrics each game leads. */
+function leads(games: MarketCardDto[]) {
+  const wins = new Map<string, number>(games.map((g) => [g.universeId, 0]));
+  let rows = 0;
+  for (const m of METRICS) {
+    if (!m.better) continue;
+    const values = games.map((g) => m.value(g));
+    const present = values.filter((v): v is number => v !== null);
+    if (present.length < 2) continue;
+    rows += 1;
+    const best = m.better === 'higher' ? Math.max(...present) : Math.min(...present);
+    games.forEach((g, i) => {
+      if (values[i] === best) wins.set(g.universeId, (wins.get(g.universeId) ?? 0) + 1);
+    });
+  }
+  return { wins, rows };
+}
+
+/** The answer first: each game's headline numbers, who leads, how they differ, what to do. */
+function HeadToHead({ games }: { games: MarketCardDto[] }) {
+  const { href } = useOrg();
+  const { wins, rows } = leads(games);
+  const top = Math.max(...wins.values());
+  const insights = compareInsights(games);
+  return (
+    <section aria-labelledby="head-to-head" className="space-y-4">
+      <h2 id="head-to-head" className="flex items-center gap-1.5 text-base font-semibold">
+        <Scale className="size-4 text-brand" aria-hidden /> Head to head
+      </h2>
+      <div
+        className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
+        style={{ '--cols': games.length } as CSSProperties}
+      >
+        {games.map((g) => {
+          const won = wins.get(g.universeId) ?? 0;
+          return (
+            <article
+              key={g.universeId}
+              className={cn(
+                'min-w-0 overflow-hidden rounded-xl bg-surface hairline',
+                rows > 0 && won === top && 'ring-1 ring-brand/60',
+              )}
+            >
+              <div className="relative aspect-[16/7] bg-surface-3">
+                <GameImage game={g} className="size-full" />
+                {rows > 0 ? (
+                  <span
+                    className={cn(
+                      'absolute top-2 left-2 inline-flex h-6 items-center gap-1 rounded-full px-2 text-2xs font-medium',
+                      won === top ? 'bg-brand text-white' : 'bg-black/60 text-white',
+                    )}
+                  >
+                    {won === top ? <Trophy className="size-3" aria-hidden /> : null}
+                    Leads {won} of {rows}
+                  </span>
+                ) : null}
+              </div>
+              <div className="space-y-3 p-3">
+                <Link
+                  href={href(`/market/${g.universeId}`)}
+                  className="block truncate text-sm font-medium hover:underline"
+                >
+                  {g.name}
+                </Link>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                  <div>
+                    <dt className="text-fg-3">Playing now</dt>
+                    <dd className="font-mono text-lg tabular-nums">{num(g.playing)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-fg-3">7 days</dt>
+                    <dd className="text-lg">
+                      <Growth value={g.change7} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-fg-3">Avg players, 7d</dt>
+                    <dd className="font-mono tabular-nums">{num(g.avg7)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-fg-3">Likes</dt>
+                    <dd className="font-mono tabular-nums">{likePct(g)}</dd>
+                  </div>
+                </dl>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div className="rounded-xl bg-surface p-4 hairline">
+          <h3 className="mb-2 text-sm font-medium">How they differ</h3>
+          {insights.differences.length ? (
+            <ul className="space-y-1.5 text-sm text-fg-2">
+              {insights.differences.map((d) => (
+                <li key={d} className="flex gap-2">
+                  <span className="mt-2 size-1 shrink-0 rounded-full bg-fg-3" aria-hidden />
+                  {d}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-fg-3">
+              Not enough readings yet to compare these games. Differences show up as history builds.
+            </p>
+          )}
+        </div>
+        <div className="rounded-xl bg-surface p-4 hairline">
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium">
+            <Lightbulb className="size-4 text-brand" aria-hidden /> What to do next
+          </h3>
+          <ol className="list-decimal space-y-1.5 pl-4 text-sm text-fg-2">
+            {insights.recommendations.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
   );
 }

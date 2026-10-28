@@ -62,7 +62,9 @@ import {
 } from '@luaflow/mailer';
 import {
   DemoMarketSource,
+  MarketCollector,
   MarketDiscoveryService,
+  MarketLookupService,
   MarketService,
   MarketWatchService,
   RobloxMarketSource,
@@ -130,6 +132,7 @@ import {
   SHOWCASE,
   MARKET,
   MARKET_DISCOVERY,
+  MARKET_LOOKUP,
   MARKET_WATCH,
   LIVE_STATS,
   AGENT_TOKENS,
@@ -251,7 +254,8 @@ function marketSource(deps: AppDependencies): MarketSource | null {
   if (deps.marketSource) return deps.marketSource;
   switch (deps.config.site.marketSource) {
     case 'roblox':
-      // The API only turns pasted links into ids; the worker does the polling.
+      // The API turns pasted links and searches into tracked games and samples those once;
+      // the worker does the regular polling.
       return new RobloxMarketSource({ sessionId: uuidv7() });
     case 'demo':
       return new DemoMarketSource(deps.config.nodeEnv);
@@ -692,6 +696,18 @@ class CoreModule {
           useFactory: () => new MarketDiscoveryService(deps.db, marketSource(deps)),
         },
         {
+          provide: MARKET_LOOKUP,
+          useFactory: () => {
+            const source = marketSource(deps);
+            return new MarketLookupService(
+              deps.db,
+              source,
+              new MarketService(deps.db, source),
+              source ? new MarketCollector(deps.db, source) : null,
+            );
+          },
+        },
+        {
           provide: MARKET_WATCH,
           inject: [ORGS],
           useFactory: (orgs: OrgsService) => new MarketWatchService(deps.db, orgs),
@@ -1126,6 +1142,7 @@ class CoreModule {
         MARKET,
         MARKET_DISCOVERY,
         MARKET_WATCH,
+        MARKET_LOOKUP,
         LIVE_STATS,
         AGENT_TOKENS,
         AGENTS,

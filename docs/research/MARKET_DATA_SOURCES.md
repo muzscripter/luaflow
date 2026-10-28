@@ -88,6 +88,7 @@ Recommendation:
 ## 4a. Contact routes, passes and estimates (checked 2026-10-27)
 
 - `GET apis.roblox.com/game-passes/v1/universes/{id}/game-passes?passView=Full&pageSize=100`: public, no cookie. Fields used: `isForSale`, `price`. Read weekly for the three most-played games per run.
+- `GET apis.roblox.com/search-api/omni-search?searchQuery=..&sessionId=..&pageType=all` (checked 2026-10-28): the roblox.com search box, public, undocumented. Fields used: `searchResults[].contents[].universeId, rootPlaceId, name, isSponsored, contentType` (`Game`). Called only when a person searches, cached 10 minutes per query and capped at 20 searches a minute per API instance; hits join the tracked set and are sampled once.
 - `GET groups.roblox.com/v1/groups/{id}`: public. Fields used: `memberCount`, `description`.
 - Social-link lists (`games.roblox.com/v1/games/{id}/social-links/list`, `groups.roblox.com/v1/groups/{id}/social-links`) need a signed-in cookie, so they are **not used** (ADR-0007). Market shows only links written into the public game or group description, rebuilt from the handle, plus the group and game pages.
 - Average visit length is an estimate by Little's law: average concurrent players x 1440 / visits gained per day. Rejoins count as visits, so it runs short. Shown as an estimate with its formula.

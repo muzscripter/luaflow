@@ -19,6 +19,7 @@ import { Input, Select } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { MOMENTUM_LABEL, WINDOW_LABEL, useMarketFacets, useMarketFinder } from '@/lib/market';
 import { GameCard, GameCardSkeleton, GameRow } from './game-card';
+import { RobloxResults, useOpenRobloxLink } from './roblox-search';
 import { MarketMeta, MarketShell, Pager } from './shell';
 
 export const SORT_LABEL: Record<MarketSort, string> = {
@@ -234,9 +235,11 @@ export function FinderPage() {
                 ) : undefined
               }
             >
-              {active.length
-                ? 'Loosen a filter or two. Growth filters only match games with a comparable period of readings.'
-                : 'Games appear as Market reads Roblox charts, related games and studios.'}
+              {get('q')
+                ? 'None of the games Market tracks match. Roblox’s own search results are below.'
+                : active.length
+                  ? 'Loosen a filter or two. Growth filters only match games with a comparable period of readings.'
+                  : 'Games appear as Market reads Roblox charts, related games and studios.'}
             </EmptyState>
           ) : data ? (
             <div
@@ -273,6 +276,14 @@ export function FinderPage() {
                 }}
               />
             </div>
+          ) : null}
+          {get('q') && data && page === 1 ? (
+            <RobloxResults
+              key={get('q')}
+              q={get('q') ?? ''}
+              auto={data.total < 6}
+              exclude={data.games.map((g) => g.universeId)}
+            />
           ) : null}
         </div>
       </div>
@@ -386,6 +397,7 @@ function Filters({
   update: (c: Record<string, string | null>) => void;
 }) {
   const facets = useMarketFacets();
+  const openLink = useOpenRobloxLink();
   const genre = params.get('genre');
   const momentum = new Set((params.get('momentum') ?? '').split(',').filter(Boolean));
   const subgenres = (facets.data?.subgenres ?? []).filter((s) => !genre || s.genre === genre);
@@ -400,10 +412,12 @@ function Filters({
       <Group title="Search">
         <Commit
           type="text"
-          label="Game name or keyword"
-          placeholder="Name or keyword"
+          label="Game name, keyword or Roblox link"
+          placeholder="Name, keyword or game link"
           value={params.get('q')}
-          onCommit={(v) => update({ q: v })}
+          onCommit={(v) => {
+            if (!v || !openLink.open(v)) update({ q: v });
+          }}
         />
         <Commit
           type="text"
