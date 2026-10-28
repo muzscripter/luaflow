@@ -1,6 +1,10 @@
 'use client';
 
-import type { AnalyticsAccessRowDto, AnalyticsAccessState } from '@luaflow/contracts';
+import {
+  ROBLOX_RECONNECT_PROMPT,
+  type AnalyticsAccessRowDto,
+  type AnalyticsAccessState,
+} from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, CircleAlert, CircleDashed, Link2Off, Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -12,6 +16,7 @@ import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { useAnalyticsAccess } from '@/lib/insights';
+import { useLeavingForRedirect } from '@/lib/oauth-redirect';
 
 const STATE: Record<
   AnalyticsAccessState,
@@ -39,9 +44,12 @@ export function AccessBadge({ state }: { state: AnalyticsAccessState }) {
 export function AccessDetail({
   row,
   compact = false,
+  /** When false, omit the inline reconnect control (parent already shows one). */
+  showReconnect = true,
 }: {
   row: AnalyticsAccessRowDto;
   compact?: boolean;
+  showReconnect?: boolean;
 }) {
   const { href } = useOrg();
   return (
@@ -56,7 +64,9 @@ export function AccessDetail({
             ))}
           </ol>
           {row.state === 'missing_permission' && row.connection?.method !== 'ROBLOX_API_KEY' ? (
-            <ReconnectAnalytics row={row} />
+            showReconnect ? (
+              <ReconnectAnalytics row={row} />
+            ) : null
           ) : compact ? (
             <Button asChild size="sm">
               <Link
@@ -79,6 +89,7 @@ export function AccessDetail({
 /** Starts OAuth again with the analytics scopes and Roblox’s permission screen. */
 function ReconnectAnalytics({ row }: { row: AnalyticsAccessRowDto }) {
   const { org, csrfToken, href, can } = useOrg();
+  const { leaving, go } = useLeavingForRedirect();
   const signIn = useMutation({
     mutationFn: () =>
       apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
@@ -86,23 +97,17 @@ function ReconnectAnalytics({ row }: { row: AnalyticsAccessRowDto }) {
         body: {
           projectId: row.project.id,
           returnTo: href(`/experiences/${row.project.id}/integration`),
-          prompt: 'consent',
+          prompt: ROBLOX_RECONNECT_PROMPT,
         },
         csrfToken,
       }),
-    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
+    onSuccess: ({ authorizationUrl }) => go(authorizationUrl),
   });
   if (!can('connection.create')) return null;
+  const busy = signIn.isPending || leaving;
   return (
-    <Button
-      size="sm"
-      variant="primary"
-      disabled={signIn.isPending || signIn.isSuccess}
-      onClick={() => signIn.mutate()}
-    >
-      {signIn.isPending || signIn.isSuccess ? (
-        <Loader2 className="animate-spin" aria-hidden />
-      ) : null}
+    <Button size="sm" variant="primary" disabled={busy} onClick={() => signIn.mutate()}>
+      {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
       Reconnect Roblox
     </Button>
   );
