@@ -40,7 +40,15 @@ function AnalyticsRoute() {
         const active = items.filter((p) => p.status === 'ACTIVE');
         return active.length === 0 ? (
           <>
-            <PageHeader title="Insights" description={DESCRIPTION} />
+            <PageHeader
+              title="Insights"
+              description={DESCRIPTION}
+              help={{
+                title: 'Insights',
+                body: 'Players, retention and revenue for one experience, from Roblox analytics or the SDK. The chart says which.',
+                href: '/docs/what-shiplua-does',
+              }}
+            />
             <PageBody>
               <EmptyState
                 icon={Boxes}
@@ -112,6 +120,11 @@ function Analytics({ projects }: { projects: ProjectDto[] }) {
       <PageHeader
         title="Insights"
         description={DESCRIPTION}
+        help={{
+          title: 'Insights',
+          body: 'Players, retention and revenue for one experience, from Roblox analytics or the SDK. The chart says which.',
+          href: '/docs/what-shiplua-does',
+        }}
         actions={projects.length > 1 ? select : null}
       />
       <PageBody className="space-y-12">

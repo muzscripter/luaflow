@@ -2,14 +2,10 @@ import {
   Bot,
   Cable,
   CreditCard,
-  CalendarClock,
   CalendarRange,
-  CircleUser,
   Inbox,
   LayoutGrid,
-  Library,
   ListTodo,
-  NotebookPen,
   Rocket,
   ScrollText,
   Send,
@@ -23,7 +19,7 @@ export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
-  /** Query the item adds to its path, e.g. "assignee=me" for My tasks. */
+  /** Query the item adds to its path. */
   query?: string;
   /** Shown with a "Soon" marker; the page explains what is coming and what works today. */
   soon?: boolean;
@@ -33,7 +29,6 @@ export interface NavItem {
 export const NAV_TOP: NavItem[] = [
   { path: '', label: 'Home', icon: LayoutGrid },
   { path: '/inbox', label: 'Inbox', icon: Inbox },
-  { path: '/tasks', label: 'My tasks', icon: CircleUser, query: 'assignee=me' },
   { path: '/ai', label: 'Agent', icon: Send },
   { path: '/market', label: 'Market', icon: TrendingUp },
 ];
@@ -48,11 +43,8 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Workspace',
     items: [
       { path: '/tasks', label: 'Tasks', icon: ListTodo },
-      { path: '/work-log', label: 'Work log', icon: NotebookPen },
       { path: '/updates', label: 'Updates', icon: Rocket },
       { path: '/liveops', label: 'LiveOps', icon: CalendarRange },
-      { path: '/library', label: 'Library', icon: Library },
-      { path: '/scheduled', label: 'Scheduled', icon: CalendarClock },
     ],
   },
   {

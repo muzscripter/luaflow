@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
+import { FeatureHelp } from '@/components/app/feature-help';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
@@ -136,6 +137,13 @@ function InboxView() {
       >
         <header className="flex items-center gap-2 border-b border-line px-3 py-2.5">
           <h1 className="mr-1 text-[13px] font-medium">Inbox</h1>
+          <FeatureHelp
+            help={{
+              title: 'Inbox',
+              body: 'Things that need you: invites, reviews, and announcements. It is not the task list.',
+              href: '/docs/what-shiplua-does',
+            }}
+          />
           <div
             role="tablist"
             aria-label="Show"

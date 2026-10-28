@@ -28,7 +28,7 @@ export function SidebarLibrary({ onNavigate }: { onNavigate?: (() => void) | und
       ) : null}
       {pinned.length > SHOWN || recent.length > SHOWN ? (
         <Link
-          href={href('/library')}
+          href={href('/ai?tab=library')}
           onClick={onNavigate}
           className="block px-2 text-2xs text-fg-3 hover:text-fg"
         >

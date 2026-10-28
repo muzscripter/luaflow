@@ -62,6 +62,11 @@ function TasksView() {
     <>
       <PageHeader
         title="Tasks"
+        help={{
+          title: 'Tasks',
+          body: 'Work across every experience. Filter to Assigned to me when you only want yours.',
+          href: '/docs/update-planner',
+        }}
         description="Everything the studio is working on, across every experience and update."
         actions={
           <NewTaskDialog
@@ -163,7 +168,6 @@ function TasksView() {
               <EmptyState
                 icon={ListChecks}
                 title={filtered ? 'No tasks match these filters' : 'No tasks yet'}
-                action={filtered ? undefined : <NewTaskDialog hotkey={false} />}
               >
                 {filtered
                   ? 'Clear a filter or search for something else.'
