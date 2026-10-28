@@ -59,6 +59,22 @@ describe('buildConversationPrompt', () => {
     expect(a.system).toMatch(/"Studio"/);
     expect(a.system).toMatch(/Garden Rush/);
   });
+
+  it('asks for markdown answers first and keeps Guardian out of shared rules', () => {
+    const { shared, user } = buildConversationPrompt({
+      ...base,
+      attachments: [{ id: 'd1', title: 'Economy notes', kind: 'NOTES' }],
+      reads: ['get_doc', 'get_period_summary', 'show_chart'],
+    });
+    expect(shared).toMatch(/Lead with the answer/);
+    expect(shared).toMatch(/GitHub-flavoured markdown/);
+    expect(shared).toMatch(/get_period_summary/);
+    expect(shared).toMatch(/code review findings/);
+    expect(shared).toMatch(/Do not use internal product names such as "Guardian"/);
+    expect(shared).not.toMatch(/Guardian findings/);
+    expect(user).toMatch(/Economy notes/);
+    expect(user).toMatch(/get_doc/);
+  });
 });
 
 describe('buildPrompt', () => {
@@ -76,6 +92,7 @@ describe('buildPrompt', () => {
     });
     expect(shared).toMatch(/never invent a URL/);
     expect(shared).not.toMatch(/Garden Rush/);
+    expect(shared).not.toMatch(/Guardian findings/);
     expect(system).toMatch(/Garden Rush/);
   });
 });

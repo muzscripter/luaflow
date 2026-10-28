@@ -405,7 +405,7 @@ export const AGENT_READ_TOOLS = [
   },
   {
     name: 'list_findings',
-    label: 'Guardian findings',
+    label: 'Code review findings',
     detail: 'Script audit findings with severity, file, line and suggested fix.',
   },
   { name: 'list_events', label: 'LiveOps events', detail: 'Event dates, owners and readiness.' },
@@ -449,6 +449,12 @@ export const AGENT_READ_TOOLS = [
     name: 'query_analytics',
     label: 'Analytics queries',
     detail: 'Any catalog metric over a date range, split, filtered or compared, with its source.',
+  },
+  {
+    name: 'get_period_summary',
+    label: 'Weekly or monthly summary',
+    detail:
+      'DAU, revenue, ARPU/ARPPU, conversion, D1/D7/D30, sessions for a week or month, with an optional prior-period or build compare.',
   },
   {
     name: 'show_chart',

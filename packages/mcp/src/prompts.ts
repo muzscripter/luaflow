@@ -87,7 +87,7 @@ export const MCP_PROMPTS: McpPrompt[] = [
       [
         `Review my Roblox game and tell me what would make it better. ${game(args)}`,
         `The place: ${STUDIO} Look at the first minute (spawn, tutorial, first goal), progression and rewards, the shop and how fair it is, saving, and settings.`,
-        'The numbers: get_game_metrics, get_player_feedback, get_playbook_check, list_findings (open Guardian findings), list_anomalies.',
+        'The numbers: get_game_metrics, get_player_feedback, get_playbook_check, list_findings (open code review findings), list_anomalies.',
         'Give me at most five changes, most impact first. For each: what to change, where in the place (script path or instance), the number or feedback it should move, and how sure you are. Draft the clear ones with draft_task (or draft_work_plan for several steps) and the uncertain ones as A/B tests with propose_experiment. Never suggest mechanics that pressure players, many of them children, to spend or make stopping hard.',
         HONEST,
       ].join('\n\n'),

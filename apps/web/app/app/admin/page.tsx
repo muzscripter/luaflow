@@ -108,6 +108,25 @@ type AiOps = {
     createdAt: string;
   }[];
 };
+type AnswerFeedbackRow = {
+  id: string;
+  studio: string;
+  rating: 1 | -1;
+  comment: string | null;
+  model: string | null;
+  member: string;
+  transcript: {
+    prompt: string;
+    response: string;
+    toolCalls: {
+      name: string;
+      decision: string | null;
+      outputSummary: string | null;
+      isError: boolean;
+    }[];
+  };
+  createdAt: string;
+};
 type PaymentRow = {
   id: string;
   amount: number;
@@ -1460,6 +1479,82 @@ function IpBans({ csrfToken }: { csrfToken: string }) {
   );
 }
 
+function AnswerFeedbackReview() {
+  const [filter, setFilter] = useState<'all' | 'up' | 'down'>('all');
+  const feedback = useQuery({
+    queryKey: ['admin', 'ai', 'answer-feedback', filter],
+    queryFn: async () =>
+      (
+        await apiFetch<{ items: AnswerFeedbackRow[] }>(
+          `/admin/ai/answer-feedback?rating=${filter}&limit=50`,
+        )
+      ).items,
+  });
+  return (
+    <Panel
+      title="Answer feedback"
+      description="Thumbs members left on conversation answers, with the prompt, response and tool calls from that turn."
+      actions={
+        <select
+          className="field-select rounded-md bg-bg-subtle px-2 py-1 text-xs hairline"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value as 'all' | 'up' | 'down')}
+        >
+          <option value="all">All</option>
+          <option value="up">Thumbs up</option>
+          <option value="down">Thumbs down</option>
+        </select>
+      }
+    >
+      {!feedback.data ? <p className="text-sm text-fg-3">Loading…</p> : null}
+      {feedback.data?.length === 0 ? <p className="text-sm text-fg-3">None yet.</p> : null}
+      <ul className="space-y-4 text-sm">
+        {(feedback.data ?? []).map((row) => (
+          <li key={row.id} className="rounded-md bg-bg-subtle p-3 hairline">
+            <p className="text-2xs text-fg-3">
+              {formatDateTime(row.createdAt)} · /{row.studio} · {row.member}
+              {row.model ? ` · ${row.model}` : ''} · {row.rating === 1 ? 'up' : 'down'}
+            </p>
+            {row.comment ? <p className="mt-1 text-fg-2">Comment: {row.comment}</p> : null}
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs text-fg-3">Turn transcript</summary>
+              <div className="mt-2 space-y-2 text-xs">
+                <p>
+                  <span className="text-fg-3">Prompt</span>
+                  <br />
+                  <span className="whitespace-pre-wrap text-fg">
+                    {row.transcript.prompt || '—'}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-fg-3">Response</span>
+                  <br />
+                  <span className="whitespace-pre-wrap text-fg">
+                    {row.transcript.response || '—'}
+                  </span>
+                </p>
+                {row.transcript.toolCalls.length > 0 ? (
+                  <ul className="space-y-1">
+                    <li className="text-fg-3">Tool calls</li>
+                    {row.transcript.toolCalls.map((call, index) => (
+                      <li key={index} className="pl-2 text-fg-2">
+                        {call.name}
+                        {call.decision ? ` · ${call.decision}` : ''}
+                        {call.isError ? ' · error' : ''}
+                        {call.outputSummary ? ` — ${call.outputSummary}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 function AiTab({ csrfToken }: { csrfToken: string }) {
   const queryClient = useQueryClient();
   const ai = useQuery({ queryKey: ['admin', 'ai'], queryFn: () => apiFetch<AiOps>('/admin/ai') });
@@ -1545,6 +1640,7 @@ function AiTab({ csrfToken }: { csrfToken: string }) {
           ))}
         </ul>
       </Panel>
+      <AnswerFeedbackReview />
       <Panel
         title="Payment events to check"
         description="Stripe events that failed or did not match a listed price."

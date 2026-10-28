@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
-import { AppError } from '@luaflow/contracts';
+import {
+  AppError,
+  AnswerFeedbackTranscriptSchema,
+  type AdminAnswerFeedbackDto,
+  type AdminAnswerFeedbackQuery,
+} from '@luaflow/contracts';
 import { withPlatformAdmin, withTenant, type BillingPlan, type DatabaseClient } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { PROMO_CREDIT_VALIDITY_DAYS, planById } from './catalog.js';
@@ -722,6 +727,46 @@ export class PlatformAdminService {
   }
 
   // ───────────────────────────── AI operations ─────────────────────────────
+
+  /**
+   * Rated conversation answers for quality review. Only rows members opted to rate; the
+   * transcript is the member prompt, answer text and tool summaries — never the system prompt.
+   */
+  async listAnswerFeedback(query: AdminAnswerFeedbackQuery): Promise<AdminAnswerFeedbackDto[]> {
+    const rating = query.rating === 'up' ? 1 : query.rating === 'down' ? -1 : undefined;
+    const rows = await withPlatformAdmin(this.db, async (tx) =>
+      tx.agentAnswerFeedback.findMany({
+        where: rating === undefined ? undefined : { rating },
+        orderBy: { createdAt: 'desc' },
+        take: query.limit,
+        include: {
+          user: { select: { email: true, displayName: true } },
+          run: { select: { model: true } },
+        },
+      }),
+    );
+    const orgs = await this.db.organization.findMany({
+      where: { id: { in: [...new Set(rows.map((row) => row.orgId))] } },
+      select: { id: true, slug: true },
+    });
+    const slugOf = new Map(orgs.map((org) => [org.id, org.slug]));
+    return rows.map((row) => {
+      const transcript = AnswerFeedbackTranscriptSchema.parse(row.transcript);
+      return {
+        id: row.id,
+        studio: slugOf.get(row.orgId) ?? row.orgId,
+        orgId: row.orgId,
+        runId: row.runId,
+        conversationId: row.conversationId,
+        rating: row.rating as 1 | -1,
+        comment: row.comment,
+        model: row.run.model,
+        member: row.user.displayName || row.user.email,
+        transcript,
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
+  }
 
   async aiOperations() {
     const weekAgo = new Date(this.clock().getTime() - 7 * DAY_MS);

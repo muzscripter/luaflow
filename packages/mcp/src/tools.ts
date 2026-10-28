@@ -91,6 +91,7 @@ import {
 import type { Action } from '@luaflow/policy';
 import { docTools, type McpDocs } from './doc-tools.js';
 import { experimentPlanningTools } from './experiment-tools.js';
+import { assemblePeriodSummary, periodSummaryQueries } from './period-summary.js';
 import { setupHelpTool } from './setup-help.js';
 import { updateTools } from './update-tools.js';
 import { z } from 'zod';
@@ -508,7 +509,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     },
     {
       name: 'list_findings',
-      title: 'List Guardian findings',
+      title: 'List code review findings',
       description: `Script audit findings for one experience: the rule, severity, script path and line, and the suggested fix. Defaults to findings that still need action. ${UNTRUSTED}`,
       input: z
         .object({
@@ -931,6 +932,40 @@ function analyticsTools(
       run: (caller, args) => {
         const { projectId, query } = args as { projectId: string; query: AnalyticsQuery };
         return analytics.query(caller.ctx, projectId, query);
+      },
+    },
+    {
+      name: 'get_period_summary',
+      title: 'Weekly or monthly summary',
+      description: `A read-only week or month summary for one experience: DAU, sessions (visits), revenue, ARPU, ARPPU, payer conversion, D1/D7/D30 retention and average session length, each from stored analytics only. Optionally compare with the prior period and/or split by build or place version. Put the numbers in a markdown table in your answer; call show_chart for trends. ${ANALYTICS_NOTE}`,
+      input: z
+        .object({
+          projectId: IdSchema,
+          period: z.enum(['week', 'month']).default('week'),
+          compare: z.boolean().default(true),
+          split: z.enum(['none', 'build', 'place_version']).default('none'),
+        })
+        .strict(),
+      action: 'analytics.read',
+      run: async (caller, args) => {
+        const input = args as {
+          projectId: string;
+          period: 'week' | 'month';
+          compare: boolean;
+          split: 'none' | 'build' | 'place_version';
+        };
+        const plan = periodSummaryQueries({ ...input, asOf: new Date() });
+        const results = await Promise.all(
+          plan.queries.map(async ({ metricId, label, query }) => {
+            try {
+              const result = await analytics.query(caller.ctx, input.projectId, query);
+              return { metricId, label, result };
+            } catch {
+              return { metricId, label, result: null };
+            }
+          }),
+        );
+        return assemblePeriodSummary({ ...input, asOf: new Date() }, results);
       },
     },
     {

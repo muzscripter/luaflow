@@ -61,6 +61,25 @@ export function useConversation(orgId: string, id: string | undefined) {
   });
 }
 
+/** Rate a conversation answer; stores the turn snapshot for admin review. */
+export function useRateAnswer(orgId: string, csrfToken: string, conversationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { runId: string; rating: 1 | -1 | null; comment?: string | null }) =>
+      apiFetch<{ conversation: ConversationDetailDto }>(
+        `/orgs/${orgId}/conversations/${conversationId}/runs/${body.runId}/rating`,
+        {
+          method: 'PUT',
+          body: { rating: body.rating, comment: body.comment ?? null },
+          csrfToken,
+        },
+      ),
+    onSuccess: ({ conversation }) => {
+      queryClient.setQueryData(conversationKeys.one(orgId, conversation.id), conversation);
+    },
+  });
+}
+
 export function useConversationMutations(orgId: string, csrfToken: string) {
   const queryClient = useQueryClient();
   const store = (conversation: ConversationDetailDto) => {

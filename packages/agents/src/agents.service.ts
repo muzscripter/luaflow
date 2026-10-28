@@ -27,6 +27,7 @@ import {
   type DocKind,
   type GenerateDocRequest,
   type GenerateDocResponseDto,
+  type RateAnswerRequest,
 } from '@luaflow/contracts';
 import {
   Prisma,
@@ -802,10 +803,8 @@ export class AgentsService {
   ): Promise<ConversationDetailDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;
-    const { conversation, messages, runs, runsToday, steps, checkpoints, docs } = await withTenant(
-      this.db,
-      orgId,
-      async (tx) => {
+    const { conversation, messages, runs, runsToday, steps, checkpoints, docs, feedback } =
+      await withTenant(this.db, orgId, async (tx) => {
         const conversation = await this.ownConversation(tx, ctx, conversationId);
         const [messages, runs, runsToday, checkpoints] = await Promise.all([
           tx.conversationMessage.findMany({
@@ -822,9 +821,10 @@ export class AgentsService {
           }),
         ]);
         const attachedIds = [...new Set(messages.flatMap((message) => message.docIds))];
-        const [steps, docs] = await Promise.all([
+        const runIds = runs.map((run) => run.id);
+        const [steps, docs, feedback] = await Promise.all([
           tx.agentRunStep.findMany({
-            where: { orgId, runId: { in: runs.map((run) => run.id) } },
+            where: { orgId, runId: { in: runIds } },
             orderBy: [{ runId: 'asc' }, { index: 'asc' }],
             take: 2000,
           }),
@@ -834,15 +834,19 @@ export class AgentsService {
               orgId,
               archivedAt: null,
               ...optionalGameWhere(ctx),
-              OR: [{ agentRunId: { in: runs.map((run) => run.id) } }, { id: { in: attachedIds } }],
+              OR: [{ agentRunId: { in: runIds } }, { id: { in: attachedIds } }],
             },
             select: { id: true, title: true, kind: true, body: true, agentRunId: true },
             take: 200,
           }),
+          runIds.length === 0
+            ? Promise.resolve([])
+            : tx.agentAnswerFeedback.findMany({
+                where: { orgId, runId: { in: runIds }, userId: ctx.membership.userId },
+              }),
         ]);
-        return { conversation, messages, runs, runsToday, steps, checkpoints, docs };
-      },
-    );
+        return { conversation, messages, runs, runsToday, steps, checkpoints, docs, feedback };
+      });
     const drafts = await this.drafts.listDraftsByRuns(
       ctx,
       runs.map((run) => run.id),
@@ -864,6 +868,12 @@ export class AgentsService {
       list.push(stepDto(step));
       stepsByRun.set(step.runId, list);
     }
+    const feedbackByRun = new Map<string, { rating: 1 | -1; comment: string | null }>(
+      feedback.map((row) => [
+        row.runId,
+        { rating: row.rating === 1 ? 1 : -1, comment: row.comment },
+      ]),
+    );
     const live = messages.filter((message) => !message.rewoundAt);
     const visibleFrom = live.length - CONVERSATION_WINDOW;
     const liveIndex = new Map(live.map((message, index) => [message.id, index]));
@@ -899,6 +909,7 @@ export class AgentsService {
                 outputTokens: run.outputTokens,
                 steps: stepsByRun.get(run.id) ?? [],
                 sources: parseSources(run.sources),
+                feedback: feedbackByRun.get(run.id) ?? null,
               }
             : null,
           drafts:
@@ -1073,6 +1084,120 @@ export class AgentsService {
           ...(input.eventId !== undefined ? { eventId: input.eventId } : {}),
         },
       });
+    });
+    return this.getConversation(ctx, conversationId);
+  }
+
+  /**
+   * Thumbs up/down on a finished conversation answer. Stores the member prompt, answer text and
+   * tool-call summaries for admin review (never the system prompt).
+   */
+  async rateAnswer(
+    ctx: MembershipContext,
+    conversationId: string,
+    runId: string,
+    input: RateAnswerRequest,
+    request: RequestMeta,
+  ): Promise<ConversationDetailDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read', {}, request);
+    const orgId = ctx.org.id;
+    const userId = ctx.membership.userId;
+    await withTenant(this.db, orgId, async (tx) => {
+      const conversation = await this.ownConversation(tx, ctx, conversationId);
+      const run = await tx.agentRun.findFirst({
+        where: { orgId, id: runId, conversationId: conversation.id, status: 'SUCCEEDED' },
+      });
+      if (!run) throw new AppError('not_found', 'That answer was not found.');
+      if (input.rating === null) {
+        await tx.agentAnswerFeedback.deleteMany({ where: { orgId, runId, userId } });
+        return;
+      }
+      const messages = await tx.conversationMessage.findMany({
+        where: { orgId, conversationId: conversation.id, runId },
+        orderBy: { createdAt: 'asc' },
+      });
+      const assistant = messages.find((message) => message.role === 'ASSISTANT');
+      const promptMessage = await tx.conversationMessage.findFirst({
+        where: {
+          orgId,
+          conversationId: conversation.id,
+          role: 'USER',
+          runId,
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      // The user message that triggered the run is linked by runId on some paths; otherwise take
+      // the nearest earlier user message in the conversation.
+      let prompt = promptMessage?.text ?? '';
+      if (!prompt) {
+        const earlier = await tx.conversationMessage.findFirst({
+          where: {
+            orgId,
+            conversationId: conversation.id,
+            role: 'USER',
+            createdAt: { lte: run.createdAt },
+            rewoundAt: null,
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+        prompt = earlier?.text ?? '';
+      }
+      const steps = await tx.agentRunStep.findMany({
+        where: { orgId, runId, kind: 'TOOL' },
+        orderBy: { index: 'asc' },
+        take: 100,
+      });
+      const transcript = {
+        prompt,
+        response: assistant?.text ?? run.conclusion ?? '',
+        toolCalls: steps.map((step) => ({
+          name: step.toolName ?? 'tool',
+          decision: step.decision,
+          inputSummary:
+            step.inputSummary &&
+            typeof step.inputSummary === 'object' &&
+            !Array.isArray(step.inputSummary)
+              ? (step.inputSummary as Record<string, unknown>)
+              : null,
+          outputSummary: step.outputSummary,
+          isError: step.isError,
+        })),
+      };
+      await tx.agentAnswerFeedback.upsert({
+        where: { orgId_runId_userId: { orgId, runId, userId } },
+        create: {
+          id: uuidv7(),
+          orgId,
+          runId,
+          conversationId: conversation.id,
+          messageId: assistant?.id ?? null,
+          userId,
+          rating: input.rating,
+          comment: input.comment ?? null,
+          transcript: transcript as Prisma.InputJsonValue,
+        },
+        update: {
+          rating: input.rating,
+          comment: input.comment ?? null,
+          transcript: transcript as Prisma.InputJsonValue,
+          messageId: assistant?.id ?? null,
+        },
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId },
+          action: 'agent_answer.rated',
+          targetType: 'agent_run',
+          targetId: runId,
+          metadata: {
+            rating: input.rating,
+            hasComment: Boolean(input.comment),
+          },
+          request,
+        },
+        tx,
+      );
     });
     return this.getConversation(ctx, conversationId);
   }

@@ -57,8 +57,8 @@ interface ToolResult {
   isError?: boolean;
 }
 
-const INSTRUCTIONS = `shipLua runs Roblox studios: tasks, releases, LiveOps events and Guardian script audits.
-Start with get_studio, then get_project_context for the experience you are working on, before you change code. Look up Guardian findings for an experience with list_findings.
+const INSTRUCTIONS = `shipLua runs Roblox studios: tasks, releases, LiveOps events and script audits.
+Start with get_studio, then get_project_context for the experience you are working on, before you change code. Look up code review findings for an experience with list_findings.
 Read game analytics with get_game_metrics, query_analytics, get_retention, get_funnel, list_anomalies, list_experiments and get_experiment_results; quote each result's source and freshness. draft_funnel turns a description into a funnel definition and Luau; it does not edit the place.
 You can read, and with a drafting token you can propose: propose_experiment for a DRAFT A/B test, draft_task for a new task, propose_task_update to change one, draft_release_plan and draft_event_plan for a release or event with its tasks, propose_experience to suggest adding the game you are working on. Every proposal waits in shipLua until a person accepts or dismisses it; you cannot create, edit or close anything yourself.
 To plan the next game update, read get_update_timing with the metrics and feedback, then propose it with draft_update_plan. When Roblox's Studio MCP is connected too, read the open place with it (read-only unless the person asks) and use both together; the prompts plan_next_update, improve_game and fix_from_feedback walk through this.
