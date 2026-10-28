@@ -26,6 +26,7 @@ import {
   AccessService,
   BillingService,
   CreditsService,
+  FreeAuditService,
   StaffAccess,
   PlatformAdminService,
   ReferralService,
@@ -41,7 +42,8 @@ import {
   type DiscoveryScheduler,
   type RobloxPort,
 } from '@luaflow/connections';
-import { withTenant, type DatabaseClient } from '@luaflow/db';
+import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db';
+import { AppError } from '@luaflow/contracts';
 import {
   AccountEmailService,
   GoogleSignIn,
@@ -298,6 +300,7 @@ class CoreModule {
             new CreditsService(deps.db, {
               markup: deps.config.billing.creditMarkup,
               maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
+              freeAuditAllowance: deps.config.billing.freeAuditAllowance,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -389,6 +392,9 @@ class CoreModule {
               prices: stripeConfig?.prices ?? {},
               appUrl: deps.config.appUrl,
               metering: deps.config.billing.metering,
+              freeAuditAllowance: deps.config.billing.freeAuditAllowance,
+              demoEnabled: deps.config.billing.demoEnabled,
+              demoDurationDays: deps.config.billing.demoDurationDays,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
               ...(deps.clock ? { clock: deps.clock } : {}),
@@ -892,11 +898,40 @@ class CoreModule {
                 });
               },
             };
+            const freeAudit = new FreeAuditService({
+              allowance: deps.config.billing.freeAuditAllowance,
+              maxConcurrent: deps.config.billing.freeAuditMaxConcurrent,
+              globalDailyCap: deps.config.billing.freeAuditOrgDailyCap,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            const globalCap = deps.config.billing.freeAuditGlobalDailyCap;
             service = new ReviewService(deps.db, audit, orgs, {
               model,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
+              freeAudit: {
+                tryConsume: (tx, orgId) => freeAudit.tryConsume(tx, orgId),
+                refund: (tx, orgId) => freeAudit.refund(tx, orgId),
+                balance: (tx, orgId) => freeAudit.balance(tx, orgId),
+                assertGlobalCap:
+                  globalCap === null
+                    ? undefined
+                    : async () => {
+                        const since = new Date(
+                          (deps.clock?.() ?? new Date()).getTime() - 86_400_000,
+                        );
+                        const count = await withPlatformAdmin(deps.db, (tx) =>
+                          tx.aiReview.count({ where: { createdAt: { gte: since } } }),
+                        );
+                        if (count >= globalCap) {
+                          throw new AppError(
+                            'rate_limited',
+                            'AI review is temporarily at capacity. Try again later.',
+                          );
+                        }
+                      },
+              },
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;

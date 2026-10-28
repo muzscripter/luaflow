@@ -127,7 +127,12 @@ export function OpportunitiesPage() {
           {opp.error.message}
         </EmptyState>
       ) : data && data.cards.length === 0 && data.locked ? (
-        <LockedOpportunities hidden={data.locked.hidden} visible={data.locked.visible} />
+        <LockedOpportunities
+          hidden={data.locked.hidden}
+          visible={data.locked.visible}
+          unlock={data.locked.unlock}
+          previews={data.locked.previews}
+        />
       ) : data && data.cards.length === 0 ? (
         <EmptyState icon={Radar} title="Nothing qualifies yet">
           Opportunities need at least a comparable week of readings per game. As history fills in,
@@ -143,7 +148,12 @@ export function OpportunitiesPage() {
             />
           ))}
           {data.locked ? (
-            <LockedOpportunities hidden={data.locked.hidden} visible={data.locked.visible} />
+            <LockedOpportunities
+              hidden={data.locked.hidden}
+              visible={data.locked.visible}
+              unlock={data.locked.unlock}
+              previews={data.locked.previews}
+            />
           ) : null}
           <Pager
             page={data.page}
@@ -160,29 +170,58 @@ export function OpportunitiesPage() {
   );
 }
 
-/** Shown below the top opportunities a plan includes. */
-function LockedOpportunities({ hidden, visible }: { hidden: number; visible: number }) {
+/** Access screen for locked opportunities — copy comes from the API unlock payload when present. */
+function LockedOpportunities({
+  hidden,
+  visible,
+  unlock,
+  previews = [],
+}: {
+  hidden: number;
+  visible: number;
+  unlock?: { title: string; body: string; cta: { label: string }; demoAvailable?: boolean } | null;
+  previews?: { slot: number; genre: string | null; locked: true }[];
+}) {
   const { href } = useOrg();
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-xl bg-surface p-4 hairline">
-      <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-accent">
-        <Lock className="size-4" aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">
-          {num(hidden)} more {hidden === 1 ? 'opportunity' : 'opportunities'} on a bigger plan
-        </p>
-        <p className="text-xs text-fg-3">
-          Your plan shows the top {num(visible)}. Pro shows the top 25; Pro Plus and Enterprise show
-          all of them.
-        </p>
+    <div className="space-y-3 rounded-xl bg-surface p-4 hairline">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-accent">
+          <Lock className="size-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">
+            {unlock?.title ??
+              `${num(hidden)} more ${hidden === 1 ? 'opportunity' : 'opportunities'} on a bigger plan`}
+          </p>
+          <p className="text-xs text-fg-3">
+            {unlock?.body ??
+              `Your plan shows the top ${num(visible)}. Pro shows the top 25; Pro Plus and Enterprise show all of them.`}
+          </p>
+        </div>
+        <Link
+          href={href('/billing')}
+          className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
+        >
+          {unlock?.cta.label ?? 'See plans'}
+        </Link>
       </div>
-      <Link
-        href={href('/billing')}
-        className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
-      >
-        See plans
-      </Link>
+      {previews.length > 0 ? (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {previews.map((preview) => (
+            <li
+              key={preview.slot}
+              className="flex items-center gap-3 rounded-lg bg-bg-subtle px-3 py-2 text-sm"
+            >
+              <Lock className="size-3.5 shrink-0 text-fg-3" aria-hidden />
+              <span className="min-w-0 truncate text-fg-3">Locked opportunity</span>
+              {preview.genre ? (
+                <span className="ml-auto shrink-0 text-2xs text-fg-3">{preview.genre}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

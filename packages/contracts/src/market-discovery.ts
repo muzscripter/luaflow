@@ -251,6 +251,45 @@ export const MarketOpportunityCardSchema = z.object({
 });
 export type MarketOpportunityCardDto = z.infer<typeof MarketOpportunityCardSchema>;
 
+/**
+ * Locked teaser: non-identifying only. No universe id, name, scores, reasons or daily series —
+ * those must not leave the server for plans that have not unlocked them.
+ */
+export const MarketLockedOpportunityTeaserSchema = z.object({
+  /** Opaque slot index on this page; not a Roblox id. */
+  slot: z.number().int().nonnegative(),
+  genre: z.string().nullable(),
+  locked: z.literal(true),
+});
+export type MarketLockedOpportunityTeaser = z.infer<typeof MarketLockedOpportunityTeaserSchema>;
+
+export const MARKET_UNLOCK_FEATURES = [
+  'market.opportunities',
+  'market.intel.full',
+  'market.compare',
+  'market.finder.advanced',
+] as const;
+export const MarketUnlockFeatureSchema = z.enum(MARKET_UNLOCK_FEATURES);
+export type MarketUnlockFeature = z.infer<typeof MarketUnlockFeatureSchema>;
+export const MarketUnlockQuerySchema = z
+  .object({ feature: MarketUnlockFeatureSchema })
+  .strict();
+export type MarketUnlockQuery = z.infer<typeof MarketUnlockQuerySchema>;
+
+export const MarketUnlockSchema = z.object({
+  feature: MarketUnlockFeatureSchema,
+  title: z.string(),
+  body: z.string(),
+  unlocksOnPlan: z.enum(['FREE', 'CREATOR', 'STUDIO', 'STUDIO_PRO']).nullable(),
+  unlocksOnPlanName: z.string().nullable(),
+  demoAvailable: z.boolean(),
+  cta: z.object({
+    label: z.string(),
+    href: z.enum(['billing', 'demo', 'signup']),
+  }),
+});
+export type MarketUnlockDto = z.infer<typeof MarketUnlockSchema>;
+
 export const MarketOpportunitiesResponseSchema = z.object({
   cards: z.array(MarketOpportunityCardSchema),
   total: z.number().int().nonnegative(),
@@ -261,7 +300,13 @@ export const MarketOpportunitiesResponseSchema = z.object({
   collecting: z.boolean(),
   /** Set when the member's plan shows only the top opportunities. */
   locked: z
-    .object({ visible: z.number().int().nonnegative(), hidden: z.number().int().nonnegative() })
+    .object({
+      visible: z.number().int().nonnegative(),
+      hidden: z.number().int().nonnegative(),
+      /** Redacted teasers only — never full cards. */
+      previews: z.array(MarketLockedOpportunityTeaserSchema),
+      unlock: MarketUnlockSchema,
+    })
     .nullable()
     .optional(),
 });
@@ -366,6 +411,14 @@ export const MarketIntelSchema = z.object({
   ),
   profile: MarketProfileSchema,
   isDemo: z.boolean(),
+  /** True when full intel fields were stripped for the member's plan. */
+  locked: z
+    .object({
+      depth: z.literal('summary'),
+      unlock: MarketUnlockSchema,
+    })
+    .nullable()
+    .optional(),
 });
 export type MarketIntelDto = z.infer<typeof MarketIntelSchema>;
 

@@ -100,6 +100,7 @@ export const AUDIT_ACTIONS = [
   'billing.payment_failed',
   'billing.payment_reversed',
   'billing.beta_code_redeemed',
+  'billing.demo_started',
   'admin.user_suspended',
   'admin.user_restored',
   'admin.credits_granted',

@@ -296,7 +296,12 @@ export function useAiReviewUsage(orgId: string, enabled = true) {
   return useQuery({
     queryKey: keys.aiReviewUsage(orgId),
     queryFn: () =>
-      apiFetch<{ available: boolean; used: number; limit: number }>(`/orgs/${orgId}/ai-review`),
+      apiFetch<{
+        available: boolean;
+        used: number;
+        limit: number;
+        freeAudit: { remaining: number; granted: number };
+      }>(`/orgs/${orgId}/ai-review`),
     enabled,
   });
 }
