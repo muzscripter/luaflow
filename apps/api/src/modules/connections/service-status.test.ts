@@ -8,6 +8,8 @@ const base = {
   REDIS_URL: 'redis://localhost:6379',
   WEB_ORIGINS: 'https://app.example.com',
   SESSION_COOKIE_SECURE: 'true',
+  // Production refuses to boot without keys; tests still pass kmsAvailable separately.
+  SHIPLUA_KMS_KEYS: Buffer.alloc(32, 7).toString('base64'),
 };
 
 describe('serviceStatus', () => {
