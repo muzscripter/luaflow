@@ -5,7 +5,7 @@ Refine, not rebrand. Audited against `ops-combined` at
 
 ## Homepage audit
 
-The existing homepage has the sail wordmark, Geist typography, dark surface tokens, blue CTAs,
+The existing homepage has the crescent-and-star mark, Geist typography, dark surface tokens, blue CTAs,
 responsive navigation, real workspace-style previews, product tour, revenue preview, Market,
 use cases, agents, approval/security principles and FAQ. Preserve these and their destinations.
 The old hero emphasizes general studio ease; the new one explains the job. Remove only the
