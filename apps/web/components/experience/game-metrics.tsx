@@ -14,6 +14,7 @@ import {
   FilterBar,
   Kpi,
   KpiRow,
+  PercentileBar,
   TrendChart,
   trendTable,
   useDashboardFilters,
@@ -327,44 +328,18 @@ export function BenchmarksCard() {
         </p>
       ) : (
         <ul className="space-y-3.5">
-          {rows.map(({ b, m, median, strong, own }) => {
-            const top = Math.max(own ?? 0, median, strong?.value ?? 0) * 1.15 || 1;
-            const at = (v: number) => `${Math.min(Math.max(v / top, 0), 1) * 100}%`;
-            const lowerBetter = m.better === 'lower';
-            const ahead = own !== null && (lowerBetter ? own <= median : own >= median);
-            return (
-              <li key={b.metric} className="text-[13px]">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="truncate text-fg-2">{b.label}</span>
-                  <span className="shrink-0 text-fg tabular-nums">{formatMetric(m.unit, own)}</span>
-                </div>
-                <div className="relative mt-1.5 h-1.5 rounded-full bg-surface-3" aria-hidden>
-                  {own !== null ? (
-                    <span
-                      className={cn(
-                        'absolute inset-y-0 left-0 rounded-full',
-                        ahead ? 'bg-accent' : 'bg-fg-4',
-                      )}
-                      style={{ width: at(own) }}
-                    />
-                  ) : null}
-                  <span className="absolute -inset-y-1 w-px bg-fg-2" style={{ left: at(median) }} />
-                  {strong ? (
-                    <span
-                      className="absolute -inset-y-1 w-px bg-fg-3"
-                      style={{ left: at(strong.value) }}
-                    />
-                  ) : null}
-                </div>
-                <p className="mt-1 text-2xs text-fg-3 tabular-nums">
-                  Median {formatMetric(m.unit, median)}
-                  {strong
-                    ? ` · ${lowerBetter ? 'best 10%' : 'top 10%'} ${formatMetric(m.unit, strong.value)}`
-                    : ''}
-                </p>
-              </li>
-            );
-          })}
+          {rows.map(({ b, m, median, strong, own }) => (
+            <li key={b.metric}>
+              <PercentileBar
+                label={b.label}
+                own={own}
+                median={median}
+                strong={strong?.value}
+                better={m.better === 'lower' ? 'lower' : 'higher'}
+                format={(v) => formatMetric(m.unit, v)}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </DashCard>
