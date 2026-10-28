@@ -67,8 +67,10 @@ const REPORT_STATUS_WORD: Record<string, string> = {
 
 /**
  * A Linear-style inbox for one person. Items are assembled on read from what already exists
- * (a welcome note, announcements, the changelog, updates on their reports, pending invitations);
- * only read and archive state is stored.
+ * (a welcome note, announcements, the changelog, updates on their reports, pending invitations,
+ * gifts and notes from the team);
+ * only read and archive state is stored. A reply on a product report is the feedback reply:
+ * the report's author sees it here. In-game player feedback has no ShipLua account to notify.
  */
 export class InboxService {
   private readonly clock: () => Date;
@@ -206,7 +208,7 @@ export class InboxService {
   private async drafts(user: InboxUser): Promise<Draft[]> {
     const now = this.clock();
     const historySince = new Date(now.getTime() - HISTORY_MS);
-    const [announcements, reports, invitations] = await Promise.all([
+    const [announcements, reports, invitations, notices] = await Promise.all([
       this.db.announcement.findMany({
         where: {
           startsAt: { lte: now, gte: new Date(user.createdAt.getTime() - BACKFILL_MS) },
@@ -235,6 +237,11 @@ export class InboxService {
         include: { org: { select: { name: true } } },
         orderBy: { createdAt: 'desc' },
         take: 10,
+      }),
+      this.db.userNotice.findMany({
+        where: { userId: user.id, createdAt: { gte: historySince } },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
       }),
     ]);
 
@@ -360,6 +367,20 @@ export class InboxService {
           createdAt: row.updatedAt.toISOString(),
         };
       }),
+      ...notices.map((row): Draft => ({
+        key: `notice:${row.id}`,
+        kind: row.kind,
+        title: row.title,
+        preview: row.preview,
+        body: [row.body],
+        bullets: [],
+        actions: [],
+        link: null,
+        level: null,
+        from: 'ShipLua team',
+        path: row.path,
+        createdAt: row.createdAt.toISOString(),
+      })),
       ...invitations.map((row): Draft => ({
         key: `invitation:${row.id}`,
         kind: 'INVITATION',

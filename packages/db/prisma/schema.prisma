@@ -60,6 +60,8 @@ model User {
   studioPreferences StudioPreference[]
   gameAccessLimits  GameAccessLimit[]
   projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
+  accessBans        AccessBan[]
+  notices           UserNotice[]
 
   @@unique([email])
   @@unique([username])
@@ -87,6 +89,9 @@ model Session {
   revokedReason String?   @map("revoked_reason") @db.VarChar(64)
   ipAddress     String?   @map("ip_address") @db.VarChar(64)
   userAgent     String?   @map("user_agent") @db.VarChar(512)
+  /// SHA-256 of the first-party browser cookie (`lf_device`). Not a hardware id: clearing cookies,
+  /// a new browser, or a shared computer all change it. Null when the sign-in had no cookie.
+  deviceHash    String?   @map("device_hash") @db.VarChar(64)
   // Set when the session was created after a second-factor check.
   mfaVerifiedAt DateTime? @map("mfa_verified_at") @db.Timestamptz(3)
 
@@ -2661,6 +2666,63 @@ model InboxState {
 
   @@id([userId, itemKey])
   @@map("inbox_states")
+}
+
+/// Why a sign-in is refused. ACCOUNT is one person. IP and FINGERPRINT match a hash, so everyone
+/// who presents that address or browser cookie is refused. FINGERPRINT is the hash of a
+/// first-party cookie, not a hardware id.
+enum AccessBanKind {
+  ACCOUNT
+  IP
+  FINGERPRINT
+}
+
+/// A platform-admin ban. Looked up before a session exists, so this table has no row-level
+/// security. IP and browser values are stored only as SHA-256 hashes.
+model AccessBan {
+  id          String        @id @db.Uuid
+  kind        AccessBanKind
+  /// The person the ban was filed against. For IP and FINGERPRINT the block itself is the hash,
+  /// which can also match other people.
+  userId      String?       @map("user_id") @db.Uuid
+  /// Hex SHA-256. Null for an account ban.
+  subjectHash String?       @map("subject_hash") @db.VarChar(64)
+  reason      String        @db.VarChar(200)
+  createdById String        @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  liftedAt    DateTime?     @map("lifted_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([kind, subjectHash])
+  @@index([userId, kind])
+  @@map("access_bans")
+}
+
+enum UserNoticeKind {
+  /// Promotional credits or a complimentary plan.
+  GIFT
+  /// A note written to this person by the ShipLua team.
+  ADMIN
+}
+
+/// One message addressed to one person. The inbox assembles these the same way it assembles
+/// announcements; read and archive state stays in inbox_states under the key "notice:<id>".
+model UserNotice {
+  id        String         @id @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  kind      UserNoticeKind
+  title     String         @db.VarChar(140)
+  preview   String         @db.VarChar(240)
+  body      String         @db.VarChar(2000)
+  /// In-app path, e.g. "/app/studio/billing". Null when there is nowhere to send them.
+  path      String?        @db.VarChar(200)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("user_notices")
 }
 
 // ───────────── ShipLua analytics: SDK ingestion, players, saved analysis ─────────────

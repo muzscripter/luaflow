@@ -35,7 +35,12 @@ export class SessionGuard implements CanActivate {
     ]);
 
     const token = request.cookies[this.cookieName];
-    const session = token ? await this.identity.authenticate(token) : null;
+    const session = token
+      ? await this.identity.authenticate(token, {
+          ipAddress: request.ip,
+          deviceToken: request.deviceToken,
+        })
+      : null;
     if (session) {
       request.auth = session;
     }

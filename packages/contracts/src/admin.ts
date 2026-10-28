@@ -120,3 +120,42 @@ export type AdminReferralCodeRequest = z.infer<typeof AdminReferralCodeRequestSc
 
 export const AdminRejectReferralRequestSchema = z.object({ reason: ReasonSchema }).strict();
 export type AdminRejectReferralRequest = z.infer<typeof AdminRejectReferralRequestSchema>;
+
+export const AdminBanKindSchema = z.enum(['account', 'ip', 'fingerprint']);
+export type AdminBanKind = z.infer<typeof AdminBanKindSchema>;
+
+export const AdminBanRequestSchema = z
+  .object({
+    kind: AdminBanKindSchema,
+    reason: ReasonSchema,
+    /** An extra IP to ban, along with addresses seen on this person's recent sessions. */
+    ip: z.string().trim().min(3).max(64).optional(),
+  })
+  .strict();
+export type AdminBanRequest = z.infer<typeof AdminBanRequestSchema>;
+
+export const AdminUnbanRequestSchema = z
+  .object({ kind: AdminBanKindSchema, reason: ReasonSchema })
+  .strict();
+export type AdminUnbanRequest = z.infer<typeof AdminUnbanRequestSchema>;
+
+export const AdminKickRequestSchema = z.object({ reason: ReasonSchema }).strict();
+export type AdminKickRequest = z.infer<typeof AdminKickRequestSchema>;
+
+export const AdminDeleteUserRequestSchema = z.object({ reason: ReasonSchema }).strict();
+export type AdminDeleteUserRequest = z.infer<typeof AdminDeleteUserRequestSchema>;
+
+export const AdminMessageRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).max(140),
+    body: z.string().trim().min(1).max(2000),
+    reason: ReasonSchema,
+  })
+  .strict();
+export type AdminMessageRequest = z.infer<typeof AdminMessageRequestSchema>;
+
+/** Removes a complimentary plan. Does not call Stripe or charge anyone. */
+export const AdminResetPlanRequestSchema = z
+  .object({ reason: ReasonSchema, confirmSlug: ConfirmSlugSchema })
+  .strict();
+export type AdminResetPlanRequest = z.infer<typeof AdminResetPlanRequestSchema>;

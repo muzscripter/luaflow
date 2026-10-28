@@ -289,6 +289,8 @@ export class TrustService {
         ]);
       }
     }
+    // A reply or status change shows in the reporter's inbox (kind REPORT). There is no
+    // separate notification table for it. In-game player feedback has no account to notify.
     const row = await this.db.$transaction(async (tx) => {
       const updated = await tx.productReport.update({
         where: { id: reportId },

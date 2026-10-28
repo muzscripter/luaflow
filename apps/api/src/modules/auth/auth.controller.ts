@@ -1,6 +1,7 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import {
+  DeleteAccountRequestSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
   MfaCodeRequestSchema,
@@ -11,6 +12,7 @@ import {
   SignupRequestSchema,
   VerifyEmailRequestSchema,
   type AuthResponse,
+  type DeleteAccountRequest,
   type ForgotPasswordRequest,
   type LoginRequest,
   type LoginResponse,
@@ -28,9 +30,11 @@ import {
   type SignupRequest,
   type VerifyEmailRequest,
 } from '@luaflow/contracts';
+import type { ConnectionsService } from '@luaflow/connections';
 import {
   toUserDto,
   type AccountEmailService,
+  type AccountErasureService,
   type IdentityService,
   type MfaService,
 } from '@luaflow/identity';
@@ -45,7 +49,9 @@ import { clearSessionCookie, setSessionCookie } from '../../common/session-cooki
 import {
   ACCESS,
   ACCOUNT_EMAIL,
+  ACCOUNT_ERASURE,
   CONFIG,
+  CONNECTIONS,
   IDENTITY,
   LOGGER,
   MFA,
@@ -64,6 +70,8 @@ export class AuthController {
     @Inject(MFA) private readonly mfa: MfaService,
     @Inject(ACCESS) private readonly access: AccessService,
     @Inject(REFERRALS) private readonly referrals: ReferralService,
+    @Inject(ACCOUNT_ERASURE) private readonly erasure: AccountErasureService,
+    @Inject(CONNECTIONS) private readonly connections: ConnectionsService,
   ) {}
 
   /** Lets the sign-up page ask for an invite code only when one is needed. */
@@ -212,6 +220,29 @@ export class AuthController {
       platformAdmin,
       emailDelivery: this.config.mail.smtpUrl !== undefined || !this.config.isProduction,
     };
+  }
+
+  @Post('account/deletion')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async deleteAccount(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(DeleteAccountRequestSchema)) body: DeleteAccountRequest,
+    @Meta() meta: RequestMeta,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    await this.erasure.erase({
+      userId: auth.user.id,
+      actorUserId: auth.user.id,
+      request: meta,
+      self: {
+        sessionId: auth.sessionId,
+        confirmEmail: body.confirmEmail,
+        ...(body.password !== undefined ? { password: body.password } : {}),
+      },
+      revoker: this.connections,
+    });
+    clearSessionCookie(reply, this.config);
   }
 
   @Get('sessions')

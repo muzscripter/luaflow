@@ -299,6 +299,10 @@ export const InboxKindSchema = z.enum([
   'ASSIGNED',
   /** A game number moved far from its usual range, with what happened around it. */
   'ALERT',
+  /** Promotional credits or a complimentary plan from the ShipLua team. */
+  'GIFT',
+  /** A message written to this person by the ShipLua team. */
+  'ADMIN',
 ]);
 export type InboxKindDto = z.infer<typeof InboxKindSchema>;
 

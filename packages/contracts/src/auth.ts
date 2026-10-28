@@ -202,6 +202,15 @@ export const SignInMethodsSchema = z.object({
 });
 export type SignInMethods = z.infer<typeof SignInMethodsSchema>;
 
+/** Self-serve account deletion. Password is required when the account has one. */
+export const DeleteAccountRequestSchema = z
+  .object({
+    confirmEmail: EmailSchema,
+    password: PasswordInputSchema.optional(),
+  })
+  .strict();
+export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequestSchema>;
+
 /** Error codes the OAuth callback puts on /login?error=… */
 export const OAUTH_ERRORS = {
   oauth_failed: 'Signing in did not finish. Try again.',

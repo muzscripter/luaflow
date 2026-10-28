@@ -11,6 +11,8 @@ export interface RequestAuth {
 declare module 'fastify' {
   interface FastifyRequest {
     auth?: RequestAuth;
+    /** First-party browser cookie, set by the API. Not a hardware id. */
+    deviceToken?: string;
   }
 }
 
@@ -21,6 +23,7 @@ export function requestMeta(request: FastifyRequest): RequestMeta {
     ipAddress: request.ip,
     userAgent: typeof userAgent === 'string' ? userAgent : null,
     requestId: request.id,
+    deviceToken: request.deviceToken ?? null,
   };
 }
 

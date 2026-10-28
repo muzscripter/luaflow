@@ -2,6 +2,7 @@ export {
   deriveCsrfToken,
   generateToken,
   hashToken,
+  sha256Hex,
   timingSafeEqualBuffers,
   timingSafeEqualStrings,
 } from './tokens.js';

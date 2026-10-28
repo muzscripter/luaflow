@@ -1,16 +1,30 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { PlatformAdmin, PlatformAdminService } from '@luaflow/billing';
+import type { ConnectionsService } from '@luaflow/connections';
+import type { AccountErasureService } from '@luaflow/identity';
 import {
+  AdminBanRequestSchema,
   AdminCancelSubscriptionRequestSchema,
   AdminCreateAccessInviteRequestSchema,
+  AdminDeleteUserRequestSchema,
+  AdminKickRequestSchema,
+  AdminMessageRequestSchema,
+  AdminResetPlanRequestSchema,
+  AdminUnbanRequestSchema,
   AdminInviteOnlyRequestSchema,
   AdminMemberParamsSchema,
   AdminReferralCodeRequestSchema,
   AdminRefundRequestSchema,
   AdminRejectReferralRequestSchema,
   AdminRemoveMemberRequestSchema,
+  type AdminBanRequest,
   type AdminCancelSubscriptionRequest,
   type AdminCreateAccessInviteRequest,
+  type AdminDeleteUserRequest,
+  type AdminKickRequest,
+  type AdminMessageRequest,
+  type AdminResetPlanRequest,
+  type AdminUnbanRequest,
   type AdminInviteOnlyRequest,
   type AdminReferralCodeRequest,
   type AdminRefundRequest,
@@ -37,7 +51,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
 import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { PLATFORM_ADMIN } from '../../common/tokens.js';
+import { ACCOUNT_ERASURE, CONNECTIONS, PLATFORM_ADMIN } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const idParams = new ZodValidationPipe(AdminIdParamsSchema);
@@ -49,7 +63,11 @@ const moneyRateLimit = { max: 10, timeWindow: '1 minute', keyGenerator: perIdent
 /** Internal tools for the ShipLua team. Every route re-checks admin access on the server. */
 @Controller('admin')
 export class AdminController {
-  constructor(@Inject(PLATFORM_ADMIN) private readonly admin: PlatformAdminService) {}
+  constructor(
+    @Inject(PLATFORM_ADMIN) private readonly admin: PlatformAdminService,
+    @Inject(ACCOUNT_ERASURE) private readonly erasure: AccountErasureService,
+    @Inject(CONNECTIONS) private readonly connections: ConnectionsService,
+  ) {}
 
   private as(auth: RequestAuth): Promise<PlatformAdmin> {
     return this.admin.authorize(auth.user.id, auth.sessionId);
@@ -84,6 +102,83 @@ export class AdminController {
   ): Promise<void> {
     const admin = await this.as(auth);
     await this.admin.setUserSuspended(admin, params.id, body.suspended, body.reason, meta);
+  }
+
+  @Get('users/:id')
+  async user(@Auth() auth: RequestAuth, @Param(idParams) params: { id: string }) {
+    await this.as(auth);
+    return { user: await this.admin.userDetail(params.id) };
+  }
+
+  @Post('users/:id/ban')
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async ban(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminBanRequestSchema)) body: AdminBanRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ created: number }> {
+    const admin = await this.as(auth);
+    return this.admin.banUser(admin, params.id, body, meta);
+  }
+
+  @Post('users/:id/unban')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async unban(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminUnbanRequestSchema)) body: AdminUnbanRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.unbanUser(admin, params.id, body, meta);
+  }
+
+  @Post('users/:id/kick')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async kick(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminKickRequestSchema)) body: AdminKickRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.kickUser(admin, params.id, body.reason, meta);
+  }
+
+  @Post('users/:id/deletion')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async deleteUser(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminDeleteUserRequestSchema)) body: AdminDeleteUserRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.requireManagedUser(admin, params.id);
+    await this.erasure.erase({
+      userId: params.id,
+      actorUserId: admin.userId,
+      request: meta,
+      reason: body.reason,
+      revoker: this.connections,
+    });
+  }
+
+  @Post('users/:id/message')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async message(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminMessageRequestSchema)) body: AdminMessageRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.sendMessage(admin, params.id, body, meta);
   }
 
   @Get('studios')
@@ -122,6 +217,18 @@ export class AdminController {
   ): Promise<void> {
     const admin = await this.as(auth);
     await this.admin.setCompPlan(admin, params.id, body, meta);
+  }
+
+  @Post('studios/:id/plan/reset')
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async resetPlan(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminResetPlanRequestSchema)) body: AdminResetPlanRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ stripeLeftInPlace: boolean }> {
+    const admin = await this.as(auth);
+    return this.admin.resetPlan(admin, params.id, body, meta);
   }
 
   @Put('studios/:id/freeze')

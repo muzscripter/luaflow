@@ -16,9 +16,11 @@ import {
   analyticsAgentTools,
   segmentQueryFilter,
   AnomaliesService,
-  GameAlertsService,
+  createFunnelDraftModel,
   DashboardsService,
   ExperimentsService,
+  FunnelAssistant,
+  GameAlertsService,
   SavedAnalysesService,
 } from '@luaflow/analytics';
 import { AuditLogService, SystemLogService } from '@luaflow/audit-log';
@@ -46,6 +48,7 @@ import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db'
 import { AppError } from '@luaflow/contracts';
 import {
   AccountEmailService,
+  AccountErasureService,
   GoogleSignIn,
   IdentityService,
   MfaService,
@@ -124,6 +127,7 @@ import {
   ANALYTICS_ANOMALIES,
   ANALYTICS_DASHBOARDS,
   ANALYTICS_QUERY,
+  FUNNEL_ASSISTANT,
   ANALYTICS_SAVED,
   AUDIT_LOG,
   SYSTEM_LOG,
@@ -168,6 +172,7 @@ import {
   CONNECTIONS,
   DATABASE,
   IDENTITY,
+  ACCOUNT_ERASURE,
   SOCIAL,
   LOGGER,
   MFA,
@@ -426,6 +431,12 @@ class CoreModule {
               signupGate: access,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
+        },
+        {
+          provide: ACCOUNT_ERASURE,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new AccountErasureService(deps.db, audit, deps.clock ? { clock: deps.clock } : {}),
         },
         {
           provide: SOCIAL,
@@ -1124,6 +1135,19 @@ class CoreModule {
             }),
         },
         {
+          provide: FUNNEL_ASSISTANT,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new FunnelAssistant(
+              deps.db,
+              orgs,
+              createFunnelDraftModel(
+                { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                deps.config.nodeEnv,
+              ),
+            ),
+        },
+        {
           provide: ANALYTICS_SAVED,
           inject: [ORGS],
           useFactory: (orgs: OrgsService) => new SavedAnalysesService(deps.db, orgs),
@@ -1160,6 +1184,7 @@ class CoreModule {
         AUDIT_LOG,
         SYSTEM_LOG,
         IDENTITY,
+        ACCOUNT_ERASURE,
         MFA,
         SOCIAL,
         ACCOUNT_EMAIL,
@@ -1206,6 +1231,7 @@ class CoreModule {
         TRUST,
         INBOX,
         ANALYTICS_QUERY,
+        FUNNEL_ASSISTANT,
         ANALYTICS_SAVED,
         ANALYTICS_DASHBOARDS,
         ANALYTICS_ANOMALIES,

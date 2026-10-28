@@ -62,6 +62,7 @@ type UserRow = {
   createdAt: string;
   deleted: boolean;
   isAdmin: boolean;
+  accountBanned: boolean;
 };
 type StudioDetail = {
   id: string;
@@ -472,6 +473,7 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
             {grant.isSuccess ? <p className="text-sm text-fg-3">Granted.</p> : null}
           </form>
           <CompPlanForm studio={studio} csrfToken={csrfToken} />
+          <ResetPlanForm studio={studio} csrfToken={csrfToken} />
           <form onSubmit={onFreeze} className="space-y-3">
             <p className="text-sm font-medium">
               {studio.billing?.frozen ? 'Resume hosted AI' : 'Put hosted AI on hold'}
@@ -578,6 +580,46 @@ function CompPlanForm({ studio, csrfToken }: { studio: StudioDetail; csrfToken: 
       </Button>
       <FormError message={errorText(set.error)} />
       {set.isSuccess ? <p className="text-sm text-fg-3">Saved.</p> : null}
+    </form>
+  );
+}
+
+/** Removes a complimentary plan without calling Stripe. A paid Stripe subscription is left as Stripe has it. */
+function ResetPlanForm({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const reset = useMutation({
+    mutationFn: (body: { reason: string; confirmSlug: string }) =>
+      apiFetch<{ stripeLeftInPlace: boolean }>(`/admin/studios/${studio.id}/plan/reset`, {
+        method: 'POST',
+        body,
+        csrfToken,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    reset.mutate({ reason: formText(form, 'reason'), confirmSlug: formText(form, 'confirm') });
+  }
+  return (
+    <form onSubmit={onSubmit} className="space-y-3">
+      <p className="text-sm font-medium">Reset plan</p>
+      <p className="text-xs text-fg-3">
+        Removes a plan given by the team. If the studio has no Stripe subscription, the plan goes
+        back to Free. Nothing is charged. A live Stripe subscription is not changed here.
+      </p>
+      <ConfirmFields slug={studio.slug} idPrefix="reset" />
+      <Button type="submit" variant="danger" disabled={reset.isPending}>
+        Reset plan
+      </Button>
+      <FormError message={errorText(reset.error)} />
+      {reset.isSuccess ? (
+        <p className="text-sm text-fg-3">
+          {reset.data?.stripeLeftInPlace
+            ? 'Complimentary plan removed. The Stripe subscription was left in place.'
+            : 'Plan set back to Free.'}
+        </p>
+      ) : null}
     </form>
   );
 }
@@ -1097,6 +1139,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
 function UsersTab({ csrfToken }: { csrfToken: string }) {
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
   const users = useQuery({
     queryKey: ['admin', 'users', q],
     queryFn: async () =>
@@ -1144,16 +1187,26 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
                   {row.isAdmin ? <Tag className="ml-2">Admin</Tag> : null}
                 </td>
                 <td className="px-4 py-2 text-fg-2">
-                  {row.status.toLowerCase()}
+                  {row.deleted ? 'deleted' : row.status.toLowerCase()}
+                  {row.accountBanned ? ' · banned' : ''}
                   {row.emailVerified ? ' · verified' : ' · unverified'}
                   {row.twoStep ? ' · two-step' : ''}
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">{row.studios}</td>
                 <td className="px-4 py-2 text-right">
-                  {row.isAdmin ? null : (
-                    <Button size="sm" variant="ghost" onClick={() => act(row)}>
-                      {row.status === 'DISABLED' ? 'Restore' : 'Suspend'}
-                    </Button>
+                  {row.isAdmin || row.deleted ? null : (
+                    <span className="inline-flex gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => act(row)}>
+                        {row.status === 'DISABLED' ? 'Restore' : 'Suspend'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setSelected(selected === row.id ? null : row.id)}
+                      >
+                        Manage
+                      </Button>
+                    </span>
                   )}
                 </td>
               </tr>
@@ -1161,7 +1214,180 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
           </tbody>
         </table>
       </Panel>
+      {selected ? <UserManage userId={selected} csrfToken={csrfToken} /> : null}
     </div>
+  );
+}
+
+type UserDetail = {
+  id: string;
+  email: string;
+  displayName: string;
+  status: string;
+  deleted: boolean;
+  accountBanned: boolean;
+  bans: {
+    id: string;
+    kind: string;
+    active: boolean;
+    reason: string;
+    subjectPrefix: string | null;
+  }[];
+  sessions: { ipAddress: string | null; devicePrefix: string | null; revoked: boolean }[];
+};
+
+/** Ban, kick, delete, and a message in the person's inbox. */
+function UserManage({ userId, csrfToken }: { userId: string; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const detail = useQuery({
+    queryKey: ['admin', 'user', userId],
+    queryFn: async () => (await apiFetch<{ user: UserDetail }>(`/admin/users/${userId}`)).user,
+  });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin'] });
+  };
+  const run = useMutation({
+    mutationFn: async (action: { path: string; body: Record<string, unknown> }) =>
+      apiFetch<void>(action.path, { method: 'POST', body: action.body, csrfToken }),
+    onSuccess: refresh,
+  });
+  const user = detail.data;
+  const act = (path: string, extra: Record<string, unknown> = {}) => {
+    const text = window.prompt('Reason (at least 8 characters):') ?? '';
+    if (text.trim().length < 8) return;
+    run.mutate({ path, body: { reason: text.trim(), ...extra } });
+  };
+
+  return (
+    <Panel
+      title={user ? user.displayName : 'Person'}
+      description="Account bans block sign-in. An IP ban matches everyone behind that address. A browser ban matches a cookie ShipLua sets, not a hardware id: clearing cookies or another browser gets past it."
+    >
+      <FormError message={errorText(run.error)} />
+      {user ? (
+        <div className="space-y-3 text-sm">
+          <p className="text-fg-2">
+            {user.email} · {user.status.toLowerCase()}
+            {user.accountBanned ? ' · account ban' : ''}
+          </p>
+          <p className="text-xs text-fg-3">
+            Recent sessions:{' '}
+            {user.sessions.length === 0
+              ? 'none'
+              : user.sessions
+                  .map(
+                    (session) =>
+                      `${session.ipAddress ?? 'no address'}${session.devicePrefix ? ` · browser ${session.devicePrefix}` : ''}${session.revoked ? ' (ended)' : ''}`,
+                  )
+                  .join('; ')}
+          </p>
+          {user.bans.filter((ban) => ban.active).length > 0 ? (
+            <ul className="text-xs text-fg-2">
+              {user.bans
+                .filter((ban) => ban.active)
+                .map((ban) => (
+                  <li key={ban.id}>
+                    {ban.kind.toLowerCase()} ban{ban.subjectPrefix ? ` ${ban.subjectPrefix}` : ''}:{' '}
+                    {ban.reason}
+                  </li>
+                ))}
+            </ul>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => act(`/admin/users/${userId}/ban`, { kind: 'account' })}
+            >
+              Ban account
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => act(`/admin/users/${userId}/ban`, { kind: 'ip' })}
+            >
+              Ban recent IPs
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => act(`/admin/users/${userId}/ban`, { kind: 'fingerprint' })}
+            >
+              Ban browsers
+            </Button>
+            <Button size="sm" onClick={() => act(`/admin/users/${userId}/kick`)}>
+              Sign out everywhere
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => act(`/admin/users/${userId}/unban`, { kind: 'account' })}
+            >
+              Remove account ban
+            </Button>
+            <Button size="sm" onClick={() => act(`/admin/users/${userId}/unban`, { kind: 'ip' })}>
+              Remove IP bans
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => act(`/admin/users/${userId}/unban`, { kind: 'fingerprint' })}
+            >
+              Remove browser bans
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                if (window.confirm(`Delete ${user.email}? This cannot be undone.`)) {
+                  act(`/admin/users/${userId}/deletion`);
+                }
+              }}
+            >
+              Delete account
+            </Button>
+          </div>
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const text = formText(form, 'reason');
+              if (text.trim().length < 8) return;
+              run.mutate({
+                path: `/admin/users/${userId}/message`,
+                body: {
+                  title: formText(form, 'title'),
+                  body: formText(form, 'body'),
+                  reason: text.trim(),
+                },
+              });
+              event.currentTarget.reset();
+            }}
+          >
+            <p className="text-sm font-medium">Message their inbox</p>
+            <Field label="Title" htmlFor={`msg-title-${userId}`}>
+              <Input id={`msg-title-${userId}`} name="title" required maxLength={140} />
+            </Field>
+            <Field label="Message" htmlFor={`msg-body-${userId}`}>
+              <Input id={`msg-body-${userId}`} name="body" required maxLength={2000} />
+            </Field>
+            <Field label="Reason (audit log, not shown to them)" htmlFor={`msg-reason-${userId}`}>
+              <Input
+                id={`msg-reason-${userId}`}
+                name="reason"
+                required
+                minLength={8}
+                maxLength={200}
+              />
+            </Field>
+            <Button type="submit" disabled={run.isPending}>
+              Send
+            </Button>
+          </form>
+        </div>
+      ) : (
+        <p className="text-sm text-fg-3">Loading…</p>
+      )}
+    </Panel>
   );
 }
 

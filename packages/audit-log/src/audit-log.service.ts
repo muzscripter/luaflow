@@ -9,6 +9,7 @@ export const AUDIT_ACTIONS = [
   'auth.login.locked',
   'auth.logout',
   'auth.session.revoked',
+  'auth.account_deleted',
   'auth.email.verification_sent',
   'auth.email.verified',
   'auth.password.reset_requested',
@@ -109,6 +110,12 @@ export const AUDIT_ACTIONS = [
   'billing.demo_started',
   'admin.user_suspended',
   'admin.user_restored',
+  'admin.user_banned',
+  'admin.user_unbanned',
+  'admin.user_deleted',
+  'admin.sessions_revoked',
+  'admin.message_sent',
+  'admin.subscription_reset',
   'admin.credits_granted',
   'admin.studio_frozen',
   'admin.studio_unfrozen',
@@ -161,6 +168,8 @@ export interface RequestMeta {
   ipAddress?: string | null;
   userAgent?: string | null;
   requestId?: string | null;
+  /** First-party browser cookie. Never written to the audit log. */
+  deviceToken?: string | null;
 }
 
 export interface AuditEvent {

@@ -1,4 +1,11 @@
 export {
+  AccountErasureService,
+  type EraseAccountInput,
+  type OwnedConnectionRevoker,
+} from './account-erasure.service.js';
+export { RECENT_SIGN_IN_MS, tombstoneEmail } from './account-rules.js';
+export { SIGN_IN_UNAVAILABLE, accessSubjectHash, normalizeIp } from './access-ban.js';
+export {
   IdentityService,
   type IdentityServiceOptions,
   type AuthenticatedSession,

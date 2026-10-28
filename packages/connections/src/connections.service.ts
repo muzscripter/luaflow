@@ -616,6 +616,85 @@ export class ConnectionsService {
     });
   }
 
+  /**
+   * Revokes every live Roblox OAuth connection this person created, in studios they still
+   * belong to. Refresh tokens are revoked at Roblox when the key service can read them.
+   * Sign-in identities are not handled here: they store no token. API keys are left in place;
+   * they are not the OAuth app's user cap.
+   */
+  async revokeOwnedByUser(
+    userId: string,
+    actorUserId: string,
+    request: RequestMeta,
+  ): Promise<{ connections: number; remoteRevoked: number; localOnly: number }> {
+    const memberships = await this.db.membership.findMany({
+      where: { userId, org: { deletedAt: null } },
+      select: { orgId: true },
+    });
+    let connections = 0;
+    let remoteRevoked = 0;
+    let localOnly = 0;
+    for (const { orgId } of memberships) {
+      const owned = await withTenant(this.db, orgId, (tx) =>
+        tx.connection.findMany({
+          where: { orgId, createdById: userId, method: 'ROBLOX_OAUTH', revokedAt: null },
+          select: { id: true },
+        }),
+      );
+      for (const connection of owned) {
+        const remote = await this.revokeOwnedConnection(orgId, connection.id, actorUserId, request);
+        connections += 1;
+        if (remote) remoteRevoked += 1;
+        else localOnly += 1;
+      }
+    }
+    return { connections, remoteRevoked, localOnly };
+  }
+
+  /** Best-effort remote revoke, then crypto-shred. Local secrets are destroyed either way. */
+  private async revokeOwnedConnection(
+    orgId: string,
+    connectionId: string,
+    actorUserId: string,
+    request: RequestMeta,
+  ): Promise<boolean> {
+    let remoteRevoked = false;
+    if (this.encryptor && this.roblox) {
+      const refresh = await withTenant(this.db, orgId, (tx) =>
+        readSecret(tx, this.encryptor!, orgId, connectionId, 'ROBLOX_REFRESH_TOKEN'),
+      );
+      if (refresh) {
+        remoteRevoked = await this.roblox
+          .revoke(refresh.value)
+          .then(() => true)
+          .catch(() => false);
+      } else {
+        remoteRevoked = false;
+      }
+    }
+    await withTenant(this.db, orgId, async (tx) => {
+      const destroyed = await destroySecrets(tx, orgId, connectionId);
+      await tx.connection.update({
+        where: { id: connectionId },
+        data: { status: 'REVOKED', revokedAt: this.clock() },
+      });
+      await tx.capabilityStatus.deleteMany({ where: { orgId, connectionId } });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: actorUserId },
+          action: 'connection.revoked',
+          targetType: 'connection',
+          targetId: connectionId,
+          metadata: { secretsDestroyed: destroyed, remoteRevoked, via: 'account_deletion' },
+          request,
+        },
+        tx,
+      );
+    });
+    return remoteRevoked;
+  }
+
   // ───────────── Worker side ─────────────
 
   /**

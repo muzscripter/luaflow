@@ -20,6 +20,12 @@ import {
   validatePasswordStrength,
   verifyPasswordOrDummy,
 } from '@luaflow/security';
+import {
+  accessSubjectHash,
+  accountIsBanned,
+  isNetworkBanned,
+  SIGN_IN_UNAVAILABLE,
+} from './access-ban.js';
 import { systemClock, type Clock } from './clock.js';
 import { toSessionSummary } from './mappers.js';
 import type { SecondFactor } from './mfa.service.js';
@@ -142,12 +148,16 @@ export class IdentityService {
   }
 
   async login(input: LoginRequest, request: RequestMeta): Promise<IssuedSession | PendingMfa> {
+    if (await isNetworkBanned(this.db, request)) {
+      throw new AppError('unauthenticated', SIGN_IN_UNAVAILABLE);
+    }
     const now = this.clock();
     const user = await this.db.user.findUnique({
       where: { email: input.email },
       include: { password: true },
     });
-    const usable = user !== null && user.deletedAt === null && user.status === 'ACTIVE';
+    const banned = user !== null && (await accountIsBanned(this.db, user.id));
+    const usable = user !== null && user.deletedAt === null && user.status === 'ACTIVE' && !banned;
     const locked =
       user?.lockedUntil !== null && user?.lockedUntil !== undefined && user.lockedUntil > now;
 
@@ -272,12 +282,19 @@ export class IdentityService {
     request: RequestMeta,
     mfaMethod: string | null,
   ): Promise<IssuedSession> {
+    if (await isNetworkBanned(this.db, request)) {
+      throw new AppError('unauthenticated', SIGN_IN_UNAVAILABLE);
+    }
     return this.db.$transaction(async (tx) => {
       const fresh = await tx.user.update({
         where: { id: userId },
         data: { failedLoginCount: 0, lockedUntil: null },
       });
-      if (fresh.deletedAt !== null || fresh.status !== 'ACTIVE') {
+      if (
+        fresh.deletedAt !== null ||
+        fresh.status !== 'ACTIVE' ||
+        (await accountIsBanned(tx, fresh.id))
+      ) {
         throw new AppError('unauthenticated', INVALID_CREDENTIALS);
       }
       const issued = await this.createSession(tx, fresh, request, mfaMethod !== null);
@@ -304,8 +321,16 @@ export class IdentityService {
     userId: string,
     request: RequestMeta,
   ): Promise<IssuedSession | PendingMfa> {
+    if (await isNetworkBanned(this.db, request)) {
+      throw new AppError('unauthenticated', SIGN_IN_UNAVAILABLE);
+    }
     const user = await this.db.user.findUnique({ where: { id: userId } });
-    if (!user || user.deletedAt !== null || user.status !== 'ACTIVE') {
+    if (
+      !user ||
+      user.deletedAt !== null ||
+      user.status !== 'ACTIVE' ||
+      (await accountIsBanned(this.db, user.id))
+    ) {
       throw new AppError('unauthenticated', 'This account cannot sign in.');
     }
     const factor = this.options.secondFactor;
@@ -383,7 +408,10 @@ export class IdentityService {
   }
 
   /** Resolves a cookie token to an active session, or null. Never throws for bad tokens. */
-  async authenticate(token: string | undefined): Promise<AuthenticatedSession | null> {
+  async authenticate(
+    token: string | undefined,
+    signals?: { ipAddress?: string | null; deviceToken?: string | null },
+  ): Promise<AuthenticatedSession | null> {
     if (!token || token.length < 32 || token.length > 128) {
       return null;
     }
@@ -404,7 +432,12 @@ export class IdentityService {
       return null;
     }
     const { user } = session;
-    if (user.deletedAt !== null || user.status !== 'ACTIVE') {
+    if (
+      user.deletedAt !== null ||
+      user.status !== 'ACTIVE' ||
+      (await accountIsBanned(this.db, user.id)) ||
+      (await isNetworkBanned(this.db, signals))
+    ) {
       return null;
     }
     if (now.getTime() - session.lastSeenAt.getTime() > LAST_SEEN_WRITE_INTERVAL_MS) {
@@ -510,6 +543,7 @@ export class IdentityService {
         expiresAt,
         ipAddress: request.ipAddress ?? null,
         userAgent: request.userAgent?.slice(0, 512) ?? null,
+        deviceHash: request.deviceToken ? accessSubjectHash(request.deviceToken) : null,
         mfaVerifiedAt: mfaVerified ? now : null,
       },
     });

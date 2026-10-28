@@ -4,6 +4,7 @@ import type { InboxItemDto, InboxKindDto } from '@luaflow/contracts';
 import {
   Activity,
   Archive,
+  Gift,
   ArchiveRestore,
   ArrowLeft,
   ArrowUpRight,
@@ -42,6 +43,8 @@ const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
   INVITATION: UserPlus,
   ASSIGNED: CircleDot,
   ALERT: Activity,
+  GIFT: Gift,
+  ADMIN: Mail,
 };
 
 const FILTERS: { value: Filter; label: string }[] = [

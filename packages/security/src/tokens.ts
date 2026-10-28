@@ -8,6 +8,11 @@ export function generateToken(bytes = 32): string {
   return randomBytes(bytes).toString('base64url');
 }
 
+/** Hex SHA-256 of a string. For ban keys and similar lookups, not for passwords. */
+export function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
 /** SHA-256 of a high-entropy token. Suitable for lookup; not for passwords. */
 export function hashToken(token: string): Uint8Array<ArrayBuffer> {
   // Plain Uint8Array (not Buffer) so it can be stored directly in Prisma `Bytes` columns.

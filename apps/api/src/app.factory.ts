@@ -9,7 +9,8 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Redis } from 'ioredis';
 import { AppModule, type AppDependencies } from './app.module.js';
-import { uuidv7 } from '@luaflow/security';
+import { generateToken, uuidv7 } from '@luaflow/security';
+import { deviceTokenFromCookie, setDeviceCookie } from './common/device-cookie.js';
 import {
   configureAuthRateLimit,
   configureSignupRateLimit,
@@ -150,6 +151,12 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   fastify.addHook('onRequest', async (request, reply) => {
     void reply.header('x-request-id', request.id);
     void reply.header('cache-control', 'no-store');
+    if (!isServerToServer(request.url)) {
+      const existing = deviceTokenFromCookie(request.cookies, config);
+      const token = existing ?? generateToken(32);
+      request.deviceToken = token;
+      if (!existing) setDeviceCookie(reply, config, token);
+    }
     if (
       UNSAFE_METHODS.has(request.method) &&
       !STUDIO_ROUTE.test(request.url) &&
@@ -197,6 +204,17 @@ function isImage(contentType: string): boolean {
 
 function isUploadRoute(url: string): boolean {
   return UPLOAD_ROUTE.test(url) || STUDIO_UPLOAD_ROUTE.test(url);
+}
+
+/** Plugin, ingest, and signed webhooks are not browsers. They do not get a device cookie. */
+function isServerToServer(url: string): boolean {
+  return (
+    STUDIO_ROUTE.test(url) ||
+    MCP_ROUTE.test(url) ||
+    ROBLOX_WEBHOOK_ROUTE.test(url) ||
+    STRIPE_WEBHOOK_ROUTE.test(url) ||
+    INGEST_ROUTE.test(url)
+  );
 }
 
 /** Unsafe requests must come from an allow-listed web origin (Origin, else Referer). */
