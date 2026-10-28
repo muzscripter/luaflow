@@ -32,7 +32,7 @@ export function InlineEmpty({
       />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium text-fg-2">{title}</p>
-        {detail ? <p className="mt-0.5 text-xs text-fg-3">{detail}</p> : null}
+        {detail ? <div className="mt-0.5 text-xs text-fg-3">{detail}</div> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>

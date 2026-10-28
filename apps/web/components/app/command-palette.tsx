@@ -17,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
 import { GameIcon } from '@/components/experience/game-icon';
-import { EXPERIENCE_NAV } from '@/components/experience/nav';
+import { EXPERIENCE_NAV, EXPERIENCE_SEARCH_KEYWORDS } from '@/components/experience/nav';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { Kbd } from '@/components/ui/misc';
 import { openNewTask } from '@/components/work/new-task-dialog';
@@ -83,10 +83,14 @@ export function CommandPalette() {
   const projects = (useProjects(org.id).data ?? []).filter((p) => p.status === 'ACTIVE');
   const orgs = useOrgs().data ?? [];
   const game = useGameInView();
-  // Inside a game, that game's pages; elsewhere, the game you last looked at.
+  // Inside a game, that game's pages even before the project list loads; elsewhere, the last game.
   const active = useActiveProject(org.id).project;
-  const gameProject = game ? projects.find((p) => p.id === game.projectId) : active;
-  const gameBase = gameProject ? href(`/experiences/${gameProject.id}`) : '';
+  const named = game ? projects.find((p) => p.id === game.projectId) : active;
+  const gamePages = game
+    ? { name: named?.name ?? 'This game', base: game.base }
+    : named
+      ? { name: named.name, base: href(`/experiences/${named.id}`) }
+      : null;
   const logout = useLogout();
   const canAsk = can('agent.run.create');
 
@@ -130,19 +134,45 @@ export function CommandPalette() {
               <Command.Empty className="px-4 py-6 text-center text-[13px] text-fg-3">
                 Nothing matches.{canAsk ? ' Press Enter on “Ask ShipLua” to ask instead.' : ''}
               </Command.Empty>
-              {gameProject ? (
-                <Command.Group heading={gameProject.name} className={group}>
+              {gamePages ? (
+                <Command.Group heading={gamePages.name} className={group}>
                   {EXPERIENCE_NAV.flatMap((g) => g.items).map((item) => (
                     <Item
                       key={item.slug || 'home'}
-                      value={`game:${item.label}`}
-                      keywords={[gameProject.name, item.label]}
+                      value={`game ${item.slug} ${item.label} ${(EXPERIENCE_SEARCH_KEYWORDS[item.slug] ?? []).join(' ')}`}
+                      keywords={[
+                        gamePages.name,
+                        item.label,
+                        ...(EXPERIENCE_SEARCH_KEYWORDS[item.slug] ?? []),
+                      ]}
                       icon={icon(item.icon)}
-                      onSelect={() => go(item.slug ? `${gameBase}/${item.slug}` : gameBase)}
+                      onSelect={() =>
+                        go(item.slug ? `${gamePages.base}/${item.slug}` : gamePages.base)
+                      }
                     >
                       {item.label}
                     </Item>
                   ))}
+                </Command.Group>
+              ) : projects.length > 0 ? (
+                <Command.Group heading="Funnels" className={group}>
+                  {projects.map((project) => {
+                    const funnel = EXPERIENCE_NAV.flatMap((g) => g.items).find(
+                      (item) => item.slug === 'funnels',
+                    );
+                    if (!funnel) return null;
+                    return (
+                      <Item
+                        key={`funnel-${project.id}`}
+                        value={`funnel funnels ${project.name} conversion drop-off`}
+                        keywords={['funnel', 'funnels', 'conversion', 'drop-off', project.name]}
+                        icon={icon(funnel.icon)}
+                        onSelect={() => go(href(`/experiences/${project.id}/funnels`))}
+                      >
+                        Funnels · {project.name}
+                      </Item>
+                    );
+                  })}
                 </Command.Group>
               ) : null}
               <Command.Group heading="Go to" className={group}>

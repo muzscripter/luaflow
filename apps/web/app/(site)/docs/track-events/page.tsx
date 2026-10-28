@@ -61,7 +61,8 @@ export default function TrackEvents() {
             <strong>Monetization</strong>: game passes (automatic) and developer products.
           </li>
           <li>
-            <strong>Funnels</strong>: any two to ten events in order, such as tutorial steps.
+            <strong>Funnels</strong>: any two to ten events in order, such as tutorial steps. See{' '}
+            <Link href="/docs/funnels">Funnels</Link>.
           </li>
           <li>
             <strong>Health</strong>: errors with <code>TrackErrors = true</code>, server FPS and

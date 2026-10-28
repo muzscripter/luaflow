@@ -248,8 +248,14 @@ export function useSaveAnalysis(orgId: string, projectId: string, csrfToken: str
         body,
         csrfToken,
       }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: analyticsKeys.saved(orgId, projectId) }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<SavedAnalysisDto[]>(
+        analyticsKeys.saved(orgId, projectId),
+        (current) =>
+          current ? [saved, ...current.filter((item) => item.id !== saved.id)] : [saved],
+      );
+      void queryClient.invalidateQueries({ queryKey: analyticsKeys.saved(orgId, projectId) });
+    },
   });
 }
 

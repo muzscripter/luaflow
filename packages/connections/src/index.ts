@@ -18,6 +18,7 @@ export {
 } from './roblox-port.js';
 export {
   RobloxHttpAdapter,
+  parseGrantedUniverses,
   parseIntrospection,
   parseBenchmark,
   parseMetricSeries,
@@ -27,6 +28,7 @@ export { MockRobloxAdapter } from './roblox-mock.js';
 export {
   CAPABILITY_RULES,
   OAUTH_SCOPES,
+  canonicalScope,
   evaluateCapabilities,
   parseScopeString,
   type CapabilityResult,

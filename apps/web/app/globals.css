@@ -143,6 +143,16 @@
   p {
     text-wrap: pretty;
   }
+  /*
+   * Shared fix for native <select> menus. In dark mode, Chromium on Linux opens a white popup
+   * while the option text inherits the light foreground, so the rows (funnel categories included)
+   * are unreadable. Option colors follow the active theme; light mode already contrasted.
+   */
+  select option,
+  select optgroup {
+    background-color: var(--color-surface);
+    color: var(--color-fg);
+  }
 }
 
 @layer components {
@@ -274,6 +284,9 @@
 
 html[data-theme='dark'] {
   color-scheme: dark;
+  select {
+    color-scheme: dark;
+  }
   /* The homepage's look: near-black zinc, one cobalt glow at the top of the page, a little
      grain, and cards lit along their top edge. Secondary text is lifted so small labels clear
      WCAG AA on the page background. */

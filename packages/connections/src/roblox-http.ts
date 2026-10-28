@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { canonicalScope } from './capabilities.js';
 import {
   RobloxApiError,
   type ApiKeyInfo,
@@ -61,6 +62,9 @@ export class RobloxHttpAdapter implements RobloxPort {
       code_challenge: request.codeChallenge,
       code_challenge_method: 'S256',
     });
+    // Reconnect passes prompt=consent so Roblox shows the experience picker and scopes again.
+    // There is no documented parameter that pre-selects one universe; the person picks it there.
+    if (request.prompt) params.set('prompt', request.prompt);
     return `${this.base}/oauth/v1/authorize?${params.toString()}`;
   }
 
@@ -107,25 +111,10 @@ export class RobloxHttpAdapter implements RobloxPort {
     }
   }
 
-  async grantedUniverses(accessToken: string): Promise<string[]> {
-    const body = await this.form('/oauth/v1/token/resources', { token: accessToken });
-    // Shape per the OAuth reference; parsed defensively because Roblox OAuth is beta.
-    const universes = new Set<string>();
-    const infos = (body as { resource_infos?: unknown }).resource_infos;
-    if (Array.isArray(infos)) {
-      for (const info of infos) {
-        const ids = (info as { resources?: { universe?: { ids?: unknown } } }).resources?.universe
-          ?.ids;
-        if (Array.isArray(ids)) {
-          for (const id of ids) {
-            if (typeof id === 'string' && /^\d{1,19}$/.test(id)) {
-              universes.add(id);
-            }
-          }
-        }
-      }
-    }
-    return [...universes];
+  grantedUniverses(accessToken: string): Promise<string[] | 'all'> {
+    return this.form('/oauth/v1/token/resources', { token: accessToken }).then(
+      parseGrantedUniverses,
+    );
   }
 
   async introspectApiKey(apiKey: string): Promise<ApiKeyInfo> {
@@ -414,7 +403,7 @@ export function parseIntrospection(body: unknown): ApiKeyInfo {
     ) as unknown[];
     for (const scope of operations.length > 0 ? operations.map((op) => `${name}:${op}`) : [name]) {
       for (const universeId of universeIds) {
-        scopes.push({ scope, universeId: parseUniverseId(universeId) });
+        scopes.push({ scope: canonicalScope(scope), universeId: parseUniverseId(universeId) });
       }
     }
   }
@@ -428,6 +417,48 @@ export function parseIntrospection(body: unknown): ApiKeyInfo {
     expiresAt,
     scopes,
   };
+}
+
+/**
+ * Universes selected on Roblox's OAuth consent screen (`POST /oauth/v1/token/resources`).
+ * Ids arrive as strings or numbers. `"*"` means every experience the account can grant.
+ * A resources list (`{ type: "universe", ids }`) is accepted as well as the object form.
+ */
+export function parseGrantedUniverses(body: unknown): string[] | 'all' {
+  const ids = new Set<string>();
+  let all = false;
+  const take = (value: unknown) => {
+    if (!Array.isArray(value)) return;
+    for (const id of value) {
+      if (id === '*' || id === 'all') {
+        all = true;
+        continue;
+      }
+      const text =
+        typeof id === 'number' && Number.isInteger(id)
+          ? String(id)
+          : typeof id === 'string'
+            ? id
+            : null;
+      if (text !== null && /^\d{1,19}$/.test(text)) ids.add(text);
+    }
+  };
+  const infos = (body as { resource_infos?: unknown } | null)?.resource_infos;
+  if (Array.isArray(infos)) {
+    for (const info of infos) {
+      const resources = (info as { resources?: unknown } | null)?.resources;
+      if (Array.isArray(resources)) {
+        for (const resource of resources) {
+          const entry = (resource ?? {}) as { type?: unknown; name?: unknown; ids?: unknown };
+          const type = entry.type ?? entry.name;
+          if (type === 'universe' || type === 'Universe') take(entry.ids);
+        }
+      } else if (resources && typeof resources === 'object') {
+        take((resources as { universe?: { ids?: unknown } }).universe?.ids);
+      }
+    }
+  }
+  return all ? 'all' : [...ids];
 }
 
 /**

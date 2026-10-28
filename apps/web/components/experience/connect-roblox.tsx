@@ -41,11 +41,18 @@ export function ConnectRobloxAction({
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['orgs', org.id] }),
   });
+  const reconnect =
+    row?.state === 'missing_permission' && row.connection?.method !== 'ROBLOX_API_KEY';
   const signIn = useMutation({
     mutationFn: () =>
       apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
         method: 'POST',
-        body: { projectId: project.id, returnTo: href('integration') },
+        body: {
+          projectId: project.id,
+          returnTo: href('integration'),
+          // Show Roblox's screen again so this experience and Read analytics can be granted.
+          ...(reconnect ? { prompt: 'consent' as const } : {}),
+        },
         csrfToken,
       }),
     onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
@@ -69,7 +76,7 @@ export function ConnectRobloxAction({
         {existing ? (
           <Button
             size={size}
-            variant="primary"
+            variant={reconnect ? 'secondary' : 'primary'}
             disabled={link.isPending}
             onClick={() => link.mutate(existing.id)}
           >
@@ -83,7 +90,7 @@ export function ConnectRobloxAction({
         ) : null}
         <Button
           size={size}
-          variant={existing ? 'secondary' : 'primary'}
+          variant={!existing || reconnect ? 'primary' : 'secondary'}
           disabled={signIn.isPending || signIn.isSuccess}
           onClick={() => signIn.mutate()}
         >
@@ -92,7 +99,11 @@ export function ConnectRobloxAction({
           ) : (
             <LogIn aria-hidden />
           )}
-          {existing ? 'Use a different Roblox account' : 'Connect with Roblox'}
+          {reconnect
+            ? 'Reconnect Roblox'
+            : existing
+              ? 'Use a different Roblox account'
+              : 'Connect with Roblox'}
         </Button>
       </div>
       <FormError

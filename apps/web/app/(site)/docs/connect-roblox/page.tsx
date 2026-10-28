@@ -34,6 +34,12 @@ export default function ConnectRoblox() {
           </li>
           <li>On Roblox, pick the experiences or group to share and approve.</li>
           <li>
+            On Roblox’s permission screen, select each experience you want shipLua to read and leave{' '}
+            <strong>Read analytics</strong> on. That is the scope{' '}
+            <code>universe.analytics:read</code>. A linked account that skipped the experience, or
+            that was not given that scope, cannot read its analytics.
+          </li>
+          <li>
             Back in shipLua, link each experience to its Roblox universe. Insights and game health
             start filling in within an hour; Roblox data is daily.
           </li>
@@ -43,6 +49,21 @@ export default function ConnectRoblox() {
           shipLua never asks for your Roblox password or <code>.ROBLOSECURITY</code> cookie. Anyone
           who asks for them is not ShipLua.
         </Callout>
+
+        <h2>If it says analytics were not granted</h2>
+        <p>
+          A message like “is linked but was not given permission to read analytics” means the Roblox
+          account is connected and the experience was not included, or Read analytics was left off.
+          Choose <strong>Reconnect Roblox</strong>. shipLua asks again for{' '}
+          <code>universe.analytics:read</code> and Roblox shows the permission screen. Select this
+          experience and leave Read analytics on.
+        </p>
+        <p>
+          If that permission is not offered, the account cannot manage the experience. An owner can
+          create an Open Cloud API key with <code>universe.analytics:read</code> for only this
+          experience (some keys list it as <code>universe-analytics:read</code>) and add the key on
+          Integrations.
+        </p>
 
         <h2>Limits worth knowing</h2>
         <ul>

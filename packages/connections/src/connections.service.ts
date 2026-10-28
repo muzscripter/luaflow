@@ -227,6 +227,7 @@ export class ConnectionsService {
         nonce,
         codeChallenge: verifierChallenge(verifier),
         scopes: OAUTH_SCOPES,
+        ...(input.prompt ? { prompt: input.prompt } : {}),
       }),
     };
   }
