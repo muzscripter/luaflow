@@ -5,6 +5,7 @@ import { createPrismaClient, withTenant, type User } from '@luaflow/db';
 import { OrgsService, type MembershipContext } from '@luaflow/orgs';
 import { EnvelopeEncryptor, LocalDevKms, uuidv7 } from '@luaflow/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { OAUTH_SCOPES } from './capabilities.js';
 import { ConnectionsService, type DiscoveryScheduler } from './connections.service.js';
 import { RobloxHttpAdapter } from './roblox-http.js';
 import { FakeRoblox } from './testing/fake-roblox.js';
@@ -86,7 +87,7 @@ async function connectOAuth(sessionId = randomUUID()) {
   );
   const url = new URL(authorizationUrl);
   expect(url.searchParams.get('code_challenge_method')).toBe('S256');
-  expect(url.searchParams.get('scope')).toContain('developer-product:read');
+  expect(url.searchParams.get('scope')?.split(' ').sort()).toEqual([...OAUTH_SCOPES].sort());
   const approval = fake.approve(authorizationUrl);
   return { ...w, sessionId, approval };
 }

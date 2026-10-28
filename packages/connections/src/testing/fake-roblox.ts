@@ -14,6 +14,8 @@ export class FakeRoblox {
   /** Tamper switches for negative tests. */
   idTokenAudience: string | null = null;
   idTokenNonceOverride: string | null = null;
+  // Omits universe.analytics:read on purpose so discovery tests can see a missing grant.
+  // The authorize request still asks for that scope.
   grantedScopes = 'openid profile developer-product:read game-pass:read';
   grantedUniverseIds = ['42'];
   refreshCalls = 0;

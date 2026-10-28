@@ -6,6 +6,24 @@ import type { HealthAuthorizer } from './health.service.js';
 const NEVER =
   'ShipLua never asks for a Roblox password, a .ROBLOSECURITY cookie or a bot account: only Roblox’s own sign-in or an API key you create.';
 
+/** Scope the Analytics Query API requires. Verified in doc 06 and ADR-0007. */
+export const ANALYTICS_READ_SCOPE = 'universe.analytics:read';
+
+/**
+ * What to say when a linked connection cannot read analytics. Names the scope and the next
+ * action, so the screen is not a dead end.
+ */
+export function missingAnalyticsPermissionCopy(
+  label: string | null,
+  method: 'ROBLOX_OAUTH' | 'ROBLOX_API_KEY' | null,
+): string {
+  const linked = label ? `“${label}” is linked. ` : '';
+  if (method === 'ROBLOX_API_KEY') {
+    return `${linked}In Creator Hub, add “${ANALYTICS_READ_SCOPE}” for this experience on that API key, then choose Check again on Integrations.`;
+  }
+  return `${linked}Reconnect and, on Roblox’s permission screen, pick this experience and turn on Read analytics (${ANALYTICS_READ_SCOPE}).`;
+}
+
 type Owner = AnalyticsAccessRowDto['owner'];
 
 /** Who has to say yes on Roblox, in plain words. */
@@ -45,12 +63,12 @@ export function stepsFor(
     case 'missing_permission':
       return method === 'ROBLOX_API_KEY'
         ? [
-            'In Creator Hub, open the API key used here and add “universe.analytics:read” for this experience.',
+            `In Creator Hub, open the API key used here and add “${ANALYTICS_READ_SCOPE}” for this experience.`,
             'Then choose Check again on Integrations.',
           ]
         : [
-            `On Integrations, reconnect Roblox signed in as ${who}.`,
-            'On the permission screen, pick this experience and turn on “Read analytics”. Roblox only offers it for experiences that account can manage.',
+            `Choose Reconnect and sign in on Roblox as ${who}.`,
+            `On the permission screen, pick this experience and turn on “Read analytics” (${ANALYTICS_READ_SCOPE}). Roblox only offers it for experiences that account can manage.`,
             NEVER,
           ];
     case 'not_checked':
@@ -120,7 +138,7 @@ export async function analyticsAccess(
         detail = `Analytics are read through “${pick.connection.label}”.`;
       } else if (pick?.state === 'MISSING_SCOPE' || pick?.state === 'UNSUPPORTED') {
         state = 'missing_permission';
-        detail = `“${pick.connection.label}” is linked but was not given permission to read analytics for this experience.`;
+        detail = missingAnalyticsPermissionCopy(pick.connection.label, pick.connection.method);
       } else if (pick?.state === 'ERROR') {
         state = 'error';
         detail = pick.detail ?? 'The last check with Roblox failed.';

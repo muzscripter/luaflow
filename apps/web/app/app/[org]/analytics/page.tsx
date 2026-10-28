@@ -8,6 +8,7 @@ import { Suspense, type ReactNode } from 'react';
 import { CategoryBars, FindingsPerAudit } from '@/components/app/guardian-charts';
 import { HealthChart, type ChartMarker } from '@/components/app/health-chart';
 import { useOrg } from '@/components/app/org-context';
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { PageSkeleton, QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState } from '@/components/states';
@@ -209,6 +210,17 @@ function HealthSection({ project, shipped }: { project: ProjectDto; shipped: Rel
                     )}
                   />
                 ))}
+              </div>
+            ) : data.availability.state === 'needs_scope' ? (
+              <div className="border-t border-line py-4">
+                <p className="text-sm text-fg-2">{data.availability.detail}</p>
+                <div className="mt-3">
+                  <RobloxConnectButton
+                    projectId={project.id}
+                    returnTo={href(`/experiences/${project.id}/integration`)}
+                    label="Reconnect"
+                  />
+                </div>
               </div>
             ) : (
               <p className="border-t border-line py-4 text-sm text-fg-2">

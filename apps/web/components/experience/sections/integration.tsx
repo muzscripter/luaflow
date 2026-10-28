@@ -83,7 +83,7 @@ function DataSources() {
           action={<ConnectRobloxAction row={analytics.row} />}
         >
           {analytics.row ? (
-            <AccessDetail row={analytics.row} />
+            <AccessDetail row={analytics.row} hideAction />
           ) : (
             'Players, retention, revenue and performance from Roblox’s Analytics Query API.'
           )}

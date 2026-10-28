@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link2, Loader2, LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -25,7 +26,7 @@ export function ConnectRobloxAction({
   row: AnalyticsAccessRowDto | null;
   size?: 'sm' | 'md';
 }) {
-  const { org, csrfToken, can } = useOrg();
+  const { org, csrfToken, can, href: workspace } = useOrg();
   const { project, href } = useExperience();
   const queryClient = useQueryClient();
   const connections = useConnections(org.id, can('connection.read'));
@@ -61,6 +62,25 @@ export function ConnectRobloxAction({
   }
   if (!can('connection.create')) {
     return <p className="text-xs text-fg-3">An owner or admin connects Roblox for the studio.</p>;
+  }
+  // The account is already linked, but Roblox was not given analytics for this experience.
+  // Going through connect again asks for the read scopes and lets them pick the experience.
+  if (row?.state === 'missing_permission') {
+    if (row.connection?.method === 'ROBLOX_API_KEY') {
+      return (
+        <Button asChild size={size} variant="primary">
+          <Link href={workspace('/integrations')}>Check the API key</Link>
+        </Button>
+      );
+    }
+    return (
+      <RobloxConnectButton
+        projectId={project.id}
+        returnTo={href('integration')}
+        label="Reconnect"
+        size={size}
+      />
+    );
   }
   const error = link.error ?? signIn.error;
   return (

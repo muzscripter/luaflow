@@ -259,6 +259,12 @@ function OAuthCard({
             ? 'Go through Roblox again with the same account to change which experiences ShipLua may read, or connect another account or group owner for data only. That never changes how you sign in.'
             : 'You’ll go to roblox.com, pick which experiences ShipLua may read, and come straight back. You can remove access from Roblox or here at any time.'}
         </p>
+        <p className="text-xs text-fg-3">
+          Roblox asks you to allow read access for the experiences you pick:{' '}
+          <span className="font-mono">universe.analytics:read</span>,{' '}
+          <span className="font-mono">developer-product:read</span> and{' '}
+          <span className="font-mono">game-pass:read</span>.
+        </p>
         <Field label="Link to experience" htmlFor="oauth-project">
           <ProjectSelect id="oauth-project" projects={projects} />
         </Field>

@@ -28,7 +28,13 @@ export {
   verifyRobloxSignature,
   type WebhookOutcome,
 } from './webhooks.service.js';
-export { analyticsAccess, approverFor, stepsFor } from './access.js';
+export {
+  ANALYTICS_READ_SCOPE,
+  analyticsAccess,
+  approverFor,
+  missingAnalyticsPermissionCopy,
+  stepsFor,
+} from './access.js';
 export { buildSuggestions, type SuggestionFacts } from './suggestions.js';
 export { SEASONS, upcomingSeasons } from './seasons.js';
 export { PlaybookService } from './playbook.service.js';

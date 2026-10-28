@@ -1,8 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateCapabilities, parseScopeString } from './capabilities.js';
+import { OAUTH_SCOPES, evaluateCapabilities, parseScopeString } from './capabilities.js';
+import { RobloxHttpAdapter } from './roblox-http.js';
 
 const byCapability = (results: ReturnType<typeof evaluateCapabilities>) =>
   Object.fromEntries(results.map((r) => [r.capability, r.state]));
+
+describe('connect OAuth scopes', () => {
+  it('requests the verified read scopes, including analytics', () => {
+    // Sign-in is a different flow (openid and profile only). Connecting a game asks for
+    // identity plus the read scopes in ADR-0007 and doc 06. No write scopes.
+    expect([...OAUTH_SCOPES]).toEqual([
+      'openid',
+      'profile',
+      'developer-product:read',
+      'game-pass:read',
+      'universe.analytics:read',
+    ]);
+    const url = new URL(
+      new RobloxHttpAdapter({
+        clientId: 'client',
+        clientSecret: 'secret',
+        redirectUri: 'https://app.example/callback',
+      }).authorizationUrl({
+        state: 'state',
+        nonce: 'nonce',
+        codeChallenge: 'challenge',
+        scopes: OAUTH_SCOPES,
+      }),
+    );
+    expect(url.origin + url.pathname).toBe('https://apis.roblox.com/oauth/v1/authorize');
+    expect(url.searchParams.get('scope')).toBe(OAUTH_SCOPES.join(' '));
+    expect(url.searchParams.get('scope')).not.toMatch(/:write/);
+  });
+});
 
 describe('capability discovery', () => {
   it('marks missing scopes as MISSING_SCOPE, never as empty data', () => {

@@ -23,6 +23,7 @@ import {
 import type { MembershipContext } from '@luaflow/orgs';
 import type { Action, AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
+import { missingAnalyticsPermissionCopy } from './access.js';
 import { analyzeHealth, type HealthData } from './analyze.js';
 
 export interface HealthAuthorizer {
@@ -339,8 +340,7 @@ export async function analyticsAvailability(
       linked > 0
         ? {
             state: 'needs_scope',
-            detail:
-              'The linked Roblox connection cannot read analytics. Reconnect it with the analytics permission.',
+            detail: missingAnalyticsPermissionCopy(null, null),
           }
         : {
             state: 'needs_connection',

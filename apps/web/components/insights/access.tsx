@@ -5,6 +5,7 @@ import { CheckCircle2, CircleAlert, CircleDashed, Link2Off } from 'lucide-react'
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -37,9 +38,12 @@ export function AccessBadge({ state }: { state: AnalyticsAccessState }) {
 export function AccessDetail({
   row,
   compact = false,
+  hideAction = false,
 }: {
   row: AnalyticsAccessRowDto;
   compact?: boolean;
+  /** The parent already shows the connect or reconnect button. */
+  hideAction?: boolean;
 }) {
   const { href } = useOrg();
   return (
@@ -53,22 +57,51 @@ export function AccessDetail({
               <li key={step}>{step}</li>
             ))}
           </ol>
-          {compact ? (
-            <Button asChild size="sm">
-              <Link
-                href={
-                  row.state === 'needs_universe'
-                    ? href(`/experiences/${row.project.id}/settings`)
-                    : href(`/experiences/${row.project.id}/integration`)
-                }
-              >
-                {row.state === 'needs_universe' ? 'Open experience settings' : 'Connect this game'}
-              </Link>
-            </Button>
-          ) : null}
+          {hideAction ? null : <AccessAction row={row} compact={compact} href={href} />}
         </>
       ) : null}
     </div>
+  );
+}
+
+function AccessAction({
+  row,
+  compact,
+  href,
+}: {
+  row: AnalyticsAccessRowDto;
+  compact: boolean;
+  href: (path?: string) => string;
+}) {
+  if (row.state === 'missing_permission' && row.connection?.method !== 'ROBLOX_API_KEY') {
+    return (
+      <RobloxConnectButton
+        projectId={row.project.id}
+        returnTo={href(`/experiences/${row.project.id}/integration`)}
+        label="Reconnect"
+      />
+    );
+  }
+  if (row.state === 'missing_permission') {
+    return (
+      <Button asChild size="sm" variant="primary">
+        <Link href={href('/integrations')}>Check the API key</Link>
+      </Button>
+    );
+  }
+  if (!compact) return null;
+  return (
+    <Button asChild size="sm">
+      <Link
+        href={
+          row.state === 'needs_universe'
+            ? href(`/experiences/${row.project.id}/settings`)
+            : href(`/experiences/${row.project.id}/integration`)
+        }
+      >
+        {row.state === 'needs_universe' ? 'Open experience settings' : 'Connect this game'}
+      </Link>
+    </Button>
   );
 }
 
