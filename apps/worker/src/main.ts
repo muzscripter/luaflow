@@ -226,7 +226,10 @@ async function main() {
     handlers({ agents, anomalies, connections, assistant, health, insights, review, fixes }),
     logger,
   );
-  const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
+  const workers = startQueueWorkers(connection, QUEUE_NAMES, runner, {
+    concurrency: config.workerConcurrency,
+  });
+  logger.info({ concurrency: config.workerConcurrency }, 'queue concurrency capped');
 
   // Housekeeping runs on one schedule shared by every worker replica.
   const system = createSystemQueue(connection);

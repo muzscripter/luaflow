@@ -1,12 +1,12 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
-  AppError,
   AuditRunParamsSchema,
   AuditUploadQuerySchema,
   CreateProjectRequestSchema,
   FindingListQuerySchema,
   FindingParamsSchema,
   FindingTransitionRequestSchema,
+  MAX_UPLOAD_BYTES,
   OrgParamsSchema,
   ProjectParamsSchema,
   UpdateProjectRequestSchema,
@@ -45,6 +45,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
+import { readUploadStream } from '../../common/read-upload.js';
 import { AUDITS, CONNECTIONS, LIVE_STATS, ORGS, PROJECTS, REVIEWS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
@@ -207,11 +208,8 @@ export class ProjectsController {
     @Req() request: FastifyRequest,
     @Meta() meta: RequestMeta,
   ): Promise<AuditReportDto> {
-    const body = request.body;
-    if (!Buffer.isBuffer(body) || body.length === 0) {
-      throw new AppError('validation_failed', 'Upload the file as the request body.');
-    }
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const body = await readUploadStream(request.body, MAX_UPLOAD_BYTES);
     return this.audits.runUpload(ctx, params.projectId, { ...query, body }, meta);
   }
 

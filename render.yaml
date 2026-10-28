@@ -101,6 +101,9 @@ services:
           type: keyvalue
           name: luaflow-redis
           property: connectionString
+      # Cap concurrent BullMQ jobs per process (connections + assistant + maintenance).
+      - key: WORKER_CONCURRENCY
+        value: '2'
 
   - type: keyvalue
     name: luaflow-redis

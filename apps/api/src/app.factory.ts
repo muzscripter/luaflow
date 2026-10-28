@@ -80,10 +80,14 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     }
     void parseJson(request, text, done);
   });
+  // Leave the raw stream on the request. Handlers call readUploadStream after auth so we do
+  // not buffer up to MAX_UPLOAD_BYTES before knowing the caller is allowed.
   fastify.addContentTypeParser(
     'application/octet-stream',
-    { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES },
-    (_request, body, done) => done(null, body),
+    { bodyLimit: MAX_UPLOAD_BYTES },
+    (_request, payload, done) => {
+      done(null, payload);
+    },
   );
   // Studio icons are the only image bodies; they are refused on every other route below.
   fastify.addContentTypeParser(
