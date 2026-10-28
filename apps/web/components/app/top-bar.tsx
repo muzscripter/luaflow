@@ -80,6 +80,11 @@ export function usePageTrail(title: ReactNode, crumbs: Crumb[] | undefined) {
   }, [key, setTrail]);
 }
 
+/** Current page title from PageHeader, for ⌘K recently viewed labels. */
+export function useTrailTitle(): string | null {
+  return useContext(TrailContext)?.trail.title ?? null;
+}
+
 const barButton =
   'relative flex size-7 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent';
 
