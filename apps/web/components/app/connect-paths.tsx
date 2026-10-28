@@ -205,14 +205,21 @@ function PathCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-surface p-4 hairline shadow-panel">
+    <div
+      className={cn(
+        'group/path flex flex-col gap-2 rounded-xl bg-surface p-4 hairline shadow-panel transition-[box-shadow,transform] duration-200',
+        'hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_35%,transparent),0_8px_24px_-12px_color-mix(in_srgb,var(--color-accent)_40%,transparent)]',
+        'focus-within:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_45%,transparent),0_8px_24px_-12px_color-mix(in_srgb,var(--color-accent)_45%,transparent)]',
+        'motion-reduce:transition-none motion-reduce:hover:transform-none',
+      )}
+    >
       <div className="flex items-center gap-2">
-        <span className="grid size-7 place-items-center rounded-md bg-surface-3 text-fg hairline">
+        <span className="grid size-7 place-items-center rounded-md bg-surface-3 text-fg hairline transition-colors group-hover/path:bg-accent/10 group-hover/path:text-accent motion-reduce:transition-none">
           {icon}
         </span>
         <p className="text-sm font-medium text-fg">{title}</p>
       </div>
-      <p className="text-xs text-fg-3">{subtitle}</p>
+      <p className="text-xs leading-5 text-fg-3">{subtitle}</p>
       <p
         className={cn(
           'inline-flex items-center gap-1.5 text-xs',
@@ -221,13 +228,13 @@ function PathCard({
         role="status"
       >
         {state.spinning ? (
-          <Loader2 className="size-3 animate-spin" aria-hidden />
+          <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
         ) : (
           <StatusDot tone={state.tone} />
         )}
         {state.label}
       </p>
-      {children}
+      <div className="flex min-h-0 flex-1 flex-col gap-2">{children}</div>
     </div>
   );
 }

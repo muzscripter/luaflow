@@ -1656,6 +1656,8 @@ model Conversation {
   compactedCount Int                     @default(0) @map("compacted_count")
   /// The model the member picked from the server's allow-list; null means the server default.
   model          String?                 @db.VarChar(64)
+  /// Adaptive thinking effort (low|medium|high|max); null means the server default (medium).
+  thinkingEffort String?                 @map("thinking_effort") @db.VarChar(16)
   /// Set when the member archived it: it leaves the main list but keeps every message.
   archivedAt     DateTime?               @map("archived_at") @db.Timestamptz(3)
   lastMessageAt  DateTime                @default(now()) @map("last_message_at") @db.Timestamptz(3)

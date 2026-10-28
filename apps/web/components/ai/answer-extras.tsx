@@ -8,6 +8,7 @@ import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { exploreHref } from '@/lib/analytics';
+import { cn } from '@/lib/cn';
 import { installCommands } from '@/lib/studio';
 
 /** At most this many charts per answer, whatever the run asked for. */
@@ -202,7 +203,14 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
 
 function SetupCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-md bg-bg-subtle px-3 py-2.5 hairline">
+    <div
+      className={cn(
+        'rounded-md bg-bg-subtle px-3 py-2.5 hairline transition-[box-shadow] duration-200',
+        'hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_30%,transparent),0_6px_18px_-10px_color-mix(in_srgb,var(--color-accent)_35%,transparent)]',
+        'focus-within:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_40%,transparent)]',
+        'motion-reduce:transition-none',
+      )}
+    >
       <p className="mb-2 text-xs font-medium text-fg-2">{title}</p>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>

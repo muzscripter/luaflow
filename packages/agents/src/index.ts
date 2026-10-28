@@ -9,7 +9,12 @@ export {
 export { AnthropicAgentModel, type AnthropicAgentModelOptions } from './anthropic-model.js';
 export { PolicyAuthorizer } from './authorizer.js';
 export { createAgentModel, createModelRoster, type AgentModelSettings } from './factory.js';
-export { ModelRoster, describeModel, type ModelOption } from './model-roster.js';
+export {
+  ModelRoster,
+  describeModel,
+  modelSupportsThinking,
+  type ModelOption,
+} from './model-roster.js';
 export { MockAgentModel } from './mock-model.js';
 export {
   CONVERSATION_FINISH_TOOL_SPEC,

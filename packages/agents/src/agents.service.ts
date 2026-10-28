@@ -531,14 +531,19 @@ export class AgentsService {
     if (!run) {
       return; // already finished or deleted
     }
+    let thinkingEffort: 'low' | 'medium' | 'high' | 'max' | undefined;
     if (run.conversationId) {
       const picked = await withTenant(this.db, orgId, (tx) =>
         tx.conversation.findFirst({
           where: { orgId, id: run.conversationId! },
-          select: { model: true },
+          select: { model: true, thinkingEffort: true },
         }),
       );
       model = this.roster.modelFor(picked?.model);
+      const effort = picked?.thinkingEffort;
+      if (effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'max') {
+        thinkingEffort = effort;
+      }
     }
     if (!model) {
       await this.finish(orgId, run, { status: 'FAILED', errorMessage: NOT_SET_UP });
@@ -704,6 +709,12 @@ export class AgentsService {
         system: prompt.system,
         user: prompt.user,
         ...(turn ? { finishSpec: CONVERSATION_FINISH_TOOL_SPEC } : {}),
+        // Default medium when unset: Opus/Sonnet refuse disabling thinking.
+        ...(thinkingEffort
+          ? { thinkingEffort }
+          : turn
+            ? { thinkingEffort: 'medium' as const }
+            : {}),
         caps: this.caps,
         onStep,
       });
@@ -949,6 +960,7 @@ export class AgentsService {
           orgId,
           userId: ctx.membership.userId,
           model,
+          thinkingEffort: input.thinkingEffort ?? null,
           projectId: links.projectId ?? null,
           releaseId: links.releaseId ?? null,
           eventId: links.eventId ?? null,
@@ -1047,6 +1059,7 @@ export class AgentsService {
         where: { id: conversation.id },
         data: {
           ...(model !== undefined ? { model } : {}),
+          ...(input.thinkingEffort !== undefined ? { thinkingEffort: input.thinkingEffort } : {}),
           ...(input.title !== undefined ? { title: input.title, titleSource: 'MANUAL' } : {}),
           ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
           // Archiving unpins, so an archived conversation never sits at the top of the list.
@@ -1399,6 +1412,7 @@ export class AgentsService {
         event: row.eventId ? (e.get(row.eventId) ?? null) : null,
       },
       model: row.model,
+      thinkingEffort: parseThinkingEffort(row.thinkingEffort),
       answering: answering.has(row.id),
       lastMessageAt: row.lastMessageAt.toISOString(),
       createdAt: row.createdAt.toISOString(),
@@ -1983,6 +1997,14 @@ const ROLE_NAMES: Record<string, string> = {
 
 function roleName(role: string): string {
   return ROLE_NAMES[role] ?? role;
+}
+
+function parseThinkingEffort(
+  value: string | null | undefined,
+): 'low' | 'medium' | 'high' | 'max' | null {
+  return value === 'low' || value === 'medium' || value === 'high' || value === 'max'
+    ? value
+    : null;
 }
 
 /** A model-written title, tidied: one line, no quotes or trailing period, at most 80 characters. */
