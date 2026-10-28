@@ -831,7 +831,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
       apiFetch<void>('/admin/access/invite-only', { method: 'PUT', body, csrfToken }),
     onSuccess: () => {
       setInviteForm(false);
-      refresh();
+      void refresh();
     },
   });
   const create = useMutation({
