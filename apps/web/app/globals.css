@@ -143,11 +143,6 @@
   p {
     text-wrap: pretty;
   }
-  /*
-   * Shared fix for native <select> menus. In dark mode, Chromium on Linux opens a white popup
-   * while the option text inherits the light foreground, so the rows (funnel categories included)
-   * are unreadable. Option colors follow the active theme; light mode already contrasted.
-   */
 }
 
 @layer components {
@@ -370,15 +365,15 @@ html[data-theme='light'] ::selection {
 
 /*
  * Native <select> popups ignore an inherited text colour and paint a light menu. In dark mode
- * that menu is white while the option text stays light, so it is unreadable. color-scheme on the
- * select itself, plus explicit option colours, keeps the menu with the theme.
+ * that menu is white while the option text stays light, so it is unreadable. Fixed option colours
+ * also avoid .app-panel's washed --color-surface, which would open as a light list with light text.
  */
 html[data-theme='dark'] select {
   color-scheme: dark;
 }
 html[data-theme='dark'] select option,
 html[data-theme='dark'] select optgroup {
-  background-color: #18181b;
+  background-color: #111114;
   color: #f4f4f5;
 }
 html[data-theme='light'] select {
@@ -940,22 +935,4 @@ html[data-theme='light'] .app-panel {
 .app-panel thead.sticky,
 .app-panel th.sticky {
   background-color: var(--color-bg);
-}
-/*
- * Native select menus. Inside .app-panel, --color-surface is a faint white wash, so an option
- * that uses that variable opens as a white list with the light foreground on top of it. These
- * colors are fixed so the menu matches the theme instead of the panel wash.
- */
-html[data-theme='dark'] select {
-  color-scheme: dark;
-}
-html[data-theme='dark'] select option,
-html[data-theme='dark'] select optgroup {
-  background-color: #111114;
-  color: #f4f4f5;
-}
-html[data-theme='light'] select option,
-html[data-theme='light'] select optgroup {
-  background-color: #ffffff;
-  color: #0b1437;
 }
