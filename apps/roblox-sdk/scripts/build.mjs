@@ -1,5 +1,5 @@
-// Packs src/shipLua/*.luau into one Roblox model file (dist/ShipLua.rbxmx): a ModuleScript named
-// shipLua (init.luau) with one child ModuleScript per module, the same tree Rojo would build.
+// Packs src/ShipLua/*.luau into one Roblox model file (dist/ShipLua.rbxmx): a ModuleScript named
+// ShipLua (init.luau) with one child ModuleScript per module, the same tree Rojo would build.
 // Also writes apps/web/lib/generated/shiplua-sdk.json so the website can offer the sources.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const src = join(root, 'src', 'shipLua');
+const src = join(root, 'src', 'ShipLua');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 export const MODULES = [
@@ -29,11 +29,11 @@ export const MODEL = join(root, 'dist', 'ShipLua.rbxmx');
 
 export function readSources() {
   const read = (file) => readFileSync(join(src, file), 'utf8').replaceAll('\r\n', '\n');
-  const files = { 'shipLua/init.luau': read('init.luau') };
+  const files = { 'ShipLua/init.luau': read('init.luau') };
   for (const name of MODULES) {
-    files[`shipLua/${name}.luau`] = read(`${name}.luau`);
+    files[`ShipLua/${name}.luau`] = read(`${name}.luau`);
   }
-  const version = /SDK_VERSION = "([^"]+)"/.exec(files['shipLua/Config.luau'])?.[1];
+  const version = /SDK_VERSION = "([^"]+)"/.exec(files['ShipLua/Config.luau'])?.[1];
   if (version !== pkg.version) {
     throw new Error(
       `Config.luau SDK_VERSION (${version}) must match package.json (${pkg.version})`,
@@ -51,9 +51,9 @@ function item(name, source, referent, children = '') {
 
 export function buildModel(files = readSources()) {
   const children = MODULES.map((name, index) =>
-    item(name, files[`shipLua/${name}.luau`], index + 1),
+    item(name, files[`ShipLua/${name}.luau`], index + 1),
   ).join('');
-  const main = item('shipLua', files['shipLua/init.luau'], 0, children);
+  const main = item('ShipLua', files['ShipLua/init.luau'], 0, children);
   return `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">${main}</roblox>\n`;
 }
 

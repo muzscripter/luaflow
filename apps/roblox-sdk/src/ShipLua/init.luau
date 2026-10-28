@@ -1,7 +1,7 @@
 --!strict
 -- shipLua analytics SDK for Roblox game servers.
 --
---   local ShipLua = require(game.ServerScriptService.ShipLua)
+--   local shipLua = require(game.ServerScriptService.shipLua)
 --   ShipLua.Init({ Endpoint = "https://api.example.com", Build = "1.0.0" })
 --   ShipLua:TrackDesign(player, "Quest:Complete:Dragon")
 --
@@ -29,8 +29,8 @@ local Remote = require(script.Remote)
 local Shutdown = require(script.Shutdown)
 local Feedback = require(script.Feedback)
 
-local shipLua = {}
-shipLua.VERSION = Config.SDK_VERSION
+local ShipLua = {}
+ShipLua.VERSION = Config.SDK_VERSION
 
 type State = {
 	config: Config.Config?,
@@ -447,7 +447,7 @@ local function discardQueued()
 end
 
 local function checkSelf(self: any, method: string)
-	if self ~= shipLua then
+	if self ~= ShipLua then
 		error(`Call ShipLua:{method}(...) with a colon`, 3)
 	end
 end
@@ -531,12 +531,12 @@ function ShipLua.Init(options: Config.Options?)
 	end)
 end
 
-function shipLua.TrackDesign(self: any, player: Player?, name: string, value: number?, properties: Events.Properties?): boolean
+function ShipLua.TrackDesign(self: any, player: Player?, name: string, value: number?, properties: Events.Properties?): boolean
 	checkSelf(self, "TrackDesign")
 	return tracker:design(player, name, value, properties)
 end
 
-function shipLua.TrackProgression(
+function ShipLua.TrackProgression(
 	self: any,
 	player: Player,
 	status: string,
@@ -550,7 +550,7 @@ function shipLua.TrackProgression(
 	return tracker:progression(player, status, p1, p2, p3, score, properties)
 end
 
-function shipLua.TrackResource(
+function ShipLua.TrackResource(
 	self: any,
 	player: Player?,
 	flow: string,
@@ -564,7 +564,7 @@ function shipLua.TrackResource(
 	return tracker:resource(player, flow, currency, amount, itemType, itemId, properties)
 end
 
-function shipLua.TrackPurchase(
+function ShipLua.TrackPurchase(
 	self: any,
 	player: Player | number,
 	itemType: string,
@@ -576,12 +576,12 @@ function shipLua.TrackPurchase(
 	return tracker:purchase(player, itemType, itemId, robux, properties)
 end
 
-function shipLua.TrackDeveloperProduct(self: any, receiptInfo: { [string]: any }): boolean
+function ShipLua.TrackDeveloperProduct(self: any, receiptInfo: { [string]: any }): boolean
 	checkSelf(self, "TrackDeveloperProduct")
 	return monetization:trackDeveloperProduct(receiptInfo)
 end
 
-function shipLua.TrackFunnelStep(
+function ShipLua.TrackFunnelStep(
 	self: any,
 	player: Player,
 	funnel: string,
@@ -593,12 +593,12 @@ function shipLua.TrackFunnelStep(
 	return tracker:funnel(player, funnel, step, stepName, properties)
 end
 
-function shipLua.TrackError(self: any, player: Player?, name: string, message: string?, properties: Events.Properties?): boolean
+function ShipLua.TrackError(self: any, player: Player?, name: string, message: string?, properties: Events.Properties?): boolean
 	checkSelf(self, "TrackError")
 	return tracker:error(player, name, if message then scrubPlayers(message) else nil, properties)
 end
 
-function shipLua.TrackPerformance(self: any, name: string, value: number, properties: Events.Properties?): boolean
+function ShipLua.TrackPerformance(self: any, name: string, value: number, properties: Events.Properties?): boolean
 	checkSelf(self, "TrackPerformance")
 	return tracker:performance(name, value, properties)
 end
@@ -607,7 +607,7 @@ end
 -- your feedback form fires. Returns true, or false and a short reason you can show the player.
 -- Names and ids of players in the server are replaced with <player> before it is sent.
 --   ShipLua:SubmitFeedback(player, text, { Category = "Bug", Rating = 4 })
-function shipLua.SubmitFeedback(self: any, player: Player, text: string, options: Feedback.Options?): (boolean, string?)
+function ShipLua.SubmitFeedback(self: any, player: Player, text: string, options: Feedback.Options?): (boolean, string?)
 	checkSelf(self, "SubmitFeedback")
 	local ok, reason = feedbackInbox:submit(player, text, options)
 	if not ok then
@@ -617,7 +617,7 @@ function shipLua.SubmitFeedback(self: any, player: Player, text: string, options
 end
 
 -- Platform: "desktop" | "mobile" | "tablet" | "console" | "vr" | "unknown" (from the client).
-function shipLua.SetPlayerContext(self: any, player: Player, context: { Platform: string?, Country: string? }): boolean
+function ShipLua.SetPlayerContext(self: any, player: Player, context: { Platform: string?, Country: string? }): boolean
 	checkSelf(self, "SetPlayerContext")
 	local problem = session:setContext(player, context)
 	if problem then
@@ -627,7 +627,7 @@ function shipLua.SetPlayerContext(self: any, player: Player, context: { Platform
 	return true
 end
 
-function shipLua.GetConfig(self: any, player: Player, key: string, fallback: any): any
+function ShipLua.GetConfig(self: any, player: Player, key: string, fallback: any): any
 	checkSelf(self, "GetConfig")
 	local remote = state.remote
 	return if remote then remote:get(player, key, fallback) else fallback
@@ -635,7 +635,7 @@ end
 
 -- The player's variant, or `default` (nil when omitted) when the player is not enrolled, the test
 -- is not running, or shipLua has not answered yet. Never yields, so a game always has a value.
-function shipLua.GetVariant(self: any, player: Player, experimentKey: string, default: string?): string?
+function ShipLua.GetVariant(self: any, player: Player, experimentKey: string, default: string?): string?
 	checkSelf(self, "GetVariant")
 	local remote = state.remote
 	local variant = if remote then remote:variant(player, experimentKey) else nil
@@ -645,14 +645,14 @@ function shipLua.GetVariant(self: any, player: Player, experimentKey: string, de
 	return variant
 end
 
-function shipLua.IsConfigReady(self: any, player: Player): boolean
+function ShipLua.IsConfigReady(self: any, player: Player): boolean
 	checkSelf(self, "IsConfigReady")
 	local remote = state.remote
 	return remote ~= nil and remote:isReady(player)
 end
 
 -- Yields until the player's configs arrived, at most `timeout` seconds (default 5).
-function shipLua.WaitForConfig(self: any, player: Player, timeout: number?): boolean
+function ShipLua.WaitForConfig(self: any, player: Player, timeout: number?): boolean
 	checkSelf(self, "WaitForConfig")
 	local deadline = os.clock() + (timeout or 5)
 	while os.clock() < deadline do
@@ -669,12 +669,12 @@ function shipLua.WaitForConfig(self: any, player: Player, timeout: number?): boo
 end
 
 -- Asks for the queue to go out soon (still rate-limited).
-function shipLua.Flush(self: any)
+function ShipLua.Flush(self: any)
 	checkSelf(self, "Flush")
 	state.lastFlushAt = -math.huge
 end
 
-function shipLua.GetStats(self: any): { [string]: any }
+function ShipLua.GetStats(self: any): { [string]: any }
 	checkSelf(self, "GetStats")
 	local transport = state.transport
 	return {
@@ -688,6 +688,6 @@ function shipLua.GetStats(self: any): { [string]: any }
 end
 
 -- Lower-case alias kept for scripts written against the first preview.
-shipLua.init = ShipLua.Init
+ShipLua.init = ShipLua.Init
 
-return table.freeze(shipLua)
+return table.freeze(ShipLua)

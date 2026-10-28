@@ -151,7 +151,7 @@ function luauFor(title: string, definition: FunnelDefinition): string {
     const fn = ident(step.name, used);
     return [
       `function Funnel.${fn}(player: Player)`,
-      `\tshipLua:TrackFunnelStep(player, ${luaString(funnel)}, ${index + 1}, ${luaString(stepName)})`,
+      `\tShipLua:TrackFunnelStep(player, ${luaString(funnel)}, ${index + 1}, ${luaString(stepName)})`,
       'end',
     ].join('\n');
   });

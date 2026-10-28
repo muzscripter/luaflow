@@ -1,6 +1,6 @@
 {
-  "name": "shipLua",
+  "name": "ShipLua",
   "tree": {
-    "$path": "src/shipLua"
+    "$path": "src/ShipLua"
   }
 }

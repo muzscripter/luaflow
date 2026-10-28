@@ -1,7 +1,7 @@
 local serde = require("@lune/serde")
 local T = require("./harness")
-local Queue = require("../src/shipLua/Queue")
-local Transport = require("../src/shipLua/Transport")
+local Queue = require("../src/ShipLua/Queue")
+local Transport = require("../src/ShipLua/Transport")
 
 local describe, it, expect = T.describe, T.it, T.expect
 

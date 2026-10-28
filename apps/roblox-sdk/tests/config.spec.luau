@@ -1,5 +1,5 @@
 local T = require("./harness")
-local Config = require("../src/shipLua/Config")
+local Config = require("../src/ShipLua/Config")
 
 local describe, it, expect = T.describe, T.it, T.expect
 

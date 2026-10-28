@@ -25,7 +25,7 @@ export function buildTemplate() {
   const children = MODULES.map((name, index) =>
     item('ModuleScript', name, read(`${name}.luau`), index + 1),
   ).join('');
-  const main = item('Script', 'ShipLua', read('shipLua.server.luau'), 0, children);
+  const main = item('Script', 'ShipLua', read('ShipLua.server.luau'), 0, children);
   return `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">${main}</roblox>\n`;
 }
 

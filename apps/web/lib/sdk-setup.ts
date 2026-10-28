@@ -177,6 +177,6 @@ export const QUICK_START_LUAU = [
   'ShipLua.Init({ Build = "1.0.0" })',
   '',
   'Players.PlayerAdded:Connect(function(player)',
-  '\tshipLua:TrackDesign(player, "Tutorial:Complete")',
+  '\tShipLua:TrackDesign(player, "Tutorial:Complete")',
   'end)',
 ];

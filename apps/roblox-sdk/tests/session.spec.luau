@@ -1,6 +1,6 @@
 local T = require("./harness")
 local Fakes = require("./fakes")
-local Session = require("../src/shipLua/Session")
+local Session = require("../src/ShipLua/Session")
 
 local describe, it, expect = T.describe, T.it, T.expect
 

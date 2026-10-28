@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODULES } from './build.mjs';
 
-const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'shipLua');
+const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ShipLua');
 const analyze = process.env.LUAU_ANALYZE ?? 'luau-analyze';
 const files = MODULES.map((name) => join(src, `${name}.luau`));
 const result = spawnSync(analyze, files, { stdio: 'inherit' });

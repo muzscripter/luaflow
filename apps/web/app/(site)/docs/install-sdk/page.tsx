@@ -6,7 +6,7 @@ import { Callout, PageHeader, Prose } from '@/components/site/prose';
 export const metadata: Metadata = { title: 'Install the SDK' };
 
 const QUICK_START = `-- ServerScriptService/Analytics.server.luau
-local ShipLua = require(game:GetService("ServerScriptService").shipLua)
+local ShipLua = require(game:GetService("ServerScriptService").ShipLua)
 
 ShipLua.Init({ Build = "1.0.0" })
 
@@ -16,7 +16,7 @@ game.Players.PlayerAdded:Connect(function(player)
 end)`;
 
 const WALLY = `[server-dependencies]
-shipLua = "shiplua/shiplua@0.2.0"`;
+ShipLua = "shiplua/shiplua@0.2.0"`;
 
 const ROJO = `{
   "ServerScriptService": {

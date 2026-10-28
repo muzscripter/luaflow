@@ -30,7 +30,7 @@ describe('studio install', () => {
     expect(windows).toContain('Restart Roblox Studio');
     const mac = macInstaller('https://app.example');
     expect(mac).toContain('LuaFlow.rbxmx');
-    expect(mac).toContain(`"$dir"/'ShipLua (*').rbxmx'`);
+    expect(mac).toContain(`"$dir"/'ShipLua ('*').rbxmx'`);
     expect(mac).toContain('Restart Roblox Studio');
   });
 

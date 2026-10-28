@@ -15,11 +15,11 @@ server-only, such as `ServerStorage`), never in `ReplicatedStorage`.
 - **Model file**: run `pnpm --filter @luaflow/roblox-sdk build`, then drag
   `apps/roblox-sdk/dist/ShipLua.rbxmx` into `ServerScriptService` in Studio. The Toolbox model
   will be the same file once it is published.
-- **Rojo**: map `apps/roblox-sdk/src/shipLua` into `ServerScriptService`. `init.luau` becomes the
+- **Rojo**: map `apps/roblox-sdk/src/ShipLua` into `ServerScriptService`. `init.luau` becomes the
   `shipLua` ModuleScript and the other files become its children:
 
   ```json
-  { "ServerScriptService": { "ShipLua": { "$path": "apps/roblox-sdk/src/shipLua" } } }
+  { "ServerScriptService": { "ShipLua": { "$path": "apps/roblox-sdk/src/ShipLua" } } }
   ```
 
 - **Wally** (once the package is published to the Wally index; until then use Rojo or the
@@ -32,7 +32,7 @@ server-only, such as `ServerStorage`), never in `ReplicatedStorage`.
   ```
 
   ```lua
-  local ShipLua = require(game:GetService("ServerScriptService").ServerPackages.shipLua)
+  local ShipLua = require(game:GetService("ServerScriptService").ServerPackages.ShipLua)
   ```
 
   This folder carries its own `wally.toml` and `default.project.json`, so `wally publish` can

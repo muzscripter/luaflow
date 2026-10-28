@@ -1,6 +1,6 @@
 local T = require("./harness")
 local Fakes = require("./fakes")
-local Monetization = require("../src/shipLua/Monetization")
+local Monetization = require("../src/ShipLua/Monetization")
 
 local describe, it, expect = T.describe, T.it, T.expect
 
