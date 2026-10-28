@@ -171,7 +171,12 @@ const usd = (value: number) =>
     currency: 'USD',
     maximumFractionDigits: 2,
   }).format(value);
-const errorText = (error: unknown) => (error instanceof ApiError ? error.body.message : null);
+/** Prefer the first field detail (e.g. reason min length) over the generic envelope message. */
+const errorText = (error: unknown) => {
+  if (!(error instanceof ApiError)) return null;
+  const detail = error.body.details?.[0]?.message;
+  return detail && detail !== error.body.message ? detail : error.body.message;
+};
 const money = (cents: number, currency: string) =>
   new Intl.NumberFormat('en', { style: 'currency', currency: currency.toUpperCase() }).format(
     cents / 100,
@@ -193,8 +198,9 @@ export default function AdminPage() {
       <div className="mx-auto max-w-md p-8">
         {isApiError(access.error, 403) ? (
           <EmptyState title="Two-step sign-in needed">
-            Admin tools need a session that passed two-step verification. Turn it on in Settings,
-            then sign out and back in.
+            Admin tools need a session that passed two-step verification. Turn two-step on under
+            Settings → Account (finish with the authenticator code so it shows On), then open this
+            page again — or sign out and back in with that code.
           </EmptyState>
         ) : (
           <EmptyState title="Not found">There is nothing here.</EmptyState>
@@ -819,10 +825,14 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
     queryKey: ['admin', 'access'],
     queryFn: () => apiFetch<AccessData>('/admin/access'),
   });
+  const [inviteForm, setInviteForm] = useState(false);
   const toggle = useMutation({
     mutationFn: (body: { enabled: boolean; reason: string }) =>
       apiFetch<void>('/admin/access/invite-only', { method: 'PUT', body, csrfToken }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      setInviteForm(false);
+      refresh();
+    },
   });
   const create = useMutation({
     mutationFn: (body: {
@@ -864,13 +874,10 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
   if (!access.data) return <p className="text-sm text-fg-3">Loading…</p>;
   const { inviteOnly, invites, referrals } = access.data;
 
-  function onToggle() {
-    const reason = window.prompt(
-      inviteOnly
-        ? 'Open sign-up to everyone again? Reason:'
-        : 'Make sign-up invite-only? New accounts will need an invite, a referral code or a studio invitation. Reason:',
-    );
-    if (reason) toggle.mutate({ enabled: !inviteOnly, reason });
+  function onToggle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = formText(new FormData(event.currentTarget), 'reason').trim();
+    toggle.mutate({ enabled: !inviteOnly, reason });
   }
   function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -890,14 +897,15 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
       <Panel
         title="Who can sign up"
         actions={
-          <Button
-            size="sm"
-            variant={inviteOnly ? 'secondary' : 'primary'}
-            onClick={onToggle}
-            disabled={toggle.isPending}
-          >
-            {inviteOnly ? 'Open sign-up' : 'Make invite-only'}
-          </Button>
+          inviteForm ? null : (
+            <Button
+              size="sm"
+              variant={inviteOnly ? 'secondary' : 'primary'}
+              onClick={() => setInviteForm(true)}
+            >
+              {inviteOnly ? 'Open sign-up' : 'Make invite-only'}
+            </Button>
+          )
         }
       >
         <p className="text-sm text-fg-2">
@@ -905,7 +913,43 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
             ? 'Invite-only. New accounts need an invite below, a member’s referral code, or an invitation from a studio. Existing accounts are not affected.'
             : 'Open. Anyone can create an account; referral codes still count.'}
         </p>
-        <FormError message={errorText(toggle.error)} />
+        {inviteForm ? (
+          <form onSubmit={onToggle} className="mt-4 space-y-3 rounded-md border border-line p-4">
+            <p className="text-sm text-fg-2">
+              {inviteOnly
+                ? 'Open sign-up to everyone again? Existing accounts are unchanged.'
+                : 'Make sign-up invite-only? New accounts will need an invite, a referral code or a studio invitation.'}
+            </p>
+            <Field label="Reason (at least 8 characters; goes in the audit log)" htmlFor="invite-only-reason">
+              <Input
+                id="invite-only-reason"
+                name="reason"
+                required
+                minLength={8}
+                maxLength={200}
+                placeholder="Closed beta for the first testers"
+                autoFocus
+              />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" size="sm" variant="primary" disabled={toggle.isPending}>
+                {inviteOnly ? 'Open sign-up' : 'Make invite-only'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setInviteForm(false)}
+                disabled={toggle.isPending}
+              >
+                Cancel
+              </Button>
+            </div>
+            <FormError message={errorText(toggle.error)} />
+          </form>
+        ) : (
+          <FormError message={errorText(toggle.error)} />
+        )}
       </Panel>
       <Panel
         title="New invite"

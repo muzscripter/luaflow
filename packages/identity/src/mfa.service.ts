@@ -71,6 +71,7 @@ export class MfaService implements SecondFactor {
       enabledAt: confirmedAt?.toISOString() ?? null,
       recoveryCodesRemaining: enabled ? remaining : 0,
       available: this.encryptor !== null,
+      pendingSetup: factor !== null && confirmedAt === null,
     };
   }
 
@@ -151,10 +152,16 @@ export class MfaService implements SecondFactor {
       }
       await this.replaceRecoveryCodes(tx, userId, codes);
       // The session that proved the factor counts as second-factor verified.
-      await tx.session.updateMany({
-        where: { id: sessionId, userId },
+      const verified = await tx.session.updateMany({
+        where: { id: sessionId, userId, revokedAt: null },
         data: { mfaVerifiedAt: this.clock() },
       });
+      if (verified.count !== 1) {
+        throw new AppError(
+          'unauthenticated',
+          'Your session expired while turning on two-step sign-in. Sign in again, then finish setup.',
+        );
+      }
       await this.audit.record(
         {
           actor: { type: 'USER', userId },

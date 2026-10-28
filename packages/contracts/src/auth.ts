@@ -123,6 +123,11 @@ export const MfaStatusSchema = z.object({
   recoveryCodesRemaining: z.number().int(),
   /** False when the server has no key service to protect authenticator secrets. */
   available: z.boolean(),
+  /**
+   * True when setup was started (secret stored) but not confirmed with a code yet.
+   * The UI must not call this "on" — only `enabled` means two-step is active.
+   */
+  pendingSetup: z.boolean(),
 });
 export type MfaStatus = z.infer<typeof MfaStatusSchema>;
 
