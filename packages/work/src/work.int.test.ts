@@ -260,3 +260,105 @@ describe('WorkService releases and command center', () => {
     expect((await work.commandCenter(ctx, '2026-10-26')).releases).toEqual([]);
   });
 });
+
+describe('WorkService plans with docs', () => {
+  const origin = { source: 'Claude Code', tokenId: null };
+
+  it('saves the docs a person kept and links the tasks to them', async () => {
+    const { ctx } = await workspace();
+    const dev = await member(ctx, 'DEVELOPER', 'Mia');
+    const draft = await work.draftReleasePlan(
+      ctx,
+      {
+        name: 'Update 12',
+        tasks: [
+          { title: 'Build the new map', assigneeId: dev.membership.userId },
+          { title: 'Write patch notes', assigneeId: dev.membership.userId, dependsOn: [1] },
+          { title: 'Playtest', dependsOn: [1] },
+        ],
+        docs: [
+          { kind: 'SPEC', title: 'Update 12 spec', body: '# Changes\n- New map' },
+          { kind: 'NOTES', title: 'Open questions', body: '- Codes?' },
+        ],
+      },
+      origin,
+    );
+    expect(draft.payload?.kind === 'RELEASE_PLAN' && draft.payload.plan.docs).toHaveLength(2);
+
+    const { draft: accepted } = await work.acceptDraft(
+      ctx,
+      draft.id,
+      {
+        steps: [1, 2],
+        docs: [1],
+        assign: 'NONE',
+        assignees: [{ step: 2, assigneeId: dev.membership.userId }],
+      },
+      request,
+    );
+    expect(accepted.createdDocs.map((doc) => doc.title)).toEqual(['Update 12 spec']);
+    const [first, second, skipped] = accepted.createdTasks;
+    expect(skipped).toBeNull();
+    const firstTask = await work.getTaskByNumber(ctx, first!.number);
+    const secondTask = await work.getTaskByNumber(ctx, second!.number);
+    expect(firstTask.assignee).toBeNull();
+    expect(secondTask.assignee?.userId).toBe(dev.membership.userId);
+    expect(firstTask.doc?.title).toBe('Update 12 spec');
+    expect(secondTask.blockedBy.map((task) => task.id)).toEqual([firstTask.id]);
+    const doc = await withTenant(db, ctx.org.id, (tx) =>
+      tx.doc.findFirst({ where: { orgId: ctx.org.id, id: accepted.createdDocs[0]!.id } }),
+    );
+    expect(doc?.releaseId).toBe(firstTask.releaseId);
+  });
+
+  it('follows the member plan settings when the AI drafts', async () => {
+    const { ctx } = await workspace();
+    const dev = await member(ctx, 'DEVELOPER', 'Ken');
+    await work.setPlanSettings(ctx, { docs: false, assign: 'NONE', autoAccept: false }, request);
+    expect(await work.planSettings(ctx)).toEqual({
+      docs: false,
+      assign: 'NONE',
+      autoAccept: false,
+    });
+    const draft = await work.draftWorkPlan(
+      ctx,
+      {
+        name: 'Fix crashes',
+        objective: 'Stop the shop crash',
+        tasks: [{ title: 'Repro the crash', assigneeId: dev.membership.userId }],
+        docs: [{ kind: 'REPORT', title: 'Crash report', body: 'Crashes on open' }],
+      },
+      origin,
+    );
+    const plan = draft.payload?.kind === 'WORK_PLAN' ? draft.payload.plan : null;
+    expect(plan?.docs).toBeUndefined();
+    expect(plan?.tasks[0]?.assigneeId).toBeUndefined();
+    // Viewers cannot turn on "always allow".
+    const viewer = await member(ctx, 'VIEWER', 'Vic');
+    expect(
+      await code(
+        work.setPlanSettings(viewer, { docs: true, assign: 'SUGGEST', autoAccept: true }, request),
+      ),
+    ).toBe('forbidden');
+  });
+
+  it('links a task to a doc only from the same studio', async () => {
+    const { ctx } = await workspace();
+    const other = await workspace();
+    const doc = await withTenant(db, other.ctx.org.id, (tx) =>
+      tx.doc.create({
+        data: {
+          id: uuidv7(),
+          orgId: other.ctx.org.id,
+          kind: 'NOTES',
+          title: 'Elsewhere',
+          createdById: other.user.id,
+          updatedById: other.user.id,
+        },
+      }),
+    );
+    expect(await code(work.createTask(ctx, { title: 'Spy', docId: doc.id }, request))).toBe(
+      'validation_failed',
+    );
+  });
+});

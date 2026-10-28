@@ -19,6 +19,8 @@ import {
   type LiveOpsPhaseDto,
   type ProposeTaskUpdate,
   type PlanTask,
+  type PlanDoc,
+  type PlanSettingsDto,
   type ReleasePlan,
   type UpdateDetails,
   type ShiftEventTasksRequest,
@@ -57,7 +59,7 @@ import {
   type GameScope,
   type MembershipContext,
 } from '@luaflow/orgs';
-import type { Action, AuthorizationRequest } from '@luaflow/policy';
+import { roleCan, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
 import { addDays, fromDateString, resolveToday, toDateString } from './dates.js';
 import {
@@ -273,7 +275,7 @@ export class WorkService {
     await this.authorizer.assertAllowed(ctx, 'task.read');
     return withTenant(this.db, ctx.org.id, async (tx) => {
       await this.assertTaskVisible(tx, ctx, taskId);
-      return this.detail(tx, ctx.org.id, taskId);
+      return this.detail(tx, ctx.org.id, taskId, ctx.membership.userId);
     });
   }
 
@@ -286,7 +288,7 @@ export class WorkService {
         select: { id: true },
       });
       if (!task) throw new AppError('not_found', TASK_NOT_FOUND);
-      return this.detail(tx, ctx.org.id, task.id);
+      return this.detail(tx, ctx.org.id, task.id, ctx.membership.userId);
     });
   }
 
@@ -310,9 +312,10 @@ export class WorkService {
         projectId: input.projectId ?? null,
         releaseId: input.releaseId ?? null,
         eventId: input.eventId ?? null,
+        docId: input.docId ?? null,
         findingId: null,
       });
-      return this.detail(tx, orgId, id);
+      return this.detail(tx, orgId, id, ctx.membership.userId);
     });
   }
 
@@ -332,7 +335,7 @@ export class WorkService {
       await this.validateLinks(tx, ctx, orgId, input);
 
       await this.applyTaskUpdate(tx, ctx, task, input);
-      return this.detail(tx, orgId, task.id);
+      return this.detail(tx, orgId, task.id, ctx.membership.userId);
     });
   }
 
@@ -430,7 +433,7 @@ export class WorkService {
       }
       const other = tasks.find((task) => task.id === blockedById);
       await this.recordEvent(tx, ctx, taskId, 'dependency_added', { number: other?.number });
-      return this.detail(tx, orgId, taskId);
+      return this.detail(tx, orgId, taskId, ctx.membership.userId);
     });
   }
 
@@ -451,7 +454,7 @@ export class WorkService {
         select: { number: true },
       });
       await this.recordEvent(tx, ctx, taskId, 'dependency_removed', { number: other?.number });
-      return this.detail(tx, orgId, taskId);
+      return this.detail(tx, orgId, taskId, ctx.membership.userId);
     });
   }
 
@@ -479,7 +482,10 @@ export class WorkService {
         select: { id: true },
       });
       if (existing) {
-        return { task: await this.detail(tx, orgId, existing.id), created: false };
+        return {
+          task: await this.detail(tx, orgId, existing.id, ctx.membership.userId),
+          created: false,
+        };
       }
       const recommendation = finding.recommendation as { summary?: unknown } | null;
       const fix = typeof recommendation?.summary === 'string' ? recommendation.summary : null;
@@ -506,7 +512,7 @@ export class WorkService {
         releaseId: null,
         findingId: finding.id,
       });
-      return { task: await this.detail(tx, orgId, id), created: true };
+      return { task: await this.detail(tx, orgId, id, ctx.membership.userId), created: true };
     });
   }
 
@@ -657,14 +663,16 @@ export class WorkService {
   /** An AI tool proposes a release with its tasks. Accepting needs release.manage. */
   async draftReleasePlan(
     ctx: MembershipContext,
-    plan: ReleasePlan,
+    proposed: ReleasePlan,
     origin: DraftOrigin,
   ): Promise<TaskDraftDto> {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
+    const settings = await this.planSettings(ctx);
+    const plan = shapePlan(proposed, settings);
     assertPlanDependencies(plan.tasks);
     if (plan.update) assertUpdateDetails(plan.update, this.clock());
-    return withTenant(this.db, orgId, async (tx) => {
+    const draft = await withTenant(this.db, orgId, async (tx) => {
       await this.validateLinks(tx, ctx, orgId, { projectId: plan.projectId ?? null });
       await this.validatePlanTasks(tx, orgId, plan.tasks);
       await this.assertDraftRoom(tx, orgId);
@@ -676,18 +684,21 @@ export class WorkService {
         payload: { kind: 'RELEASE_PLAN', plan },
       });
     });
+    return this.autoAccept(ctx, draft, origin, settings);
   }
 
   /** An AI tool proposes a LiveOps event with its prep tasks. Accepting needs liveops.manage. */
   async draftEventPlan(
     ctx: MembershipContext,
-    plan: EventPlan,
+    proposed: EventPlan,
     origin: DraftOrigin,
   ): Promise<TaskDraftDto> {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
+    const settings = await this.planSettings(ctx);
+    const plan = shapePlan(proposed, settings);
     assertPlanDependencies(plan.tasks);
-    return withTenant(this.db, orgId, async (tx) => {
+    const draft = await withTenant(this.db, orgId, async (tx) => {
       await this.validateLinks(tx, ctx, orgId, {
         projectId: plan.projectId ?? null,
         releaseId: plan.releaseId ?? null,
@@ -703,6 +714,7 @@ export class WorkService {
         payload: { kind: 'EVENT_PLAN', plan },
       });
     });
+    return this.autoAccept(ctx, draft, origin, settings);
   }
 
   /**
@@ -711,13 +723,15 @@ export class WorkService {
    */
   async draftWorkPlan(
     ctx: MembershipContext,
-    plan: WorkPlan,
+    proposed: WorkPlan,
     origin: DraftOrigin,
   ): Promise<TaskDraftDto> {
     await this.authorizer.assertAllowed(ctx, 'task.write');
     const orgId = ctx.org.id;
+    const settings = await this.planSettings(ctx);
+    const plan = shapePlan(proposed, settings);
     assertPlanDependencies(plan.tasks);
-    return withTenant(this.db, orgId, async (tx) => {
+    const draft = await withTenant(this.db, orgId, async (tx) => {
       await this.validateLinks(tx, ctx, orgId, {
         projectId: plan.projectId ?? null,
         releaseId: plan.releaseId ?? null,
@@ -735,6 +749,98 @@ export class WorkService {
         payload: { kind: 'WORK_PLAN', plan },
       });
     });
+    return this.autoAccept(ctx, draft, origin, settings);
+  }
+
+  /** How the AI plans for this member: docs, assignee picks and "always allow". */
+  async planSettings(ctx: MembershipContext): Promise<PlanSettingsDto> {
+    const orgId = ctx.org.id;
+    const row = await withTenant(this.db, orgId, (tx) =>
+      tx.memberPreference.findUnique({
+        where: { orgId_userId: { orgId, userId: ctx.membership.userId } },
+        select: { planDocs: true, planAssign: true, planAutoAccept: true },
+      }),
+    );
+    return {
+      docs: row?.planDocs ?? true,
+      assign: row?.planAssign ?? 'SUGGEST',
+      autoAccept: row?.planAutoAccept ?? false,
+    };
+  }
+
+  /** The member's own choice. "Always allow" needs a role that could accept plans at all. */
+  async setPlanSettings(
+    ctx: MembershipContext,
+    input: PlanSettingsDto,
+    request: RequestMeta,
+  ): Promise<PlanSettingsDto> {
+    await this.authorizer.assertAllowed(
+      ctx,
+      input.autoAccept ? 'task.write' : 'task.read',
+      {},
+      request,
+    );
+    const orgId = ctx.org.id;
+    const userId = ctx.membership.userId;
+    const data = {
+      planDocs: input.docs,
+      planAssign: input.assign,
+      planAutoAccept: input.autoAccept,
+    };
+    await withTenant(this.db, orgId, async (tx) => {
+      await tx.memberPreference.upsert({
+        where: { orgId_userId: { orgId, userId } },
+        create: { orgId, userId, ...data },
+        update: data,
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId },
+          action: 'ai_plan.settings_changed',
+          targetType: 'user',
+          targetId: userId,
+          metadata: { docs: input.docs, assign: input.assign, autoAccept: input.autoAccept },
+          request,
+        },
+        tx,
+      );
+    });
+    return input;
+  }
+
+  /**
+   * With "always allow" on, a plan ShipLua's assistant drafted in the member's own conversation
+   * is accepted at once, as that member and with their permissions. Anything their role cannot
+   * accept, or that no longer fits, stays a draft for them to decide.
+   */
+  private async autoAccept(
+    ctx: MembershipContext,
+    draft: TaskDraftDto,
+    origin: DraftOrigin,
+    settings: PlanSettingsDto,
+  ): Promise<TaskDraftDto> {
+    const runId = origin.agentRunId;
+    if (!settings.autoAccept || !runId) return draft;
+    const own = await withTenant(this.db, ctx.org.id, (tx) =>
+      tx.agentRun.findFirst({
+        where: {
+          orgId: ctx.org.id,
+          id: runId,
+          actorId: ctx.membership.userId,
+          conversationId: { not: null },
+        },
+        select: { id: true },
+      }),
+    );
+    if (!own) return draft;
+    try {
+      const accepted = await this.acceptDraft(ctx, draft.id, {}, {}, true);
+      return accepted.draft;
+    } catch (error) {
+      if (error instanceof AppError) return draft;
+      throw error;
+    }
   }
 
   /**
@@ -746,6 +852,7 @@ export class WorkService {
     draftId: string,
     input: AcceptTaskDraftRequest,
     request: RequestMeta,
+    auto = false,
   ): Promise<{ draft: TaskDraftDto; task: TaskDetailDto | null }> {
     await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
     const orgId = ctx.org.id;
@@ -772,6 +879,9 @@ export class WorkService {
       let taskId: string | null = null;
       const decided: Prisma.TaskDraftUncheckedUpdateInput = {};
       const metadata: Record<string, string | number | null> = { kind: draft.kind };
+      if (auto) metadata.via = 'always_allow';
+      const conversationId = await this.runConversation(tx, orgId, draft.agentRunId);
+      const origin = { agentRunId: draft.agentRunId, conversationId };
 
       if (draft.kind === 'TASK' || payload === null) {
         // The experience, release or event may have gone since the draft was made.
@@ -796,6 +906,7 @@ export class WorkService {
           releaseId: draft.releaseId,
           eventId: draft.eventId,
           findingId,
+          conversationId,
         });
         decided.taskId = taskId;
       } else if (payload.kind === 'TASK_UPDATE') {
@@ -831,10 +942,19 @@ export class WorkService {
           },
           request,
         );
-        decided.createdTaskIds = await this.insertPlanTasks(tx, ctx, plan.tasks, input.steps, {
+        const docIds = await this.insertPlanDocs(tx, ctx, plan.docs, input.docs, {
           projectId: plan.projectId ?? null,
           releaseId: release.id,
           eventId: null,
+          ...origin,
+        });
+        decided.createdDocIds = docIds;
+        decided.createdTaskIds = await this.insertPlanTasks(tx, ctx, plan.tasks, input, {
+          projectId: plan.projectId ?? null,
+          releaseId: release.id,
+          eventId: null,
+          docId: docIds[0] ?? null,
+          conversationId,
         });
         decided.releaseId = release.id;
         metadata.releaseId = release.id;
@@ -867,10 +987,19 @@ export class WorkService {
           eventId: plan.eventId ?? null,
         });
         await this.validatePlanTasks(tx, orgId, plan.tasks);
-        const created = await this.insertPlanTasks(tx, ctx, plan.tasks, input.steps, {
+        const docIds = await this.insertPlanDocs(tx, ctx, plan.docs, input.docs, {
           projectId: plan.projectId ?? null,
           releaseId: plan.releaseId ?? null,
           eventId: plan.eventId ?? null,
+          ...origin,
+        });
+        decided.createdDocIds = docIds;
+        const created = await this.insertPlanTasks(tx, ctx, plan.tasks, input, {
+          projectId: plan.projectId ?? null,
+          releaseId: plan.releaseId ?? null,
+          eventId: plan.eventId ?? null,
+          docId: docIds[0] ?? null,
+          conversationId,
         });
         decided.createdTaskIds = created;
         metadata.steps = created.filter(Boolean).length;
@@ -898,10 +1027,19 @@ export class WorkService {
           },
           request,
         );
-        decided.createdTaskIds = await this.insertPlanTasks(tx, ctx, plan.tasks, input.steps, {
+        const docIds = await this.insertPlanDocs(tx, ctx, plan.docs, input.docs, {
+          projectId: plan.projectId ?? null,
+          releaseId: plan.releaseId ?? null,
+          eventId: event.id,
+          ...origin,
+        });
+        decided.createdDocIds = docIds;
+        decided.createdTaskIds = await this.insertPlanTasks(tx, ctx, plan.tasks, input, {
           projectId: plan.projectId ?? null,
           releaseId: null,
           eventId: event.id,
+          docId: docIds[0] ?? null,
+          conversationId,
         });
         decided.eventId = event.id;
         metadata.eventId = event.id;
@@ -930,7 +1068,10 @@ export class WorkService {
         tx,
       );
       const [dto] = await this.draftDtos(tx, orgId, [updated]);
-      return { draft: dto!, task: taskId ? await this.detail(tx, orgId, taskId) : null };
+      return {
+        draft: dto!,
+        task: taskId ? await this.detail(tx, orgId, taskId, ctx.membership.userId) : null,
+      };
     });
   }
 
@@ -1229,6 +1370,7 @@ export class WorkService {
       if (!event) throw new AppError('not_found', EVENT_NOT_FOUND);
       await tx.task.updateMany({ where: { orgId, eventId }, data: { eventId: null } });
       await tx.conversation.updateMany({ where: { orgId, eventId }, data: { eventId: null } });
+      await tx.doc.updateMany({ where: { orgId, eventId }, data: { eventId: null } });
       await tx.liveOpsEvent.delete({ where: { id: event.id } });
       await this.audit.record(
         {
@@ -1654,6 +1796,8 @@ export class WorkService {
       releaseId: string | null;
       eventId?: string | null;
       findingId: string | null;
+      docId?: string | null;
+      conversationId?: string | null;
     },
   ): Promise<string> {
     const orgId = ctx.org.id;
@@ -1685,6 +1829,8 @@ export class WorkService {
         releaseId: input.releaseId,
         eventId: input.eventId ?? null,
         findingId: input.findingId,
+        docId: input.docId ?? null,
+        conversationId: input.conversationId ?? null,
         rank: (await this.endRank(tx, orgId, input.status)) ?? 0,
         createdById: ctx.membership.userId,
         createdByType: 'USER',
@@ -1752,6 +1898,10 @@ export class WorkService {
     if (input.eventId !== undefined && input.eventId !== task.eventId) {
       data.eventId = input.eventId;
       change('event', task.eventId, input.eventId);
+    }
+    if (input.docId !== undefined && input.docId !== task.docId) {
+      data.docId = input.docId;
+      change('doc', task.docId, input.docId);
     }
     if (input.rank !== undefined) {
       data.rank = input.rank;
@@ -1864,7 +2014,15 @@ export class WorkService {
         select: { id: true, name: true },
       }),
     ]);
+    const docIds = [...new Set(rows.flatMap((r) => r.createdDocIds))];
+    const docs = docIds.length
+      ? await tx.doc.findMany({
+          where: { orgId, id: { in: docIds }, archivedAt: null },
+          select: { id: true, title: true, kind: true },
+        })
+      : [];
     const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
+    const d = byId(docs);
     const p = byId(projects);
     const rel = byId(releases);
     const u = byId(users);
@@ -1903,6 +2061,7 @@ export class WorkService {
         },
         taskNumber: row.taskId ? (t.get(row.taskId)?.number ?? null) : null,
         createdTasks: row.createdTaskIds.map((id) => (id ? (t.get(id) ?? null) : null)),
+        createdDocs: row.createdDocIds.flatMap((id) => (d.get(id) ? [d.get(id)!] : [])),
         createdAt: row.createdAt.toISOString(),
       };
     });
@@ -1990,9 +2149,16 @@ export class WorkService {
     tx: TransactionClient,
     ctx: MembershipContext,
     tasks: readonly PlanTask[],
-    steps: readonly number[] | undefined,
-    links: { projectId: string | null; releaseId: string | null; eventId: string | null },
+    input: AcceptTaskDraftRequest,
+    links: {
+      projectId: string | null;
+      releaseId: string | null;
+      eventId: string | null;
+      docId: string | null;
+      conversationId: string | null;
+    },
   ): Promise<string[]> {
+    const steps = input.steps;
     const chosen = steps ? new Set(steps) : null;
     if (chosen && [...chosen].some((step) => step > tasks.length)) {
       throw new AppError('validation_failed', 'That plan has fewer steps.', [
@@ -2000,6 +2166,17 @@ export class WorkService {
       ]);
     }
     const orgId = ctx.org.id;
+    // A person's own pick wins, then "don't assign", then the plan's suggestion.
+    const picked = new Map((input.assignees ?? []).map((item) => [item.step, item.assigneeId]));
+    for (const assigneeId of new Set([...picked.values()].filter(Boolean))) {
+      await this.validateLinks(tx, { games: null }, orgId, { assigneeId: assigneeId ?? null });
+    }
+    const assigneeFor = (step: number, task: PlanTask) =>
+      picked.has(step)
+        ? (picked.get(step) ?? null)
+        : input.assign === 'NONE'
+          ? null
+          : (task.assigneeId ?? null);
     const ids: string[] = [];
     for (const [index, task] of tasks.entries()) {
       if (chosen && !chosen.has(index + 1)) {
@@ -2012,7 +2189,7 @@ export class WorkService {
           description: task.description ?? null,
           status: 'TODO',
           priority: task.priority ?? 'NONE',
-          assigneeId: task.assigneeId ?? null,
+          assigneeId: assigneeFor(index + 1, task),
           dueDate: task.dueDate ?? null,
           labels: task.category ? ['ai-draft', task.category.toLowerCase()] : ['ai-draft'],
           findingId: null,
@@ -2032,6 +2209,62 @@ export class WorkService {
     return ids;
   }
 
+  /**
+   * Saves the docs a plan offered, the ones a person kept, linked to what the plan made and to
+   * the conversation it came from. Returns their ids in plan order; the first is the one its
+   * tasks link to.
+   */
+  private async insertPlanDocs(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    docs: readonly PlanDoc[] | undefined,
+    keep: readonly number[] | undefined,
+    links: {
+      projectId: string | null;
+      releaseId: string | null;
+      eventId: string | null;
+      agentRunId: string | null;
+      conversationId: string | null;
+    },
+  ): Promise<string[]> {
+    if (!docs?.length) return [];
+    if (!roleCan(ctx.membership.role, 'project.notes')) return [];
+    const chosen = keep ? new Set(keep) : null;
+    const ids: string[] = [];
+    for (const [index, doc] of docs.entries()) {
+      if (chosen && !chosen.has(index + 1)) continue;
+      const id = uuidv7();
+      await tx.doc.create({
+        data: {
+          id,
+          orgId: ctx.org.id,
+          kind: doc.kind,
+          title: doc.title,
+          body: doc.body,
+          ...links,
+          createdById: ctx.membership.userId,
+          updatedById: ctx.membership.userId,
+        },
+      });
+      ids.push(id);
+    }
+    return ids;
+  }
+
+  /** The conversation a ShipLua run answered, when it still exists. */
+  private async runConversation(
+    tx: TransactionClient,
+    orgId: string,
+    agentRunId: string | null,
+  ): Promise<string | null> {
+    if (!agentRunId) return null;
+    const run = await tx.agentRun.findFirst({
+      where: { orgId, id: agentRunId },
+      select: { conversationId: true },
+    });
+    return run?.conversationId ?? null;
+  }
+
   private async validateLinks(
     tx: TransactionClient,
     scope: { games: GameScope },
@@ -2042,8 +2275,20 @@ export class WorkService {
       releaseId?: string | null;
       eventId?: string | null;
       ownerId?: string | null;
+      docId?: string | null;
     },
   ): Promise<void> {
+    if (input.docId) {
+      const doc = await tx.doc.findFirst({
+        where: { orgId, id: input.docId, archivedAt: null, ...optionalGameWhere(scope) },
+        select: { id: true },
+      });
+      if (!doc) {
+        throw new AppError('validation_failed', 'That doc is not in the Library.', [
+          { path: 'docId', message: 'Unknown doc' },
+        ]);
+      }
+    }
     if (input.ownerId) {
       const owner = await tx.membership.findFirst({
         where: { orgId, userId: input.ownerId },
@@ -2219,10 +2464,11 @@ export class WorkService {
     tx: TransactionClient,
     orgId: string,
     taskId: string,
+    viewerId: string,
   ): Promise<TaskDetailDto> {
     const task = await tx.task.findFirst({ where: { id: taskId, orgId }, include: taskInclude });
     if (!task) throw new AppError('not_found', TASK_NOT_FOUND);
-    const [blockedBy, blocking, comments, events, finding] = await Promise.all([
+    const [blockedBy, blocking, comments, events, finding, doc, conversation] = await Promise.all([
       tx.taskDependency.findMany({
         where: { orgId, taskId },
         include: { blockedBy: { select: { id: true, number: true, title: true, status: true } } },
@@ -2239,6 +2485,19 @@ export class WorkService {
       tx.taskEvent.findMany({ where: { orgId, taskId }, orderBy: { createdAt: 'asc' }, take: 500 }),
       task.findingId
         ? tx.finding.findFirst({ where: { orgId, id: task.findingId } })
+        : Promise.resolve(null),
+      task.docId
+        ? tx.doc.findFirst({
+            where: { orgId, id: task.docId, archivedAt: null },
+            select: { id: true, title: true, kind: true },
+          })
+        : Promise.resolve(null),
+      // Conversations are private: only the member who had it sees the link back.
+      task.conversationId
+        ? tx.conversation.findFirst({
+            where: { orgId, id: task.conversationId, userId: viewerId },
+            select: { id: true, title: true },
+          })
         : Promise.resolve(null),
     ]);
     const names = await this.names(tx, [
@@ -2266,6 +2525,8 @@ export class WorkService {
         editedAt: iso(comment.editedAt),
       })),
       events: events.map((event) => this.toEvent(event, names)),
+      doc,
+      conversation,
       finding: finding
         ? {
             id: finding.id,
@@ -2281,6 +2542,26 @@ export class WorkService {
 }
 
 /** A step may only wait on an earlier step, which also rules out cycles. */
+/** Applies the member's plan settings: no docs when they switched them off, no assignee picks. */
+function shapePlan<T extends { tasks: PlanTask[]; docs?: PlanDoc[] | undefined }>(
+  plan: T,
+  settings: PlanSettingsDto,
+): T {
+  const { docs, ...rest } = plan;
+  return {
+    ...rest,
+    ...(settings.docs && docs ? { docs } : {}),
+    tasks:
+      settings.assign === 'NONE'
+        ? plan.tasks.map((task) => {
+            const { assigneeId, ...unassigned } = task;
+            void assigneeId;
+            return unassigned;
+          })
+        : plan.tasks,
+  } as T;
+}
+
 function assertPlanDependencies(tasks: readonly PlanTask[]): void {
   for (const [index, task] of tasks.entries()) {
     for (const step of task.dependsOn ?? []) {

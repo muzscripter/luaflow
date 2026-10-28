@@ -3,6 +3,7 @@ import {
   type CreateDocRequest,
   type DocDto,
   type DocSummaryDto,
+  docExcerpt as excerpt,
   type ListDocsQuery,
   type UpdateDocRequest,
 } from '@luaflow/contracts';
@@ -14,17 +15,23 @@ import type { LibraryAuthorizer } from './library.service.js';
 
 const DOC_NOT_FOUND = 'That doc was not found.';
 const PROJECT_NOT_FOUND = 'That experience was not found.';
-const LIST_LIMIT = 200;
-const EXCERPT_LENGTH = 160;
+const RELEASE_NOT_FOUND = 'That update was not found.';
+const EVENT_NOT_FOUND = 'That LiveOps event was not found.';
+const TASKS_SHOWN = 50;
 
-/** The first words of a doc, without heading marks, for lists and search. */
-export function excerpt(body: string): string {
-  const text = body
-    .replace(/^#+\s*/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH - 1)}…` : text;
+/** Where an AI-written doc came from. The run and conversation are the member's own. */
+export interface DocOrigin {
+  agentRunId: string;
+  conversationId: string | null;
 }
+
+/** The links a doc may carry, checked against the studio before they are saved. */
+interface DocLinks {
+  projectId?: string | null | undefined;
+  releaseId?: string | null | undefined;
+  eventId?: string | null | undefined;
+}
+const LIST_LIMIT = 200;
 
 /**
  * Studio docs: game design documents, case studies, postmortems and notes. Everyone who can see
@@ -48,11 +55,14 @@ export class DocsService {
           ...optionalGameWhere(ctx),
           ...(query.projectId ? { projectId: query.projectId } : {}),
           ...(query.kind ? { kind: query.kind } : {}),
+          ...(query.releaseId ? { releaseId: query.releaseId } : {}),
+          ...(query.eventId ? { eventId: query.eventId } : {}),
+          ...(query.conversationId ? { conversationId: query.conversationId } : {}),
         },
         orderBy: { updatedAt: 'desc' },
         take: LIST_LIMIT,
       });
-      const describe = await this.describer(tx, rows);
+      const describe = await this.describer(tx, rows, ctx.membership.userId);
       return rows.map((row) => describe(row));
     });
   }
@@ -65,25 +75,67 @@ export class DocsService {
     });
   }
 
-  async create(ctx: MembershipContext, input: CreateDocRequest): Promise<DocDto> {
+  async create(
+    ctx: MembershipContext,
+    input: CreateDocRequest,
+    origin: DocOrigin | null = null,
+  ): Promise<DocDto> {
     await this.authorizer.assertAllowed(ctx, 'project.notes');
     const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, (tx) => this.createIn(tx, ctx, input, origin));
+  }
+
+  /**
+   * Saves a doc inside a caller's transaction, for plans that make docs and tasks together. The
+   * caller has already checked the member may write docs.
+   */
+  async createIn(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    input: CreateDocRequest,
+    origin: DocOrigin | null = null,
+  ): Promise<DocDto> {
+    const orgId = ctx.org.id;
+    await this.assertLinks(tx, orgId, input);
+    const row = await tx.doc.create({
+      data: {
+        id: uuidv7(),
+        orgId,
+        projectId: input.projectId ?? null,
+        releaseId: input.releaseId ?? null,
+        eventId: input.eventId ?? null,
+        agentRunId: origin?.agentRunId ?? null,
+        conversationId: origin?.conversationId ?? null,
+        kind: input.kind,
+        title: input.title,
+        body: input.body ?? '',
+        createdById: ctx.membership.userId,
+        updatedById: ctx.membership.userId,
+      },
+    });
+    return this.full(tx, ctx, row);
+  }
+
+  /** Docs an AI run wrote, for the answer that wrote them. */
+  async listForRuns(
+    ctx: MembershipContext,
+    runIds: string[],
+  ): Promise<Map<string, DocSummaryDto[]>> {
+    const result = new Map<string, DocSummaryDto[]>();
+    if (runIds.length === 0) return result;
+    const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
-      const projectId = input.projectId ?? null;
-      if (projectId) await this.assertProject(tx, orgId, projectId);
-      const row = await tx.doc.create({
-        data: {
-          id: uuidv7(),
-          orgId,
-          projectId,
-          kind: input.kind,
-          title: input.title,
-          body: input.body ?? '',
-          createdById: ctx.membership.userId,
-          updatedById: ctx.membership.userId,
-        },
+      const rows = await tx.doc.findMany({
+        where: { orgId, agentRunId: { in: runIds }, archivedAt: null, ...optionalGameWhere(ctx) },
+        orderBy: { createdAt: 'asc' },
       });
-      return this.full(tx, ctx, row);
+      const describe = await this.describer(tx, rows, ctx.membership.userId);
+      for (const row of rows) {
+        const list = result.get(row.agentRunId!) ?? [];
+        list.push(describe(row));
+        result.set(row.agentRunId!, list);
+      }
+      return result;
     });
   }
 
@@ -92,7 +144,7 @@ export class DocsService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const existing = await this.find(tx, ctx, docId);
-      if (input.projectId) await this.assertProject(tx, orgId, input.projectId);
+      await this.assertLinks(tx, orgId, input);
       const row = await tx.doc.update({
         where: { id: existing.id },
         data: {
@@ -100,6 +152,8 @@ export class DocsService {
           ...(input.title !== undefined ? { title: input.title } : {}),
           ...(input.body !== undefined ? { body: input.body } : {}),
           ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+          ...(input.releaseId !== undefined ? { releaseId: input.releaseId } : {}),
+          ...(input.eventId !== undefined ? { eventId: input.eventId } : {}),
           updatedById: ctx.membership.userId,
         },
       });
@@ -125,55 +179,119 @@ export class DocsService {
     return row;
   }
 
-  private async assertProject(tx: TransactionClient, orgId: string, projectId: string) {
-    const project = await tx.project.findFirst({
-      where: { orgId, id: projectId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!project) {
-      throw new AppError('not_found', PROJECT_NOT_FOUND, [
-        { path: 'projectId', message: PROJECT_NOT_FOUND },
-      ]);
+  private async assertLinks(tx: TransactionClient, orgId: string, links: DocLinks) {
+    const fail = (path: string, message: string) => {
+      throw new AppError('not_found', message, [{ path, message }]);
+    };
+    if (links.projectId) {
+      const project = await tx.project.findFirst({
+        where: { orgId, id: links.projectId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!project) fail('projectId', PROJECT_NOT_FOUND);
+    }
+    if (links.releaseId) {
+      const release = await tx.release.findFirst({
+        where: { orgId, id: links.releaseId },
+        select: { id: true },
+      });
+      if (!release) fail('releaseId', RELEASE_NOT_FOUND);
+    }
+    if (links.eventId) {
+      const event = await tx.liveOpsEvent.findFirst({
+        where: { orgId, id: links.eventId },
+        select: { id: true },
+      });
+      if (!event) fail('eventId', EVENT_NOT_FOUND);
     }
   }
 
   private async full(tx: TransactionClient, ctx: MembershipContext, row: Doc): Promise<DocDto> {
-    const describe = await this.describer(tx, [row]);
+    const [describe, tasks] = await Promise.all([
+      this.describer(tx, [row], ctx.membership.userId),
+      tx.task.findMany({
+        where: { orgId: row.orgId, docId: row.id },
+        select: { id: true, number: true, title: true, status: true },
+        orderBy: { number: 'asc' },
+        take: TASKS_SHOWN,
+      }),
+    ]);
     return {
       ...describe(row),
       body: row.body,
+      tasks,
       createdAt: row.createdAt.toISOString(),
       canEdit: roleCan(ctx.membership.role, 'project.notes'),
     };
   }
 
-  /** Loads the experience and member names the rows refer to, once. */
-  private async describer(tx: TransactionClient, rows: Doc[]) {
-    const projectIds = [...new Set(rows.flatMap((row) => (row.projectId ? [row.projectId] : [])))];
-    const userIds = [...new Set(rows.map((row) => row.updatedById))];
-    const [projects, users] = await Promise.all([
+  /**
+   * Loads the names the rows refer to, once. A conversation is named only for the member who owns
+   * it (conversations are private); for anyone else the doc just says the AI wrote it.
+   */
+  private async describer(tx: TransactionClient, rows: Doc[], viewerId?: string) {
+    const ids = (pick: (row: Doc) => string | null) => [
+      ...new Set(rows.flatMap((row) => (pick(row) ? [pick(row)!] : []))),
+    ];
+    const projectIds = ids((row) => row.projectId);
+    const releaseIds = ids((row) => row.releaseId);
+    const eventIds = ids((row) => row.eventId);
+    const conversationIds = ids((row) => row.conversationId);
+    const userIds = ids((row) => row.updatedById);
+    const none = Promise.resolve([] as { id: string; name: string }[]);
+    const [projects, releases, events, conversations, users] = await Promise.all([
       projectIds.length
         ? tx.project.findMany({
             where: { id: { in: projectIds } },
             select: { id: true, name: true },
           })
-        : [],
+        : none,
+      releaseIds.length
+        ? tx.release.findMany({
+            where: { id: { in: releaseIds } },
+            select: { id: true, name: true },
+          })
+        : none,
+      eventIds.length
+        ? tx.liveOpsEvent.findMany({
+            where: { id: { in: eventIds } },
+            select: { id: true, name: true },
+          })
+        : none,
+      conversationIds.length && viewerId
+        ? tx.conversation.findMany({
+            where: { id: { in: conversationIds }, userId: viewerId },
+            select: { id: true, title: true },
+          })
+        : Promise.resolve([] as { id: string; title: string | null }[]),
       userIds.length
         ? tx.user.findMany({
             where: { id: { in: userIds } },
             select: { id: true, displayName: true },
           })
-        : [],
+        : Promise.resolve([] as { id: string; displayName: string }[]),
     ]);
-    const projectNames = new Map(projects.map((project) => [project.id, project.name]));
+    const named = (list: { id: string; name: string }[]) =>
+      new Map(list.map((item) => [item.id, item.name]));
+    const projectNames = named(projects);
+    const releaseNames = named(releases);
+    const eventNames = named(events);
+    const conversationTitles = new Map(conversations.map((item) => [item.id, item.title]));
     const userNames = new Map(users.map((user) => [user.id, user.displayName]));
+    const ref = (id: string | null, names: Map<string, string>, fallback: string) =>
+      id ? { id, name: names.get(id) ?? fallback } : null;
     return (row: Doc): DocSummaryDto => ({
       id: row.id,
       kind: row.kind,
       title: row.title,
-      project: row.projectId
-        ? { id: row.projectId, name: projectNames.get(row.projectId) ?? 'Experience' }
-        : null,
+      project: ref(row.projectId, projectNames, 'Experience'),
+      release: ref(row.releaseId, releaseNames, 'Update'),
+      event: ref(row.eventId, eventNames, 'LiveOps event'),
+      conversation:
+        row.conversationId && conversationTitles.has(row.conversationId)
+          ? { id: row.conversationId, title: conversationTitles.get(row.conversationId) ?? null }
+          : null,
+      fromAi: row.agentRunId !== null || row.conversationId !== null,
       excerpt: excerpt(row.body),
       updatedBy: userNames.get(row.updatedById) ?? null,
       updatedAt: row.updatedAt.toISOString(),

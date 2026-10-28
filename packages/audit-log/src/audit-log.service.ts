@@ -123,6 +123,7 @@ export const AUDIT_ACTIONS = [
   'experience_candidate.accepted',
   'experience_candidate.dismissed',
   'work_log.settings_changed',
+  'ai_plan.settings_changed',
   'work_session.tasks_made',
   'segment.created',
   'segment.updated',

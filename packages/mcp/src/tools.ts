@@ -88,6 +88,7 @@ import {
   searchPlaybook,
 } from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
+import { docTools, type McpDocs } from './doc-tools.js';
 import { experimentPlanningTools } from './experiment-tools.js';
 import { setupHelpTool } from './setup-help.js';
 import { updateTools } from './update-tools.js';
@@ -239,6 +240,8 @@ export interface ToolCaller {
   source: string;
   tokenId?: string | null;
   agentRunId?: string | null;
+  /** The conversation a ShipLua run answers, so what it writes links back to it. */
+  conversationId?: string | null;
 }
 
 export interface Tool {
@@ -286,6 +289,8 @@ export interface ToolDependencies {
   experiences?: McpExperiences;
   /** Only the MCP server keeps work logs; they belong to the token's owner. */
   workLog?: McpWorkLog;
+  /** Only ShipLua's own agents read and write Library docs. */
+  docs?: McpDocs;
 }
 
 export interface ToolOptions {
@@ -612,6 +617,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     ...(deps.analytics ? experimentPlanningTools(deps.analytics, deps.playbook) : []),
     ...updateTools(deps.analytics?.updateTiming?.bind(deps.analytics), deps.work, origin),
     ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
+    ...(deps.docs ? docTools(deps.docs, appUrl) : []),
   ];
 }
 

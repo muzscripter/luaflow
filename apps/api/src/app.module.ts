@@ -1012,6 +1012,7 @@ class CoreModule {
                   insights,
                   playbook: new PlaybookService(deps.db, orgs, insights),
                   memory: gameMemory,
+                  docs: new DocsService(deps.db, orgs),
                   market: new MarketService(deps.db, marketSource(deps)),
                   analytics: analyticsAgentTools({
                     query,

@@ -2,6 +2,7 @@ import { FINISH_TOOL, type AgentModel, type StepRequest, type StepResult } from 
 
 const STEP_DELAY_MS = 450;
 const PLAN_WORDS = /\b(plan|tasks?|organi[sz]e|break (it )?down|schedule|prepare)\b/i;
+const DOC_WORDS = /\b(doc|document|spec|report|write[- ]?up|brief|save_doc)\b/i;
 
 interface Read {
   name: string;
@@ -53,6 +54,38 @@ export class MockAgentModel implements AgentModel {
 
     const tasks = taskRows(reads);
     const release = releaseRow(reads);
+    if (
+      conversation &&
+      offered.has('save_doc') &&
+      !called.has('save_doc') &&
+      DOC_WORDS.test(question)
+    ) {
+      const body = [
+        '# Summary',
+        'Demo doc: no AI provider is connected, so this was filled only with records the run read.',
+        '',
+        '# Open work',
+        ...(tasks.length > 0
+          ? tasks.slice(0, 8).map((task) => `- #${task.number} ${task.title}`)
+          : ['- No open tasks were found.']),
+        ...(release ? ['', '# Next update', `- ${release.name}, ${release.percent}% ready`] : []),
+      ].join('\n');
+      return result([
+        {
+          type: 'tool_use',
+          id: 'demo_doc',
+          name: 'save_doc',
+          input: {
+            kind: /\breport\b/i.test(question) ? 'REPORT' : 'SPEC',
+            title: demoTitle(question)
+              .replace(/^Demo: /, 'Demo doc: ')
+              .slice(0, 120),
+            body,
+            ...(release ? { releaseId: release.id } : {}),
+          },
+        },
+      ]);
+    }
     if (
       conversation &&
       offered.has('draft_work_plan') &&
@@ -110,6 +143,9 @@ export class MockAgentModel implements AgentModel {
     }
     if (called.has('draft_work_plan')) {
       lines.push('It proposed a small demo plan below. Nothing changes until you accept it.');
+    }
+    if (called.has('save_doc')) {
+      lines.push('It saved a demo doc to the Library; open it from the card below.');
     }
     lines.push('Add an Anthropic API key on the server for real answers.');
     return result([

@@ -1,6 +1,8 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AcceptTaskDraftRequestSchema,
+  PlanSettingsSchema,
+  type PlanSettingsDto,
   AppError,
   CreateAgentTokenRequestSchema,
   IdSchema,
@@ -25,6 +27,7 @@ import {
   Inject,
   Param,
   Post,
+  Put,
   Req,
   Res,
 } from '@nestjs/common';
@@ -144,6 +147,26 @@ export class McpController {
   ): Promise<TaskDraftListDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.work.listDrafts(ctx) };
+  }
+
+  @Get('orgs/:orgId/plan-settings')
+  async planSettings(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<PlanSettingsDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.work.planSettings(ctx);
+  }
+
+  @Put('orgs/:orgId/plan-settings')
+  async savePlanSettings(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(PlanSettingsSchema)) body: PlanSettingsDto,
+    @Meta() meta: RequestMeta,
+  ): Promise<PlanSettingsDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.work.setPlanSettings(ctx, body, meta);
   }
 
   @Post('orgs/:orgId/task-drafts/:draftId/accept')

@@ -133,6 +133,20 @@ export const PlanTaskSchema = z
   .strict();
 export type PlanTask = z.infer<typeof PlanTaskSchema>;
 
+/**
+ * A doc a plan offers to write with it, usually the update spec. It is saved to the Library only
+ * when a person accepts the plan and keeps the doc.
+ */
+export const PlanDocSchema = z
+  .object({
+    kind: z.enum(['SPEC', 'PLAN', 'REPORT', 'DESIGN', 'NOTES']),
+    title: z.string().trim().min(1).max(120),
+    body: z.string().trim().min(1).max(20_000),
+  })
+  .strict();
+export type PlanDoc = z.infer<typeof PlanDocSchema>;
+const PlanDocsSchema = z.array(PlanDocSchema).max(3);
+
 const PlanNameSchema = z
   .string()
   .trim()
@@ -197,6 +211,8 @@ export const ReleasePlanSchema = z
     tasks: z.array(PlanTaskSchema).max(20),
     /** Present when the release is a planned game update (draft_update_plan). */
     update: UpdateDetailsSchema.optional(),
+    /** Docs to save with the plan, linked to the update and its tasks. */
+    docs: PlanDocsSchema.optional(),
   })
   .strict();
 export type ReleasePlan = z.infer<typeof ReleasePlanSchema>;
@@ -213,6 +229,7 @@ export const EventPlanSchema = z
     promotionPlan: z.string().trim().max(5000).optional(),
     objective: z.string().trim().max(500).optional(),
     tasks: z.array(PlanTaskSchema).max(20),
+    docs: PlanDocsSchema.optional(),
   })
   .strict()
   .refine((value) => Date.parse(value.endsAt) > Date.parse(value.startsAt), {
@@ -230,6 +247,7 @@ export const WorkPlanSchema = z
     releaseId: IdSchema.optional(),
     eventId: IdSchema.optional(),
     tasks: z.array(PlanTaskSchema).min(1).max(20),
+    docs: PlanDocsSchema.optional(),
   })
   .strict();
 export type WorkPlan = z.infer<typeof WorkPlanSchema>;
@@ -266,6 +284,8 @@ export const TaskDraftSchema = z.object({
     .object({ id: IdSchema, number: z.number().int(), title: z.string(), status: TaskStatusSchema })
     .nullable(),
   event: z.object({ id: IdSchema, name: z.string() }).nullable(),
+  /** Docs a plan made when accepted. */
+  createdDocs: z.array(z.object({ id: IdSchema, title: z.string(), kind: z.string() })),
   /** What accepting made: the release or event of a plan. */
   created: z
     .object({ type: z.enum(['release', 'event']), id: IdSchema, name: z.string() })
@@ -307,9 +327,31 @@ export const AcceptTaskDraftRequestSchema = z
     priority: TaskPrioritySchema.optional(),
     /** For a plan: the step numbers to create (1 is the first task). Leaving it out creates all. */
     steps: z.array(z.number().int().min(1).max(20)).min(1).max(20).optional(),
+    /** For a plan: the docs to save, by number (1 is the first). Empty skips them all. */
+    docs: z.array(z.number().int().min(1).max(3)).max(3).optional(),
+    /** NONE leaves every task unassigned ("don't assign"); SUGGESTED keeps the plan's picks. */
+    assign: z.enum(['SUGGESTED', 'NONE']).optional(),
+    /** A person's own pick for a step, which wins over the plan's; null leaves it unassigned. */
+    assignees: z
+      .array(z.object({ step: z.number().int().min(1).max(20), assigneeId: IdSchema.nullable() }))
+      .max(20)
+      .optional(),
   })
   .strict();
 export type AcceptTaskDraftRequest = z.infer<typeof AcceptTaskDraftRequestSchema>;
+
+/**
+ * How the AI plans for one member. Docs and assignee picks can be switched off; "always allow"
+ * accepts plans the AI drafts in the member's own conversations at once, with their role.
+ */
+export const PlanSettingsSchema = z
+  .object({
+    docs: z.boolean(),
+    assign: z.enum(['SUGGEST', 'NONE']),
+    autoAccept: z.boolean(),
+  })
+  .strict();
+export type PlanSettingsDto = z.infer<typeof PlanSettingsSchema>;
 
 // ───────────── Agents (server-side runs) ─────────────
 
@@ -334,6 +376,16 @@ export const AGENT_READ_TOOLS = [
     detail: 'Overdue and blocked tasks, open critical findings, upcoming releases.',
   },
   { name: 'list_tasks', label: 'Tasks', detail: 'Titles, status, assignee, due dates and labels.' },
+  {
+    name: 'list_docs',
+    label: 'Docs',
+    detail: 'Specs, plans, reports and design docs in the Library.',
+  },
+  {
+    name: 'get_doc',
+    label: 'Doc text',
+    detail: 'One doc in full, and the tasks that carry it out.',
+  },
   { name: 'get_task', label: 'Task details', detail: 'Descriptions, comments and blockers.' },
   { name: 'list_releases', label: 'Releases', detail: 'Target dates, readiness and risk.' },
   {
@@ -469,6 +521,7 @@ export const AGENT_PROPOSE_TOOLS = [
   'draft_event_plan',
   'draft_work_plan',
   'draft_update_plan',
+  'save_doc',
 ] as const;
 
 export const AgentTemplateSchema = z.enum([

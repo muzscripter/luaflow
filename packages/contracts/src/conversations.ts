@@ -6,6 +6,7 @@ import {
   AgentRunStepSchema,
   TaskDraftSchema,
 } from './agents.js';
+import { DocLinkSchema } from './docs.js';
 
 // ───────────── Conversations with the studio assistant ─────────────
 
@@ -49,11 +50,14 @@ export type AiModelsDto = z.infer<typeof AiModelsSchema>;
 /** A record an answer cites. Only records the run's tools returned can be cited. */
 export const CitedSourceSchema = z.object({
   ref: z.string(),
-  kind: z.enum(['task', 'release', 'event', 'finding', 'experience', 'metric', 'playbook']),
+  kind: z.enum(['task', 'release', 'event', 'finding', 'experience', 'metric', 'playbook', 'doc']),
   label: z.string(),
   target: z.record(z.string(), z.union([z.string(), z.number()])),
 });
 export type CitedSourceDto = z.infer<typeof CitedSourceSchema>;
+
+/** Library docs dragged or picked into a message; the assistant reads them as data. */
+const AttachedDocsSchema = z.array(IdSchema).max(5, 'Attach up to 5 docs');
 
 /** What a conversation is about. The assistant reads these first; all are optional. */
 export const ConversationContextSchema = z.object({
@@ -70,11 +74,14 @@ export const StartConversationRequestSchema = z
     releaseId: IdSchema.optional(),
     eventId: IdSchema.optional(),
     model: ModelIdSchema.optional(),
+    docIds: AttachedDocsSchema.optional(),
   })
   .strict();
 export type StartConversationRequest = z.infer<typeof StartConversationRequestSchema>;
 
-export const SendMessageRequestSchema = z.object({ text: MessageTextSchema }).strict();
+export const SendMessageRequestSchema = z
+  .object({ text: MessageTextSchema, docIds: AttachedDocsSchema.optional() })
+  .strict();
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
 
 export const ConversationTitleSchema = z
@@ -144,6 +151,10 @@ export const ConversationMessageSchema = z.object({
   run: ConversationRunSchema.nullable(),
   /** Proposals the answer made, waiting for a person or already decided. */
   drafts: z.array(TaskDraftSchema),
+  /** Docs the answer saved to the Library. */
+  docs: z.array(DocLinkSchema),
+  /** Docs the member attached to their message. */
+  attachments: z.array(DocLinkSchema),
   /** True when the message is older than what the model still sees. */
   compacted: z.boolean(),
   /** True when the member restored an earlier checkpoint and the model no longer reads it. */
