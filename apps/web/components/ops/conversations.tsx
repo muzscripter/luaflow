@@ -416,7 +416,7 @@ function ContextBar({
   disabled?: boolean;
 }) {
   const lookups = useWorkLookups();
-  const select = 'w-auto max-w-44 [&>select]:h-7 [&>select]:text-xs';
+  const select = 'w-auto max-w-44 [&_.field-select]:h-7 [&_.field-select]:text-xs';
   // Only offer a release or event when there is one to pick, so a new studio sees one choice.
   const releases = lookups.releases.filter(
     (r) => r.status === 'PLANNED' || r.status === 'IN_PROGRESS' || r.id === value.releaseId,

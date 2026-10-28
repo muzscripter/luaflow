@@ -20,6 +20,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/field';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
@@ -323,7 +324,7 @@ function ConnectionRow({
           </span>
         ))}
         {can('connection.create') && unlinked.length > 0 ? (
-          <select
+          <Select
             aria-label={`Link ${connection.label} to an experience`}
             value=""
             disabled={link.isPending}
@@ -332,7 +333,7 @@ function ConnectionRow({
                 link.mutate({ projectId: event.target.value, linked: false });
               }
             }}
-            className="h-6 rounded-sm bg-bg-subtle px-1.5 text-xs text-fg-2 hairline"
+            className="w-fit [&_.field-select]:h-6 [&_.field-select]:w-auto [&_.field-select]:rounded-sm [&_.field-select]:px-1.5 [&_.field-select]:text-xs [&_.field-select]:text-fg-2"
           >
             <option value="">Link experience…</option>
             {unlinked.map((project) => (
@@ -340,7 +341,7 @@ function ConnectionRow({
                 {project.name}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
       </div>
       {error ? (

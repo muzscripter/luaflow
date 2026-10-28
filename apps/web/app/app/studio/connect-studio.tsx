@@ -11,12 +11,11 @@ import { Wordmark } from '@/components/brand';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { CodeInput } from '@/components/ui/code-input';
-import { Field } from '@/components/ui/field';
+import { Field, Select } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatStudioCode } from '@/lib/studio';
 import { keys, useMe, useOrgs } from '@/lib/queries';
 
-const selectClass = 'h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline';
 /** Select value for "add the open game as a new experience". */
 const ADD_NEW = 'add-new';
 
@@ -194,9 +193,8 @@ export function ConnectStudio() {
                   ) : null}
                   {allowed.length > 1 ? (
                     <Field label="Workspace" htmlFor="studio-org">
-                      <select
+                      <Select
                         id="studio-org"
-                        className={selectClass}
                         value={org?.org.id ?? ''}
                         onChange={(event) => {
                           setOrgId(event.target.value);
@@ -208,7 +206,7 @@ export function ConnectStudio() {
                             {item.org.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </Field>
                   ) : null}
                   {projects.data && active.length === 0 && !canAdd ? (
@@ -224,9 +222,8 @@ export function ConnectStudio() {
                     </p>
                   ) : (
                     <Field label="Experience" htmlFor="studio-project">
-                      <select
+                      <Select
                         id="studio-project"
-                        className={selectClass}
                         value={choice ?? ''}
                         onChange={(event) => setProjectId(event.target.value)}
                         disabled={!projects.data}
@@ -239,7 +236,7 @@ export function ConnectStudio() {
                             {p.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </Field>
                   )}
                   {openGame?.match ? (

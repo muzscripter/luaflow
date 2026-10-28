@@ -9,7 +9,7 @@ import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Field, Textarea } from '@/components/ui/field';
+import { Field, Select, Textarea } from '@/components/ui/field';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { splitCsv, splitPasted } from '@/lib/feedback';
@@ -195,18 +195,17 @@ function AddFeedback({ project }: { project: ProjectDto }) {
     <Panel title="Add feedback">
       <form onSubmit={onSubmit} className="space-y-3">
         <Field label="Where it came from" htmlFor="feedback-source">
-          <select
+          <Select
             id="feedback-source"
             value={source}
             onChange={(event) => setSource(event.target.value as FeedbackSourceDto)}
-            className="h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline"
           >
             {SOURCES.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         {fileItems ? (
           <div className="flex items-center justify-between gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm hairline">

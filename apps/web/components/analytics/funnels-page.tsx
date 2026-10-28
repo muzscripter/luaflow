@@ -326,7 +326,7 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
             return (
               <li
                 key={step.key}
-                className="flex flex-wrap items-start gap-2 px-4 py-3 [&_input]:h-8 [&_input]:text-xs [&_select]:h-8 [&_select]:text-xs"
+                className="flex flex-wrap items-start gap-2 px-4 py-3 [&_input]:h-8 [&_input]:text-xs [&_.field-select]:h-8 [&_.field-select]:text-xs"
               >
                 <span className="mt-1.5 flex size-5 shrink-0 items-center justify-center rounded-sm bg-surface-3 font-mono text-2xs text-fg-2">
                   {index + 1}

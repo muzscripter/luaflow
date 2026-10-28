@@ -143,7 +143,7 @@ export default function LogsPage() {
                 aria-label="Source"
                 value={category}
                 onChange={(event) => setParam('category', event.target.value)}
-                className="w-52 [&_select]:h-8 [&_select]:text-[13px]"
+                className="w-52 [&_.field-select]:h-8 [&_.field-select]:text-[13px]"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
