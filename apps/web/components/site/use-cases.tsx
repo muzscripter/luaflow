@@ -10,7 +10,7 @@ import Link from 'next/link';
 
 /*
  * Homepage and docs: what shipLua does, in small words. Each card is a real job a Roblox studio
- * has, the plain question behind it, and what shipLua does about it. The Coordinator is still
+ * has, the plain question behind it, and what shipLua does about it. The update planner is still
  * being built, so it says "Coming soon" until it ships.
  */
 
@@ -38,7 +38,7 @@ export const USE_CASES = [
     title: 'LiveOps without a hire',
     ask: 'What should my next update be?',
     body: 'Plan events and updates in one place. The AI drafts the plan and the tasks; you say yes before anything happens.',
-    soon: 'Coordinator coming soon',
+    soon: 'Update planner coming soon',
   },
   {
     icon: ShieldCheck,

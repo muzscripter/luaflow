@@ -5,11 +5,9 @@ import { CalendarRange } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
-import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
-import { QueryState } from '@/components/app/query-state';
+import { CardGridSkeleton, QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
-import { Skeleton } from '@/components/ui/misc';
 import { EventCalendar, NewEventDialog } from '@/components/work/liveops-parts';
 import { ReleaseBar } from '@/components/work/release-parts';
 import { useWorkLookups } from '@/components/work/task-parts';
@@ -85,20 +83,26 @@ export default function LiveOpsPage() {
           body: 'Events and seasons on one calendar, with the prep tasks that have to be done before they start.',
           href: '/docs/liveops',
         }}
-        description={
-          <>
-            Events, sales and seasons on one calendar, each with its owner, prep tasks and
-            readiness. <LearnMore href="/docs/liveops" />
-          </>
-        }
+        description="Events, sales and seasons on one calendar, each with its owner, prep tasks and readiness."
         actions={<NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />}
       />
       <PageBody className="space-y-8">
-        <QueryState query={events} loading={<Skeleton className="h-64 w-full" />}>
+        <QueryState
+          query={events}
+          loading={
+            <CardGridSkeleton cards={4} className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8" />
+          }
+        >
           {(items) => {
             if (items.length === 0) {
               return (
-                <EmptyState icon={CalendarRange} title="No events planned">
+                <EmptyState
+                  icon={CalendarRange}
+                  title="No events planned"
+                  action={
+                    <NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />
+                  }
+                >
                   Add your next event with its dates and owner, then link the tasks it needs.
                   shipLua shows how ready it is and reminds you on the Overview before it starts.
                 </EmptyState>

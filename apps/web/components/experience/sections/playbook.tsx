@@ -255,6 +255,20 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
           toast({
             title: 'The answer was not saved',
             description: error instanceof ApiError ? error.body.message : 'Try again.',
+            tone: 'error',
+          }),
+      },
+    );
+  const acceptSuggestion = (itemId: string, value: PlaybookAnswerValueDto) =>
+    save.mutate(
+      { itemId, answer: value },
+      {
+        onSuccess: () => toast.success('Suggestion accepted'),
+        onError: (error) =>
+          toast({
+            title: 'The answer was not saved',
+            description: error instanceof ApiError ? error.body.message : 'Try again.',
+            tone: 'error',
           }),
       },
     );
@@ -272,15 +286,33 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
         suggestion={item}
         trait={trait}
         disabled={!canAnswer}
-        onAccept={() => answer(itemId, item.answer)}
-        onDismiss={() => dismiss.mutate(itemId)}
+        onAccept={() => acceptSuggestion(itemId, item.answer)}
+        onDismiss={() =>
+          dismiss.mutate(itemId, {
+            onSuccess: () => toast.success('Suggestion dismissed'),
+            onError: (error) =>
+              toast({
+                title: 'Could not dismiss',
+                description: error instanceof ApiError ? error.body.message : 'Try again.',
+                tone: 'error',
+              }),
+          })
+        }
       />
     ) : null;
   };
   const acceptAll = async () => {
+    let accepted = 0;
     for (const item of data.suggestions) {
-      await save.mutateAsync({ itemId: item.itemId, answer: item.answer }).catch(() => null);
+      try {
+        await save.mutateAsync({ itemId: item.itemId, answer: item.answer });
+        accepted += 1;
+      } catch {
+        // Keep going; toast below reports how many landed.
+      }
     }
+    if (accepted > 0) toast.success(`Accepted ${accepted} suggestion${accepted === 1 ? '' : 's'}`);
+    else toast.error('Could not accept suggestions');
   };
 
   const fill = <FillPanel data={data} canAnswer={canAnswer} onAcceptAll={() => void acceptAll()} />;

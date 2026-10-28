@@ -6,7 +6,9 @@ import {
   CreateOrgRequestSchema,
   LoginRequestSchema,
   OrgSlugSchema,
+  ROBLOX_RECONNECT_PROMPT,
   SignupRequestSchema,
+  StartOAuthRequestSchema,
 } from './index.js';
 
 describe('contracts', () => {
@@ -68,5 +70,16 @@ describe('admin invite creation', () => {
     expect(AdminCreateAccessInviteRequestSchema.safeParse({ ...input, maxUses: 2 }).success).toBe(
       false,
     );
+  });
+});
+
+describe('Roblox OAuth reconnect prompt', () => {
+  it('accepts login consent select_account and rejects consent alone', () => {
+    const base = { returnTo: '/app/studio/experiences/x/integration' };
+    expect(StartOAuthRequestSchema.parse({ ...base, prompt: ROBLOX_RECONNECT_PROMPT }).prompt).toBe(
+      'login consent select_account',
+    );
+    expect(StartOAuthRequestSchema.safeParse({ ...base, prompt: 'consent' }).success).toBe(false);
+    expect(StartOAuthRequestSchema.safeParse(base).success).toBe(true);
   });
 });
