@@ -45,7 +45,7 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
     queryFn: () => apiFetch<SignupMode>('/auth/signup-mode'),
     staleTime: 60_000,
   });
-  const inviteOnly = mode.data?.inviteOnly ?? false;
+  const inviteOnly = mode.data?.inviteOnly ?? true;
   const shown = open || inviteOnly || Boolean(code) || Boolean(error);
 
   if (!shown) {
@@ -65,7 +65,7 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
       htmlFor="accessCode"
       hint={
         inviteOnly
-          ? 'ShipLua is invite-only for now. Use the code from your invite or a friend’s referral.'
+          ? 'ShipLua is invite-only for now. Use a valid, unused code from your invite.'
           : 'Optional. A friend’s referral code or an invite from the ShipLua team.'
       }
       error={error}

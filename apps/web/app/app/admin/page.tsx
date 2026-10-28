@@ -969,7 +969,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
     create.mutate({
       label: formText(form, 'label'),
       email: email || null,
-      maxUses: Number(formText(form, 'uses')),
+      maxUses: 1,
       expiresInDays: days ? Number(days) : null,
     });
   }
@@ -992,7 +992,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
       >
         <p className="text-sm text-fg-2">
           {inviteOnly
-            ? 'Invite-only. New accounts need an invite below, a member’s referral code, or an invitation from a studio. Existing accounts are not affected.'
+            ? 'Invite-only. New accounts need a valid, unused invite code created below. Existing accounts are not affected.'
             : 'Open. Anyone can create an account; referral codes still count.'}
         </p>
         {inviteForm ? (
@@ -1000,7 +1000,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
             <p className="text-sm text-fg-2">
               {inviteOnly
                 ? 'Open sign-up to everyone again? Existing accounts are unchanged.'
-                : 'Make sign-up invite-only? New accounts will need an invite, a referral code or a studio invitation.'}
+                : 'Make sign-up invite-only? New accounts will need a valid, unused invite code.'}
             </p>
             <Field
               label="Reason (at least 8 characters; goes in the audit log)"
@@ -1047,17 +1047,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
           <Field label="Only for this email (optional)" htmlFor="invite-email">
             <Input id="invite-email" name="email" type="email" />
           </Field>
-          <Field label="How many people can use it" htmlFor="invite-uses">
-            <Input
-              id="invite-uses"
-              name="uses"
-              type="number"
-              min={1}
-              max={500}
-              defaultValue={1}
-              required
-            />
-          </Field>
+          <p className="text-sm text-fg-2">Each invite can create one account.</p>
           <Field label="Expires after (days, optional)" htmlFor="invite-days">
             <Input id="invite-days" name="days" type="number" min={1} max={365} defaultValue={14} />
           </Field>

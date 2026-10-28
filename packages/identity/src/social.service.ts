@@ -207,11 +207,14 @@ export class SocialSignInService {
         );
         return { kind: 'signed_in', issued, next };
       } catch (error) {
-        throw this.conflictToSignInError(error, next);
+        // Invite-only signup continues on the form so the user can supply a code.
+        if (!(error instanceof AppError) || error.code !== 'forbidden') {
+          throw this.conflictToSignInError(error, next);
+        }
       }
     }
 
-    // No email to go on (Roblox): park the verified identity and ask for one.
+    // New identities must complete the signup form, including the invite gate.
     const ticket = generateToken(32);
     await this.db.signupTicket.create({
       data: {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AdminCreateAccessInviteRequestSchema,
   UniverseIdSchema,
   ContactRequestSchema,
   CreateOrgRequestSchema,
@@ -57,5 +58,15 @@ describe('universe ids', () => {
     expect(UniverseIdSchema.safeParse('abc').success).toBe(false);
     expect(UniverseIdSchema.safeParse('9223372036854775808').success).toBe(false);
     expect(UniverseIdSchema.safeParse('994732206').success).toBe(true);
+  });
+});
+
+describe('admin invite creation', () => {
+  it('defaults to one use and rejects reusable codes', () => {
+    const input = { label: 'Beta tester', email: null, expiresInDays: 7 };
+    expect(AdminCreateAccessInviteRequestSchema.parse(input).maxUses).toBe(1);
+    expect(AdminCreateAccessInviteRequestSchema.safeParse({ ...input, maxUses: 2 }).success).toBe(
+      false,
+    );
   });
 });

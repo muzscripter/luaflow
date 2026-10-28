@@ -41,6 +41,26 @@ async function passTwoStep(client: Client) {
 }
 
 describe('platform admin API', () => {
+  it('requires an invite by default and rolls back refused accounts', async () => {
+    await t.db.featureFlag.deleteMany({ where: { key: 'invite_only' } });
+    try {
+      expect((await call(t, null, 'GET', '/v1/auth/signup-mode')).json()).toEqual({
+        inviteOnly: true,
+      });
+      const email = uniqueEmail();
+      const response = await call(t, null, 'POST', '/v1/auth/signup', {
+        email,
+        password: PASSWORD,
+        displayName: 'Blocked',
+      });
+      expect(response.statusCode).toBe(403);
+      expect(response.cookies).toHaveLength(0);
+      expect(await t.db.user.findUnique({ where: { email } })).toBeNull();
+    } finally {
+      await t.db.featureFlag.create({ data: { key: 'invite_only', enabled: false } });
+    }
+  });
+
   it('hides itself from everyone else and needs two-step sign-in', async () => {
     const member = await signup(t);
     expect((await call(t, member, 'GET', '/v1/admin/me')).statusCode).toBe(404);
@@ -241,6 +261,18 @@ describe('platform admin API', () => {
       inviteOnly: false,
     });
 
+    const inviteBody = { label: 'Tester', email: null, maxUses: 1, expiresInDays: 7 };
+    expect((await call(t, null, 'POST', '/v1/admin/access/invites', inviteBody)).statusCode).toBe(
+      401,
+    );
+    expect((await call(t, member, 'POST', '/v1/admin/access/invites', inviteBody)).statusCode).toBe(
+      404,
+    );
+    expect(
+      (await call(t, admin, 'POST', '/v1/admin/access/invites', { ...inviteBody, maxUses: 2 }))
+        .statusCode,
+    ).toBe(400);
+
     const on = await call(t, admin, 'PUT', '/v1/admin/access/invite-only', {
       enabled: true,
       reason: 'Closed beta for the first testers',
@@ -263,15 +295,14 @@ describe('platform admin API', () => {
     expect((await signupWith(uniqueEmail(), code)).statusCode).toBe(201);
     expect((await signupWith(uniqueEmail(), code)).statusCode).toBe(400);
 
-    // A member's referral code also lets a friend in.
+    // Reusable referral codes do not authorize account creation.
     const referral = await call(t, member, 'POST', '/v1/auth/referral');
     expect(referral.statusCode, referral.body).toBe(201);
     const mine = referral.json<{ code: string; link: string }>();
     expect(mine.link).toContain(`/signup?invite=${mine.code}`);
-    expect((await signupWith(uniqueEmail(), mine.code)).statusCode).toBe(201);
+    expect((await signupWith(uniqueEmail(), mine.code)).statusCode).toBe(400);
     const access = await call(t, admin, 'GET', '/v1/admin/access');
     expect(access.json()).toMatchObject({ inviteOnly: true });
-    expect(access.json<{ referrals: { status: string }[] }>().referrals[0]?.status).toBe('PENDING');
 
     await call(t, admin, 'PUT', '/v1/admin/access/invite-only', {
       enabled: false,
