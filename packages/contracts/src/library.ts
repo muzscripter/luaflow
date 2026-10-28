@@ -220,3 +220,57 @@ export type UpdateMembershipProfileRequest = z.infer<typeof UpdateMembershipProf
 
 export const MembershipProfileSchema = z.object({ title: z.string().nullable() });
 export type MembershipProfileDto = z.infer<typeof MembershipProfileSchema>;
+
+// ───────────── Member profile: contributions and milestones ─────────────
+
+export const CONTRIBUTION_KINDS = [
+  'task_created',
+  'task_completed',
+  'comment',
+  'release_created',
+  'release_shipped',
+  'event_planned',
+  'doc_written',
+  'agent_message',
+] as const;
+export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];
+
+export const MemberUserParamsSchema = z.object({ orgId: z.uuid(), userId: z.uuid() }).strict();
+
+export interface ContributionDayDto {
+  /** YYYY-MM-DD in UTC. */
+  day: string;
+  count: number;
+}
+
+/** One member's activity in one studio over the last year, counted from real records. */
+export interface ContributionsDto {
+  user: { id: string; displayName: string; username: string | null; title: string | null };
+  from: string;
+  to: string;
+  days: ContributionDayDto[];
+  total: number;
+  byKind: Record<ContributionKind, number>;
+  currentStreak: number;
+  longestStreak: number;
+  busiestDay: ContributionDayDto | null;
+}
+
+export const CCU_MILESTONES = [100, 1_000, 10_000, 100_000, 1_000_000] as const;
+
+export interface GameMilestonesDto {
+  projectId: string;
+  name: string;
+  universeId: string | null;
+  /** False when Market has no readings for this game yet. */
+  tracked: boolean;
+  highestPeak: number | null;
+  highestPeakDay: string | null;
+  /** Daily peak players over the last year, oldest first. */
+  history: { day: string; peak: number }[];
+  milestones: { threshold: number; reachedOn: string | null }[];
+}
+
+export interface StudioMilestonesDto {
+  games: GameMilestonesDto[];
+}
