@@ -8,13 +8,7 @@ const Currency = z
   .trim()
   .regex(/^[A-Z]{3}$/, 'Use a three-letter currency code');
 
-export const FundingSpendCategorySchema = z.enum([
-  'UPDATE',
-  'ADS',
-  'CONTRACTOR',
-  'TOOLS',
-  'OTHER',
-]);
+export const FundingSpendCategorySchema = z.enum(['UPDATE', 'ADS', 'CONTRACTOR', 'TOOLS', 'OTHER']);
 export type FundingSpendCategory = z.infer<typeof FundingSpendCategorySchema>;
 
 export const FUNDING_SPEND_CATEGORY_LABELS: Record<FundingSpendCategory, string> = {
@@ -36,10 +30,10 @@ export const CreateFundingBudgetRequestSchema = z
     alertThresholdPct: z.number().int().min(1).max(100).optional(),
   })
   .strict()
-  .refine(
-    (v) => !v.periodStartsOn || !v.periodEndsOn || v.periodStartsOn <= v.periodEndsOn,
-    { message: 'The end date is before the start date', path: ['periodEndsOn'] },
-  );
+  .refine((v) => !v.periodStartsOn || !v.periodEndsOn || v.periodStartsOn <= v.periodEndsOn, {
+    message: 'The end date is before the start date',
+    path: ['periodEndsOn'],
+  });
 export type CreateFundingBudgetRequest = z.infer<typeof CreateFundingBudgetRequestSchema>;
 
 export const UpdateFundingBudgetRequestSchema = z
@@ -54,10 +48,10 @@ export const UpdateFundingBudgetRequestSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'Provide at least one field to update' })
-  .refine(
-    (v) => !v.periodStartsOn || !v.periodEndsOn || v.periodStartsOn <= v.periodEndsOn,
-    { message: 'The end date is before the start date', path: ['periodEndsOn'] },
-  );
+  .refine((v) => !v.periodStartsOn || !v.periodEndsOn || v.periodStartsOn <= v.periodEndsOn, {
+    message: 'The end date is before the start date',
+    path: ['periodEndsOn'],
+  });
 export type UpdateFundingBudgetRequest = z.infer<typeof UpdateFundingBudgetRequestSchema>;
 
 export const CreateFundingSpendRequestSchema = z

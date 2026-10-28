@@ -95,9 +95,7 @@ export class FundingService {
         );
       }
 
-      const budgetDtos = budgets.map((row) =>
-        toBudgetDto(row, spendByBudget.get(row.id) ?? 0),
-      );
+      const budgetDtos = budgets.map((row) => toBudgetDto(row, spendByBudget.get(row.id) ?? 0));
       const spend = spendRows.map(toSpendDto);
       const revenue = await loadRevenue(tx, orgId, project.id);
 
@@ -194,9 +192,7 @@ export class FundingService {
       if (!existing) throw new AppError('not_found', BUDGET_NOT_FOUND);
 
       const periodStartsOn =
-        input.periodStartsOn !== undefined
-          ? date(input.periodStartsOn)
-          : existing.periodStartsOn;
+        input.periodStartsOn !== undefined ? date(input.periodStartsOn) : existing.periodStartsOn;
       const periodEndsOn =
         input.periodEndsOn !== undefined ? date(input.periodEndsOn) : existing.periodEndsOn;
       if (periodStartsOn && periodEndsOn && periodEndsOn < periodStartsOn) {
@@ -494,11 +490,7 @@ async function optionalTask(
   return task;
 }
 
-async function sumSpend(
-  tx: TransactionClient,
-  orgId: string,
-  budgetId: string,
-): Promise<number> {
+async function sumSpend(tx: TransactionClient, orgId: string, budgetId: string): Promise<number> {
   const agg = await tx.fundingSpendEntry.aggregate({
     where: { orgId, budgetId },
     _sum: { amount: true },

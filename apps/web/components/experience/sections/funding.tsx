@@ -97,7 +97,10 @@ function FundingBody({ data, canEdit }: { data: FundingOverviewDto; canEdit: boo
         ) : (
           <ul className="divide-y divide-line rounded-lg hairline">
             {data.budgets.map((budget) => (
-              <li key={budget.id} className="flex flex-wrap items-start justify-between gap-3 px-3 py-3">
+              <li
+                key={budget.id}
+                className="flex flex-wrap items-start justify-between gap-3 px-3 py-3"
+              >
                 <div className="min-w-0 space-y-1">
                   <p className="truncate text-sm font-medium text-fg">{budget.name}</p>
                   <p className="text-xs text-fg-3 tabular-nums">
@@ -147,9 +150,7 @@ function FundingBody({ data, canEdit }: { data: FundingOverviewDto; canEdit: boo
             </Button>
           ) : null}
         </div>
-        {spendForm ? (
-          <SpendForm budgets={data.budgets} onDone={() => setSpendForm(false)} />
-        ) : null}
+        {spendForm ? <SpendForm budgets={data.budgets} onDone={() => setSpendForm(false)} /> : null}
         {data.spend.length === 0 ? (
           spendForm ? null : (
             <EmptyState icon={PiggyBank} title="No spend recorded">
@@ -317,13 +318,7 @@ function SpendTable({
   );
 }
 
-function BudgetForm({
-  budget,
-  onDone,
-}: {
-  budget: FundingBudgetDto | null;
-  onDone: () => void;
-}) {
+function BudgetForm({ budget, onDone }: { budget: FundingBudgetDto | null; onDone: () => void }) {
   const { org, csrfToken } = useOrg();
   const { project } = useExperience();
   const { createBudget, updateBudget, removeBudget } = useFundingMutations(
@@ -423,7 +418,13 @@ function BudgetForm({
         </Field>
       </div>
       <Field label="Notes" htmlFor={id('notes')}>
-        <Textarea id={id('notes')} name="notes" rows={2} maxLength={2000} defaultValue={budget?.notes ?? ''} />
+        <Textarea
+          id={id('notes')}
+          name="notes"
+          rows={2}
+          maxLength={2000}
+          defaultValue={budget?.notes ?? ''}
+        />
       </Field>
       <FormError
         message={
@@ -462,13 +463,7 @@ function BudgetForm({
   );
 }
 
-function SpendForm({
-  budgets,
-  onDone,
-}: {
-  budgets: FundingBudgetDto[];
-  onDone: () => void;
-}) {
+function SpendForm({ budgets, onDone }: { budgets: FundingBudgetDto[]; onDone: () => void }) {
   const { org, csrfToken } = useOrg();
   const { project } = useExperience();
   const { createSpend } = useFundingMutations(org.id, project.id, csrfToken);
