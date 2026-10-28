@@ -1,3 +1,4 @@
+import { base32Decode, totpCode, totpStep } from '@luaflow/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   PASSWORD,
@@ -47,10 +48,34 @@ describe('platform admin API', () => {
     adminClient = admin;
     const noMfa = await call(t, admin, 'GET', '/v1/admin/me');
     expect(noMfa.statusCode).toBe(403);
-    await passTwoStep(admin);
+    expect(noMfa.json()).toMatchObject({
+      error: { code: 'forbidden', message: expect.stringMatching(/two-step/i) },
+    });
+
+    // Real enroll (not a DB stamp): confirm marks this session MFA-verified for admin.
+    const setup = await call(t, admin, 'POST', '/v1/auth/mfa/setup');
+    expect(setup.statusCode).toBe(201);
+    const key = base32Decode(setup.json<{ secret: string }>().secret);
+    const confirm = await call(t, admin, 'POST', '/v1/auth/mfa/confirm', {
+      code: totpCode(key, totpStep(new Date())),
+    });
+    expect(confirm.statusCode, confirm.body).toBe(200);
+    expect((await call(t, admin, 'GET', '/v1/auth/mfa')).json()).toMatchObject({
+      enabled: true,
+      pendingSetup: false,
+    });
     const me = await call(t, admin, 'GET', '/v1/admin/me');
     expect(me.statusCode, me.body).toBe(200);
     expect(me.json()).toEqual({ email: ADMIN_EMAIL });
+
+    // Non-admin with MFA still gets 404 (not a signal that the area exists).
+    const other = await signup(t, uniqueEmail());
+    await t.db.user.update({
+      where: { id: other.userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    await passTwoStep(other);
+    expect((await call(t, other, 'GET', '/v1/admin/me')).statusCode).toBe(404);
   });
 
   it('grants credits with confirmation, freezes AI, suspends users and runs the kill switch', async () => {
@@ -190,6 +215,21 @@ describe('platform admin API', () => {
         })
       ).statusCode,
     ).toBe(404);
+
+    const tooShort = await call(t, admin, 'PUT', '/v1/admin/access/invite-only', {
+      enabled: true,
+      reason: 'beta',
+    });
+    expect(tooShort.statusCode).toBe(400);
+    expect(tooShort.json()).toMatchObject({
+      error: {
+        code: 'validation_failed',
+        details: [{ path: 'reason', message: expect.stringMatching(/few words|8/i) }],
+      },
+    });
+    expect((await call(t, null, 'GET', '/v1/auth/signup-mode')).json()).toEqual({
+      inviteOnly: false,
+    });
 
     const on = await call(t, admin, 'PUT', '/v1/admin/access/invite-only', {
       enabled: true,

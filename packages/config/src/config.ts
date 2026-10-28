@@ -291,6 +291,13 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (env.LOCAL_DEV_KMS_KEY && env.SHIPLUA_KMS_KEYS.length > 0) {
     problems.push('SHIPLUA_KMS_KEYS: set it or LOCAL_DEV_KMS_KEY, not both');
   }
+  // Production must have a real key service: without it MFA and stored Roblox secrets silently
+  // look "off" in the UI. Fail boot instead of running half-configured.
+  if (isProduction && env.SHIPLUA_KMS_KEYS.length === 0) {
+    problems.push(
+      'SHIPLUA_KMS_KEYS: required in production (two-step sign-in and encrypted secrets)',
+    );
+  }
   const hasOAuthClient = Boolean(env.ROBLOX_OAUTH_CLIENT_ID && env.ROBLOX_OAUTH_CLIENT_SECRET);
   const robloxAdapter =
     env.ROBLOX_ADAPTER ?? (hasOAuthClient ? 'http' : isProduction ? 'off' : 'mock');

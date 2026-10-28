@@ -49,11 +49,24 @@ describe('two-step sign-in API', () => {
     expect((await call(t, client, 'GET', '/v1/auth/mfa')).json()).toMatchObject({
       enabled: false,
       available: true,
+      pendingSetup: false,
     });
-    const { codes } = await enroll(client);
+    const started = await call(t, client, 'POST', '/v1/auth/mfa/setup');
+    expect(started.statusCode).toBe(201);
+    expect((await call(t, client, 'GET', '/v1/auth/mfa')).json()).toMatchObject({
+      enabled: false,
+      pendingSetup: true,
+    });
+    const key = base32Decode(started.json<{ secret: string }>().secret);
+    const confirm = await call(t, client, 'POST', '/v1/auth/mfa/confirm', {
+      code: totpCode(key, totpStep(new Date())),
+    });
+    expect(confirm.statusCode).toBe(200);
+    const codes = confirm.json<{ recoveryCodes: string[] }>().recoveryCodes;
     expect(codes).toHaveLength(10);
     expect((await call(t, client, 'GET', '/v1/auth/mfa')).json()).toMatchObject({
       enabled: true,
+      pendingSetup: false,
       recoveryCodesRemaining: 10,
     });
 
@@ -108,5 +121,24 @@ describe('two-step sign-in API', () => {
     const logs = t.logs.join('\n');
     expect(logs).not.toContain(codes[0]);
     expect(logs).not.toMatch(/otpauth:/);
+  });
+
+  it('reports unavailable and refuses setup when there is no key service', async () => {
+    const bare = await startTestApp({}, { kms: null });
+    try {
+      const client = await signup(bare);
+      expect((await call(bare, client, 'GET', '/v1/auth/mfa')).json()).toMatchObject({
+        available: false,
+        enabled: false,
+        pendingSetup: false,
+      });
+      const setup = await call(bare, client, 'POST', '/v1/auth/mfa/setup');
+      expect(setup.statusCode).toBe(503);
+      expect(setup.json()).toMatchObject({
+        error: { code: 'provider_unavailable' },
+      });
+    } finally {
+      await bare.close();
+    }
   });
 });
