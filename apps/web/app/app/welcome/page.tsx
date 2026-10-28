@@ -24,6 +24,8 @@ export default function WelcomePage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [jobRole, setJobRole] = useState(me.data?.user.jobRole ?? '');
+  const [startWith, setStartWith] = useState(me.data?.user.startWith ?? '');
   const user = me.data?.user;
   if (!user) return null;
   const name = splitName(user.displayName);
@@ -31,10 +33,20 @@ export default function WelcomePage() {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const displayName = [formText(form, 'firstName'), formText(form, 'lastName')]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(' ');
+    const firstName = formText(form, 'firstName').trim();
+    const lastName = formText(form, 'lastName').trim();
+    const displayName = [firstName, lastName].filter(Boolean).join(' ');
+    const role = formText(form, 'jobRole');
+    const start = formText(form, 'startWith');
+    const local: Record<string, string> = {};
+    if (!firstName) local.firstName = 'Add your first name.';
+    if (!role) local.jobRole = 'Pick the role that fits you best.';
+    if (!start) local.startWith = 'Pick where you’d like to start.';
+    if (Object.keys(local).length > 0) {
+      setFieldErrors(local);
+      setError(null);
+      return;
+    }
     setPending(true);
     setError(null);
     setFieldErrors({});
@@ -43,8 +55,8 @@ export default function WelcomePage() {
         method: 'PATCH',
         body: {
           displayName,
-          jobRole: formText(form, 'jobRole'),
-          startWith: formText(form, 'startWith'),
+          jobRole: role,
+          startWith: start,
           productNews: form.get('productNews') === 'on',
           onboarded: true,
         },
@@ -72,18 +84,26 @@ export default function WelcomePage() {
     <OnboardingFrame step="Step 1 of 2">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Let’s get to know you</h1>
       <p className="mt-2 text-sm text-fg-2">So shipLua can start you in the right place.</p>
-      <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
+      <form noValidate onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
         <FormError message={error} />
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-          <Field label="First name" htmlFor="firstName" error={fieldErrors.displayName}>
+          <Field
+            label="First name"
+            htmlFor="firstName"
+            required
+            error={fieldErrors.firstName ?? fieldErrors.displayName}
+          >
             <Input
               id="firstName"
               name="firstName"
               autoComplete="given-name"
-              required
               maxLength={50}
               defaultValue={name.first}
               autoFocus
+              aria-invalid={fieldErrors.firstName || fieldErrors.displayName ? true : undefined}
+              aria-describedby={
+                fieldErrors.firstName || fieldErrors.displayName ? 'firstName-error' : undefined
+              }
             />
           </Field>
           <Field label="Last name" htmlFor="lastName">
@@ -96,8 +116,22 @@ export default function WelcomePage() {
             />
           </Field>
         </div>
-        <Field label="What’s your role?" htmlFor="jobRole" error={fieldErrors.jobRole}>
-          <Select id="jobRole" name="jobRole" required defaultValue={user.jobRole ?? ''}>
+        <Field label="What’s your role?" htmlFor="jobRole" required error={fieldErrors.jobRole}>
+          <Select
+            id="jobRole"
+            name="jobRole"
+            value={jobRole}
+            onChange={(event) => {
+              setJobRole(event.target.value);
+              setFieldErrors((current) => {
+                if (!current.jobRole) return current;
+                const { jobRole: _removed, ...rest } = current;
+                return rest;
+              });
+            }}
+            aria-invalid={fieldErrors.jobRole ? true : undefined}
+            aria-describedby={fieldErrors.jobRole ? 'jobRole-error' : undefined}
+          >
             <option value="" disabled>
               Select a role
             </option>
@@ -111,9 +145,24 @@ export default function WelcomePage() {
         <Field
           label="Where would you like to start?"
           htmlFor="startWith"
+          required
           error={fieldErrors.startWith}
         >
-          <Select id="startWith" name="startWith" required defaultValue={user.startWith ?? ''}>
+          <Select
+            id="startWith"
+            name="startWith"
+            value={startWith}
+            onChange={(event) => {
+              setStartWith(event.target.value);
+              setFieldErrors((current) => {
+                if (!current.startWith) return current;
+                const { startWith: _removed, ...rest } = current;
+                return rest;
+              });
+            }}
+            aria-invalid={fieldErrors.startWith ? true : undefined}
+            aria-describedby={fieldErrors.startWith ? 'startWith-error' : undefined}
+          >
             <option value="" disabled>
               Select a starting point
             </option>

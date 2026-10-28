@@ -139,16 +139,30 @@ export function useRobloxSearch(q: string, enabled: boolean) {
   });
 }
 
-export function useTrackMarketGame(csrfToken: string) {
+/**
+ * Tracks any public Roblox game (owned or not): joins the global tracked set, samples public
+ * stats immediately on the server, then adds it to this member's Tracked games list.
+ */
+export function useTrackMarketGame(orgId: string, csrfToken: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (link: string) =>
-      apiFetch<{ universeId: string }>('/market/track', {
+    mutationFn: async (link: string) => {
+      const found = await apiFetch<{ universeId: string }>('/market/track', {
         method: 'POST',
         body: { link },
         csrfToken,
-      }),
-    onSuccess: () => client.invalidateQueries({ queryKey: marketKeys.all }),
+      });
+      await apiFetch(`/orgs/${orgId}/market/saved`, {
+        method: 'POST',
+        body: { universeId: found.universeId },
+        csrfToken,
+      }).catch(() => undefined);
+      return found;
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: marketKeys.all });
+      void client.invalidateQueries({ queryKey: ['market-saved', orgId] });
+    },
   });
 }
 
@@ -365,7 +379,11 @@ export const SECTION_INFO: Record<MarketSection, { title: string; about: string 
       'Games shipLua started tracking most recently, from Roblox charts, related games and studios.',
   },
   popular: { title: 'Most popular', about: 'Most players right now.' },
-  gainers: { title: 'Biggest gainers', about: 'Most average players added over the window.' },
+  gainers: { title: 'Biggest CCU gainers', about: 'Most average players added over the window.' },
+  'visit-gainers': {
+    title: 'Biggest visit gainers',
+    about: 'Most visits gained over the window, from our own cumulative readings.',
+  },
   drops: { title: 'Biggest drops', about: 'Most average players lost over the window.' },
   gems: {
     title: 'Hidden gems',

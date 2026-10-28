@@ -59,7 +59,7 @@ export function MarketShell({
               { href: href('/market/studios'), label: 'Studios' },
               {
                 href: href('/market/saved'),
-                label: 'Saved',
+                label: 'Tracked',
                 ...(unread > 0 ? { count: unread } : {}),
               },
               { href: href('/market/compare'), label: 'Compare' },

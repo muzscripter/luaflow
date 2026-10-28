@@ -59,6 +59,7 @@ function SettingsView() {
   return (
     <>
       <PageHeader
+        width="narrow"
         title="Settings"
         help={{
           title: 'Settings',
@@ -67,14 +68,14 @@ function SettingsView() {
         }}
         description="Your account, this studio, what you hear about and how shipLua's AI works for you."
       />
-      <PageBody className="space-y-6">
+      <PageBody width="narrow" className="space-y-6">
         <SegmentedTabs
           tabs={TABS}
           value={tab}
           label="Settings section"
           onChange={(next) => router.replace(`${pathname}?tab=${next}`, { scroll: false })}
         />
-        <div className="max-w-3xl space-y-6">
+        <div className="space-y-6">
           {tab === 'account' ? (
             <>
               <ProfileSettings />

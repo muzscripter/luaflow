@@ -29,6 +29,7 @@ export const SORT_LABEL: Record<MarketSort, string> = {
   drop: 'Players lost',
   popularity: 'Players now',
   visits: 'Visits',
+  'visits-gain': 'Visits gained',
   engagement: 'Like ratio',
   newest: 'Newest',
   discovered: 'Recently discovered',

@@ -3337,15 +3337,25 @@ model MarketUniverse {
   @@index([opportunity])
   @@index([firstSeenAt])
   @@index([creatorType, creatorId])
+  /// Ranking lists: top CCU, 24h/7d CCU growth, visit gains, new & rising.
+  @@index([isDemo, hiddenAt, playing])
+  @@index([isDemo, hiddenAt, avg1])
+  @@index([isDemo, hiddenAt, avg7])
+  @@index([isDemo, hiddenAt, visitsGain1])
+  @@index([isDemo, hiddenAt, visitsGain7])
+  @@index([isDemo, hiddenAt, robloxCreatedAt])
   @@map("market_universes")
 }
 
-/// One reading of an experience's public counts.
+/// One reading of an experience's public counts (CCU, visits, favorites, likes).
 model MarketSample {
   universeId String   @map("universe_id") @db.VarChar(20)
   sampledAt  DateTime @map("sampled_at") @db.Timestamptz(3)
   playing    Int
   visits     BigInt?
+  favorites  BigInt?
+  upVotes    Int?     @map("up_votes")
+  downVotes  Int?     @map("down_votes")
 
   universe MarketUniverse @relation(fields: [universeId], references: [universeId], onDelete: Cascade)
 
