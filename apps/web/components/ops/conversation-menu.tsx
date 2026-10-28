@@ -148,9 +148,7 @@ export function ConversationMenuButton({
             </DropdownMenu.Item>
             <DropdownMenu.Item
               className={menuItem}
-              onSelect={() =>
-                update.mutate({ id: conversation.id, body: { archived: !archived } })
-              }
+              onSelect={() => update.mutate({ id: conversation.id, body: { archived: !archived } })}
             >
               {archived ? (
                 <ArchiveRestore aria-hidden className="size-3.5" />
@@ -245,13 +243,7 @@ function RenameDialog({
 }
 
 /** Wrapper so the overflow button can sit beside the list row without nesting buttons. */
-export function ConversationRowShell({
-  children,
-  menu,
-}: {
-  children: ReactNode;
-  menu: ReactNode;
-}) {
+export function ConversationRowShell({ children, menu }: { children: ReactNode; menu: ReactNode }) {
   return (
     <div className="group relative flex items-stretch">
       <div className="min-w-0 flex-1">{children}</div>

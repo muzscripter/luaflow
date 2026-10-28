@@ -710,7 +710,11 @@ export class AgentsService {
         user: prompt.user,
         ...(turn ? { finishSpec: CONVERSATION_FINISH_TOOL_SPEC } : {}),
         // Default medium when unset: Opus/Sonnet refuse disabling thinking.
-        ...(thinkingEffort ? { thinkingEffort } : turn ? { thinkingEffort: 'medium' as const } : {}),
+        ...(thinkingEffort
+          ? { thinkingEffort }
+          : turn
+            ? { thinkingEffort: 'medium' as const }
+            : {}),
         caps: this.caps,
         onStep,
       });
@@ -1995,8 +1999,12 @@ function roleName(role: string): string {
   return ROLE_NAMES[role] ?? role;
 }
 
-function parseThinkingEffort(value: string | null | undefined): 'low' | 'medium' | 'high' | 'max' | null {
-  return value === 'low' || value === 'medium' || value === 'high' || value === 'max' ? value : null;
+function parseThinkingEffort(
+  value: string | null | undefined,
+): 'low' | 'medium' | 'high' | 'max' | null {
+  return value === 'low' || value === 'medium' || value === 'high' || value === 'max'
+    ? value
+    : null;
 }
 
 /** A model-written title, tidied: one line, no quotes or trailing period, at most 80 characters. */

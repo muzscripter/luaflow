@@ -76,18 +76,17 @@ export function PromptInput({
     try {
       for (const file of [...list].slice(0, MAX_DOCS - docs.length)) {
         const drafted = await extractChatFile(file);
-        const created = await apiFetch<{ doc: { id: string; title: string; kind: DraggedDoc['kind'] } }>(
-          `/orgs/${org.id}/docs`,
-          {
-            method: 'POST',
-            csrfToken,
-            body: {
-              kind: drafted.kind,
-              title: drafted.title,
-              body: drafted.body,
-            },
+        const created = await apiFetch<{
+          doc: { id: string; title: string; kind: DraggedDoc['kind'] };
+        }>(`/orgs/${org.id}/docs`, {
+          method: 'POST',
+          csrfToken,
+          body: {
+            kind: drafted.kind,
+            title: drafted.title,
+            body: drafted.body,
           },
-        );
+        });
         addDoc({ id: created.doc.id, title: created.doc.title, kind: created.doc.kind });
       }
     } catch {

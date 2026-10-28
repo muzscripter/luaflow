@@ -4,7 +4,18 @@ import type { DocKind } from '@luaflow/contracts';
 export const CHAT_FILE_MAX_BYTES = 2 * 1024 * 1024;
 
 const TEXT_EXT = new Set(['txt', 'md', 'markdown', 'csv', 'tsv']);
-const BINARY_EXT = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'webp', 'gif']);
+const BINARY_EXT = new Set([
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'gif',
+]);
 
 export const CHAT_FILE_ACCEPT =
   '.txt,.md,.markdown,.csv,.tsv,.pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.gif,text/plain,text/markdown,text/csv,application/pdf,image/*';
@@ -25,7 +36,9 @@ export function classifyChatFile(file: File): ChatFileKind | null {
  * Build a Library NOTES body from an uploaded file. Text extracts are marked untrusted so the
  * model treats them as data. Binary types get a stub note until a dedicated extractor exists.
  */
-export async function extractChatFile(file: File): Promise<{ title: string; body: string; kind: DocKind }> {
+export async function extractChatFile(
+  file: File,
+): Promise<{ title: string; body: string; kind: DocKind }> {
   const kind: DocKind = 'NOTES';
   const title = file.name.replace(/\.[^.]+$/, '').slice(0, 120) || 'Attached file';
   const classified = classifyChatFile(file);

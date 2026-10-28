@@ -93,7 +93,13 @@ export async function downloadLibraryDoc(orgId: string, doc: Pick<DocLinkDto, 'i
 }
 
 function safeFile(title: string) {
-  return title.replace(/[^\w\s.-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 80) || 'doc';
+  return (
+    title
+      .replace(/[^\w\s.-]+/g, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .slice(0, 80) || 'doc'
+  );
 }
 
 /** A doc attached to a message, small enough to sit in a row; removable while composing. */

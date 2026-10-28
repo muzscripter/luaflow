@@ -927,9 +927,7 @@ function Thread({
                     <ThinkingSelector
                       value={conversation.thinkingEffort}
                       disabled={update.isPending}
-                      onChange={(thinkingEffort) =>
-                        update.mutate({ id, body: { thinkingEffort } })
-                      }
+                      onChange={(thinkingEffort) => update.mutate({ id, body: { thinkingEffort } })}
                     />
                   ) : null}
                   <ContextUsage usage={conversation.usage} demo={demo} />
