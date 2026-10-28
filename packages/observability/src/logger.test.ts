@@ -36,7 +36,7 @@ describe('createLogger', () => {
       'request',
     );
     const output = lines.join('');
-    expect(output).toContain('a@example.com');
+    expect(output).not.toContain('a@example.com');
     for (const secret of [
       'lf_session=abc',
       'Bearer xyz',
@@ -51,5 +51,49 @@ describe('createLogger', () => {
       expect(output).not.toContain(secret);
     }
     expect(output).toContain('[redacted]');
+  });
+
+  it('omits query credentials, network addresses and raw errors from request logs', () => {
+    const { lines, destination } = capture();
+    const logger = createLogger({ level: 'info', name: 'test', destination });
+    const error = Object.assign(
+      new Error('Connection failed: postgres://user:password@db a@example.com'),
+      {
+        code: 'P2002',
+        meta: { email: 'a@example.com' },
+        cause: new Error('Bearer provider-secret'),
+      },
+    );
+    logger.error(
+      {
+        err: error,
+        req: {
+          method: 'GET',
+          url: '/v1/auth/oauth/roblox/callback?code=oauth-secret&state=state-secret',
+          remoteAddress: '192.0.2.123',
+          headers: { authorization: 'Bearer header-secret' },
+        },
+        email: 'a@example.com',
+        ipAddress: '192.0.2.123',
+        userAgent: 'identifying-user-agent',
+      },
+      'request failed',
+    );
+    const output = lines.join('');
+    for (const value of [
+      'password@db',
+      'a@example.com',
+      'provider-secret',
+      'oauth-secret',
+      'state-secret',
+      '192.0.2.123',
+      'header-secret',
+      'identifying-user-agent',
+    ]) {
+      expect(output).not.toContain(value);
+    }
+    const entry = JSON.parse(output);
+    expect(entry.err).toEqual({ type: 'Error', code: 'P2002' });
+    expect(entry.req).toEqual({ method: 'GET', url: '/v1/auth/oauth/roblox/callback' });
   });
 });
