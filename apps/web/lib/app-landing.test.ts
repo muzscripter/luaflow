@@ -11,9 +11,9 @@ describe('resolveAppLanding', () => {
   });
 
   it('opens the single studio Home so Command Center is first paint', () => {
-    expect(
-      resolveAppLanding({ orgCount: 1, singleSlug: 'acme', onboarded: true }),
-    ).toBe('/app/acme');
+    expect(resolveAppLanding({ orgCount: 1, singleSlug: 'acme', onboarded: true })).toBe(
+      '/app/acme',
+    );
   });
 
   it('keeps the studio picker when there are several studios', () => {

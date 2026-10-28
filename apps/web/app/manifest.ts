@@ -5,7 +5,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'shipLua',
     short_name: 'shipLua',
-    description: 'Powerful Roblox analytics, Market discovery and AI agents — easy for every shipper',
+    description:
+      'Powerful Roblox analytics, Market discovery and AI agents — easy for every shipper',
     start_url: '/app',
     display: 'standalone',
     background_color: '#09090b',

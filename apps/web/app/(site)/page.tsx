@@ -314,7 +314,9 @@ export default async function HomePage() {
               Talk to us
             </SpecularButton>
           </div>
-          <p className="mt-6 text-xs text-fg-3">No card, no Roblox password. Market is free to explore.</p>
+          <p className="mt-6 text-xs text-fg-3">
+            No card, no Roblox password. Market is free to explore.
+          </p>
         </div>
       </section>
     </>
