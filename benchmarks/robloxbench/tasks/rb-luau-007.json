@@ -1,0 +1,24 @@
+{
+  "id": "rb-luau-007",
+  "version": 1,
+  "category": "luau_scripting",
+  "difficulty": "easy",
+  "title": "Safe percentage",
+  "prompt": "Write a Luau module exporting percent(part, whole) returning a number 0..100.\nIf whole is 0, return 0. Do not return NaN. Return ONLY Luau module code.",
+  "context": {
+    "files": {
+      "tests.luau": "local solution = require(\"./solution\")\nassert(solution.percent(1, 4) == 25)\nassert(solution.percent(0, 0) == 0)\nassert(solution.percent(3, 0) == 0)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": [
+    "math"
+  ],
+  "created": "2026-10-28"
+}

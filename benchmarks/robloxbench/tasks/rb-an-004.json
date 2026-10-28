@@ -1,0 +1,18 @@
+{
+  "id": "rb-an-004",
+  "version": 1,
+  "category": "analytics",
+  "difficulty": "hard",
+  "title": "Correlate OOM and memory",
+  "prompt": "Days: D1 OomUnexpectedExits=2 MemoryUsageAvg=500; D2 OOM=9 Memory=720; D3 OOM=3 Memory=530.\nIs there a positive association between memory and OOM exits in this tiny sample?\nAnswer YES or NO.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "yes",
+    "normalize": "trim_lower"
+  },
+  "tags": [
+    "oom",
+    "memory"
+  ],
+  "created": "2026-10-28"
+}

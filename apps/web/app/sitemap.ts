@@ -13,6 +13,7 @@ const PAGES = [
   '/privacy',
   '/terms',
   '/status',
+  '/research/robloxbench',
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

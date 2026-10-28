@@ -1,0 +1,25 @@
+{
+  "id": "rb-luau-003",
+  "version": 1,
+  "category": "luau_scripting",
+  "difficulty": "medium",
+  "title": "Format playtime as Hh Mm",
+  "prompt": "Write a Luau module exporting formatPlaytime(seconds: number): string.\nRound down. Examples: 0 -> \"0h 0m\", 65 -> \"0h 1m\", 3723 -> \"1h 2m\".\nNegative inputs should be treated as 0. Return ONLY Luau module code.",
+  "context": {
+    "files": {
+      "tests.luau": "local solution = require(\"./solution\")\nlocal function assertEq(a, b) if a ~= b then error(\"expected \"..tostring(b)..\" got \"..tostring(a), 2) end end\nassertEq(solution.formatPlaytime(0), \"0h 0m\")\nassertEq(solution.formatPlaytime(65), \"0h 1m\")\nassertEq(solution.formatPlaytime(3723), \"1h 2m\")\nassertEq(solution.formatPlaytime(-10), \"0h 0m\")\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": [
+    "strings",
+    "time"
+  ],
+  "created": "2026-10-28"
+}

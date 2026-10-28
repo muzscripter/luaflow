@@ -1,0 +1,17 @@
+{
+  "id": "rb-api-002",
+  "version": 1,
+  "category": "api_qa",
+  "difficulty": "easy",
+  "title": "OAuth access token lifetime",
+  "prompt": "In Roblox OAuth 2.0 (as commonly documented for creator OAuth), approximately how long does an access token last before expiry?\nAnswer with ONLY an integer number of minutes.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "15",
+    "normalize": "trim_lower"
+  },
+  "tags": [
+    "oauth"
+  ],
+  "created": "2026-10-28"
+}

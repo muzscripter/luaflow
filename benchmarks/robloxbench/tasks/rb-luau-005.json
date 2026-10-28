@@ -1,0 +1,24 @@
+{
+  "id": "rb-luau-005",
+  "version": 1,
+  "category": "luau_scripting",
+  "difficulty": "medium",
+  "title": "Debounce by key",
+  "prompt": "Write a Luau module exporting createDebouncer(cooldownSeconds) returning a function shouldFire(key, nowSeconds) -> boolean.\nFirst call for a key always true. Subsequent calls within cooldownSeconds return false and do not refresh the timer. After cooldown, true again.\nReturn ONLY Luau module code.",
+  "context": {
+    "files": {
+      "tests.luau": "local solution = require(\"./solution\")\nlocal d = solution.createDebouncer(2)\nassert(d(\"a\", 0) == true)\nassert(d(\"a\", 1) == false)\nassert(d(\"b\", 1) == true)\nassert(d(\"a\", 2) == true)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": [
+    "rate-limit"
+  ],
+  "created": "2026-10-28"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@shiplua/robloxbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "RobloxBench — public benchmark of AI models on Roblox development tasks",
+  "bin": {
+    "robloxbench": "./harness/src/cli.mjs"
+  },
+  "scripts": {
+    "bench": "node ./harness/src/cli.mjs",
+    "score": "node ./harness/src/cli.mjs score",
+    "validate": "node ./harness/src/cli.mjs validate",
+    "test": "node --test ./harness/src/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

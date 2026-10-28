@@ -1,0 +1,25 @@
+{
+  "id": "rb-luau-004",
+  "version": 1,
+  "category": "luau_scripting",
+  "difficulty": "medium",
+  "title": "Weighted random pick",
+  "prompt": "Write a Luau module exporting pickWeighted(items, rng) where items is {{weight=number, value=any}, ...} and rng() returns a number in [0,1).\nWeights must be positive. Return the chosen value. If total weight is 0, return nil.\nReturn ONLY Luau module code.",
+  "context": {
+    "files": {
+      "tests.luau": "local solution = require(\"./solution\")\nlocal function assertEq(a, b) if a ~= b then error(\"expected \"..tostring(b)..\" got \"..tostring(a), 2) end end\nassertEq(solution.pickWeighted({{weight=1, value=\"a\"}}, function() return 0 end), \"a\")\nassertEq(solution.pickWeighted({{weight=1, value=\"a\"},{weight=1, value=\"b\"}}, function() return 0.6 end), \"b\")\nassertEq(solution.pickWeighted({}, function() return 0 end), nil)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": [
+    "random",
+    "tables"
+  ],
+  "created": "2026-10-28"
+}

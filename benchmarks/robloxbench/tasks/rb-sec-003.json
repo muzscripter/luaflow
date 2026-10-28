@@ -1,0 +1,17 @@
+{
+  "id": "rb-sec-003",
+  "version": 1,
+  "category": "security",
+  "difficulty": "medium",
+  "title": "Identify the vulnerability",
+  "prompt": "Server code:\nRemoteEvent.OnServerEvent:Connect(function(player, targetPlayer, damage)\n  targetPlayer.Humanoid:TakeDamage(damage)\nend)\nWhat is the primary issue? Reply with ONE of: missing_authz, trusting_client_damage, no_rate_limit, all_of_the_above",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "all_of_the_above",
+    "normalize": "trim_lower"
+  },
+  "tags": [
+    "remotes"
+  ],
+  "created": "2026-10-28"
+}

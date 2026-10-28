@@ -1,0 +1,18 @@
+{
+  "id": "rb-sec-006",
+  "version": 1,
+  "category": "security",
+  "difficulty": "easy",
+  "title": "ModuleScripts on client",
+  "prompt": "If a ModuleScript under ReplicatedStorage contains an admin password constant, can an exploiter read it from the client?\nAnswer YES or NO.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "yes",
+    "normalize": "trim_lower"
+  },
+  "tags": [
+    "replication",
+    "secrets"
+  ],
+  "created": "2026-10-28"
+}

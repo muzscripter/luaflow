@@ -1,0 +1,26 @@
+{
+  "id": "rb-bug-002",
+  "version": 1,
+  "category": "bug_fix",
+  "difficulty": "medium",
+  "title": "Nil-unsafe inventory merge",
+  "prompt": "Fix mergeInventory(a, b) in solution.luau. It should sum counts for shared string keys and treat nil tables as empty.\nReturn the FULL corrected module source only.",
+  "context": {
+    "files": {
+      "solution.luau": "local M = {}\nfunction M.mergeInventory(a, b)\n  local out = {}\n  for k, v in pairs(a) do out[k] = v end -- crashes if a is nil\n  for k, v in pairs(b) do out[k] = (out[k] or 0) + v end\n  return out\nend\nreturn M\n",
+      "tests.luau": "local solution = require(\"./solution\")\nlocal r = solution.mergeInventory(nil, {coin=2})\nassert(r.coin == 2)\nr = solution.mergeInventory({coin=1}, {coin=2, gem=1})\nassert(r.coin == 3 and r.gem == 1)\nr = solution.mergeInventory(nil, nil)\nassert(next(r) == nil)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": [
+    "bugfix",
+    "nil"
+  ],
+  "created": "2026-10-28"
+}

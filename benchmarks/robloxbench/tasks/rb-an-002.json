@@ -1,0 +1,17 @@
+{
+  "id": "rb-an-002",
+  "version": 1,
+  "category": "analytics",
+  "difficulty": "medium",
+  "title": "Ignore projected points?",
+  "prompt": "Sample ServerFrameRateAvg points include status Valid and Projected. For a conservative ops alert on FPS drops, should you treat Projected points as equal evidence to Valid?\nAnswer YES or NO.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "no",
+    "normalize": "trim_lower"
+  },
+  "tags": [
+    "data-quality"
+  ],
+  "created": "2026-10-28"
+}
