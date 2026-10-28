@@ -1,22 +1,23 @@
 'use client';
 
 import type { CitedSourceDto, DocLinkDto } from '@luaflow/contracts';
-import Link from 'next/link';
 import { Fragment } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { DocCard } from '@/components/library/doc-card';
 import { InlineCitation } from './inline-citation';
 
-const KIND_LABEL: Record<CitedSourceDto['kind'], string> = {
+const KIND_LABEL: Record<string, string> = {
   task: 'Task',
   release: 'Update',
   event: 'LiveOps event',
-  finding: 'code review finding',
+  finding: 'Code review finding',
   experience: 'Experience',
-  metric: 'Roblox metric',
+  metric: 'Metric',
+  teammate: 'Teammate',
+  member: 'Teammate',
   playbook: 'Playbook idea',
   doc: 'Doc',
-};
+} satisfies Record<CitedSourceDto['kind'] | 'teammate' | 'member', string>;
 
 /** Where a cited record opens. Targets come from ShipLua's own records, never from model text. */
 export function sourceHref(
@@ -76,7 +77,7 @@ export function AnswerText({
           <InlineCitation
             key={index}
             index={number}
-            kind={source ? KIND_LABEL[source.kind] : 'Unverified'}
+            kind={source ? (KIND_LABEL[source.kind] ?? 'Source') : 'Unverified'}
             label={source ? source.label : 'The assistant named a source it did not read.'}
             href={source ? sourceHref(source, href) : undefined}
             className="mx-0.5"
@@ -96,25 +97,17 @@ export function SourceList({ sources }: { sources: (CitedSourceDto | null)[] | n
   if (real.length === 0) return null;
   return (
     <ol className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-3">
-      {real.map(({ source, index }) => {
-        const target = sourceHref(source, href);
-        const body = (
-          <>
-            <span className="font-mono text-fg-4">{index + 1}</span> {source.label}
-          </>
-        );
-        return (
-          <li key={source.ref} className="max-w-64 truncate">
-            {target ? (
-              <Link href={target} className="hover:text-fg-2 hover:underline">
-                {body}
-              </Link>
-            ) : (
-              body
-            )}
-          </li>
-        );
-      })}
+      {real.map(({ source, index }) => (
+        <li key={source.ref} className="min-w-0 max-w-full">
+          <InlineCitation
+            index={index + 1}
+            kind={KIND_LABEL[source.kind] ?? 'Source'}
+            label={source.label}
+            href={sourceHref(source, href)}
+            expanded
+          />
+        </li>
+      ))}
     </ol>
   );
 }
