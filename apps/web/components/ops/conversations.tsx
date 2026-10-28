@@ -64,6 +64,7 @@ import {
   ConversationRowShell,
 } from '@/components/ops/conversation-menu';
 import { runDurationMs, traceStep } from '@/components/ops/run-view';
+import { OrchestratorStrip } from '@/components/ops/orchestrator-strip';
 import { ThinkingTrace, type TraceStep } from '@/components/ai/thinking-trace';
 import { useActiveProject } from '@/lib/active-project';
 import { ApiError } from '@/lib/api';
@@ -541,8 +542,8 @@ function NewConversation({
             What are we shipping next?
           </h2>
           <p className="mx-auto max-w-lg text-sm text-fg-3">
-            shipLua reads your tasks, updates, events and game metrics as you, cites what it read,
-            and drafts plans for you to accept. It never changes anything by itself.{' '}
+            One Brain orchestrator with deterministic specialist toolkits. It reads as you, cites
+            what it used, and drafts plans for approval — never changing the game alone.{' '}
             <LearnMore href="/docs/agents" />
           </p>
           {demo ? (
@@ -583,6 +584,11 @@ function NewConversation({
               }
             />
             <FormError message={errorText(start.error)} />
+            <OrchestratorStrip
+              onPickSpecialist={(toolkit) => {
+                if (!start.isPending) send(toolkit.starter);
+              }}
+            />
             {starters.length > 0 ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {starters.map(({ icon, text, prompt, context: extra, reason }) => (

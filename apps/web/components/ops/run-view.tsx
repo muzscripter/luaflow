@@ -23,6 +23,7 @@ import { isActiveRun, useAgentRun } from '@/lib/agents';
 import { formatDateTime, plural, timeAgo } from '@/lib/format';
 import type { TraceStep } from '@/components/ai/thinking-trace';
 import { CONFIDENCE_LABEL, TOOL_LABEL, TOOL_STEP, TRIGGER_LABEL } from './labels';
+import { OrchestratorStrip } from './orchestrator-strip';
 
 export const toolLabel = (name: string | null) => (name ? (TOOL_LABEL[name] ?? name) : 'tool');
 
@@ -143,6 +144,12 @@ function RunBody({ run }: { run: AgentRunDetailDto }) {
     return (
       <div className="space-y-3">
         <Message from="user">{ask}</Message>
+        <OrchestratorStrip
+          steps={run.steps}
+          live
+          title="Investigation in progress"
+          description={`Acting for ${run.actor.displayName}. Specialist lanes update from real tool steps only.`}
+        />
         <Message from="assistant" className="rounded-lg bg-surface px-4 py-4 hairline">
           <ThoughtLine
             label={
@@ -171,6 +178,13 @@ function RunBody({ run }: { run: AgentRunDetailDto }) {
         <ErrorState title="The run did not finish">
           {run.errorMessage ?? 'Something went wrong. Run it again.'}
         </ErrorState>
+        {run.steps.length > 0 ? (
+          <OrchestratorStrip
+            steps={run.steps}
+            title="Specialists reached before stop"
+            description="Lanes reflect recorded steps only — no estimated progress."
+          />
+        ) : null}
         {steps.length > 0 ? (
           <div className="space-y-3 rounded-lg bg-surface px-4 py-3 hairline">
             <ChainOfThought title="What it did before stopping" steps={steps} />
@@ -183,6 +197,11 @@ function RunBody({ run }: { run: AgentRunDetailDto }) {
   return (
     <div className="space-y-3">
       <Message from="user">{ask}</Message>
+      <OrchestratorStrip
+        steps={run.steps}
+        title="Specialists used"
+        description="Deterministic toolkits this run actually called."
+      />
       <article className="rounded-lg bg-surface hairline shadow-panel">
         <header className="space-y-2 border-b border-line px-4 py-3">
           <div className="flex flex-wrap items-center gap-2 text-2xs text-fg-3">
