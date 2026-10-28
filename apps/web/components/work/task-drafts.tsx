@@ -369,8 +369,8 @@ function PlanBody({
       {!decided && onReview && tasks.length > 0 ? (
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-2xs text-fg-3">
           <span>
-            {tasks.length > 1 ? 'Untick any step you do not want. ' : ''}Accepted steps become
-            real tasks.
+            {tasks.length > 1 ? 'Untick any step you do not want. ' : ''}Accepted steps become real
+            tasks.
           </span>
           <label className="flex cursor-pointer items-center gap-1.5">
             <input

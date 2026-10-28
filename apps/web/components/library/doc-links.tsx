@@ -32,7 +32,8 @@ export function DocLinks({ doc }: { doc: DocDto }) {
       },
       {
         onSuccess: ({ conversation }) => router.push(href(`/ai?c=${conversation.id}`)),
-        onError: () => toast({ title: 'Could not start planning', description: 'Try again in a moment.' }),
+        onError: () =>
+          toast({ title: 'Could not start planning', description: 'Try again in a moment.' }),
       },
     );
   }
