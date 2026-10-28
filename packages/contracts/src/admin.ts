@@ -161,7 +161,7 @@ export const AdminCreateAccessInviteRequestSchema = z
       .transform((value) => (value === '' ? null : value))
       .pipe(z.email('Enter a valid email').nullable())
       .nullable(),
-    maxUses: z.number().int().min(1).max(500),
+    maxUses: z.literal(1).default(1),
     expiresInDays: z.number().int().min(1).max(365).nullable(),
   })
   .strict();

@@ -6,7 +6,7 @@ import { hashBetaCode } from './billing.service.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
 
-/** Platform flag: when on, new accounts need an invite, a referral code or a studio invitation. */
+/** Platform flag: when on, new accounts need a valid, unused invite code. */
 export const INVITE_ONLY_FLAG = 'invite_only';
 
 export const REFERRAL_RULES = {
@@ -42,8 +42,8 @@ function referralLookup(code: string): string | null {
 
 /**
  * Decides who may create an account. With invite-only off, anyone may, and a referral code is
- * recorded if one was given. With it on, the person needs an invite from the ShipLua team, a
- * member's referral code, or a pending studio invitation sent to their email.
+ * recorded if one was given. Invite-only is the default and requires an unused admin invite.
+ * Referral codes and pending studio invitations do not authorize account creation.
  */
 export class AccessService {
   private readonly clock: () => Date;
@@ -57,7 +57,7 @@ export class AccessService {
 
   async inviteOnly(client: DatabaseClient | TransactionClient = this.db): Promise<boolean> {
     const flag = await client.featureFlag.findUnique({ where: { key: INVITE_ONLY_FLAG } });
-    return flag?.enabled ?? false;
+    return flag?.enabled ?? true;
   }
 
   async admit(
@@ -70,19 +70,13 @@ export class AccessService {
 
     if (code) {
       if (await this.useAccessInvite(tx, input, code, now)) return;
-      if (await this.recordReferral(tx, input, code)) return;
+      if (!inviteOnly && (await this.recordReferral(tx, input, code))) return;
       throw new AppError('validation_failed', 'That invite code isn’t valid.', [
-        { path: 'accessCode', message: 'Check the code, or leave it blank if you don’t have one' },
+        { path: 'accessCode', message: 'Enter a valid, unused invite code' },
       ]);
     }
     if (!inviteOnly) return;
 
-    // Someone a studio invited by email can always join, so studios can bring in their team.
-    const invited = await tx.invitation.findFirst({
-      where: { email: input.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
-      select: { id: true },
-    });
-    if (invited) return;
     throw new AppError('forbidden', 'ShipLua is invite-only right now. Enter your invite code.', [
       { path: 'accessCode', message: 'An invite code is needed to sign up' },
     ]);
@@ -105,9 +99,14 @@ export class AccessService {
         { path: 'accessCode', message: 'Ask for a new invite' },
       ]);
     }
-    // Counted with a guard so two sign-ups at once cannot both take the last use.
+    // Atomically claim an unused invite, including legacy codes with maxUses > 1.
     const counted = await tx.accessInvite.updateMany({
-      where: { id: invite.id, revokedAt: null, uses: { lt: invite.maxUses } },
+      where: {
+        id: invite.id,
+        revokedAt: null,
+        uses: 0,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
       data: { uses: { increment: 1 } },
     });
     if (counted.count !== 1) {

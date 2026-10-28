@@ -64,6 +64,12 @@ export async function startTestApp(
   });
   const logger = createLogger({ name: 'api-test', level: 'info', destination });
   const db = createPrismaClient({ databaseUrl });
+  // Most API suites exercise open registration; invite enforcement has dedicated coverage.
+  await db.featureFlag.upsert({
+    where: { key: 'invite_only' },
+    create: { key: 'invite_only', enabled: false },
+    update: { enabled: false },
+  });
   const mailer = new MemoryMailer();
   const kms = new LocalDevKms(randomBytes(32).toString('base64'), 'test');
   const jobs = new MemoryTransport();

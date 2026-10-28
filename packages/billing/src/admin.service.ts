@@ -1078,7 +1078,7 @@ export class PlatformAdminService {
       users.find((user) => user.id === id)?.email ?? 'Deleted account';
     const now = this.clock();
     return {
-      inviteOnly: flag?.enabled ?? false,
+      inviteOnly: flag?.enabled ?? true,
       invites: invites.map((invite) => ({
         id: invite.id,
         prefix: invite.prefix,
@@ -1089,7 +1089,7 @@ export class PlatformAdminService {
         expiresAt: invite.expiresAt?.toISOString() ?? null,
         active:
           invite.revokedAt === null &&
-          invite.uses < invite.maxUses &&
+          invite.uses === 0 &&
           (invite.expiresAt === null || invite.expiresAt > now),
         revoked: invite.revokedAt !== null,
         createdAt: invite.createdAt.toISOString(),
@@ -1162,7 +1162,7 @@ export class PlatformAdminService {
           prefix: code.slice(0, 8),
           label: input.label,
           email: input.email,
-          maxUses: input.email ? 1 : input.maxUses,
+          maxUses: 1,
           expiresAt: input.expiresInDays
             ? new Date(now.getTime() + input.expiresInDays * DAY_MS)
             : null,
@@ -1176,7 +1176,7 @@ export class PlatformAdminService {
           action: 'admin.access_invite_created',
           targetType: 'access_invite',
           targetId: id,
-          metadata: { label: input.label, forEmail: input.email !== null, maxUses: input.maxUses },
+          metadata: { label: input.label, forEmail: input.email !== null, maxUses: 1 },
           request,
         },
         tx,

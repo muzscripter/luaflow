@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hashBetaCode } from '@luaflow/billing';
 import type { IdentityProviderId } from '@luaflow/contracts';
 import type { ExternalProfile, IdentityProviderPort } from '@luaflow/identity';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,9 +19,10 @@ class FakeProvider implements IdentityProviderPort {
 }
 
 const roblox = new FakeProvider('roblox');
+const google = new FakeProvider('google');
 let t: TestApp;
 beforeAll(async () => {
-  t = await startTestApp({}, { signInProviders: [roblox] });
+  t = await startTestApp({}, { signInProviders: [roblox, google] });
 });
 afterAll(async () => {
   await t.close();
@@ -48,7 +50,7 @@ async function startFlow(next = '/app/tasks') {
 describe('sign in with Roblox', () => {
   it('lists only configured providers', async () => {
     const response = await t.http.inject({ method: 'GET', url: '/v1/auth/providers' });
-    expect(response.json()).toEqual({ providers: ['roblox'] });
+    expect(response.json()).toEqual({ providers: ['roblox', 'google'] });
   });
 
   it('asks a new Roblox user for an email, then signs them in', async () => {
@@ -114,4 +116,75 @@ describe('sign in with Roblox', () => {
     expect(String(callback.headers.location).startsWith(`${WEB_ORIGIN}/`)).toBe(true);
     expect(callback.headers.location).not.toContain('evil.example');
   });
+});
+
+describe('invite-only social signup', () => {
+  it.each([roblox, google])(
+    'enforces the invite gate for $id and permits returning users',
+    async (provider) => {
+      await t.db.featureFlag.update({ where: { key: 'invite_only' }, data: { enabled: true } });
+      try {
+        const email = `invite-${randomUUID()}@example.com`;
+        const profile = {
+          subject: randomUUID(),
+          email: provider.id === 'google' ? email : null,
+          emailVerified: provider.id === 'google',
+          name: 'Tester',
+          label: 'tester',
+        };
+        const begin = async () => {
+          const start = await t.http.inject({
+            method: 'GET',
+            url: `/v1/auth/oauth/${provider.id}/start`,
+          });
+          const state = new URL(String(start.headers.location)).searchParams.get('state');
+          const code = randomUUID();
+          provider.profiles.set(code, profile);
+          return t.http.inject({
+            method: 'GET',
+            url: `/v1/auth/oauth/${provider.id}/callback?code=${code}&state=${state}`,
+            headers: {
+              cookie: cookieValue(start.headers['set-cookie'], '__Secure-lf_oauth') ?? '',
+            },
+          });
+        };
+        const callback = await begin();
+        expect(callback.statusCode).toBe(302);
+        expect(String(callback.headers.location)).toContain('/signup/finish');
+        expect(await t.db.user.findUnique({ where: { email } })).toBeNull();
+        const ticket = cookieValue(callback.headers['set-cookie'], '__Secure-lf_signup') ?? '';
+        const finish = (accessCode?: string) =>
+          t.http.inject({
+            method: 'POST',
+            url: '/v1/auth/oauth/finish',
+            headers: { origin: WEB_ORIGIN, 'content-type': 'application/json', cookie: ticket },
+            payload: { email, displayName: 'Tester', ...(accessCode ? { accessCode } : {}) },
+          });
+        expect((await finish()).statusCode).toBe(403);
+        expect((await finish('INV-INVALID')).statusCode).toBe(400);
+        expect(await t.db.user.findUnique({ where: { email } })).toBeNull();
+        const code = `INV-${randomUUID()}`;
+        const id = randomUUID();
+        await t.db.accessInvite.create({
+          data: {
+            id,
+            codeHash: hashBetaCode(code),
+            prefix: code.slice(0, 8),
+            label: 'OAuth tester',
+            maxUses: 1,
+            createdById: randomUUID(),
+          },
+        });
+        const created = await finish(code);
+        expect(created.statusCode, created.body).toBe(201);
+        expect(cookieValue(created.headers['set-cookie'], '__Host-lf_session')).toBeDefined();
+        expect((await t.db.accessInvite.findUniqueOrThrow({ where: { id } })).uses).toBe(1);
+        const returning = await begin();
+        expect(String(returning.headers.location)).toContain('/app');
+        expect(cookieValue(returning.headers['set-cookie'], '__Host-lf_session')).toBeDefined();
+      } finally {
+        await t.db.featureFlag.update({ where: { key: 'invite_only' }, data: { enabled: false } });
+      }
+    },
+  );
 });

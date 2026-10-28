@@ -2,7 +2,7 @@ import { AuditLogService } from '@luaflow/audit-log';
 import { AppError } from '@luaflow/contracts';
 import { createPrismaClient, withTenant } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccessService, INVITE_ONLY_FLAG, REFERRAL_RULES } from './access.js';
 import { PlatformAdminService, type PlatformAdmin } from './admin.service.js';
 import { BillingService } from './billing.service.js';
@@ -62,6 +62,14 @@ const adminService = new PlatformAdminService(db, audit, credits, {
   clock,
 });
 const admin: PlatformAdmin = { userId: uuidv7(), email: 'admin@shiplua.test' };
+
+beforeEach(async () => {
+  await db.featureFlag.upsert({
+    where: { key: INVITE_ONLY_FLAG },
+    create: { key: INVITE_ONLY_FLAG, enabled: false },
+    update: { enabled: false },
+  });
+});
 
 afterEach(async () => {
   await db.featureFlag.deleteMany({ where: { key: INVITE_ONLY_FLAG } });
@@ -125,7 +133,7 @@ describe('Invite-only sign-up', () => {
     expect(await errorCode(signUp(email(), 'INV-NOPE-NOPE'))).toBe('validation_failed');
   });
 
-  it('needs an invite, a referral code or a studio invitation while it is on', async () => {
+  it('requires an unused invite and refuses studio-invitation bypasses', async () => {
     await adminService.setInviteOnly(admin, { enabled: true, reason: 'Closed beta for now' });
     const blocked = email();
     expect(await errorCode(signUp(blocked, null))).toBe('forbidden');
@@ -133,14 +141,13 @@ describe('Invite-only sign-up', () => {
     expect(await db.user.findUnique({ where: { email: blocked } })).toBeNull();
 
     const { code, link } = await adminService.createAccessInvite(admin, {
-      label: 'Two testers',
+      label: 'One tester',
       email: null,
       maxUses: 2,
       expiresInDays: 7,
     });
     expect(link).toBe(`http://app.test/signup?invite=${code}`);
     expect(await errorCode(signUp(email(), code.toLowerCase()))).toBe('ok');
-    expect(await errorCode(signUp(email(), code))).toBe('ok');
     expect(await errorCode(signUp(email(), code))).toBe('validation_failed');
 
     // An invite for one email works only for that email.
@@ -164,7 +171,7 @@ describe('Invite-only sign-up', () => {
     await adminService.revokeAccessInvite(admin, revoked.id);
     expect(await errorCode(signUp(email(), revoked.code))).toBe('validation_failed');
 
-    // People a studio invited by email can always join.
+    // A studio invitation alone does not authorize a new account.
     const invitedEmail = email();
     const inviter = await signUp(
       email(),
@@ -189,7 +196,63 @@ describe('Invite-only sign-up', () => {
         expiresAt: new Date(now.getTime() + 86_400_000),
       },
     });
-    expect(await errorCode(signUp(invitedEmail, null))).toBe('ok');
+    expect(await errorCode(signUp(invitedEmail, null))).toBe('forbidden');
+  });
+});
+
+describe('Single-use invite enforcement', () => {
+  const invite = () =>
+    adminService.createAccessInvite(admin, {
+      label: 'Single use',
+      email: null,
+      maxUses: 1,
+      expiresInDays: 1,
+    });
+
+  it('defaults to invite-only when no flag exists', async () => {
+    await db.featureFlag.deleteMany({ where: { key: INVITE_ONLY_FLAG } });
+    expect(await access.inviteOnly()).toBe(true);
+    expect(await errorCode(signUp(email(), null))).toBe('forbidden');
+    expect(await errorCode(signUp(email(), '   '))).toBe('forbidden');
+  });
+
+  it('rejects expired codes and preserves them on transaction rollback', async () => {
+    const issued = await invite();
+    const target = email();
+    await expect(
+      db.$transaction(async (tx) => {
+        const userId = uuidv7();
+        await tx.user.create({ data: { id: userId, email: target, displayName: 'Rollback' } });
+        await access.admit(tx, { userId, email: target, code: issued.code });
+        throw new Error('abort');
+      }),
+    ).rejects.toThrow('abort');
+    expect((await db.accessInvite.findUniqueOrThrow({ where: { id: issued.id } })).uses).toBe(0);
+    expect(await db.accessInviteUse.count({ where: { inviteId: issued.id } })).toBe(0);
+    expect(await errorCode(signUp(target, issued.code))).toBe('ok');
+    const expired = await invite();
+    now = new Date(now.getTime() + 86_400_000);
+    expect(await errorCode(signUp(email(), expired.code))).toBe('validation_failed');
+  });
+
+  it('admits exactly one concurrent signup, even for a legacy multi-use invite', async () => {
+    const issued = await invite();
+    await db.accessInvite.update({ where: { id: issued.id }, data: { maxUses: 50 } });
+    const results = await Promise.all(
+      [signUp(email(), issued.code), signUp(email(), issued.code)].map(errorCode),
+    );
+    expect(results.sort()).toEqual(['ok', 'validation_failed']);
+    expect(await db.accessInviteUse.count({ where: { inviteId: issued.id } })).toBe(1);
+    expect((await db.accessInvite.findUniqueOrThrow({ where: { id: issued.id } })).uses).toBe(1);
+  });
+
+  it('referral codes cannot bypass invite-only signup', async () => {
+    const owner = await signUp(email(), null);
+    const referral = await referrals.ensureCode(owner);
+    await adminService.setInviteOnly(admin, { enabled: true, reason: 'Closed beta' });
+    const target = email();
+    expect(await errorCode(signUp(target, referral.code))).toBe('validation_failed');
+    expect(await db.user.findUnique({ where: { email: target } })).toBeNull();
   });
 });
 
@@ -201,8 +264,7 @@ describe('Referrals', () => {
     expect(mine.code).toMatch(/^REF-[A-Z2-9]{6}$/);
     expect((await referrals.ensureCode(referrerId)).code).toBe(mine.code);
 
-    // A referral code also gets someone past invite-only.
-    await adminService.setInviteOnly(admin, { enabled: true, reason: 'Closed beta for now' });
+    // Referral rewards remain available during explicitly open registration.
     const referredId = await signUp(email(), mine.code!.toLowerCase().replace('-', ' '));
     const referredStudio = await ownedStudio(referredId);
     expect((await referrals.mine(referrerId)).counts).toEqual({
