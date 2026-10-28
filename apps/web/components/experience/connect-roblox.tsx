@@ -1,6 +1,10 @@
 'use client';
 
-import type { AnalyticsAccessRowDto, ConnectionDto } from '@luaflow/contracts';
+import {
+  ROBLOX_RECONNECT_PROMPT,
+  type AnalyticsAccessRowDto,
+  type ConnectionDto,
+} from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link2, Loader2, LogIn } from 'lucide-react';
 import Link from 'next/link';
@@ -8,6 +12,7 @@ import { useOrg } from '@/components/app/org-context';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useLeavingForRedirect } from '@/lib/oauth-redirect';
 import { useConnections } from '@/lib/queries';
 import { useExperience } from './experience-context';
 
@@ -43,6 +48,7 @@ export function ConnectRobloxAction({
   });
   const reconnect =
     row?.state === 'missing_permission' && row.connection?.method !== 'ROBLOX_API_KEY';
+  const { leaving, go } = useLeavingForRedirect();
   const signIn = useMutation({
     mutationFn: () =>
       apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
@@ -50,12 +56,12 @@ export function ConnectRobloxAction({
         body: {
           projectId: project.id,
           returnTo: href('integration'),
-          // Show Roblox's screen again so this experience and Read analytics can be granted.
-          ...(reconnect ? { prompt: 'consent' as const } : {}),
+          // Roblox requires select_account for third-party apps; consent reopens scopes.
+          ...(reconnect ? { prompt: ROBLOX_RECONNECT_PROMPT } : {}),
         },
         csrfToken,
       }),
-    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
+    onSuccess: ({ authorizationUrl }) => go(authorizationUrl),
   });
 
   if (row?.state === 'connected') return null;
@@ -91,10 +97,10 @@ export function ConnectRobloxAction({
         <Button
           size={size}
           variant={!existing || reconnect ? 'primary' : 'secondary'}
-          disabled={signIn.isPending || signIn.isSuccess}
+          disabled={signIn.isPending || leaving}
           onClick={() => signIn.mutate()}
         >
-          {signIn.isPending || signIn.isSuccess ? (
+          {signIn.isPending || leaving ? (
             <Loader2 className="animate-spin" aria-hidden />
           ) : (
             <LogIn aria-hidden />

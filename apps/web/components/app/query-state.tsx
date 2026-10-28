@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, PermissionDeniedState } from '@/components/stat
 import { Skeleton } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/api-errors';
+import { cn } from '@/lib/cn';
 import { isApiError } from '@/lib/queries';
 
 /** One place for loading, not-found, permission and error states of a query-backed view. */
@@ -66,6 +67,59 @@ export function PageSkeleton() {
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
+    </div>
+  );
+}
+
+/** KPI row + two-column cards — matches Studio Home / dense overview loading. */
+export function HomeSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading"
+      className="mx-auto max-w-[1600px] space-y-6 px-4 py-8 sm:px-6 lg:px-8"
+    >
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-20 w-full rounded-lg" />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-4">
+          <Skeleton className="h-40 w-full rounded-lg" />
+          <Skeleton className="h-56 w-full rounded-lg" />
+        </div>
+        <div className="space-y-4">
+          <Skeleton className="h-32 w-full rounded-lg" />
+          <Skeleton className="h-48 w-full rounded-lg" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A grid of card-shaped placeholders (Market sections, LiveOps, etc.). */
+export function CardGridSkeleton({ cards = 4, className }: { cards?: number; className?: string }) {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading"
+      className={cn('grid gap-4 sm:grid-cols-2', className)}
+    >
+      {Array.from({ length: cards }, (_, i) => (
+        <Skeleton key={i} className="h-36 w-full rounded-lg" />
+      ))}
+    </div>
+  );
+}
+
+/** Rows for tables and feeds (Tasks, Logs, activity). */
+export function ListSkeleton({ rows = 6, className }: { rows?: number; className?: string }) {
+  return (
+    <div aria-busy="true" aria-label="Loading" className={cn('space-y-2', className)}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-full rounded-md" />
+      ))}
     </div>
   );
 }
