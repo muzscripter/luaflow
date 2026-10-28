@@ -28,6 +28,7 @@ import { TopBar, TrailProvider } from './top-bar';
 import { MfaRequiredBanner } from './mfa-required-banner';
 import { VerifyEmailBanner } from './verify-banner';
 import { DesktopHint } from './desktop-hint';
+import { useRecentlyViewedRecorder } from '@/lib/use-recently-viewed';
 import { useReturnFocus } from '@/lib/use-return-focus';
 
 /*
@@ -45,6 +46,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </TrailProvider>
     </ShellLayoutProvider>
   );
+}
+
+/** Records page visits for ⌘K; must sit under TrailProvider + org context. */
+function RecentVisitRecorder() {
+  useRecentlyViewedRecorder();
+  return null;
 }
 
 /** The narrowest the page panel gets beside the sidebar and agent panel on a desktop layout. */
@@ -173,6 +180,7 @@ function Frame({ children }: { children: ReactNode }) {
           </aside>
         ) : null}
       </div>
+      <RecentVisitRecorder />
       <CommandPalette />
       {/* Opened by the palette's "New task", so it works with the sidebar hidden too. */}
       <NewTaskDialog hotkey={false} openEvent trigger={<span hidden />} />
