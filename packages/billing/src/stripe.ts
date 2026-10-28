@@ -286,13 +286,46 @@ export class StripeHttp implements StripePort {
       );
     }
     const body = (await response.json().catch(() => null)) as
-      (T & { error?: { type?: string; message?: string } }) | null;
+      | (T & {
+          error?: { type?: string; code?: string; message?: string; param?: string };
+        })
+      | null;
     if (!response.ok || !body) {
-      const type = body?.error?.type ?? `http_${response.status}`;
-      throw new AppError('provider_unavailable', `Stripe refused the request (${type}).`);
+      throw new AppError('provider_unavailable', stripeClientMessage(body?.error, response.status));
     }
     return body;
   }
+}
+
+/** Safe message for members. Never echoes Stripe's raw text (may include ids or account detail). */
+function stripeClientMessage(
+  error: { type?: string; code?: string; param?: string } | undefined,
+  status: number,
+): string {
+  const code = error?.code ?? '';
+  const param = error?.param ?? '';
+  const type = error?.type ?? '';
+  if (
+    code === 'resource_missing' ||
+    code === 'resource_already_exists' ||
+    param.includes('price') ||
+    param.includes('line_items')
+  ) {
+    return 'Checkout is unavailable because plan pricing is not configured correctly. Try again later or contact support.';
+  }
+  if (code === 'amount_too_small' || code === 'amount_too_large') {
+    return 'That amount cannot be charged. Pick another plan or credit pack.';
+  }
+  if (type === 'card_error' || code.startsWith('card_')) {
+    return 'The card was declined. Try another card or update it in Manage payment.';
+  }
+  if (type === 'invalid_request_error') {
+    return 'Checkout could not start. Payments may still be finishing setup — try again shortly.';
+  }
+  if (status === 401 || status === 403) {
+    return 'Payments are not available on this server right now.';
+  }
+  return 'Stripe could not complete that request. Try again in a minute.';
 }
 
 interface RawCard {

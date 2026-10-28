@@ -70,6 +70,7 @@ const FAQ: { q: string; a: string }[] = [
 export default async function PricingPage() {
   const catalog = await loadPricingCatalog();
   const featuredId = 'CREATOR';
+  const livePrices = catalog.plans.some((plan) => plan.purchasable);
 
   return (
     <div className="relative isolate overflow-hidden">
@@ -87,60 +88,60 @@ export default async function PricingPage() {
           </p>
         </div>
 
-        {catalog ? (
-          <div className="mt-16 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
-            {catalog.plans.map((plan) => {
-              const paid = plan.priceUsdMonthly > 0;
-              const market =
-                plan.limits.marketOpportunities === null
-                  ? 'Every Market opportunity'
-                  : `Top ${plan.limits.marketOpportunities} Market opportunities`;
-              return (
-                <PricingTier
-                  key={plan.id}
-                  featured={plan.id === featuredId}
-                  className="site-spotlight h-full"
-                  name={plan.name}
-                  status={paid ? 'Waitlist' : 'Available now'}
-                  price={`$${plan.priceUsdMonthly}`}
-                  period="/ month"
-                  pitch={plan.summary}
-                  cta={
-                    paid
-                      ? { label: 'Join the waitlist', href: `#waitlist-${plan.id}` }
-                      : { label: 'Create a workspace', href: '/signup' }
-                  }
-                  note={paid ? 'No charge until billing is live.' : 'No card needed.'}
-                  features={[
-                    <Feature
-                      key="credits"
-                      title={`${plan.monthlyCredits.toLocaleString('en-US')} AI credits a month`}
-                    />,
-                    <Feature key="market" title={market} />,
-                    ...plan.highlights
-                      .filter(
-                        (h) =>
-                          !h.toLowerCase().includes('credit') &&
-                          !h.toLowerCase().includes('market opportunity'),
-                      )
-                      .slice(0, 2)
-                      .map((h) => <Feature key={h} title={h} />),
-                    paid ? (
-                      <Feature key="all" title="Everything in Individual" />
-                    ) : (
-                      <Feature key="all" title="Every core feature" detail="See the list below" />
-                    ),
-                  ]}
-                />
-              );
-            })}
-          </div>
-        ) : (
-          <p className="mt-16 text-center text-sm text-fg-3">
-            Plan details could not be loaded right now. Create a workspace to see live limits, or
-            try again shortly.
+        <div className="mt-16 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {catalog.plans.map((plan) => {
+            const paid = plan.priceUsdMonthly > 0;
+            const market =
+              plan.limits.marketOpportunities === null
+                ? 'Every Market opportunity'
+                : `Top ${plan.limits.marketOpportunities} Market opportunities`;
+            return (
+              <PricingTier
+                key={plan.id}
+                featured={plan.id === featuredId}
+                className="site-spotlight h-full"
+                name={plan.name}
+                status={paid ? 'Waitlist' : 'Available now'}
+                price={`$${plan.priceUsdMonthly}`}
+                period="/ month"
+                pitch={plan.summary}
+                cta={
+                  paid
+                    ? { label: 'Join the waitlist', href: `#waitlist-${plan.id}` }
+                    : { label: 'Create a workspace', href: '/signup' }
+                }
+                note={paid ? 'No charge until billing is live.' : 'No card needed.'}
+                features={[
+                  <Feature
+                    key="credits"
+                    title={`${plan.monthlyCredits.toLocaleString('en-US')} AI credits a month`}
+                  />,
+                  <Feature key="market" title={market} />,
+                  ...plan.highlights
+                    .filter(
+                      (h) =>
+                        !h.toLowerCase().includes('credit') &&
+                        !h.toLowerCase().includes('market opportunity'),
+                    )
+                    .slice(0, 2)
+                    .map((h) => <Feature key={h} title={h} />),
+                  paid ? (
+                    <Feature key="all" title="Everything in Individual" />
+                  ) : (
+                    <Feature key="all" title="Every core feature" detail="See the list below" />
+                  ),
+                ]}
+              />
+            );
+          })}
+        </div>
+
+        {!livePrices ? (
+          <p className="mt-6 text-center text-sm text-fg-3">
+            Card checkout is not open yet. Join the waitlist for a paid plan, or create a free
+            workspace to use Individual limits now.
           </p>
-        )}
+        ) : null}
 
         <WaitlistForm catalog={catalog} />
 
