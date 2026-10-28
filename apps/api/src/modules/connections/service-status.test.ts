@@ -25,7 +25,7 @@ describe('serviceStatus', () => {
       SMTP_URL: 'smtps://user:hunter2-smtp@mail.example.com:465',
       MAIL_FROM: 'ShipLua <a@example.com>',
       ANTHROPIC_API_KEY: 'sk-ant-secret-value-123',
-      STRIPE_SECRET_KEY: 'sk_test_secretvalue123',
+      STRIPE_SECRET_KEY: 'sk_test_secretvalue123', // gitleaks:allow (fake test value)
       STRIPE_WEBHOOK_SECRET: 'whsec_secretvalue123',
     });
     const text = JSON.stringify(serviceStatus(config, true));

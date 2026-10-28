@@ -1113,6 +1113,7 @@ class CoreModule {
         DATABASE,
         LOGGER,
         AUDIT_LOG,
+        SYSTEM_LOG,
         IDENTITY,
         MFA,
         SOCIAL,
