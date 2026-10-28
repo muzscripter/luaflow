@@ -1,21 +1,25 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { internalApiOrigin } from '@/lib/api-origin';
+import { contentSecurityPolicy } from '@/lib/csp';
 
 /**
- * Where /v1 goes when the API has no public hostname of its own (Render and Railway private
- * networks). Read per request, so a site built before the API was up still finds it. Browser
- * requests stay same-origin, the SameSite=Lax session cookie is sent, and NEXT_PUBLIC_API_ORIGIN
- * is the web's own public URL.
+ * Where /v1 goes when the API has no public hostname of its own (Render private network).
+ * Read per request, so a site built before the API was up still finds it. Browser requests stay
+ * same-origin and the SameSite=Lax session cookie is sent.
  */
 function internalApi(): string | null {
-  const value = process.env.API_INTERNAL_URL;
-  if (!value) return null;
-  // Render hands over host:port without a scheme; Railway docs give a full URL.
-  return /^https?:\/\//.test(value) ? value.replace(/\/$/, '') : `http://${value}`;
+  return internalApiOrigin();
+}
+
+/** Signed-in app pages are rendered per request so their CSP nonce matches the HTML. */
+function isAppShell(pathname: string): boolean {
+  return pathname === '/app' || pathname.startsWith('/app/');
 }
 
 /**
- * Per-request nonce-based Content Security Policy. Scripts run only with the nonce (and what
- * they load, via strict-dynamic). The API origin is the only other origin pages may call.
+ * Per-request Content Security Policy. The signed-in app allows scripts only with a nonce.
+ * Marketing pages are cached, so they cannot carry a fresh nonce; their policy allows the
+ * site's own scripts (including Next's inline bootstrap) and nothing else.
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -29,28 +33,25 @@ export function proxy(request: NextRequest) {
         );
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-  const isDev = process.env.NODE_ENV === 'development';
-  const apiOrigin = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
-  const csp = [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
-    // Inline style attributes are used for computed widths and motion transforms.
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://*.rbxcdn.com",
-    "font-src 'self'",
-    `connect-src 'self' ${apiOrigin}${isDev ? ' ws:' : ''}`,
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "object-src 'none'",
-    ...(isDev ? [] : ['upgrade-insecure-requests']),
-  ].join('; ');
+  const nodeEnv = process.env.NODE_ENV ?? 'production';
+  // Development always uses a nonce (and the dev server's websocket). Production marketing
+  // pages are static or ISR, so a nonce baked into cached HTML would not match the next request.
+  const variant = nodeEnv !== 'production' || isAppShell(pathname) ? 'nonce' : 'public';
+  const csp = contentSecurityPolicy({
+    nonce,
+    nodeEnv,
+    apiOrigin: process.env.NEXT_PUBLIC_API_ORIGIN,
+    variant,
+  });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', csp);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', csp);
+  if (isAppShell(pathname)) {
+    response.headers.set('Cache-Control', 'private, no-store');
+  }
   return response;
 }
 

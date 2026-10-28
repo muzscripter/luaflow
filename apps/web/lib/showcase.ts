@@ -1,17 +1,14 @@
 import 'server-only';
 import { ShowcaseResponseSchema, type ShowcaseResponse } from '@luaflow/contracts';
+import { serverApiOrigin } from './api-origin';
 
 /**
  * The homepage showcase, read on the server. Returns null when the API cannot be reached or has
  * nothing to show, so the page simply leaves those sections out.
  */
 export async function getShowcase(): Promise<ShowcaseResponse | null> {
-  const internal = process.env.API_INTERNAL_URL;
-  const origin = internal
-    ? /^https?:\/\//.test(internal)
-      ? internal
-      : `http://${internal}`
-    : (process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000');
+  const origin = serverApiOrigin();
+  if (!origin) return null;
   try {
     const response = await fetch(`${origin}/v1/public/showcase`, {
       next: { revalidate: 60 },

@@ -74,7 +74,7 @@ export default function WelcomePage() {
       <p className="mt-2 text-sm text-fg-2">So ShipLua can start you in the right place.</p>
       <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-4">
         <FormError message={error} />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <Field label="First name" htmlFor="firstName" error={fieldErrors.displayName}>
             <Input
               id="firstName"

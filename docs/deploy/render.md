@@ -11,13 +11,16 @@ Basic Postgres at $6; Key Value is on the free plan).
 
 1. Sign in to Render with GitHub and allow access to `muzscripter/luaflow`.
 2. New → **Blueprint** → pick the repo. Render reads `render.yaml` and lists the five resources.
-3. It asks only for `NEXT_PUBLIC_API_ORIGIN` (Render does not prompt for `sync: false` values in an
-   environment group). Enter a placeholder such as `https://luaflow-web.onrender.com`, then
-   **Apply**. The API fails on this first deploy because the group is incomplete; that is expected.
+3. Render asks for `sync: false` values that are not in an environment group: `NEXT_PUBLIC_API_ORIGIN`
+   and `NEXT_PUBLIC_SITE_URL`. Leave `NEXT_PUBLIC_API_ORIGIN` **empty** (the browser calls the
+   website, which forwards `/v1`). Do not enter `http://localhost:4000`. Set `NEXT_PUBLIC_SITE_URL`
+   to `https://luaflow-web.onrender.com` until `shiplua.com` has DNS, then **Apply**. The API fails
+   on this first deploy because the group is incomplete; that is expected.
 4. Open Environment Groups → `luaflow-shared` → Edit and add `WEB_ORIGINS`, `APP_URL` and
-   `API_PUBLIC_URL` with the same placeholder. Save, then **Manual sync** the Blueprint.
-5. When `luaflow-web` is up, copy its real URL from its page and set it as the value of all four
-   variables. Redeploy `luaflow-web` (the URL is read at build time) and `luaflow-api`.
+   `API_PUBLIC_URL` with the same public site URL. Save, then **Manual sync** the Blueprint.
+5. When `luaflow-web` is up, copy its real URL from its page and set it as `WEB_ORIGINS`, `APP_URL`,
+   `API_PUBLIC_URL` and `NEXT_PUBLIC_SITE_URL`. Leave `NEXT_PUBLIC_API_ORIGIN` empty. Redeploy
+   `luaflow-web` (public `NEXT_PUBLIC_*` values are read at build time) and `luaflow-api`.
 
 ## 2. What happens on each API deploy
 
@@ -33,6 +36,39 @@ The API and worker then connect as `luaflow_app`; the API refuses to start as an
 bypass row-level security. Creating the role needs the owner to have `CREATEROLE`, which Render's
 database owner is expected to have (unverified until the first deploy; the pre-deploy log says
 so clearly if not).
+
+The worker runs the same pre-deploy, so a worker-only deploy still migrates, and a parallel deploy
+does not apply a migration twice (Prisma holds a lock). Migrations must stay additive: new columns
+nullable or defaulted, no drop or rewrite of a column the previous version still reads. Render
+rollback does not undo a migration.
+
+## 2a. Safer deploys (dashboard)
+
+`render.yaml` waits for GitHub CI (`autoDeployTrigger: checksPass`) and health-checks the website
+at `/healthz` so a paid web deploy can switch with no downtime. Private services only get a TCP
+check; `/v1/health/ready` is there for you to call, not for Render's HTTP probe.
+
+These are not in the Blueprint, because setting `branch` in `render.yaml` makes pull-request
+previews build that branch instead of the PR:
+
+1. Create a `release` branch and protect it on GitHub (require the CI check). CI already runs on
+   `release`.
+2. In the Render dashboard, set the branch of `luaflow-web`, `luaflow-api` and `luaflow-worker`
+   to `release`. Until you do, they keep deploying the branch they were created from
+   (`ops-combined`) after CI passes.
+3. Pull-request previews are `manual` (open one from the PR in Render). `sync: false` secrets are
+   not copied into a preview: set `WEB_ORIGINS`, `APP_URL`, `API_PUBLIC_URL` and `SHIPLUA_KMS_KEYS`
+   on the preview before it can sign anyone in. Switch `previews.generation` to `automatic` only
+   if you want a full paid stack for every pull request (it expires after 3 days).
+4. One instance is enough for zero-downtime on the website. A second instance is optional
+   redundancy and doubles that service's price; change it in the dashboard if you want it.
+5. After you sync this Blueprint, confirm the website health check path is `/healthz` and that
+   auto-deploy is "After CI checks pass".
+
+Google sign-in appears on both Log in and Create account. It stays switched off until
+`GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` are set in `luaflow-shared`. Register
+`https://<site>/v1/auth/oauth/google/callback` on the Google client. The live API currently
+advertises only Roblox (`GET /v1/auth/providers`).
 
 ## 3. Optional settings
 

@@ -7,20 +7,22 @@ How ShipLua runs today and how to move it to its own domain. Creating the servic
 
 From `render.yaml`:
 
-| Service          | Render type       | Plan        | Notes                                                                                       |
-| ---------------- | ----------------- | ----------- | ------------------------------------------------------------------------------------------- |
-| `luaflow-web`    | Web service       | Starter     | The only public service. Serves the website, the app (`/app`) and forwards `/v1` to the API |
-| `luaflow-api`    | Private service   | Starter     | Runs migrations before each deploy (`preDeployCommand`)                                     |
-| `luaflow-worker` | Background worker | Starter     | BullMQ jobs: audits, AI review, agent schedules                                             |
-| `luaflow-db`     | Postgres 16       | basic-256mb |                                                                                             |
-| `luaflow-redis`  | Key Value         | Free        | Queues                                                                                      |
+| Service          | Render type       | Plan        | Notes                                                                                      |
+| ---------------- | ----------------- | ----------- | ------------------------------------------------------------------------------------------ |
+| `luaflow-web`    | Web service       | Starter     | Public site and app. Forwards `/v1` to the API. Health check `/healthz`. Deploys after CI. |
+| `luaflow-api`    | Private service   | Starter     | Runs migrations before each deploy (`preDeployCommand`)                                    |
+| `luaflow-worker` | Background worker | Starter     | BullMQ jobs: audits, AI review, agent schedules                                            |
+| `luaflow-db`     | Postgres 16       | basic-256mb |                                                                                            |
+| `luaflow-redis`  | Key Value         | Free        | Queues                                                                                     |
 
 Render Starter services are listed at $7 per month each and Postgres basic-256mb at about $6 per
 month (render.com/pricing), so the current stack is roughly **$27 per month** before AI and email.
 Check the Render billing page for the exact figure on your account.
 
 The browser always talks to the site's own origin: in production, `/v1` is forwarded by
-`apps/web/proxy.ts` to the private API, so `NEXT_PUBLIC_API_ORIGIN` can stay unset.
+`apps/web/proxy.ts` to the private API, so `NEXT_PUBLIC_API_ORIGIN` stays unset. Do not set it to
+`http://localhost:4000` on Render. `NEXT_PUBLIC_SITE_URL` is the canonical origin (the live Render
+URL until `https://shiplua.com` resolves) and is read when the website is built.
 
 ## Domain plan
 

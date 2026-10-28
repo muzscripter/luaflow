@@ -5,6 +5,9 @@ import { RevealObserver } from '@/components/site/fx/reveal-observer';
 import { SmoothScroll } from '@/components/site/fx/smooth-scroll';
 import { SiteHeader } from '@/components/site/site-header';
 
+/** Marketing pages are regenerated at most hourly so a CDN can serve them. */
+export const revalidate = 3600;
+
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">

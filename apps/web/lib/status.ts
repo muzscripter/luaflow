@@ -1,14 +1,11 @@
 import 'server-only';
 import { PublicStatusResponseSchema, type PublicStatusResponse } from '@luaflow/contracts';
+import { serverApiOrigin } from './api-origin';
 
 /** The public status page data, read on the server. Null when the API cannot be reached. */
 export async function getPublicStatus(): Promise<PublicStatusResponse | null> {
-  const internal = process.env.API_INTERNAL_URL;
-  const origin = internal
-    ? /^https?:\/\//.test(internal)
-      ? internal
-      : `http://${internal}`
-    : (process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000');
+  const origin = serverApiOrigin();
+  if (!origin) return null;
   try {
     const response = await fetch(`${origin}/v1/public/status`, {
       next: { revalidate: 30 },

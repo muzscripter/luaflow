@@ -155,6 +155,7 @@ export default function FeaturesPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
       <PageHeader
+        wide
         eyebrow="Features"
         title="Know what works. Ship more of it."
         lead="Roblox analytics, experiments and live ops in one workspace, with AI agents that do the busywork and wait for your OK."
@@ -196,7 +197,7 @@ export default function FeaturesPage() {
         <div className="mt-10 space-y-12">
           {BASICS.map((group) => (
             <div key={group.group}>
-              <h3 className="site-reveal text-2xs font-medium text-fg-3">{group.group}</h3>
+              <h3 className="text-sm font-medium text-fg-2">{group.group}</h3>
               <ul className="site-stagger mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-xl bg-line hairline sm:grid-cols-2 lg:grid-cols-4">
                 {group.items.map(({ icon: Icon, title, body, needs }) => (
                   <li key={title} className="flex flex-col bg-bg p-5">

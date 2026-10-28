@@ -1131,6 +1131,20 @@ model ContactMessage {
   @@map("contact_messages")
 }
 
+// Paid-plan waitlist from the public pricing page. Not tenant data: the application role may
+// only insert rows (no read-back), same as contact messages.
+model PricingWaitlistSignup {
+  id        String   @id @db.Uuid
+  email     String   @db.VarChar(254)
+  /// BillingPlan id: CREATOR, STUDIO or STUDIO_PRO.
+  plan      String   @db.VarChar(32)
+  ipHash    String   @map("ip_hash") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("pricing_waitlist")
+}
+
 // ───────────── Work: releases, tasks, comments, dependencies ─────────────
 // Tenant tables with row-level security. Experiences are `Project`; a task or release may belong
 // to one experience or to the whole studio.

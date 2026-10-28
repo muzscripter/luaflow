@@ -6,7 +6,7 @@ export function Prose({ children, className }: { children: ReactNode; className?
   return (
     <div
       className={cn(
-        'max-w-2xl text-[15px] leading-7 text-fg-2',
+        'max-w-3xl text-[15px] leading-7 text-fg-2',
         '[&_h2]:mt-12 [&_h2]:mb-3 [&_h2]:scroll-mt-20 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-[-0.02em] [&_h2]:text-fg',
         '[&_h3]:mt-8 [&_h3]:mb-2 [&_h3]:text-sm [&_h3]:font-medium [&_h3]:text-fg',
         '[&_p]:my-4 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5',
@@ -25,16 +25,33 @@ export function PageHeader({
   eyebrow,
   title,
   lead,
+  wide = false,
 }: {
   eyebrow: string;
   title: ReactNode;
   lead?: ReactNode;
+  /** Title on the left and the lead on the right, so a hero doesn't leave a blank column. */
+  wide?: boolean;
 }) {
   return (
-    <header className="max-w-2xl">
-      <p className="t-eyebrow">{eyebrow}</p>
-      <h1 className="t-hero mt-3 motion-safe:animate-fade-up">{title}</h1>
-      {lead ? <p className="t-lead mt-5 max-w-xl text-fg-3">{lead}</p> : null}
+    <header
+      className={cn(
+        wide
+          ? 'lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-end lg:gap-12'
+          : 'max-w-3xl',
+      )}
+    >
+      <div>
+        <p className="t-eyebrow text-fg-2">{eyebrow}</p>
+        <h1 className="t-hero mt-3 motion-safe:animate-fade-up">{title}</h1>
+      </div>
+      {lead ? (
+        <p
+          className={cn('t-lead mt-5 max-w-xl text-fg-2', wide && 'lg:mt-0 lg:max-w-none lg:pb-1')}
+        >
+          {lead}
+        </p>
+      ) : null}
     </header>
   );
 }

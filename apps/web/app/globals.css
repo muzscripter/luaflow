@@ -181,6 +181,10 @@
   .hairline {
     box-shadow: inset 0 0 0 1px var(--color-line);
   }
+  /* Docs sit in a wider column than the default prose measure. */
+  .docs-copy :is(.max-w-3xl) {
+    max-width: none;
+  }
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--color-line-strong) transparent;
@@ -533,37 +537,11 @@ html[data-theme='light'] ::selection {
   }
 }
 
-/* Marketing site: sections rise into place once, the first time they scroll in. The hidden state
-   only applies after RevealObserver has started (html[data-reveal]), so without JavaScript or with
-   reduced motion everything is simply visible. Nothing runs while scrolling. */
-@media (prefers-reduced-motion: no-preference) {
-  html[data-reveal] .site-reveal:not([data-shown]) {
-    opacity: 0;
-    filter: blur(8px);
-    transform: translateY(64px) scale(0.96);
-  }
-  html[data-reveal] .site-reveal {
-    transition:
-      opacity 0.9s var(--ease-out),
-      filter 0.9s var(--ease-out),
-      transform 1.1s var(--ease-smooth);
-  }
-}
-/* With reduced motion, sections still fade in, without moving. */
-@media (prefers-reduced-motion: reduce) {
-  html[data-reveal] .site-reveal:not([data-shown]),
-  html[data-reveal] .site-stagger:not([data-shown]) > * {
-    opacity: 0;
-  }
-  html[data-reveal] .site-reveal,
-  html[data-reveal] .site-stagger > * {
-    transition: opacity 0.6s ease-out;
-  }
-}
+/* Marketing sections used to stay invisible until they scrolled into view. A full-page view then
+   showed a tall blank gap, and feature grids showed as empty grey blocks. Content stays visible. */
 
 /* Hero entrance: the app frame rises into place, then its pieces arrive in order (site-hero-step
-   with an inline animation-delay), and the chart line draws itself. Children of a .site-stagger
-   block follow one another when it scrolls in. All of it is skipped with reduced motion. */
+   with an inline animation-delay), and the chart line draws itself. Skipped with reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .site-hero-rise {
     animation: site-hero-rise 1.1s var(--ease-out) 0.2s both;
@@ -593,18 +571,6 @@ html[data-theme='light'] ::selection {
     .site-reveal:not([data-shown])
     :is(.site-bar-grow, .site-col-grow, .site-chart-line, .site-chart-fill) {
     animation-play-state: paused;
-  }
-  html[data-reveal] .site-stagger:not([data-shown]) > * {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(48px) scale(0.95);
-  }
-  html[data-reveal] .site-stagger > * {
-    transition:
-      opacity 0.8s var(--ease-out),
-      filter 0.8s var(--ease-out),
-      transform 1s var(--ease-smooth);
-    transition-delay: calc(min(var(--i, 0), 8) * 80ms);
   }
 }
 

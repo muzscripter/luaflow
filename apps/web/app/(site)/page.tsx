@@ -69,6 +69,8 @@ const FAQ = [
   },
 ];
 
+export const revalidate = 60;
+
 export default async function HomePage() {
   const [showcase, examples] = await Promise.all([getShowcase(), getExampleGames()]);
   // Every game the site shows, with Roblox's live public player count; demo data never counts.
@@ -131,12 +133,14 @@ export default async function HomePage() {
           <GlassFold color1="#1d3fd6" color2="#05060f" color3="#8fb4ff" speed={0.35} noise={0.14} />
           <div className="absolute inset-0 bg-[radial-gradient(55%_55%_at_30%_42%,rgb(9_9_11/0.78),rgb(9_9_11/0.25)_70%,transparent)]" />
         </div>
-        <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-28">
-          <h1 className="t-hero max-w-[21ch] motion-safe:animate-fade-up">
-            Understand, optimize and operate your Roblox game.{' '}
-            <span className="text-fg-3">Analytics, live ops and AI agents in one workspace.</span>
+        <div className="mx-auto max-w-[1200px] px-4 pt-14 sm:px-6 md:pt-16">
+          <h1 className="t-hero max-w-[16ch] motion-safe:animate-fade-up">
+            Analytics and live ops for Roblox games.
           </h1>
-          <div className="mt-9 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
+          <p className="t-lead mt-4 max-w-[46ch] text-fg-2 motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
+            See what players do, spot what’s rising, and let AI handle the busywork.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
             <Button asChild size="lg" className={BRAND_BUTTON}>
               <Link href="/signup">
                 Start free
@@ -152,7 +156,7 @@ export default async function HomePage() {
 
         <div
           id="product"
-          className="mx-auto mt-16 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-20"
+          className="mx-auto mt-10 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-12"
         >
           <div className="site-bezel site-rim site-hero-rise">
             <div className="site-bezel-inner">
