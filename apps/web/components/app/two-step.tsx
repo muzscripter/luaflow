@@ -47,14 +47,25 @@ export function TwoStepSignIn() {
         ) : (
           <QueryState query={status} loading={<LoadingState />}>
             {(data) =>
-              !data.available ? (
+              // DB truth first: an enabled factor stays "On" even if the key service later goes
+              // missing (management then fails honestly). Only hide setup when unavailable.
+              data.enabled ? (
+                <>
+                  <Enabled status={data} onCodes={setCodes} />
+                  {!data.available ? (
+                    <p className="mt-3 text-sm text-fg-2">
+                      Two-step is on for this account, but the key service is not configured on this
+                      server right now (<code className="text-xs">SHIPLUA_KMS_KEYS</code>). Signing
+                      in with a code, new recovery codes, and turning it off need that service.
+                    </p>
+                  ) : null}
+                </>
+              ) : !data.available ? (
                 <p className="text-sm text-fg-2">
                   Not available on this server: the key service that protects authenticator secrets
                   is not configured (<code className="text-xs">SHIPLUA_KMS_KEYS</code>). Two-step
                   sign-in cannot be turned on until that is set.
                 </p>
-              ) : data.enabled ? (
-                <Enabled status={data} onCodes={setCodes} />
               ) : (
                 <Setup pendingSetup={data.pendingSetup} onCodes={setCodes} />
               )
