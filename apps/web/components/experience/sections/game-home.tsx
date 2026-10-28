@@ -10,15 +10,11 @@ import type { InsightMetricId } from '@luaflow/contracts';
 import { pageWidth } from '@/components/app/page-header';
 import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
-import { DashCard, Timeline, type TimelineItem } from '@/components/dash';
 import { AnomalyList } from '@/components/analytics/anomalies-page';
 import { AdReadiness } from '@/components/insights/ads';
 import { AlertWebhook } from '@/components/insights/alerts';
 import { WorthAsking } from '@/components/insights/experience-insights';
 import { StatusDot } from '@/components/ui/misc';
-import { timeAgo } from '@/lib/format';
-import { useHealth } from '@/lib/queries';
-import { useReleases } from '@/lib/work';
 import { PinButton } from '@/components/library/pin-button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -33,13 +29,11 @@ import {
   GameFilterBar,
   GameFilters,
   InsightsStatus,
-  BenchmarksCard,
-  HoursPlayedKpi,
-  MetricKpis,
   MetricTrend,
   useGameInsights,
 } from '../game-metrics';
 import { useSetupStatus } from '../setup-status';
+import { GameOverview } from './overview';
 import { ReviewSummary } from './reviews';
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
@@ -215,21 +209,7 @@ function Numbers() {
           className="space-y-6"
         >
           {tab === 'overview' ? (
-            <>
-              <MetricKpis
-                metrics={KPIS}
-                selected={selected}
-                onSelect={select}
-                extra={<HoursPlayedKpi />}
-                minTileWidth="8.5rem"
-              />
-              <MetricTrend metrics={[selected]} kind="area" height={280} />
-              <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
-                <RecentReleases />
-                <HealthSummary />
-                <BenchmarksCard />
-              </div>
-            </>
+            <GameOverview selected={selected} onSelect={select} kpis={KPIS} />
           ) : tab === 'analytics' ? (
             <div className="grid gap-6 xl:grid-cols-2">
               <MetricTrend
@@ -273,90 +253,6 @@ function Numbers() {
         </motion.div>
       </div>
     </AnalyticsGate>
-  );
-}
-
-/** Releases of this game, newest first; each is a marker on the chart above. */
-function RecentReleases() {
-  const { org, href } = useOrg();
-  const { project } = useExperience();
-  const releases = useReleases(org.id);
-  const items = (releases.data ?? [])
-    .filter((r) => r.releasedAt && (r.projectId === null || r.projectId === project.id))
-    .sort((a, b) => (b.releasedAt ?? '').localeCompare(a.releasedAt ?? ''))
-    .slice(0, 5)
-    .map((r) => ({
-      id: r.id,
-      date: r.releasedAt!,
-      title: r.name,
-      tone: 'accent' as const,
-      href: href(`/updates/${r.id}`),
-    }));
-  return (
-    <DashCard
-      title="Updates"
-      description="Shipped updates, marked on the chart."
-      actions={
-        <Link href={href('/updates')} className="text-2xs text-fg-3 hover:text-fg">
-          All updates
-        </Link>
-      }
-    >
-      <Timeline
-        items={items}
-        state={releases.isPending ? 'loading' : items.length === 0 ? 'empty' : 'ready'}
-        stateTitle="No updates shipped yet"
-        stateDetail="Mark an update as shipped and it appears here and on the chart."
-      />
-    </DashCard>
-  );
-}
-
-/** Health alerts from the latest Roblox health read, or a quiet line when there are none. */
-function HealthSummary() {
-  const { org } = useOrg();
-  const { project, href } = useExperience();
-  const health = useHealth(org.id, project.id);
-  const report = health.data?.report;
-  const items = (report?.alerts ?? []).map((alert, index): TimelineItem => ({
-    id: `${alert.check}:${index}`,
-    date: report?.finishedAt ?? report?.createdAt ?? new Date().toISOString(),
-    title: alert.title,
-    detail: alert.advice,
-    tone: alert.severity === 'high' ? 'danger' : alert.severity === 'medium' ? 'warn' : 'idle',
-    href: href('health'),
-  }));
-  return (
-    <DashCard
-      title="Health"
-      description="Crashes, memory and frame rate checks from Roblox."
-      actions={
-        <Link href={href('health')} className="text-2xs text-fg-3 hover:text-fg">
-          Open Health
-        </Link>
-      }
-    >
-      <Timeline
-        items={items}
-        state={
-          health.isPending
-            ? 'loading'
-            : health.isError
-              ? 'error'
-              : !report
-                ? 'empty'
-                : items.length === 0
-                  ? 'empty'
-                  : 'ready'
-        }
-        stateTitle={report ? 'No health alerts' : 'Health not read yet'}
-        stateDetail={
-          report
-            ? `Every check passed on the last read, ${timeAgo(report.createdAt)}.`
-            : 'Open Health to read crash, memory and frame rate data.'
-        }
-      />
-    </DashCard>
   );
 }
 

@@ -14,6 +14,7 @@ import {
   FilterBar,
   Kpi,
   KpiRow,
+  MetricCard,
   PercentileBar,
   TrendChart,
   trendTable,
@@ -217,6 +218,8 @@ export function MetricKpis({
   onSelect,
   extra,
   minTileWidth = '9.5rem',
+  /** When true, attach Creator Hub–style percentile bars only for metrics that have benchmarks. */
+  withPercentiles = false,
 }: {
   metrics: InsightMetricId[];
   selected?: InsightMetricId;
@@ -224,9 +227,11 @@ export function MetricKpis({
   /** Tiles that are not a stored metric, e.g. a derived number; drawn after the rest. */
   extra?: ReactNode;
   minTileWidth?: string;
+  withPercentiles?: boolean;
 }) {
-  const { metric } = useGameInsights();
+  const { metric, data } = useGameInsights();
   const { range, compare } = useMetricWindow();
+  const benchmarks = data?.benchmarks ?? [];
   return (
     <KpiRow label="Key numbers" minTileWidth={minTileWidth}>
       {metrics.map((id) => {
@@ -237,29 +242,45 @@ export function MetricKpis({
         const tentativeFrom = spark.findIndex((p) => p.status !== null && p.status !== 'Valid');
         const how = summarizes(id);
         const label = how === 'sum' ? `${m.label}, total` : m.label;
-        return (
-          <Kpi
-            key={id}
-            label={<MetricMeaningTip metricId={id} label={label} />}
-            value={formatMetric(m.unit, summary.value)}
-            tentative={summary.tentative}
-            {...(how === 'max' ? { hint: 'Highest day in range' } : {})}
-            spark={spark.map((p) => chartValue(m.unit, p.value))}
-            {...(tentativeFrom >= 0 ? { sparkTentativeFrom: tentativeFrom } : {})}
-            {...(compare
-              ? {
-                  delta: {
-                    value: summary.change,
-                    better: m.better,
-                    period: `prior ${rangeDays(range)} days`,
-                  },
-                }
-              : {})}
-            state={summary.value === null ? 'empty' : 'ready'}
-            stateText="No data"
-            {...(onSelect ? { onClick: () => onSelect(id), selected: selected === id } : {})}
-          />
-        );
+        const bench = withPercentiles ? benchmarks.find((b) => b.metric === id) : undefined;
+        const median = bench?.percentiles.find((p) => p.percentile === '50')?.value;
+        const strong = bench?.percentiles.find((p) => p.percentile !== '50');
+        const tile = {
+          label: <MetricMeaningTip metricId={id} label={label} />,
+          value: formatMetric(m.unit, summary.value),
+          tentative: summary.tentative,
+          ...(how === 'max' ? { hint: 'Highest day in range' as const } : {}),
+          spark: spark.map((p) => chartValue(m.unit, p.value)),
+          ...(tentativeFrom >= 0 ? { sparkTentativeFrom: tentativeFrom } : {}),
+          ...(compare
+            ? {
+                delta: {
+                  value: summary.change,
+                  better: m.better,
+                  period: `prior ${rangeDays(range)} days`,
+                },
+              }
+            : {}),
+          state: summary.value === null ? ('empty' as const) : ('ready' as const),
+          stateText: 'No data',
+          ...(onSelect ? { onClick: () => onSelect(id), selected: selected === id } : {}),
+        };
+        if (bench && median !== undefined) {
+          return (
+            <MetricCard
+              key={id}
+              {...tile}
+              own={summary.value}
+              percentile={{
+                median,
+                strong: strong?.value,
+                better: m.better === 'lower' ? 'lower' : 'higher',
+                format: (v) => formatMetric(m.unit, v),
+              }}
+            />
+          );
+        }
+        return <Kpi key={id} {...tile} />;
       })}
       {extra}
     </KpiRow>
