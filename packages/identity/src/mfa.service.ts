@@ -176,6 +176,19 @@ export class MfaService implements SecondFactor {
     return codes;
   }
 
+  /** True when the person is OWNER or ADMIN of any non-deleted studio. */
+  async holdsPrivilegedRole(userId: string): Promise<boolean> {
+    const row = await this.db.membership.findFirst({
+      where: {
+        userId,
+        role: { in: ['OWNER', 'ADMIN'] },
+        org: { deletedAt: null },
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   /** Turns MFA off. Requires the password and a current code (or a recovery code). */
   async disable(
     userId: string,
@@ -186,6 +199,12 @@ export class MfaService implements SecondFactor {
     await this.assertPassword(userId, password);
     if (!(await this.isEnabled(userId))) {
       throw new AppError('not_found', 'Two-step sign-in is not on for this account.');
+    }
+    if (await this.holdsPrivilegedRole(userId)) {
+      throw new AppError(
+        'forbidden',
+        'Workspace owners and admins must keep two-step sign-in on. Ask another owner to change your role first if you need to turn it off.',
+      );
     }
     if ((await this.verify(userId, code)) === null) {
       await this.recordFailure(userId, 'disable', request);

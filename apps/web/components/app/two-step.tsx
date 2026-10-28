@@ -17,6 +17,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
 import { formText } from '@/lib/form';
+import { useMe } from '@/lib/queries';
 
 const MFA_KEY = ['mfa'] as const;
 
@@ -141,7 +142,7 @@ function Setup({
           <p className="text-sm text-fg-2">
             {pendingSetup
               ? 'Setup started but not finished. Enter a code from your authenticator to turn it on — until then it stays off.'
-              : 'Off. Recommended for workspace owners and admins.'}
+              : 'Off. Required for workspace owners and admins.'}
           </p>
         </div>
         <div className="space-y-2">
@@ -204,6 +205,8 @@ function QrCode({ value }: { value: string }) {
 }
 
 function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: string[]) => void }) {
+  const me = useMe();
+  const privileged = me.data?.privilegedMfaRequired === true;
   const [mode, setMode] = useState<'idle' | 'codes' | 'disable'>('idle');
   return (
     <div className="space-y-4">
@@ -223,6 +226,7 @@ function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: stri
               {status.recoveryCodesRemaining} recovery code
               {status.recoveryCodesRemaining === 1 ? '' : 's'} left
               {status.recoveryCodesRemaining <= 3 ? '. Make new ones soon.' : ''}
+              {privileged ? ' Required while you are an owner or admin.' : ''}
             </p>
           </div>
         </div>
@@ -231,9 +235,11 @@ function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: stri
             <Button size="sm" onClick={() => setMode('codes')}>
               New recovery codes
             </Button>
-            <Button size="sm" variant="danger" onClick={() => setMode('disable')}>
-              Turn off
-            </Button>
+            {privileged ? null : (
+              <Button size="sm" variant="danger" onClick={() => setMode('disable')}>
+                Turn off
+              </Button>
+            )}
           </div>
         ) : null}
       </div>

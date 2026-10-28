@@ -11,6 +11,10 @@ beforeAll(async () => {
   t = await startTestApp({ PLATFORM_ADMIN_EMAILS: ADMIN_EMAIL });
   admin = await signup(t, ADMIN_EMAIL);
   await t.db.user.update({ where: { id: admin.userId }, data: { emailVerifiedAt: new Date() } });
+  await t.db.session.updateMany({
+    where: { userId: admin.userId, revokedAt: null },
+    data: { mfaVerifiedAt: new Date() },
+  });
 });
 afterAll(async () => {
   await t.close();

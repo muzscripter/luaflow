@@ -154,10 +154,15 @@ describe('loadConfig', () => {
       stripe: null,
     });
     expect(config.platformAdmins).toEqual([]);
+    expect(config.roblox.oauthReviewed).toBe(false);
+    expect(config.mfaRequirePrivileged).toBe(false);
     expect(
       loadConfig({ ...base, PLATFORM_ADMIN_EMAILS: 'Owner@Example.com, ops@example.com' })
         .platformAdmins,
     ).toEqual(['owner@example.com', 'ops@example.com']);
+    expect(
+      loadConfig({ ...base, ROBLOX_OAUTH_REVIEWED: 'true', MFA_REQUIRE_PRIVILEGED: 'true' }),
+    ).toMatchObject({ roblox: { oauthReviewed: true }, mfaRequirePrivileged: true });
   });
 
   it('refuses live Stripe keys until the owner allows them', () => {

@@ -64,6 +64,13 @@ export const AuthResponseSchema = z.object({
   platformAdmin: z.boolean().optional(),
   /** On /auth/me only: false when this server has no email provider, so links can't be sent. */
   emailDelivery: z.boolean().optional(),
+  /** On /auth/me only: authenticator two-step is confirmed for this account. */
+  mfaEnabled: z.boolean().optional(),
+  /**
+   * On /auth/me only: this person is OWNER or ADMIN of at least one studio, so two-step is
+   * required before privileged workspace actions. Named apart from login's `mfaRequired`.
+   */
+  privilegedMfaRequired: z.boolean().optional(),
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 

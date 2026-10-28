@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
 export const metadata: Metadata = { title: 'Connect Roblox' };
@@ -22,7 +23,8 @@ export default function ConnectRoblox() {
             <strong>Connect Roblox</strong> (Integrations in your workspace) asks Roblox for
             read-only access to your experiences: <code>universe.analytics:read</code>,{' '}
             <code>game-pass:read</code> and <code>developer-product:read</code>. shipLua stores the
-            tokens encrypted for your studio only.
+            tokens envelope-encrypted with the same key service as two-factor authentication, bound
+            to your studio, and deletes them when you disconnect.
           </li>
         </ul>
 
@@ -67,7 +69,11 @@ export default function ConnectRoblox() {
 
         <h2>Limits worth knowing</h2>
         <ul>
-          <li>Roblox OAuth for third-party apps is in beta.</li>
+          <li>
+            Roblox OAuth for third-party apps is in beta. Until Roblox finishes reviewing the
+            shipLua app, OAuth connections stay in a private 10-user cap (see{' '}
+            <Link href="/security">Security</Link>).
+          </li>
           <li>
             Roblox keeps 28 days of some health metrics, and the latest day can be marked projected
             until Roblox finalizes it.

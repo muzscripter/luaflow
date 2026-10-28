@@ -25,6 +25,7 @@ import {
 } from './shell-layout';
 import { SidebarContents } from './sidebar';
 import { TopBar, TrailProvider } from './top-bar';
+import { MfaRequiredBanner } from './mfa-required-banner';
 import { VerifyEmailBanner } from './verify-banner';
 import { DesktopHint } from './desktop-hint';
 import { useReturnFocus } from '@/lib/use-return-focus';
@@ -145,6 +146,7 @@ function Frame({ children }: { children: ReactNode }) {
           {layout.focus ? null : (
             <>
               <VerifyEmailBanner />
+              <MfaRequiredBanner />
               <AnnouncementBanner />
               <DesktopHint />
             </>

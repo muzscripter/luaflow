@@ -458,13 +458,18 @@ class CoreModule {
         },
         {
           provide: ORGS,
-          inject: [AUDIT_LOG],
-          useFactory: (audit: AuditLogService) =>
+          inject: [AUDIT_LOG, MFA],
+          useFactory: (audit: AuditLogService, mfa: MfaService) =>
             new OrgsService(
               deps.db,
               audit,
               new MailInvitationNotifier(deps.mailer, deps.config.appUrl),
-              { appUrl: deps.config.appUrl, ...(deps.clock ? { clock: deps.clock } : {}) },
+              {
+                appUrl: deps.config.appUrl,
+                requirePrivilegedMfa: deps.config.mfaRequirePrivileged,
+                isMfaEnabled: (userId) => mfa.isEnabled(userId),
+                ...(deps.clock ? { clock: deps.clock } : {}),
+              },
             ),
         },
         {

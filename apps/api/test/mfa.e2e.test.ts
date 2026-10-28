@@ -2,6 +2,7 @@ import { base32Decode, totpCode, totpStep } from '@luaflow/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   call,
+  createOrg,
   PASSWORD,
   signup,
   startTestApp,
@@ -18,8 +19,8 @@ afterAll(async () => {
   await t.close();
 });
 
-function post(url: string, payload: unknown) {
-  return t.http.inject({
+function post(url: string, payload: unknown, app: TestApp = t) {
+  return app.http.inject({
     method: 'POST',
     url,
     headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
@@ -30,13 +31,13 @@ function post(url: string, payload: unknown) {
 /** The code for the next time step: still accepted (drift window) and not yet used. */
 const nextCode = (secret: Buffer) => totpCode(secret, totpStep(new Date()) + 1);
 
-async function enroll(client: Client) {
-  const setup = await call(t, client, 'POST', '/v1/auth/mfa/setup');
+async function enroll(client: Client, app: TestApp = t) {
+  const setup = await call(app, client, 'POST', '/v1/auth/mfa/setup');
   expect(setup.statusCode).toBe(201);
   const { secret, uri } = setup.json<{ secret: string; uri: string }>();
   expect(uri).toMatch(/^otpauth:\/\/totp\//);
   const key = base32Decode(secret);
-  const confirm = await call(t, client, 'POST', '/v1/auth/mfa/confirm', {
+  const confirm = await call(app, client, 'POST', '/v1/auth/mfa/confirm', {
     code: totpCode(key, totpStep(new Date())),
   });
   expect(confirm.statusCode).toBe(200);
@@ -139,6 +140,41 @@ describe('two-step sign-in API', () => {
       });
     } finally {
       await bare.close();
+    }
+  });
+
+  it('requires owners to keep two-step on and blocks privileged org actions until enrolled', async () => {
+    const gated = await startTestApp({ MFA_REQUIRE_PRIVILEGED: 'true' });
+    try {
+      const owner = await signup(gated);
+      const orgId = await createOrg(gated, owner);
+      const me = await call(gated, owner, 'GET', '/v1/auth/me');
+      expect(me.json()).toMatchObject({ mfaEnabled: false, privilegedMfaRequired: true });
+      const blocked = await call(gated, owner, 'PATCH', `/v1/orgs/${orgId}`, {
+        name: 'Renamed',
+      });
+      expect(blocked.statusCode).toBe(403);
+      expect(blocked.json()).toMatchObject({
+        error: { code: 'forbidden', message: expect.stringMatching(/two-step/i) },
+      });
+
+      const { key } = await enroll(owner, gated);
+      expect((await call(gated, owner, 'GET', '/v1/auth/me')).json()).toMatchObject({
+        mfaEnabled: true,
+        privilegedMfaRequired: true,
+      });
+      expect(
+        (await call(gated, owner, 'PATCH', `/v1/orgs/${orgId}`, { name: 'Renamed Studio' }))
+          .statusCode,
+      ).toBe(200);
+
+      const refuseOff = await call(gated, owner, 'POST', '/v1/auth/mfa/disable', {
+        password: PASSWORD,
+        code: nextCode(key),
+      });
+      expect(refuseOff.statusCode).toBe(403);
+    } finally {
+      await gated.close();
     }
   });
 });

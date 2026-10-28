@@ -21,6 +21,27 @@ describe('serviceStatus', () => {
     expect(byId['payments']).toBe('off');
   });
 
+  it('notes pending Roblox approval when OAuth is configured but not reviewed', () => {
+    const clientId = 'rbx-oauth-client';
+    const clientSecret = 'rbx-oauth-secret';
+    const status = serviceStatus(
+      loadConfig({
+        ...base,
+        ROBLOX_OAUTH_CLIENT_ID: clientId,
+        ROBLOX_OAUTH_CLIENT_SECRET: clientSecret,
+        ROBLOX_OAUTH_REVIEWED: 'false',
+        API_PUBLIC_URL: 'https://api.example.com',
+      }),
+      true,
+    );
+    const roblox = status.services.find((s) => s.id === 'roblox_oauth');
+    expect(roblox).toMatchObject({
+      state: 'configured',
+      detail: expect.stringMatching(/Pending Roblox approval/i),
+    });
+    expect(JSON.stringify(status)).not.toContain(clientSecret);
+  });
+
   it('never includes secret values in its output', () => {
     const config = loadConfig({
       ...base,

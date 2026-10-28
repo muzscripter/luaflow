@@ -43,15 +43,19 @@ Add these to the `luaflow-shared` group:
 - Contact page: `CONTACT_INBOX`, the address that receives contact-page messages. Messages are
   always stored in `contact_messages`, which the app can write but not read.
 - Assistant and AI review: `ANTHROPIC_API_KEY`.
-- Roblox sign-in: `ROBLOX_OAUTH_CLIENT_ID` and `ROBLOX_OAUTH_CLIENT_SECRET`, and add
-  `https://<web domain>/v1/connections/roblox/oauth/callback` as a redirect URI in the Roblox app.
+- Roblox OAuth (connections + optional sign-in): `ROBLOX_OAUTH_CLIENT_ID`,
+  `ROBLOX_OAUTH_CLIENT_SECRET`. Optional override: `ROBLOX_OAUTH_REDIRECT_URI` (defaults to
+  `${API_PUBLIC_URL}/v1/connections/roblox/oauth/callback`).
+- After Roblox publishes the OAuth app past the 10-user private beta: set
+  `ROBLOX_OAUTH_REVIEWED=true` so `/security` flips Roblox access from Pending Roblox approval
+  to Live. Encryption and connections work before that; the flag is the marketing badge only.
 
 ## 4. Key service for stored secrets
 
 Two-step sign-in, Roblox connections (game analytics, game health) and AI script review store
 secrets encrypted per studio. They need `SHIPLUA_KMS_KEYS` in the `luaflow-shared` group: 32
 random bytes, base64. Generate it on your own computer and paste it straight into Render; never
-put it in chat, Git or the database.
+put it in chat, Git or the database. Production refuses to boot without it.
 
 - macOS/Linux: `openssl rand -base64 32`
 - Windows PowerShell:
@@ -60,9 +64,42 @@ put it in chat, Git or the database.
 The key wraps a fresh data key for every secret; envelopes record which key wrapped them. Losing
 the key means stored Roblox connections and authenticator apps have to be set up again, so keep a
 copy in a password manager. To rotate, put the new key first and keep the old one after a comma
-(`new,old`) until secrets have been re-saved. A managed KMS (for example AWS KMS) can replace it
-later without changing stored data formats.
+(`new,old`) until secrets have been re-saved.
 
-Roblox connections also need the connection callback registered in the Roblox OAuth app:
-`https://<web domain>/v1/connections/roblox/oauth/callback` (sign-in uses a different callback,
-`/v1/auth/oauth/roblox/callback`).
+**Is this acceptable for production vs AWS KMS?** Yes for launch: `SecretKeyKms` holds master keys
+only in the Render secret (separate from Postgres), newest key encrypts, older keys decrypt for
+rotation, and AAD binds each envelope to the org/user + secret id. It is not FIPS-managed HSM
+isolation; a managed AWS KMS adapter can replace it later without changing stored envelope formats.
+Do not put `LOCAL_DEV_KMS_KEY` in production (refused at boot).
+
+When `SHIPLUA_KMS_KEYS` is set: two-factor is Live on `/security`, Settings → Account can enroll,
+and Roblox tokens encrypt. Without it (non-prod only): Settings and Integrations say the key
+service is missing; MFA setup and connect refuse with a clear error.
+
+## 5. Roblox Creator Dashboard checklist (owner)
+
+1. Open [Creator Dashboard → OAuth 2.0 apps](https://create.roblox.com/dashboard/credentials)
+   (ID-verified Roblox account required to register).
+2. Create or edit the shipLua confidential client. Category must cover the scopes you request;
+   Roblox does not approve scopes for planned future features.
+3. Register redirect URIs (exact match, https, ≤10 URLs, ≤256 chars each):
+   - Connection: `https://<web domain>/v1/connections/roblox/oauth/callback`
+   - Sign-in: `https://<web domain>/v1/auth/oauth/roblox/callback`
+4. Request read scopes used today: `openid`, `profile`, `universe.analytics:read`,
+   `game-pass:read`, `developer-product:read`. Justify each in the review form.
+5. Privacy policy and terms URLs: `https://<web domain>/privacy` and
+   `https://<web domain>/terms` (lawyer review still on the launch checklist).
+6. Submit app review with a ≤1 minute public demo video. Until approved the app stays private
+   with a **10 unique user** cap.
+7. Put `ROBLOX_OAUTH_CLIENT_ID` and `ROBLOX_OAUTH_CLIENT_SECRET` in `luaflow-shared` (never in
+   chat or git). Redeploy API + worker.
+8. When Roblox marks the app published / past the cap, set `ROBLOX_OAUTH_REVIEWED=true` and
+   redeploy so `/security` shows Roblox access as Live.
+
+## 6. After merge: what “live” means
+
+| Control | Live when |
+| --- | --- |
+| Two-factor (TOTP + recovery) | `SHIPLUA_KMS_KEYS` set; users enroll under Settings → Account; OWNER/ADMIN required |
+| Encrypted Roblox connections | `SHIPLUA_KMS_KEYS` + `ROBLOX_OAUTH_CLIENT_ID` / `ROBLOX_OAUTH_CLIENT_SECRET` |
+| `/security` Roblox badge Live | Above, plus `ROBLOX_OAUTH_REVIEWED=true` after Roblox finishes review |
