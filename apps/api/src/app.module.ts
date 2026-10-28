@@ -46,6 +46,7 @@ import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db'
 import { AppError } from '@luaflow/contracts';
 import {
   AccountEmailService,
+  AccountErasureService,
   GoogleSignIn,
   IdentityService,
   MfaService,
@@ -91,7 +92,7 @@ import {
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
-import { InboxService, TrustService } from '@luaflow/trust';
+import { InboxService, TrustService, postInboxNotice } from '@luaflow/trust';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
 import { FundingService } from '@luaflow/funding';
 import {
@@ -121,6 +122,7 @@ import { GameAccessGuard } from './common/game-access.guard.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
   ACCOUNT_EMAIL,
+  ACCOUNT_ERASURE,
   ANALYTICS_ANOMALIES,
   ANALYTICS_DASHBOARDS,
   ANALYTICS_QUERY,
@@ -340,7 +342,9 @@ class CoreModule {
             new PlatformAdminService(deps.db, audit, credits, {
               admins: deps.config.platformAdmins,
               stripe,
+              prices: deps.config.billing.stripe?.prices ?? {},
               appUrl: deps.config.appUrl,
+              notices: postInboxNotice,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -400,6 +404,7 @@ class CoreModule {
               demoDurationDays: deps.config.billing.demoDurationDays,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
+              notices: postInboxNotice,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
           },
@@ -506,6 +511,16 @@ class CoreModule {
             });
             return service;
           },
+        },
+        {
+          provide: ACCOUNT_ERASURE,
+          inject: [AUDIT_LOG, CONNECTIONS],
+          useFactory: (audit: AuditLogService, connections: ConnectionsService) =>
+            new AccountErasureService(deps.db, audit, {
+              protectedEmails: deps.config.platformAdmins,
+              revokeConnections: (input) => connections.revokeGrantedBy(input),
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
         },
         {
           provide: ASSISTANT,
@@ -1196,6 +1211,7 @@ class CoreModule {
         CREDITS,
         BILLING,
         PLATFORM_ADMIN,
+        ACCOUNT_ERASURE,
         ACCESS,
         REFERRALS,
         LIBRARY,

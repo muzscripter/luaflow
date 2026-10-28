@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IdSchema } from './common.js';
+import { EmailSchema, IdSchema } from './common.js';
 
 // ───────────── Platform admin (the ShipLua team) ─────────────
 
@@ -20,6 +20,60 @@ export const AdminSuspendRequestSchema = z
   .object({ suspended: z.boolean(), reason: ReasonSchema })
   .strict();
 export type AdminSuspendRequest = z.infer<typeof AdminSuspendRequestSchema>;
+
+export const AdminDeleteUserRequestSchema = z
+  .object({
+    reason: ReasonSchema,
+    confirmEmail: EmailSchema,
+  })
+  .strict();
+export type AdminDeleteUserRequest = z.infer<typeof AdminDeleteUserRequestSchema>;
+
+export const AdminKickRequestSchema = z.object({ reason: ReasonSchema }).strict();
+export type AdminKickRequest = z.infer<typeof AdminKickRequestSchema>;
+
+export const AdminIpBanRequestSchema = z
+  .object({
+    ip: z.string().trim().min(3).max(64),
+    reason: ReasonSchema,
+    /** Null means the ban stays until someone lifts it. */
+    expiresInDays: z.number().int().min(1).max(3650).nullable(),
+  })
+  .strict();
+export type AdminIpBanRequest = z.infer<typeof AdminIpBanRequestSchema>;
+
+export const AdminLiftBanRequestSchema = z.object({ reason: ReasonSchema }).strict();
+export type AdminLiftBanRequest = z.infer<typeof AdminLiftBanRequestSchema>;
+
+export const AdminDeviceBanRequestSchema = z.object({ reason: ReasonSchema }).strict();
+export type AdminDeviceBanRequest = z.infer<typeof AdminDeviceBanRequestSchema>;
+
+export const AdminUserSessionParamsSchema = z
+  .object({ id: IdSchema, sessionId: IdSchema })
+  .strict();
+
+export const AdminMessageRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).max(140),
+    body: z.string().trim().min(1).max(4000),
+    reason: ReasonSchema,
+  })
+  .strict();
+export type AdminMessageRequest = z.infer<typeof AdminMessageRequestSchema>;
+
+export const AdminResetSubscriptionRequestSchema = z
+  .object({ reason: ReasonSchema, confirmSlug: z.string().trim().min(1).max(48) })
+  .strict();
+export type AdminResetSubscriptionRequest = z.infer<typeof AdminResetSubscriptionRequestSchema>;
+
+export const AdminChangePlanRequestSchema = z
+  .object({
+    plan: z.enum(['CREATOR', 'STUDIO', 'STUDIO_PRO']),
+    reason: ReasonSchema,
+    confirmSlug: z.string().trim().min(1).max(48),
+  })
+  .strict();
+export type AdminChangePlanRequest = z.infer<typeof AdminChangePlanRequestSchema>;
 
 export const AdminGrantCreditsRequestSchema = z
   .object({

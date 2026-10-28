@@ -394,6 +394,32 @@ export class CreditsService implements AiMeter {
     return { revoked, alreadySpent };
   }
 
+  /** Drops whatever is left of the plan's included credits. Promo and purchased credits stay. */
+  async clearMonthly(
+    tx: TransactionClient,
+    orgId: string,
+    reason: string,
+    actorUserId: string | null,
+  ): Promise<number> {
+    const buckets = await tx.creditBucket.findMany({
+      where: { orgId, kind: 'MONTHLY', remaining: { gt: 0 } },
+    });
+    let cleared = 0;
+    for (const bucket of buckets) {
+      const amount = bucket.remaining;
+      await tx.creditBucket.update({ where: { id: bucket.id }, data: { remaining: 0 } });
+      cleared += amount;
+      await this.entry(tx, orgId, {
+        kind: 'REVOKE',
+        amount: -amount,
+        bucketId: bucket.id,
+        reason,
+        actorUserId,
+      });
+    }
+    return cleared;
+  }
+
   // ───────────────────────────── Metering ─────────────────────────────
 
   async reserve(tx: TransactionClient, orgId: string, input: ReserveInput): Promise<void> {

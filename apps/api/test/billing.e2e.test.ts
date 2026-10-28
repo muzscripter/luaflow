@@ -10,6 +10,7 @@ const fakeStripe: StripePort = {
     Promise.resolve({ id: 'cs_test_e2e', url: 'https://checkout.stripe.com/c/pay/cs_test_e2e' }),
   createPortalSession: () => Promise.resolve({ url: 'https://billing.stripe.com/p/session/e2e' }),
   cancelSubscription: () => Promise.reject(new Error('not used here')),
+  changeSubscriptionPlan: () => Promise.reject(new Error('not used here')),
   listPayments: () => Promise.resolve([]),
   listCards: () =>
     Promise.resolve([

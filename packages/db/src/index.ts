@@ -3,6 +3,7 @@ export { isUniqueViolation, isForeignKeyViolation } from './errors.js';
 export {
   withTenant,
   withPlatformAdmin,
+  withErasureScope,
   type TenantContext,
   type TransactionClient,
 } from './tenant.js';

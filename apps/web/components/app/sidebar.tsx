@@ -36,6 +36,7 @@ import { ProfilePlanCard, ProfilePlanLine } from '@/components/billing/profile-p
 import { SidebarLibrary } from '@/components/library/sidebar-library';
 import { InboxBadge } from '@/components/trust/inbox-badge';
 import { useInboxUnread } from '@/lib/inbox';
+import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
@@ -458,7 +459,21 @@ function TopNav({ onNavigate, rail }: { onNavigate?: (() => void) | undefined; r
               active={active}
               rail={rail}
               onNavigate={onNavigate}
-              badge={item.path === '/inbox' ? rail ? <InboxDot /> : <InboxBadge /> : undefined}
+              badge={
+                item.path === '/inbox' ? (
+                  rail ? (
+                    <InboxDot />
+                  ) : (
+                    <InboxBadge />
+                  )
+                ) : item.path === '/whats-new' ? (
+                  rail ? (
+                    <WhatsNewDot />
+                  ) : (
+                    <WhatsNewBadge />
+                  )
+                ) : undefined
+              }
             />
           </li>
         );
@@ -473,6 +488,27 @@ function InboxDot() {
   return (
     <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent">
       <span className="sr-only">, {unread} unread</span>
+    </span>
+  );
+}
+
+function WhatsNewBadge() {
+  const unread = useWhatsNew().data?.unread ?? 0;
+  if (unread === 0) return null;
+  return (
+    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-accent tabular-nums">
+      <span className="sr-only">Unread release notes: </span>
+      {unread > 99 ? '99+' : unread}
+    </span>
+  );
+}
+
+function WhatsNewDot() {
+  const unread = useWhatsNew().data?.unread ?? 0;
+  if (unread === 0) return null;
+  return (
+    <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent">
+      <span className="sr-only">, {unread} new</span>
     </span>
   );
 }

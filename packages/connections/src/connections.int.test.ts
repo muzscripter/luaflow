@@ -286,6 +286,29 @@ describe('Roblox OAuth connections', () => {
     expect((await service.list(c.ctx))[0]?.status).toBe('REVOKED');
     await expectAppError(service.getAccessCredential(c.ctx.org.id, id), 'conflict');
   });
+
+  it('revokes and deletes a grant during account erasure, even after the person has left', async () => {
+    const c = await connectOAuth();
+    await service.completeOAuth(c.user.id, c.sessionId, c.approval, request);
+    const id = (await service.list(c.ctx))[0]?.id ?? '';
+    await db.membership.deleteMany({ where: { userId: c.user.id } });
+    const before = fake.revoked.length;
+    const result = await service.revokeGrantedBy({
+      userId: c.user.id,
+      // Null so this only matches grants this person created. The fake Roblox user id is shared
+      // by every connection in this file, which is not how real Roblox accounts work.
+      robloxUserId: null,
+      soleOrgIds: [],
+      actorUserId: c.user.id,
+      request,
+    });
+    expect(result).toEqual({ revoked: 1, remoteFailed: 0 });
+    expect(fake.revoked.length).toBe(before + 1);
+    const left = await withTenant(db, c.ctx.org.id, (tx) =>
+      tx.connection.findMany({ where: { id } }),
+    );
+    expect(left).toEqual([]);
+  });
 });
 
 describe('API key connections', () => {

@@ -20,6 +20,7 @@ import {
   validatePasswordStrength,
   verifyPasswordOrDummy,
 } from '@luaflow/security';
+import { banSubjects, deviceKeyFromId, findActiveBan, type BanKind } from './access-ban.js';
 import { systemClock, type Clock } from './clock.js';
 import { toSessionSummary } from './mappers.js';
 import type { SecondFactor } from './mfa.service.js';
@@ -102,6 +103,7 @@ export class IdentityService {
         { path: 'password', message: strength.reason },
       ]);
     }
+    await this.assertSignupAllowed(input.email, request);
     const passwordHash = await hashPassword(input.password);
     const userId = uuidv7();
     try {
@@ -142,6 +144,7 @@ export class IdentityService {
   }
 
   async login(input: LoginRequest, request: RequestMeta): Promise<IssuedSession | PendingMfa> {
+    await this.assertNetworkAllowed(request);
     const now = this.clock();
     const user = await this.db.user.findUnique({
       where: { email: input.email },
@@ -272,12 +275,16 @@ export class IdentityService {
     request: RequestMeta,
     mfaMethod: string | null,
   ): Promise<IssuedSession> {
+    await this.assertNetworkAllowed(request);
     return this.db.$transaction(async (tx) => {
       const fresh = await tx.user.update({
         where: { id: userId },
         data: { failedLoginCount: 0, lockedUntil: null },
       });
       if (fresh.deletedAt !== null || fresh.status !== 'ACTIVE') {
+        throw new AppError('unauthenticated', INVALID_CREDENTIALS);
+      }
+      if (await findActiveBan(tx, this.clock(), [{ kind: 'ACCOUNT', subject: userId }])) {
         throw new AppError('unauthenticated', INVALID_CREDENTIALS);
       }
       const issued = await this.createSession(tx, fresh, request, mfaMethod !== null);
@@ -304,6 +311,7 @@ export class IdentityService {
     userId: string,
     request: RequestMeta,
   ): Promise<IssuedSession | PendingMfa> {
+    await this.assertNetworkAllowed(request);
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (!user || user.deletedAt !== null || user.status !== 'ACTIVE') {
       throw new AppError('unauthenticated', 'This account cannot sign in.');
@@ -329,6 +337,7 @@ export class IdentityService {
     },
     request: RequestMeta,
   ): Promise<IssuedSession> {
+    await this.assertSignupAllowed(input.email, request);
     const now = this.clock();
     const userId = uuidv7();
     try {
@@ -383,7 +392,10 @@ export class IdentityService {
   }
 
   /** Resolves a cookie token to an active session, or null. Never throws for bad tokens. */
-  async authenticate(token: string | undefined): Promise<AuthenticatedSession | null> {
+  async authenticate(
+    token: string | undefined,
+    request: RequestMeta = {},
+  ): Promise<AuthenticatedSession | null> {
     if (!token || token.length < 32 || token.length > 128) {
       return null;
     }
@@ -405,6 +417,23 @@ export class IdentityService {
     }
     const { user } = session;
     if (user.deletedAt !== null || user.status !== 'ACTIVE') {
+      return null;
+    }
+    const banned = await findActiveBan(
+      this.db,
+      now,
+      banSubjects({
+        userId: user.id,
+        ips: [request.ipAddress, session.ipAddress],
+        deviceIds: [request.deviceId],
+        deviceKeys: [session.deviceKey],
+      }),
+    );
+    if (banned) {
+      await this.db.session.updateMany({
+        where: { id: session.id, revokedAt: null },
+        data: { revokedAt: now, revokedReason: 'access_ban' },
+      });
       return null;
     }
     if (now.getTime() - session.lastSeenAt.getTime() > LAST_SEEN_WRITE_INTERVAL_MS) {
@@ -510,9 +539,40 @@ export class IdentityService {
         expiresAt,
         ipAddress: request.ipAddress ?? null,
         userAgent: request.userAgent?.slice(0, 512) ?? null,
+        deviceKey: deviceKeyFromId(request.deviceId),
         mfaVerifiedAt: mfaVerified ? now : null,
       },
     });
     return { user, sessionId: session.id, token, csrfToken: deriveCsrfToken(token), expiresAt };
+  }
+
+  /** IP and browser bans. Account bans stay on the same message as a wrong password. */
+  private async assertNetworkAllowed(request: RequestMeta): Promise<void> {
+    const kind = await this.networkBan(request);
+    if (kind === 'IP') {
+      throw new AppError('forbidden', 'Sign-in from this network is not allowed.');
+    }
+    if (kind === 'DEVICE') {
+      throw new AppError('forbidden', 'Sign-in from this browser is not allowed.');
+    }
+  }
+
+  private async assertSignupAllowed(email: string, request: RequestMeta): Promise<void> {
+    await this.assertNetworkAllowed(request);
+    const banned = await findActiveBan(this.db, this.clock(), banSubjects({ email }));
+    if (banned) {
+      throw new AppError('forbidden', 'An account cannot be created for this email.');
+    }
+  }
+
+  private async networkBan(
+    request: RequestMeta,
+  ): Promise<Extract<BanKind, 'IP' | 'DEVICE'> | null> {
+    const banned = await findActiveBan(
+      this.db,
+      this.clock(),
+      banSubjects({ ips: [request.ipAddress], deviceIds: [request.deviceId] }),
+    );
+    return banned?.kind === 'IP' || banned?.kind === 'DEVICE' ? banned.kind : null;
   }
 }

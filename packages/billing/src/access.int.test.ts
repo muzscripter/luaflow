@@ -31,6 +31,7 @@ const fakeStripe: StripePort = {
   createCheckoutSession: () =>
     Promise.resolve({ id: 'cs_1', url: 'https://checkout.stripe.com/x' }),
   createPortalSession: () => Promise.resolve({ url: 'https://billing.stripe.com/x' }),
+  changeSubscriptionPlan: () => Promise.reject(new Error('not used here')),
   cancelSubscription: ({ subscription, atPeriodEnd }) => {
     stripeCalls.push(`cancel:${subscription}:${atPeriodEnd}`);
     return Promise.resolve({

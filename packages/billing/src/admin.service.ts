@@ -3,10 +3,11 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import { AppError } from '@luaflow/contracts';
 import { withPlatformAdmin, withTenant, type BillingPlan, type DatabaseClient } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
-import { PROMO_CREDIT_VALIDITY_DAYS } from './catalog.js';
+import { PROMO_CREDIT_VALIDITY_DAYS, planById } from './catalog.js';
 import { INVITE_ONLY_FLAG, randomCode } from './access.js';
 import { hashBetaCode } from './billing.service.js';
 import { addMonths, type CreditsService } from './credits.js';
+import type { NoticePoster } from './notices.js';
 import type { StripePort } from './stripe.js';
 
 const DAY_MS = 86_400_000;
@@ -22,8 +23,12 @@ export interface AdminOptions {
   admins: readonly string[];
   /** Null when payments are not set up; subscription and refund tools then say so. */
   stripe?: StripePort | null;
+  /** Stripe price ids for changing a live subscription. Missing prices refuse that tool. */
+  prices?: Partial<Record<Exclude<BillingPlan, 'FREE'>, string>>;
   /** Base URL of the web app, for invite links. */
   appUrl?: string;
+  /** Inbox notes for gifts, plan changes and messages to a person. */
+  notices?: NoticePoster | null;
   clock?: () => Date;
 }
 
@@ -36,6 +41,8 @@ export class PlatformAdminService {
   private readonly clock: () => Date;
   private readonly admins: ReadonlySet<string>;
   private readonly stripe: StripePort | null;
+  private readonly prices: Partial<Record<Exclude<BillingPlan, 'FREE'>, string>>;
+  private readonly notices: NoticePoster | null;
   private readonly appUrl: string;
 
   constructor(
@@ -47,6 +54,8 @@ export class PlatformAdminService {
     this.clock = options.clock ?? (() => new Date());
     this.admins = new Set(options.admins.map((email) => email.toLowerCase()));
     this.stripe = options.stripe ?? null;
+    this.prices = options.prices ?? {};
+    this.notices = options.notices ?? null;
     this.appUrl = options.appUrl ?? '';
   }
 
@@ -193,10 +202,24 @@ export class PlatformAdminService {
         where: { id: userId },
         data: { status: suspended ? 'DISABLED' : 'ACTIVE' },
       });
+      await tx.accessBan.updateMany({
+        where: { kind: 'ACCOUNT', subject: userId, liftedAt: null },
+        data: { liftedAt: now },
+      });
       if (suspended) {
         await tx.session.updateMany({
           where: { userId, revokedAt: null },
           data: { revokedAt: now, revokedReason: 'suspended' },
+        });
+        await tx.accessBan.create({
+          data: {
+            id: uuidv7(),
+            kind: 'ACCOUNT',
+            subject: userId,
+            reason: reason.slice(0, 200),
+            createdById: admin.userId,
+            createdAt: now,
+          },
         });
       }
       await this.audit.record(
@@ -205,7 +228,246 @@ export class PlatformAdminService {
           action: suspended ? 'admin.user_suspended' : 'admin.user_restored',
           targetType: 'user',
           targetId: userId,
+          metadata: { reason: reason.slice(0, 200), ban: 'account' },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Ends every session. The account stays usable, so they can sign in again. */
+  async kickUser(
+    admin: PlatformAdmin,
+    userId: string,
+    reason: string,
+    request: RequestMeta = {},
+  ): Promise<void> {
+    const user = await this.guardedUser(admin, userId);
+    const now = this.clock();
+    await this.db.$transaction(async (tx) => {
+      await tx.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now, revokedReason: 'kicked' },
+      });
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.user_kicked',
+          targetType: 'user',
+          targetId: user.id,
           metadata: { reason: reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  async userDetail(userId: string): Promise<{
+    id: string;
+    email: string;
+    displayName: string;
+    status: string;
+    deleted: boolean;
+    isAdmin: boolean;
+    sessions: {
+      id: string;
+      createdAt: string;
+      lastSeenAt: string;
+      ipAddress: string | null;
+      userAgent: string | null;
+      device: string | null;
+    }[];
+    bans: {
+      id: string;
+      kind: string;
+      subject: string;
+      reason: string;
+      expiresAt: string | null;
+      createdAt: string;
+    }[];
+  }> {
+    const user = await this.db.user.findUnique({ where: { id: userId } });
+    if (!user) throw new AppError('not_found', 'User not found.');
+    const [sessions, bans] = await Promise.all([
+      this.db.session.findMany({
+        where: { userId, revokedAt: null, expiresAt: { gt: this.clock() } },
+        orderBy: { lastSeenAt: 'desc' },
+        take: 20,
+      }),
+      this.db.accessBan.findMany({
+        where: {
+          kind: 'ACCOUNT',
+          subject: userId,
+          liftedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: this.clock() } }],
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
+    ]);
+    return {
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      status: user.status,
+      deleted: user.deletedAt !== null,
+      isAdmin: this.admins.has(user.email.toLowerCase()),
+      sessions: sessions.map((session) => ({
+        id: session.id,
+        createdAt: session.createdAt.toISOString(),
+        lastSeenAt: session.lastSeenAt.toISOString(),
+        ipAddress: session.ipAddress,
+        userAgent: session.userAgent,
+        // First 12 hex chars of the browser-id hash, enough to tell sessions apart.
+        device: session.deviceKey
+          ? Buffer.from(session.deviceKey).toString('hex').slice(0, 12)
+          : null,
+      })),
+      bans: bans
+        .filter((ban) => ban.kind === 'ACCOUNT' || ban.subject.length > 0)
+        .map((ban) => ({
+          id: ban.id,
+          kind: ban.kind,
+          subject: ban.kind === 'DEVICE' ? ban.subject.slice(0, 12) : ban.subject,
+          reason: ban.reason,
+          expiresAt: ban.expiresAt?.toISOString() ?? null,
+          createdAt: ban.createdAt.toISOString(),
+        })),
+    };
+  }
+
+  /**
+   * Bans sign-in from one address. Copy the address from the person's session: shared networks,
+   * mobile carriers and VPNs mean the ban can hit other people, or miss them when the address changes.
+   */
+  async banIp(
+    admin: PlatformAdmin,
+    input: { ip: string; reason: string; expiresInDays: number | null },
+    request: RequestMeta = {},
+  ): Promise<void> {
+    const ip = normalizeAdminIp(input.ip);
+    if (!ip) {
+      throw new AppError('validation_failed', 'That is not an IP address.', [
+        { path: 'ip', message: 'Not an IP address' },
+      ]);
+    }
+    await this.createBan(
+      admin,
+      'IP',
+      ip,
+      input.reason,
+      input.expiresInDays,
+      request,
+      'admin.ip_banned',
+    );
+  }
+
+  /**
+   * Bans the browser id stored on one session. Browsers cannot provide a hardware id; this matches
+   * a random id in that browser's local storage. Another browser, a private window, or clearing
+   * site data is a different id and is not banned.
+   */
+  async banDevice(
+    admin: PlatformAdmin,
+    userId: string,
+    sessionId: string,
+    reason: string,
+    request: RequestMeta = {},
+  ): Promise<void> {
+    await this.guardedUser(admin, userId);
+    const session = await this.db.session.findFirst({ where: { id: sessionId, userId } });
+    if (!session) throw new AppError('not_found', 'Session not found.');
+    if (!session.deviceKey || session.deviceKey.byteLength === 0) {
+      throw new AppError(
+        'conflict',
+        'This session has no browser id. It was opened before browser ids were recorded, or the browser did not send one.',
+      );
+    }
+    const subject = Buffer.from(session.deviceKey).toString('hex');
+    await this.createBan(admin, 'DEVICE', subject, reason, null, request, 'admin.device_banned');
+  }
+
+  async listBans(): Promise<
+    {
+      id: string;
+      kind: string;
+      subject: string;
+      reason: string;
+      expiresAt: string | null;
+      createdAt: string;
+    }[]
+  > {
+    const now = this.clock();
+    const rows = await this.db.accessBan.findMany({
+      where: { liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      subject:
+        row.kind === 'DEVICE' || row.kind === 'EMAIL' ? row.subject.slice(0, 12) : row.subject,
+      reason: row.reason,
+      expiresAt: row.expiresAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  async liftBan(
+    admin: PlatformAdmin,
+    id: string,
+    reason: string,
+    request: RequestMeta = {},
+  ): Promise<void> {
+    const now = this.clock();
+    await this.db.$transaction(async (tx) => {
+      const ban = await tx.accessBan.findUnique({ where: { id } });
+      if (!ban || ban.liftedAt) throw new AppError('not_found', 'Ban not found.');
+      await tx.accessBan.update({ where: { id }, data: { liftedAt: now } });
+      if (ban.kind === 'ACCOUNT') {
+        await tx.user.updateMany({
+          where: { id: ban.subject, status: 'DISABLED', deletedAt: null },
+          data: { status: 'ACTIVE' },
+        });
+      }
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.ban_lifted',
+          targetType: 'access_ban',
+          targetId: id,
+          metadata: { kind: ban.kind, reason: reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  async sendMessage(
+    admin: PlatformAdmin,
+    userId: string,
+    input: { title: string; body: string; reason: string },
+    request: RequestMeta = {},
+  ): Promise<void> {
+    const user = await this.guardedUser(admin, userId);
+    if (user.deletedAt) throw new AppError('conflict', 'That account has been deleted.');
+    await this.db.$transaction(async (tx) => {
+      await this.notices?.(
+        tx,
+        { userIds: [user.id] },
+        { kind: 'ADMIN', title: input.title, body: input.body, fromName: 'ShipLua team' },
+      );
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.message_sent',
+          targetType: 'user',
+          targetId: user.id,
+          metadata: { reason: input.reason.slice(0, 200) },
           request,
         },
         tx,
@@ -358,6 +620,15 @@ export class PlatformAdminService {
         },
         tx,
       );
+      await this.notices?.(
+        tx,
+        { orgId: org.id },
+        {
+          kind: 'GIFT',
+          title: `${input.amount} credits added`,
+          body: `The ShipLua team added ${input.amount} promotional credits to ${org.name}. ${input.reason}`,
+        },
+      );
     });
   }
 
@@ -404,6 +675,18 @@ export class PlatformAdminService {
       );
       // Re-lock so the new allowance is granted in this same transaction.
       await this.credits.lock(tx, org.id);
+      const planName = input.plan ? planById(input.plan).name : 'the included plan';
+      await this.notices?.(
+        tx,
+        { orgId: org.id },
+        {
+          kind: 'GIFT',
+          title: input.plan ? `Your plan is now ${planName}` : 'A given plan was removed',
+          body: input.plan
+            ? `The ShipLua team set ${org.name} to ${planName} for ${input.months} months, without a charge. ${input.reason}`
+            : `The ShipLua team removed the given plan on ${org.name}. ${input.reason}`,
+        },
+      );
     });
   }
 
@@ -978,6 +1261,193 @@ export class PlatformAdminService {
     });
   }
 
+  /**
+   * Cancels a live subscription immediately, removes a given plan, and clears included credits.
+   * Promo and purchased credits stay. The payment provider confirms the cancel on its webhook.
+   */
+  async resetSubscription(
+    admin: PlatformAdmin,
+    orgId: string,
+    input: { reason: string; confirmSlug: string },
+    request: RequestMeta = {},
+  ): Promise<void> {
+    const org = await this.requireStudio(orgId, input.confirmSlug);
+    const account = await this.db.billingAccount.findUnique({ where: { orgId: org.id } });
+    if (account?.stripeSubscriptionId) {
+      await this.requireStripe().cancelSubscription({
+        subscription: account.stripeSubscriptionId,
+        atPeriodEnd: false,
+        idempotencyKey: `admin-reset-${account.stripeSubscriptionId}`,
+      });
+    }
+    await withTenant(this.db, org.id, async (tx) => {
+      await this.credits.lock(tx, org.id);
+      await tx.compPlan.deleteMany({ where: { orgId: org.id } });
+      if (account) {
+        await tx.billingAccount.update({
+          where: { orgId: org.id },
+          data: {
+            plan: 'FREE',
+            status: account.stripeSubscriptionId ? 'CANCELED' : 'NONE',
+            cancelAtPeriodEnd: false,
+            trialEndsAt: null,
+          },
+        });
+      }
+      await this.credits.clearMonthly(
+        tx,
+        org.id,
+        'Subscription reset to the free plan',
+        admin.userId,
+      );
+      await this.audit.record(
+        {
+          orgId: org.id,
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.subscription_reset',
+          targetType: 'billing_account',
+          targetId: org.id,
+          metadata: { reason: input.reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+      await this.notices?.(
+        tx,
+        { orgId: org.id },
+        {
+          kind: 'GIFT',
+          title: 'Your plan was reset',
+          body: `The plan on ${org.name} was reset to the free plan. Included credits from the paid plan were cleared.`,
+        },
+      );
+    });
+  }
+
+  /** Changes the price on a live Stripe subscription. A studio without one should be given a plan. */
+  async changeSubscriptionPlan(
+    admin: PlatformAdmin,
+    orgId: string,
+    input: {
+      plan: Exclude<BillingPlan, 'FREE'>;
+      reason: string;
+      confirmSlug: string;
+    },
+    request: RequestMeta = {},
+  ): Promise<{ status: string }> {
+    const stripe = this.requireStripe();
+    const price = this.prices[input.plan];
+    if (!price) {
+      throw new AppError('conflict', 'That plan has no price configured on this server.');
+    }
+    const org = await this.requireStudio(orgId, input.confirmSlug);
+    const account = await this.db.billingAccount.findUnique({ where: { orgId: org.id } });
+    if (!account?.stripeSubscriptionId) {
+      throw new AppError(
+        'conflict',
+        'This studio has no paid subscription to change. Give a plan instead.',
+      );
+    }
+    const result = await stripe.changeSubscriptionPlan({
+      subscription: account.stripeSubscriptionId,
+      price,
+      idempotencyKey: `admin-plan-${account.stripeSubscriptionId}-${input.plan}`,
+    });
+    await withTenant(this.db, org.id, async (tx) => {
+      await this.audit.record(
+        {
+          orgId: org.id,
+          actor: { type: 'USER', userId: admin.userId },
+          action: 'admin.subscription_plan_changed',
+          targetType: 'billing_account',
+          targetId: org.id,
+          metadata: { plan: input.plan, reason: input.reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+      await this.notices?.(
+        tx,
+        { orgId: org.id },
+        {
+          kind: 'GIFT',
+          title: `Your plan is changing to ${planById(input.plan).name}`,
+          body: `The ShipLua team asked the payment provider to switch ${org.name} to ${planById(input.plan).name}. It shows here once that is confirmed. ${input.reason}`,
+        },
+      );
+    });
+    return result;
+  }
+
+  private async guardedUser(admin: PlatformAdmin, userId: string) {
+    const user = await this.db.user.findUnique({ where: { id: userId } });
+    if (!user) throw new AppError('not_found', 'User not found.');
+    if (user.id === admin.userId || this.admins.has(user.email.toLowerCase())) {
+      throw new AppError('forbidden', 'Platform admins cannot be changed from here.');
+    }
+    return user;
+  }
+
+  private async createBan(
+    admin: PlatformAdmin,
+    kind: 'IP' | 'DEVICE',
+    subject: string,
+    reason: string,
+    expiresInDays: number | null,
+    request: RequestMeta,
+    action: 'admin.ip_banned' | 'admin.device_banned',
+  ): Promise<void> {
+    const now = this.clock();
+    const existing = await this.db.accessBan.findFirst({
+      where: {
+        kind,
+        subject,
+        liftedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    });
+    if (existing) throw new AppError('conflict', 'That ban is already in place.');
+    await this.db.$transaction(async (tx) => {
+      const id = uuidv7();
+      await tx.accessBan.create({
+        data: {
+          id,
+          kind,
+          subject,
+          reason: reason.slice(0, 200),
+          createdById: admin.userId,
+          expiresAt:
+            expiresInDays === null ? null : new Date(now.getTime() + expiresInDays * DAY_MS),
+          createdAt: now,
+        },
+      });
+      if (kind === 'IP') {
+        await tx.session.updateMany({
+          where: { ipAddress: subject, revokedAt: null },
+          data: { revokedAt: now, revokedReason: 'access_ban' },
+        });
+      }
+      if (kind === 'DEVICE') {
+        const deviceKey = Uint8Array.from(Buffer.from(subject, 'hex'));
+        await tx.session.updateMany({
+          where: { deviceKey, revokedAt: null },
+          data: { revokedAt: now, revokedReason: 'access_ban' },
+        });
+      }
+      await this.audit.record(
+        {
+          actor: { type: 'USER', userId: admin.userId },
+          action,
+          targetType: 'access_ban',
+          targetId: id,
+          metadata: { kind, reason: reason.slice(0, 200) },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
   private requireStripe(): StripePort {
     if (!this.stripe) {
       throw new AppError('not_found', 'Payments are not set up on this server.');
@@ -995,4 +1465,18 @@ export class PlatformAdminService {
     }
     return org;
   }
+}
+
+/** Same rules as normalizeIp in @luaflow/identity. Kept here so billing does not depend on identity. */
+function normalizeAdminIp(value: string): string | null {
+  let ip = value.trim().toLowerCase();
+  if (ip.startsWith('[') && ip.endsWith(']')) ip = ip.slice(1, -1);
+  if (ip.startsWith('::ffff:')) ip = ip.slice('::ffff:'.length);
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+    const parts = ip.split('.').map((part) => Number(part));
+    if (parts.some((part) => !Number.isInteger(part) || part > 255)) return null;
+    return parts.join('.');
+  }
+  if (ip.includes(':') && /^[0-9a-f:]{2,45}$/.test(ip)) return ip;
+  return null;
 }

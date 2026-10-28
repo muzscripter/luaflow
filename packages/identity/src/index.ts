@@ -1,3 +1,5 @@
+export { AccountErasureService, type EraseAccountInput } from './account-erasure.service.js';
+export type { GrantedConnectionRevoker } from './account-erasure.service.js';
 export {
   IdentityService,
   type IdentityServiceOptions,

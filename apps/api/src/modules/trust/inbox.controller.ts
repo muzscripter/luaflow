@@ -2,6 +2,7 @@ import {
   InboxMarkRequestSchema,
   type InboxMarkRequest,
   type InboxResponse,
+  type WhatsNewResponse,
 } from '@luaflow/contracts';
 import type { InboxService } from '@luaflow/trust';
 import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
@@ -13,7 +14,7 @@ import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const markRateLimit = { max: 120, timeWindow: '1 minute' };
 
-/** A signed-in person's inbox: announcements, product updates, report replies and invites. */
+/** A signed-in person's inbox. Release notes are What's new, not inbox items. */
 @Controller('inbox')
 export class InboxController {
   constructor(@Inject(INBOX) private readonly inbox: InboxService) {}
@@ -21,6 +22,11 @@ export class InboxController {
   @Get()
   list(@Auth() auth: RequestAuth): Promise<InboxResponse> {
     return this.inbox.list(auth.user);
+  }
+
+  @Get('whats-new')
+  whatsNew(@Auth() auth: RequestAuth): Promise<WhatsNewResponse> {
+    return this.inbox.whatsNew(auth.user);
   }
 
   @Get('unread-count')

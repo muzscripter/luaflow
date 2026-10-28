@@ -1,10 +1,11 @@
 // The public changelog. Newest first. Add an entry when a change reaches the live site, never
-// before: the website, the dashboard inbox and the RSS feed all read this list.
+// before: the website, the dashboard What's new panel and the RSS feed all read this list.
+// It is not part of the inbox, so shipping a note does not mark anyone's inbox unread.
 
 export type ChangeTag = 'new' | 'improved' | 'fixed';
 
 export interface ChangelogEntry {
-  /** Stable id, used in links (/changelog#id) and inbox read state. Never change it. */
+  /** Stable id, used in links (/changelog#id) and What's new read state. Never change it. */
   id: string;
   /** Calendar date it went live, YYYY-MM-DD. */
   date: string;

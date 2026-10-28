@@ -60,6 +60,7 @@ model User {
   studioPreferences StudioPreference[]
   gameAccessLimits  GameAccessLimit[]
   projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
+  inboxMessages     InboxMessage[]
 
   @@unique([email])
   @@unique([username])
@@ -87,6 +88,9 @@ model Session {
   revokedReason String?   @map("revoked_reason") @db.VarChar(64)
   ipAddress     String?   @map("ip_address") @db.VarChar(64)
   userAgent     String?   @map("user_agent") @db.VarChar(512)
+  /// SHA-256 of a random id the browser keeps in local storage. Not a hardware id: browsers
+  /// cannot read a machine id, and clearing site data or another browser mints a new one.
+  deviceKey     Bytes?    @map("device_key")
   // Set when the session was created after a second-factor check.
   mfaVerifiedAt DateTime? @map("mfa_verified_at") @db.Timestamptz(3)
 
@@ -2648,8 +2652,8 @@ model Announcement {
   @@map("announcements")
 }
 
-/// Read and archive state of one inbox item for one person. Items themselves are assembled from
-/// announcements, the changelog, report updates and invitations; keys look like "announcement:<id>".
+/// Read and archive state of one inbox item, or one What's new entry (`whatsnew:<id>`).
+/// Inbox items are assembled from announcements, report updates, invitations and inbox_messages.
 model InboxState {
   userId     String    @map("user_id") @db.Uuid
   itemKey    String    @map("item_key") @db.VarChar(120)
@@ -2661,6 +2665,60 @@ model InboxState {
 
   @@id([userId, itemKey])
   @@map("inbox_states")
+}
+
+enum InboxMessageKind {
+  /// Credits, a gifted plan, or an upgrade the team or a gift code granted.
+  GIFT
+  /// A note written to this person by the ShipLua team.
+  ADMIN
+}
+
+/// A message addressed to one person. Release notes are not stored here; they live in What's new
+/// so they do not inflate the inbox unread count.
+model InboxMessage {
+  id        String           @id @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  kind      InboxMessageKind
+  title     String           @db.VarChar(140)
+  body      String           @db.VarChar(4000)
+  fromName  String           @map("from_name") @db.VarChar(80)
+  /// In-app page, e.g. "/app/studio/billing". Null when the message is not about one page.
+  path      String?          @db.VarChar(200)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("inbox_messages")
+}
+
+enum AccessBanKind {
+  /// Subject is the user id. Sign-in is also disabled on the user row.
+  ACCOUNT
+  /// Subject is a normalized IP address. Shared networks and carrier NAT make this blunt.
+  IP
+  /// Subject is the hex SHA-256 of a browser-generated id (sessions.device_key). Not a HWID.
+  DEVICE
+  /// Subject is the hex SHA-256 of a normalized email, so a banned address cannot register again
+  /// after the account itself is erased.
+  EMAIL
+}
+
+/// Platform ban. Not tenant scoped. Web clients cannot supply a hardware id; DEVICE bans match
+/// a random id in local storage, which a person can clear.
+model AccessBan {
+  id          String        @id @db.Uuid
+  kind        AccessBanKind
+  subject     String        @db.VarChar(128)
+  reason      String        @db.VarChar(200)
+  createdById String        @map("created_by_id") @db.Uuid
+  expiresAt   DateTime?     @map("expires_at") @db.Timestamptz(3)
+  liftedAt    DateTime?     @map("lifted_at") @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([kind, subject, liftedAt])
+  @@map("access_bans")
 }
 
 // ───────────── ShipLua analytics: SDK ingestion, players, saved analysis ─────────────
