@@ -39,7 +39,7 @@ export default function LiveOpsDocs() {
         <Callout title="The calendar does not change the game">
           LiveOps is the plan and the task list. It does not publish a place or turn an event on in
           Roblox. A person still ships the update. The{' '}
-          <Link href="/docs/update-planner">update planner</Link> can propose a lead-up event; you
+          <Link href="/docs/update-planner">Coordinator</Link> can propose a lead-up event; you
           accept it before it is created.
         </Callout>
       </Prose>

@@ -33,7 +33,7 @@ export const NAV_TOP: NavItem[] = [
   { path: '/inbox', label: 'Inbox', icon: Inbox },
   { path: '/learn', label: 'Learn', icon: BookOpen },
   { path: '/whats-new', label: "What's new", icon: Sparkles },
-  { path: '/ai', label: 'Agent', icon: Send },
+  { path: '/ai', label: 'Brain', icon: Send },
   { path: '/market', label: 'Market', icon: TrendingUp },
 ];
 

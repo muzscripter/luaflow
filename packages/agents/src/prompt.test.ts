@@ -75,6 +75,16 @@ describe('buildConversationPrompt', () => {
     expect(user).toMatch(/Economy notes/);
     expect(user).toMatch(/get_doc/);
   });
+
+  it('puts the answer style in the per-turn system prompt, not the cached shared rules', () => {
+    const professional = buildConversationPrompt({ ...base, answerStyle: 'PROFESSIONAL' });
+    const learning = buildConversationPrompt({ ...base, answerStyle: 'LEARNING' });
+    expect(professional.shared).toBe(learning.shared);
+    expect(professional.system).toMatch(/Answer style Professional/);
+    expect(learning.system).toMatch(/Answer style Learning/);
+    expect(learning.system).toMatch(/never raw playbook:<id>/);
+    expect(professional.shared).not.toMatch(/Answer style/);
+  });
 });
 
 describe('buildPrompt', () => {

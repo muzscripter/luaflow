@@ -64,7 +64,7 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
       { slug: '', label: 'Game home', icon: House },
       ...analytics('Overview'),
       { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
-      { slug: 'updates', label: 'Update planner', icon: CalendarClock },
+      { slug: 'updates', label: 'Coordinator', icon: CalendarClock },
       { slug: 'funding', label: 'Funding', icon: Wallet },
     ],
   },

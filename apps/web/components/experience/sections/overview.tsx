@@ -54,7 +54,7 @@ export function GameOverview({
   kpis: InsightMetricId[];
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <section aria-labelledby="overview-how" className="space-y-2">
         <SectionLabel id="overview-how">How it’s doing</SectionLabel>
         <MetricKpis
@@ -73,12 +73,12 @@ export function GameOverview({
       </section>
 
       <section aria-labelledby="overview-focus" className="space-y-2">
-        <SectionLabel id="overview-focus">Why · focus</SectionLabel>
+        <SectionLabel id="overview-focus">Focus</SectionLabel>
         <OverviewBriefing selected={selected} />
       </section>
 
       <section aria-labelledby="overview-shiplua" className="space-y-2">
-        <SectionLabel id="overview-shiplua">What shipLua is doing</SectionLabel>
+        <SectionLabel id="overview-shiplua">Monitoring</SectionLabel>
         <ShipLuaActivity />
       </section>
 
@@ -86,9 +86,16 @@ export function GameOverview({
         <ScheduledEventsPanel />
         <ThumbnailExperimentsPanel />
         <RevenueOverviewPanel />
-        <RecentReleases />
-        <HealthSummary />
-        <BenchmarksCard />
+        <details className="rounded-lg bg-surface hairline shadow-panel lg:col-span-2 xl:col-span-3">
+          <summary className="cursor-pointer list-none px-3 py-2.5 text-sm text-fg-2 hover:text-fg">
+            More: releases, health, benchmarks
+          </summary>
+          <div className="grid gap-4 border-t border-line p-3 lg:grid-cols-2 xl:grid-cols-3">
+            <RecentReleases />
+            <HealthSummary />
+            <BenchmarksCard />
+          </div>
+        </details>
       </div>
     </div>
   );
@@ -243,8 +250,7 @@ function ShipLuaActivity() {
       </div>
       {empty ? (
         <p className="mt-2 text-xs text-fg-3">
-          Schedule a studio watcher or ask Brain to investigate — progress here always comes from
-          real job state, never a fake percentage.
+          Schedule a watcher or ask Brain — status here comes from real runs only.
         </p>
       ) : null}
     </div>

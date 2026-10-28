@@ -1,13 +1,14 @@
 'use client';
 
-import type { CitedSourceDto, ConversationRunDto, DocLinkDto } from '@luaflow/contracts';
+import type { AgentToneDto, CitedSourceDto, ConversationRunDto, DocLinkDto } from '@luaflow/contracts';
 import { useOrg } from '@/components/app/org-context';
 import { DocCard } from '@/components/library/doc-card';
 import { AnswerMarkdown, chartSlots } from './answer-markdown';
 import { KIND_LABEL, sourceHref } from './citation-meta';
+import { friendlyAnswerText } from './friendly-answer';
 import { InlineCitation } from './inline-citation';
 
-export { sourceHref, KIND_LABEL };
+export { sourceHref, KIND_LABEL, friendlyAnswerText };
 
 /**
  * An answer's text as GitHub-flavoured markdown with citations and inline chart blocks.
@@ -16,12 +17,16 @@ export function AnswerText({
   text,
   sources,
   run = null,
+  answerStyle = null,
 }: {
   text: string;
   sources: (CitedSourceDto | null)[] | null;
   run?: ConversationRunDto | null;
+  /** When Understanding or Learning, raw playbook:ids become readable titles. */
+  answerStyle?: AgentToneDto | null;
 }) {
-  return <AnswerMarkdown text={text} sources={sources} charts={chartSlots(run)} />;
+  const display = friendlyAnswerText(text, sources, answerStyle);
+  return <AnswerMarkdown text={display} sources={sources} charts={chartSlots(run)} />;
 }
 
 /** The records an answer cited, listed under it so they can be opened without hunting. */

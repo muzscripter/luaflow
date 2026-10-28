@@ -113,6 +113,9 @@ const PLAYBOOK_FILL_RULE =
 const MEMORY_RULE =
   'Use the game memory in the message: do not suggest again what the team tried or decided against unless the numbers changed, and say when advice builds on a past decision. When the member states a decision, a result of something they tried, or something to avoid for this game, suggest remembering it with remember (one short sentence each, at most two per answer); a member keeps or removes it.';
 
+/** How Brain writes for this member. Tools and citations stay the same across modes. */
+export type AnswerStyle = 'UNDERSTANDING' | 'PROFESSIONAL' | 'SCIENTIST' | 'LEARNING';
+
 export interface ConversationPromptContext {
   orgName: string;
   role: string;
@@ -131,7 +134,20 @@ export interface ConversationPromptContext {
   memory?: GameMemoryLine[];
   /** Library docs the member attached to the new message. Titles are member data. */
   attachments?: { id: string; title: string; kind: string }[];
+  /** Member preference; default Professional. */
+  answerStyle?: AnswerStyle;
 }
+
+const ANSWER_STYLE_RULE: Record<AnswerStyle, string> = {
+  UNDERSTANDING:
+    'Answer style Understanding: use very simple words and short sentences. Assume the member is new to game ops. Lead with what matters in plain speech. Still use the same tools and [n] citations. For playbook ideas, write the idea title only — never raw playbook:<id> strings.',
+  PROFESSIONAL:
+    'Answer style Professional (default): concise and direct. Lead with the answer, then only what supports it.',
+  SCIENTIST:
+    'Answer style Scientist: include the numbers, confidence or provisional flags, how you got them (which tool or metric), and sources via [n]. Separate measured facts from interpretation. Still keep the lead sentence short.',
+  LEARNING:
+    'Answer style Learning: teach why. After the answer, explain the reasoning in clear steps so the member can reuse it. Same tools and citations. For playbook ideas, write the idea title only — never raw playbook:<id> strings.',
+};
 
 /**
  * Prompt for one answer in a conversation. `shared` is the same for every studio and member
@@ -150,11 +166,13 @@ export function buildConversationPrompt(context: ConversationPromptContext): {
     context.proposes.length > 0
       ? `When the member asks for a plan or a change, propose it with ${context.proposes.join(', ')} (at most ${context.caps.maxProposals} per answer). Proposals wait for a person to accept them in shipLua; say so, and never claim something was changed. If a proposal is denied, the member's role does not allow it; say that plainly.`
       : 'You cannot propose changes; describe what the member could do instead.';
+  const style = context.answerStyle ?? 'PROFESSIONAL';
   const system = [
     `The studio is "${context.orgName}" and the member's role is ${context.role}.`,
     about,
     `Tools you may read with: ${context.reads.join(', ') || 'none'}. At most ${context.caps.maxToolCalls} tool calls per answer. Answer the newest message; earlier messages and notes are background.`,
     propose,
+    ANSWER_STYLE_RULE[style],
     context.needsTitle
       ? 'This is the first answer: also give the conversation a title.'
       : 'Leave the title out.',

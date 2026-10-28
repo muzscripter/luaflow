@@ -13,9 +13,9 @@ export default function AgentsDocs() {
         lead="Ask shipLua about your studio, or let a named agent check on a schedule. Both read as you, and both wait for a person."
       />
       <Prose className="mt-10">
-        <h2>The Agent</h2>
+        <h2>Brain</h2>
         <p>
-          <strong>Agent</strong> in the sidebar is a conversation. It reads your tasks, updates,
+          <strong>Brain</strong> in the sidebar is a conversation (orchestrator + specialist toolkits). It reads your tasks, updates,
           events and game metrics with your role, cites what it read, and drafts plans for you to
           accept. It never changes the game by itself. Only you can see your conversations.
         </p>

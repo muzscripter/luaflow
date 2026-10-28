@@ -84,7 +84,7 @@ export default function WhatshipLuaDoes() {
           drafts the plan. You decide what ships.
         </p>
 
-        <h2>AI update planner</h2>
+        <h2>Coordinator</h2>
         <Callout title="Coming soon">
           This part is being built now. The details below may change before it ships.
         </Callout>

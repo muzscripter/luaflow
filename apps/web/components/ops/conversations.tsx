@@ -47,8 +47,10 @@ import { ConversationScroller } from '@/components/ai/conversation';
 import { PromptInput } from '@/components/ai/prompt-input';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
+import { AnswerStyleSelector } from '@/components/ai/answer-style-selector';
 import { ModelSelector } from '@/components/ai/model-selector';
 import { ThinkingSelector } from '@/components/ai/thinking-selector';
+import { usePreferences, useUpdatePreferences } from '@/lib/library';
 import { Suggestion, SuggestionCard, Suggestions } from '@/components/ai/suggestion';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -495,8 +497,11 @@ function NewConversation({
   const { start } = useConversationMutations(org.id, csrfToken);
   const active = useActiveProject(org.id);
   const models = useAiModels(org.id);
+  const preferences = usePreferences(org.id);
+  const updatePreferences = useUpdatePreferences(org.id, csrfToken);
   const [model, setModel] = useState<string | null>(null);
   const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort | null>(null);
+  const answerStyle = preferences.data?.agent.tone ?? 'PROFESSIONAL';
   const [picked, setContext] = useState<Context | null>(null);
   /** Specialist tiles fill this; Send is always explicit (no surprise credit spend). */
   const [draft, setDraft] = useState('');
@@ -589,6 +594,11 @@ function NewConversation({
                       disabled={start.isPending}
                     />
                   ) : null}
+                  <AnswerStyleSelector
+                    value={answerStyle}
+                    disabled={start.isPending || updatePreferences.isPending}
+                    onChange={(tone) => updatePreferences.mutate({ agent: { tone } })}
+                  />
                 </>
               }
             />
@@ -632,6 +642,41 @@ function NewConversation({
 }
 
 export type MessageDto = ConversationDetailDto['messages'][number];
+
+/** Persists Brain answer style for this member; used in both new and open chats. */
+function AnswerStyleControl({ disabled }: { disabled?: boolean } = {}) {
+  const { org, csrfToken } = useOrg();
+  const preferences = usePreferences(org.id);
+  const updatePreferences = useUpdatePreferences(org.id, csrfToken);
+  return (
+    <AnswerStyleSelector
+      value={preferences.data?.agent.tone ?? 'PROFESSIONAL'}
+      disabled={disabled || updatePreferences.isPending}
+      onChange={(tone) => updatePreferences.mutate({ agent: { tone } })}
+    />
+  );
+}
+
+function StyledAnswer({
+  text,
+  sources,
+  run,
+}: {
+  text: string;
+  sources: Parameters<typeof AnswerText>[0]['sources'];
+  run: Parameters<typeof AnswerText>[0]['run'];
+}) {
+  const { org } = useOrg();
+  const preferences = usePreferences(org.id);
+  return (
+    <AnswerText
+      text={text}
+      sources={sources}
+      run={run}
+      answerStyle={preferences.data?.agent.tone ?? 'PROFESSIONAL'}
+    />
+  );
+}
 
 function Thread({
   id,
@@ -733,7 +778,7 @@ function Thread({
                 className="mb-2"
               />
             ) : null}
-            <AnswerText
+            <StyledAnswer
               text={message.text}
               sources={message.run?.sources ?? null}
               run={message.run}
@@ -976,6 +1021,7 @@ function Thread({
                       onChange={(thinkingEffort) => update.mutate({ id, body: { thinkingEffort } })}
                     />
                   ) : null}
+                  <AnswerStyleControl />
                   <ContextUsage usage={conversation.usage} demo={demo} />
                 </>
               }

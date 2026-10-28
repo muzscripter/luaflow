@@ -73,8 +73,8 @@ export function PageHeader({
             <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
           ) : null}
         </div>
-        {tabs ? <div className="mt-3">{tabs}</div> : null}
-        {filters ? <div className="mt-3">{filters}</div> : null}
+        {tabs ? <div className="mt-3 pb-3">{tabs}</div> : null}
+        {filters ? <div className={cn('mt-3', !tabs && 'pb-0')}>{filters}</div> : null}
       </div>
     </header>
   );

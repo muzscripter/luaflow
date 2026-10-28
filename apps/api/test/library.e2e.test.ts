@@ -200,14 +200,18 @@ describe('library, search, scheduled and preferences', () => {
       agent: {
         name: 'Scout',
         instructions: 'Answer in bullet points.',
-        tone: 'CONCISE',
+        tone: 'PROFESSIONAL',
         projectId: project.id,
       },
     });
     expect(agent.statusCode, agent.body).toBe(200);
     expect(agent.json()).toMatchObject({
       preferences: {
-        agent: { name: 'Scout', tone: 'CONCISE', project: { id: project.id, name: 'Tower Run' } },
+        agent: {
+          name: 'Scout',
+          tone: 'PROFESSIONAL',
+          project: { id: project.id, name: 'Tower Run' },
+        },
       },
     });
     const otherOrg = await createOrg(t, other);

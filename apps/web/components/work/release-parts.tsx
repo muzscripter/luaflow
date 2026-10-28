@@ -27,7 +27,8 @@ const SEGMENT_CLASS: Record<Segment, string> = {
   done: 'bg-fg-2',
   active: 'bg-accent/70',
   open: 'bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
-  blocked: 'bg-warn/80',
+  // Blocked stays muted (fg-4); warn is reserved for sparse overdue copy, not the whole bar.
+  blocked: 'bg-fg-4/55',
 };
 
 const SEGMENT_LABEL: Record<Segment, string> = {

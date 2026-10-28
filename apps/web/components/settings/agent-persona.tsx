@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { ANSWER_STYLES } from '@/components/ai/answer-style-selector';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
@@ -14,12 +15,6 @@ import { cn } from '@/lib/cn';
 import { formText } from '@/lib/form';
 import { usePreferences, useUpdatePreferences } from '@/lib/library';
 import { useProjects } from '@/lib/queries';
-
-const TONES: { value: AgentToneDto; label: string; description: string }[] = [
-  { value: 'CONCISE', label: 'Short', description: 'The answer first, a few lines at most.' },
-  { value: 'BALANCED', label: 'Balanced', description: 'The answer, then the reasons.' },
-  { value: 'DETAILED', label: 'Thorough', description: 'Walks through steps and trade-offs.' },
-];
 
 /**
  * "Your agent": what the member calls the assistant in this studio, how it answers and which
@@ -87,9 +82,9 @@ function PersonaForm({ agent }: { agent: AgentPersonaDto }) {
           />
         </Field>
         <Field
-          label="Usual experience"
+          label="Default game"
           htmlFor="agent-project"
-          hint="What it assumes you mean when you don't say."
+          hint="Assumed when you don’t pick an experience in chat."
           error={fieldErrors.projectId}
         >
           <Select
@@ -108,9 +103,12 @@ function PersonaForm({ agent }: { agent: AgentPersonaDto }) {
         </Field>
       </div>
       <fieldset>
-        <legend className="text-xs font-medium text-fg-2">How it answers</legend>
-        <div role="radiogroup" className="mt-1.5 grid gap-2 sm:grid-cols-3">
-          {TONES.map((option) => (
+        <legend className="text-xs font-medium text-fg-2">Answer style</legend>
+        <p className="mt-0.5 text-xs text-fg-3">
+          One control for how Brain writes. Same data and citations in every mode.
+        </p>
+        <div role="radiogroup" className="mt-1.5 grid gap-2 sm:grid-cols-2">
+          {ANSWER_STYLES.map((option) => (
             <button
               key={option.value}
               type="button"
@@ -123,7 +121,7 @@ function PersonaForm({ agent }: { agent: AgentPersonaDto }) {
               )}
             >
               <span className="block text-sm text-fg">{option.label}</span>
-              <span className="mt-0.5 block text-xs text-fg-3">{option.description}</span>
+              <span className="mt-0.5 block text-xs text-fg-3">{option.detail}</span>
             </button>
           ))}
         </div>

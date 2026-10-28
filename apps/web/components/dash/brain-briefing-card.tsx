@@ -53,8 +53,7 @@ export function BrainBriefingCard({
   const shown = actions.slice(0, 3);
   return (
     <DashCard
-      title="Brain briefing"
-      description="What needs attention, from shipLua"
+      title="Briefing"
       actions={
         status ? (
           <StatusLivePill

@@ -2,14 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
-export const metadata: Metadata = { title: 'Update planner' };
+export const metadata: Metadata = { title: 'Coordinator' };
 
 export default function UpdatePlanner() {
   return (
     <>
       <PageHeader
         eyebrow="Optimize"
-        title="Update planner"
+        title="Coordinator"
         lead="shipLua tells you what to put in your next update and when to ship it, from your own game’s numbers and players. You say yes or no."
       />
       <Prose className="mt-10">
@@ -85,7 +85,7 @@ export default function UpdatePlanner() {
         <h2>Steps</h2>
         <ol>
           <li>
-            Open your game, then <strong>Update planner</strong>.
+            Open your game, then <strong>Coordinator</strong>.
           </li>
           <li>
             Press <strong>Plan the next update</strong>. The AI reads your numbers and proposes a

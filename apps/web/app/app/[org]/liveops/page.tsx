@@ -38,10 +38,16 @@ function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummary
         </div>
         <div className="min-w-0">
           <ReleaseBar tasks={tasks} />
-          <p className="mt-1.5 text-xs text-fg-3 tabular-nums">
-            {r.total === 0
-              ? 'No prep tasks yet'
-              : `${r.done} of ${r.total} done${r.blocked ? `, ${r.blocked} blocked` : ''}${r.overdue ? `, ${r.overdue} overdue` : ''}`}
+          <p className="mt-1.5 text-xs tabular-nums text-fg-3">
+            {r.total === 0 ? (
+              'No prep tasks yet'
+            ) : (
+              <>
+                {r.done} of {r.total} done
+                {r.blocked ? <span className="text-fg-3">{`, ${r.blocked} blocked`}</span> : null}
+                {r.overdue ? <span className="text-warn">{`, ${r.overdue} overdue`}</span> : null}
+              </>
+            )}
             {event.nextDeadline ? `, next due ${formatDay(event.nextDeadline)}` : ''}
           </p>
         </div>

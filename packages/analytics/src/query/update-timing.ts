@@ -261,12 +261,12 @@ function recommend(args: {
   } else if (byWeekday) {
     weekday = argmax(byWeekday);
     hourUtc = defaultHour(main);
-    reason = `${WEEKDAYS[weekday]} has the most daily players (${args.weekdays === 'roblox' ? 'Roblox analytics' : 'shipLua SDK'}, by weekday). The hour is a general default${main ? ` for players in ${main.label}` : ''}, late morning before the afternoon rush, not measured.`;
+    reason = `${WEEKDAYS[weekday]} has the most daily players (${args.weekdays === 'roblox' ? 'Roblox analytics' : 'shipLua SDK'}, by weekday). The hour is not measured${main ? ` for players in ${main.label}` : ''} — a typical late-morning slot before the afternoon rush.`;
   } else {
     weekday = 6;
     hourUtc = defaultHour(main);
     reason =
-      'No player data yet, so this is a general Roblox default: a Saturday, late morning in the United States, before the weekend afternoon rush. Measure your own players with the shipLua SDK.';
+      'No player data yet, so the hour is not measured: a Saturday, late morning in the United States, before the weekend afternoon rush. Measure your own players with the shipLua SDK.';
   }
   const nextAt = nextOccurrence(now, weekday, hourUtc);
   return {

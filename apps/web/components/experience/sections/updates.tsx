@@ -24,22 +24,23 @@ import { SectionPage } from '../section';
 const PLAN =
   'Plan the next update for this game. Look at what improved and what slipped, what players ask for, what the playbook says fits, what is already planned and when our players are on. Then propose the update: fixes, quality of life, settings, new content or features that fit, codes if we have a codes system, a lead-up event so players sign up ahead, and when to ship.';
 
+/** Proposed rename for the old “Guidance” / “General default” chip: clearer that the hour is not from this game. */
 const CONFIDENCE_LABEL: Record<UpdateTimingDto['confidence'], string> = {
   measured: 'Measured',
   thin: 'Thin data',
-  none: 'General default',
+  none: 'Not measured',
 };
 
 /**
- * One game's update planner: how it is doing, when its players are on, what the AI proposed and
- * what is already scheduled. Every plan here is a proposal until a person accepts it.
+ * Coordinator (formerly Update planner): how the game is doing, when its players are on, what the
+ * AI proposed and what is already scheduled. Every plan here is a proposal until a person accepts it.
  */
 export function UpdatesPage() {
   const { org, can } = useOrg();
   const { project } = useExperience();
   return (
     <SectionPage
-      title="Update planner"
+      title="Coordinator"
       description="What to put in the next update and when to ship it, from this game’s own numbers and players. The AI proposes; you decide."
       actions={
         <AskAiButton question={PLAN} projectId={project.id} variant="brand" size="md">
@@ -72,8 +73,8 @@ export function UpdatesPage() {
         </ol>
         <CopyBlock className="mt-3" value={agentUpdatePrompt(project.id)} label="Copy prompt" />
         <p className="mt-3 text-xs leading-5 text-fg-3">
-          No agent? Press “Check this place” in the shipLua Studio plugin, so the planner knows what
-          the place contains. The agent reads the place but does not change it unless you ask.
+          No agent? Press “Check this place” in the shipLua Studio plugin, so the Coordinator knows
+          what the place contains. The agent reads the place but does not change it unless you ask.
         </p>
       </Panel>
     </SectionPage>

@@ -30,7 +30,7 @@ export function updateTools(
       name: 'get_update_timing',
       title: 'Update timing',
       description:
-        'When this game’s own players are on: average players by UTC hour and weekday (shipLua SDK, last 14 days), the busiest weekday from Roblox daily players when the SDK is missing, the main countries and platforms (SDK, last 28 days), and a suggested go-live moment with its reason and the local time for the main country. "confidence" says whether the pattern is measured, thin or none; repeat its notes. There is no age data from Roblox or the SDK: never claim to know how old the players are. A general default is guidance, not this game’s data; say so.',
+        'When this game’s own players are on: average players by UTC hour and weekday (shipLua SDK, last 14 days), the busiest weekday from Roblox daily players when the SDK is missing, the main countries and platforms (SDK, last 28 days), and a suggested go-live moment with its reason and the local time for the main country. "confidence" says whether the pattern is measured, thin or none; repeat its notes. There is no age data from Roblox or the SDK: never claim to know how old the players are. When confidence is none, say the hour is not measured from this game’s data.',
       input: z.object({ projectId: IdSchema }).strict(),
       action: 'analytics.read',
       run: (caller, args) => timing(caller.ctx, (args as { projectId: string }).projectId),

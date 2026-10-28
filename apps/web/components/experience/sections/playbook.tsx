@@ -386,85 +386,95 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
 
       {fillFirst ? null : fill}
 
-      <GameMemoryPanel projectId={data.project.id} />
+      <details className="rounded-lg bg-surface hairline shadow-panel">
+        <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-fg hover:bg-surface-2">
+          Setup · About your game, checklist, memory
+          <span className="mt-0.5 block text-xs font-normal text-fg-3">
+            Traits and checklist decide which ideas fit. Expand to edit.
+          </span>
+        </summary>
+        <div className="space-y-4 border-t border-line p-4">
+          <GameMemoryPanel projectId={data.project.id} />
 
-      <Panel
-        title="About your game"
-        description="These decide which ideas apply. A solo game gets no clan advice; a game without random rewards gets no pity advice."
-      >
-        <ul className="divide-y divide-line">
-          {GAME_TRAITS.map((trait) => (
-            <li
-              key={trait.id}
-              className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0">
-                <span className="text-sm text-fg-2">{trait.question}</span>
-                {suggested(trait.id, true)}
-              </div>
-              <AnswerToggle
-                label={trait.question}
-                options={TRAIT_OPTIONS}
-                value={data.answers[trait.id]}
-                disabled={!canAnswer}
-                onChange={(value) => answer(trait.id, value)}
-              />
-            </li>
-          ))}
-        </ul>
-      </Panel>
+          <Panel
+            title="About your game"
+            description="These decide which ideas apply. A solo game gets no clan advice; a game without random rewards gets no pity advice."
+          >
+            <ul className="divide-y divide-line">
+              {GAME_TRAITS.map((trait) => (
+                <li
+                  key={trait.id}
+                  className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <span className="text-sm text-fg-2">{trait.question}</span>
+                    {suggested(trait.id, true)}
+                  </div>
+                  <AnswerToggle
+                    label={trait.question}
+                    options={TRAIT_OPTIONS}
+                    value={data.answers[trait.id]}
+                    disabled={!canAnswer}
+                    onChange={(value) => answer(trait.id, value)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </Panel>
 
-      <Panel
-        title="Checklist"
-        description={
-          hiddenCount > 0
-            ? `${data.have.length} in place. ${hiddenCount} hidden because they don’t fit this game.`
-            : `${data.have.length} in place.`
-        }
-      >
-        <div className="space-y-6">
-          {PLAYBOOK_TOPICS.map((topic) => {
-            const items = PLAYBOOK_CHECKLIST.filter(
-              (item) => item.topic === topic.id && fits(item),
-            );
-            if (items.length === 0) return null;
-            return (
-              <section key={topic.id} aria-labelledby={`playbook-${topic.id}`}>
-                <h3 id={`playbook-${topic.id}`} className="text-xs font-medium text-fg-3">
-                  {topic.title}
-                </h3>
-                <ul className="mt-2 divide-y divide-line">
-                  {items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <span className="text-sm text-fg-2">{item.question}</span>
-                        {suggested(item.id, false)}
-                      </div>
-                      <AnswerToggle
-                        label={item.question}
-                        options={ITEM_OPTIONS}
-                        value={data.answers[item.id]}
-                        disabled={!canAnswer}
-                        onChange={(value) => answer(item.id, value)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+          <Panel
+            title="Checklist"
+            description={
+              hiddenCount > 0
+                ? `${data.have.length} in place. ${hiddenCount} hidden because they don’t fit this game.`
+                : `${data.have.length} in place.`
+            }
+          >
+            <div className="space-y-6">
+              {PLAYBOOK_TOPICS.map((topic) => {
+                const items = PLAYBOOK_CHECKLIST.filter(
+                  (item) => item.topic === topic.id && fits(item),
+                );
+                if (items.length === 0) return null;
+                return (
+                  <section key={topic.id} aria-labelledby={`playbook-${topic.id}`}>
+                    <h3 id={`playbook-${topic.id}`} className="text-xs font-medium text-fg-3">
+                      {topic.title}
+                    </h3>
+                    <ul className="mt-2 divide-y divide-line">
+                      {items.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-sm text-fg-2">{item.question}</span>
+                            {suggested(item.id, false)}
+                          </div>
+                          <AnswerToggle
+                            label={item.question}
+                            options={ITEM_OPTIONS}
+                            value={data.answers[item.id]}
+                            disabled={!canAnswer}
+                            onChange={(value) => answer(item.id, value)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+            {!canAnswer ? (
+              <p className="mt-4 text-xs text-fg-3">
+                Your role can read the checklist but not answer it.
+              </p>
+            ) : null}
+          </Panel>
+          {traitAnswer('random-items') === 'YES' ? <PityCalculator /> : null}
+          {traitAnswer('sells-items') === 'YES' ? <PriceLadderChecker /> : null}
         </div>
-        {!canAnswer ? (
-          <p className="mt-4 text-xs text-fg-3">
-            Your role can read the checklist but not answer it.
-          </p>
-        ) : null}
-      </Panel>
-      {traitAnswer('random-items') === 'YES' ? <PityCalculator /> : null}
-      {traitAnswer('sells-items') === 'YES' ? <PriceLadderChecker /> : null}
+      </details>
     </>
   );
 }

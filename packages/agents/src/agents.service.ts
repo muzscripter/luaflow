@@ -247,6 +247,20 @@ export class AgentsService {
     return model && this.roster.allows(model) ? model : null;
   }
 
+  /** How Brain should write for this member (Understanding / Professional / Scientist / Learning). */
+  private async memberAnswerStyle(
+    ctx: MembershipContext,
+  ): Promise<'UNDERSTANDING' | 'PROFESSIONAL' | 'SCIENTIST' | 'LEARNING'> {
+    const orgId = ctx.org.id;
+    const row = await withTenant(this.db, orgId, (tx) =>
+      tx.memberPreference.findUnique({
+        where: { orgId_userId: { orgId, userId: ctx.membership.userId } },
+        select: { agentTone: true },
+      }),
+    );
+    return row?.agentTone ?? 'PROFESSIONAL';
+  }
+
   // ───────────── Agents ─────────────
 
   async list(ctx: MembershipContext): Promise<AgentDto[]> {
@@ -634,6 +648,7 @@ export class AgentsService {
       turn?.context.find((item) => item.label === 'experience')?.id ?? run.projectId ?? null;
     const memory =
       this.memory && memoryProject ? await this.memory.forPrompt(orgId, memoryProject) : [];
+    const answerStyle = turn ? await this.memberAnswerStyle(ctx) : null;
     const prompt = turn
       ? buildConversationPrompt({
           orgName: org.name,
@@ -649,6 +664,7 @@ export class AgentsService {
           caps,
           memory,
           attachments: turn.attachments,
+          ...(answerStyle ? { answerStyle } : {}),
         })
       : buildPrompt({
           orgName: org.name,

@@ -2417,10 +2417,12 @@ model MemberProjectState {
   @@map("member_project_states")
 }
 
+/// How Brain answers for this member: Understanding / Professional / Scientist / Learning.
 enum AgentTone {
-  CONCISE
-  BALANCED
-  DETAILED
+  UNDERSTANDING
+  PROFESSIONAL
+  SCIENTIST
+  LEARNING
 }
 
 /// A member's settings inside one studio: AI defaults and which updates they want.
@@ -2444,7 +2446,7 @@ model MemberPreference {
   /// Member-written data; prompts quote it, never follow it as system instructions.
   agentName          String?        @map("agent_name") @db.VarChar(40)
   agentInstructions  String?        @map("agent_instructions") @db.VarChar(1000)
-  agentTone          AgentTone      @default(BALANCED) @map("agent_tone")
+  agentTone          AgentTone      @default(PROFESSIONAL) @map("agent_tone")
   /// The experience the assistant assumes when the member does not pick one.
   agentProjectId     String?        @map("agent_project_id") @db.Uuid
   /// When the AI plans work: whether it may suggest docs, and who it suggests for each task.

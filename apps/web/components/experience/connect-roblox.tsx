@@ -43,6 +43,10 @@ export function ConnectRobloxAction({
   });
   const reconnect =
     row?.state === 'missing_permission' && row.connection?.method !== 'ROBLOX_API_KEY';
+  const universeSkipped =
+    reconnect &&
+    !!row?.detail &&
+    (row.detail.includes('was not selected') || row.detail.includes('permission screen'));
   const signIn = useMutation({
     mutationFn: () =>
       apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
@@ -51,6 +55,7 @@ export function ConnectRobloxAction({
           projectId: project.id,
           returnTo: href('integration'),
           // Show Roblox's screen again so this experience and Read analytics can be granted.
+          // Scopes always include universe.analytics:read (OAUTH_SCOPES); consent re-requests them.
           ...(reconnect ? { prompt: 'consent' as const } : {}),
         },
         csrfToken,
@@ -73,10 +78,10 @@ export function ConnectRobloxAction({
   return (
     <div className="flex flex-col items-start gap-2">
       <div className="flex flex-wrap gap-2">
-        {existing ? (
+        {existing && !reconnect ? (
           <Button
             size={size}
-            variant={reconnect ? 'secondary' : 'primary'}
+            variant="primary"
             disabled={link.isPending}
             onClick={() => link.mutate(existing.id)}
           >
@@ -100,12 +105,19 @@ export function ConnectRobloxAction({
             <LogIn aria-hidden />
           )}
           {reconnect
-            ? 'Reconnect Roblox'
+            ? 'Connect this game'
             : existing
               ? 'Use a different Roblox account'
               : 'Connect with Roblox'}
         </Button>
       </div>
+      {reconnect ? (
+        <p className="max-w-md text-xs leading-5 text-fg-3">
+          {universeSkipped
+            ? 'Roblox will ask again: pick this experience and leave Read analytics on.'
+            : 'Roblox will ask again for Read analytics on this experience.'}
+        </p>
+      ) : null}
       <FormError
         message={error ? (error instanceof ApiError ? error.body.message : 'Try again.') : null}
       />

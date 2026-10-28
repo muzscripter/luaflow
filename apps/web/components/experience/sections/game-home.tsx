@@ -8,7 +8,6 @@ import { useOrg } from '@/components/app/org-context';
 import { PageBody } from '@/components/app/page-header';
 import type { InsightMetricId } from '@luaflow/contracts';
 import { pageWidth } from '@/components/app/page-header';
-import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
 import { AnomalyList } from '@/components/analytics/anomalies-page';
 import { AdReadiness } from '@/components/insights/ads';
@@ -18,9 +17,9 @@ import { StatusDot } from '@/components/ui/misc';
 import { PinButton } from '@/components/library/pin-button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { SegmentedTabs, type SegmentedTab } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
+import { ConnectRobloxAction } from '../connect-roblox';
 import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
 import { ConnectPreview } from '../previews';
@@ -259,8 +258,11 @@ function Numbers() {
 interface Step {
   title: string;
   body: string;
+  hint?: string;
   done: boolean;
   optional?: boolean;
+  /** Opens OAuth for analytics on this game (includes reconnect with consent). */
+  connectAnalytics?: boolean;
   action?: { label: string; href: string };
 }
 
@@ -270,6 +272,9 @@ function ConnectGame() {
   const { href: gameHref } = useExperience();
   const status = useSetupStatus();
   const { row } = status.analytics;
+  const universeSkipped =
+    row?.state === 'missing_permission' &&
+    (row.detail.includes('was not selected') || row.detail.includes('permission screen'));
   const steps: Step[] = [
     {
       title: 'Link the Roblox universe',
@@ -279,11 +284,14 @@ function ConnectGame() {
     },
     {
       title: 'Connect Roblox analytics',
-      body:
-        row && row.state !== 'connected' && row.state !== 'needs_universe'
+      body: universeSkipped
+        ? 'This experience was not picked on Roblox’s permission screen, so analytics stay closed.'
+        : row && row.state !== 'connected' && row.state !== 'needs_universe'
           ? row.detail
           : 'Sign in with Roblox and allow analytics reading. The game owner, or a group admin for group games, approves it.',
+      hint: 'On Roblox’s screen, pick this experience and leave Read analytics on.',
       done: status.analytics.connected,
+      connectAnalytics: true,
       action: { label: 'Connect this game', href: gameHref('integration') },
     },
     {
@@ -304,60 +312,71 @@ function ConnectGame() {
   const next = steps.find((step) => !step.done);
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
-      <CardSpotlight
-        radius={420}
+      <section
         role="region"
         aria-labelledby="connect-game-title"
-        className="isolate overflow-hidden rounded-xl border-0 p-6 shadow-panel sm:p-8 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-20"
+        className="relative isolate overflow-hidden rounded-xl bg-surface p-6 shadow-panel hairline sm:p-8"
       >
-        <AppWaves className="h-56 opacity-70" />
-        <h2 id="connect-game-title" className="text-lg font-semibold tracking-[-0.01em]">
-          Let’s get your game connected
-        </h2>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-fg-2">
-          A few steps and this page fills with your players, retention, revenue and game health,
-          read from Roblox.
-        </p>
-        <ol className="mt-6 space-y-5 border-t border-line pt-6">
-          {steps.map((step, index) => (
-            <li key={step.title} className="flex gap-4">
-              <span
-                className={cn(
-                  'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium',
-                  step.done ? 'bg-ok/15 text-ok' : 'bg-surface-3 text-fg-2 hairline',
-                )}
-              >
-                {step.done ? <Check aria-label="Done" className="size-3.5" /> : index + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className={cn('text-sm font-medium', step.done ? 'text-fg-3' : 'text-fg')}>
-                  {step.title}
-                  {step.optional ? (
-                    <span className="ml-2 text-xs font-normal text-fg-3">Optional</span>
-                  ) : null}
-                </p>
-                {step.done ? null : (
-                  <>
-                    <p className="mt-0.5 text-sm leading-6 text-fg-3">{step.body}</p>
-                    {step.action && step === next ? (
-                      <Button asChild variant="primary" size="sm" className="mt-3">
-                        <Link href={step.action.href}>{step.action.label}</Link>
-                      </Button>
-                    ) : step.action ? (
-                      <Link
-                        href={step.action.href}
-                        className="mt-1 inline-block text-xs text-fg-2 underline underline-offset-4 hover:text-fg"
-                      >
-                        {step.action.label}
-                      </Link>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_75%_at_12%_-10%,rgb(47_91_255/0.28),transparent_55%),radial-gradient(70%_55%_at_95%_110%,rgb(147_164_244/0.12),transparent_50%)]"
+        />
+        <div className="relative z-10">
+          <h2 id="connect-game-title" className="text-lg font-semibold tracking-[-0.01em]">
+            Let’s get your game connected
+          </h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-fg-2">
+            A few steps and this page fills with your players, retention, revenue and game health,
+            read from Roblox.
+          </p>
+          <ol className="mt-6 space-y-5 border-t border-line pt-6">
+            {steps.map((step, index) => (
+              <li key={step.title} className="flex gap-4">
+                <span
+                  className={cn(
+                    'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium',
+                    step.done ? 'bg-ok/15 text-ok' : 'bg-surface-3 text-fg-2 hairline',
+                  )}
+                >
+                  {step.done ? <Check aria-label="Done" className="size-3.5" /> : index + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={cn('text-sm font-medium', step.done ? 'text-fg-3' : 'text-fg')}>
+                    {step.title}
+                    {step.optional ? (
+                      <span className="ml-2 text-xs font-normal text-fg-3">Optional</span>
                     ) : null}
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </CardSpotlight>
+                  </p>
+                  {step.done ? null : (
+                    <>
+                      <p className="mt-0.5 text-sm leading-6 text-fg-3">{step.body}</p>
+                      {step.hint && step === next ? (
+                        <p className="mt-1 text-xs leading-5 text-fg-3">{step.hint}</p>
+                      ) : null}
+                      {step.connectAnalytics && step === next ? (
+                        <div className="mt-3">
+                          <ConnectRobloxAction row={row} size="sm" />
+                        </div>
+                      ) : step.action && step === next ? (
+                        <Button asChild variant="primary" size="sm" className="mt-3">
+                          <Link href={step.action.href}>{step.action.label}</Link>
+                        </Button>
+                      ) : step.action ? (
+                        <Link
+                          href={step.action.href}
+                          className="mt-1 inline-block text-xs text-fg-2 underline underline-offset-4 hover:text-fg"
+                        >
+                          {step.action.label}
+                        </Link>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
       <aside className="space-y-4">
         <div className="relative overflow-hidden rounded-xl bg-bg-subtle shadow-panel">
           <div

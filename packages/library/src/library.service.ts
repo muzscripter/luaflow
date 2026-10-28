@@ -219,7 +219,7 @@ export class LibraryService {
       agent: {
         name: row?.agentName ?? null,
         instructions: row?.agentInstructions ?? null,
-        tone: row?.agentTone ?? 'BALANCED',
+        tone: row?.agentTone ?? 'PROFESSIONAL',
         project: project ? { id: project.id, name: project.name } : null,
       },
       notifications: {
