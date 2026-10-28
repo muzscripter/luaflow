@@ -93,7 +93,7 @@ export class AnalyticsQueryController {
     return this.orgs.getMembershipContext(params.orgId, auth.user.id);
   }
 
-  /** When this game's players are on and a good moment to ship, for the update planner. */
+  /** When this game's players are on and a good moment to ship, for the Coordinator. */
   @Get('update-timing')
   @RouteConfig(QUERY_LIMIT)
   async updateTiming(
