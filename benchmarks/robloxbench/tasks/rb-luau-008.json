@@ -1,0 +1,24 @@
+{
+  "id": "rb-luau-008",
+  "version": 1,
+  "category": "luau_scripting",
+  "difficulty": "medium",
+  "title": "Leaderboard top-N",
+  "prompt": "Write a Luau module exporting topN(rows, n) where rows is {{name=string, score=number}, ...}.\nReturn up to n rows sorted by score descending, breaking ties by name ascending. Do not mutate the input.\nReturn ONLY Luau module code.",
+  "context": {
+    "files": {
+      "tests.luau": "local solution = require(\"./solution\")\nlocal rows = {{name=\"b\", score=10},{name=\"a\", score=10},{name=\"c\", score=5}}\nlocal t = solution.topN(rows, 2)\nassert(#t == 2)\nassert(t[1].name == \"a\" and t[1].score == 10)\nassert(t[2].name == \"b\")\nassert(#rows == 3)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": [
+    "sorting"
+  ],
+  "created": "2026-10-28"
+}

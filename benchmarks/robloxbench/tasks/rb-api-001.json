@@ -1,0 +1,17 @@
+{
+  "id": "rb-api-001",
+  "version": 1,
+  "category": "api_qa",
+  "difficulty": "easy",
+  "title": "Open Cloud auth header",
+  "prompt": "For Roblox Open Cloud API keys, which HTTP header carries the key?\nAnswer with ONLY the header name in lowercase (e.g. authorization).",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "x-api-key",
+    "normalize": "trim_lower"
+  },
+  "tags": [
+    "open-cloud"
+  ],
+  "created": "2026-10-28"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "rb-bug-005",
+  "version": 1,
+  "category": "bug_fix",
+  "difficulty": "easy",
+  "title": "Coin grant uses wrong currency key",
+  "prompt": "Fix grantCoins(balance, amount) to add to the \"coins\" field (not \"coin\").\nReturn FULL corrected module source only.",
+  "context": {
+    "files": {
+      "solution.luau": "local M = {}\nfunction M.grantCoins(balance, amount)\n  local nextBalance = table.clone(balance)\n  nextBalance.coin = (nextBalance.coin or 0) + amount -- wrong key\n  return nextBalance\nend\nreturn M\n",
+      "tests.luau": "local solution = require(\"./solution\")\nlocal b = solution.grantCoins({coins=5}, 3)\nassert(b.coins == 8)\nassert(b.coin == nil)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": [
+    "bugfix"
+  ],
+  "created": "2026-10-28"
+}

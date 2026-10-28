@@ -1,0 +1,26 @@
+{
+  "id": "rb-bug-004",
+  "version": 1,
+  "category": "bug_fix",
+  "difficulty": "hard",
+  "title": "Session lock double-acquire",
+  "prompt": "Fix tryAcquire(lock, playerId, now, ttl) so a player cannot hold two locks and expired locks can be stolen.\nReturn FULL corrected module source only.",
+  "context": {
+    "files": {
+      "solution.luau": "local M = {}\nfunction M.tryAcquire(lock, playerId, now, ttl)\n  -- bug: ignores expiry and existing holder\n  lock.holder = playerId\n  lock.expiresAt = now + ttl\n  return true\nend\nreturn M\n",
+      "tests.luau": "local solution = require(\"./solution\")\nlocal lock = {holder=nil, expiresAt=0}\nassert(solution.tryAcquire(lock, \"p1\", 0, 10) == true)\nassert(solution.tryAcquire(lock, \"p2\", 1, 10) == false)\nassert(lock.holder == \"p1\")\nassert(solution.tryAcquire(lock, \"p2\", 11, 10) == true)\nassert(lock.holder == \"p2\")\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": [
+    "bugfix",
+    "session"
+  ],
+  "created": "2026-10-28"
+}

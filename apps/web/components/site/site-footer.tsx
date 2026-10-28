@@ -19,6 +19,7 @@ const COLUMNS = [
       { href: '/docs', label: 'Documentation' },
       { href: '/docs/exporting-your-place', label: 'Exporting a place' },
       { href: '/docs/rules', label: 'Rule reference' },
+      { href: '/research/robloxbench', label: 'RobloxBench' },
     ],
   },
   {
