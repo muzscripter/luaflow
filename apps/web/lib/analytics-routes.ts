@@ -15,8 +15,8 @@ export interface AnalyticsRoute {
 export const ANALYTICS_ROUTES: readonly AnalyticsRoute[] = [
   { slug: 'realtime', label: 'Realtime', group: 'Overview', ready: true },
   { slug: 'dashboards', label: 'Dashboards', group: 'Overview', ready: true },
+  { slug: 'funnels', label: 'Funnels', group: 'Overview', ready: true },
   { slug: 'explore', label: 'Explore', group: 'Analytics', ready: true },
-  { slug: 'funnels', label: 'Funnels', group: 'Analytics', ready: true },
   { slug: 'engagement', label: 'Engagement', group: 'Analytics', ready: true },
   { slug: 'distributions', label: 'Distributions', group: 'Analytics', ready: true },
   { slug: 'monetization', label: 'Monetization', group: 'Analytics', ready: true },

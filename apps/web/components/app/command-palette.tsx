@@ -4,6 +4,7 @@ import { Command, defaultFilter } from 'cmdk';
 import {
   Boxes,
   CornerDownLeft,
+  Filter,
   Library,
   LifeBuoy,
   LogOut,
@@ -85,7 +86,10 @@ export function CommandPalette() {
   const game = useGameInView();
   // Inside a game, that game's pages; elsewhere, the game you last looked at.
   const active = useActiveProject(org.id).project;
-  const gameProject = game ? projects.find((p) => p.id === game.projectId) : active;
+  // Inside a game, that game. Otherwise the last one, or the only one, so Funnels is searchable.
+  const gameProject =
+    (game ? projects.find((p) => p.id === game.projectId) : active) ??
+    (projects.length === 1 ? projects[0] : null);
   const gameBase = gameProject ? href(`/experiences/${gameProject.id}`) : '';
   const logout = useLogout();
   const canAsk = can('agent.run.create');
@@ -136,7 +140,13 @@ export function CommandPalette() {
                     <Item
                       key={item.slug || 'home'}
                       value={`game:${item.label}`}
-                      keywords={[gameProject.name, item.label]}
+                      keywords={[
+                        gameProject.name,
+                        item.label,
+                        ...(item.slug === 'funnels'
+                          ? ['funnel', 'funnels', 'conversion', 'drop-off']
+                          : []),
+                      ]}
                       icon={icon(item.icon)}
                       onSelect={() => go(item.slug ? `${gameBase}/${item.slug}` : gameBase)}
                     >
@@ -158,6 +168,21 @@ export function CommandPalette() {
                   </Item>
                 ))}
               </Command.Group>
+              {!gameProject && projects.length > 1 ? (
+                <Command.Group heading="Funnels" className={group}>
+                  {projects.map((project) => (
+                    <Item
+                      key={`funnels:${project.id}`}
+                      value={`funnels:${project.name}`}
+                      keywords={['funnels', 'funnel', 'conversion', 'drop-off', project.name]}
+                      icon={icon(Filter)}
+                      onSelect={() => go(href(`/experiences/${project.id}/funnels`))}
+                    >
+                      {project.name}
+                    </Item>
+                  ))}
+                </Command.Group>
+              ) : null}
               {projects.length > 0 ? (
                 <Command.Group heading="Experiences" className={group}>
                   {projects.map((project) => (

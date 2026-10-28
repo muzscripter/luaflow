@@ -8,9 +8,10 @@ import {
   type FunnelQuery,
   type FunnelResultDto,
 } from '@luaflow/contracts';
-import { ArrowDown, ArrowUp, Bookmark, Filter, Loader2, Play, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bookmark, Code2, Filter, Loader2, Play, Plus, X } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChartCard, ChartSkeleton } from '@/components/analytics/chart-card';
 import { FunnelAssistantPanel } from '@/components/analytics/funnel-assistant';
 import {
@@ -43,6 +44,7 @@ import {
   useFunnel,
   useSaveAnalysis,
   useSavedAnalyses,
+  useSdkStatus,
   type DateRangeState,
 } from '@/lib/analytics';
 
@@ -69,6 +71,9 @@ const newStep = (category: EventCategory = 'design', name = ''): Step => ({
 export function FunnelsPage({ projectId }: { orgSlug: string; projectId: string }) {
   const { org } = useOrg();
   const saved = useSavedAnalyses(org.id, projectId);
+  const sdk = useSdkStatus(org.id, projectId);
+  const noEvents =
+    sdk.isSuccess && sdk.data.firstEventAt === null && sdk.data.lastTestEventAt === null;
   const [building, setBuilding] = useState(false);
   const savedFunnels = (saved.data ?? []).filter((s) => s.kind === 'FUNNEL');
   const showIntro = !building && saved.isSuccess && savedFunnels.length === 0;
@@ -80,12 +85,39 @@ export function FunnelsPage({ projectId }: { orgSlug: string; projectId: string 
     >
       {saved.isPending ? (
         <ChartSkeleton height={220} />
+      ) : showIntro && noEvents ? (
+        <SdkSetupPrompt projectId={projectId} onBuild={() => setBuilding(true)} />
       ) : showIntro ? (
         <FunnelIntro projectId={projectId} onStart={() => setBuilding(true)} />
       ) : (
-        <FunnelBuilder projectId={projectId} />
+        <FunnelBuilder projectId={projectId} noEvents={noEvents} />
       )}
     </AnalyticsPageShell>
+  );
+}
+
+function SdkSetupPrompt({ projectId, onBuild }: { projectId: string; onBuild?: () => void }) {
+  const { href } = useOrg();
+  return (
+    <EmptyState
+      icon={Code2}
+      title="Install the SDK to count a funnel"
+      action={
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button asChild variant="primary">
+            <Link href={href(`/experiences/${projectId}/integration`)}>Connect your game</Link>
+          </Button>
+          {onBuild ? (
+            <Button variant="ghost" onClick={onBuild}>
+              Build a funnel anyway
+            </Button>
+          ) : null}
+        </div>
+      }
+    >
+      Funnels count events from the ShipLua SDK in your game servers. Connect this game and add the
+      SDK. The first events show up within a minute.
+    </EmptyState>
   );
 }
 
@@ -139,12 +171,20 @@ function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () =>
   );
 }
 
-function FunnelBuilder({ projectId }: { projectId: string }) {
-  const { org, csrfToken, can } = useOrg();
+function FunnelBuilder({ projectId, noEvents }: { projectId: string; noEvents: boolean }) {
+  const { org, csrfToken, can, href } = useOrg();
   const id = useId();
   const toast = useToast();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const saved = useSavedAnalyses(org.id, projectId);
   const save = useSaveAnalysis(org.id, projectId, csrfToken);
+  const savedParam = searchParams.get('saved') ?? '';
+  const [selectedId, setSelectedId] = useState(savedParam);
+  const [saveNote, setSaveNote] = useState<string | null>(null);
+  const [pendingSaved, setPendingSaved] = useState<{ id: string; name: string } | null>(null);
+  const appliedSaved = useRef<string | null>(null);
   const [steps, setSteps] = useState<Step[]>(() => [
     newStep('progression', 'Tutorial:Start'),
     newStep('progression', 'Tutorial:Complete'),
@@ -212,6 +252,29 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
     setOrdered(definition.ordered);
     setErrors({});
     setSubmitted(null);
+    setSelectedId('');
+    remember('');
+  }
+
+  function remember(analysisId: string) {
+    setSelectedId(analysisId);
+    const next = new URLSearchParams(searchParams.toString());
+    if (analysisId) next.set('saved', analysisId);
+    else next.delete('saved');
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+
+  function fill(definition: FunnelDefinition) {
+    setSteps(
+      definition.steps.map((step) => ({
+        ...newStep(step.category, step.name),
+        label: step.label ?? '',
+      })),
+    );
+    setWindowHours(definition.windowHours);
+    setOrdered(definition.ordered);
+    setErrors({});
   }
 
   function load(analysisId: string) {
@@ -219,21 +282,24 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
       savedFunnels.find((s) => s.id === analysisId)?.definition,
     );
     if (!parsed.success) {
+      appliedSaved.current = analysisId;
       toast({
         title: 'That funnel could not be opened',
         description: 'Its steps are not valid any more.',
       });
       return;
     }
-    setSteps(
-      parsed.data.steps.map((s) => ({ ...newStep(s.category, s.name), label: s.label ?? '' })),
-    );
-    setWindowHours(parsed.data.windowHours);
-    setOrdered(parsed.data.ordered);
-    setErrors({});
+    fill(parsed.data);
     setSubmitted({ definition: parsed.data, ...resolveRange(range), split });
     setRunToken((token) => token + 1);
+    appliedSaved.current = analysisId;
+    remember(analysisId);
   }
+
+  useEffect(() => {
+    if (!saved.isSuccess || !savedParam || appliedSaved.current === savedParam) return;
+    load(savedParam);
+  }, [saved.isSuccess, savedParam, saved.data]);
 
   return (
     <div className="space-y-6">
@@ -247,20 +313,34 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
               results.
             </p>
           </div>
-          {savedFunnels.length > 0 ? (
-            <Select
-              aria-label="Open a saved funnel"
-              value=""
-              className="w-48 [&>select]:h-7 [&>select]:text-xs"
-              onChange={(event) => load(event.target.value)}
-            >
-              <option value="">Saved funnels…</option>
-              {savedFunnels.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+          {savedFunnels.length > 0 || pendingSaved ? (
+            <ControlField label="Saved funnels" htmlFor={`${id}-saved`} className="w-48">
+              <Select
+                id={`${id}-saved`}
+                aria-label="Saved funnels"
+                value={
+                  [...savedFunnels, ...(pendingSaved ? [pendingSaved] : [])].some(
+                    (s) => s.id === selectedId,
+                  )
+                    ? selectedId
+                    : ''
+                }
+                className="[&>select]:h-7 [&>select]:text-xs"
+                onChange={(event) => {
+                  if (event.target.value) load(event.target.value);
+                }}
+              >
+                <option value="">Choose a funnel</option>
+                {pendingSaved && !savedFunnels.some((s) => s.id === pendingSaved.id) ? (
+                  <option value={pendingSaved.id}>{pendingSaved.name}</option>
+                ) : null}
+                {savedFunnels.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            </ControlField>
           ) : null}
         </header>
         <ol className="divide-y divide-line">
@@ -401,7 +481,17 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
               onSave={async ({ name, visibility }) => {
                 const def = definition();
                 if (!def) throw new Error('Fix the steps first');
-                return save.mutateAsync({ kind: 'FUNNEL', name, visibility, definition: def });
+                const analysis = await save.mutateAsync({
+                  kind: 'FUNNEL',
+                  name,
+                  visibility,
+                  definition: def,
+                });
+                appliedSaved.current = analysis.id;
+                setPendingSaved({ id: analysis.id, name });
+                remember(analysis.id);
+                setSaveNote(`Saved “${name}”.`);
+                return analysis;
               }}
             />
           ) : null}
@@ -411,6 +501,23 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
           </Button>
         </div>
       </div>
+      {saveNote ? (
+        <p role="status" className="text-sm text-ok">
+          {saveNote}
+        </p>
+      ) : null}
+      {noEvents ? (
+        <p role="status" className="text-sm text-fg-2">
+          No SDK events yet.{' '}
+          <Link
+            href={href(`/experiences/${projectId}/integration`)}
+            className="text-fg underline underline-offset-4"
+          >
+            Install the SDK and connect your game
+          </Link>{' '}
+          before a funnel can count players.
+        </p>
+      ) : null}
       <div aria-live="polite">
         {submitted === null ? (
           <p className="text-sm text-fg-3">
@@ -431,15 +538,33 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
             {result.error.message}
           </ErrorState>
         ) : result.data ? (
-          <FunnelResult data={result.data} windowHours={submitted.definition.windowHours} />
+          <FunnelResult
+            data={result.data}
+            windowHours={submitted.definition.windowHours}
+            projectId={projectId}
+            noEvents={noEvents}
+          />
         ) : null}
       </div>
     </div>
   );
 }
 
-function FunnelResult({ data, windowHours }: { data: FunnelResultDto; windowHours: number }) {
+function FunnelResult({
+  data,
+  windowHours,
+  projectId,
+  noEvents,
+}: {
+  data: FunnelResultDto;
+  windowHours: number;
+  projectId: string;
+  noEvents: boolean;
+}) {
   const outcome = funnelRunMessage(data.groups);
+  if (outcome.empty && noEvents) {
+    return <SdkSetupPrompt projectId={projectId} />;
+  }
   if (outcome.empty) {
     return (
       <div role="status">

@@ -256,12 +256,13 @@ export function useSavedAnalyses(orgId: string, projectId: string) {
 export function useSaveAnalysis(orgId: string, projectId: string, csrfToken: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: SaveAnalysisRequest) =>
-      apiFetch<SavedAnalysisDto>(`${base(orgId, projectId)}/saved`, {
-        method: 'POST',
-        body,
-        csrfToken,
-      }),
+    mutationFn: async (body: SaveAnalysisRequest) => {
+      const created = await apiFetch<{ analysis: SavedAnalysisDto }>(
+        `${base(orgId, projectId)}/saved`,
+        { method: 'POST', body, csrfToken },
+      );
+      return created.analysis;
+    },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: analyticsKeys.saved(orgId, projectId) }),
   });
