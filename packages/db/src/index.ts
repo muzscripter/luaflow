@@ -72,6 +72,8 @@ export type {
   ExternalIdentity,
   SignupTicket,
   CampaignPlan,
+  FundingBudget,
+  FundingSpendEntry,
   AnalyticsWebhook,
   AnalyticsWebhookEvent,
   MetricObservation,
@@ -116,6 +118,7 @@ export {
   CreditBucketKind,
   ReservationStatus,
   CreditEntryKind,
+  FundingSpendCategory,
 } from './generated/prisma/enums.js';
 export {
   assertRestrictedDatabaseRole,

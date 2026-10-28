@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { ANALYTICS_ROUTES } from '@/lib/analytics-routes';
@@ -64,6 +65,7 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
       ...analytics('Overview'),
       { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
       { slug: 'updates', label: 'Update planner', icon: CalendarClock },
+      { slug: 'funding', label: 'Funding', icon: Wallet },
     ],
   },
   { label: 'Analytics', items: analytics('Analytics') },

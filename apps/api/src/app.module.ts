@@ -91,6 +91,7 @@ import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
 import { InboxService, TrustService } from '@luaflow/trust';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
+import { FundingService } from '@luaflow/funding';
 import {
   AnalyticsWebhooksService,
   CampaignsService,
@@ -155,6 +156,7 @@ import {
   PLAYBOOK,
   GAME_MEMORY,
   CAMPAIGNS,
+  FUNDING,
   ANALYTICS_WEBHOOKS,
   ANALYTICS_INGEST,
   ANALYTICS_SDK,
@@ -183,6 +185,7 @@ import { StudioModule } from './modules/studio/studio.module.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
+import { FundingModule } from './modules/funding/funding.module.js';
 import { AnalyticsIngestModule } from './modules/analytics/ingest.module.js';
 import { GameFeedbackService, IngestService, SdkService } from '@luaflow/analytics';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
@@ -642,6 +645,12 @@ class CoreModule {
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
             new CampaignsService(deps.db, orgs, audit),
+        },
+        {
+          provide: FUNDING,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new FundingService(deps.db, orgs, audit),
         },
         {
           provide: GAME_MEMORY,
@@ -1130,6 +1139,7 @@ class CoreModule {
         PLAYBOOK,
         GAME_MEMORY,
         CAMPAIGNS,
+        FUNDING,
         ANALYTICS_WEBHOOKS,
         ANALYTICS_INGEST,
         ANALYTICS_SDK,
@@ -1191,6 +1201,7 @@ export class AppModule {
         LibraryModule,
         GameHealthModule,
         InsightsModule,
+        FundingModule,
         AnalyticsIngestModule,
         ExperimentationModule,
         AnalyticsModule,

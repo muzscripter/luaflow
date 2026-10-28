@@ -103,7 +103,8 @@ export function GameMilestones() {
       </ul>
       <p className="mt-4 text-2xs text-fg-3">
         Peaks are the highest concurrent players Market recorded each day, not Roblox&apos;s
-        all-time records.
+        all-time records. Game funding budgets (allocation vs spend vs revenue) live on each
+        experience&apos;s Funding page — not as member payouts.
       </p>
     </>
   );
