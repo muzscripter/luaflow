@@ -133,18 +133,14 @@ export default async function HomePage() {
           <GlassFold color1="#1d3fd6" color2="#05060f" color3="#8fb4ff" speed={0.35} noise={0.14} />
           <div className="absolute inset-0 bg-[radial-gradient(55%_55%_at_30%_42%,rgb(9_9_11/0.78),rgb(9_9_11/0.25)_70%,transparent)]" />
         </div>
-        <div className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-28">
-          <p className="mb-5 text-sm font-medium tracking-[-0.01em] text-accent motion-safe:animate-fade-up">
-            shipLua
-          </p>
+        <div className="mx-auto max-w-[1200px] px-4 pt-8 sm:px-6 md:pt-10">
           <h1 className="t-hero max-w-[22ch] motion-safe:animate-fade-up">
-            Powerful for studios. Easy for everyone who ships.{' '}
-            <span className="text-fg-3">
-              See what players do, spot what&rsquo;s rising on Roblox, and let AI draft the busywork
-              &mdash; without living in spreadsheets.
-            </span>
+            Powerful for studios. Easy for everyone who ships.
           </h1>
-          <div className="mt-9 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
+          <p className="t-lead mt-3 max-w-[68ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
+            See what players do, spot what&rsquo;s rising, and let AI handle the busywork.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
             <Button asChild size="lg" className={BRAND_BUTTON}>
               <Link href="/signup">
                 Start free
@@ -159,15 +155,12 @@ export default async function HomePage() {
               See how it works
             </LiquidLink>
           </div>
-          <p className="mt-5 text-xs text-fg-3 motion-safe:animate-fade-up motion-safe:[animation-delay:180ms]">
+          <p className="mt-3 text-xs text-fg-3 motion-safe:animate-fade-up motion-safe:[animation-delay:180ms]">
             Free during early access. No card. Market discovery is free with any account.
           </p>
         </div>
 
-        <div
-          id="product"
-          className="mx-auto mt-16 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-20"
-        >
+        <div id="product" className="mx-auto mt-6 max-w-[1240px] scroll-mt-20 px-4 sm:px-6 md:mt-8">
           <div className="site-bezel site-rim site-hero-rise">
             <div className="site-bezel-inner">
               <WorkspacePreview game={heroGame} />
