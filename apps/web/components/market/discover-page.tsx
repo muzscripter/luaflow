@@ -27,6 +27,7 @@ import {
 } from '@/lib/market';
 import { GameImage, Growth } from './bits';
 import { GameCard, GameCardSkeleton } from './game-card';
+import { useOpenRobloxLink } from './roblox-search';
 import { MarketMeta, MarketShell } from './shell';
 
 const isWindow = (v: string | null): v is MarketWindow =>
@@ -67,8 +68,10 @@ export function DiscoverPage() {
     if (g) s.set('genre', g);
     router.replace(`${href('/market')}?${s.toString()}`, { scroll: false });
   };
+  const openLink = useOpenRobloxLink();
   const search = (e: FormEvent) => {
     e.preventDefault();
+    if (openLink.open(q)) return;
     const s = new URLSearchParams({ sort: 'popularity', window });
     if (q.trim()) s.set('q', q.trim());
     if (genre) s.set('genre', genre);
@@ -94,8 +97,8 @@ export function DiscoverPage() {
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search games or creators"
-              aria-label="Search games or creators"
+              placeholder="Search games or creators, or paste a Roblox link"
+              aria-label="Search games or creators, or paste a Roblox game link"
               className="pl-8"
             />
           </form>

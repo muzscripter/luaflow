@@ -5,6 +5,7 @@ export { MarketDiscoveryService, cardDto } from './discovery.service.js';
 export { explain } from './explain.js';
 export { MarketWatchService, type MarketAuthorizer } from './watch.service.js';
 export { MarketService } from './market.service.js';
+export { MarketLookupService } from './lookup.service.js';
 export {
   MarketRateLimited,
   RobloxMarketSource,

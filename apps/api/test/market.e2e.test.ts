@@ -56,6 +56,18 @@ describe('market', () => {
     });
     expect(good.statusCode, good.body).toBe(202);
   });
+
+  it('searches Roblox for names the tracked set misses, and keeps search hits under trending', async () => {
+    const person = await signup(t);
+    const found = await call(t, person, 'GET', '/v1/market/roblox-search?q=ninja');
+    expect(found.statusCode, found.body).toBe(200);
+    const games = found.json<{ games: { name: string; sampledAt: string | null }[] }>().games;
+    expect(games.length).toBeGreaterThan(0);
+    expect(games.every((g) => g.name.toLowerCase().includes('ninja') && g.sampledAt)).toBe(true);
+    expect((await call(t, person, 'GET', '/v1/market/roblox-search?q=x')).statusCode).toBe(400);
+    const finder = await call(t, person, 'GET', '/v1/market/finder?q=ninja&sort=trending');
+    expect(finder.json<{ total: number }>().total).toBeGreaterThan(0);
+  });
 });
 
 interface Card {

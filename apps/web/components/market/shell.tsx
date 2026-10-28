@@ -92,12 +92,15 @@ function CompareTray() {
   const { href } = useOrg();
   const compare = useCompareSet();
   if (compare.ids.length === 0) return null;
+  const ready = compare.ids.length >= 2;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
       <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface-2 py-1.5 pr-1.5 pl-4 text-sm shadow-pop hairline">
-        <GitCompareArrows className="size-4 text-fg-3" aria-hidden />
+        <GitCompareArrows className="size-4 text-brand" aria-hidden />
         <span>
-          {compare.ids.length} {compare.ids.length === 1 ? 'game' : 'games'} to compare
+          {ready
+            ? `${compare.ids.length} games selected`
+            : '1 game selected · pick one more to compare'}
         </span>
         <button
           type="button"
@@ -108,7 +111,9 @@ function CompareTray() {
           <X className="size-3.5" aria-hidden />
         </button>
         <Button asChild size="sm" variant="primary" className="rounded-full">
-          <Link href={`${href('/market/compare')}?ids=${compare.ids.join(',')}`}>Compare</Link>
+          <Link href={`${href('/market/compare')}?ids=${compare.ids.join(',')}`}>
+            {ready ? `Compare ${compare.ids.length} games` : 'Open compare'}
+          </Link>
         </Button>
       </div>
     </div>
