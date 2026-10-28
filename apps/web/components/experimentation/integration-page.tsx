@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Dialog } from 'radix-ui';
 import { Suspense, useState, type FormEvent, type ReactNode } from 'react';
+import { JobProgress, type JobStage } from '@/components/ai/job-progress';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { useShellLayout } from '@/components/app/shell-layout';
@@ -220,6 +221,35 @@ function AgentSetup() {
   );
 }
 
+/** What the server has seen of the setup: a key, test events from Studio, live events. */
+function sdkStages(status: SdkStatusDto, hasKey: boolean): JobStage[] {
+  const testing = Boolean(status.lastTestEventAt);
+  const live = status.stage === 'receiving_events';
+  return [
+    {
+      id: 'key',
+      label: 'Ingest key created',
+      status: hasKey ? 'complete' : 'running',
+      detail: 'Create a key in step 1.',
+    },
+    {
+      id: 'test',
+      label: 'Test events from Studio',
+      status: testing || live ? 'complete' : hasKey ? 'running' : 'pending',
+      detail: 'Store the key, add the SDK and press Play. Checked every few seconds.',
+      note: status.lastTestEventAt ? timeAgo(status.lastTestEventAt) : undefined,
+      weight: 2,
+    },
+    {
+      id: 'live',
+      label: 'Live events from the published game',
+      status: live ? 'complete' : testing ? 'running' : 'pending',
+      detail: 'Put the live key in your published experience and publish.',
+      note: status.lastEventAt ? timeAgo(status.lastEventAt) : undefined,
+    },
+  ];
+}
+
 function SetupSteps({ status, onCreate }: { status: SdkStatusDto; onCreate: () => void }) {
   const { can } = useOrg();
   const keys = activeKeys(status.keys);
@@ -232,6 +262,11 @@ function SetupSteps({ status, onCreate }: { status: SdkStatusDto; onCreate: () =
       bodyClassName="p-0"
     >
       <AgentSetup />
+      <JobProgress
+        title="Setup progress"
+        stages={sdkStages(status, hasKey)}
+        className="m-4 sm:mx-5"
+      />
       <ol>
         <Step number={1} title="Create an ingest key" done={hasKey}>
           <p>

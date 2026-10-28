@@ -147,13 +147,13 @@ const MAX_CHECKPOINTS = 20;
 
 /** How a doc kind reads in the request the assistant gets. */
 const DOC_KIND_WORDS: Record<DocKind, string> = {
-  DESIGN: 'game design doc',
-  SPEC: 'update spec',
-  PLAN: 'plan',
-  REPORT: 'report',
-  CASE_STUDY: 'case study',
-  POSTMORTEM: 'postmortem',
-  NOTES: 'set of notes',
+  DESIGN: 'a game design doc',
+  SPEC: 'an update spec',
+  PLAN: 'a plan',
+  REPORT: 'a report',
+  CASE_STUDY: 'a case study',
+  POSTMORTEM: 'a postmortem',
+  NOTES: 'a set of notes',
 };
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
@@ -979,7 +979,7 @@ export class AgentsService {
   ): Promise<GenerateDocResponseDto> {
     await this.authorizer.assertAllowed(ctx, 'project.notes', {}, request);
     const lines = [
-      `Write a ${input.kind ? DOC_KIND_WORDS[input.kind] : 'document'} and save it to the Library with save_doc.`,
+      `Write ${input.kind ? DOC_KIND_WORDS[input.kind] : 'a document'} and save it to the Library with save_doc.`,
       `What it should cover: ${input.prompt}`,
       ...(input.summary ? [`Build on these notes:\n${input.summary}`] : []),
     ];
