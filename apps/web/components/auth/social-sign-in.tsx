@@ -16,13 +16,13 @@ export const PROVIDER_NAME: Record<IdentityProviderId, string> = {
   google: 'Google',
 };
 
+/** The Roblox logo (the tilted square), path from Simple Icons (CC0). Roblox is a Roblox Corporation trademark. */
 export function RobloxMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden className={className}>
       <path
         fill="currentColor"
-        fillRule="evenodd"
-        d="M6.27 1.5 1.5 17.73 17.73 22.5 22.5 6.27 6.27 1.5Zm7.92 8.04-3.66-1.07-1.07 3.66 3.66 1.07 1.07-3.66Z"
+        d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"
       />
     </svg>
   );

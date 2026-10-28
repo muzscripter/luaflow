@@ -1,0 +1,2 @@
+# Fake test values that gitleaks flags; each line is a finding fingerprint.
+86be494bdd9a0f24e218814aaf519734aed717ae:apps/api/src/modules/connections/service-status.test.ts:stripe-access-token:28

@@ -6,3 +6,4 @@ export {
   type AuditEvent,
   type RequestMeta,
 } from './audit-log.service.js';
+export { SystemLogService } from './system-log.service.js';

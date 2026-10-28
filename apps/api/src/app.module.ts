@@ -21,11 +21,12 @@ import {
   ExperimentsService,
   SavedAnalysesService,
 } from '@luaflow/analytics';
-import { AuditLogService } from '@luaflow/audit-log';
+import { AuditLogService, SystemLogService } from '@luaflow/audit-log';
 import {
   AccessService,
   BillingService,
   CreditsService,
+  StaffAccess,
   PlatformAdminService,
   ReferralService,
   StripeHttp,
@@ -122,6 +123,7 @@ import {
   ANALYTICS_QUERY,
   ANALYTICS_SAVED,
   AUDIT_LOG,
+  SYSTEM_LOG,
   AUDITS,
   CONFIG,
   ASSISTANT,
@@ -289,12 +291,14 @@ class CoreModule {
         { provide: DATABASE, useValue: deps.db },
         { provide: LOGGER, useValue: deps.logger },
         { provide: AUDIT_LOG, useFactory: () => new AuditLogService(deps.db) },
+        { provide: SYSTEM_LOG, useFactory: () => new SystemLogService(deps.db) },
         {
           provide: CREDITS,
           useFactory: () =>
             new CreditsService(deps.db, {
               markup: deps.config.billing.creditMarkup,
               maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
+              staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -385,6 +389,7 @@ class CoreModule {
               prices: stripeConfig?.prices ?? {},
               appUrl: deps.config.appUrl,
               metering: deps.config.billing.metering,
+              staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
@@ -1108,6 +1113,7 @@ class CoreModule {
         DATABASE,
         LOGGER,
         AUDIT_LOG,
+        SYSTEM_LOG,
         IDENTITY,
         MFA,
         SOCIAL,

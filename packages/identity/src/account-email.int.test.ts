@@ -90,12 +90,23 @@ describe('email verification', () => {
 
   it('rejects expired tokens and throttles resends', async () => {
     const { user } = await newUser();
-    await service.sendVerification(user, request);
-    await service.sendVerification(user, request);
+    expect((await service.sendVerification(user, request)).status).toBe('sent');
+    const again = await service.sendVerification(user, request);
+    expect(again).toEqual({ status: 'recently_sent', retryAfterSeconds: 60 });
     expect(notifier.sent.filter((s) => s.userId === user.id)).toHaveLength(1);
     const token = notifier.last('verify', user.id);
     now = new Date(now.getTime() + 25 * 3_600_000);
     await expectInvalid(service.verifyEmail(token, request));
+  });
+
+  it('reports a failed delivery instead of claiming it was sent, and allows a retry', async () => {
+    const { user } = await newUser();
+    notifier.fail = true;
+    const error = await service.sendVerification(user, request).catch((caught: unknown) => caught);
+    expect((error as AppError).code).toBe('provider_unavailable');
+    expect(await db.userToken.count({ where: { userId: user.id } })).toBe(0);
+    notifier.fail = false;
+    expect((await service.sendVerification(user, request)).status).toBe('sent');
   });
 
   it('does not let a reset token verify an email', async () => {

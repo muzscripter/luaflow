@@ -26,6 +26,7 @@ import {
 import { SidebarContents } from './sidebar';
 import { TopBar, TrailProvider } from './top-bar';
 import { VerifyEmailBanner } from './verify-banner';
+import { DesktopHint } from './desktop-hint';
 import { useReturnFocus } from '@/lib/use-return-focus';
 
 /*
@@ -145,6 +146,7 @@ function Frame({ children }: { children: ReactNode }) {
             <>
               <VerifyEmailBanner />
               <AnnouncementBanner />
+              <DesktopHint />
             </>
           )}
           <main id="main" className={cn('min-w-0 flex-1', fill && 'flex min-h-0 flex-col')}>

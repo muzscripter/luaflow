@@ -4,8 +4,16 @@ import { PricingTier } from '@/components/glossy/pricing-tier';
 
 export const metadata: Metadata = {
   title: 'Pricing',
-  description: 'ShipLua is free during early access.',
+  description:
+    'ShipLua is in early access. Start free; paid plans come with a 7-day free trial when they open.',
 };
+
+/*
+ * Plans, prices, credits and trial terms mirror packages/billing/src/catalog.ts (PLANS,
+ * TOP_UP_PACKS, TRIAL_DAYS, TRIAL_CREDITS), which is what the server enforces. Change both
+ * together. Card payments are in Stripe test mode during early access, so paid plans are shown
+ * as opening at launch rather than as something to buy today.
+ */
 
 function Feature({ title, detail }: { title: string; detail?: string }): ReactNode {
   return (
@@ -18,46 +26,99 @@ function Feature({ title, detail }: { title: string; detail?: string }): ReactNo
   );
 }
 
-const EARLY_ACCESS: ReactNode[] = [
+const EVERY_PLAN: ReactNode[] = [
   <Feature
-    key="audits"
-    title="Script audits"
-    detail="Place files, Rojo folders and the Studio plugin, up to 50 MB each"
+    key="analytics"
+    title="Game analytics"
+    detail="Players, retention, crashes and revenue from Roblox and the ShipLua SDK"
   />,
   <Feature
-    key="history"
-    title="Audit history"
-    detail="Every audit compared with the last; regressions reopen"
+    key="work"
+    title="Tasks, updates and LiveOps"
+    detail="Plan releases and events with your team"
   />,
   <Feature
-    key="health"
-    title="Game health"
-    detail="Crash, memory and frame-rate checks from Roblox analytics"
-  />,
-  <Feature key="review" title="AI review" detail="60 reviews a month per workspace" />,
-  <Feature
-    key="agents"
-    title="Coding agent access"
-    detail="Claude Code, Codex and Cursor through the ShipLua MCP server"
+    key="studio"
+    title="Studio plugin and MCP"
+    detail="Claude Code, Codex and Cursor read your game through ShipLua"
   />,
   <Feature
     key="team"
-    title="Unlimited team members"
-    detail="Roles and an append-only activity log"
+    title="Your whole team"
+    detail="Roles, per-game access and an activity log that can’t be edited"
   />,
 ];
 
-const STUDIO: ReactNode[] = [
-  <Feature key="scheduled" title="Scheduled audits" />,
-  <Feature key="alerts" title="Alerts on regressions" />,
-  <Feature key="review" title="Higher AI review limits" />,
-  <Feature key="history" title="Longer analytics history" />,
+const TIERS: {
+  name: string;
+  price: string;
+  pitch: string;
+  credits: string;
+  market: string;
+  extra: { title: string; detail?: string }[];
+  featured?: boolean;
+  paid: boolean;
+}[] = [
+  {
+    name: 'Individual',
+    price: '$0',
+    pitch: 'Try ShipLua on one game. Early access, with tight limits.',
+    credits: '200 AI credits a month',
+    market: 'Top 3 Market opportunities',
+    extra: [],
+    paid: false,
+  },
+  {
+    name: 'Pro',
+    price: '$15',
+    pitch: 'For a solo developer who uses the assistant most days.',
+    credits: '1,000 AI credits a month',
+    market: 'Top 25 Market opportunities',
+    extra: [],
+    featured: true,
+    paid: true,
+  },
+  {
+    name: 'Pro Plus',
+    price: '$39',
+    pitch: 'For a small team with scheduled agents.',
+    credits: '3,000 AI credits a month',
+    market: 'Every Market opportunity',
+    extra: [{ title: 'Scheduled agents for the team' }],
+    paid: true,
+  },
+  {
+    name: 'Enterprise',
+    price: '$99',
+    pitch: 'For studios running agents across several experiences.',
+    credits: '8,000 AI credits a month',
+    market: 'Every Market opportunity',
+    extra: [{ title: 'Priority support from the team' }],
+    paid: true,
+  },
 ];
 
-const LARGER: ReactNode[] = [
-  <Feature key="studios" title="Several studios in one account" />,
-  <Feature key="security" title="Security review and data terms" />,
-  <Feature key="support" title="Priority support" />,
+const FAQ: { q: string; a: string }[] = [
+  {
+    q: 'What is a credit?',
+    a: 'One credit is about one US cent of AI use. Each answer, plan, review or agent run holds a few credits while it works, then you pay only what it used and the rest comes back. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
+  },
+  {
+    q: 'How does the 7-day trial work?',
+    a: 'Each studio can try one paid plan free for 7 days, once. A card is needed to start it so one person can’t start endless trials, and the trial includes 300 credits. Cancel before day 7 from Plan and billing and nothing is charged.',
+  },
+  {
+    q: 'Why is everything in early access?',
+    a: 'We’re building ShipLua with a small group of studios. New accounts may need an invite code, and free limits are kept small while we watch costs. Card payments are still in test mode, so paid plans open at launch and nothing is charged before then.',
+  },
+  {
+    q: 'What happens when I run out of credits?',
+    a: 'AI features pause until your included credits reset on your plan’s monthly date. Owners can buy a pack (1,000 for $10 or 3,000 for $27, valid a year) or set a monthly spending limit so a busy week can’t surprise them.',
+  },
+  {
+    q: 'Can I bring my own AI subscription?',
+    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the ShipLua MCP server and use your own plan, not ShipLua credits.',
+  },
 ];
 
 export default function PricingPage() {
@@ -65,47 +126,98 @@ export default function PricingPage() {
     <div className="relative isolate overflow-hidden">
       <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-28">
         <div className="mx-auto max-w-3xl text-center motion-safe:animate-fade-up">
-          <h1 className="t-hero">Free while we build it with you.</h1>
-          <p className="t-lead mx-auto mt-5 max-w-[52ch]">
-            Everything that works today costs nothing. Paid plans will be announced to every
-            workspace before they exist, and there is no card on file to charge.
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1 text-xs text-fg-2 ring-1 ring-white/10">
+            <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+            Early access
+          </p>
+          <h1 className="t-hero">Start free. Pay when the AI earns it.</h1>
+          <p className="t-lead mx-auto mt-5 max-w-[56ch]">
+            Analytics, tasks, LiveOps and the Studio plugin are on every plan. Plans differ in how
+            much hosted AI you get each month. Paid plans start with a 7-day free trial.
           </p>
         </div>
 
-        <div className="mt-16 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
-          <PricingTier
-            featured
-            className="site-reveal site-spotlight"
-            name="Early access"
-            status="Available now"
-            price="$0"
-            period="/ workspace"
-            pitch="Everything ShipLua does today, for your whole team."
-            cta={{ label: 'Create a workspace', href: '/signup' }}
-            note="No card needed."
-            features={EARLY_ACCESS}
-          />
-          <PricingTier
-            className="site-reveal site-spotlight"
-            name="Studio"
-            status="Planned"
-            price={null}
-            pitch="For teams shipping updates every week."
-            cta={{ label: 'Tell us what you need', href: '/contact' }}
-            features={STUDIO}
-          />
-          <PricingTier
-            className="site-reveal site-spotlight"
-            name="Larger studios"
-            status="Planned"
-            price={null}
-            pitch="For publishers running several games."
-            cta={{ label: 'Talk to us', href: '/contact' }}
-            features={LARGER}
-          />
+        <div className="mt-16 grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {TIERS.map((tier) => (
+            <PricingTier
+              key={tier.name}
+              featured={tier.featured}
+              className="site-reveal site-spotlight"
+              name={tier.name}
+              status={tier.paid ? 'Opens at launch' : 'Available now'}
+              price={tier.price}
+              period="/ month"
+              pitch={tier.pitch}
+              cta={
+                tier.paid
+                  ? { label: 'Start free, trial later', href: '/signup' }
+                  : { label: 'Create a workspace', href: '/signup' }
+              }
+              note={
+                tier.paid ? '7-day free trial, 300 credits, cancel anytime.' : 'No card needed.'
+              }
+              features={[
+                <Feature key="credits" title={tier.credits} />,
+                <Feature key="market" title={tier.market} />,
+                ...tier.extra.map((e) => (
+                  <Feature key={e.title} title={e.title} detail={e.detail} />
+                )),
+                tier.paid ? (
+                  <Feature key="all" title="Everything in Individual" />
+                ) : (
+                  <Feature key="all" title="Every core feature" detail="See the list below" />
+                ),
+              ]}
+            />
+          ))}
         </div>
-        <p className="mt-8 text-center text-xs text-fg-3">
-          Planned plans are not available to buy. Nothing is charged automatically.
+
+        <section aria-labelledby="every-plan" className="mx-auto mt-20 max-w-4xl">
+          <h2
+            id="every-plan"
+            className="text-center font-display text-2xl font-semibold tracking-tight"
+          >
+            On every plan, including Individual
+          </h2>
+          <ul className="mt-8 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+            {EVERY_PLAN.map((item, index) => (
+              <li
+                key={index}
+                className="rounded-2xl bg-white/[0.02] p-5 text-sm ring-1 ring-white/[0.06]"
+              >
+                {item}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="pricing-faq" className="mx-auto mt-20 max-w-3xl">
+          <h2
+            id="pricing-faq"
+            className="text-center font-display text-2xl font-semibold tracking-tight"
+          >
+            Questions
+          </h2>
+          <div className="mt-8 divide-y divide-white/[0.06] rounded-2xl ring-1 ring-white/[0.06]">
+            {FAQ.map((item) => (
+              <details
+                key={item.q}
+                className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-fg">
+                  {item.q}
+                  <span aria-hidden className="text-fg-3 transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 text-sm leading-6 text-fg-2">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <p className="mt-10 text-center text-xs text-fg-3">
+          Prices in US dollars per studio. Nothing is charged automatically during early access.
         </p>
       </div>
     </div>

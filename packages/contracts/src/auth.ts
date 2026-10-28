@@ -53,8 +53,17 @@ export const AuthResponseSchema = z.object({
   csrfToken: z.string(),
   /** On /auth/me only: the email is on the ShipLua team list, so the admin link is shown. */
   platformAdmin: z.boolean().optional(),
+  /** On /auth/me only: false when this server has no email provider, so links can't be sent. */
+  emailDelivery: z.boolean().optional(),
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+export const ResendVerificationResponseSchema = z.object({
+  status: z.enum(['sent', 'already_verified', 'recently_sent']),
+  validForSeconds: z.number().int().optional(),
+  retryAfterSeconds: z.number().int().optional(),
+});
+export type ResendVerificationResponse = z.infer<typeof ResendVerificationResponseSchema>;
 
 export const SessionSummarySchema = z.object({
   id: IdSchema,

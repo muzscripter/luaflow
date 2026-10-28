@@ -12,6 +12,7 @@ export {
   AccountEmailService,
   type AccountEmailOptions,
   type AccountNotifier,
+  type VerificationSendResult,
 } from './account-email.service.js';
 export {
   MfaService,

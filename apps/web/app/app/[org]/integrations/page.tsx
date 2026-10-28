@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { ConnectionStatus, methodLabel } from '@/components/app/connections';
+import { ConnectPaths } from '@/components/app/connect-paths';
 import { FormError } from '@/components/app/form-error';
 import { AddableExperiences } from '@/components/app/addable-experiences';
 import { AnalyticsAccessList } from '@/components/insights/access';
@@ -36,10 +37,19 @@ const CONNECTION_ERRORS: Record<string, string> = {
 };
 
 export default function IntegrationsPage() {
+  const { href } = useOrg();
   return (
     <>
       <PageHeader
         title="Integrations"
+        actions={
+          <Button asChild variant="secondary" size="sm">
+            <Link href={href('/integrations/credentials')}>
+              <KeyRound aria-hidden />
+              Credentials and services
+            </Link>
+          </Button>
+        }
         description="Give ShipLua read-only access to your games’ Roblox data. Accounts and keys here only read game data. Signing in is separate: each ShipLua account has one Roblox account for that, set in Account settings. ShipLua never asks for your Roblox password or cookie."
       />
       <PageBody className="space-y-6">
@@ -94,15 +104,31 @@ function Connections() {
         const usable = live.filter((c) => c.status === 'ACTIVE' || c.status === 'DEGRADED');
         const connect =
           can('connection.create') && options.secretsAvailable ? (
-            <ConnectPanel options={options} projects={projects.data ?? []} connected={usable} />
+            <div id="connect-cloud" className="scroll-mt-20">
+              <ConnectPanel options={options} projects={projects.data ?? []} connected={usable} />
+            </div>
           ) : null;
         return (
           <>
+            <ConnectPaths
+              connections={live}
+              projects={projects.data ?? []}
+              onPickCloud={() =>
+                document
+                  .getElementById(connect ? 'connect-cloud' : 'connections')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+            />
             <ServerNotice options={options} />
             {/* Nothing connected yet: how to connect comes first. Otherwise what is connected does. */}
             {usable.length === 0 ? connect : null}
             <AddableExperiences />
-            <Panel title="Connections" bodyClassName="p-0">
+            <Panel
+              title="Connections"
+              bodyClassName="p-0"
+              className="scroll-mt-20"
+              id="connections"
+            >
               {live.length === 0 ? (
                 <EmptyState title="No Roblox connections yet" className="m-4">
                   {can('connection.create')
@@ -397,6 +423,20 @@ function ConnectionRow({
       apiFetch(`/orgs/${org.id}/connections/${connection.id}`, { method: 'DELETE', csrfToken }),
     onSettled: refresh,
   });
+  // Going through Roblox again with the same account updates this connection in place.
+  const reconnect = useMutation({
+    mutationFn: () =>
+      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
+        method: 'POST',
+        body: { returnTo: href('/integrations') },
+        csrfToken,
+      }),
+    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
+  });
+  const needsReconnect =
+    connection.method === 'ROBLOX_OAUTH' &&
+    (connection.status === 'EXPIRED' || connection.status === 'DEGRADED') &&
+    can('connection.create');
   const methods = useQuery({
     queryKey: keys.signInMethods,
     queryFn: () => apiFetch<SignInMethods>('/auth/methods'),
@@ -407,7 +447,7 @@ function ConnectionRow({
     (methods.data?.identities ?? []).some(
       (i) => i.provider === 'roblox' && i.subject === connection.robloxOwner?.userId,
     );
-  const error = check.error ?? link.error ?? revoke.error;
+  const error = check.error ?? link.error ?? revoke.error ?? reconnect.error;
   const linked = projects.filter((p) => connection.projectIds.includes(p.id));
   const unlinked = projects.filter(
     (p) => !connection.projectIds.includes(p.id) && p.status !== 'ARCHIVED',
@@ -438,6 +478,21 @@ function ConnectionRow({
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <ConnectionStatus status={connection.status} />
+          {needsReconnect ? (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={reconnect.isPending || reconnect.isSuccess}
+              onClick={() => reconnect.mutate()}
+            >
+              {reconnect.isPending || reconnect.isSuccess ? (
+                <Loader2 className="animate-spin" aria-hidden />
+              ) : (
+                <LogIn aria-hidden />
+              )}
+              Reconnect
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             size="sm"

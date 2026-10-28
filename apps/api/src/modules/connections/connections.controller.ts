@@ -2,6 +2,7 @@ import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import type { ConnectionsService } from '@luaflow/connections';
 import {
+  type IntegrationStatusDto,
   AddApiKeyRequestSchema,
   ConnectionParamsSchema,
   ConnectionProjectParamsSchema,
@@ -38,6 +39,7 @@ import type { RequestAuth } from '../../common/request-context.js';
 import { CONFIG, CONNECTIONS, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { authRateLimit } from '../auth/auth-rate-limit.js';
+import { serviceStatus } from './service-status.js';
 
 const connectionParams = new ZodValidationPipe(ConnectionParamsSchema);
 
@@ -56,6 +58,18 @@ export class ConnectionsController {
   ): Promise<{ items: ConnectionDto[]; options: ConnectionOptionsDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.connections.list(ctx), options: this.connections.options() };
+  }
+
+  /** Which server-side services are set up (states only, never secrets). */
+  @Get('orgs/:orgId/integrations/status')
+  async serviceStatus(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<IntegrationStatusDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.orgs.assertAllowed(ctx, 'connection.read', {}, meta);
+    return serviceStatus(this.config, this.connections.options().secretsAvailable);
   }
 
   @Post('orgs/:orgId/connections/roblox/oauth/start')

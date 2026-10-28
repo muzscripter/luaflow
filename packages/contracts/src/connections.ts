@@ -94,3 +94,31 @@ export const ConnectionParamsSchema = z
 export const ConnectionProjectParamsSchema = z
   .object({ orgId: IdSchema, connectionId: IdSchema, projectId: IdSchema })
   .strict();
+
+/**
+ * Server-side services a studio depends on, as states only. Never includes a key, a URL with
+ * credentials, or any part of a secret.
+ */
+export const ServiceStateSchema = z.enum(['configured', 'missing', 'demo', 'off']);
+export type ServiceState = z.infer<typeof ServiceStateSchema>;
+
+export const ServiceStatusSchema = z.object({
+  id: z.enum([
+    'roblox_oauth',
+    'roblox_sign_in',
+    'key_service',
+    'email',
+    'ai',
+    'ai_metering',
+    'payments',
+    'payments_webhook',
+    'market',
+  ]),
+  state: ServiceStateSchema,
+  /** A non-secret detail, e.g. "test mode" or the model name. */
+  detail: z.string().nullable(),
+});
+export type ServiceStatusDto = z.infer<typeof ServiceStatusSchema>;
+
+export const IntegrationStatusSchema = z.object({ services: z.array(ServiceStatusSchema) });
+export type IntegrationStatusDto = z.infer<typeof IntegrationStatusSchema>;

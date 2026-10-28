@@ -28,6 +28,12 @@ export interface AccountEmailOptions {
 
 const INVALID_LINK = 'This link is invalid or has expired. Request a new one.';
 
+/** What happened when a verification email was asked for, so the UI can say it plainly. */
+export type VerificationSendResult =
+  | { status: 'sent'; validForSeconds: number }
+  | { status: 'already_verified' }
+  | { status: 'recently_sent'; retryAfterSeconds: number };
+
 /** Email verification and password reset, both driven by single-use hashed tokens. */
 export class AccountEmailService {
   private readonly clock: Clock;
@@ -47,10 +53,14 @@ export class AccountEmailService {
     this.resendIntervalMs = options.resendIntervalMs ?? 60_000;
   }
 
-  /** Sends a verification link unless the address is verified or one was sent very recently. */
-  async sendVerification(user: User, request: RequestMeta): Promise<void> {
+  /**
+   * Sends a verification link unless the address is verified or one was sent very recently.
+   * Delivery failures are raised (as `provider_unavailable`) so the person is never told
+   * "check your inbox" when nothing was sent; sign-up catches and logs them instead.
+   */
+  async sendVerification(user: User, request: RequestMeta): Promise<VerificationSendResult> {
     if (user.emailVerifiedAt) {
-      return;
+      return { status: 'already_verified' };
     }
     const now = this.clock();
     const recent = await this.db.userToken.findFirst({
@@ -59,10 +69,12 @@ export class AccountEmailService {
         purpose: 'EMAIL_VERIFICATION',
         createdAt: { gt: new Date(now.getTime() - this.resendIntervalMs) },
       },
-      select: { id: true },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, createdAt: true },
     });
     if (recent) {
-      return;
+      const waitMs = recent.createdAt.getTime() + this.resendIntervalMs - now.getTime();
+      return { status: 'recently_sent', retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)) };
     }
     const token = await this.issue(user, 'EMAIL_VERIFICATION', this.verificationTtlMs);
     await this.audit.record({
@@ -72,9 +84,18 @@ export class AccountEmailService {
       targetId: user.id,
       request,
     });
-    await this.deliver('EMAIL_VERIFICATION', () =>
-      this.notifier.emailVerification(user, token, this.verificationTtlMs),
-    );
+    try {
+      await this.notifier.emailVerification(user, token, this.verificationTtlMs);
+    } catch (error) {
+      this.options.onDeliveryError?.(error, 'EMAIL_VERIFICATION');
+      // The link never left: drop it so the next try is not blocked by the resend interval.
+      await this.db.userToken.deleteMany({ where: { tokenHash: hashToken(token) } });
+      throw new AppError(
+        'provider_unavailable',
+        'We couldn’t send the email. Email delivery isn’t working on ShipLua right now; try again later.',
+      );
+    }
+    return { status: 'sent', validForSeconds: Math.round(this.verificationTtlMs / 1000) };
   }
 
   async verifyEmail(token: string, request: RequestMeta): Promise<void> {

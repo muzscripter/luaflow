@@ -7,3 +7,4 @@ export * from './admin.service.js';
 export * from './access.js';
 export * from './referrals.js';
 export * from './gifts.js';
+export * from './staff.js';

@@ -20,6 +20,7 @@ import {
   type MfaLoginRequest,
   type MfaStatus,
   type RecoveryCodes,
+  type ResendVerificationResponse,
   type ResetPasswordRequest,
   type SessionSummary,
   type MyReferralDto,
@@ -205,7 +206,12 @@ export class AuthController {
     const platformAdmin =
       auth.user.emailVerifiedAt !== null &&
       this.config.platformAdmins.includes(auth.user.email.toLowerCase());
-    return { user: toUserDto(auth.user), csrfToken: auth.csrfToken, platformAdmin };
+    return {
+      user: toUserDto(auth.user),
+      csrfToken: auth.csrfToken,
+      platformAdmin,
+      emailDelivery: this.config.mail.smtpUrl !== undefined || !this.config.isProduction,
+    };
   }
 
   @Get('sessions')
@@ -224,10 +230,13 @@ export class AuthController {
   }
 
   @Post('email/resend')
-  @HttpCode(202)
+  @HttpCode(200)
   @RouteConfig({ rateLimit: authRateLimit })
-  async resendVerification(@Auth() auth: RequestAuth, @Meta() meta: RequestMeta): Promise<void> {
-    await this.accountEmail.sendVerification(auth.user, meta);
+  async resendVerification(
+    @Auth() auth: RequestAuth,
+    @Meta() meta: RequestMeta,
+  ): Promise<ResendVerificationResponse> {
+    return this.accountEmail.sendVerification(auth.user, meta);
   }
 
   @Public()

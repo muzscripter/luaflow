@@ -49,6 +49,7 @@ import {
 import { normalizeCode } from './access.js';
 import { giftDto, isGiftCode, newGiftCode, quoteGift } from './gifts.js';
 import { HOLD_CREDITS, PURPOSE_LABEL } from './pricing.js';
+import type { StaffAccess } from './staff.js';
 import { verifyStripeWebhook, type StripeEvent, type StripePort } from './stripe.js';
 
 const DAY_MS = 86_400_000;
@@ -77,6 +78,8 @@ export interface BillingServiceOptions {
   /** Base URL of the web app, for checkout return links. */
   appUrl: string;
   metering: boolean;
+  /** Full access for studios the ShipLua team owns (see StaffAccess). */
+  staff?: StaffAccess | null;
   /** Emails studio owners about billing events; off unless the owner enables billing emails. */
   notify?: ((notice: BillingNotice) => Promise<void>) | null;
   /** Runs in the webhook transaction after a studio's real (non-zero) payment, e.g. referrals. */
@@ -124,15 +127,20 @@ export class BillingService {
     await this.authorizer.assertAllowed(ctx, 'billing.read');
     const orgId = ctx.org.id;
     const now = this.clock();
-    const { account, balances, held, spent } = await withTenant(this.db, orgId, async (tx) => {
-      const locked = await this.credits.lock(tx, orgId);
-      return {
-        account: locked,
-        balances: await this.credits.balances(tx, orgId),
-        held: await this.credits.heldCredits(tx, orgId),
-        spent: await this.credits.spentThisPeriod(tx, orgId, locked.periodStart),
-      };
-    });
+    const { account, balances, held, spent, staff } = await withTenant(
+      this.db,
+      orgId,
+      async (tx) => {
+        const locked = await this.credits.lock(tx, orgId);
+        return {
+          staff: await this.credits.isStaffStudio(tx, orgId),
+          account: locked,
+          balances: await this.credits.balances(tx, orgId),
+          held: await this.credits.heldCredits(tx, orgId),
+          spent: await this.credits.spentThisPeriod(tx, orgId, locked.periodStart),
+        };
+      },
+    );
     const stripe = this.options.stripe;
     const prices = this.options.prices;
     return {
@@ -198,6 +206,7 @@ export class BillingService {
           : null;
       })(),
       gifts: { enabled: stripe !== null, months: [...GIFT_PLAN_MONTHS] },
+      staffAccess: staff,
     };
   }
 
@@ -207,6 +216,9 @@ export class BillingService {
    */
   async limitsForUser(userId: string): Promise<{ plan: BillingPlan; limits: PlanLimits }> {
     const now = this.clock();
+    if (await this.options.staff?.isStaffUser(userId)) {
+      return { plan: 'STUDIO_PRO', limits: planById('STUDIO_PRO').limits };
+    }
     const memberships = await this.db.membership.findMany({
       where: { userId },
       select: { orgId: true },
