@@ -7,6 +7,7 @@ import { Suspense } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
+import { LinkedDocs } from '@/components/library/linked-docs';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -416,6 +417,11 @@ function EventView() {
                     field="promotionPlan"
                     title="Promotion plan"
                     hint="Thumbnail and icon swaps, group shouts, social posts, update log."
+                  />
+                  <LinkedDocs
+                    link={{ eventId: event.id }}
+                    projectId={event.project?.id}
+                    prompt={`Write the plan for the LiveOps event “${event.name}”: theme, rewards, schedule, promotion and what to watch.`}
                   />
                   <Settings key={event.id + event.status + event.startsAt} event={event} />
                 </div>

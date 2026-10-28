@@ -293,9 +293,11 @@ describe('WorkService plans with docs', () => {
         docs: [1],
         assign: 'NONE',
         assignees: [{ step: 2, assigneeId: dev.membership.userId }],
+        titles: [{ step: 2, title: '  Build the pet trading UI  ' }],
       },
       request,
     );
+    expect(accepted.createdTasks[1]?.title).toBe('Build the pet trading UI');
     expect(accepted.createdDocs.map((doc) => doc.title)).toEqual(['Update 12 spec']);
     const [first, second, skipped] = accepted.createdTasks;
     expect(skipped).toBeNull();

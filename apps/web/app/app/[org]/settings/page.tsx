@@ -31,6 +31,7 @@ import { Panel } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { AgentPersona } from '@/components/settings/agent-persona';
 import { AiDefaults } from '@/components/settings/ai-defaults';
+import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
 import { ProfileSettings } from '@/components/settings/profile-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
@@ -88,6 +89,7 @@ function SettingsView() {
             <>
               <AiDefaults />
               <AgentPersona />
+              <PlanSettingsPanel />
               <AssistantSettingsPanel />
             </>
           ) : null}

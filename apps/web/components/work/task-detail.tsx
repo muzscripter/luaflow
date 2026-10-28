@@ -11,6 +11,7 @@ import { Input, Select, Textarea } from '@/components/ui/field';
 import { SeverityBadge } from '@/components/ui/severity';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { useDocs } from '@/lib/docs';
 import { timeAgo } from '@/lib/format';
 import {
   PRIORITY_LABEL,
@@ -25,6 +26,52 @@ import {
 import { Avatar, PriorityIcon, StatusIcon } from './icons';
 import { Picker } from './picker';
 import { PRIORITY_OPTIONS, STATUS_OPTIONS, memberOptions, useWorkLookups } from './task-parts';
+
+/** The spec or plan a task carries out: a picker for editors, a link to the doc for everyone. */
+function TaskDoc({
+  task,
+  editable,
+  onChange,
+}: {
+  task: TaskDetailDto;
+  editable: boolean;
+  onChange: (docId: string | null) => void;
+}) {
+  const { org, href } = useOrg();
+  const docs = useDocs(org.id);
+  const open = task.doc ? (
+    <Link
+      href={href(`/library/docs/${task.doc.id}`)}
+      className="truncate px-1.5 text-sm text-fg-2 underline-offset-2 hover:text-fg hover:underline"
+    >
+      {task.doc.title}
+    </Link>
+  ) : null;
+  if (!editable) return open ?? <span className="px-1.5">None</span>;
+  const items = docs.data ?? [];
+  return (
+    <div className="min-w-0 space-y-1">
+      <Select
+        aria-label="Doc"
+        value={task.doc?.id ?? ''}
+        onChange={(event) => onChange(event.target.value || null)}
+        disabled={docs.isPending}
+        className="[&_select]:h-8"
+      >
+        <option value="">None</option>
+        {task.doc && !items.some((doc) => doc.id === task.doc?.id) ? (
+          <option value={task.doc.id}>{task.doc.title}</option>
+        ) : null}
+        {items.map((doc) => (
+          <option key={doc.id} value={doc.id}>
+            {doc.title}
+          </option>
+        ))}
+      </Select>
+      {open}
+    </div>
+  );
+}
 
 function errorText(error: unknown): string | null {
   if (!error) return null;
@@ -468,6 +515,19 @@ export function TaskDetail({
               <span className="px-1.5">{task.labels.join(', ') || 'None'}</span>
             )}
           </Property>
+          <Property label="Doc">
+            <TaskDoc task={task} editable={editable} onChange={(docId) => update({ docId })} />
+          </Property>
+          {task.conversation ? (
+            <Property label="From">
+              <Link
+                href={href(`/ai?c=${task.conversation.id}`)}
+                className="truncate px-1.5 text-sm text-fg-2 underline-offset-2 hover:text-fg hover:underline"
+              >
+                {task.conversation.title ?? 'AI conversation'}
+              </Link>
+            </Property>
+          ) : null}
         </dl>
         <FormError message={errorText(updateTask.error)} />
         <p className="mt-4 text-xs text-fg-3">

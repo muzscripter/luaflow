@@ -1,6 +1,7 @@
 'use client';
 
 import type {
+  AcceptTaskDraftRequest,
   TaskDetailDto,
   TaskDraftDto,
   TaskDraftListDto,
@@ -21,7 +22,17 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime, plural, timeAgo } from '@/lib/format';
 import { eventWindow } from '@/lib/liveops';
 import { PRIORITY_LABEL, STATUS_LABEL, formatDay, workKeys } from '@/lib/work';
+import { AlwaysAllowPlans } from '@/components/settings/plan-settings';
 import { PriorityIcon } from './icons';
+import {
+  PlanDocsReview,
+  StepAssignee,
+  StepTitleInput,
+  acceptRequest,
+  toggled,
+  usePlanReviews,
+  type PlanReview,
+} from './plan-review';
 import { useWorkLookups } from './task-parts';
 
 export const draftsKey = (orgId: string) => ['orgs', orgId, 'work', 'drafts'] as const;
@@ -53,21 +64,15 @@ export function DraftList({
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
-  // Plan steps left unticked, per draft. Every step starts ticked.
-  const [skipped, setSkipped] = useState<Record<string, number[]>>({});
+  // What the person changed on each plan: every step starts ticked, docs kept, picks suggested.
+  const reviews = usePlanReviews();
   const stepsOf = (draft: TaskDraftDto) => {
     const count = planTasks(draft)?.length ?? 0;
-    const off = skipped[draft.id] ?? [];
+    const off = reviews.of(draft.id).skipped;
     return Array.from({ length: count }, (_, index) => index + 1).filter((n) => !off.includes(n));
   };
   const toggleStep = (draftId: string, step: number) =>
-    setSkipped((all) => {
-      const off = all[draftId] ?? [];
-      return {
-        ...all,
-        [draftId]: off.includes(step) ? off.filter((n) => n !== step) : [...off, step],
-      };
-    });
+    reviews.change(draftId, (review) => ({ skipped: toggled(review.skipped, step) }));
   const canDecide = (draft: TaskDraftDto) =>
     can('task.write') &&
     (draft.kind !== 'RELEASE_PLAN' || can('release.manage')) &&
@@ -82,10 +87,10 @@ export function DraftList({
     setError(caught instanceof ApiError ? caught.message : 'That did not work. Try again.');
 
   const accept = useMutation({
-    mutationFn: ({ id, steps }: { id: string; steps?: number[] }) =>
+    mutationFn: ({ id, body }: { id: string; body: AcceptTaskDraftRequest }) =>
       apiFetch<{ draft: TaskDraftDto; task: TaskDetailDto | null }>(
         `/orgs/${org.id}/task-drafts/${id}/accept`,
-        { method: 'POST', body: steps ? { steps } : {}, csrfToken },
+        { method: 'POST', body, csrfToken },
       ),
     onSuccess: ({ draft, task }) => {
       setError(null);
@@ -129,6 +134,7 @@ export function DraftList({
           const busy = accept.isPending && accept.variables?.id === draft.id;
           const plan = planTasks(draft);
           const chosen = stepsOf(draft);
+          const review = reviews.of(draft.id);
           const decided = draft.status !== 'PENDING';
           const createdHref = draft.created
             ? href(
@@ -169,7 +175,7 @@ export function DraftList({
                 onClick={() =>
                   accept.mutate({
                     id: draft.id,
-                    ...(plan && chosen.length < plan.length ? { steps: chosen } : {}),
+                    body: plan ? acceptRequest(draft, plan, chosen, review) : {},
                   })
                 }
               >
@@ -178,8 +184,21 @@ export function DraftList({
                   ? `${ACCEPT_LABEL[draft.kind]} with ${plural(chosen.length, 'step')}`
                   : ACCEPT_LABEL[draft.kind]}
               </Button>
+              {plan && plan.length > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  aria-pressed={review.editing}
+                  onClick={() =>
+                    reviews.change(draft.id, (current) => ({ editing: !current.editing }))
+                  }
+                >
+                  {review.editing ? 'Done editing' : 'Edit'}
+                </Button>
+              ) : null}
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => dismiss(draft)}>
-                Dismiss
+                {plan ? 'Skip' : 'Dismiss'}
               </Button>
             </>
           ) : draft.kind === 'RELEASE_PLAN' || draft.kind === 'EVENT_PLAN' ? (
@@ -211,7 +230,15 @@ export function DraftList({
                   requester={requester}
                   actions={actions}
                 >
-                  <PlanBody draft={draft} selected={chosen} onToggle={onToggle} />
+                  <PlanBody
+                    draft={draft}
+                    selected={chosen}
+                    onToggle={onToggle}
+                    review={review}
+                    onReview={
+                      onToggle ? (patch) => reviews.change(draft.id, () => patch) : undefined
+                    }
+                  />
                 </Plan>
               </li>
             );
@@ -280,10 +307,15 @@ function PlanBody({
   draft,
   selected,
   onToggle,
+  review,
+  onReview,
 }: {
   draft: TaskDraftDto;
   selected: number[];
   onToggle: ((step: number) => void) | undefined;
+  review: PlanReview;
+  /** Set while the person may still change the plan. */
+  onReview: ((patch: Partial<PlanReview>) => void) | undefined;
 }) {
   const payload = draft.payload;
   if (!payload || payload.kind === 'TASK_UPDATE') return null;
@@ -302,13 +334,64 @@ function PlanBody({
           onToggle={onToggle}
           created={draft.createdTasks}
           decided={decided}
+          renderTitle={
+            onReview && review.editing
+              ? (step, title) => (
+                  <StepTitleInput
+                    step={step}
+                    title={title}
+                    value={review.titles[step]}
+                    onChange={(next) => onReview({ titles: { ...review.titles, [step]: next } })}
+                  />
+                )
+              : (step, title) => review.titles[step]?.trim() || title
+          }
+          aside={
+            onReview
+              ? (step) => (
+                  <StepAssignee
+                    step={step}
+                    suggested={tasks[step - 1]?.assigneeId}
+                    value={review.assignees[step]}
+                    noAssign={review.noAssign}
+                    onChange={(assigneeId) => {
+                      const next = { ...review.assignees };
+                      if (assigneeId === undefined) delete next[step];
+                      else next[step] = assigneeId;
+                      onReview({ assignees: next });
+                    }}
+                  />
+                )
+              : undefined
+          }
         />
       ) : null}
-      {!decided && onToggle && tasks.length > 1 ? (
-        <p className="mt-1.5 text-2xs text-fg-3">
-          Untick any step you do not want. Accepted steps become real tasks.
-        </p>
+      {!decided && onReview && tasks.length > 0 ? (
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-2xs text-fg-3">
+          <span>
+            {tasks.length > 1 ? 'Untick any step you do not want. ' : ''}Accepted steps become
+            real tasks.
+          </span>
+          <label className="flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={review.noAssign}
+              onChange={(event) => onReview({ noAssign: event.target.checked })}
+              className="size-3.5 accent-[var(--color-accent)]"
+            />
+            Don’t assign anyone
+          </label>
+        </div>
       ) : null}
+      <PlanDocsReview
+        draft={draft}
+        skipped={review.skippedDocs}
+        onToggle={
+          onReview
+            ? (doc) => onReview({ skippedDocs: toggled(review.skippedDocs, doc) })
+            : undefined
+        }
+      />
       {payload.kind === 'EVENT_PLAN' && payload.plan.promotionPlan ? (
         <p className="mt-1.5 line-clamp-2 text-xs text-fg-3">
           Promotion: {payload.plan.promotionPlan}
@@ -318,6 +401,7 @@ function PlanBody({
         <UpdateDetails update={payload.plan.update} />
       ) : null}
       <Links draft={draft} />
+      {!decided && onReview && draft.agentRunId ? <AlwaysAllowPlans /> : null}
     </>
   );
 }

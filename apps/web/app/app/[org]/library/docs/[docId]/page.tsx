@@ -5,6 +5,7 @@ import { Archive, Loader2 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
+import { DocLinks } from '@/components/library/doc-links';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
@@ -14,7 +15,9 @@ import { Panel, Skeleton, Tag } from '@/components/ui/misc';
 import { ApiError } from '@/lib/api';
 import { DOC_KIND_LABEL, useArchiveDoc, useDoc, useUpdateDoc } from '@/lib/docs';
 import { timeAgo } from '@/lib/format';
+import { useEvents } from '@/lib/liveops';
 import { useProjects } from '@/lib/queries';
+import { useReleases } from '@/lib/work';
 
 export default function DocPage() {
   const { docId } = useParams<{ docId: string }>();
@@ -61,7 +64,8 @@ function DocReader({ doc }: { doc: DocDto }) {
         meta={meta(doc)}
         crumbs={[{ label: 'Library', href: href('/library?tab=docs') }]}
       />
-      <PageBody>
+      <PageBody className="space-y-4">
+        <DocLinks doc={doc} />
         <Panel>
           <div className="text-sm leading-relaxed whitespace-pre-wrap text-fg-2">
             {doc.body || 'This doc is empty.'}
@@ -76,11 +80,15 @@ function DocEditor({ doc }: { doc: DocDto }) {
   const { org, csrfToken, href } = useOrg();
   const router = useRouter();
   const projects = useProjects(org.id);
+  const releases = useReleases(org.id);
+  const events = useEvents(org.id);
   const update = useUpdateDoc(org.id, doc.id, csrfToken);
   const archive = useArchiveDoc(org.id, csrfToken);
   const [title, setTitle] = useState(doc.title);
   const [kind, setKind] = useState<DocKind>(doc.kind);
   const [projectId, setProjectId] = useState(doc.project?.id ?? '');
+  const [releaseId, setReleaseId] = useState(doc.release?.id ?? '');
+  const [eventId, setEventId] = useState(doc.event?.id ?? '');
   const [body, setBody] = useState(doc.body);
   const [saved, setSaved] = useState(false);
 
@@ -88,6 +96,8 @@ function DocEditor({ doc }: { doc: DocDto }) {
     title !== doc.title ||
     kind !== doc.kind ||
     projectId !== (doc.project?.id ?? '') ||
+    releaseId !== (doc.release?.id ?? '') ||
+    eventId !== (doc.event?.id ?? '') ||
     body !== doc.body;
   const error = update.error instanceof ApiError ? update.error.body : null;
   const fieldErrors = Object.fromEntries((error?.details ?? []).map((d) => [d.path, d.message]));
@@ -99,7 +109,14 @@ function DocEditor({ doc }: { doc: DocDto }) {
     if (!dirty || update.isPending) return;
     setSaved(false);
     update.mutate(
-      { title, kind, body, projectId: projectId || null },
+      {
+        title,
+        kind,
+        body,
+        projectId: projectId || null,
+        releaseId: releaseId || null,
+        eventId: eventId || null,
+      },
       { onSuccess: () => setSaved(true) },
     );
   }
@@ -175,6 +192,7 @@ function DocEditor({ doc }: { doc: DocDto }) {
                 : null
           }
         />
+        <DocLinks doc={doc} />
         <div className="grid gap-4 sm:grid-cols-[1fr_12rem_14rem]">
           <Field label="Title" htmlFor="doc-title" error={fieldErrors.title}>
             <Input
@@ -209,6 +227,40 @@ function DocEditor({ doc }: { doc: DocDto }) {
               {active.map((project) => (
                 <option key={project.id} value={project.id}>
                   {project.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Update" htmlFor="doc-release" error={fieldErrors.releaseId}>
+            <Select
+              id="doc-release"
+              value={releaseId}
+              onChange={(event) => setReleaseId(event.target.value)}
+              disabled={releases.isPending}
+            >
+              <option value="">Not about an update</option>
+              {(releases.data ?? [])
+                .filter((release) => release.status !== 'CANCELED' || release.id === releaseId)
+                .map((release) => (
+                  <option key={release.id} value={release.id}>
+                    {release.name}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+          <Field label="LiveOps event" htmlFor="doc-event" error={fieldErrors.eventId}>
+            <Select
+              id="doc-event"
+              value={eventId}
+              onChange={(event) => setEventId(event.target.value)}
+              disabled={events.isPending}
+            >
+              <option value="">Not about an event</option>
+              {(events.data ?? []).map((liveEvent) => (
+                <option key={liveEvent.id} value={liveEvent.id}>
+                  {liveEvent.name}
                 </option>
               ))}
             </Select>

@@ -6,6 +6,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigat
 import { Suspense } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { AfterRelease } from '@/components/insights/release-impact';
+import { LinkedDocs } from '@/components/library/linked-docs';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
@@ -301,6 +302,11 @@ function ReleaseView() {
                       <p className="text-sm whitespace-pre-wrap text-fg-2">{release.description}</p>
                     </Panel>
                   ) : null}
+                  <LinkedDocs
+                    link={{ releaseId: release.id }}
+                    projectId={release.projectId}
+                    prompt={`Write the spec for the update “${release.name}”: goals, what changes for players, steps, risks and how we measure it.`}
+                  />
                   <Settings key={release.id + release.status} release={release} />
                 </div>
               </div>

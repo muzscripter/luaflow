@@ -2177,6 +2177,7 @@ export class WorkService {
         : input.assign === 'NONE'
           ? null
           : (task.assigneeId ?? null);
+    const titles = new Map((input.titles ?? []).map((item) => [item.step, item.title]));
     const ids: string[] = [];
     for (const [index, task] of tasks.entries()) {
       if (chosen && !chosen.has(index + 1)) {
@@ -2185,7 +2186,7 @@ export class WorkService {
       }
       ids.push(
         await this.insertTask(tx, ctx, {
-          title: task.title,
+          title: titles.get(index + 1)?.trim() || task.title,
           description: task.description ?? null,
           status: 'TODO',
           priority: task.priority ?? 'NONE',

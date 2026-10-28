@@ -336,6 +336,11 @@ export const AcceptTaskDraftRequestSchema = z
       .array(z.object({ step: z.number().int().min(1).max(20), assigneeId: IdSchema.nullable() }))
       .max(20)
       .optional(),
+    /** For a plan: step titles a person reworded before accepting. */
+    titles: z
+      .array(z.object({ step: z.number().int().min(1).max(20), title: TaskTitleSchema }))
+      .max(20)
+      .optional(),
   })
   .strict();
 export type AcceptTaskDraftRequest = z.infer<typeof AcceptTaskDraftRequestSchema>;
