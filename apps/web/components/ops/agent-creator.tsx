@@ -18,6 +18,7 @@ import { useAgentMutations } from '@/lib/agents';
 import { cn } from '@/lib/cn';
 import { useProjects } from '@/lib/queries';
 import { SCHEDULE_LABEL, TEMPLATES, templateOf } from './labels';
+import { groupedReadTools } from './specialist-toolkits';
 
 const STEPS = [
   'What should it do?',
@@ -264,27 +265,41 @@ export function AgentCreator({
 
             {step === 2 ? (
               <>
-                <ul className="space-y-1.5">
-                  {AGENT_READ_TOOLS.map((tool) => {
-                    const checked = draft.reads.includes(tool.name);
-                    return (
-                      <li key={tool.name}>
-                        <label className="flex cursor-pointer items-start gap-3 rounded-md bg-bg-subtle px-3 py-2.5 hairline hover:bg-surface-2">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleRead(tool.name)}
-                            className="mt-0.5 size-4 accent-[var(--color-accent)]"
-                          />
-                          <span className="min-w-0">
-                            <span className="block text-sm text-fg">{tool.label}</span>
-                            <span className="block text-xs text-fg-3">{tool.detail}</span>
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <p className="text-xs text-fg-3">
+                  One Brain orchestrator, deterministic specialist toolkits. Pick what this agent may
+                  read — it still cannot change the game without approval.
+                </p>
+                <div className="space-y-3">
+                  {groupedReadTools().map((group) => (
+                    <section key={group.id} className="space-y-1.5">
+                      <header className="px-0.5">
+                        <h3 className="text-xs font-medium text-fg">{group.label}</h3>
+                        <p className="text-2xs text-fg-3">{group.pitch}</p>
+                      </header>
+                      <ul className="space-y-1">
+                        {group.tools.map((tool) => {
+                          const checked = draft.reads.includes(tool.name);
+                          return (
+                            <li key={tool.name}>
+                              <label className="flex cursor-pointer items-start gap-3 rounded-md bg-bg-subtle px-3 py-2 hairline transition-colors hover:bg-surface-2 focus-within:ring-2 focus-within:ring-accent focus-within:ring-inset">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleRead(tool.name)}
+                                  className="mt-0.5 size-4 accent-[var(--color-accent)]"
+                                />
+                                <span className="min-w-0">
+                                  <span className="block text-sm text-fg">{tool.label}</span>
+                                  <span className="block text-xs text-fg-3">{tool.detail}</span>
+                                </span>
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
                 <label
                   className={cn(
                     'flex items-start gap-3 rounded-md px-3 py-2.5 hairline',
