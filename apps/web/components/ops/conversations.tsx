@@ -37,11 +37,11 @@ import { LearnMore } from '@/components/dash/hint';
 import { AnswerDocs, AnswerText, SourceList } from '@/components/ai/answer';
 import { DocChip } from '@/components/library/doc-card';
 import {
-  AnswerCharts,
   AnswerMemoryNote,
   AnswerPlaybookNote,
   AnswerSetupCards,
 } from '@/components/ai/answer-extras';
+import { AnswerFeedbackBar } from '@/components/ai/answer-feedback';
 import { Checkpoint } from '@/components/ai/checkpoint';
 import { ConversationScroller } from '@/components/ai/conversation';
 import { PromptInput } from '@/components/ai/prompt-input';
@@ -710,13 +710,23 @@ function Thread({
                 className="mb-2"
               />
             ) : null}
-            <AnswerText text={message.text} sources={message.run?.sources ?? null} />
+            <AnswerText
+              text={message.text}
+              sources={message.run?.sources ?? null}
+              run={message.run}
+            />
             <AnswerDocs docs={message.docs} />
-            <AnswerCharts run={message.run} />
             <AnswerSetupCards run={message.run} />
             <AnswerMemoryNote run={message.run} />
             <AnswerPlaybookNote run={message.run} />
             <SourceList sources={message.run?.sources ?? null} />
+            {message.run?.status === 'SUCCEEDED' ? (
+              <AnswerFeedbackBar
+                conversationId={conversation.id}
+                runId={message.run.id}
+                feedback={message.run.feedback}
+              />
+            ) : null}
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-fg-3">
               {message.run?.isMock ? <DemoDataBadge label="Demo answer" /> : null}
               {message.run?.confidence ? (

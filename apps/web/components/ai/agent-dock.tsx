@@ -156,7 +156,11 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
                 </Message>
               ) : (
                 <Message key={message.id} from="assistant">
-                  <AnswerText text={message.text} sources={message.run?.sources ?? null} />
+                  <AnswerText
+                    text={message.text}
+                    sources={message.run?.sources ?? null}
+                    run={message.run}
+                  />
                   <AnswerDocs docs={message.docs} />
                   <SourceList sources={message.run?.sources ?? null} />
                   {message.drafts.length > 0 ? (

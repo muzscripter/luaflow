@@ -17,6 +17,7 @@ export * from './agents.js';
 export * from './experience-candidates.js';
 export * from './work-sessions.js';
 export * from './conversations.js';
+export * from './answer-feedback.js';
 export * from './insights.js';
 export * from './funding.js';
 export * from './playbook.js';

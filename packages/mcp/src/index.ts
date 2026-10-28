@@ -40,3 +40,9 @@ export {
 export { MCP_PROMPTS, type McpPrompt } from './prompts.js';
 export { type McpDocs } from './doc-tools.js';
 export { UpdatePlanSchema } from './update-tools.js';
+export {
+  PERIOD_SUMMARY_METRICS,
+  assemblePeriodSummary,
+  periodRange,
+  periodSummaryQueries,
+} from './period-summary.js';

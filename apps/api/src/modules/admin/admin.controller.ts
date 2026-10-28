@@ -41,12 +41,14 @@ import {
   AdminGrantCreditsRequestSchema,
   AdminHostedAiRequestSchema,
   AdminIdParamsSchema,
+  AdminAnswerFeedbackQuerySchema,
   AdminSearchQuerySchema,
   AdminSuspendRequestSchema,
   type AdminCreateBetaCodeRequest,
   type AdminFreezeRequest,
   type AdminGrantCreditsRequest,
   type AdminHostedAiRequest,
+  type AdminAnswerFeedbackQuery,
   type AdminSearchQuery,
   type AdminSuspendRequest,
 } from '@luaflow/contracts';
@@ -162,6 +164,16 @@ export class AdminController {
   async ai(@Auth() auth: RequestAuth) {
     await this.as(auth);
     return this.admin.aiOperations();
+  }
+
+  @Get('ai/answer-feedback')
+  async answerFeedback(
+    @Auth() auth: RequestAuth,
+    @Query(new ZodValidationPipe(AdminAnswerFeedbackQuerySchema))
+    query: AdminAnswerFeedbackQuery,
+  ) {
+    await this.as(auth);
+    return { items: await this.admin.listAnswerFeedback(query) };
   }
 
   @Put('flags/hosted-ai')

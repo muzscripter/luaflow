@@ -48,6 +48,7 @@ model User {
   workSessions      WorkSession[]
   workLogSettings   WorkLogSetting[]
   conversations     Conversation[]
+  answerFeedback    AgentAnswerFeedback[]
   referralCode      ReferralCode?
   productReports    ProductReport[]
   affectedIssues    KnownIssueAffected[]
@@ -266,6 +267,7 @@ model Organization {
   workLogSettings      WorkLogSetting[]
   agents               Agent[]
   agentRuns            AgentRun[]
+  answerFeedback       AgentAnswerFeedback[]
   productReports       ProductReport[]
 
   billingAccount     BillingAccount?
@@ -1576,12 +1578,42 @@ model AgentRun {
   steps        AgentRunStep[]
   drafts       TaskDraft[]
   docs         Doc[]
-  conversation Conversation?  @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  conversation Conversation?         @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  feedback     AgentAnswerFeedback[]
 
   @@unique([orgId, id])
   @@index([orgId, createdAt(sort: Desc)])
   @@index([agentId, createdAt(sort: Desc)])
   @@map("agent_runs")
+}
+
+/**
+ * A member's thumbs-up or thumbs-down on a conversation answer. The transcript snapshot holds
+ * the member prompt, the answer text and tool-call summaries for admin review — never the system
+ * prompt or provider secrets.
+ */
+model AgentAnswerFeedback {
+  id             String   @id @db.Uuid
+  orgId          String   @map("org_id") @db.Uuid
+  runId          String   @map("run_id") @db.Uuid
+  conversationId String?  @map("conversation_id") @db.Uuid
+  messageId      String?  @map("message_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  /// 1 useful, -1 not useful.
+  rating         Int      @db.SmallInt
+  comment        String?  @db.VarChar(2000)
+  transcript     Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  run  AgentRun     @relation(fields: [orgId, runId], references: [orgId, id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, runId, userId])
+  @@index([orgId, createdAt(sort: Desc)])
+  @@index([rating, createdAt(sort: Desc)])
+  @@map("agent_answer_feedback")
 }
 
 /// One model turn, tool call or proposal inside a run. Summaries only: no prompt or answer text.

@@ -12,10 +12,12 @@ import {
   SendMessageRequestSchema,
   StartConversationRequestSchema,
   GenerateDocRequestSchema,
+  RateAnswerRequestSchema,
   UpdateConversationRequestSchema,
   CreateAgentRequestSchema,
   OrgParamsSchema,
   UpdateAgentRequestSchema,
+  IdSchema,
   type AgentDto,
   type AgentListDto,
   type AgentRunDetailDto,
@@ -32,6 +34,7 @@ import {
   type StartConversationRequest,
   type GenerateDocRequest,
   type GenerateDocResponseDto,
+  type RateAnswerRequest,
   type UpdateConversationRequest,
   type CreateAgentRequest,
   type UpdateAgentRequest,
@@ -47,6 +50,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
@@ -64,6 +68,10 @@ type ConversationParams = { orgId: string; conversationId: string };
 const conversationParams = new ZodValidationPipe(ConversationParamsSchema);
 type CheckpointParams = ConversationParams & { checkpointId: string };
 const checkpointParams = new ZodValidationPipe(CheckpointParamsSchema);
+const conversationRunParams = new ZodValidationPipe(
+  ConversationParamsSchema.extend({ runId: IdSchema }).strict(),
+);
+type ConversationRunParams = ConversationParams & { runId: string };
 
 /** Agents (saved recipes), their runs, and "Ask your studio". Every decision is the service's. */
 @Controller()
@@ -232,6 +240,25 @@ export class AgentsController {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return {
       conversation: await this.agents.sendMessage(ctx, params.conversationId, body, meta),
+    };
+  }
+
+  @Put('orgs/:orgId/conversations/:conversationId/runs/:runId/rating')
+  async rateAnswer(
+    @Auth() auth: RequestAuth,
+    @Param(conversationRunParams) params: ConversationRunParams,
+    @Body(new ZodValidationPipe(RateAnswerRequestSchema)) body: RateAnswerRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ conversation: ConversationDetailDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      conversation: await this.agents.rateAnswer(
+        ctx,
+        params.conversationId,
+        params.runId,
+        body,
+        meta,
+      ),
     };
   }
 

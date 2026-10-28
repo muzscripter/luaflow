@@ -94,6 +94,7 @@ export const AUDIT_ACTIONS = [
   'agent.deleted',
   'agent_run.requested',
   'agent_run.finished',
+  'agent_answer.rated',
   'agent_tool.denied',
   'billing.checkout_started',
   'billing.gift_checkout_started',

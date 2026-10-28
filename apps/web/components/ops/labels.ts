@@ -99,6 +99,7 @@ export const TOOL_STEP: Record<string, [string, string]> = {
   get_setup_help: ['Finding setup steps', 'Found setup steps'],
   query_analytics: ['Digging into the numbers', 'Dug into the numbers'],
   show_chart: ['Drawing a chart', 'Drew a chart'],
+  get_period_summary: ['Summarising the period', 'Summarised the period'],
   get_player_feedback: ['Reading what players say', 'Read what players say'],
   compare_similar_games: ['Comparing with similar games', 'Compared with similar games'],
   get_retention: ['Checking who comes back', 'Checked who comes back'],

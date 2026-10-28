@@ -155,6 +155,13 @@ export const ConversationRunSchema = z.object({
   steps: z.array(AgentRunStepSchema),
   /** Citations by position: the answer's [1] is sources[0]. Null when it named something it never read. */
   sources: z.array(CitedSourceSchema.nullable()),
+  /** This member's thumbs on the answer, when they left one. */
+  feedback: z
+    .object({
+      rating: z.union([z.literal(1), z.literal(-1)]),
+      comment: z.string().nullable(),
+    })
+    .nullable(),
 });
 export type ConversationRunDto = z.infer<typeof ConversationRunSchema>;
 
