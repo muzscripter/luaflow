@@ -124,7 +124,8 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   await fastify.register(cookie, { hook: 'onRequest' });
 
   await fastify.register(rateLimit, {
-    global: true,
+    // Route limits are additional budgets. Enforce the IP ceiling independently below.
+    global: false,
     max: config.rateLimits.globalPerMinute,
     timeWindow: '1 minute',
     ...(config.redisUrl
@@ -147,9 +148,26 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     },
   });
 
+  // @fastify/rate-limit replaces its global config on routes with their own config. A separate
+  // IP limiter is needed so rotating unauthenticated bearer strings cannot evade every budget.
+  const limitIp = fastify.createRateLimit({
+    keyGenerator: (request: FastifyRequest) => `edge-ip:${request.ip}`,
+  });
+
   fastify.addHook('onRequest', async (request, reply) => {
     void reply.header('x-request-id', request.id);
     void reply.header('cache-control', 'no-store');
+    const ipBudget = await limitIp(request);
+    if (!ipBudget.isAllowed && ipBudget.isExceeded) {
+      void reply.header('retry-after', ipBudget.ttlInSeconds);
+      return sendError(
+        reply,
+        request,
+        429,
+        'rate_limited',
+        'Too many requests. Please wait and try again.',
+      );
+    }
     if (
       UNSAFE_METHODS.has(request.method) &&
       !STUDIO_ROUTE.test(request.url) &&
