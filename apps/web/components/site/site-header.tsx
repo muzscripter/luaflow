@@ -18,6 +18,7 @@ const NAV = [
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
   { href: '/roadmap', label: 'Roadmap' },
+  { href: '/research', label: 'Lab' },
   { href: '/contact', label: 'Contact' },
 ];
 
@@ -56,7 +57,7 @@ export function SiteHeader() {
             : 'border-b border-transparent',
       )}
     >
-      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-8 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-3 px-4 sm:px-6">
         <Link href="/" className="shrink-0 rounded-sm" aria-label="shipLua home">
           <Wordmark />
         </Link>
@@ -66,7 +67,7 @@ export function SiteHeader() {
               key={item.href}
               href={item.href}
               className={cn(
-                'rounded-md px-2.5 py-1.5 text-[13px] text-fg-2 transition-colors hover:text-fg',
+                'rounded-md px-2 py-1.5 text-[13px] text-fg-2 transition-colors hover:text-fg',
                 (pathname === item.href ||
                   (item.href !== '/' &&
                     !item.href.includes('#') &&

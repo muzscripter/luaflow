@@ -6,6 +6,8 @@ const COLUMNS = [
     title: 'Product',
     links: [
       { href: '/features', label: 'Features' },
+      { href: '/#brain', label: 'Brain demo' },
+      { href: '/research', label: 'Intelligence Lab' },
       { href: '/#market', label: 'Market' },
       { href: '/roadmap', label: 'Roadmap' },
       { href: '/#agents', label: 'Coding agents' },

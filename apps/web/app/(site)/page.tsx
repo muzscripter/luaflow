@@ -4,7 +4,8 @@ import { LiquidLink } from '@/components/glossy/liquid-button';
 import { AgentCards } from '@/components/site/agent-cards';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { Faq } from '@/components/site/faq';
-import { GlassFold } from '@/components/site/fx/glass-fold';
+import { BrainDemo } from '@/components/site/brain-demo';
+import { FeatureCategories } from '@/components/site/feature-categories';
 import { LogoCloud } from '@/components/site/logo-cloud';
 import { LaunchCountdown } from '@/components/site/launch-countdown';
 import { MarketSection } from '@/components/site/market-section';
@@ -127,19 +128,12 @@ export default async function HomePage() {
     <>
       {/* Hero */}
       <section className="relative isolate">
-        <div
-          aria-hidden
-          className="absolute inset-x-0 top-[-56px] -z-10 h-[820px] opacity-50 [mask-image:linear-gradient(to_bottom,#000_30%,transparent_95%)]"
-        >
-          <GlassFold color1="#1d3fd6" color2="#05060f" color3="#8fb4ff" speed={0.35} noise={0.14} />
-          <div className="absolute inset-0 bg-[radial-gradient(55%_55%_at_30%_42%,rgb(9_9_11/0.78),rgb(9_9_11/0.25)_70%,transparent)]" />
-        </div>
         <div className="mx-auto max-w-[1200px] px-4 pt-8 sm:px-6 md:pt-10">
           <h1 className="t-hero max-w-[22ch] motion-safe:animate-fade-up">
-            Powerful for studios. Easy for everyone who ships.
+            Your game has data. <span className="text-fg-3">shipLua knows what to do with it.</span>
           </h1>
           <p className="t-lead mt-3 max-w-[68ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
-            See what players do, spot what&rsquo;s rising, and let AI handle the busywork.
+            Everything you need to build, understand, and grow your Roblox game.
           </p>
           <LaunchCountdown />
           <div className="mt-5 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
@@ -176,6 +170,8 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <FeatureCategories />
+      <BrainDemo />
       <LogoCloud />
 
       <UseCases />
@@ -184,12 +180,14 @@ export default async function HomePage() {
       {monitored.length > 0 ? (
         <section className="site-reveal mx-auto max-w-[1200px] px-4 pt-20 sm:px-6 md:pt-24">
           <p className="t-hero-2 max-w-[24ch]">
-            Monitoring{' '}
+            Currently playing:{' '}
             <span className="underline decoration-brand decoration-2 underline-offset-8">
               {formatNumber(monitoredPlayers)}
             </span>{' '}
-            players across {monitored.length} games right now.{' '}
-            <span className="text-fg-3">Live public numbers from Roblox.</span>
+            players across {monitored.length} example games.{' '}
+            <span className="text-fg-3">
+              Public Roblox counts, not customer or connected-game totals.
+            </span>
           </p>
         </section>
       ) : null}
