@@ -509,3 +509,14 @@ export const MarketListNameRequestSchema = z
   .object({ name: z.string().trim().min(1).max(80) })
   .strict();
 export type MarketListNameRequest = z.infer<typeof MarketListNameRequestSchema>;
+
+export const MarketRobloxSearchQuerySchema = z
+  .object({ q: z.string().trim().min(2).max(80) })
+  .strict();
+export type MarketRobloxSearchQuery = z.infer<typeof MarketRobloxSearchQuerySchema>;
+/** Games Roblox's own search returned, now tracked and sampled once. */
+export const MarketRobloxSearchResponseSchema = z.object({
+  games: z.array(MarketCardSchema),
+  isDemo: z.boolean(),
+});
+export type MarketRobloxSearchResponse = z.infer<typeof MarketRobloxSearchResponseSchema>;
