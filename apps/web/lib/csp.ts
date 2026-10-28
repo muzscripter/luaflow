@@ -5,11 +5,6 @@ export interface CspInput {
   nodeEnv: string;
   /** `NEXT_PUBLIC_API_ORIGIN`, when set. */
   apiOrigin?: string | undefined;
-  /**
-   * `nonce` for the signed-in app, which is rendered per request.
-   * `public` for cached marketing pages: no per-request nonce, or the cached HTML would not match.
-   */
-  variant: 'nonce' | 'public';
 }
 
 /** connect-src value, without the directive name. */
@@ -20,16 +15,16 @@ export function connectSrc(nodeEnv: string, apiOrigin: string | undefined): stri
   return `'self'${extra}${socket}`;
 }
 
-/** Per-request or cacheable Content-Security-Policy, as one header value. */
+/**
+ * Per-request Content-Security-Policy. Scripts need a matching nonce (set on `x-nonce` and
+ * applied by Next to its own tags). No `'unsafe-inline'` for scripts — cached HTML cannot carry
+ * a fresh nonce, so pages that run scripts are rendered per request.
+ */
 export function contentSecurityPolicy(input: CspInput): string {
   const isDev = input.nodeEnv === 'development';
-  const script =
-    input.variant === 'nonce'
-      ? `script-src 'self' 'nonce-${input.nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`
-      : `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`;
   return [
     "default-src 'self'",
-    script,
+    `script-src 'self' 'nonce-${input.nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     // Inline style attributes are used for computed widths and motion transforms.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://*.rbxcdn.com",
