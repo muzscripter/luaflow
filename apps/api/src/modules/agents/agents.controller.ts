@@ -85,9 +85,7 @@ export class AgentsController {
   async list(
     @Auth() auth: RequestAuth,
     @Param(orgParams) params: { orgId: string },
-  ): Promise<
-    AgentListDto & { provider: 'anthropic' | 'mock' | 'off'; model: string | null }
-  > {
+  ): Promise<AgentListDto & { provider: 'anthropic' | 'mock' | 'off'; model: string | null }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     const [items, usage] = await Promise.all([this.agents.list(ctx), this.agents.usage(ctx)]);
     return {
