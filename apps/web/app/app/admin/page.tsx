@@ -920,7 +920,10 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
                 ? 'Open sign-up to everyone again? Existing accounts are unchanged.'
                 : 'Make sign-up invite-only? New accounts will need an invite, a referral code or a studio invitation.'}
             </p>
-            <Field label="Reason (at least 8 characters; goes in the audit log)" htmlFor="invite-only-reason">
+            <Field
+              label="Reason (at least 8 characters; goes in the audit log)"
+              htmlFor="invite-only-reason"
+            >
               <Input
                 id="invite-only-reason"
                 name="reason"
