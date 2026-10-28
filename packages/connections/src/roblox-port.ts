@@ -109,10 +109,11 @@ export interface AuthorizationRequest {
   codeChallenge: string;
   scopes: readonly string[];
   /**
-   * `consent` forces Roblox’s permission screen so the person can select this experience and
-   * Read analytics again. Omit it on a first connect, where Roblox already shows that screen.
+   * Reconnect prompt (OIDC space-delimited). Roblox lists `none`, `login`, `consent`,
+   * `select_account`; third-party apps must include account selection. Omit on first connect.
+   * @see https://create.roblox.com/docs/cloud/auth/oauth2-reference
    */
-  prompt?: 'consent';
+  prompt?: 'login consent select_account';
 }
 
 export interface RobloxPort {
