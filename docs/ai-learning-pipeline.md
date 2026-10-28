@@ -40,10 +40,10 @@ Each stage has a hard gate. Data that fails a gate is dropped or held; it never 
 
 Two separate consents. Neither implies the other.
 
-| Consent | When | Default | Revocable |
-| ------- | ---- | ------- | --------- |
+| Consent                                                          | When                                                               | Default                     | Revocable                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------- | ------------------------------------------------------ |
 | **Service terms** — versioned Terms of Service + Data Use Policy | Signup (email and OAuth finish); again when either version changes | Required to use the product | Re-accept on version change; history never overwritten |
-| **AI-improvement opt-in** | Settings → AI (account-level toggle) | **Off** | Anytime; blocks new capture immediately |
+| **AI-improvement opt-in**                                        | Settings → AI (account-level toggle)                               | **Off**                     | Anytime; blocks new capture immediately                |
 
 **Acceptance proof** (append-only): `userId`, policy kind + version (and content hash), server
 timestamp, **IP hash** (SHA-256 of client IP with a server pepper; raw IP is not stored on the
@@ -71,14 +71,14 @@ Placeholder policy bodies shipped in product are clearly marked **DRAFT — for 
 Capture **Brain investigations** only when the acting user has AI-improvement opt-in on at the
 time the record is written (run finish, thumbs, approval, or later outcome update).
 
-| Field | Source | Notes |
-| ----- | ------ | ----- |
-| Question | AgentRun.question / conversation user message | Studio-ops question text, not player chat |
-| Tools used | AgentRunStep (TOOL) | Names, decisions, input/output **summaries** only — no secrets |
-| Answer | Assistant message / run conclusion | As shown to the member |
-| User feedback (thumbs) | AgentAnswerFeedback | +1 / −1 and optional comment |
-| Approval decision | TaskDraft / work approval on drafts from that run | accepted / rejected / expired / none |
-| Later outcome | Linked measurement after a window | Optional; filled by outcome jobs, not inventing causality |
+| Field                  | Source                                            | Notes                                                          |
+| ---------------------- | ------------------------------------------------- | -------------------------------------------------------------- |
+| Question               | AgentRun.question / conversation user message     | Studio-ops question text, not player chat                      |
+| Tools used             | AgentRunStep (TOOL)                               | Names, decisions, input/output **summaries** only — no secrets |
+| Answer                 | Assistant message / run conclusion                | As shown to the member                                         |
+| User feedback (thumbs) | AgentAnswerFeedback                               | +1 / −1 and optional comment                                   |
+| Approval decision      | TaskDraft / work approval on drafts from that run | accepted / rejected / expired / none                           |
+| Later outcome          | Linked measurement after a window                 | Optional; filled by outcome jobs, not inventing causality      |
 
 **Do not capture** for non-opted-in users. Do not backfill historical runs after someone opts in
 unless a separate, explicit backfill consent is added later.
@@ -179,12 +179,12 @@ them rather than replacing them with an opaque model dump.
 
 ## Data flow (storage sketch)
 
-| Store | Purpose | Tenant-scoped? |
-| ----- | ------- | -------------- |
-| `policy_documents` / `policy_acceptances` | Versioned ToS + Data Use; acceptance proof | User-level; append-only acceptances |
-| `users.ai_improvement_opt_in` (+ audit) | Separate AI learning consent | User-level; default false |
-| `learning_captures` (name TBD in schema PR) | Opt-in Brain investigation snapshots | Yes until anonymized export |
-| Gold set / eval registry (later phase) | Immutable curated snapshots + scores | No tenant keys in export form |
+| Store                                       | Purpose                                    | Tenant-scoped?                      |
+| ------------------------------------------- | ------------------------------------------ | ----------------------------------- |
+| `policy_documents` / `policy_acceptances`   | Versioned ToS + Data Use; acceptance proof | User-level; append-only acceptances |
+| `users.ai_improvement_opt_in` (+ audit)     | Separate AI learning consent               | User-level; default false           |
+| `learning_captures` (name TBD in schema PR) | Opt-in Brain investigation snapshots       | Yes until anonymized export         |
+| Gold set / eval registry (later phase)      | Immutable curated snapshots + scores       | No tenant keys in export form       |
 
 Erasure: account deletion and opt-out remove or tombstone captures still under our control; policy
 acceptance rows may be retained as required for compliance (documented separately with counsel).
