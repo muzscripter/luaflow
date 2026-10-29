@@ -10,6 +10,29 @@ describe('RobloxHttpAdapter.authorizationUrl', () => {
     baseUrl: 'https://apis.roblox.com',
   });
 
+  it('sends exactly the parameters of the last working connect (2026-10-27), with no prompt', () => {
+    const url = new URL(
+      adapter.authorizationUrl({
+        state: 's',
+        nonce: 'n',
+        codeChallenge: 'c',
+        scopes: ['openid', 'profile', 'universe.analytics:read'],
+      }),
+    );
+    expect(`${url.origin}${url.pathname}`).toBe('https://apis.roblox.com/oauth/v1/authorize');
+    expect([...url.searchParams.keys()]).toEqual([
+      'client_id',
+      'redirect_uri',
+      'scope',
+      'response_type',
+      'state',
+      'nonce',
+      'code_challenge',
+      'code_challenge_method',
+    ]);
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+  });
+
   it('omits prompt on first connect', () => {
     const url = new URL(
       adapter.authorizationUrl({
