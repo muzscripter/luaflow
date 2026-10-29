@@ -22,12 +22,9 @@ import Link from 'next/link';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { PageHeader } from '@/components/site/prose';
 import { Button } from '@/components/ui/button';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Features',
-  description:
-    'Roblox analytics, A/B tests, remote configs, live ops and AI agents that ask before they act.',
-};
+export const metadata: Metadata = pageMetadata('features');
 
 /*
  * Everything shipLua does today, in two parts: what sets it apart, then the basics. Keep it to

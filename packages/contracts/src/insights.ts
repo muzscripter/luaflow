@@ -140,8 +140,21 @@ export const InsightSignalSchema = z.object({
   release: z.object({ id: IdSchema, name: z.string() }),
   row: ReleaseImpactRowSchema,
   isMock: z.boolean(),
+  /** The member's own "Was this helpful?" answer, null until they give one. */
+  helpful: z.boolean().nullable(),
 });
 export type InsightSignalDto = z.infer<typeof InsightSignalSchema>;
+
+/** "Was this helpful?" on one insight. Stored per member; answering again replaces it. */
+export const InsightFeedbackRequestSchema = z
+  .object({
+    insightId: z.string().min(1).max(200),
+    projectId: IdSchema,
+    metric: InsightMetricIdSchema,
+    helpful: z.boolean(),
+  })
+  .strict();
+export type InsightFeedbackRequest = z.infer<typeof InsightFeedbackRequestSchema>;
 
 // ───────────── Advertising readiness ─────────────
 

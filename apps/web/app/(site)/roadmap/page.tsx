@@ -3,11 +3,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader } from '@/components/site/prose';
 import { LAUNCH_DATE, LAUNCH_LABEL } from '@/lib/launch';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Roadmap',
-  description: 'The shipLua launch on November 25, 2026, and what comes next for Roblox studios.',
-};
+export const metadata: Metadata = pageMetadata('roadmap');
 
 const PHASES = [
   {
