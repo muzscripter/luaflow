@@ -258,6 +258,7 @@ export class MarketCollector {
             subgenre: stats.subgenre,
             maxPlayers: stats.maxPlayers,
             links: socialLinks(stats.description, 'game'),
+            description: stats.description?.slice(0, 1000) ?? null,
             ...(u.sampledAt === null ? { firstPlaying: stats.playing } : {}),
             ...(newPeak ? { peakPlaying: stats.playing, peakAt: now } : {}),
             ...(thumbs.get(u.universeId) ? { thumbnailUrl: thumbs.get(u.universeId) } : {}),

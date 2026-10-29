@@ -26,6 +26,7 @@ import { plural, timeAgo } from '@/lib/format';
 import { keys, useInvitations, useMe, useMembers } from '@/lib/queries';
 import { formText } from '@/lib/form';
 import { ROLES, roleLabel } from '@/lib/roles';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const label = roleLabel;
 
@@ -74,6 +75,7 @@ export default function TeamPage() {
 }
 
 function MemberRow({ member }: { member: MemberDto }) {
+  const confirm = useConfirm();
   const { org, csrfToken, can, href } = useOrg();
   const me = useMe();
   const queryClient = useQueryClient();
@@ -145,9 +147,13 @@ function MemberRow({ member }: { member: MemberDto }) {
             size="sm"
             disabled={remove.isPending}
             onClick={() => {
-              if (window.confirm(`Remove ${member.displayName} from the studio?`)) {
-                remove.mutate();
-              }
+              void confirm({
+                title: `Remove ${member.displayName} from the studio?`,
+                confirmLabel: 'Remove',
+                tone: 'danger',
+              }).then((ok) => {
+                if (ok) remove.mutate();
+              });
             }}
           >
             Remove

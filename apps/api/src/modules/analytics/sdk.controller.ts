@@ -4,6 +4,7 @@ import {
   CreateIngestKeyRequestSchema,
   IngestKeyParamsSchema,
   LiveEventsQuerySchema,
+  OrgParamsSchema,
   ProjectParamsSchema,
   type CreateIngestKeyRequest,
   type CreatedIngestKeyDto,
@@ -11,6 +12,7 @@ import {
   type LiveEventDto,
   type LiveEventsQuery,
   type SdkStatusDto,
+  type SdkUpdatesDto,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Delete, Get, Inject, Param, Post, Query } from '@nestjs/common';
@@ -71,5 +73,23 @@ export class SdkController {
   ): Promise<IngestKeyDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.sdk.revokeKey(ctx, params.projectId, params.keyId, meta);
+  }
+}
+
+/** Studio-wide: games whose servers run an older SDK, for the dashboard's "Update available". */
+@Controller('orgs/:orgId/analytics/sdk')
+export class SdkUpdatesController {
+  constructor(
+    @Inject(ORGS) private readonly orgs: OrgsService,
+    @Inject(ANALYTICS_SDK) private readonly sdk: SdkService,
+  ) {}
+
+  @Get('updates')
+  async updates(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<SdkUpdatesDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.sdk.updates(ctx);
   }
 }

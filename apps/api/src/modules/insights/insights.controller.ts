@@ -1,6 +1,7 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   IdSchema,
+  InsightFeedbackRequestSchema,
   InsightsQuerySchema,
   OrgParamsSchema,
   ProjectParamsSchema,
@@ -14,6 +15,7 @@ import {
   type AnalyticsAccessRowDto,
   type AnalyticsWebhookDto,
   type CampaignPlanDto,
+  type InsightFeedbackRequest,
   type InsightSignalDto,
   type InsightsOverviewDto,
   type ReleaseImpactDto,
@@ -110,6 +112,17 @@ export class InsightsController {
   ): Promise<{ items: InsightSignalDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.insights.signals(ctx) };
+  }
+
+  @Put('insights/feedback')
+  @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute' } })
+  async rateInsight(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(InsightFeedbackRequestSchema)) body: InsightFeedbackRequest,
+  ): Promise<{ helpful: boolean }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.insights.rateInsight(ctx, body);
   }
 
   @Get('insights/ad-readiness')

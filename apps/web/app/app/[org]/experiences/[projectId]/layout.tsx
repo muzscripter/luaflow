@@ -7,6 +7,7 @@ import { QueryState } from '@/components/app/query-state';
 import { ExperienceProvider } from '@/components/experience/experience-context';
 import { useActiveProject } from '@/lib/active-project';
 import { useRememberExperience } from '@/lib/library';
+import { useLiveSync } from '@/lib/use-live-sync';
 import { useProject } from '@/lib/queries';
 
 /**
@@ -19,6 +20,8 @@ export default function ExperienceLayout({ children }: { children: ReactNode }) 
   const project = useProject(org.id, projectId);
   const { setProjectId } = useActiveProject(org.id);
   useRememberExperience(org.id, csrfToken, projectId);
+  // Checks from Studio, new SDK events and funnels saved from Studio show up without a reload.
+  useLiveSync(org.id, projectId);
   // The assistant follows the game you are looking at.
   useEffect(() => {
     if (project.data?.status === 'ACTIVE') setProjectId(project.data.id);

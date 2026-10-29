@@ -41,6 +41,10 @@ export const MCP_TOOL_GROUPS = [
     tools: ['draft_event_plan', 'draft_task', 'propose_experiment', 'plan_experiment'],
   },
   {
+    title: 'Set up tracking',
+    tools: ['plan_funnel_setup', 'save_setup_funnel', 'get_funnel_setup_status', 'check_update'],
+  },
+  {
     title: 'Know your studio',
     tools: ['get_briefing', 'list_tasks', 'list_releases', 'get_project_context'],
   },

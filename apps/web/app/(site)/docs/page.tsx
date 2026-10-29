@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = { title: 'Getting started' };
+export const metadata: Metadata = pageMetadata('docs');
 
 export default function DocsHome() {
   return (

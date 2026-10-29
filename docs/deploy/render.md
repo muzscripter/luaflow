@@ -14,12 +14,12 @@ Basic Postgres at $6; Key Value is on the free plan).
 3. Render asks for `sync: false` values that are not in an environment group: `NEXT_PUBLIC_API_ORIGIN`
    and `NEXT_PUBLIC_SITE_URL`. Leave `NEXT_PUBLIC_API_ORIGIN` **empty** (the browser calls the
    website, which forwards `/v1`). Do not enter `http://localhost:4000`. Set `NEXT_PUBLIC_SITE_URL`
-   to `https://luaflow-web.onrender.com` until `shiplua.com` has DNS, then **Apply**. The API fails
+   to `https://shiplua.com`, then **Apply**. The API fails
    on this first deploy because the group is incomplete; that is expected.
-4. Open Environment Groups → `luaflow-shared` → Edit and add `WEB_ORIGINS`, `APP_URL` and
-   `API_PUBLIC_URL` with the same public site URL. Save, then **Manual sync** the Blueprint.
-5. When `luaflow-web` is up, copy its real URL from its page and set it as `WEB_ORIGINS`, `APP_URL`,
-   `API_PUBLIC_URL` and `NEXT_PUBLIC_SITE_URL`. Leave `NEXT_PUBLIC_API_ORIGIN` empty. Redeploy
+4. Open Environment Groups → `luaflow-shared` → Edit and add `APP_URL` and `API_PUBLIC_URL` as `https://shiplua.com`, and
+   `WEB_ORIGINS` as `https://shiplua.com,https://luaflow-web.onrender.com`. Save, then **Manual sync** the Blueprint.
+5. Keep `APP_URL`, `API_PUBLIC_URL` and `NEXT_PUBLIC_SITE_URL` set to `https://shiplua.com`.
+   Keep both public hosts in `WEB_ORIGINS`. Leave `NEXT_PUBLIC_API_ORIGIN` empty. Redeploy
    `luaflow-web` (public `NEXT_PUBLIC_*` values are read at build time) and `luaflow-api`.
 
 ## 2. What happens on each API deploy
@@ -66,10 +66,9 @@ previews build that branch instead of the PR:
 5. After you sync this Blueprint, confirm the website health check path is `/healthz` and that
    auto-deploy is "On commit" (not "After CI checks pass").
 
-Google sign-in appears on both Log in and Create account. It stays switched off until
-`GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` are set in `luaflow-shared`. Register
-`https://<site>/v1/auth/oauth/google/callback` on the Google client. The live API currently
-advertises only Roblox (`GET /v1/auth/providers`).
+Sign-in methods are email and password, Roblox, and passkeys. Google sign-in was removed:
+delete `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` from `luaflow-shared` if set.
+Passkeys are bound to the host of `APP_URL`, so passkeys made on one site do not work on another.
 
 ## 3. Optional settings
 
@@ -161,3 +160,5 @@ client is the third address from the right. Left-hand spoofed entries stay untru
 | Two-factor (TOTP + recovery)  | `SHIPLUA_KMS_KEYS` set; users enroll under Settings → Account; OWNER/ADMIN required |
 | Encrypted Roblox connections  | `SHIPLUA_KMS_KEYS` + `ROBLOX_OAUTH_CLIENT_ID` / `ROBLOX_OAUTH_CLIENT_SECRET`        |
 | `/security` Roblox badge Live | Above, plus `ROBLOX_OAUTH_REVIEWED=true` after Roblox finishes review               |
+
+Custom-domain migration checklist: [shiplua-domain-and-invites.md](shiplua-domain-and-invites.md).

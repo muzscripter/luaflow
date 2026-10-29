@@ -75,6 +75,8 @@ export interface CheckoutSessionInput {
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 const API = 'https://api.stripe.com/v1';
+/** Stripe tax code for software as a service, business use. */
+export const SAAS_BUSINESS_TAX_CODE = 'txcd_10103001';
 
 export class StripeHttp implements StripePort {
   readonly mode: 'test' | 'live';
@@ -112,6 +114,8 @@ export class StripeHttp implements StripePort {
       form['line_items[0][price_data][currency]'] = 'usd';
       form['line_items[0][price_data][unit_amount]'] = String(input.price.amountCents);
       form['line_items[0][price_data][product_data][name]'] = input.price.name;
+      // Managed Payments needs a tax code on inline products: SaaS, business use.
+      form['line_items[0][price_data][product_data][tax_code]'] = SAAS_BUSINESS_TAX_CODE;
     }
     if (input.mode === 'subscription') {
       form['subscription_data[metadata][org_id]'] = input.orgId;

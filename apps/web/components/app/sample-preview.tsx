@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { DemoDataBadge } from '@/components/states';
-import { Kpi, KpiRow } from '@/components/dash';
+import { Kpi, KpiRow } from '@/components/dash/kpi';
 import { useOrg } from './org-context';
 import type { FeatureHelpInfo } from './feature-help';
 

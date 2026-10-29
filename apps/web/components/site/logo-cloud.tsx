@@ -12,7 +12,13 @@ function Mark({ src, label, wide = false }: { src: string; label: string; wide?:
   return (
     <span className="flex h-6 items-center gap-2.5">
       {/* Brand marks from svgl; the written name carries the meaning. */}
-      <img src={src} alt="" className="h-6 w-auto max-w-[7rem] object-contain" />
+      <img
+        loading="lazy"
+        decoding="async"
+        src={src}
+        alt=""
+        className="h-6 w-auto max-w-[7rem] object-contain"
+      />
       {wide ? <span className="sr-only">{label}</span> : <span>{label}</span>}
     </span>
   );

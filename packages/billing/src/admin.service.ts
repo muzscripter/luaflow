@@ -14,6 +14,7 @@ import { hashBetaCode } from './billing.service.js';
 import { addMonths, type CreditsService } from './credits.js';
 import type { NoticePoster } from './notices.js';
 import type { StripePort } from './stripe.js';
+import { robloxOAuthUsage } from './roblox-oauth-users.js';
 
 const DAY_MS = 86_400_000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
@@ -123,6 +124,20 @@ export class PlatformAdminService {
       ]);
       return { week, day, failedRuns };
     });
+    const robloxOAuth = await withPlatformAdmin(this.db, async (tx) => {
+      const [identities, connections] = await Promise.all([
+        tx.externalIdentity.findMany({ where: { provider: 'ROBLOX' }, select: { subject: true } }),
+        tx.connection.findMany({
+          where: { method: 'ROBLOX_OAUTH', revokedAt: null, isMock: false },
+          select: { robloxOwnerUserId: true },
+          distinct: ['robloxOwnerUserId'],
+        }),
+      ]);
+      return robloxOAuthUsage(
+        identities.map((row) => row.subject),
+        connections.map((row) => row.robloxOwnerUserId),
+      );
+    });
     const flag = await this.db.featureFlag.findUnique({ where: { key: 'hosted_ai' } });
     return {
       users: { total: users, verified, disabled, newThisWeek: newUsers },
@@ -146,6 +161,7 @@ export class PlatformAdminService {
         uncoveredCreditsThisWeek: ai.week._sum.shortfall ?? 0,
         failedAgentRunsToday: ai.failedRuns,
       },
+      robloxOAuth,
       payments: {
         eventsNeedingAttention: events.reduce((sum, row) => sum + row._count._all, 0),
       },
@@ -1131,10 +1147,13 @@ export class PlatformAdminService {
         email: invite.email,
         uses: invite.uses,
         maxUses: invite.maxUses,
+        credits: invite.credits,
+        orgId: invite.orgId,
+        role: invite.role,
         expiresAt: invite.expiresAt?.toISOString() ?? null,
         active:
           invite.revokedAt === null &&
-          invite.uses === 0 &&
+          invite.uses < invite.maxUses &&
           (invite.expiresAt === null || invite.expiresAt > now),
         revoked: invite.revokedAt !== null,
         createdAt: invite.createdAt.toISOString(),
@@ -1192,9 +1211,36 @@ export class PlatformAdminService {
   /** Returns the code and link once; only the code's hash is stored. */
   async createAccessInvite(
     admin: PlatformAdmin,
-    input: { label: string; email: string | null; maxUses: number; expiresInDays: number | null },
+    input: {
+      label: string;
+      email: string | null;
+      maxUses: number;
+      expiresInDays: number | null;
+      credits?: number;
+      orgId?: string | null;
+      role?: 'ADMIN' | 'PROJECT_MANAGER' | 'DEVELOPER' | 'ANALYST' | 'VIEWER';
+    },
     request: RequestMeta = {},
   ): Promise<{ id: string; code: string; link: string }> {
+    if (
+      !Number.isInteger(input.maxUses) ||
+      input.maxUses < 1 ||
+      input.maxUses > 10000 ||
+      !Number.isInteger(input.credits ?? 0) ||
+      (input.credits ?? 0) < 0 ||
+      (input.credits ?? 0) > 1000000
+    ) {
+      throw new AppError('validation_failed', 'Enter valid signup and credit limits.');
+    }
+    if (
+      input.orgId &&
+      !(await this.db.organization.findFirst({
+        where: { id: input.orgId, deletedAt: null },
+        select: { id: true },
+      }))
+    ) {
+      throw new AppError('not_found', 'Target studio not found.');
+    }
     // 160 random bits; even the stored four-character preview leaves 140 bits unknown.
     const code = `INV-${randomCode(32)}`;
     const id = uuidv7();
@@ -1207,7 +1253,10 @@ export class PlatformAdminService {
           prefix: code.slice(0, 8),
           label: input.label,
           email: input.email,
-          maxUses: 1,
+          maxUses: input.maxUses,
+          credits: input.credits ?? 0,
+          orgId: input.orgId ?? null,
+          role: input.role ?? 'DEVELOPER',
           expiresAt: input.expiresInDays
             ? new Date(now.getTime() + input.expiresInDays * DAY_MS)
             : null,
@@ -1221,7 +1270,14 @@ export class PlatformAdminService {
           action: 'admin.access_invite_created',
           targetType: 'access_invite',
           targetId: id,
-          metadata: { label: input.label, forEmail: input.email !== null, maxUses: 1 },
+          metadata: {
+            label: input.label,
+            forEmail: input.email !== null,
+            maxUses: input.maxUses,
+            credits: input.credits ?? 0,
+            orgId: input.orgId ?? null,
+            role: input.role ?? 'DEVELOPER',
+          },
           request,
         },
         tx,
