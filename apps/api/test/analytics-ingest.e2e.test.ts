@@ -108,7 +108,9 @@ describe('SDK ingestion', () => {
       robuxSpent: 149,
       country: 'GB',
     });
-    expect(players[0]?.playerKey).not.toContain('555');
+    // Stored as a salted hash, never the Roblox user id. (A random hash can contain "555", so
+    // check the shape rather than the absence of those digits.)
+    expect(players[0]?.playerKey).toMatch(/^[0-9a-f]{32}$/);
 
     const status = await call(
       t,
