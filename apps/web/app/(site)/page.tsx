@@ -2,6 +2,7 @@ import { ArrowRight, ArrowUpRight, Eye, Lock, Play, UserCheck } from 'lucide-rea
 import Link from 'next/link';
 import { LiquidLink } from '@/components/glossy/liquid-button';
 import { BenchmarkSection } from '@/components/site/benchmark-section';
+import { BENCHMARK_PUBLIC } from '@/lib/robloxbench/visibility';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { Faq } from '@/components/site/faq';
 import { BrainDemo } from '@/components/site/brain-demo';
@@ -276,7 +277,7 @@ export default async function HomePage() {
 
       <MarketSection />
 
-      <BenchmarkSection />
+      {BENCHMARK_PUBLIC ? <BenchmarkSection /> : null}
 
       {/* Principles */}
       <section id="permissions" className="scroll-mt-14">

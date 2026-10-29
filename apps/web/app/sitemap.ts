@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { DOCS_NAV } from '@/app/(site)/docs/nav';
+import { BENCHMARK_HREF, BENCHMARK_PUBLIC } from '@/lib/robloxbench/visibility';
 import { siteUrl } from '@/lib/site-url';
 
 const PAGES = [
@@ -13,7 +14,7 @@ const PAGES = [
   '/privacy',
   '/terms',
   '/status',
-  '/research/robloxbench',
+  ...(BENCHMARK_PUBLIC ? [BENCHMARK_HREF] : []),
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

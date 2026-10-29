@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand';
+import { BENCHMARK_HREF, BENCHMARK_LABEL, BENCHMARK_PUBLIC } from '@/lib/robloxbench/visibility';
 
 const COLUMNS = [
   {
@@ -9,7 +10,7 @@ const COLUMNS = [
       { href: '/#brain', label: 'Brain demo' },
       { href: '/research', label: 'Intelligence Lab' },
       { href: '/#market', label: 'Market' },
-      { href: '/#benchmark', label: 'RobloxBench' },
+      ...(BENCHMARK_PUBLIC ? [{ href: '/#benchmark', label: BENCHMARK_LABEL }] : []),
       { href: '/roadmap', label: 'Roadmap' },
       { href: '/docs/ai-tools', label: 'Coding agents' },
       { href: '/experiences', label: 'Experiences' },
@@ -22,7 +23,7 @@ const COLUMNS = [
       { href: '/docs', label: 'Documentation' },
       { href: '/docs/exporting-your-place', label: 'Exporting a place' },
       { href: '/docs/rules', label: 'Rule reference' },
-      { href: '/research/robloxbench', label: 'RobloxBench' },
+      ...(BENCHMARK_PUBLIC ? [{ href: BENCHMARK_HREF, label: BENCHMARK_LABEL }] : []),
     ],
   },
   {

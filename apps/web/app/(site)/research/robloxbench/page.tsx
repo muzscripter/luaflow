@@ -1,15 +1,17 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { PageHeader, Prose } from '@/components/site/prose';
 import {
   formatPassRate,
   getRobloxBenchLeaderboard,
   getRobloxBenchManifest,
 } from '@/lib/robloxbench/load';
+import { BENCHMARK_LABEL, BENCHMARK_PUBLIC } from '@/lib/robloxbench/visibility';
 
 export const metadata: Metadata = {
-  title: 'RobloxBench',
+  title: BENCHMARK_LABEL,
   description:
-    'RobloxBench — a public benchmark of AI models on Roblox development tasks: Luau, APIs, security, and analytics.',
+    'shipLua Benchmark: a public benchmark of AI models on Roblox development tasks: Luau, APIs, security, and analytics.',
 };
 
 const CATEGORY_BLURBS: Record<string, string> = {
@@ -21,6 +23,8 @@ const CATEGORY_BLURBS: Record<string, string> = {
 };
 
 export default function RobloxBenchPage() {
+  // Hidden until there are published runs; the page and its data stay for when it returns.
+  if (!BENCHMARK_PUBLIC) notFound();
   const board = getRobloxBenchLeaderboard();
   const manifest = getRobloxBenchManifest();
   const runs = [...board.runs].sort((a, b) => b.score - a.score || a.model.localeCompare(b.model));
@@ -30,7 +34,7 @@ export default function RobloxBenchPage() {
     <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 md:py-24">
       <PageHeader
         eyebrow="Research · Benchmark"
-        title="RobloxBench"
+        title={BENCHMARK_LABEL}
         lead="A lean public suite for scoring AI models on Roblox development work — Luau, Open Cloud, security, and analytics — not generic coding puzzles."
         wide
       />
@@ -125,9 +129,9 @@ export default function RobloxBenchPage() {
       </section>
 
       <p className="mt-12 max-w-2xl text-sm leading-6 text-fg-3">
-        RobloxBench is research infrastructure from shipLua. It is not affiliated with or endorsed
-        by Roblox Corporation. Run the harness yourself from the repo; API keys stay in your
-        environment.
+        The {BENCHMARK_LABEL.toLowerCase()} is research infrastructure from shipLua. It is not
+        affiliated with or endorsed by Roblox Corporation. Run the harness yourself from the repo;
+        API keys stay in your environment.
       </p>
     </div>
   );

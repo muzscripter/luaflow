@@ -7,6 +7,7 @@ import {
   getRobloxBenchLeaderboard,
   getRobloxBenchManifest,
 } from '@/lib/robloxbench/load';
+import { BENCHMARK_HREF, BENCHMARK_LABEL } from '@/lib/robloxbench/visibility';
 
 /*
  * Homepage Benchmark strip: real RobloxBench leaderboard data only. Empty runs show
@@ -27,7 +28,7 @@ export function BenchmarkSection() {
     >
       <div className="site-reveal mx-auto max-w-3xl text-center">
         <p className="t-eyebrow">Research</p>
-        <h2 className="t-hero-2 mt-3">RobloxBench</h2>
+        <h2 className="t-hero-2 mt-3">{BENCHMARK_LABEL}</h2>
         <p className="t-lead mx-auto mt-3 max-w-[52ch]">
           A public suite for scoring AI models on Roblox development work — Luau, Open Cloud,
           security, and analytics.
@@ -43,7 +44,7 @@ export function BenchmarkSection() {
             </p>
           </div>
           <Link
-            href="/research/robloxbench"
+            href={BENCHMARK_HREF}
             className="inline-flex items-center gap-1.5 text-sm text-fg-2 transition-colors hover:text-fg"
           >
             Full page <ArrowRight className="size-3.5" aria-hidden />
@@ -84,8 +85,8 @@ export function BenchmarkSection() {
 
       <div className="site-reveal mt-10 flex flex-col items-center gap-3 text-center">
         <Button asChild size="lg" className={BRAND_BUTTON}>
-          <Link href="/research/robloxbench">
-            Open RobloxBench <ArrowRight />
+          <Link href={BENCHMARK_HREF}>
+            Open the {BENCHMARK_LABEL.toLowerCase()} <ArrowRight />
           </Link>
         </Button>
         <p className="text-xs text-fg-3">

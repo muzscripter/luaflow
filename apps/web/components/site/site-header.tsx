@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LogoMark } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { BENCHMARK_HREF, BENCHMARK_LABEL, BENCHMARK_PUBLIC } from '@/lib/robloxbench/visibility';
 import { useSessionName } from './use-session-name';
 
 /** Primary links shown in the centred bar (~5). */
@@ -20,20 +21,27 @@ const PRIMARY = [
 ] as const;
 
 /** Remaining destinations — still reachable from the More menu and mobile sheet. */
-const MORE = [
+const MORE: readonly { href: string; label: string }[] = [
   { href: '/security', label: 'Security' },
   { href: '/research', label: 'Intelligence Lab' },
-  { href: '/research/robloxbench', label: 'RobloxBench' },
+  ...(BENCHMARK_PUBLIC ? [{ href: BENCHMARK_HREF, label: BENCHMARK_LABEL }] : []),
   { href: '/docs/ai-tools', label: 'AI, MCP and editors' },
   { href: '/roadmap', label: 'Roadmap' },
   { href: '/contact', label: 'Contact' },
-] as const;
+];
 
 const ALL = [...PRIMARY, ...MORE];
 
 function linkActive(pathname: string, href: string): boolean {
   if (href.includes('#')) return false;
   return pathname === href || pathname.startsWith(href + '/');
+}
+
+/** The one More item for this page: the most specific match, so /research/x marks only x. */
+function activeMoreHref(pathname: string): string | undefined {
+  return MORE.filter((item) => linkActive(pathname, item.href))
+    .map((item) => item.href)
+    .sort((a, b) => b.length - a.length)[0];
 }
 
 /** One box for every desktop nav item, link or the More trigger, so labels share a baseline. */
@@ -57,7 +65,8 @@ function NavUnderline({ active }: { active: boolean }) {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const moreActive = MORE.some((item) => linkActive(pathname, item.href));
+  const moreHref = activeMoreHref(pathname);
+  const moreActive = moreHref !== undefined;
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const session = useSessionName();
@@ -126,15 +135,18 @@ export function SiteHeader() {
                 <NavUnderline active={moreActive} />
               </NavigationMenu.Trigger>
               <NavigationMenu.Content className="absolute top-full left-1/2 z-50 mt-2 min-w-[220px] -translate-x-1/2">
-                <ul className="overflow-hidden rounded-xl bg-bg/95 p-1.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl">
+                <ul className="group/more overflow-hidden rounded-xl bg-bg/95 p-1.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl">
                   {MORE.map((item) => (
                     <li key={item.href}>
-                      <NavigationMenu.Link asChild>
+                      <NavigationMenu.Link asChild active={item.href === moreHref}>
                         <Link
                           href={item.href}
                           className={cn(
                             'block rounded-lg px-3 py-2 text-[13px] text-fg-2 transition-colors hover:bg-white/[0.05] hover:text-fg',
-                            linkActive(pathname, item.href) && 'bg-white/[0.04] text-fg',
+                            // The current page stays marked until another row is hovered, so only
+                            // one row ever looks selected.
+                            item.href === moreHref &&
+                              'bg-white/[0.04] text-fg group-hover/more:not-hover:bg-transparent group-hover/more:not-hover:text-fg-2',
                           )}
                         >
                           {item.label}

@@ -31,7 +31,7 @@ export const PREVIEW_PAGES = {
     kicker: 'Research',
     title: 'Intelligence Lab',
     description:
-      'What shipLua implements today, what we want to investigate, and how we will report benchmarks.',
+      "What shipLua's AI and analytics do today, the questions we are still studying, and how we will publish results.",
     path: '/research',
   },
   roadmap: {
