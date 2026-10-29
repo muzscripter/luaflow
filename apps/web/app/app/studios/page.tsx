@@ -36,7 +36,10 @@ export default function StudiosPage() {
           <LogoMark className="size-6" />
         </Link>
         <div className="flex items-center gap-1">
-          <ThemeToggleButton className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg" />
+          <ThemeToggleButton
+            title="Theme"
+            className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg"
+          />
           <Button asChild size="sm" variant="secondary">
             <Link href="/app/new">
               <Plus aria-hidden />

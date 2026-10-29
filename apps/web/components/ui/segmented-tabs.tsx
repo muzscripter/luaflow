@@ -56,7 +56,7 @@ export function SegmentedTabs<T extends string>({
             <motion.span
               layoutId={pill}
               transition={{ type: 'spring', bounce: 0.15, duration: 0.35 }}
-              className="absolute inset-0 -z-10 rounded-[5px] bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line)]"
+              className="tab-pill absolute inset-0 -z-10 rounded-[5px] bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line)]"
             />
           ) : null}
           {tab.icon}
