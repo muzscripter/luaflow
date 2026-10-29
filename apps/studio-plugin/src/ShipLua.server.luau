@@ -207,6 +207,7 @@ local function renderUpdate()
 	if current.windows then
 		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
 		Ui.copyable(card, current.windows, true)
+		Ui.text(card, "Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.", { size = 12, dim = true })
 	end
 	if current.mac then
 		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })
