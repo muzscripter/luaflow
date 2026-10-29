@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  ROBLOX_RECONNECT_PROMPT,
-  type AnalyticsAccessRowDto,
-  type AnalyticsAccessState,
-} from '@luaflow/contracts';
+import type { AnalyticsAccessRowDto, AnalyticsAccessState } from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, CircleAlert, CircleDashed, Link2Off, Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -17,6 +13,7 @@ import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { useAnalyticsAccess } from '@/lib/insights';
 import { useLeavingForRedirect } from '@/lib/oauth-redirect';
+import { robloxOAuthStartBody } from '@/lib/roblox-oauth';
 
 const STATE: Record<
   AnalyticsAccessState,
@@ -94,11 +91,10 @@ function ReconnectAnalytics({ row }: { row: AnalyticsAccessRowDto }) {
     mutationFn: () =>
       apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
         method: 'POST',
-        body: {
+        body: robloxOAuthStartBody({
           projectId: row.project.id,
           returnTo: href(`/experiences/${row.project.id}/integration`),
-          prompt: ROBLOX_RECONNECT_PROMPT,
-        },
+        }),
         csrfToken,
       }),
     onSuccess: ({ authorizationUrl }) => go(authorizationUrl),
