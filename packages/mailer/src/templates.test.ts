@@ -6,6 +6,7 @@ import { DevOutboxMailer } from './dev-mailer.js';
 import {
   aiPausedEmail,
   invitationEmail,
+  newSignInEmail,
   passwordResetEmail,
   paymentFailedEmail,
   trialEndingEmail,
@@ -26,6 +27,22 @@ describe('email templates', () => {
     expect(mail.html).toContain('&lt;script&gt;');
     expect(mail.text).toContain('as an admin');
     expect(mail.subject).toContain('invited you to');
+  });
+
+  it('describes a new sign-in plainly without addresses', () => {
+    const mail = newSignInEmail({
+      to: 'a@example.com',
+      name: 'Ana <b>',
+      device: 'Chrome on Windows',
+      at: new Date('2026-10-29T14:05:00Z'),
+      url: 'https://app.example.com/forgot-password',
+    });
+    expect(mail.kind).toBe('new_sign_in');
+    expect(mail.subject).toBe('New sign-in to your shipLua account');
+    expect(mail.text).toContain('Chrome on Windows');
+    expect(mail.text).toContain('October 29, 2026');
+    expect(mail.text).toContain('https://app.example.com/forgot-password');
+    expect(mail.html).not.toContain('<b>');
   });
 
   it('includes the one-time link and its lifetime', () => {

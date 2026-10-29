@@ -438,6 +438,11 @@ class CoreModule {
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
               signupGate: access,
+              newDeviceAlerts: {
+                notifier: new MailAccountNotifier(deps.mailer, deps.config.appUrl),
+                onDeliveryError: (error) =>
+                  deps.logger.warn({ err: error }, 'new sign-in alert delivery failed'),
+              },
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },

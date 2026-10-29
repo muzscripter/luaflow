@@ -36,3 +36,9 @@ export {
   type IdentityProviderPort,
   type OidcClientOptions,
 } from './oidc.js';
+export {
+  type NewDeviceAlertOptions,
+  type NewSignInNotice,
+  type NewSignInNotifier,
+} from './new-device.js';
+export { describeDevice, networkOf, signInFingerprint } from './sign-in-device.js';

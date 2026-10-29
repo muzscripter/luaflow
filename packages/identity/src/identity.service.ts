@@ -26,6 +26,8 @@ import { banSubjects, deviceKeyFromId, findActiveBan, type BanKind } from './acc
 import { systemClock, type Clock } from './clock.js';
 import { toSessionSummary } from './mappers.js';
 import type { SecondFactor } from './mfa.service.js';
+import { noteSignInDevice, type NewDeviceAlertOptions } from './new-device.js';
+import { describeDevice } from './sign-in-device.js';
 
 export interface IdentityServiceOptions {
   sessionTtlDays: number;
@@ -37,6 +39,8 @@ export interface IdentityServiceOptions {
   secondFactor?: SecondFactor;
   /** How long a pending two-step sign-in waits for its code. Defaults to 10 minutes. */
   mfaChallengeTtlMs?: number;
+  /** Emails the account owner when a sign-in comes from a new device and network. */
+  newDeviceAlerts?: NewDeviceAlertOptions;
   /** Decides whether a new account may be created (invite-only sign-up, referrals). */
   signupGate?: SignupGate;
   clock?: Clock;
@@ -281,7 +285,9 @@ export class IdentityService {
     mfaMethod: string | null,
   ): Promise<IssuedSession> {
     await this.assertNetworkAllowed(request);
-    return this.db.$transaction(async (tx) => {
+    const alerts = this.options.newDeviceAlerts;
+    const now = this.clock();
+    const { issued, newDevice } = await this.db.$transaction(async (tx) => {
       const fresh = await tx.user.update({
         where: { id: userId },
         data: { failedLoginCount: 0, lockedUntil: null },
@@ -293,19 +299,40 @@ export class IdentityService {
         throw new AppError('unauthenticated', INVALID_CREDENTIALS);
       }
       const issued = await this.createSession(tx, fresh, request, mfaMethod !== null);
+      const newDevice = alerts
+        ? await noteSignInDevice(tx, {
+            userId,
+            request,
+            now,
+            rememberDays: alerts.rememberDays ?? 90,
+            maxPerDay: alerts.maxPerDay ?? 3,
+          })
+        : false;
+      const metadata = {
+        ...(mfaMethod ? { mfa: mfaMethod } : {}),
+        ...(newDevice ? { newDevice: true } : {}),
+      };
       await this.audit.record(
         {
           actor: { type: 'USER', userId },
           action: 'auth.login.succeeded',
           targetType: 'session',
           targetId: issued.sessionId,
-          ...(mfaMethod ? { metadata: { mfa: mfaMethod } } : {}),
+          ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
           request,
         },
         tx,
       );
-      return issued;
+      return { issued, newDevice };
     });
+    if (alerts && newDevice) {
+      // After the commit, and never awaited: a slow or failing mail server must not hold up or
+      // undo the sign-in.
+      alerts.notifier
+        .newSignIn(issued.user, { device: describeDevice(request.userAgent), at: now })
+        .catch((error: unknown) => alerts.onDeliveryError?.(error));
+    }
+    return issued;
   }
 
   /**

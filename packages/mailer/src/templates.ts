@@ -85,6 +85,36 @@ export function passwordResetEmail(input: {
   );
 }
 
+/** Security notice: a sign-in from a device and network this account has not used lately. */
+export function newSignInEmail(input: {
+  to: string;
+  name: string;
+  device: string;
+  at: Date;
+  url: string;
+}) {
+  const when = `${input.at.toLocaleString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  })} UTC`;
+  return message(
+    'new_sign_in',
+    input.to,
+    'New sign-in to your shipLua account',
+    `New sign-in, ${input.name}`,
+    [
+      `Your shipLua account was just signed in to from ${input.device} on a network we have not seen for this account recently (${when}).`,
+      'If this was you, you do not need to do anything.',
+      'If it was not you, reset your password now. Resetting signs you out of every device. Then turn on two-step sign-in in Account settings.',
+    ],
+    { label: 'Reset my password', url: input.url },
+  );
+}
+
 export function invitationEmail(input: {
   to: string;
   orgName: string;

@@ -1,6 +1,7 @@
-import type { AccountNotifier } from '@luaflow/identity';
+import type { AccountNotifier, NewSignInNotice, NewSignInNotifier } from '@luaflow/identity';
 import {
   invitationEmail,
+  newSignInEmail,
   passwordResetEmail,
   verificationEmail,
   type Mailer,
@@ -34,7 +35,7 @@ export class MailInvitationNotifier implements InvitationNotifier {
   }
 }
 
-export class MailAccountNotifier implements AccountNotifier {
+export class MailAccountNotifier implements AccountNotifier, NewSignInNotifier {
   constructor(
     private readonly mailer: Mailer,
     private readonly appUrl: string,
@@ -62,6 +63,19 @@ export class MailAccountNotifier implements AccountNotifier {
         name: user.displayName,
         url: link(this.appUrl, '/reset-password', token),
         validForMs,
+      }),
+    );
+  }
+
+  /** Points at "Forgot password": resetting signs every device out, without needing a studio. */
+  newSignIn(user: { email: string; displayName: string }, notice: NewSignInNotice) {
+    return this.mailer.send(
+      newSignInEmail({
+        to: user.email,
+        name: user.displayName,
+        device: notice.device,
+        at: notice.at,
+        url: `${this.appUrl}/forgot-password`,
       }),
     );
   }

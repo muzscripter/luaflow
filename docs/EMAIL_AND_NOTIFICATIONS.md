@@ -2,14 +2,15 @@
 
 ## What exists
 
-| Email                                                   | When                                                   | Status                                                     |
-| ------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- |
-| Confirm email, password reset, invitation, contact form | Account flows                                          | Live (needs `SMTP_URL`)                                    |
-| Payment failed                                          | `invoice.payment_failed` (first failure only)          | Built, off by default                                      |
-| Trial ending                                            | `customer.subscription.trial_will_end` (3 days before) | Built, off by default                                      |
-| Subscription ended                                      | `customer.subscription.deleted`                        | Built, off by default                                      |
-| Hosted AI on hold                                       | `charge.dispute.created`                               | Built, off by default                                      |
-| Low credits                                             | —                                                      | Template only; not sent yet (needs a once-per-period rule) |
+| Email                                                   | When                                                                                        | Status                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Confirm email, password reset, invitation, contact form | Account flows                                                                               | Live (needs `SMTP_URL`)                                    |
+| New sign-in alert                                       | Sign-in from a device and network not seen for 90 days (not the first sign-in; max 3 a day) | Live (needs `SMTP_URL`)                                    |
+| Payment failed                                          | `invoice.payment_failed` (first failure only)                                               | Built, off by default                                      |
+| Trial ending                                            | `customer.subscription.trial_will_end` (3 days before)                                      | Built, off by default                                      |
+| Subscription ended                                      | `customer.subscription.deleted`                                                             | Built, off by default                                      |
+| Hosted AI on hold                                       | `charge.dispute.created`                                                                    | Built, off by default                                      |
+| Low credits                                             | —                                                                                           | Template only; not sent yet (needs a once-per-period rule) |
 
 Billing emails go only to verified studio owners and are sent after the payment change has been
 saved; a failed email never fails the webhook. They are switched on with `BILLING_EMAILS=true`,

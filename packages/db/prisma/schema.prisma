@@ -61,12 +61,32 @@ model User {
   marketAlerts      MarketAlert[]
   studioPreferences StudioPreference[]
   gameAccessLimits  GameAccessLimit[]
+  signInDevices     SignInDevice[]
   projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
   inboxMessages     InboxMessage[]
 
   @@unique([email])
   @@unique([username])
   @@map("users")
+}
+
+/// Where a user has signed in from, so a sign-in from somewhere new can be emailed. Only a
+/// SHA-256 of (user id, browser family, OS family, /24 or /48 network) is kept: no IP address,
+/// no full user agent.
+model SignInDevice {
+  id          String    @id @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  fingerprint Bytes
+  firstSeenAt DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt  DateTime  @map("last_seen_at") @db.Timestamptz(3)
+  /// When a "new sign-in" email last went out for this fingerprint (alerts are rate-limited).
+  alertedAt   DateTime? @map("alerted_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, fingerprint])
+  @@index([userId, alertedAt])
+  @@map("sign_in_devices")
 }
 
 model PasswordCredential {

@@ -264,3 +264,32 @@ describe('malformed requests', () => {
     expect(huge.json()).toMatchObject({ error: { code: 'payload_too_large' } });
   });
 });
+
+describe('new sign-in alerts', () => {
+  const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0';
+  const loginFrom = (email: string, remoteAddress: string) =>
+    t.http.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      remoteAddress,
+      headers: { origin: WEB_ORIGIN, 'content-type': 'application/json', 'user-agent': FIREFOX },
+      payload: { email, password: PASSWORD },
+    });
+
+  it('emails the owner about a new device and network, but not on the first sign-in', async () => {
+    const client = await signup(t);
+    expect((await loginFrom(client.email, '203.0.113.10')).statusCode).toBe(200);
+    expect((await loginFrom(client.email, '203.0.113.11')).statusCode).toBe(200);
+    expect(t.mailer.last(client.email, 'new_sign_in')).toBeUndefined();
+
+    expect((await loginFrom(client.email, '198.51.100.30')).statusCode).toBe(200);
+    const alert = t.mailer.last(client.email, 'new_sign_in');
+    expect(alert?.subject).toBe('New sign-in to your shipLua account');
+    expect(alert?.text).toContain('Firefox on Linux');
+    expect(alert?.text).not.toContain('198.51.100');
+    expect(alert?.text).toContain('/forgot-password');
+
+    const stored = await t.db.signInDevice.findMany({ where: { userId: client.userId } });
+    expect(stored).toHaveLength(2);
+  });
+});
