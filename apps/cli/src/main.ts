@@ -3,6 +3,7 @@ import { Bridge, loadBridgeCode } from './bridge.js';
 import { aiCommand, chatCommand } from './chat-command.js';
 import { readConfig, type CliConfig } from './config.js';
 import { StdioMcpServer } from './mcp-stdio.js';
+import { latestCli, readState, rememberPluginVersion, updateNotice } from './notices.js';
 import { say, useStderrForPeople, warn } from './output.js';
 import { Remote } from './remote.js';
 import { setupFunnel } from './setup-funnel.js';
@@ -41,12 +42,21 @@ Own AI mode: ANTHROPIC_API_KEY (sent only to Anthropic) or SHIPLUA_AI_CLI (e.g. 
 async function startBridge(
   config: CliConfig,
   remote: Remote,
-): Promise<{ bridge: Bridge; code: string; listening: boolean; close: () => Promise<void> }> {
+  knownLatest?: string,
+): Promise<{
+  bridge: Bridge;
+  code: string;
+  listening: boolean;
+  close: () => Promise<void>;
+  cliUpdate: () => string | null;
+}> {
   const code = loadBridgeCode(config.home);
-  let latest: string | null = null;
+  let latest: string | null = knownLatest ?? null;
   const bridge = new Bridge(code, {
     info: () => ({ version: CLI_VERSION, ...(latest ? { latest } : {}) }),
+    onPluginVersion: (version) => rememberPluginVersion(config.home, version),
   });
+  let warned = false;
   let listening = true;
   let server: Awaited<ReturnType<Bridge['listen']>> | null = null;
   try {
@@ -61,13 +71,20 @@ async function startBridge(
     );
   }
   // Updates itself only while nothing is in flight; the new version runs on the next start.
+  // When it can't (not installed by the shipLua installer, a bad download), it says so once.
   const check = async () => {
     try {
       const versions = await remote.versions();
       latest = versions.cli.version;
       if (isNewer(versions.cli.version, CLI_VERSION) && bridge.idleFor(IDLE_BEFORE_UPDATE_MS)) {
         const line = await updateCli(config, remote, versions, process.argv[1] ?? '');
-        if (line.status === 'updated') warn(line.message);
+        if (line.status === 'updated') {
+          warn(line.message);
+          latest = CLI_VERSION;
+        } else if (!warned) {
+          warned = true;
+          warn(line.message);
+        }
       }
     } catch {
       // Offline or the site is down: try again later.
@@ -82,7 +99,13 @@ async function startBridge(
       server.closeAllConnections();
       server = null;
     });
-  return { bridge, code, listening, close };
+  return {
+    bridge,
+    code,
+    listening,
+    close,
+    cliUpdate: () => updateNotice(latest ?? undefined),
+  };
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -90,18 +113,25 @@ async function main(argv: string[]): Promise<number> {
   const remote = new Remote(config);
   const invokedAs = basename(argv[1] ?? '');
   const [command, sub] = invokedAs.startsWith('shiplua-mcp') ? ['mcp'] : argv.slice(2);
+  // Once a day at most: is a newer shiplua out? Said on stderr so it never mixes with output.
+  const quiet = command === 'update' || command === '--version' || command === '-v';
+  const latest = quiet ? undefined : await latestCli(config.home, remote);
+  const notice = updateNotice(latest);
+  if (notice) warn(notice);
   switch (command) {
     case 'mcp': {
       useStderrForPeople();
-      const { bridge, code, listening } = await startBridge(config, remote);
+      const { bridge, code, listening, cliUpdate } = await startBridge(config, remote, latest);
       if (listening) warn(`shipLua bridge on 127.0.0.1:${config.bridgePort}. Studio code: ${code}`);
       const server = new StdioMcpServer(
-        [...studioTools(bridge), ...setupTools(config, bridge, remote, process.cwd())],
+        [...studioTools(bridge, cliUpdate), ...setupTools(config, bridge, remote, process.cwd())],
         {
           name: 'shiplua-studio',
           title: 'shipLua Studio',
           version: CLI_VERSION,
-          instructions: INSTRUCTIONS,
+          instructions: notice
+            ? `${INSTRUCTIONS}\n${notice} (this is ${CLI_VERSION}): tell the person once.`
+            : INSTRUCTIONS,
         },
       );
       await server.start();
@@ -110,7 +140,7 @@ async function main(argv: string[]): Promise<number> {
       break;
     }
     case 'bridge': {
-      const { bridge, code, listening } = await startBridge(config, remote);
+      const { bridge, code, listening } = await startBridge(config, remote, latest);
       if (!listening) return 1;
       say(`In Roblox Studio: shipLua panel › Agent › Connect AI tools, then enter ${code}`);
       say(
@@ -139,12 +169,15 @@ async function main(argv: string[]): Promise<number> {
           {
             // Started only when chat runs its own agent loop, not before handing off to an AI CLI.
             tools: async () => {
-              started = await startBridge(config, remote);
+              started = await startBridge(config, remote, latest);
               if (started.listening) {
                 say(`Studio: shipLua panel › Agent › Connect AI tools, code ${started.code}`);
               }
-              const { bridge } = started;
-              return [...studioTools(bridge), ...setupTools(config, bridge, remote, process.cwd())];
+              const { bridge, cliUpdate } = started;
+              return [
+                ...studioTools(bridge, cliUpdate),
+                ...setupTools(config, bridge, remote, process.cwd()),
+              ];
             },
             // Frees the port so the AI CLI's own `shiplua mcp` can serve the plugin.
             release: async () => {
@@ -171,7 +204,8 @@ async function main(argv: string[]): Promise<number> {
       const versions = await remote.versions();
       for (const line of await updateSdk(process.cwd(), remote, versions)) say(line.message);
       say((await updateCli(config, remote, versions, argv[1] ?? '')).message);
-      say(pluginLine(versions, null).message);
+      // The plugin version the bridge last saw; unknown until Studio has connected once.
+      say(pluginLine(versions, readState(config.home).pluginVersion ?? null).message);
       return 0;
     }
     case '--version':

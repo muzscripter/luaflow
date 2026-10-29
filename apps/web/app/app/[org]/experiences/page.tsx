@@ -14,6 +14,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { RestoreGameButton } from '@/components/app/restore-game-button';
 import { gameDisplayName } from '@luaflow/contracts';
+import { Skeleton } from '@/components/dash/skeleton';
+import { EmptyState } from '@/components/states';
 
 const TABS = [
   { value: 'yours', label: 'Your games' },
@@ -56,13 +58,26 @@ function ExperiencesView() {
         ) : (
           <>
             <PendingExperiences />
-            <QueryState query={projects}>
+            <QueryState query={projects} loading={<GameCardsSkeleton />}>
               {(items) => {
                 const active = items.filter((p) => p.status !== 'ARCHIVED');
                 const archived = items.filter((p) => p.status === 'ARCHIVED');
                 return (
                   <>
-                    {active.length === 0 ? <SamplePreview /> : <GameCards projects={active} />}
+                    {active.length === 0 ? (
+                      <div className="space-y-4">
+                        <EmptyState
+                          brand
+                          title="Add your first game"
+                          action={<AddGameButton label="Add your first game" />}
+                        >
+                          Connect a Roblox game to see its players, health and code reviews here.
+                        </EmptyState>
+                        <SamplePreview />
+                      </div>
+                    ) : (
+                      <GameCards projects={active} />
+                    )}
                     {archived.length > 0 ? (
                       <details className="group mt-8">
                         <summary className="cursor-pointer text-sm font-medium text-fg-2 select-none hover:text-fg">
@@ -99,5 +114,22 @@ export default function ExperiencesPage() {
     <Suspense>
       <ExperiencesView />
     </Suspense>
+  );
+}
+
+/** Loading: the shape of the game cards, so the page doesn't jump when they arrive. */
+function GameCardsSkeleton() {
+  return (
+    <ul aria-label="Loading games" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="overflow-hidden rounded-lg bg-surface hairline">
+          <Skeleton className="aspect-[16/9] w-full rounded-none" />
+          <div className="grid grid-cols-2 gap-3 p-3">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

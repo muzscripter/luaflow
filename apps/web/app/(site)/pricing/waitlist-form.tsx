@@ -1,7 +1,7 @@
 'use client';
 
 import type { BillingCatalogDto, WaitlistPlan } from '@luaflow/contracts';
-import { Check } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { formText } from '@/lib/form';
@@ -156,6 +156,7 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
             </p>
           ) : null}
           <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
+            {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
             {pending ? 'Joining…' : 'Join the waitlist'}
           </Button>
         </form>

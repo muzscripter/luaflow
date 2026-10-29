@@ -16,6 +16,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys, useMe } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
+import { setSessionHint } from '@/lib/session-hint';
 
 export function LoginForm() {
   const router = useRouter();
@@ -24,7 +25,7 @@ export function LoginForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(() => oauthErrorMessage(params.get('error')));
   const [challenge, setChallenge] = useState<string | null>(null);
-  const me = useMe();
+  const me = useMe({ publicPage: true });
   const [switching, setSwitching] = useState(false);
 
   // Signing in with Roblox on an account with two-step sign-in comes back here with
@@ -43,6 +44,7 @@ export function LoginForm() {
 
   function finish(auth: AuthResponse) {
     queryClient.setQueryData(keys.me, auth);
+    setSessionHint(true);
     router.replace(safeNext(params.get('next')));
   }
 
@@ -98,6 +100,7 @@ export function LoginForm() {
               .catch(() => undefined)
               .finally(() => {
                 queryClient.setQueryData(keys.me, null);
+                setSessionHint(false);
                 setSwitching(true);
                 setPending(false);
               });

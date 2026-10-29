@@ -20,7 +20,7 @@ import { keys, useMe } from '@/lib/queries';
 export function AcceptInvitation() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const me = useMe();
+  const me = useMe({ publicPage: true });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

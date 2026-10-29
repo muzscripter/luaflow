@@ -219,7 +219,7 @@ export default async function PricingPage() {
                 key={item.q}
                 className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-fg">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-sm font-medium text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent">
                   {item.q}
                   <span aria-hidden className="text-fg-3 transition-transform group-open:rotate-45">
                     +

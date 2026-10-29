@@ -53,26 +53,22 @@ describe('API origin', () => {
 });
 
 describe('content security policy', () => {
-  it('does not advertise localhost on cached public pages', () => {
+  it('uses a nonce for every page and never allows script unsafe-inline', () => {
     const csp = contentSecurityPolicy({
       nonce: 'abc',
       nodeEnv: 'production',
       apiOrigin: undefined,
-      variant: 'public',
     });
     expect(csp).toContain("connect-src 'self'");
     expect(csp).not.toContain('localhost');
-    expect(csp).toContain("script-src 'self' 'unsafe-inline'");
-    expect(csp).not.toContain('nonce-');
+    expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
   });
 
-  it('uses a nonce for the signed-in app', () => {
-    const csp = contentSecurityPolicy({
-      nonce: 'abc',
-      nodeEnv: 'production',
-      variant: 'nonce',
-    });
-    expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
-    expect(csp).not.toContain('localhost');
+  it('allows eval only in development', () => {
+    const prod = contentSecurityPolicy({ nonce: 'n', nodeEnv: 'production' });
+    const dev = contentSecurityPolicy({ nonce: 'n', nodeEnv: 'development' });
+    expect(prod).not.toContain('unsafe-eval');
+    expect(dev).toContain('unsafe-eval');
   });
 });

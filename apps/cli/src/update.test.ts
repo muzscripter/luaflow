@@ -94,5 +94,7 @@ describe('shiplua update', () => {
 
     expect(pluginLine(versions, '0.7.0').message).toContain('restart Roblox Studio');
     expect(pluginLine(versions, '0.8.0').status).toBe('current');
+    // Unknown version (Studio never connected): no "reinstall", just how to compare.
+    expect(pluginLine(versions, null).message).toContain('bottom of the shipLua panel');
   });
 });
