@@ -67,6 +67,11 @@ export interface ConnectionsServiceOptions {
   scheduler: DiscoveryScheduler;
   oauthFlowTtlMs?: number;
   clock?: () => Date;
+  /** Warnings and counts without tokens or secrets. */
+  logger?: {
+    warn(fields: Record<string, unknown>, message: string): void;
+    info?(fields: Record<string, unknown>, message: string): void;
+  };
 }
 
 export interface OAuthCallbackResult {
@@ -77,6 +82,12 @@ export interface OAuthCallbackResult {
 const NOT_FOUND = 'Connection not found.';
 /** Scope-row name for a universe picked on Roblox's OAuth consent screen. */
 const GRANTED_UNIVERSE_SCOPE = 'oauth:granted-universe';
+/** Marker row: Roblox said the grant covers every experience the account can reach. */
+export const GRANTED_ALL_SCOPE = 'oauth:granted-universe:all';
+
+/** What Roblox said was picked: a list, "all", or nothing usable (the stored rows are kept). */
+type Granted =
+  { kind: 'list'; ids: string[] } | { kind: 'all' } | { kind: 'unknown'; code: string };
 const REFRESH_MARGIN_MS = 60_000;
 const ACCESS_LOCK_TIMEOUT_MS = 45_000;
 
@@ -135,6 +146,7 @@ export class ConnectionsService {
   private readonly scheduler: DiscoveryScheduler;
   private readonly flowTtlMs: number;
   private readonly clock: () => Date;
+  private readonly logger: ConnectionsServiceOptions['logger'] | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -147,6 +159,7 @@ export class ConnectionsService {
     this.scheduler = options.scheduler;
     this.flowTtlMs = options.oauthFlowTtlMs ?? 10 * 60_000;
     this.clock = options.clock ?? (() => new Date());
+    this.logger = options.logger ?? null;
   }
 
   options(): ConnectionOptionsDto {
@@ -329,10 +342,7 @@ export class ConnectionsService {
     const scopes = parseScopeString(tokens.scope);
     // The experiences picked on Roblox's consent screen. Best effort: discovery asks again.
     const accessToken = tokens.accessToken;
-    const granted = await roblox
-      .grantedUniverses(accessToken)
-      .then((ids) => (ids === 'all' ? [] : ids))
-      .catch(() => [] as string[]);
+    const granted = await readGranted(roblox.grantedUniverses(accessToken));
     const connectionId = await withTenant(this.db, orgId, async (tx) => {
       // Reconnecting the same Roblox account refreshes the existing connection.
       const existing = await tx.connection.findFirst({
@@ -347,7 +357,14 @@ export class ConnectionsService {
       const id = existing?.id ?? uuidv7();
       if (existing) {
         await destroySecrets(tx, orgId, id);
-        await tx.connectionScope.deleteMany({ where: { orgId, connectionId: id } });
+        // Scopes are replaced below; what was picked on Roblox stays unless Roblox says otherwise.
+        await tx.connectionScope.deleteMany({
+          where: {
+            orgId,
+            connectionId: id,
+            scope: { notIn: [GRANTED_UNIVERSE_SCOPE, GRANTED_ALL_SCOPE] },
+          },
+        });
         await tx.connection.update({
           where: { id },
           data: {
@@ -390,17 +407,18 @@ export class ConnectionsService {
       });
       // The experience the member started from, plus every experience already in the studio that
       // they picked on Roblox, so a game chosen there never goes missing here.
-      const picked = granted.length
-        ? await tx.project.findMany({
-            where: {
-              orgId,
-              deletedAt: null,
-              status: 'ACTIVE',
-              robloxUniverseId: { in: granted.map((universeId) => BigInt(universeId)) },
-            },
-            select: { id: true },
-          })
-        : [];
+      const picked =
+        granted.kind === 'list' && granted.ids.length
+          ? await tx.project.findMany({
+              where: {
+                orgId,
+                deletedAt: null,
+                status: 'ACTIVE',
+                robloxUniverseId: { in: granted.ids.map((universeId) => BigInt(universeId)) },
+              },
+              select: { id: true },
+            })
+          : [];
       const linkIds = new Set(picked.map((project) => project.id));
       if (flow.projectId) linkIds.add(flow.projectId);
       for (const projectId of linkIds) {
@@ -428,6 +446,7 @@ export class ConnectionsService {
       );
       return id;
     });
+    await this.logGrant('Roblox connection saved', orgId, connectionId, granted);
     await this.scheduler.scheduleDiscovery(orgId, connectionId, userId);
     return { redirectTo: `${flow.redirectAfter}?connected=${connectionId}` };
   }
@@ -822,17 +841,30 @@ export class ConnectionsService {
       return { connection: found, projects: links.map((link) => link.project) };
     });
     const credential = await this.getAccessCredential(orgId, connectionId);
-    const grantedUniverses =
-      connection.method === 'ROBLOX_OAUTH'
-        ? await credential.use((c) =>
-            c.kind === 'oauth' ? roblox.grantedUniverses(c.accessToken) : Promise.resolve([]),
-          )
-        : null;
-    if (Array.isArray(grantedUniverses)) {
-      const ids = grantedUniverses;
-      await withTenant(this.db, orgId, (tx) =>
-        this.writeGrantedUniverses(tx, orgId, connectionId, ids),
+    let grantedUniverses: string[] | 'all' | null = null;
+    if (connection.method === 'ROBLOX_OAUTH') {
+      const granted = await readGranted(
+        credential.use((c) =>
+          c.kind === 'oauth' ? roblox.grantedUniverses(c.accessToken) : Promise.resolve([]),
+        ),
       );
+      await withTenant(this.db, orgId, (tx) =>
+        this.writeGrantedUniverses(tx, orgId, connectionId, granted),
+      );
+      await this.logGrant('Roblox grant checked', orgId, connectionId, granted);
+      // Roblox did not answer: judge with what was stored from the last answer.
+      grantedUniverses =
+        granted.kind === 'all'
+          ? 'all'
+          : granted.kind === 'list'
+            ? granted.ids
+            : connection.scopes.some((s) => s.scope === GRANTED_ALL_SCOPE)
+              ? 'all'
+              : connection.scopes.flatMap((s) =>
+                  s.scope === GRANTED_UNIVERSE_SCOPE && s.robloxUniverseId !== null
+                    ? [s.robloxUniverseId.toString()]
+                    : [],
+                );
     }
     const now = this.clock();
     const results: CapabilityStatusDto[] = [];
@@ -952,24 +984,104 @@ export class ConnectionsService {
   }
 
   /**
-   * Replaces the experiences picked on Roblox's consent screen, stored as scope rows named
-   * GRANTED_UNIVERSE_SCOPE (no capability rule uses that name). They list games ready to add.
+   * Stores what was picked on Roblox's consent screen as scope rows (no capability rule uses
+   * these names); they list games ready to add. A list replaces the rows; "all" adds a marker
+   * and keeps them; an unusable answer changes nothing.
    */
   private async writeGrantedUniverses(
     tx: TransactionClient,
     orgId: string,
     connectionId: string,
-    universeIds: readonly string[],
+    granted: Granted,
   ) {
+    if (granted.kind === 'unknown') return;
+    if (granted.kind === 'all') {
+      await tx.connectionScope.deleteMany({
+        where: { orgId, connectionId, scope: GRANTED_ALL_SCOPE },
+      });
+      await this.writeScopes(tx, orgId, connectionId, [
+        { scope: GRANTED_ALL_SCOPE, universeId: null },
+      ]);
+      return;
+    }
     await tx.connectionScope.deleteMany({
-      where: { orgId, connectionId, scope: GRANTED_UNIVERSE_SCOPE },
+      where: { orgId, connectionId, scope: { in: [GRANTED_UNIVERSE_SCOPE, GRANTED_ALL_SCOPE] } },
     });
     await this.writeScopes(
       tx,
       orgId,
       connectionId,
-      universeIds.map((universeId) => ({ scope: GRANTED_UNIVERSE_SCOPE, universeId })),
+      granted.ids.map((universeId) => ({ scope: GRANTED_UNIVERSE_SCOPE, universeId })),
     );
+  }
+
+  private logInfo(fields: Record<string, unknown>, message: string) {
+    if (this.logger?.info) this.logger.info(fields, message);
+    else this.logger?.warn(fields, message);
+  }
+
+  /** Counts only: never tokens, codes or game names. */
+  private async logGrant(message: string, orgId: string, connectionId: string, granted: Granted) {
+    if (!this.logger) return;
+    const linked = await withTenant(this.db, orgId, (tx) =>
+      tx.projectConnection.findMany({
+        where: { orgId, connectionId },
+        select: { project: { select: { robloxOwnerKind: true } } },
+      }),
+    );
+    const ownerTypes = [
+      ...new Set(linked.map((l) => l.project.robloxOwnerKind ?? 'unknown')),
+    ].sort();
+    const fields = {
+      connectionId,
+      grantedCount: granted.kind === 'list' ? granted.ids.length : null,
+      all: granted.kind === 'all',
+      ownerTypes,
+    };
+    if (granted.kind === 'unknown') {
+      this.logger.warn(
+        { ...fields, robloxError: granted.code },
+        `${message}; Roblox did not list the picked games, kept the stored list`,
+      );
+    } else {
+      this.logInfo(fields, message);
+    }
+  }
+
+  /**
+   * Games an "all" grant covers, for Found on Roblox: the Roblox account's own games and those
+   * of groups that own games already in the studio. Empty when Roblox can't list them.
+   */
+  async universesForAllGrant(orgId: string, connectionId: string): Promise<string[]> {
+    const roblox = this.roblox;
+    if (!roblox?.ownerUniverses) return [];
+    const { connection, groups } = await withTenant(this.db, orgId, async (tx) => ({
+      connection: await tx.connection.findFirst({ where: { id: connectionId, orgId } }),
+      groups: await tx.project.findMany({
+        where: { orgId, deletedAt: null, robloxOwnerKind: 'group', robloxOwnerId: { not: null } },
+        select: { robloxOwnerId: true },
+        distinct: ['robloxOwnerId'],
+      }),
+    }));
+    if (!connection?.robloxOwnerUserId) return [];
+    const owners = [
+      { kind: 'user' as const, id: connection.robloxOwnerUserId.toString() },
+      ...groups.map((g) => ({ kind: 'group' as const, id: String(g.robloxOwnerId) })),
+    ];
+    const lists = await Promise.all(
+      owners.map((owner) => roblox.ownerUniverses!(owner).catch(() => [] as string[])),
+    );
+    const ids = [...new Set(lists.flat())];
+    this.logInfo(
+      {
+        connectionId,
+        grantedCount: ids.length,
+        all: true,
+        ownerTypes: [...new Set(owners.map((o) => o.kind))],
+      },
+      'Roblox "all" grant listed',
+    );
+    return ids;
   }
 
   private async writeScopes(
@@ -982,7 +1094,11 @@ export class ConnectionsService {
     if (replace) {
       // Granted universes come from a different Roblox call and are kept.
       await tx.connectionScope.deleteMany({
-        where: { orgId, connectionId, scope: { not: GRANTED_UNIVERSE_SCOPE } },
+        where: {
+          orgId,
+          connectionId,
+          scope: { notIn: [GRANTED_UNIVERSE_SCOPE, GRANTED_ALL_SCOPE] },
+        },
       });
     }
     if (scopes.length === 0) {
@@ -1051,4 +1167,14 @@ async function introspect(roblox: RobloxPort, apiKey: string): Promise<ApiKeyInf
     );
   }
   return info;
+}
+
+/** Roblox's answer about picked games; an error keeps what was stored. */
+async function readGranted(answer: Promise<string[] | 'all'>): Promise<Granted> {
+  try {
+    const ids = await answer;
+    return ids === 'all' ? { kind: 'all' } : { kind: 'list', ids };
+  } catch (error) {
+    return { kind: 'unknown', code: error instanceof RobloxApiError ? error.code : 'unavailable' };
+  }
 }

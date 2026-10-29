@@ -141,6 +141,17 @@ const EnvSchema = z.object({
   // Market: where public numbers for tracked Roblox games come from. Off until turned on, because
   // the worker then polls Roblox's public endpoints (docs/research/MARKET_DATA_SOURCES.md).
   MARKET_SOURCE: z.enum(['roblox', 'demo', 'off']).default('off'),
+  // Trend insights leave out mega games: the top N by weekly average, or any at this average.
+  MARKET_MEGA_TOP: z.coerce.number().int().min(1).max(10_000).default(100),
+  MARKET_MEGA_AVG: z.coerce.number().min(1).default(20_000),
+  // Daily AI trend cards: one model call a day on the server's ANTHROPIC_API_KEY. The daily
+  // token cap is hard (0 turns the cards off); the output cap bounds the one answer.
+  MARKET_BRIEF_DAILY_TOKENS: z.coerce.number().int().min(0).max(1_000_000).default(20_000),
+  MARKET_BRIEF_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(200).max(8_000).default(1_500),
+  MARKET_BRIEF_MODEL: z
+    .string()
+    .regex(/^[a-z0-9.-]{3,64}$/)
+    .default('claude-haiku-5-5'),
 
   // Credits. With metering on, every hosted AI job holds studio credits before it starts and
   // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
@@ -250,6 +261,9 @@ export interface AppConfig {
     contactInbox: string | undefined;
     showcaseSource: 'roblox' | 'demo' | 'off';
     marketSource: 'roblox' | 'demo' | 'off';
+    marketMegaTop: number;
+    marketMegaAvg: number;
+    marketBrief: { dailyTokens: number; maxOutputTokens: number; model: string };
   };
   billing: {
     /** Per-plan game and studio limits that replace the plan catalog's. */
@@ -498,6 +512,13 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       contactInbox: env.CONTACT_INBOX,
       showcaseSource: env.SHOWCASE_SOURCE,
       marketSource: env.MARKET_SOURCE,
+      marketMegaTop: env.MARKET_MEGA_TOP,
+      marketMegaAvg: env.MARKET_MEGA_AVG,
+      marketBrief: {
+        dailyTokens: env.MARKET_BRIEF_DAILY_TOKENS,
+        maxOutputTokens: env.MARKET_BRIEF_MAX_OUTPUT_TOKENS,
+        model: env.MARKET_BRIEF_MODEL,
+      },
     },
     billing: {
       planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,

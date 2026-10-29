@@ -48,7 +48,10 @@ export function CountUp({
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Touch devices show the final number at once: the count repaints the largest text on the
+    // page for nearly two seconds, which phones pay for in paint time and LCP.
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches)
+      return;
     if (!('IntersectionObserver' in window)) return;
     const final = formatCount(value, format, decimals);
     // Keep the SSR final value visible — never paint 0 before the animation starts.

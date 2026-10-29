@@ -6,18 +6,28 @@ import {
   type MarketGenreDto,
   type MarketQuery,
   type MarketResponse,
+  type MarketTrendCardDto,
+  type MarketTrendGameDto,
   type MarketTrendInsights,
   type MarketStudioDto,
+  MarketTrendCardSchema,
 } from '@luaflow/contracts';
 import type { DatabaseClient } from '@luaflow/db';
 import {
+  MEGA_AVG,
+  MEGA_TOP,
   MIN_COVERAGE,
   RISING_FLOOR,
+  foundEarly,
   growthScore,
   likeRatio,
+  megaThreshold,
   percentChange,
   risingBand,
+  risingBandDaily,
+  type GrowthBasis,
 } from './scoring.js';
+import { groupThemes, trendRising } from './trends.js';
 import { comparePeers } from './peers.js';
 import type { MarketSource } from './source.js';
 
@@ -56,8 +66,15 @@ export function gameDto(u: Row, now: Date, chartRank: number | null = null): Mar
     chartRank,
     updateDriven:
       u.robloxUpdatedAt !== null && now.getTime() - u.robloxUpdatedAt.getTime() < 7 * DAY_MS,
+    change1: percentChange(u.avg1, u.prior1),
+    basis: null,
+    tags: u.tags,
   };
 }
+
+/** Days until weekly comparisons exist: two full weeks of readings. */
+const WEEKLY_AFTER_DAYS = 14;
+const HISTORY_DAYS = 7;
 
 /**
  * Reads Market lists. Market is global public data: any signed-in person may read it, and it
@@ -65,13 +82,17 @@ export function gameDto(u: Row, now: Date, chartRank: number | null = null): Mar
  */
 export class MarketService {
   private readonly clock: () => Date;
+  private readonly megaTop: number;
+  private readonly megaAvg: number;
 
   constructor(
     private readonly db: DatabaseClient,
     private readonly source: MarketSource | null,
-    options: { clock?: () => Date } = {},
+    options: { clock?: () => Date; megaTop?: number; megaAvg?: number } = {},
   ) {
     this.clock = options.clock ?? (() => new Date());
+    this.megaTop = options.megaTop ?? MEGA_TOP;
+    this.megaAvg = options.megaAvg ?? MEGA_AVG;
   }
 
   private get isDemo() {
@@ -109,12 +130,20 @@ export class MarketService {
     switch (query.list) {
       case 'rising':
       case 'small-rising': {
-        const rows = (await scored()).filter((u) => risingBand(u) === query.list);
-        rows.sort(
-          (a, b) =>
-            growthScore(b.avg7 ?? 0, b.prior7 ?? 0) - growthScore(a.avg7 ?? 0, a.prior7 ?? 0),
-        );
-        response.games = rows.slice(0, query.limit).map((u) => gameDto(u, now));
+        const all = await scored();
+        let basis: GrowthBasis = '7d';
+        let rows = all.filter((u) => risingBand(u) === query.list);
+        // No comparable week yet: rank on today against yesterday until there is one.
+        if (rows.length === 0) {
+          basis = '24h';
+          rows = all.filter((u) => risingBandDaily(u) === query.list);
+        }
+        const growth = (u: Row) =>
+          basis === '7d'
+            ? growthScore(u.avg7 ?? 0, u.prior7 ?? 0)
+            : growthScore(u.avg1 ?? 0, u.prior1 ?? 0);
+        rows.sort((a, b) => growth(b) - growth(a));
+        response.games = rows.slice(0, query.limit).map((u) => ({ ...gameDto(u, now), basis }));
         response.genres = await this.genres(now);
         break;
       }
@@ -153,7 +182,7 @@ export class MarketService {
             robloxCreatedAt: { gt: new Date(now.getTime() - 28 * DAY_MS) },
             playing: { not: null },
           },
-          orderBy: [{ avg7: { sort: 'desc', nulls: 'last' } }, { playing: 'desc' }],
+          orderBy: [{ robloxCreatedAt: 'desc' }, { playing: 'desc' }],
           take: query.limit,
         });
         response.games = rows.map((u) => gameDto(u, now));
@@ -253,70 +282,170 @@ export class MarketService {
       .sort((a, b) => b.avg7 - a.avg7);
   }
 
-  /** Reads stored observations only. Never calls a discovery source or substitutes demo data. */
+  /** The weekly average from which a game counts as mega and is left out of trends. */
+  async megaCutoff(): Promise<number> {
+    const nth = await this.db.marketUniverse.findFirst({
+      where: { hiddenAt: null, isDemo: false, avg7: { not: null } },
+      orderBy: { avg7: 'desc' },
+      skip: this.megaTop - 1,
+      select: { avg7: true },
+    });
+    return megaThreshold(nth?.avg7 ?? null, this.megaAvg);
+  }
+
+  /** Real games read in the last day that trend selection may consider. */
+  trendCandidates(now: Date): Promise<Row[]> {
+    return this.db.marketUniverse.findMany({
+      where: {
+        hiddenAt: null,
+        isDemo: false,
+        sampledAt: { gt: new Date(now.getTime() - DAY_MS) },
+        OR: [{ avg7: { gte: 25 } }, { avg1: { gte: 25 } }],
+      },
+      orderBy: { avg7: { sort: 'desc', nulls: 'last' } },
+      take: CANDIDATES,
+    });
+  }
+
+  /** Daily average players per game for the last `days` days, oldest first, gaps as 0. */
+  async dailySeries(
+    ids: readonly string[],
+    days: number,
+    now: Date,
+  ): Promise<Map<string, number[]>> {
+    const from = new Date(now.getTime() - days * DAY_MS);
+    const rows = ids.length
+      ? await this.db.marketDaily.findMany({
+          where: { universeId: { in: [...ids] }, day: { gt: from } },
+          orderBy: { day: 'asc' },
+          select: { universeId: true, day: true, avg: true },
+        })
+      : [];
+    const out = new Map<string, number[]>();
+    for (const id of ids) out.set(id, Array<number>(days).fill(0));
+    for (const r of rows) {
+      const index = days - 1 - Math.floor((now.getTime() - r.day.getTime()) / DAY_MS);
+      const series = out.get(r.universeId);
+      if (series && index >= 0 && index < days) series[index] = Math.round(r.avg * 10) / 10;
+    }
+    return out;
+  }
+
+  /** Reads stored observations only. Never calls a discovery source, a model or demo data. */
   async trendInsights(): Promise<MarketTrendInsights> {
     const now = this.clock();
     const real = { hiddenAt: null, isDemo: false } as const;
     const fresh = { ...real, sampledAt: { gt: new Date(now.getTime() - 3_600_000) } };
-    const [tracked, freshGames, latest, top, rising, genres] = await Promise.all([
-      this.db.marketUniverse.count({ where: real }),
-      this.db.marketUniverse.count({ where: { ...fresh, playing: { not: null } } }),
-      this.db.marketUniverse.findFirst({
-        where: real,
-        orderBy: { sampledAt: { sort: 'desc', nulls: 'last' } },
+    const [tracked, freshGames, latest, top, candidates, cutoff, first, briefs] = await Promise.all(
+      [
+        this.db.marketUniverse.count({ where: real }),
+        this.db.marketUniverse.count({ where: { ...fresh, playing: { not: null } } }),
+        this.db.marketUniverse.findFirst({
+          where: real,
+          orderBy: { sampledAt: { sort: 'desc', nulls: 'last' } },
+        }),
+        this.db.marketUniverse.findMany({
+          where: { ...fresh, playing: { not: null } },
+          orderBy: [{ playing: 'desc' }, { universeId: 'asc' }],
+          take: 10,
+        }),
+        this.trendCandidates(now),
+        this.megaCutoff(),
+        this.db.marketUniverse.findFirst({
+          where: real,
+          orderBy: { firstSeenAt: 'asc' },
+          select: { firstSeenAt: true },
+        }),
+        this.db.marketTrendBrief.findMany({ orderBy: { day: 'desc' }, take: HISTORY_DAYS + 1 }),
+      ],
+    );
+    const rising = trendRising(candidates, now, cutoff);
+    const themes = groupThemes(rising.rows, rising.basis);
+    const shown = rising.rows.slice(0, 5);
+    const ids = [...new Set([...shown, ...themes.flatMap((t) => t.rows)].map((u) => u.universeId))];
+    const spark = await this.dailySeries(ids, 7, now);
+    const card = (u: Row): MarketTrendGameDto => ({
+      ...gameDto(u, now),
+      basis: rising.basis,
+      spark: spark.get(u.universeId) ?? [],
+      foundEarly: foundEarly({
+        firstPlaying: u.firstPlaying,
+        firstSeenAt: u.firstSeenAt,
+        avg7: u.avg7,
+        now,
       }),
-      this.db.marketUniverse.findMany({
-        where: { ...fresh, playing: { not: null } },
-        orderBy: [{ playing: 'desc' }, { universeId: 'asc' }],
-        take: 10,
-      }),
-      this.db.marketUniverse.findMany({
-        where: {
-          ...real,
-          sampledAt: { gt: new Date(now.getTime() - DAY_MS) },
-          coverage7: { gte: MIN_COVERAGE },
-          avg7: { gte: RISING_FLOOR },
-          prior7: { gt: 0 },
-        },
-        orderBy: { avg7: 'desc' },
-        take: CANDIDATES,
-      }),
-      this.db.marketUniverse.groupBy({
-        by: ['genre'],
-        where: {
-          ...real,
-          sampledAt: { gt: new Date(now.getTime() - DAY_MS) },
-          genre: { not: null },
-          coverage7: { gte: MIN_COVERAGE },
-          avg7: { not: null },
-          prior7: { gt: 0 },
-        },
-        _sum: { avg7: true, prior7: true },
-        _count: { _all: true },
-      }),
-    ]);
+    });
+    // Weekly once any game has a comparable week; until then today against yesterday.
+    const weeklyReady = candidates.some(
+      (u) => u.prior7 !== null && (u.coverage7 ?? 0) >= MIN_COVERAGE,
+    );
+    const weeklyGenres = weeklyReady ? this.trendGenres(candidates, cutoff, '7d') : [];
+    const genres =
+      weeklyGenres.length > 0 ? weeklyGenres : this.trendGenres(candidates, cutoff, '24h');
+    const age = first ? (now.getTime() - first.firstSeenAt.getTime()) / DAY_MS : 0;
+    const cards = (json: unknown): MarketTrendCardDto[] => {
+      const parsed = MarketTrendCardSchema.array().safeParse(json);
+      return parsed.success ? parsed.data : [];
+    };
+    const [today, ...earlier] = briefs;
     return {
       observedAt: latest?.sampledAt?.toISOString() ?? null,
       tracked,
       freshGames,
       top: top.map((u) => gameDto(u, now)),
-      rising: rising
-        .filter((u) => (u.avg7 ?? 0) > (u.prior7 ?? 0))
-        .sort(
-          (a, b) =>
-            growthScore(b.avg7 ?? 0, b.prior7 ?? 0) - growthScore(a.avg7 ?? 0, a.prior7 ?? 0),
-        )
-        .slice(0, 5)
-        .map((u) => gameDto(u, now)),
-      genres: genres
-        .map((g) => ({
-          genre: g.genre ?? '',
-          games: g._count._all,
-          avg7: g._sum.avg7 ?? 0,
-          change7: percentChange(g._sum.avg7, g._sum.prior7),
-        }))
-        .sort((a, b) => b.avg7 - a.avg7),
+      rising: shown.map(card),
+      risingBasis: rising.basis,
+      weeklyInDays: weeklyReady ? null : Math.max(1, Math.ceil(WEEKLY_AFTER_DAYS - age)),
+      genres,
+      themes: themes.map((t) => ({
+        theme: t.theme,
+        basis: rising.basis,
+        change: t.change,
+        games: t.games,
+        players: t.players,
+        top: t.rows.map(card),
+      })),
+      brief: today
+        ? {
+            day: today.day.toISOString().slice(0, 10),
+            model: today.model,
+            cards: cards(today.cards),
+          }
+        : null,
+      history: earlier.slice(0, HISTORY_DAYS).map((b) => ({
+        day: b.day.toISOString().slice(0, 10),
+        themes: cards(b.cards).map((c) => ({ theme: c.theme, stage: c.stage, change: c.change })),
+      })),
     };
+  }
+
+  /** Genre totals of the non-mega candidates on the same basis as the rising list. */
+  private trendGenres(rows: Row[], cutoff: number, basis: GrowthBasis) {
+    const by = new Map<string, { games: number; avg: number; prior: number }>();
+    for (const u of rows) {
+      if (!u.genre || (u.avg7 ?? u.avg1 ?? 0) >= cutoff) continue;
+      const [avg, prior] =
+        basis === '7d'
+          ? (u.coverage7 ?? 0) >= MIN_COVERAGE
+            ? [u.avg7, u.prior7]
+            : [null, null]
+          : [u.avg1, u.prior1];
+      if (avg === null || prior === null || prior <= 0) continue;
+      const g = by.get(u.genre) ?? { games: 0, avg: 0, prior: 0 };
+      g.games += 1;
+      g.avg += avg;
+      g.prior += prior;
+      by.set(u.genre, g);
+    }
+    return [...by.entries()]
+      .map(([genre, g]) => ({
+        genre,
+        games: g.games,
+        avg7: g.avg,
+        change7: percentChange(g.avg, g.prior),
+        basis,
+      }))
+      .sort((a, b) => b.avg7 - a.avg7);
   }
 
   private async genres(now: Date): Promise<MarketGenreDto[]> {
@@ -392,7 +521,12 @@ export class MarketService {
         hiddenAt: null,
         isDemo: this.isDemo,
         avg7: { not: null },
-        ...(game.genre ? { genre: game.genre } : {}),
+        // Games sharing a theme tag; the genre when the game has no tags yet.
+        ...(game.tags.length > 0
+          ? { tags: { hasSome: game.tags } }
+          : game.genre
+            ? { genre: game.genre }
+            : {}),
       },
       orderBy: { avg7: 'desc' },
       take: CANDIDATES,

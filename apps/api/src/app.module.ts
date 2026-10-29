@@ -552,6 +552,7 @@ class CoreModule {
               roblox,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
+              logger: deps.logger,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -764,7 +765,11 @@ class CoreModule {
         },
         {
           provide: MARKET,
-          useFactory: () => new MarketService(deps.db, marketSource(deps)),
+          useFactory: () =>
+            new MarketService(deps.db, marketSource(deps), {
+              megaTop: deps.config.site.marketMegaTop,
+              megaAvg: deps.config.site.marketMegaAvg,
+            }),
         },
         {
           provide: MARKET_DISCOVERY,

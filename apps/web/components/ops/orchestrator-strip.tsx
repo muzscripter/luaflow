@@ -4,7 +4,7 @@ import type { AgentRunStepDto } from '@luaflow/contracts';
 import { Bot, CheckCircle2, Circle, Loader2, ShieldX, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { StatusLivePill, type StatusLiveTone } from '@/components/dash';
+import { StatusLivePill, type StatusLiveTone } from '@/components/dash/status-live-pill';
 import {
   SPECIALIST_TOOLKITS,
   specialistProgressFromSteps,

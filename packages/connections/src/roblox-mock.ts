@@ -78,8 +78,14 @@ export class MockRobloxAdapter implements RobloxPort {
     return Promise.resolve({ userId: '1', name: 'Demo Roblox user', nonce: idToken.slice(5) });
   }
 
-  grantedUniverses(): Promise<'all'> {
+  grantedUniverses(): Promise<string[] | 'all'> {
     return Promise.resolve('all');
+  }
+
+  /** Two invented games per owner, so an "all" grant has something to list. */
+  ownerUniverses(owner: { kind: 'user' | 'group'; id: string }): Promise<string[]> {
+    const base = owner.kind === 'group' ? 9_000_000 : 8_000_000;
+    return Promise.resolve([String(base + 1), String(base + 2)]);
   }
 
   introspectApiKey(apiKey: string): Promise<ApiKeyInfo> {

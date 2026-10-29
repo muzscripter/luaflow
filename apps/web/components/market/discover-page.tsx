@@ -14,7 +14,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { ToggleGroup } from '@/components/dash';
+import { ToggleGroup } from '@/components/dash/toggle-group';
 import { EmptyState } from '@/components/states';
 import { Input, Select } from '@/components/ui/field';
 import { cn } from '@/lib/cn';

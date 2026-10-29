@@ -1,14 +1,9 @@
 'use client';
 
-import {
-  WaitlistRequestSchema,
-  type BillingCatalogDto,
-  type WaitlistPlan,
-} from '@luaflow/contracts';
+import type { BillingCatalogDto, WaitlistPlan } from '@luaflow/contracts';
 import { Check } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
 
 const PLANS: { id: WaitlistPlan; label: string }[] = [
@@ -46,6 +41,11 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    // The schemas and API client load on submit, so the pricing page does not ship them up front.
+    const [{ WaitlistRequestSchema }, { ApiError, apiFetch }] = await Promise.all([
+      import('@luaflow/contracts'),
+      import('@/lib/api'),
+    ]);
     const parsed = WaitlistRequestSchema.safeParse({
       email: formText(form, 'email'),
       plan,

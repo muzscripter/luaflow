@@ -1,0 +1,63 @@
+name: shipLua status
+
+# Posts a public status update to the Discord status channel. Run it from the Actions tab (people
+# with write access only). The webhook URL lives only in the DISCORD_STATUS_WEBHOOK_URL secret;
+# without it nothing is sent.
+on:
+  workflow_dispatch:
+    inputs:
+      status:
+        description: Current status
+        required: true
+        type: choice
+        options: [operational, maintenance, degraded, outage, resolved]
+      message:
+        description: What players and studios should know (plain words, no internal details)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Post to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_STATUS_WEBHOOK_URL }}
+          STATUS: ${{ inputs.status }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL}" ]; then
+            echo "DISCORD_STATUS_WEBHOOK_URL is not set; skipping."
+            exit 0
+          fi
+          payload="$(jq -n '
+            {
+              operational: { title: "All systems operational", color: 5763719 },
+              maintenance: { title: "Scheduled maintenance", color: 3447003 },
+              degraded: { title: "Degraded performance", color: 16705372 },
+              outage: { title: "Service outage", color: 15548997 },
+              resolved: { title: "Resolved", color: 5763719 }
+            }[env.STATUS] as $s
+            | if $s == null then error("unknown status") else . end
+            | {
+                username: "shipLua",
+                allowed_mentions: { parse: [] },
+                embeds: [{
+                  title: ("shipLua status: " + $s.title),
+                  description: (env.MESSAGE | if length > 2000 then .[0:2000] + "…" else . end),
+                  color: $s.color,
+                  timestamp: (now | todate)
+                }]
+              }')"
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            -H 'Content-Type: application/json' --data "${payload}" \
+            "${DISCORD_WEBHOOK_URL}")" || code="000"
+          if [ "${code}" -lt 200 ] || [ "${code}" -ge 300 ]; then
+            echo "::error::Discord webhook responded ${code}; status not posted."
+            exit 1
+          fi
+          echo "Posted ${STATUS} status to Discord."
