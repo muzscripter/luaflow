@@ -58,6 +58,7 @@ import { useShellLayout } from './shell-layout';
 import { useFolded } from '@/lib/use-folded';
 import { StudioIcon } from './studio-icon';
 import { ThemeMenuItems } from './theme-switch';
+import { setSessionHint } from '@/lib/session-hint';
 
 export const menuItem =
   'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-[13px] text-fg-2 outline-none data-[highlighted]:bg-surface-3 data-[highlighted]:text-fg';
@@ -760,6 +761,7 @@ export function useLogout() {
   return async () => {
     try {
       await apiFetch('/auth/logout', { method: 'POST', csrfToken });
+      setSessionHint(false);
     } finally {
       queryClient.clear();
       clearPendingBetaCode();
