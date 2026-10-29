@@ -34,6 +34,8 @@ export interface PlanDto {
   monthlyCredits: number;
   summary: string;
   highlights: string[];
+  /** Card rows this plan lacks but a higher plan has. Absent from older APIs. */
+  notIncluded?: string[];
   limits: PlanLimitsDto;
   /** False when the server has no Stripe price for it, so it cannot be bought here yet. */
   purchasable: boolean;

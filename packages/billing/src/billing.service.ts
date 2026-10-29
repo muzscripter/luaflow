@@ -38,6 +38,7 @@ import {
   TOP_UP_PACKS,
   TRIAL_CREDITS,
   TRIAL_DAYS,
+  notIncluded,
   planById,
   type PlanLimits,
 } from './catalog.js';
@@ -197,6 +198,7 @@ export class BillingService {
           monthlyCredits: plan.monthlyCredits,
           summary: plan.summary,
           highlights: [...plan.highlights],
+          notIncluded: notIncluded(plan.id),
           limits: { ...resolved.limits },
           purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
         };

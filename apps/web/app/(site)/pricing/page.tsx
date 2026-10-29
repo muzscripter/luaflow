@@ -112,18 +112,16 @@ export default async function PricingPage() {
                     : { label: 'Create a workspace', href: '/signup' }
                 }
                 note={paid ? 'No charge until billing is live.' : 'No card needed.'}
+                missing={plan.notIncluded ?? []}
                 features={[
                   <Feature
                     key="credits"
                     title={`${plan.monthlyCredits.toLocaleString('en-US')} AI credits a month`}
                   />,
                   <Feature key="market" title={market} />,
+                  // Credits, Market opportunities and "Everything in …" have their own rows.
                   ...plan.highlights
-                    .filter(
-                      (h) =>
-                        !h.toLowerCase().includes('credit') &&
-                        !h.toLowerCase().includes('market opportunity'),
-                    )
+                    .filter((h) => !/credit|market opportunit|^everything in/i.test(h))
                     .slice(0, 2)
                     .map((h) => <Feature key={h} title={h} />),
                   paid ? (

@@ -2,6 +2,7 @@ import { CREDIT_PACKS, type BillingCatalogDto, type CreditPackId } from '@luaflo
 import type { BillingPlan } from '@luaflow/db';
 import {
   DEFAULT_FREE_AUDIT_CREDITS,
+  notIncluded,
   PLANS,
   PROMO_CREDIT_VALIDITY_DAYS,
   PURCHASED_CREDIT_VALIDITY_DAYS,
@@ -44,6 +45,7 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
         monthlyCredits: plan.monthlyCredits,
         summary: plan.summary,
         highlights: [...plan.highlights],
+        notIncluded: notIncluded(plan.id),
         limits: { ...resolved.limits },
         purchasable: plan.id !== 'FREE' && purchasable[plan.id] === true,
       };

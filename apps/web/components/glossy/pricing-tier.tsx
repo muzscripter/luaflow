@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
@@ -17,6 +17,7 @@ export function PricingTier({
   note,
   status,
   features,
+  missing = [],
   featured = false,
   className,
 }: {
@@ -29,6 +30,8 @@ export function PricingTier({
   /** A real state such as "Available now" or "Planned". */
   status?: string;
   features: ReactNode[];
+  /** What a higher plan adds; shown muted with an x, under "Not included". */
+  missing?: string[];
   featured?: boolean;
   className?: string;
 }) {
@@ -81,7 +84,7 @@ export function PricingTier({
           </>
         )}
       </p>
-      <p className="mt-4 min-h-12 text-sm leading-6 text-fg-2">{pitch}</p>
+      <p className="mt-4 min-h-18 text-sm leading-6 text-fg-2">{pitch}</p>
       <Link
         href={cta.href}
         className={cn(
@@ -103,6 +106,20 @@ export function PricingTier({
           </li>
         ))}
       </ul>
+      {missing.length > 0 ? (
+        // Pinned to the bottom so the "Includes" lists start at the same height on every card.
+        <div className="mt-auto pt-8">
+          <p className="text-sm font-medium text-fg-3">Not included:</p>
+          <ul className="mt-4 space-y-3">
+            {missing.map((item) => (
+              <li key={item} className="flex items-start gap-3 text-sm leading-6 text-fg-3">
+                <X aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </article>
   );
 }

@@ -15,6 +15,14 @@ export interface PlanDefinition {
   /** What the plan unlocks, in the words shown on the plan cards. */
   highlights: readonly string[];
   limits: PlanLimits;
+  /** Plan features the cards compare that no server limit covers (yet). */
+  extras: PlanExtras;
+}
+
+export interface PlanExtras {
+  scheduledAgents: boolean;
+  cli: boolean;
+  prioritySupport: boolean;
 }
 
 /** Limits the server enforces per plan. null means no limit. */
@@ -77,6 +85,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 2,
       demoAiJobCap: null,
     },
+    extras: { scheduledAgents: false, cli: false, prioritySupport: false },
   },
   {
     id: 'CREATOR',
@@ -100,6 +109,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
+    extras: { scheduledAgents: false, cli: true, prioritySupport: false },
   },
   {
     id: 'STUDIO',
@@ -123,6 +133,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
+    extras: { scheduledAgents: true, cli: true, prioritySupport: false },
   },
   {
     id: 'STUDIO_PRO',
@@ -146,8 +157,27 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
+    extras: { scheduledAgents: true, cli: true, prioritySupport: true },
   },
 ];
+
+/** Rows the plan cards compare. A plan lists the ones it lacks but a bigger plan has. */
+const COMPARED_FEATURES: readonly { label: string; has: (plan: PlanDefinition) => boolean }[] = [
+  { label: 'Advanced Market filters', has: (plan) => plan.limits.marketFinderAdvanced },
+  { label: 'Full Market intelligence', has: (plan) => plan.limits.marketIntelFull },
+  { label: 'Scheduled agents', has: (plan) => plan.extras.scheduledAgents },
+  { label: 'shipLua CLI', has: (plan) => plan.extras.cli },
+  { label: 'Priority support', has: (plan) => plan.extras.prioritySupport },
+];
+
+/** What this plan does not include that a higher plan does, in card order. */
+export function notIncluded(id: BillingPlan): string[] {
+  const plan = planById(id);
+  const higher = PLANS.filter((other) => PLAN_RANK[other.id] > PLAN_RANK[id]);
+  return COMPARED_FEATURES.filter(
+    (feature) => !feature.has(plan) && higher.some((other) => feature.has(other)),
+  ).map((feature) => feature.label);
+}
 
 /** Default free AI-review runs granted to eligible (Individual) studios; overridable by env. */
 export const DEFAULT_FREE_AUDIT_CREDITS = 2;
