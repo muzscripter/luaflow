@@ -134,3 +134,14 @@ export const TrackMarketGameRequestSchema = z
   })
   .strict();
 export type TrackMarketGameRequest = z.infer<typeof TrackMarketGameRequestSchema>;
+
+/** Deterministic insights from stored real observations; demo rows are never included. */
+export const MarketTrendInsightsSchema = z.object({
+  observedAt: z.iso.datetime().nullable(),
+  tracked: Count,
+  freshGames: Count,
+  top: z.array(MarketGameSchema),
+  rising: z.array(MarketGameSchema),
+  genres: z.array(MarketGenreSchema),
+});
+export type MarketTrendInsights = z.infer<typeof MarketTrendInsightsSchema>;

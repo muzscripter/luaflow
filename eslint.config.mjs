@@ -53,6 +53,24 @@ export default tseslint.config(
     },
   },
   {
+    // Browser dialogs block the page and can't be styled; use useConfirm/useAlert instead.
+    files: ['apps/web/**/*.tsx'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'confirm', message: 'Use useConfirm() from components/ui/confirm-dialog.' },
+        { name: 'alert', message: 'Use useAlert() from components/ui/confirm-dialog.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis'].flatMap((object) => [
+          { object, property: 'confirm', message: 'Use useConfirm() instead.' },
+          { object, property: 'alert', message: 'Use useAlert() instead.' },
+        ]),
+      ],
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/*.int.test.ts', '**/*.e2e.test.ts', '**/test/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',

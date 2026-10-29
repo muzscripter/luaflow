@@ -393,6 +393,36 @@ describe('insights API', () => {
     expect((await call(t, stranger, 'GET', url)).statusCode).toBe(404);
   });
 
+  it('stores one "Was this helpful?" answer per member and insight', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const project = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Mine' });
+    const projectId = project.json<{ project: { id: string } }>().project.id;
+    const url = `/v1/orgs/${orgId}/insights/feedback`;
+    const body = {
+      insightId: `${projectId}:DailyActiveUsers`,
+      projectId,
+      metric: 'DailyActiveUsers',
+    };
+
+    const yes = await call(t, owner, 'PUT', url, { ...body, helpful: true });
+    expect(yes.statusCode, yes.body).toBe(200);
+    expect(yes.json()).toEqual({ helpful: true });
+    const no = await call(t, owner, 'PUT', url, { ...body, helpful: false });
+    expect(no.json()).toEqual({ helpful: false });
+    const rows = await withTenant(t.db, orgId, (tx) =>
+      tx.insightFeedback.findMany({ where: { orgId, insightKey: body.insightId } }),
+    );
+    expect(rows.map((r) => r.helpful)).toEqual([false]);
+
+    expect(
+      (await call(t, owner, 'PUT', url, { ...body, helpful: true, note: 'x' })).statusCode,
+    ).toBe(400);
+    expect(
+      (await call(t, owner, 'PUT', url, { ...body, metric: 'Nope', helpful: true })).statusCode,
+    ).toBe(400);
+  });
+
   it('hides every insights route from other studios', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
@@ -421,6 +451,11 @@ describe('insights API', () => {
       ['GET', `${base}/projects/${projectId}/analytics-webhook`],
       ['PUT', `${base}/projects/${projectId}/analytics-webhook`, { secret: SECRET }],
       ['DELETE', `${base}/projects/${projectId}/analytics-webhook`],
+      [
+        'PUT',
+        `${base}/insights/feedback`,
+        { insightId: 'x', projectId, metric: 'DailyActiveUsers', helpful: true },
+      ],
     ];
     for (const [method, url, body] of routes) {
       const response = await call(t, stranger, method, url, body);
@@ -438,6 +473,10 @@ describe('insights API', () => {
     expect(
       (await call(t, stranger, 'GET', `${own}/insights?projectId=${projectId}`)).statusCode,
     ).toBe(404);
+    const feedback = { insightId: 'x', projectId, metric: 'DailyActiveUsers', helpful: false };
+    expect((await call(t, stranger, 'PUT', `${own}/insights/feedback`, feedback)).statusCode).toBe(
+      404,
+    );
     expect(
       (await call(t, stranger, 'POST', `${own}/campaign-plans`, { projectId, name: 'Theirs' }))
         .statusCode,

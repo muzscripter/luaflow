@@ -60,10 +60,15 @@ export class ProjectsService {
     return { planName: '', limit: null, used, canAdd: true };
   }
 
+  /**
+   * `discovery` is passed by the server for Studio and AI-tool finds. Otherwise a universe one of
+   * the studio's Roblox connections grants counts as found from that connection.
+   */
   async create(
     ctx: MembershipContext,
     input: CreateProjectRequest,
     request: RequestMeta,
+    discovery?: { via: 'STUDIO' | 'MCP'; label: string | null },
   ): Promise<ProjectDto> {
     await this.authorizer.assertAllowed(ctx, 'project.create', {}, request);
     const orgId = ctx.org.id;
@@ -83,13 +88,22 @@ export class ProjectsService {
             `Your plan allows up to ${this.maxProjects} games.`,
           );
         }
+        const universeId = input.robloxUniverseId ? BigInt(input.robloxUniverseId) : null;
+        const found = discovery ?? (await connectionFind(tx, orgId, universeId));
         const project = await tx.project.create({
           data: {
             id: uuidv7(),
             orgId,
             name: input.name,
-            robloxUniverseId: input.robloxUniverseId ? BigInt(input.robloxUniverseId) : null,
+            robloxUniverseId: universeId,
             createdById: ctx.membership.userId,
+            ...(found
+              ? {
+                  discoveredVia: found.via,
+                  discoveredLabel: found.label?.slice(0, 100) ?? null,
+                  discoveredAt: new Date(),
+                }
+              : {}),
           },
         });
         await this.audit.record(
@@ -232,4 +246,24 @@ export class ProjectsService {
     }
     return toProjectDto(project, counts, lastAudit);
   }
+}
+
+/** The studio's live Roblox connection that grants this universe, if any. */
+async function connectionFind(
+  tx: TransactionClient,
+  orgId: string,
+  universeId: bigint | null,
+): Promise<{ via: 'CONNECTION'; label: string | null } | null> {
+  if (universeId === null) return null;
+  const scope = await tx.connectionScope.findFirst({
+    where: {
+      orgId,
+      robloxUniverseId: universeId,
+      connection: { status: { in: ['ACTIVE', 'DEGRADED'] }, revokedAt: null },
+    },
+    select: { connection: { select: { robloxOwnerName: true, label: true } } },
+  });
+  if (!scope) return null;
+  const owner = scope.connection.robloxOwnerName;
+  return { via: 'CONNECTION', label: owner ? `@${owner}` : scope.connection.label };
 }

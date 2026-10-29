@@ -18,6 +18,7 @@ import { timeAgo } from '@/lib/format';
 import { useEvents } from '@/lib/liveops';
 import { useProjects } from '@/lib/queries';
 import { useReleases } from '@/lib/work';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 export default function DocPage() {
   const { docId } = useParams<{ docId: string }>();
@@ -77,6 +78,7 @@ function DocReader({ doc }: { doc: DocDto }) {
 }
 
 function DocEditor({ doc }: { doc: DocDto }) {
+  const confirm = useConfirm();
   const { org, csrfToken, href } = useOrg();
   const router = useRouter();
   const projects = useProjects(org.id);
@@ -145,8 +147,13 @@ function DocEditor({ doc }: { doc: DocDto }) {
     };
   });
 
-  function onArchive() {
-    if (!window.confirm(`Archive “${doc.title}”? It leaves the library and search.`)) return;
+  async function onArchive() {
+    const ok = await confirm({
+      title: `Archive “${doc.title}”?`,
+      description: 'It leaves the library and search.',
+      confirmLabel: 'Archive',
+    });
+    if (!ok) return;
     archive.mutate(doc.id, { onSuccess: () => router.push(href('/ai?tab=library&section=docs')) });
   }
 
@@ -169,7 +176,7 @@ function DocEditor({ doc }: { doc: DocDto }) {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={onArchive}
+              onClick={() => void onArchive()}
               disabled={archive.isPending}
             >
               <Archive aria-hidden />

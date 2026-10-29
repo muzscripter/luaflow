@@ -220,7 +220,40 @@ export class CreditsService implements AiMeter {
     if (rollsOnClock(account) || account.status === 'TRIALING') {
       await this.grantMonthly(tx, view, now);
     }
+    await this.grantSignupCredits(tx, orgId, now);
     return view;
+  }
+
+  private async grantSignupCredits(tx: TransactionClient, orgId: string, now: Date): Promise<void> {
+    const owners = await tx.membership.findMany({
+      where: { orgId, role: 'OWNER' },
+      select: { userId: true },
+    });
+    const pending = await tx.accessInviteUse.findMany({
+      where: {
+        OR: [
+          { targetOrgId: orgId },
+          { targetOrgId: null, userId: { in: owners.map((o) => o.userId) } },
+        ],
+        credits: { gt: 0 },
+        creditsOrgId: null,
+      },
+    });
+    for (const use of pending) {
+      const claimed = await tx.accessInviteUse.updateMany({
+        where: { id: use.id, creditsOrgId: null },
+        data: { creditsOrgId: orgId },
+      });
+      if (claimed.count !== 1) continue;
+      await this.grant(tx, orgId, {
+        kind: 'PROMO',
+        amount: use.credits,
+        source: `signup-invite:${use.id}`,
+        expiresAt: new Date(now.getTime() + 90 * 86400000),
+        reason: 'Credits included with signup invite',
+        actorUserId: use.userId,
+      });
+    }
   }
 
   /** Grants this period's included credits once; the source key makes retries a no-op. */

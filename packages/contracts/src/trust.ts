@@ -302,6 +302,8 @@ export const InboxKindSchema = z.enum([
   'GIFT',
   /** A note from the shipLua team to this person. */
   'ADMIN',
+  /** shipLua found a game: in Roblox Studio, through an AI tool, or from a Roblox connection. */
+  'GAME',
 ]);
 export type InboxKindDto = z.infer<typeof InboxKindSchema>;
 

@@ -1,3 +1,4 @@
+import type { MarketService } from '@luaflow/market';
 import type { AppConfig } from '@luaflow/config';
 import {
   ContactRequestSchema,
@@ -12,7 +13,7 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../../common/decorators.js';
-import { CONFIG, CONTACT, SHOWCASE, WAITLIST } from '../../common/tokens.js';
+import { CONFIG, CONTACT, SHOWCASE, WAITLIST, MARKET } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { publicSecurityControls } from './security-controls.js';
 
@@ -36,6 +37,7 @@ export class SiteController {
     @Inject(CONTACT) private readonly contact: ContactService,
     @Inject(WAITLIST) private readonly waitlist: WaitlistService,
     @Inject(CONFIG) private readonly config: AppConfig,
+    @Inject(MARKET) private readonly market: MarketService,
   ) {}
 
   @Public()
@@ -52,6 +54,13 @@ export class SiteController {
       };
     }
     return this.showcase.get();
+  }
+
+  @Public()
+  @Get('market-trend-insights')
+  async marketInsights(@Res({ passthrough: true }) reply: FastifyReply) {
+    void reply.header('cache-control', 'public, max-age=60');
+    return this.market.trendInsights();
   }
 
   /** Badges for the public /security page (no secrets). */

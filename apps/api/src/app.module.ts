@@ -249,8 +249,26 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
   }
   const { roblox, google } = deps.config.signIn;
   return [
-    ...(roblox ? [new RobloxSignIn(roblox)] : []),
-    ...(google ? [new GoogleSignIn(google)] : []),
+    ...(roblox
+      ? [
+          new RobloxSignIn({
+            ...roblox,
+            allowedRedirectUris: deps.config.webOrigins.map(
+              (origin) => `${origin}/v1/auth/oauth/roblox/callback`,
+            ),
+          }),
+        ]
+      : []),
+    ...(google
+      ? [
+          new GoogleSignIn({
+            ...google,
+            allowedRedirectUris: deps.config.webOrigins.map(
+              (origin) => `${origin}/v1/auth/oauth/google/callback`,
+            ),
+          }),
+        ]
+      : []),
   ];
 }
 
@@ -824,6 +842,7 @@ class CoreModule {
                     ctx,
                     { name: input.name, robloxUniverseId: input.universeId },
                     request,
+                    { via: 'STUDIO', label: null },
                   ),
               },
               ...(deps.clock ? { clock: deps.clock } : {}),

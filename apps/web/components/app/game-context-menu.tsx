@@ -2,10 +2,11 @@
 
 import type { ProjectDto } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Archive, Cable, Copy, ExternalLink, Settings } from 'lucide-react';
+import { Archive, ArchiveRestore, Cable, Copy, ExternalLink, Settings } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ContextMenu } from 'radix-ui';
 import type { ReactElement } from 'react';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -14,8 +15,8 @@ import { menuContent, menuItem } from './sidebar';
 
 /**
  * Right-click on a game anywhere it is listed (sidebar, games table, cards): open it, jump to its
- * setup, copy the universe ID, or archive it. Archiving keeps history and can be undone in the
- * game's settings.
+ * setup, copy the universe ID, or archive it. An archived game offers Restore instead; archiving
+ * keeps history.
  */
 export function GameContextMenu({
   project,
@@ -29,27 +30,35 @@ export function GameContextMenu({
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const base = href(`/experiences/${project.id}`);
-  const archive = useMutation({
-    mutationFn: () =>
+  const archived = project.status === 'ARCHIVED';
+  const setStatus = useMutation({
+    mutationFn: (status: 'ACTIVE' | 'ARCHIVED') =>
       apiFetch(`/orgs/${org.id}/projects/${project.id}`, {
         method: 'PATCH',
-        body: { status: 'ARCHIVED' },
+        body: { status },
         csrfToken,
       }),
-    onSuccess: async () => {
+    onSuccess: async (_, status) => {
       await queryClient.invalidateQueries({ queryKey: ['orgs', org.id] });
+      if (status === 'ACTIVE') {
+        toast({ title: `${project.name} restored`, tone: 'success' });
+        return;
+      }
       toast({
         title: `${project.name} archived`,
-        description: 'Restore it any time from the game’s settings.',
+        description: 'Find it under Archived on Experiences to restore it.',
+        undo: () => setStatus.mutate('ACTIVE'),
       });
       if (pathname.startsWith(base)) router.push(href('/experiences'));
     },
-    onError: (error) =>
+    onError: (error, status) =>
       toast({
-        title: 'Not archived',
+        title: status === 'ACTIVE' ? 'Not restored' : 'Not archived',
         description: error instanceof ApiError ? error.body.message : 'Try again.',
+        tone: 'error',
       }),
   });
 
@@ -93,19 +102,26 @@ export function GameContextMenu({
             <>
               <ContextMenu.Separator className="my-1 h-px bg-line" />
               <ContextMenu.Item
-                className={cn(menuItem, 'text-danger data-[highlighted]:text-danger')}
-                disabled={archive.isPending}
+                className={cn(menuItem, !archived && 'text-danger data-[highlighted]:text-danger')}
+                disabled={setStatus.isPending}
                 onSelect={() => {
-                  if (
-                    window.confirm(
-                      `Archive ${project.name}? It leaves your lists; history is kept and you can restore it.`,
-                    )
-                  )
-                    archive.mutate();
+                  if (archived) return setStatus.mutate('ACTIVE');
+                  void confirm({
+                    title: `Archive ${project.name}?`,
+                    description: 'It leaves your lists. History is kept and you can restore it.',
+                    confirmLabel: 'Archive',
+                    tone: 'danger',
+                  }).then((ok) => {
+                    if (ok) setStatus.mutate('ARCHIVED');
+                  });
                 }}
               >
-                <Archive aria-hidden className="size-3.5" />
-                Archive
+                {archived ? (
+                  <ArchiveRestore aria-hidden className="size-3.5" />
+                ) : (
+                  <Archive aria-hidden className="size-3.5" />
+                )}
+                {archived ? 'Restore' : 'Archive'}
               </ContextMenu.Item>
             </>
           ) : null}

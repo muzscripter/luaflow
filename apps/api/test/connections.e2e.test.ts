@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   call,
@@ -107,6 +108,71 @@ describe('Roblox connections API (mock adapter)', () => {
       apiKey: 'x'.repeat(30),
     });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('checks a pasted API key with Roblox without storing it', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const apiKey = `mock-${randomUUID()}-${randomUUID()}`;
+    const ok = await call(t, owner, 'POST', `/v1/orgs/${orgId}/connections/api-keys/check`, {
+      apiKey,
+    });
+    expect(ok.statusCode).toBe(200);
+    const body = ok.json<{ name: string; missingScopes: string[]; writeScopes: string[] }>();
+    expect(body.name).toBe('Mock API key');
+    expect(body.writeScopes).toEqual([]);
+    expect(ok.body).not.toContain(apiKey);
+    expect(t.logs.join('\n')).not.toContain(apiKey);
+    const list = await call(t, owner, 'GET', `/v1/orgs/${orgId}/connections`);
+    expect(list.json<{ items: unknown[] }>().items).toEqual([]);
+
+    const bad = await call(t, owner, 'POST', `/v1/orgs/${orgId}/connections/api-keys/check`, {
+      apiKey: 'x'.repeat(30),
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.body).toContain('apiKey');
+
+    const stranger = await signup(t);
+    await createOrg(t, stranger);
+    const cross = await call(t, stranger, 'POST', `/v1/orgs/${orgId}/connections/api-keys/check`, {
+      apiKey,
+    });
+    expect(cross.statusCode).toBe(404);
+  });
+
+  it('records a game added from a Roblox connection as found there', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/connections/api-keys`, {
+      label: 'Key',
+      apiKey: `mock-${randomUUID()}-${randomUUID()}`,
+    });
+    const connectionId = created.json<{ connection: { id: string } }>().connection.id;
+    const universeId = BigInt(Math.floor(Math.random() * 1e9) + 1);
+    // Discovery runs in the worker; record the grant it would find.
+    await withTenant(t.db, orgId, (tx) =>
+      tx.connectionScope.create({
+        data: {
+          id: randomUUID(),
+          orgId,
+          connectionId,
+          scope: 'universe.analytics:read',
+          robloxUniverseId: universeId,
+        },
+      }),
+    );
+    const found = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, {
+      name: 'From connection',
+      robloxUniverseId: universeId.toString(),
+    });
+    expect(found.statusCode).toBe(201);
+    expect(found.json<{ project: { discovery: unknown } }>().project.discovery).toMatchObject({
+      via: 'connection',
+      label: 'Key',
+    });
+
+    const byHand = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'By hand' });
+    expect(byHand.json<{ project: { discovery: unknown } }>().project.discovery).toBeNull();
   });
 
   it('enforces roles and tenant isolation', async () => {

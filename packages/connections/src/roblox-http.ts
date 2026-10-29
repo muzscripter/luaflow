@@ -21,6 +21,7 @@ export interface RobloxHttpOptions {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  allowedRedirectUris?: readonly string[];
   /** https://apis.roblox.com in production; a local fake in tests. */
   baseUrl?: string;
   /** Expected `iss` of ID tokens. */
@@ -54,7 +55,7 @@ export class RobloxHttpAdapter implements RobloxPort {
   authorizationUrl(request: AuthorizationRequest): string {
     const params = new URLSearchParams({
       client_id: this.options.clientId,
-      redirect_uri: this.options.redirectUri,
+      redirect_uri: this.callbackUri(request.redirectUri),
       scope: request.scopes.join(' '),
       response_type: 'code',
       state: request.state,
@@ -69,13 +70,21 @@ export class RobloxHttpAdapter implements RobloxPort {
     return `${this.base}/oauth/v1/authorize?${params.toString()}`;
   }
 
-  exchangeCode(code: string, codeVerifier: string): Promise<OAuthTokens> {
+  exchangeCode(code: string, codeVerifier: string, redirectUri?: string): Promise<OAuthTokens> {
     return this.tokenRequest({
       grant_type: 'authorization_code',
       code,
       code_verifier: codeVerifier,
-      redirect_uri: this.options.redirectUri,
+      redirect_uri: this.callbackUri(redirectUri),
     });
+  }
+
+  private callbackUri(override?: string): string {
+    const uri = override ?? this.options.redirectUri;
+    if (uri !== this.options.redirectUri && !this.options.allowedRedirectUris?.includes(uri)) {
+      throw new Error('OAuth callback is not allowlisted');
+    }
+    return uri;
   }
 
   refresh(refreshToken: string): Promise<OAuthTokens> {

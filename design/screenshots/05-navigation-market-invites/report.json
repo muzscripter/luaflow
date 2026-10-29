@@ -1,0 +1,39 @@
+{
+  "screenshots": [
+    "homepage-desktop",
+    "roadmap-desktop",
+    "experiences-desktop",
+    "roadmap-mobile",
+    "signup-mobile",
+    "invite-og",
+    "dashboard-desktop",
+    "market-insights-desktop",
+    "billing-redemption-desktop",
+    "sidebar-light-short",
+    "market-insights-mobile",
+    "admin-invites-desktop",
+    "admin-invite-created",
+    "admin-invites-mobile"
+  ],
+  "checks": [
+    "Hero copy preserved exactly",
+    "New-page link to Intelligence Lab resets scroll",
+    "Experiences supports wheel scrolling",
+    "Roadmap has no mobile overflow",
+    "Invite-specific OG title",
+    "Invite canonical metadata uses shiplua.com and excludes token",
+    "Invite OG image renders",
+    "Market shows honest missing-data state",
+    "Signup beta code carried to Billing",
+    "Beta redemption shows granted credits and expiry",
+    "Account row remains fully within short viewport",
+    "Sidebar stays dark in light theme",
+    "Market insights has no mobile overflow",
+    "Admin creates multi-use invite with included credits and optional target studio role",
+    "Admin invites has no mobile overflow",
+    "App panel resets on client-side route navigation",
+    "Production OG image and invite metadata render",
+    "Production navigation resets scroll with normal motion enabled"
+  ],
+  "errors": []
+}

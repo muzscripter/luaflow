@@ -84,3 +84,36 @@ describe('RobloxSignIn', () => {
     await expect(provider().complete('c', 'v', 'n1')).rejects.toBeInstanceOf(OidcError);
   });
 });
+
+describe('allowlisted callback hosts', () => {
+  it('uses the same selected URI in authorization and token exchange', async () => {
+    const uri = 'https://shiplua.com/v1/auth/oauth/roblox/callback';
+    const legacy = 'https://luaflow-web.onrender.com/v1/auth/oauth/roblox/callback';
+    const p = new RobloxSignIn({
+      clientId: 'client-1',
+      clientSecret: 'secret-1',
+      redirectUri: uri,
+      allowedRedirectUris: [legacy],
+      baseUrl: base,
+    });
+    nextIdToken = await idToken({ sub: '123', nonce: 'n' });
+    expect(
+      new URL(
+        p.authorizationUrl({ state: 's', nonce: 'n', codeChallenge: 'c', redirectUri: legacy }),
+      ).searchParams.get('redirect_uri'),
+    ).toBe(legacy);
+    await p.complete('code', 'verifier', 'n', legacy);
+    expect(new URLSearchParams(lastTokenBody).get('redirect_uri')).toBe(legacy);
+    expect(() =>
+      p.authorizationUrl({
+        state: 's',
+        nonce: 'n',
+        codeChallenge: 'c',
+        redirectUri: 'https://evil.example/callback',
+      }),
+    ).toThrow('callback URI is not allowed');
+    await expect(
+      p.complete('code', 'verifier', 'n', 'https://evil.example/callback'),
+    ).rejects.toThrow('callback URI is not allowed');
+  });
+});
