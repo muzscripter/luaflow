@@ -181,7 +181,7 @@ export default function FeaturesPage() {
                   {code}
                 </code>
               ) : null}
-              {needs ? <p className="mt-auto pt-4 text-xs text-fg-4">{needs}</p> : null}
+              {needs ? <p className="mt-auto pt-4 text-xs text-fg-2">{needs}</p> : null}
             </li>
           ))}
         </ul>
@@ -206,7 +206,7 @@ export default function FeaturesPage() {
                     <p className="mt-3 text-sm font-medium text-fg">{title}</p>
                     <p className="mt-1.5 flex-1 text-[13px] leading-5 text-fg-3">{body}</p>
                     {needs ? (
-                      <p className="mt-auto pt-3 font-mono text-2xs text-fg-4">{needs}</p>
+                      <p className="mt-auto pt-3 font-mono text-2xs text-fg-2">{needs}</p>
                     ) : null}
                   </li>
                 ))}
@@ -226,7 +226,7 @@ export default function FeaturesPage() {
           <Button asChild size="lg" className={BRAND_BUTTON}>
             <Link href="/signup">Get started</Link>
           </Button>
-          <Button asChild size="lg" variant="secondary">
+          <Button asChild size="lg" variant="secondary" className="min-h-11">
             <Link href="/docs">Read the docs</Link>
           </Button>
         </div>

@@ -92,12 +92,12 @@ export function ProductTour({ tabs }: { tabs: TourTab[] }) {
               {tab.title}
             </h3>
             <p className="mt-3 text-[15px] leading-7 text-fg-3">{tab.body}</p>
-            <p className="mt-2 text-xs text-fg-4">{tab.status}</p>
+            <p className="mt-2 text-xs text-fg-2">{tab.status}</p>
           </div>
           <div className="site-bezel mt-8">
             <div className="site-bezel-inner">{tab.panel}</div>
           </div>
-          {tab.note ? <p className="mt-3 text-center text-xs text-fg-3">{tab.note}</p> : null}
+          {tab.note ? <p className="mt-3 text-center text-xs text-fg-2">{tab.note}</p> : null}
         </div>
       ))}
     </div>

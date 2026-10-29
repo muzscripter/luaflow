@@ -69,20 +69,21 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
           ref={copy}
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center will-change-transform"
         >
-          {/* Stronger centre scrim so heading/stats never read through thumbnails. */}
+          {/* Dim the art and add a centre scrim so heading/stats never read through thumbnails. */}
+          <div aria-hidden className="absolute inset-0 bg-bg/60" />
           <div
             aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,var(--color-bg)_0%,transparent_70%)]"
+            className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,var(--color-bg)_0%,color-mix(in_srgb,var(--color-bg)_70%,transparent)_45%,transparent_80%)]"
           />
           <div className="relative z-10 flex max-w-3xl flex-col items-center">
             <p className="t-eyebrow motion-safe:animate-fade-up">Experiences</p>
             <h1 className="t-hero relative mt-3 max-w-[16ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
               Popular on Roblox right now
             </h1>
-            <dl className="relative mt-10 flex flex-wrap items-end justify-center gap-x-12 gap-y-6 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
+            <dl className="relative mt-10 grid w-full grid-cols-3 items-end gap-x-3 gap-y-6 sm:gap-x-12 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
               <div>
                 <dt className="sr-only">Playing right now</dt>
-                <dd className="text-5xl font-bold tracking-[-0.04em] text-fg tabular-nums sm:text-7xl">
+                <dd className="text-3xl font-bold tracking-[-0.04em] text-fg tabular-nums sm:text-7xl">
                   <CountUp value={playing} format="integer" delay={250} duration={1800} />
                 </dd>
                 <dd className="mt-2 flex items-center justify-center gap-1.5 text-sm text-fg-2">
