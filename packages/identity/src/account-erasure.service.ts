@@ -157,6 +157,8 @@ export class AccountErasureService {
       await tx.mfaRecoveryCode.deleteMany({ where: { userId: user.id } });
       await tx.mfaChallenge.deleteMany({ where: { userId: user.id } });
       await tx.externalIdentity.deleteMany({ where: { userId: user.id } });
+      await tx.passkey.deleteMany({ where: { userId: user.id } });
+      await tx.passkeyChallenge.deleteMany({ where: { userId: user.id } });
       await tx.oAuthFlow.deleteMany({ where: { userId: user.id } });
       await tx.inboxState.deleteMany({ where: { userId: user.id } });
       await tx.inboxMessage.deleteMany({ where: { userId: user.id } });

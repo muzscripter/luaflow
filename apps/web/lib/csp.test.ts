@@ -5,12 +5,16 @@ import { connectSrc, contentSecurityPolicy } from './csp';
 describe('API origin', () => {
   it('stays on the site in production when no public API origin is set', () => {
     expect(browserApiOrigin('production', undefined)).toBeNull();
-    expect(connectSrc('production', undefined)).toBe("'self'");
+    expect(connectSrc('production', undefined)).toBe(
+      "'self' https://shiplua.com https://luaflow-web.onrender.com",
+    );
   });
 
   it('ignores a localhost API origin in production', () => {
     expect(browserApiOrigin('production', 'http://localhost:4000')).toBeNull();
-    expect(connectSrc('production', 'http://localhost:4000')).toBe("'self'");
+    expect(connectSrc('production', 'http://localhost:4000')).toBe(
+      "'self' https://shiplua.com https://luaflow-web.onrender.com",
+    );
   });
 
   it.each([
@@ -26,15 +30,19 @@ describe('API origin', () => {
     'not a URL',
   ])('ignores unsafe production API configuration: %s', (value) => {
     expect(browserApiOrigin('production', value)).toBeNull();
-    expect(connectSrc('production', value)).toBe("'self'");
+    expect(connectSrc('production', value)).toBe(
+      "'self' https://shiplua.com https://luaflow-web.onrender.com",
+    );
   });
 
-  it('keeps a real public API origin', () => {
-    expect(browserApiOrigin('production', 'https://luaflow-web.onrender.com/')).toBe(
-      'https://luaflow-web.onrender.com',
+  it('keeps product API calls on the current host and permits an independent API origin', () => {
+    expect(browserApiOrigin('production', 'https://luaflow-web.onrender.com/')).toBeNull();
+    expect(browserApiOrigin('production', 'https://shiplua.com')).toBeNull();
+    expect(browserApiOrigin('production', 'https://api.example.com')).toBe(
+      'https://api.example.com',
     );
     expect(connectSrc('production', 'https://luaflow-web.onrender.com')).toBe(
-      "'self' https://luaflow-web.onrender.com",
+      "'self' https://shiplua.com https://luaflow-web.onrender.com",
     );
   });
 

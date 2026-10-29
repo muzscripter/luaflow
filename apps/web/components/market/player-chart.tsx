@@ -2,7 +2,10 @@
 
 import type { MarketDailyPoint } from '@luaflow/contracts';
 import { useMemo, useState } from 'react';
-import { ToggleGroup, TrendChart, seriesColor, type TrendSeries } from '@/components/dash';
+import { LazyTrendChart as TrendChart } from '@/components/dash/charts/lazy-trend-chart';
+import { seriesColor } from '@/components/dash/charts/theme';
+import type { TrendSeries } from '@/components/dash/charts/trend-data';
+import { ToggleGroup } from '@/components/dash/toggle-group';
 import { formatCompact } from '@/lib/format';
 import { num } from './bits';
 

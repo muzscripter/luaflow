@@ -64,10 +64,24 @@ describe('universe ids', () => {
 });
 
 describe('admin invite creation', () => {
-  it('defaults to one use and rejects reusable codes', () => {
+  it('defaults to one use and validates signup limits and role options', () => {
     const input = { label: 'Beta tester', email: null, expiresInDays: 7 };
     expect(AdminCreateAccessInviteRequestSchema.parse(input).maxUses).toBe(1);
-    expect(AdminCreateAccessInviteRequestSchema.safeParse({ ...input, maxUses: 2 }).success).toBe(
+    expect(
+      AdminCreateAccessInviteRequestSchema.parse({
+        ...input,
+        maxUses: 5,
+        credits: 250,
+        role: 'ANALYST',
+      }).maxUses,
+    ).toBe(5);
+    expect(AdminCreateAccessInviteRequestSchema.safeParse({ ...input, credits: -1 }).success).toBe(
+      false,
+    );
+    expect(
+      AdminCreateAccessInviteRequestSchema.safeParse({ ...input, role: 'OWNER' }).success,
+    ).toBe(false);
+    expect(AdminCreateAccessInviteRequestSchema.safeParse({ ...input, maxUses: 0 }).success).toBe(
       false,
     );
   });

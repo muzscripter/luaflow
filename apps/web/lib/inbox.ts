@@ -1,6 +1,11 @@
 'use client';
 
-import type { InboxMarkRequest, InboxResponse, InboxTargetDto } from '@luaflow/contracts';
+import type {
+  InboxMarkRequest,
+  InboxResponse,
+  InboxTargetDto,
+  SdkUpdatesDto,
+} from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './api';
 
@@ -88,4 +93,14 @@ export function inboxTargetHref(target: InboxTargetDto, href: (path: string) => 
     case 'help':
       return href('/help');
   }
+}
+
+/** Games whose servers run an older shipLua SDK; drives "Update available". */
+export function useSdkUpdates(orgId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['orgs', orgId, 'analytics', 'sdk', 'updates'],
+    queryFn: () => apiFetch<SdkUpdatesDto>(`/orgs/${orgId}/analytics/sdk/updates`),
+    enabled,
+    staleTime: 10 * 60_000,
+  });
 }

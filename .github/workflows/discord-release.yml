@@ -1,0 +1,198 @@
+name: Discord release note
+
+# Runs on every push to ops-combined (the branch Render deploys), which is how merged pull requests
+# land. It looks up the merged pull request for the pushed commit and posts a short note to the
+# private beta updates channel. The webhook URL lives only in the DISCORD_WEBHOOK_URL secret and is
+# never printed; without it the job does nothing and still succeeds. PR text is fetched as data and
+# built into JSON by jq, never interpolated into the script, so it cannot inject shell.
+
+on:
+  push:
+    branches: [ops-combined]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    # Read the pull request behind the pushed commit; nothing else.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Post to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL}" ]; then
+            echo "DISCORD_WEBHOOK_URL is not set; skipping."
+            exit 0
+          fi
+          pulls="$(curl -s --fail --max-time 15 \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${REPO}/commits/${MERGE_SHA}/pulls")" || pulls="[]"
+          pr="$(jq -c '[.[] | select(.merged_at != null and .base.ref == "ops-combined")][0] // empty' \
+            <<< "${pulls}" 2>/dev/null || true)"
+          if [ -z "${pr}" ]; then
+            echo "No merged pull request for this push; skipping."
+            exit 0
+          fi
+          payload="$(jq -c '
+            def trimmed($max):
+              if length > $max then .[0:$max] + "…" else . end;
+            {
+              username: "shipLua",
+              allowed_mentions: { parse: [] },
+              embeds: [{
+                title: ("shipLua update: " + .title + " (#" + (.number | tostring) + ")" | trimmed(250)),
+                url: .html_url,
+                description: ((.body // "") | if . == "" then "No description." else trimmed(1800) end),
+                color: 5793266,
+                author: { name: .user.login, url: .user.html_url, icon_url: .user.avatar_url },
+                fields: [{ name: "Merge commit", value: ("`" + env.MERGE_SHA[0:7] + "`"), inline: true }],
+                timestamp: (now | todate)
+              }]
+            }' <<< "${pr}")"
+          # Discord problems must never fail the deploy branch; report and move on.
+          status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            -H 'Content-Type: application/json' \
+            --data "${payload}" \
+            "${DISCORD_WEBHOOK_URL}")" || status="000"
+          if [ "${status}" -lt 200 ] || [ "${status}" -ge 300 ]; then
+            echo "::warning::Discord webhook responded ${status}; release note not posted."
+          else
+            echo "Posted release note to Discord (${status})."
+          fi
+
+  # Waits for Render to roll out the merge commit, then posts a public "live" or "failed" note.
+  # Needs RENDER_API_KEY and DISCORD_WEBHOOK_URL; without either it skips quietly. Render answers
+  # and errors are only logged as status words, never posted.
+  deploy-status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    concurrency:
+      group: discord-deploy-status
+      cancel-in-progress: true
+    steps:
+      - name: Wait for Render and post the result
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+          MERGE_SHA: ${{ github.sha }}
+          # Render service name = what people see in the post.
+          SERVICES: |
+            luaflow-web=Website
+            luaflow-api=API
+            luaflow-worker=Background jobs
+          POLL_SECONDS: '30'
+          # Give up after this long; a service with no deploy for the commit by then is skipped.
+          MAX_WAIT_SECONDS: '1800'
+          START_WAIT_SECONDS: '600'
+        run: |
+          set -uo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL}" ] || [ -z "${RENDER_API_KEY}" ]; then
+            echo "DISCORD_WEBHOOK_URL or RENDER_API_KEY is not set; skipping."
+            exit 0
+          fi
+
+          render() {
+            curl -s --fail --max-time 20 -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H 'Accept: application/json' "https://api.render.com/v1$1"
+          }
+
+          declare -A ids=() labels=() state=()
+          while IFS='=' read -r name label; do
+            [ -z "${name}" ] && continue
+            id="$(render "/services?name=${name}&limit=20" \
+              | jq -r --arg n "${name}" '[.[].service | select(.name == $n)][0].id // empty' 2>/dev/null)"
+            if [ -z "${id}" ]; then
+              echo "Could not look up Render service ${name}; leaving it out."
+              continue
+            fi
+            ids["${name}"]="${id}"
+            labels["${name}"]="${label}"
+            state["${name}"]="waiting"
+          done <<< "${SERVICES}"
+          if [ "${#ids[@]}" -eq 0 ]; then
+            echo "No Render services found; skipping."
+            exit 0
+          fi
+
+          started="$(date +%s)"
+          while :; do
+            pending=0
+            for name in "${!ids[@]}"; do
+              case "${state[$name]}" in live|failed|superseded|none) continue ;; esac
+              status="$(render "/services/${ids[$name]}/deploys?limit=20" \
+                | jq -r --arg sha "${MERGE_SHA}" \
+                  '[.[].deploy | select(.commit.id == $sha)][0].status // "waiting"' 2>/dev/null)"
+              case "${status}" in
+                live) state["${name}"]="live" ;;
+                build_failed|update_failed|pre_deploy_failed) state["${name}"]="failed" ;;
+                # A newer merge replaced this one; that merge reports for itself.
+                deactivated|canceled) state["${name}"]="superseded" ;;
+                *) state["${name}"]="${status:-waiting}"; pending=$((pending + 1)) ;;
+              esac
+              echo "${name}: ${state[$name]}"
+            done
+            elapsed=$(( $(date +%s) - started ))
+            [ "${pending}" -eq 0 ] && break
+            if [ "${elapsed}" -ge "${START_WAIT_SECONDS}" ]; then
+              # Services that never started a deploy for this commit are not part of it.
+              for name in "${!ids[@]}"; do
+                [ "${state[$name]}" = "waiting" ] && state["${name}"]="none"
+              done
+            fi
+            [ "${elapsed}" -ge "${MAX_WAIT_SECONDS}" ] && break
+            sleep "${POLL_SECONDS}"
+          done
+
+          live=(); failed=()
+          for name in "${!ids[@]}"; do
+            case "${state[$name]}" in
+              live) live+=("${labels[$name]}") ;;
+              failed) failed+=("${labels[$name]}") ;;
+            esac
+          done
+          join() { local IFS=','; echo "$*" | sed 's/,/, /g'; }
+
+          if [ "${#failed[@]}" -gt 0 ]; then
+            title="Deploy failed"
+            color=15548997
+            text="Part of the latest shipLua update could not be rolled out ($(join "${failed[@]}")). The previous version is still running, so nothing changed for you. We are looking into it."
+          elif [ "${#live[@]}" -gt 0 ]; then
+            title="Deploy live"
+            color=5763719
+            text="The latest shipLua update is now live ($(join "${live[@]}"))."
+          else
+            echo "No finished deploy for this commit; nothing to post."
+            exit 0
+          fi
+
+          payload="$(jq -n --arg title "${title}" --arg text "${text}" --argjson color "${color}" '{
+            username: "shipLua",
+            allowed_mentions: { parse: [] },
+            embeds: [{
+              title: $title,
+              url: env.COMMIT_URL,
+              description: $text,
+              color: $color,
+              footer: { text: ("Update " + env.MERGE_SHA[0:7]) },
+              timestamp: (now | todate)
+            }]
+          }')"
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            -H 'Content-Type: application/json' --data "${payload}" \
+            "${DISCORD_WEBHOOK_URL}")" || code="000"
+          if [ "${code}" -lt 200 ] || [ "${code}" -ge 300 ]; then
+            echo "::warning::Discord webhook responded ${code}; deploy notice not posted."
+          else
+            echo "Posted '${title}' to Discord."
+          fi

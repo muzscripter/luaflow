@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
-import { TabsNav } from '@/components/dash';
+import { TabsNav } from '@/components/dash/tabs-nav';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -54,6 +54,7 @@ export function MarketShell({
             label="Market sections"
             items={[
               { href: href('/market'), label: 'Discover', exact: true },
+              { href: href('/market/insights'), label: 'Trend insights' },
               { href: href('/market/finder'), label: 'Game finder' },
               { href: href('/market/opportunities'), label: 'Opportunities' },
               { href: href('/market/studios'), label: 'Studios' },

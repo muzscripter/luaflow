@@ -13,6 +13,8 @@ import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useSignals } from '@/lib/insights';
 import { useWorkMutations } from '@/lib/work';
+import { InsightFeedback } from './insight-feedback';
+import { InsightStatsButton } from './insight-stats-card';
 
 /**
  * Metrics that moved the wrong way in the week after a recent release. A fixed check over
@@ -65,6 +67,7 @@ function SignalRow({ signal }: { signal: InsightSignalDto }) {
             {signal.isMock ? <DemoDataBadge label="Demo numbers" /> : null}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
+            <InsightStatsButton signal={signal} />
             <AskAiButton
               projectId={project.id}
               releaseId={release.id}
@@ -109,6 +112,7 @@ function SignalRow({ signal }: { signal: InsightSignalDto }) {
                 </Button>
               )
             ) : null}
+            <InsightFeedback signal={signal} />
           </div>
         </div>
       </div>

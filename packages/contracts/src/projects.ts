@@ -62,8 +62,33 @@ export const ProjectDtoSchema = z.object({
       findingsTotal: z.number().int(),
     })
     .nullable(),
+  /** How shipLua found the game; null when someone added it by hand. */
+  discovery: z
+    .object({
+      via: z.enum(['studio', 'mcp', 'connection']),
+      /** The Studio connection, AI tool (e.g. "Codex") or Roblox account that found it. */
+      label: z.string().nullable(),
+      at: z.iso.datetime(),
+    })
+    .nullable()
+    .optional(),
 });
 export type ProjectDto = z.infer<typeof ProjectDtoSchema>;
+export type ProjectDiscoveryDto = NonNullable<ProjectDto['discovery']>;
+
+/** "Found in Roblox Studio", "Found via Codex", "Found from your Roblox connection". */
+export function discoveryText(discovery: ProjectDiscoveryDto): string {
+  if (discovery.via === 'studio') return 'Found in Roblox Studio';
+  if (discovery.via === 'mcp') return `Found via ${discovery.label?.trim() || 'your AI tool'}`;
+  return 'Found from your Roblox connection';
+}
+
+/** Where to look at a discovered game: its Creator Hub page when the universe is known. */
+export function discoveryUrl(universeId: string | null): string | null {
+  return universeId && /^\d+$/.test(universeId)
+    ? `https://create.roblox.com/dashboard/creations/experiences/${universeId}/overview`
+    : null;
+}
 
 /** Public Roblox numbers for one linked experience. Null when Roblox did not answer. */
 export const ProjectLiveStatsSchema = z.object({
@@ -99,5 +124,17 @@ export const AddableExperienceSchema = z.object({
   playing: z.number().int().nullable(),
   /** The Roblox account that gives access, e.g. "@builder". */
   via: z.string(),
+  /** Set when the game is already in the studio but archived: offer Restore, not Add. */
+  archivedProjectId: z.string().nullable().optional(),
 });
 export type AddableExperienceDto = z.infer<typeof AddableExperienceSchema>;
+
+/** Whether the studio's plan allows another game; the server checks again on every add. */
+export const GameAllowanceSchema = z.object({
+  planName: z.string(),
+  /** Null when the plan has no game limit. */
+  limit: z.number().int().nullable(),
+  used: z.number().int(),
+  canAdd: z.boolean(),
+});
+export type GameAllowanceDto = z.infer<typeof GameAllowanceSchema>;

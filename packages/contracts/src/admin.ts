@@ -152,7 +152,7 @@ export type AdminInviteOnlyRequest = z.infer<typeof AdminInviteOnlyRequestSchema
 export const AdminCreateAccessInviteRequestSchema = z
   .object({
     label: z.string().trim().min(2).max(100),
-    /** When given, only this email can use the invite, once. */
+    /** When given, only this email can use the invite. */
     email: z
       .string()
       .trim()
@@ -161,7 +161,12 @@ export const AdminCreateAccessInviteRequestSchema = z
       .transform((value) => (value === '' ? null : value))
       .pipe(z.email('Enter a valid email').nullable())
       .nullable(),
-    maxUses: z.literal(1).default(1),
+    maxUses: z.number().int().min(1).max(10000).default(1),
+    credits: z.number().int().min(0).max(1000000).default(0),
+    orgId: z.uuid().nullable().default(null),
+    role: z
+      .enum(['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'])
+      .default('DEVELOPER'),
     expiresInDays: z.number().int().min(1).max(365).nullable(),
   })
   .strict();

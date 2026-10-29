@@ -12,7 +12,7 @@ export function connectSrc(nodeEnv: string, apiOrigin: string | undefined): stri
   const origin = browserApiOrigin(nodeEnv, apiOrigin);
   const extra = origin ? ` ${origin}` : '';
   const socket = nodeEnv === 'development' ? ' ws:' : '';
-  return `'self'${extra}${socket}`;
+  return `'self' https://shiplua.com https://luaflow-web.onrender.com${extra && ![' https://shiplua.com', ' https://luaflow-web.onrender.com'].includes(extra) ? extra : ''}${socket}`;
 }
 
 /**

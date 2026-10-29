@@ -4,6 +4,7 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import { ScrollReset } from '@/components/scroll-reset';
 import { siteUrl } from '@/lib/site-url';
 
 const description =
@@ -43,7 +44,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     // The dashboard sets data-theme on <html> before hydration, from the saved choice.
     <html lang="en" suppressHydrationWarning>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        <ScrollReset />
+        {children}
+      </body>
     </html>
   );
 }
