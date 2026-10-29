@@ -74,6 +74,10 @@ Passkeys are bound to the host of `APP_URL`, so passkeys made on one site do not
 
 Add these to the `luaflow-shared` group:
 
+- Error reporting: `SENTRY_DSN` (a Sentry project DSN). The API, worker and website server
+  then send unexpected errors to Sentry, tagged with the service and the deployed commit. Only
+  errors go out (no tracing), without request bodies, headers, cookies, query strings or user
+  data. The browser sends nothing. Leave it unset to keep reporting off.
 - Email: `SMTP_URL` and `MAIL_FROM`. Without them sign-up works, but verification, reset and
   contact emails are not sent.
 - Contact page: `CONTACT_INBOX`, the address that receives contact-page messages. Messages are
