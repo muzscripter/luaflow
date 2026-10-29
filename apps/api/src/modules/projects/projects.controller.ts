@@ -24,7 +24,7 @@ import {
   type ProjectsLiveResponse,
   type UpdateProjectRequest,
 } from '@luaflow/contracts';
-import type { ConnectionsService } from '@luaflow/connections';
+import { GRANTED_ALL_SCOPE, type ConnectionsService } from '@luaflow/connections';
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ProjectsService } from '@luaflow/projects';
 import type { ReviewService } from '@luaflow/review';
@@ -89,17 +89,33 @@ export class ProjectsController {
       this.connections.list(ctx),
       this.projects.list(ctx),
     ]);
-    const known = new Set(projects.map((project) => project.robloxUniverseId).filter(Boolean));
+    const known = new Set(
+      projects
+        .filter((project) => project.status === 'ACTIVE')
+        .map((project) => project.robloxUniverseId)
+        .filter(Boolean),
+    );
+    // Archived games the connection can read come back as "Restore" instead of "Add".
+    const archived = new Map(
+      projects
+        .filter((project) => project.status === 'ARCHIVED' && project.robloxUniverseId)
+        .map((project) => [project.robloxUniverseId ?? '', project.id]),
+    );
     const via = new Map<string, string>();
     for (const connection of connections) {
       if (connection.status !== 'ACTIVE' && connection.status !== 'DEGRADED') continue;
       const name = connection.robloxOwner?.name
         ? `@${connection.robloxOwner.name}`
         : connection.label;
-      for (const scope of connection.scopes) {
-        if (scope.universeId && !known.has(scope.universeId) && !via.has(scope.universeId)) {
-          via.set(scope.universeId, name);
-        }
+      const universes = connection.scopes.flatMap((scope) =>
+        scope.universeId ? [scope.universeId] : [],
+      );
+      // An "all" grant lists no games: ask Roblox what the account (and its groups) own.
+      if (connection.scopes.some((scope) => scope.scope === GRANTED_ALL_SCOPE)) {
+        universes.push(...(await this.connections.universesForAllGrant(ctx.org.id, connection.id)));
+      }
+      for (const universeId of universes) {
+        if (!known.has(universeId) && !via.has(universeId)) via.set(universeId, name);
       }
     }
     const ids = [...via.keys()].slice(0, 50);
@@ -114,6 +130,7 @@ export class ProjectsController {
           iconUrl: game?.iconUrl ?? null,
           playing: game?.playing ?? null,
           via: via.get(universeId) ?? '',
+          archivedProjectId: archived.get(universeId) ?? null,
         };
       }),
     };

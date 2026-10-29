@@ -6,7 +6,7 @@ import { Check, ImageIcon, Loader2, LogIn, Plus, RefreshCw } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useAddableExperiences } from '@/components/app/addable-experiences';
+import { RestoreArchivedButton, useAddableExperiences } from '@/components/app/addable-experiences';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { InfoTip } from '@/components/dash/hint';
@@ -211,6 +211,12 @@ function FoundCard({
                     Added · Open game
                   </Link>
                 </Button>
+              ) : item.archivedProjectId ? (
+                <RestoreArchivedButton
+                  projectId={item.archivedProjectId}
+                  onRestored={onAdded}
+                  className="w-full"
+                />
               ) : (
                 <Button
                   size="sm"
