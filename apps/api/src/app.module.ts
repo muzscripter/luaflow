@@ -764,7 +764,11 @@ class CoreModule {
         },
         {
           provide: MARKET,
-          useFactory: () => new MarketService(deps.db, marketSource(deps)),
+          useFactory: () =>
+            new MarketService(deps.db, marketSource(deps), {
+              megaTop: deps.config.site.marketMegaTop,
+              megaAvg: deps.config.site.marketMegaAvg,
+            }),
         },
         {
           provide: MARKET_DISCOVERY,
