@@ -93,7 +93,7 @@ import { docTools, type McpDocs } from './doc-tools.js';
 import { experimentPlanningTools } from './experiment-tools.js';
 import { assemblePeriodSummary, periodSummaryQueries } from './period-summary.js';
 import { setupHelpTool } from './setup-help.js';
-import { setupTools, type SaveSetupFunnelPort } from './setup-tools.js';
+import { setupTools, type SaveSetupFunnelPort, type SetupGuidePort } from './setup-tools.js';
 import { updateTools } from './update-tools.js';
 import { z } from 'zod';
 
@@ -296,6 +296,8 @@ export interface ToolDependencies {
   docs?: McpDocs;
   /** Saves the funnel a person approved during funnel setup (drafting tokens only). */
   saveSetupFunnel?: SaveSetupFunnelPort;
+  /** The guided setup for a game; adds get_setup_guide when present. */
+  setupGuide?: SetupGuidePort;
 }
 
 export interface ToolOptions {
@@ -616,7 +618,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     ...(deps.insights ? insightTools(deps.insights) : []),
     ...playbookTools(deps.playbook, options),
     setupHelpTool(appUrl),
-    ...setupTools(deps.analytics, deps.saveSetupFunnel, appUrl),
+    ...setupTools(deps.analytics, deps.saveSetupFunnel, appUrl, deps.setupGuide),
     ...(deps.memory ? [memoryTool(deps.memory)] : []),
     ...(deps.market ? [marketTool(deps.market, deps.projects)] : []),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),

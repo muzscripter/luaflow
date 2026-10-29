@@ -19,14 +19,15 @@ import type { Authorizer } from './authorizer.js';
 import { emptySeverityCounts, toProjectDto } from './mappers.js';
 
 export interface ProjectsServiceOptions {
-  maxProjectsPerOrg?: number;
+  /** Games a studio may add; null or absent means no limit (MAX_GAMES_PER_STUDIO). */
+  maxProjectsPerOrg?: number | null;
 }
 
 const NOT_FOUND = 'Project not found.';
 const ACTIVE_FINDING_STATUSES = ['OPEN', 'ACKNOWLEDGED'] as const;
 
 export class ProjectsService {
-  private readonly maxProjects: number;
+  private readonly maxProjects: number | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -34,7 +35,22 @@ export class ProjectsService {
     private readonly authorizer: Authorizer,
     options: ProjectsServiceOptions = {},
   ) {
-    this.maxProjects = options.maxProjectsPerOrg ?? 50;
+    this.maxProjects = options.maxProjectsPerOrg ?? null;
+  }
+
+  /** Whether the studio may add another game; read-only, for setup guides. */
+  async gameAllowance(
+    ctx: MembershipContext,
+  ): Promise<{ limit: number | null; used: number; canAdd: boolean }> {
+    const orgId = ctx.org.id;
+    const used = await withTenant(this.db, orgId, (tx) =>
+      tx.project.count({ where: { orgId, deletedAt: null } }),
+    );
+    return {
+      limit: this.maxProjects,
+      used,
+      canAdd: this.maxProjects === null || used < this.maxProjects,
+    };
   }
 
   async create(
@@ -47,10 +63,10 @@ export class ProjectsService {
     try {
       return await withTenant(this.db, orgId, async (tx) => {
         const count = await tx.project.count({ where: { orgId, deletedAt: null } });
-        if (count >= this.maxProjects) {
+        if (this.maxProjects !== null && count >= this.maxProjects) {
           throw new AppError(
             'plan_limit_reached',
-            `Your plan allows up to ${this.maxProjects} experiences.`,
+            `Your plan allows up to ${this.maxProjects} games.`,
           );
         }
         const project = await tx.project.create({

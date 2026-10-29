@@ -59,12 +59,41 @@ const ScriptInput = z
  * dashboard funnel needs a drafting token. Neither tool edits the place: the caller shows the
  * person every edit and applies it only after the person approves.
  */
+/** The setup guide for a game by experience id or Roblox universe id (API: buildSetupGuide). */
+export type SetupGuidePort = (
+  ctx: MembershipContext,
+  input: { projectId?: string | undefined; universeId?: string | undefined },
+) => Promise<unknown>;
+
 export function setupTools(
   analytics: McpAnalytics | undefined,
   saveFunnel: SaveSetupFunnelPort | undefined,
   appUrl: string,
+  guide?: SetupGuidePort,
 ): Tool[] {
   const tools: Tool[] = [checkUpdateTool(analytics, appUrl), planFunnelTool(appUrl)];
+  if (guide) {
+    tools.push({
+      name: 'get_setup_guide',
+      title: 'Setup guide',
+      description:
+        'The guided setup for one game, in order: connect it to shipLua, check the plan has room for another game, install or update the SDK, set up funnels, draft a first A/B test. Each step has a status (done, todo, blocked), one sentence to say to the owner, and the tool that does it. Narrate each step before you do it, do the "current" one, and call this again after each step. Pass projectId, or universeId for a game that may not be in shipLua yet. Every change is shown to the owner and applied only after they approve it.',
+      input: z
+        .object({
+          projectId: IdSchema.optional(),
+          universeId: z
+            .string()
+            .regex(/^\d{1,19}$/)
+            .optional(),
+        })
+        .strict()
+        .refine((input) => input.projectId || input.universeId, {
+          message: 'Pass projectId or universeId.',
+        }),
+      action: 'project.read',
+      run: (caller, args) => guide(caller.ctx, args as { projectId?: string; universeId?: string }),
+    });
+  }
   if (analytics) {
     tools.push({
       name: 'get_funnel_setup_status',

@@ -144,6 +144,8 @@ const EnvSchema = z.object({
   // Limited demo experience (separate from Early Access invite-only). Off until enabled.
   DEMO_ENABLED: booleanString.default(false),
   DEMO_AI_JOB_CAP: z.coerce.number().int().min(1).max(100).default(5),
+  /** Games (experiences) a studio may add; 0 means no limit. */
+  MAX_GAMES_PER_STUDIO: z.coerce.number().int().min(0).max(100_000).default(0),
   DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
@@ -220,6 +222,8 @@ export interface AppConfig {
     marketSource: 'roblox' | 'demo' | 'off';
   };
   billing: {
+    /** Games a studio may add; null means no limit. */
+    maxGamesPerStudio: number | null;
     metering: boolean;
     emails: boolean;
     creditMarkup: number;
@@ -445,6 +449,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       marketSource: env.MARKET_SOURCE,
     },
     billing: {
+      maxGamesPerStudio: env.MAX_GAMES_PER_STUDIO > 0 ? env.MAX_GAMES_PER_STUDIO : null,
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,

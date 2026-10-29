@@ -24,6 +24,22 @@ const game = (args: Record<string, string>) =>
 
 export const MCP_PROMPTS: McpPrompt[] = [
   {
+    name: 'set_up_game',
+    title: 'Set up shipLua in my game',
+    description:
+      'Walks through connecting the game, the plan, the SDK, funnels and a first A/B test, saying what it does at each step and changing nothing until you approve.',
+    arguments: [
+      { name: 'projectId', description: 'shipLua experience id (optional)', required: false },
+    ],
+    text: (args) =>
+      [
+        `Set up shipLua in my Roblox game. ${game(args)}`,
+        'Call get_setup_guide (with projectId, or the universeId of the open place when it may not be in shipLua yet). Before each step, tell me in one sentence what you are about to do (use the step\'s "say"), then do only the "current" step with the tool it names, and call get_setup_guide again.',
+        'Order: connect the game (propose_experience if it is not in shipLua), check the plan has room, install or update the SDK, set up funnels (plan_funnel_setup, show me every edit, apply only after I approve, save_setup_funnel), then draft one A/B test (plan_experiment, propose_experiment). One question at a time, recommended option first. Stop when a step is blocked and tell me what unblocks it.',
+        HONEST,
+      ].join('\n\n'),
+  },
+  {
     name: 'set_up_funnels',
     title: 'Set up funnels',
     description:

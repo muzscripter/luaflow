@@ -157,6 +157,38 @@ describe('funnel setup from Studio', () => {
     });
   });
 
+  it('guides the open game: SDK next, funnels done once saved, connect for an unknown game', async () => {
+    const { token } = await setup();
+    const before = await plugin('GET', '/v1/studio/setup-guide', token);
+    expect(before.statusCode).toBe(200);
+    const guide = before.json<{ current: string; steps: { key: string; status: string }[] }>();
+    expect(guide.current).toBe('sdk');
+    expect(guide.steps.map((step) => step.status)).toEqual([
+      'done',
+      'done',
+      'todo',
+      'todo',
+      'todo',
+    ]);
+
+    await plugin('POST', '/v1/studio/funnel-setup/funnel', token, {
+      steps: [{ key: 'join' }, { key: 'core_action' }],
+    });
+    const after = await plugin('GET', '/v1/studio/setup-guide', token);
+    expect(after.json<{ steps: { key: string; status: string }[] }>().steps[3]).toMatchObject({
+      key: 'funnels',
+      status: 'done',
+    });
+
+    const unknown = await plugin('GET', '/v1/studio/setup-guide?universeId=987654321', token);
+    expect(unknown.json<{ current: string; projectId: string | null }>()).toMatchObject({
+      current: 'connect',
+      projectId: null,
+    });
+    const bad = await plugin('GET', '/v1/studio/setup-guide?universeId=abc', token);
+    expect(bad.statusCode).toBe(400);
+  });
+
   it('refuses unknown steps, extra keys and a missing token', async () => {
     const { token } = await setup();
     const bad = await plugin('POST', '/v1/studio/funnel-setup/funnel', token, {

@@ -33,6 +33,7 @@ export * from './funnel-draft.js';
 export * from './funnel-setup.js';
 export * from './funnel-setup-plan.js';
 export * from './releases.js';
+export * from './setup-guide.js';
 export * from './update-planner.js';
 export * from './game-feedback.js';
 export * from './game-memory.js';

@@ -191,6 +191,7 @@ import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { LiveModule } from './modules/live/live.module.js';
+import { buildSetupGuide, projectForUniverse } from './modules/studio/setup-guide.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
@@ -865,6 +866,18 @@ class CoreModule {
             saved: SavedAnalysesService,
           ) =>
             new McpServer(work, projects, audits, {
+              setupGuide: async (ctx, input) => {
+                const guideDeps = {
+                  projects,
+                  sdk: new SdkService(deps.db, orgs, audit),
+                  saved,
+                  experiments: new ExperimentsService(deps.db, orgs, audit),
+                };
+                const project = input.projectId
+                  ? await projects.get(ctx, input.projectId)
+                  : await projectForUniverse(projects, ctx, input.universeId ?? '');
+                return buildSetupGuide(guideDeps, ctx, project);
+              },
               saveSetupFunnel: async (ctx, projectId, name, definition) => {
                 const result = await saved.upsertStudioFunnel(ctx, projectId, name, definition);
                 return { id: result.analysis.id, created: result.created };
@@ -895,7 +908,9 @@ class CoreModule {
           provide: PROJECTS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
-            new ProjectsService(deps.db, audit, orgs),
+            new ProjectsService(deps.db, audit, orgs, {
+              maxProjectsPerOrg: deps.config.billing.maxGamesPerStudio,
+            }),
         },
         {
           provide: WORK,

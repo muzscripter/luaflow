@@ -2,6 +2,7 @@ import type {
   AnalyticsQueryService,
   ExperimentsService,
   SavedAnalysesService,
+  SdkService,
 } from '@luaflow/analytics';
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
@@ -25,7 +26,9 @@ import {
   type StudioExperimentSummaryDto,
   type StudioFunnelSetupQuery,
 } from '@luaflow/contracts';
+import type { ProjectsService } from '@luaflow/projects';
 import type { StudioLinkService, StudioPrincipal } from '@luaflow/studio';
+import { z } from 'zod';
 import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
@@ -35,11 +38,14 @@ import { perBearerKey } from '../../common/rate-limits.js';
 import {
   ANALYTICS_QUERY,
   ANALYTICS_SAVED,
+  ANALYTICS_SDK,
   LIVE_EVENTS,
+  PROJECTS,
   STUDIO,
   STUDIO_EXPERIMENTS,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+import { buildSetupGuide, projectForUniverse, type GuideResult } from './setup-guide.js';
 import { snapshotBody } from './studio.controller.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -59,6 +65,8 @@ export class StudioSetupController {
     @Inject(ANALYTICS_QUERY) private readonly query: AnalyticsQueryService,
     @Inject(STUDIO_EXPERIMENTS) private readonly experiments: ExperimentsService,
     @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
+    @Inject(PROJECTS) private readonly projects: ProjectsService,
+    @Inject(ANALYTICS_SDK) private readonly sdk: SdkService,
   ) {}
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
@@ -68,6 +76,43 @@ export class StudioSetupController {
         ? header.slice(7).trim()
         : undefined;
     return this.studio.authenticate(token);
+  }
+
+  /**
+   * The guided setup for the open game: connected, plan room, SDK, funnels, A/B tests. Pass the
+   * open place's universeId; a game other than the linked experience counts as connected only
+   * when it is one of the member's games.
+   */
+  @Public()
+  @Get('setup-guide')
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: perBearerKey } })
+  async setupGuide(
+    @Req() request: FastifyRequest,
+    @Query(
+      new ZodValidationPipe(
+        z
+          .object({
+            universeId: z
+              .string()
+              .regex(/^\d{1,19}$/)
+              .optional(),
+          })
+          .strict(),
+      ),
+    )
+    query: { universeId?: string },
+  ): Promise<GuideResult> {
+    const { ctx, project } = await this.principal(request);
+    const linked = await this.projects.get(ctx, project.id);
+    const open =
+      !query.universeId || query.universeId === '0' || linked.robloxUniverseId === query.universeId
+        ? linked
+        : await projectForUniverse(this.projects, ctx, query.universeId);
+    return buildSetupGuide(
+      { projects: this.projects, sdk: this.sdk, saved: this.saved, experiments: this.experiments },
+      ctx,
+      open,
+    );
   }
 
   /** Body: the snapshot JSON, as for checks. Script text is read as data, never run. */
