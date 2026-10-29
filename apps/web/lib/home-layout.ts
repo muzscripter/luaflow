@@ -1,7 +1,9 @@
 /**
- * Studio Home cards a member can reorder or hide. Defaults follow the six questions
- * (How → Changed → Why → Coordinator → Person → Next); see docs/brain-unification-plan.
+ * Studio Home cards a member can reorder or hide. Each card answers one of the six Home
+ * questions (lib/home-questions.ts) and shows under it; the order applies within a question.
  */
+
+import { HOME_QUESTIONS, type HomeQuestionId } from './home-questions';
 
 function readJson(key: string): unknown {
   try {
@@ -23,28 +25,27 @@ function writeJson(key: string, value: unknown): void {
     // Prefs are a convenience; losing them is fine.
   }
 }
+
 export const HOME_CARDS = [
-  { id: 'kpis', label: 'Work this week', question: 'How is it doing?' },
-  { id: 'games', label: 'Games', question: 'How is it doing?' },
-  {
-    id: 'market',
-    label: 'Market trend insights',
-    question: 'What changed across tracked Roblox games?',
-  },
-  { id: 'signals', label: 'Game signals', question: 'What changed?' },
-  { id: 'attention', label: 'Needs attention', question: 'Why · what should we focus on?' },
-  { id: 'runs', label: 'Running now', question: 'What is the Coordinator monitoring?' },
-  {
-    id: 'conversations',
-    label: 'Recent conversations',
-    question: 'What is the Coordinator monitoring?',
-  },
-  { id: 'proposals', label: 'Waiting for you', question: 'What needs a person?' },
-  { id: 'myWork', label: 'My work', question: 'What needs a person?' },
-  { id: 'workload', label: 'Team workload', question: 'What needs a person?' },
-  { id: 'releases', label: 'Upcoming updates', question: 'What should we do next?' },
-  { id: 'activity', label: 'Team activity', question: 'What should we do next?' },
-] as const;
+  { id: 'vitals', label: 'Key numbers this week', question: 'how' },
+  { id: 'games', label: 'Games', question: 'how' },
+  { id: 'monetization', label: 'Purchases in code', question: 'how' },
+  { id: 'changes', label: 'Numbers that moved', question: 'changed' },
+  { id: 'activity', label: 'Team activity', question: 'changed' },
+  { id: 'market', label: 'Market trend insights', question: 'changed' },
+  { id: 'signals', label: 'What lines up', question: 'why' },
+  { id: 'conversations', label: 'Recent conversations', question: 'why' },
+  { id: 'attention', label: 'Needs attention', question: 'focus' },
+  { id: 'kpis', label: 'Work this week', question: 'focus' },
+  { id: 'myWork', label: 'My work', question: 'focus' },
+  { id: 'releases', label: 'Upcoming updates', question: 'focus' },
+  { id: 'workload', label: 'Team workload', question: 'focus' },
+  { id: 'watchers', label: 'Agents on a schedule', question: 'monitored' },
+  { id: 'reviews', label: 'Code reviews', question: 'monitored' },
+  { id: 'proposals', label: 'Waiting for you', question: 'queue' },
+  { id: 'runs', label: 'Running now', question: 'queue' },
+  { id: 'upcoming', label: 'Next scheduled runs', question: 'queue' },
+] as const satisfies readonly { id: string; label: string; question: HomeQuestionId }[];
 
 export type HomeCardId = (typeof HOME_CARDS)[number]['id'];
 
@@ -119,6 +120,29 @@ export function moveHomeCard(order: HomeCardId[], from: number, to: number): Hom
 
 export function toggleHomeCardHidden(hidden: HomeCardId[], id: HomeCardId): HomeCardId[] {
   return hidden.includes(id) ? hidden.filter((item) => item !== id) : [...hidden, id];
+}
+
+export function homeCardQuestion(id: HomeCardId): HomeQuestionId {
+  return HOME_CARDS.find((card) => card.id === id)?.question ?? 'how';
+}
+
+/** The question a card sits under, for the Customize list. */
+export function homeCardQuestionTitle(id: HomeCardId): string {
+  const question = homeCardQuestion(id);
+  return HOME_QUESTIONS.find((q) => q.id === question)?.title ?? '';
+}
+
+/** Visible cards of one question, in the member's order. */
+export function cardsForQuestion(layout: HomeLayout, question: HomeQuestionId): HomeCardId[] {
+  return layout.order.filter(
+    (id) => homeCardQuestion(id) === question && !layout.hidden.includes(id),
+  );
+}
+
+/** A card id from a URL hash such as "#reviews", so old routes can land on their card. */
+export function cardFromHash(hash: string): HomeCardId | null {
+  const id = decodeURIComponent(hash.replace(/^#/, ''));
+  return isCardId(id) ? id : null;
 }
 
 export function homeCardLabel(id: HomeCardId): string {
