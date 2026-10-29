@@ -91,7 +91,8 @@ export function useMe({ publicPage = false }: { publicPage?: boolean } = {}) {
         throw error;
       }
     },
-    staleTime: 60_000,
+    // Every page reads these: one shared fetch, kept for a few minutes, not one per component.
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -100,6 +101,7 @@ export function useOrgs(enabled = true) {
     queryKey: keys.orgs,
     queryFn: async () => (await apiFetch<{ items: OrgWithRole[] }>('/orgs')).items,
     enabled,
+    staleTime: 5 * 60_000,
   });
 }
 
