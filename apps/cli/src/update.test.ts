@@ -12,7 +12,8 @@ const versions: Versions = {
   plugin: {
     version: '0.8.0',
     download: 'https://shiplua.com/studio/ShipLua.rbxmx',
-    windows: 'irm https://shiplua.com/studio/install.ps1 | iex',
+    windows:
+      'irm https://shiplua.com/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1',
     mac: 'curl -fsSL https://shiplua.com/studio/install.sh | sh',
   },
   sdk: { version: '0.3.0', files: 'https://shiplua.com/sdk/shiplua-sdk.json' },

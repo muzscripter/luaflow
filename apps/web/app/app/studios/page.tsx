@@ -12,7 +12,6 @@ import { StudioIcon } from '@/components/app/studio-icon';
 import { ThemeToggleButton } from '@/components/app/theme-switch';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { StatusDot } from '@/components/ui/misc';
 import { useOrgs, useProjects } from '@/lib/queries';
 import { roleLabel } from '@/lib/roles';
@@ -107,10 +106,7 @@ function StudioCard({ org, role }: OrgWithRole) {
   const playing = games.reduce((sum, game) => sum + (stats.get(game.id)?.playing ?? 0), 0);
   const known = games.some((game) => typeof stats.get(game.id)?.playing === 'number');
   return (
-    <CardSpotlight
-      radius={300}
-      className="h-full overflow-hidden rounded-xl border-0 p-0 shadow-panel transition-transform duration-300 ease-out hover:-translate-y-0.5"
-    >
+    <div className="h-full overflow-hidden rounded-xl bg-surface shadow-panel hairline transition-transform duration-300 ease-out hover:-translate-y-0.5">
       <Link
         href={`/app/${org.slug}`}
         className="relative z-20 flex h-full min-h-48 flex-col p-5 focus-visible:outline-none"
@@ -187,6 +183,6 @@ function StudioCard({ org, role }: OrgWithRole) {
           <ArrowUpRight aria-hidden className="size-3" />
         </a>
       ) : null}
-    </CardSpotlight>
+    </div>
   );
 }

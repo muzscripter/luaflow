@@ -64,23 +64,56 @@ const SCOPES = [
 ] as const;
 
 const BUCKETS = [6, 12, 20, 40];
+const DEFAULT_BUCKETS = 12;
 
-/** How a value spreads across players: a histogram and its percentiles. */
+/** Common spreads, built only from the metrics and scopes the query supports. */
+const PRESETS: readonly {
+  value: string;
+  label: string;
+  metric: DistributionMetric;
+  scope: DistributionQuery['scope'];
+}[] = [
+  {
+    value: 'playtime',
+    label: 'Playtime per player',
+    metric: 'playtime_seconds',
+    scope: 'lifetime',
+  },
+  { value: 'daily', label: 'Playtime per day', metric: 'playtime_seconds', scope: 'per_day' },
+  { value: 'sessions', label: 'Sessions per player', metric: 'sessions', scope: 'lifetime' },
+  { value: 'spend', label: 'Robux spent per player', metric: 'robux_spent', scope: 'lifetime' },
+  { value: 'purchases', label: 'Purchases per player', metric: 'purchases', scope: 'lifetime' },
+  { value: 'level', label: 'Level reached', metric: 'level', scope: 'lifetime' },
+];
+
+/** How a value spreads across players: presets, a histogram and its percentiles. */
 export function DistributionsPage({ projectId }: { orgSlug: string; projectId: string }) {
   const { org, csrfToken } = useOrg();
   const id = useId();
   const [metric, setMetric] = useState<DistributionMetric>('playtime_seconds');
   const [scope, setScope] = useState<DistributionQuery['scope']>('lifetime');
-  const [buckets, setBuckets] = useState(12);
+  const [buckets, setBuckets] = useState(DEFAULT_BUCKETS);
   const [range, setRange] = useState<DateRangeState>(() => defaultRange('30d'));
   const query: DistributionQuery = { metric, scope, buckets, ...resolveRange(range) };
   const result = useDistribution(org.id, projectId, csrfToken, query);
+  const preset = PRESETS.find((p) => p.metric === metric && p.scope === scope)?.value ?? '';
+  const applyPreset = (value: string) => {
+    const next = PRESETS.find((p) => p.value === value);
+    if (!next) return;
+    setMetric(next.metric);
+    setScope(next.scope);
+    setBuckets(DEFAULT_BUCKETS);
+  };
   return (
     <AnalyticsPageShell
       projectId={projectId}
-      title="Distributions"
+      title="Player spread"
       info="The share of players in each bucket of a value, from shipLua SDK events. Lifetime adds up each player’s whole history in the range; per player-day counts one value for every day a player played."
     >
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-fg-2">Presets</span>
+        <PillGroup label="Presets" options={PRESETS} value={preset} onChange={applyPreset} />
+      </div>
       <ControlsRow>
         <ControlField label="Metric" htmlFor={`${id}-metric`} className="w-40">
           <Select
@@ -122,7 +155,7 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
       >
         {(data) =>
           data.population === 0 ? (
-            <AnalyticsEmpty reason="no_events" projectId={projectId} />
+            <AnalyticsEmpty reason="no_events" projectId={projectId} variant="page" />
           ) : (
             <DistributionView data={data} />
           )
@@ -188,7 +221,7 @@ function DistributionView({ data }: { data: DistributionResultDto }) {
           unit="share"
           kind="bar"
           height={240}
-          label={`${meta.label} distribution`}
+          label={`${meta.label} spread`}
         />
       </ChartCard>
     </div>

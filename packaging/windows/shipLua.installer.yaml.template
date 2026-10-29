@@ -1,0 +1,12 @@
+# Scaffold only. Generate release-specific manifests after building and signing an installer.
+# Never submit this file with placeholders to winget-pkgs.
+PackageIdentifier: shipLua.shipLua
+PackageVersion: __VERSION__
+InstallerType: wix
+Scope: user
+Installers:
+  - Architecture: x64
+    InstallerUrl: __SIGNED_MSI_HTTPS_URL__
+    InstallerSha256: __SIGNED_MSI_SHA256__
+ManifestType: installer
+ManifestVersion: 1.9.0

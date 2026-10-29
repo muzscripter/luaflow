@@ -9,7 +9,7 @@ const INSTALL = `# macOS or Linux
 curl -fsSL https://shiplua.com/cli/install.sh | sh
 
 # Windows (PowerShell)
-irm https://shiplua.com/cli/install.ps1 | iex`;
+irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`;
 
 const CLAUDE = `claude mcp add shiplua-studio -- shiplua-mcp`;
 
@@ -74,6 +74,12 @@ export default function AiSetup() {
         <h2>1. Install the CLI</h2>
         <p>It needs Node.js 20 or newer.</p>
         <CodeBlock label="Install" code={INSTALL} />
+
+        <Callout title="Windows Security blocked the install">
+          This can be a false positive. Keep Windows Security enabled. Check Protection history for
+          the detection name, update security definitions, and retry the official download. If it is
+          still blocked, stop and contact shipLua support with the detection name.
+        </Callout>
 
         <h2>2. Add it to your AI tool</h2>
         <CodeBlock label="Claude Code" code={CLAUDE} />

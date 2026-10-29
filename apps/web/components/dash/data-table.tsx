@@ -22,6 +22,7 @@ import { ColumnsMenu, DensityToggle, TablePagination, TableSearch } from './data
 import { type DataTableColumn, dataTableFeatures } from './data-table-features';
 import { type Density, useTablePrefs } from './data-table-prefs';
 import { InlineEmpty } from './empty';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 import { DataState, type DataStateProps } from './state';
 
@@ -349,14 +350,10 @@ export function DataTable<T extends RowData>({
 /** Skeleton rows matching DataTable's compact density, for custom loading layouts. */
 export function DataTableSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div
-      role="status"
-      aria-label="Loading"
-      className="space-y-2 rounded-lg bg-surface p-3 hairline"
-    >
+    <LoadingRegion className="space-y-2 rounded-lg bg-surface p-3 hairline">
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-5 w-full" />
       ))}
-    </div>
+    </LoadingRegion>
   );
 }

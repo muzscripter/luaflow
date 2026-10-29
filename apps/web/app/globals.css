@@ -947,6 +947,25 @@ html[data-browser='brave'] .site-root .site-grain {
 html[data-theme='light'] .app-noise {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.15 0 0 0 0 0.4 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+/* Classic blue: the light theme with the original blue frame and a white-on-blue sidebar. */
+html[data-palette='classic'] .app-frame.app-noise {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+}
+html[data-palette='classic'] .app-sidebar {
+  --color-fg: #ffffff;
+  --color-fg-2: rgb(255 255 255 / 0.86);
+  --color-fg-3: rgb(255 255 255 / 0.72);
+  --color-fg-4: rgb(255 255 255 / 0.55);
+  --color-accent: #ffffff;
+  --color-bg-subtle: rgb(255 255 255 / 0.1);
+  --color-surface: rgb(255 255 255 / 0.12);
+  --color-surface-2: rgb(255 255 255 / 0.16);
+  --color-surface-3: rgb(255 255 255 / 0.22);
+  --color-line: rgb(255 255 255 / 0.2);
+  --color-line-strong: rgb(255 255 255 / 0.3);
+}
 html[data-theme='dark'] .app-panel {
   --color-bg-subtle: rgb(255 255 255 / 0.018);
   --color-surface: rgb(255 255 255 / 0.028);

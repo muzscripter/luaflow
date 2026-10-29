@@ -9,7 +9,7 @@ import { THEME_KEY as KEY, themeCookie } from './theme-script';
  * the page never flashes the wrong colours. The marketing site has no data-theme and stays dark.
  */
 
-export type ThemeChoice = 'system' | 'light' | 'dark';
+export type ThemeChoice = 'system' | 'light' | 'classic' | 'dark';
 export type Theme = 'light' | 'dark';
 
 const EVENT = 'lf:theme';
@@ -17,15 +17,24 @@ const EVENT = 'lf:theme';
 function readChoice(): ThemeChoice {
   try {
     const value = window.localStorage.getItem(KEY);
-    return value === 'light' || value === 'system' ? value : 'dark';
+    return value === 'light' || value === 'classic' || value === 'system' ? value : 'dark';
   } catch {
     return 'dark';
   }
 }
 
 function resolve(choice: ThemeChoice): Theme {
+  if (choice === 'classic') return 'light';
   if (choice !== 'system') return choice;
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+/** "Classic blue" is the light theme plus a palette flag (blue frame and sidebar). */
+function apply(choice: ThemeChoice) {
+  const { dataset } = document.documentElement;
+  dataset.theme = resolve(choice);
+  if (choice === 'classic') dataset.palette = 'classic';
+  else delete dataset.palette;
 }
 
 function subscribe(onChange: () => void) {
@@ -59,7 +68,7 @@ export function useTheme(): {
     }
     // The server reads the cookie to render the next page in this theme from the first paint.
     document.cookie = themeCookie(next);
-    document.documentElement.dataset.theme = resolve(next);
+    apply(next);
     window.dispatchEvent(new Event(EVENT));
   }, []);
   return { choice, theme, setChoice };
@@ -70,15 +79,17 @@ export function useTheme(): {
  * so the marketing site keeps its own look after a client-side navigation.
  */
 export function ThemeController() {
-  const { theme } = useTheme();
+  const { choice, theme } = useTheme();
   useEffect(() => {
     // Read the saved choice, not `theme`: while hydrating, `theme` is the server's guess ("dark"),
     // and writing it would flip a light page (and only part of it) until the next render.
-    document.documentElement.dataset.theme = resolve(readChoice());
-  }, [theme]);
+    apply(readChoice());
+    // `choice` and `theme` are the triggers: classic and light share a theme but differ in palette.
+  }, [choice, theme]);
   useEffect(
     () => () => {
       delete document.documentElement.dataset.theme;
+      delete document.documentElement.dataset.palette;
     },
     [],
   );

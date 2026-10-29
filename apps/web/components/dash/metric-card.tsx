@@ -8,6 +8,7 @@ import { Hint } from './hint';
 import { TENTATIVE_HINT } from './kpi';
 import { type PercentileBetter } from './percentile';
 import { PercentileBar } from './percentile-bar';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 import { Spark } from './spark';
 import type { DashState } from './state';
@@ -79,10 +80,10 @@ function Body(props: MetricCardProps) {
     <>
       <span className="block min-w-0 text-2xs font-medium text-fg-3">{label}</span>
       {state === 'loading' ? (
-        <span className="mt-1.5 block" role="status" aria-label="Loading metric">
+        <LoadingRegion as="span" label="Loading metric" className="mt-1.5 block">
           <Skeleton className="h-6 w-20" />
           {percentile ? <Skeleton className="mt-2 h-1.5 w-full" /> : null}
-        </span>
+        </LoadingRegion>
       ) : state === 'ready' ? (
         <>
           <span className="mt-0.5 flex min-w-0 items-baseline gap-2">

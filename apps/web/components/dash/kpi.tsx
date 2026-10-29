@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { DeltaBadge, type DeltaBadgeProps } from './delta-badge';
 import { Hint } from './hint';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 import { Spark } from './spark';
 import type { DashState } from './state';
@@ -72,9 +73,9 @@ function KpiBody(props: KpiProps) {
     <>
       <span className="block min-w-0 text-2xs font-medium text-fg-3">{label}</span>
       {state === 'loading' ? (
-        <span className="mt-1.5 block" role="status" aria-label="Loading metric">
+        <LoadingRegion as="span" label="Loading metric" className="mt-1.5 block">
           <Skeleton className="h-6 w-20" />
-        </span>
+        </LoadingRegion>
       ) : state === 'ready' ? (
         <>
           <span className="mt-0.5 flex min-w-0 items-baseline gap-2">

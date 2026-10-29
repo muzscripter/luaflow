@@ -30,6 +30,7 @@ import {
   Sparkles,
   Trash2,
   TrendingDown,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -44,6 +45,7 @@ import {
 import { AnswerFeedbackBar } from '@/components/ai/answer-feedback';
 import { Checkpoint } from '@/components/ai/checkpoint';
 import { ConversationScroller } from '@/components/ai/conversation';
+import { combineStarter, starterReserve } from '@/lib/message-limit';
 import { PromptInput } from '@/components/ai/prompt-input';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
@@ -64,6 +66,7 @@ import {
   ConversationRowShell,
 } from '@/components/ops/conversation-menu';
 import { runDurationMs, traceStep } from '@/components/ops/run-view';
+import type { SpecialistToolkit } from '@/components/ops/specialist-toolkits';
 import { OrchestratorStrip } from '@/components/ops/orchestrator-strip';
 import { ThinkingTrace, type TraceStep } from '@/components/ai/thinking-trace';
 import { useActiveProject } from '@/lib/active-project';
@@ -498,8 +501,9 @@ function NewConversation({
   const [model, setModel] = useState<string | null>(null);
   const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort | null>(null);
   const [picked, setContext] = useState<Context | null>(null);
-  /** Specialist tiles fill this; Send is always explicit (no surprise credit spend). */
   const [draft, setDraft] = useState('');
+  /** A picked specialist is sent with the next message; Send stays explicit (no surprise spend). */
+  const [specialist, setSpecialist] = useState<SpecialistToolkit | null>(null);
   // Starts with the experience picked in the sidebar, until the member changes it here.
   const context = picked ?? { ...NO_CONTEXT, projectId: active.project?.id ?? '' };
   const starters = useStarters();
@@ -510,9 +514,10 @@ function NewConversation({
     models.data?.models[0];
   const send = (text: string, extra?: Partial<Context>, docIds: string[] = []) => {
     const merged = { ...context, ...extra };
+    const body = combineStarter(specialist?.starter, text);
     start.mutate(
       {
-        text,
+        text: body,
         ...(docIds.length ? { docIds } : {}),
         ...(merged.projectId ? { projectId: merged.projectId } : {}),
         ...(merged.releaseId ? { releaseId: merged.releaseId } : {}),
@@ -523,6 +528,7 @@ function NewConversation({
       {
         onSuccess: ({ conversation }) => {
           setDraft('');
+          setSpecialist(null);
           onStarted(conversation.id);
         },
       },
@@ -568,6 +574,23 @@ function NewConversation({
               onValueChange={setDraft}
               onSend={(text, docIds) => send(text, undefined, docIds)}
               attach
+              allowEmpty={Boolean(specialist)}
+              reserve={starterReserve(specialist?.starter)}
+              chip={
+                specialist ? (
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-surface-2 py-0.5 pr-1 pl-2 text-xs text-fg hairline">
+                    <span className="min-w-0 truncate">{specialist.label}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${specialist.label}`}
+                      onClick={() => setSpecialist(null)}
+                      className="rounded-sm p-0.5 text-fg-3 hover:bg-surface-3 hover:text-fg"
+                    >
+                      <X aria-hidden className="size-3" />
+                    </button>
+                  </span>
+                ) : null
+              }
               busy={start.isPending}
               placeholder="Ask what to work on next…"
               autoFocus
@@ -594,16 +617,10 @@ function NewConversation({
             />
             <FormError message={errorText(start.error)} />
             <OrchestratorStrip
+              selectedId={specialist?.id ?? null}
               onPickSpecialist={(toolkit) => {
                 if (start.isPending) return;
-                setDraft(toolkit.starter);
-                queueMicrotask(() => {
-                  const el = document.getElementById(
-                    'conversation-message',
-                  ) as HTMLTextAreaElement | null;
-                  el?.focus();
-                  el?.setSelectionRange(el.value.length, el.value.length);
-                });
+                setSpecialist((current) => (current?.id === toolkit.id ? null : toolkit));
               }}
             />
             {starters.length > 0 ? (

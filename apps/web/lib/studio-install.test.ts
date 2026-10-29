@@ -53,7 +53,7 @@ describe('studio install', () => {
     );
     expect(macInstaller('https://app.example')).toContain('Documents/Roblox/Plugins');
     expect(installCommands('https://app.example').windows).toBe(
-      'irm https://app.example/studio/install.ps1 | iex',
+      'irm https://app.example/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1',
     );
   });
 
