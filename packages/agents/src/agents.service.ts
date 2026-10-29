@@ -1,3 +1,4 @@
+import { automationEnabled, brandedModelName, policyFor } from '@luaflow/billing';
 import { ModelRejectedError, ModelUnavailableError } from '@luaflow/assistant';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
@@ -221,16 +222,27 @@ export class AgentsService {
   /** The models a member may pick, as configured on this server. */
   async models(ctx: MembershipContext): Promise<AiModelsDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
-    const serverDefault = this.roster.defaultId;
+    const policy = await withTenant(this.db, ctx.org.id, (tx) =>
+      policyFor(tx, ctx.org.id, this.clock()),
+    );
+    const serverDefault = this.roster.modelFor(policy.model)?.model ?? null;
     const picked = await this.memberDefaultModel(ctx);
-    const defaultModel = picked ?? serverDefault;
+    const defaultModel = policy.id === 'FREE' ? serverDefault : (picked ?? serverDefault);
     return {
       provider: this.provider,
       defaultModel,
       serverDefaultModel: serverDefault,
       models: this.roster
         .options()
-        .map((option) => ({ ...option, isDefault: option.id === defaultModel })),
+        .filter(
+          (option) =>
+            policy.id !== 'FREE' || option.id === policy.model || option.provider === 'mock',
+        )
+        .map((option) => ({
+          ...option,
+          label: brandedModelName(option.id),
+          isDefault: option.id === defaultModel,
+        })),
     };
   }
 
@@ -532,6 +544,17 @@ export class AgentsService {
     if (!run) {
       return; // already finished or deleted
     }
+    let selectedModelId: string | null = null;
+    if (
+      (run.trigger === 'SCHEDULE' || run.trigger === 'AUDIT_UPLOAD') &&
+      !(await withTenant(this.db, orgId, (tx) => automationEnabled(tx, orgId, 'brain')))
+    ) {
+      await this.finish(orgId, run, {
+        status: 'FAILED',
+        errorMessage: 'Brain is paused for this studio.',
+      });
+      return;
+    }
     let thinkingEffort: 'low' | 'medium' | 'high' | 'max' | undefined;
     if (run.conversationId) {
       const picked = await withTenant(this.db, orgId, (tx) =>
@@ -540,11 +563,16 @@ export class AgentsService {
           select: { model: true, thinkingEffort: true },
         }),
       );
-      model = this.roster.modelFor(picked?.model);
+      selectedModelId = picked?.model ?? null;
+      model = this.roster.modelFor(selectedModelId);
       const effort = picked?.thinkingEffort;
       if (effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'max') {
         thinkingEffort = effort;
       }
+    }
+    const policy = await withTenant(this.db, orgId, (tx) => policyFor(tx, orgId, this.clock()));
+    if ((policy.id === 'FREE' || !selectedModelId) && model?.provider !== 'mock') {
+      model = this.roster.allows(policy.model) ? this.roster.modelFor(policy.model) : null;
     }
     if (!model) {
       await this.finish(orgId, run, { status: 'FAILED', errorMessage: NOT_SET_UP });
@@ -779,6 +807,14 @@ export class AgentsService {
       orgId,
       userId: ctx.membership.userId,
       archivedAt: query.view === 'archived' ? { not: null } : null,
+      updatedAt: {
+        gte: new Date(
+          this.clock().getTime() -
+            (await withTenant(this.db, orgId, (tx) => policyFor(tx, orgId, this.clock())))
+              .historyDays *
+              86400000,
+        ),
+      },
       ...optionalGameWhere(ctx),
     };
     if (query.q) {
@@ -808,7 +844,16 @@ export class AgentsService {
         const conversation = await this.ownConversation(tx, ctx, conversationId);
         const [messages, runs, runsToday, checkpoints] = await Promise.all([
           tx.conversationMessage.findMany({
-            where: { orgId, conversationId },
+            where: {
+              orgId,
+              conversationId,
+              createdAt: {
+                gte: new Date(
+                  this.clock().getTime() -
+                    (await policyFor(tx, orgId, this.clock())).historyDays * 86400000,
+                ),
+              },
+            },
             orderBy: { createdAt: 'asc' },
             take: 500,
           }),
@@ -964,7 +1009,7 @@ export class AgentsService {
     const model = input.model ?? (await this.memberDefaultModel(ctx));
     const run = await withTenant(this.db, orgId, async (tx) => {
       const links = await this.checkConversationLinks(tx, orgId, input);
-      this.checkModel(input.model);
+      await this.checkModel(ctx, input.model);
       const conversation = await tx.conversation.create({
         data: {
           id: uuidv7(),
@@ -1065,7 +1110,7 @@ export class AgentsService {
     await withTenant(this.db, orgId, async (tx) => {
       const conversation = await this.ownConversation(tx, ctx, conversationId);
       await this.checkConversationLinks(tx, orgId, input);
-      if (input.model) this.checkModel(input.model);
+      if (input.model) await this.checkModel(ctx, input.model);
       await tx.conversation.update({
         where: { id: conversation.id },
         data: {
@@ -1360,7 +1405,21 @@ export class AgentsService {
     return this.getConversation(ctx, conversationId);
   }
 
-  private checkModel(model: string | null | undefined): void {
+  private async checkModel(
+    ctx: MembershipContext,
+    model: string | null | undefined,
+  ): Promise<void> {
+    const policy = await withTenant(this.db, ctx.org.id, (tx) =>
+      policyFor(tx, ctx.org.id, this.clock()),
+    );
+    if (
+      policy.id === 'FREE' &&
+      model &&
+      model !== policy.model &&
+      this.model?.provider !== 'mock'
+    ) {
+      throw new AppError('plan_limit_reached', 'Upgrade to use this AI model.');
+    }
     if (model && !this.roster.allows(model)) {
       throw new AppError('validation_failed', 'That model is not available on this server.', [
         { path: 'model', message: 'Unknown model' },
@@ -1378,6 +1437,12 @@ export class AgentsService {
         orgId: ctx.org.id,
         id: conversationId,
         userId: ctx.membership.userId,
+        updatedAt: {
+          gte: new Date(
+            this.clock().getTime() -
+              (await policyFor(tx, ctx.org.id, this.clock())).historyDays * 86400000,
+          ),
+        },
         ...optionalGameWhere(ctx),
       },
     });
@@ -1623,6 +1688,7 @@ export class AgentsService {
     }
     const started: AgentRun[] = [];
     await withTenant(this.db, orgId, async (tx) => {
+      if (!(await automationEnabled(tx, orgId, 'brain'))) return;
       const candidates = await tx.agent.findMany({
         where: { orgId, enabled: true, schedule: { not: 'NONE' } },
         take: 100,
@@ -1675,6 +1741,8 @@ export class AgentsService {
 
   /** Starts every enabled audit agent that watches this experience. Called after an audit run. */
   async onAuditFinished(orgId: string, projectId: string): Promise<number> {
+    if (!(await withTenant(this.db, orgId, (tx) => automationEnabled(tx, orgId, 'brain'))))
+      return 0;
     if (!this.model) {
       return 0;
     }

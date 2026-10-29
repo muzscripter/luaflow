@@ -24,7 +24,8 @@
     "@luaflow/orgs": "workspace:*",
     "@luaflow/playbook": "workspace:*",
     "@luaflow/policy": "workspace:*",
-    "@luaflow/security": "workspace:*"
+    "@luaflow/security": "workspace:*",
+    "@luaflow/billing": "workspace:*"
   },
   "exports": {
     ".": {

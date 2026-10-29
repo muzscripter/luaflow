@@ -1,5 +1,7 @@
 'use client';
 
+import { creditUsageCsv, creditUsageWarning } from '@luaflow/contracts';
+import { AutomationControls } from '@/components/app/plan-policy-status';
 import type { BillingOverviewDto, GiftCodeDto, MeterPurposeDto } from '@luaflow/contracts';
 import { Check, Gift } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -65,6 +67,7 @@ export default function BillingPage() {
 function Billing() {
   const { org } = useOrg();
   const params = useSearchParams();
+  const usageTab = params.get('tab') === 'usage';
   const returned = params.get('checkout') === 'returned';
   const overview = useBillingOverview(org.id, returned);
   return (
@@ -86,19 +89,44 @@ function Billing() {
               the payment, usually within a minute.
             </p>
           ) : null}
-          <PlanPanel data={data} />
-          {data.canManage && data.payments.enabled ? <PaymentMethodsPanel data={data} /> : null}
-          <ChoosePlanPanel data={data} />
-          <CreditsPanel data={data} />
-          <UsagePanel />
-          {data.payments.enabled ? <BuyCreditsPanel data={data} /> : null}
-          {data.canManage && data.gifts.enabled ? (
-            <GiftsPanel data={data} confirming={params.get('gift') === 'returned'} />
-          ) : null}
-          {data.canManage ? <RedeemPanel /> : null}
-          <ReferralPanel />
-          {data.canManage ? <SpendLimitPanel data={data} /> : null}
-          <LedgerPanel />
+          <nav aria-label="Billing sections" className="flex gap-4 text-sm">
+            <a
+              href="?tab=plan"
+              aria-current={!usageTab ? 'page' : undefined}
+              className="underline underline-offset-4"
+            >
+              Plan and billing
+            </a>
+            <a
+              href="?tab=usage"
+              aria-current={usageTab ? 'page' : undefined}
+              className="underline underline-offset-4"
+            >
+              Credit usage
+            </a>
+          </nav>
+          {usageTab ? (
+            <>
+              <CreditsPanel data={data} />
+              <UsagePanel />
+              <LedgerPanel />
+            </>
+          ) : (
+            <>
+              <PlanPanel data={data} />
+              {data.canManage && data.payments.enabled ? <PaymentMethodsPanel data={data} /> : null}
+              <ChoosePlanPanel data={data} />
+              <CreditsPanel data={data} />
+              {data.payments.enabled ? <BuyCreditsPanel data={data} /> : null}
+              {data.canManage && data.gifts.enabled ? (
+                <GiftsPanel data={data} confirming={params.get('gift') === 'returned'} />
+              ) : null}
+              {data.canManage ? <RedeemPanel /> : null}
+              <ReferralPanel />
+              {data.canManage ? <SpendLimitPanel data={data} /> : null}
+              <AutomationControls />
+            </>
+          )}
         </div>
       )}
     </QueryState>
@@ -175,6 +203,8 @@ function PaymentMethodsPanel({ data }: { data: BillingOverviewDto }) {
 
 function CreditsPanel({ data }: { data: BillingOverviewDto }) {
   const { balances } = data;
+  const allowance = data.plans.find((plan) => plan.id === data.effectivePlan)?.monthlyCredits ?? 0;
+  const warning = creditUsageWarning(balances.total, data.spentThisPeriod, allowance);
   const parts = [
     { label: 'Included this month', value: balances.monthly },
     { label: 'Promotional', value: balances.promo },
@@ -184,8 +214,13 @@ function CreditsPanel({ data }: { data: BillingOverviewDto }) {
   return (
     <Panel
       title="AI credits"
-      description="One credit is one US cent of AI usage, charged by what each job actually used."
+      description="Credits pay only for hosted AI, metered from tokens at the configured rate. Other tools stay available at zero credits."
     >
+      {warning ? (
+        <p role="status" className="mb-3 text-sm text-warn">
+          {warning}
+        </p>
+      ) : null}
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {parts.map((part) => (
           <div key={part.label}>
@@ -613,10 +648,7 @@ function UsagePanel() {
   const { org } = useOrg();
   const usage = useBillingUsage(org.id);
   return (
-    <CollapsiblePanel
-      foldKey={`lf:panel-folded:${org.id}:billing-usage`}
-      title="Usage, last 30 days"
-    >
+    <CollapsiblePanel foldKey={`lf:panel-folded:${org.id}:billing-usage`} title="AI credit usage">
       {usage.isPending ? (
         <p className="text-sm text-fg-3">Loading…</p>
       ) : usage.isError ? (
@@ -625,6 +657,49 @@ function UsagePanel() {
         <p className="text-sm text-fg-3">No hosted AI jobs have used credits yet.</p>
       ) : (
         <>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const blob = new Blob([creditUsageCsv(usage.data)], {
+                type: 'text/csv;charset=utf-8',
+              });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = 'shiplua-credit-usage.csv';
+              link.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Download CSV
+          </Button>
+          <svg
+            viewBox="0 0 600 120"
+            role="img"
+            aria-label="AI credits used per day"
+            className="mt-4 h-28 w-full"
+          >
+            {usage.data.byDay.map((row, index) => {
+              const width = 600 / Math.max(usage.data.byDay.length, 1);
+              const height =
+                (row.credits / Math.max(...usage.data.byDay.map((day) => day.credits), 1)) * 100;
+              return (
+                <rect
+                  key={row.day}
+                  x={index * width}
+                  y={120 - height}
+                  width={Math.max(width - 2, 1)}
+                  height={height}
+                  fill="var(--color-chart-1)"
+                >
+                  <title>
+                    {row.day}: {row.credits} credits
+                  </title>
+                </rect>
+              );
+            })}
+          </svg>
           <ul className="space-y-1 text-sm">
             {usage.data.byPurpose.map((row) => (
               <li key={row.purpose} className="flex justify-between gap-4">
@@ -645,7 +720,7 @@ function UsagePanel() {
               </tr>
             </thead>
             <tbody>
-              {usage.data.events.slice(0, 20).map((event) => (
+              {usage.data.events.map((event) => (
                 <tr key={event.id} className="border-t border-line">
                   <td className="py-1.5 text-fg-2">{formatDateTime(event.createdAt)}</td>
                   <td className="py-1.5">{event.label}</td>

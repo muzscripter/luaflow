@@ -1,3 +1,4 @@
+import { policyFor } from '@luaflow/billing';
 import {
   AgentsService,
   CliChatService,
@@ -466,6 +467,14 @@ class CoreModule {
               access,
               meter: credits,
               model,
+              modelFor: (id) => {
+                const roster = createModelRoster(
+                  { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                  deps.config.nodeEnv,
+                  model,
+                );
+                return model?.isMock || roster.allows(id) ? roster.modelFor(id) : null;
+              },
             });
             return { access, chat };
           },
@@ -635,6 +644,20 @@ class CoreModule {
             };
             service = new AssistantService(deps.db, audit, orgs, {
               model,
+              modelForOrg: async (orgId) => {
+                if (deps.assistantModel !== undefined || !model || model.isMock) return model;
+                const policy = await withTenant(deps.db, orgId, (tx) =>
+                  policyFor(tx, orgId, deps.clock?.() ?? new Date()),
+                );
+                return createAssistantModel(
+                  {
+                    ...deps.config.assistant,
+                    apiKey: deps.config.assistant.apiKey ?? null,
+                    model: policy.model,
+                  },
+                  deps.config.nodeEnv,
+                );
+              },
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
               ...(deps.clock ? { clock: deps.clock } : {}),
@@ -1043,6 +1066,20 @@ class CoreModule {
             const globalCap = deps.config.billing.freeAuditGlobalDailyCap;
             service = new ReviewService(deps.db, audit, orgs, {
               model,
+              modelForOrg: async (orgId) => {
+                if (deps.reviewModel !== undefined || !model || model.isMock) return model;
+                const policy = await withTenant(deps.db, orgId, (tx) =>
+                  policyFor(tx, orgId, deps.clock?.() ?? new Date()),
+                );
+                return createReviewModel(
+                  {
+                    ...deps.config.assistant,
+                    apiKey: deps.config.assistant.apiKey ?? null,
+                    model: policy.model,
+                  },
+                  deps.config.nodeEnv,
+                );
+              },
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
@@ -1106,6 +1143,20 @@ class CoreModule {
             };
             service = new FixService(deps.db, audit, orgs, {
               model,
+              modelForOrg: async (orgId) => {
+                if (deps.reviewModel !== undefined || !model || model.isMock) return model;
+                const policy = await withTenant(deps.db, orgId, (tx) =>
+                  policyFor(tx, orgId, deps.clock?.() ?? new Date()),
+                );
+                return createReviewModel(
+                  {
+                    ...deps.config.assistant,
+                    apiKey: deps.config.assistant.apiKey ?? null,
+                    model: policy.model,
+                  },
+                  deps.config.nodeEnv,
+                );
+              },
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,

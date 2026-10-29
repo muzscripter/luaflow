@@ -158,6 +158,14 @@ export class Remote {
     return json as T;
   }
 
+  usage(): Promise<{
+    status: CliAiStatusDto;
+    policy: import('@luaflow/contracts').PlanPolicyStatusDto;
+    usage: import('@luaflow/contracts').UsageSummaryDto;
+  }> {
+    return this.cli('GET', 'usage');
+  }
+
   aiStatus(): Promise<CliAiStatusDto> {
     return this.cli('GET', 'ai');
   }

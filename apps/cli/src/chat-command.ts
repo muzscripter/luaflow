@@ -27,7 +27,9 @@ export async function aiCommand(remote: Remote, sub?: string, arg?: string): Pro
     return 0;
   }
   const status = await remote.aiStatus();
-  say(`AI mode: ${status.mode} · plan ${status.plan.name}`);
+  say(
+    `AI mode: ${status.mode} · plan ${status.plan.name} · ${status.hostedModelName ?? status.hostedModel ?? 'own key'}`,
+  );
   say(
     `Credits: ${status.credits.available} left, ${status.credits.spentThisPeriod} spent this month${status.credits.hardCap === null ? '' : ` (cap ${status.credits.hardCap})`}, resets ${status.credits.periodEnd.slice(0, 10)}`,
   );
@@ -91,6 +93,7 @@ export async function chatCommand(
   }
   const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
   const messages: Message[] = [];
+  say(`${status.plan.name} · ${status.hostedModelName ?? status.hostedModel ?? config.model}`);
   say(`shipLua chat · ${backend.label} · ${tools.length} tools. Type /exit to leave.`);
   let next = question;
   for (;;) {

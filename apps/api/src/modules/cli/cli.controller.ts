@@ -8,7 +8,7 @@ import {
   type SetAiModeRequest,
 } from '@luaflow/contracts';
 import type { CliChatService } from '@luaflow/agents';
-import type { CliAiService } from '@luaflow/billing';
+import type { CliAiService, BillingService } from '@luaflow/billing';
 import type { AgentTokenService } from '@luaflow/mcp';
 import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Req } from '@nestjs/common';
@@ -17,7 +17,7 @@ import type { FastifyRequest } from 'fastify';
 import { Auth, Public } from '../../common/decorators.js';
 import { perBearerKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { AGENT_TOKENS, CLI_CHAT, ORGS } from '../../common/tokens.js';
+import { AGENT_TOKENS, BILLING, CLI_CHAT, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
@@ -31,6 +31,7 @@ const modeBody = new ZodValidationPipe(SetAiModeRequestSchema);
 export class CliController {
   constructor(
     @Inject(ORGS) private readonly orgs: OrgsService,
+    @Inject(BILLING) private readonly billing: BillingService,
     @Inject(AGENT_TOKENS) private readonly tokens: AgentTokenService,
     @Inject(CLI_CHAT) private readonly cli: { access: CliAiService; chat: CliChatService },
   ) {}
@@ -47,6 +48,18 @@ export class CliController {
   @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute', keyGenerator: perBearerKey } })
   async status(@Req() request: FastifyRequest): Promise<CliAiStatusDto> {
     return this.cli.access.status(await this.principal(request));
+  }
+
+  @Public()
+  @Get('cli/usage')
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: perBearerKey } })
+  async usage(@Req() request: FastifyRequest) {
+    const ctx = await this.principal(request);
+    return {
+      status: await this.cli.access.status(ctx),
+      policy: await this.billing.policyStatus(ctx),
+      usage: await this.billing.usage(ctx),
+    };
   }
 
   @Public()

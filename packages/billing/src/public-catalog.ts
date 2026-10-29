@@ -1,3 +1,4 @@
+import { planPolicy } from './plan-policy.js';
 import { CREDIT_PACKS, type BillingCatalogDto, type CreditPackId } from '@luaflow/contracts';
 import type { BillingPlan } from '@luaflow/db';
 import {
@@ -42,7 +43,7 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
       });
       return {
         id: plan.id,
-        name: plan.name,
+        name: planPolicy(plan.id).name,
         priceUsdMonthly: plan.priceUsdMonthly,
         monthlyCredits: aiTermsFor(plan.id, options.aiTerms).monthlyCredits,
         summary: plan.summary,

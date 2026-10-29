@@ -1,3 +1,4 @@
+import { planPolicy } from './plan-policy.js';
 import type { BillingPlan } from '@luaflow/db';
 
 /**
@@ -57,12 +58,14 @@ export function higherPlan(a: BillingPlan, b: BillingPlan): BillingPlan {
 export const PLANS: readonly PlanDefinition[] = [
   {
     id: 'FREE',
-    name: 'Individual',
+    name: 'Free',
     priceUsdMonthly: 0,
     monthlyCredits: 200,
     summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
     highlights: [
-      '200 AI credits a month',
+      'About 30 AI messages a month on shipLua Quick',
+      '1 funnel group and 1 experiment per game',
+      '14-day history',
       'Top 3 Market opportunities',
       '2 free AI code reviews',
       'Studio plugin and MCP',
@@ -88,7 +91,9 @@ export const PLANS: readonly PlanDefinition[] = [
       '1,000 AI credits a month',
       'Top 25 Market opportunities',
       'Advanced Market filters',
-      'Everything in Individual',
+      '5 funnel groups per game',
+      'Experiment winner analysis',
+      'Everything in Free',
     ],
     limits: {
       maxGames: 5,
@@ -114,8 +119,8 @@ export const PLANS: readonly PlanDefinition[] = [
       'Scheduled agents for the team',
     ],
     limits: {
-      maxGames: null,
-      maxStudios: null,
+      maxGames: 50,
+      maxStudios: 10,
       marketOpportunities: null,
       marketIntelFull: true,
       marketCompareSlots: null,
@@ -137,8 +142,8 @@ export const PLANS: readonly PlanDefinition[] = [
       'Priority support from the team',
     ],
     limits: {
-      maxGames: null,
-      maxStudios: null,
+      maxGames: 50,
+      maxStudios: 10,
       marketOpportunities: null,
       marketIntelFull: true,
       marketCompareSlots: null,
@@ -160,7 +165,7 @@ export const PAID_PLANS = PLANS.filter((plan) => plan.priceUsdMonthly > 0);
 export function planById(id: BillingPlan): PlanDefinition {
   const plan = PLANS.find((candidate) => candidate.id === id);
   if (!plan) throw new Error(`Unknown plan ${id}`);
-  return plan;
+  return { ...plan, name: planPolicy(id).name };
 }
 
 export interface TopUpPack {

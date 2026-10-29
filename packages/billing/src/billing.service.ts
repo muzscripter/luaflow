@@ -1,3 +1,4 @@
+import { automationEnabled, brandedModelName, policyFor, planPolicy } from './plan-policy.js';
 import type { AiTermsOverrides } from './ai-access.js';
 import { createHash } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
@@ -195,7 +196,7 @@ export class BillingService {
         });
         return {
           id: plan.id,
-          name: plan.name,
+          name: planPolicy(plan.id).name,
           priceUsdMonthly: plan.priceUsdMonthly,
           monthlyCredits: plan.monthlyCredits,
           summary: plan.summary,
@@ -443,10 +444,35 @@ export class BillingService {
     return { url: session.url };
   }
 
+  async policyStatus(ctx: BillingMemberContext) {
+    await this.authorizer.assertAllowed(ctx, 'org.read');
+    return withTenant(this.db, ctx.org.id, async (tx) => ({
+      ...(await policyFor(tx, ctx.org.id, this.clock())),
+      brain: await automationEnabled(tx, ctx.org.id, 'brain'),
+      monitoring: await automationEnabled(tx, ctx.org.id, 'monitoring'),
+    }));
+  }
+
+  async setAutomation(ctx: BillingMemberContext, input: { brain: boolean; monitoring: boolean }) {
+    await this.authorizer.assertAllowed(ctx, 'org.update');
+    await withTenant(this.db, ctx.org.id, async (tx) => {
+      for (const kind of ['brain', 'monitoring'] as const) {
+        const key = `org:${ctx.org.id}:${kind}`;
+        const data = {
+          enabled: input[kind],
+          updatedById: ctx.membership.userId,
+          note: 'Studio automation preference',
+        };
+        await tx.featureFlag.upsert({ where: { key }, create: { key, ...data }, update: data });
+      }
+    });
+    return this.policyStatus(ctx);
+  }
+
   async usage(ctx: BillingMemberContext, days = 30): Promise<UsageSummaryDto> {
     await this.authorizer.assertAllowed(ctx, 'billing.read');
     const orgId = ctx.org.id;
-    const since = new Date(this.clock().getTime() - days * DAY_MS);
+    const since = new Date(this.clock().getTime() - Math.min(Math.max(days, 1), 90) * DAY_MS);
     const rows = await withTenant(this.db, orgId, (tx) =>
       tx.aiUsageEvent.findMany({
         where: { orgId, createdAt: { gte: since } },
@@ -466,11 +492,11 @@ export class BillingService {
       byDay.set(day, (byDay.get(day) ?? 0) + row.credits);
     }
     return {
-      events: rows.slice(0, 100).map((row) => ({
+      events: rows.map((row) => ({
         id: row.id,
         purpose: row.purpose as MeterPurposeDto,
         label: PURPOSE_LABEL[row.purpose as MeterPurposeDto] ?? row.purpose,
-        model: row.model,
+        model: brandedModelName(row.model),
         inputTokens: row.inputTokens,
         outputTokens: row.outputTokens,
         credits: row.credits,

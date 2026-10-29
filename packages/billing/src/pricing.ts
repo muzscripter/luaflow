@@ -1,3 +1,4 @@
+import { z } from 'zod';
 /**
  * Provider list prices in US dollars per million tokens, from Anthropic's model documentation
  * and prompt caching pages (checked 2026-10-27). Cache reads are 0.1x input by default and 0.05x
@@ -31,7 +32,19 @@ export function rateFor(model: string, peakPromptTokens = 0): ModelRate {
   // Dated ids ("claude-opus-5-5-20261001") and "[1m]" suffixes price as their alias.
   const base = model.replace(/\[.*\]$/, '').replace(/-\d{8}$/, '');
   if (base === 'claude-haiku-5-5' && peakPromptTokens > 100_000) return HAIKU_LONG;
-  return RATES[base] ?? FALLBACK;
+  const configured = z
+    .record(
+      z.string(),
+      z
+        .object({
+          input: z.number().finite().nonnegative(),
+          output: z.number().finite().nonnegative(),
+          cacheRead: z.number().finite().nonnegative(),
+        })
+        .strict(),
+    )
+    .parse(JSON.parse(process.env.AI_MODEL_RATES || '{}'));
+  return configured[base] ?? RATES[base] ?? FALLBACK;
 }
 
 export interface MeteredUsage {

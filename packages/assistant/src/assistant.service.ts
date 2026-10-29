@@ -57,6 +57,7 @@ export interface AssistantScheduler {
 export interface AssistantServiceOptions {
   /** Null when no model is configured: the assistant is shown as unavailable. */
   model: AssistantModel | null;
+  modelForOrg?: (orgId: string) => Promise<AssistantModel | null>;
   scheduler: AssistantScheduler;
   clock?: () => Date;
   /** How many feedback items, at most, go into one prompt. */
@@ -192,6 +193,7 @@ export function resolvePlan(plan: ModelPlan, refs: Map<string, EvidenceRefDto>):
  */
 export class AssistantService {
   private readonly model: AssistantModel | null;
+  private readonly modelForOrg: AssistantServiceOptions['modelForOrg'];
   private readonly scheduler: AssistantScheduler;
   private readonly clock: () => Date;
   private readonly feedbackLimit: number;
@@ -204,6 +206,7 @@ export class AssistantService {
     options: AssistantServiceOptions,
   ) {
     this.model = options.model;
+    this.modelForOrg = options.modelForOrg;
     this.scheduler = options.scheduler;
     this.clock = options.clock ?? (() => new Date());
     this.feedbackLimit = options.feedbackLimit ?? 150;
@@ -529,7 +532,7 @@ export class AssistantService {
    * stores the answer. Throws ModelUnavailableError to be retried unless this is the last try.
    */
   async executeRun(orgId: string, runId: string, options: { lastAttempt: boolean }): Promise<void> {
-    const model = this.model;
+    const model = this.modelForOrg ? await this.modelForOrg(orgId) : this.model;
     const run = await withTenant(this.db, orgId, async (tx) => {
       const claimed = await tx.assistantRun.updateMany({
         where: { orgId, id: runId, status: { in: ['QUEUED', 'RUNNING'] } },

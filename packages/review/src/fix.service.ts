@@ -70,6 +70,7 @@ export interface FixMeter {
 
 export interface FixServiceOptions {
   model: ReviewModel | null;
+  modelForOrg?: (orgId: string) => Promise<ReviewModel | null>;
   encryptor: EnvelopeEncryptor | null;
   scheduler: FixScheduler;
   /** Fix runs per workspace per calendar month (UTC). */
@@ -261,7 +262,10 @@ export class FixService {
 
   /** Worker entry point. */
   async execute(orgId: string, fixId: string, { lastAttempt }: { lastAttempt: boolean }) {
-    const { model, encryptor } = this.options;
+    const { encryptor } = this.options;
+    const model = this.options.modelForOrg
+      ? await this.options.modelForOrg(orgId)
+      : this.options.model;
     const row = await withTenant(this.db, orgId, async (tx) => {
       const found = await tx.fixSuggestion.findFirst({ where: { orgId, id: fixId } });
       if (!found || (found.status !== 'QUEUED' && found.status !== 'RUNNING')) {

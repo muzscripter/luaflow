@@ -10,7 +10,7 @@ import { formatNumber } from '@/lib/format';
 
 const MODE_LABEL: Record<AiModeDto, string> = { credits: 'shipLua credits', own: 'Your own key' };
 /** Below this a credits-mode chat cannot start (MIN_START_CREDITS on the server). */
-const LOW_CREDITS = 5;
+const LOW_CREDITS = 1;
 
 /**
  * Where `shiplua chat` runs its AI: shipLua credits through our server (keys stay there), or the
@@ -61,7 +61,7 @@ export function CliAiMode() {
         </div>
       </div>
       <p className="mt-1.5 text-xs text-fg-3">
-        {data.plan.name} · {formatNumber(data.credits.available)} credits left
+        {data.plan.name} · {data.hostedModelName ?? data.hostedModel} · {formatNumber(data.credits.available)} credits left
         {data.credits.hardCap !== null
           ? ` · cap ${formatNumber(data.credits.hardCap)} a month`
           : ''}

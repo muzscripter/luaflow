@@ -1,3 +1,4 @@
+import { assertProjectRoom } from '@luaflow/billing';
 import {
   AppError,
   type FunnelDefinition,
@@ -53,6 +54,7 @@ export class SavedAnalysesService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       await assertProject(tx, orgId, projectId);
+      if (input.kind === 'FUNNEL') await assertProjectRoom(tx, orgId, projectId, 'funnel');
       const row = await tx.savedAnalysis.create({
         data: {
           id: uuidv7(),
@@ -80,6 +82,8 @@ export class SavedAnalysesService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const existing = await this.find(tx, ctx, projectId, analysisId);
+      if (input.kind === 'FUNNEL' && existing.kind !== 'FUNNEL')
+        await assertProjectRoom(tx, orgId, projectId, 'funnel');
       const row = await tx.savedAnalysis.update({
         where: { id: existing.id },
         data: {

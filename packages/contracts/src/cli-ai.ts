@@ -18,6 +18,7 @@ export const CliAiStatusSchema = z.object({
   access: z.object({ allowed: z.boolean(), reason: z.string().nullable() }),
   credits: z.object({
     available: z.number().int(),
+    monthlyIncluded: z.number().int().optional(),
     spentThisPeriod: z.number().int(),
     /** The plan's hard monthly cap; null means none. */
     hardCap: z.number().int().nullable(),
@@ -25,6 +26,7 @@ export const CliAiStatusSchema = z.object({
   }),
   /** The model credits mode runs on; null when this server has no hosted AI. */
   hostedModel: z.string().nullable(),
+  hostedModelName: z.string().nullable().optional(),
 });
 export type CliAiStatusDto = z.infer<typeof CliAiStatusSchema>;
 

@@ -25,7 +25,7 @@ export const billingKeys = {
 
 /** Plan display names; the ids predate them (see packages/billing catalog). */
 export const PLAN_NAMES: Record<string, string> = {
-  FREE: 'Individual',
+  FREE: 'Free',
   CREATOR: 'Pro',
   STUDIO: 'Pro Plus',
   STUDIO_PRO: 'Enterprise',

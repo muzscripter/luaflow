@@ -1,3 +1,4 @@
+import { assertHistory, policyFor } from '@luaflow/billing';
 import {
   AppError,
   type AnalyticsQuery,
@@ -76,6 +77,21 @@ export class AnalyticsQueryService {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
     const metric = metricDefinition(q.metric);
     const granularity = metric.source === 'roblox' ? 'day' : q.granularity;
+    await withTenant(this.db, ctx.org.id, async (tx) => {
+      assertHistory(
+        q.from,
+        (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+        this.clock(),
+      );
+      if ('compare' in q && q.compare === 'previous_period') {
+        const previous = previousPeriod(q.from, q.to);
+        assertHistory(
+          previous.from,
+          (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+          this.clock(),
+        );
+      }
+    });
     assertRange(q.from, q.to, granularity);
     if (metric.needsEvent && !q.event) {
       throw new AppError('validation_failed', 'Pick the event this metric counts.', [
@@ -106,6 +122,21 @@ export class AnalyticsQueryService {
     q: FunnelQuery,
   ): Promise<FunnelResultDto> {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    await withTenant(this.db, ctx.org.id, async (tx) => {
+      assertHistory(
+        q.from,
+        (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+        this.clock(),
+      );
+      if ('compare' in q && q.compare === 'previous_period') {
+        const previous = previousPeriod(q.from, q.to);
+        assertHistory(
+          previous.from,
+          (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+          this.clock(),
+        );
+      }
+    });
     assertRange(q.from, q.to);
     return this.tenant(ctx, projectId, async (tx, orgId) => {
       const segment = await segmentMembers(this.segments, tx, orgId, projectId, q.segmentId);
@@ -119,6 +150,21 @@ export class AnalyticsQueryService {
     q: RetentionQuery,
   ): Promise<RetentionResultDto> {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    await withTenant(this.db, ctx.org.id, async (tx) => {
+      assertHistory(
+        q.from,
+        (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+        this.clock(),
+      );
+      if ('compare' in q && q.compare === 'previous_period') {
+        const previous = previousPeriod(q.from, q.to);
+        assertHistory(
+          previous.from,
+          (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+          this.clock(),
+        );
+      }
+    });
     assertRange(q.from, q.to);
     return this.tenant(ctx, projectId, async (tx, orgId) => {
       const segment = await segmentMembers(this.segments, tx, orgId, projectId, q.segmentId);
@@ -132,6 +178,21 @@ export class AnalyticsQueryService {
     q: DistributionQuery,
   ): Promise<DistributionResultDto> {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    await withTenant(this.db, ctx.org.id, async (tx) => {
+      assertHistory(
+        q.from,
+        (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+        this.clock(),
+      );
+      if ('compare' in q && q.compare === 'previous_period') {
+        const previous = previousPeriod(q.from, q.to);
+        assertHistory(
+          previous.from,
+          (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+          this.clock(),
+        );
+      }
+    });
     assertRange(q.from, q.to);
     return this.tenant(ctx, projectId, async (tx, orgId) => {
       const segment = await segmentMembers(this.segments, tx, orgId, projectId, q.segmentId);
@@ -145,6 +206,21 @@ export class AnalyticsQueryService {
     q: { from: string; to: string },
   ): Promise<ProductsResultDto> {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    await withTenant(this.db, ctx.org.id, async (tx) => {
+      assertHistory(
+        q.from,
+        (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+        this.clock(),
+      );
+      if ('compare' in q && q.compare === 'previous_period') {
+        const previous = previousPeriod(q.from, q.to);
+        assertHistory(
+          previous.from,
+          (await policyFor(tx, ctx.org.id, this.clock())).historyDays,
+          this.clock(),
+        );
+      }
+    });
     assertRange(q.from, q.to);
     return this.tenant(ctx, projectId, (tx, orgId) =>
       computeProducts(tx, orgId, projectId, q.from, q.to),

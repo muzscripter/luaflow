@@ -17,6 +17,7 @@ import {
 import { GameIcon } from '@/components/experience/game-icon';
 import { experienceSectionLabel } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
+import { PlanPolicyStatus } from './plan-policy-status';
 import { NotificationCenter } from './notification-center';
 import { ThemeToggleButton } from './theme-switch';
 import { cn } from '@/lib/cn';
@@ -97,6 +98,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <span className="sr-only">Open navigation</span>
       </button>
       <Breadcrumbs />
+      <PlanPolicyStatus />
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
         <button
           type="button"

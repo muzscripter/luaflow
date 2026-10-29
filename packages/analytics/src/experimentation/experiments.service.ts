@@ -1,3 +1,4 @@
+import { assertProjectRoom, policyFor } from '@luaflow/billing';
 import type { AuditAction, AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
@@ -143,6 +144,7 @@ export class ExperimentsService {
     try {
       return await withTenant(this.db, orgId, async (tx) => {
         await requireProject(tx, orgId, projectId);
+        await assertProjectRoom(tx, orgId, projectId, 'experiment');
         if (proposal) {
           const pending = await tx.experiment.count({
             where: { orgId, projectId, proposalPending: true },
@@ -360,6 +362,8 @@ export class ExperimentsService {
     await this.authorizer.assertAllowed(ctx, 'experiment.launch', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
+      if (!(await policyFor(tx, orgId)).winnerAnalysis)
+        throw new AppError('plan_limit_reached', 'Upgrade to use experiment winner analysis.');
       const existing = await this.find(tx, orgId, projectId, experimentId);
       if (existing.status !== 'COMPLETED') {
         throw new AppError('conflict', 'Decide once the experiment has been stopped.');
@@ -483,7 +487,7 @@ export class ExperimentsService {
       // Results freeze when the test stops: later activity is not attributed to it.
       const horizon = row.endedAt && row.endedAt < now ? row.endedAt : now;
       const aggregates = await loadAggregates(tx, orgId, projectId, row.id, horizon);
-      return computeResults(
+      const result = computeResults(
         {
           id: row.id,
           status: row.status,
@@ -497,6 +501,17 @@ export class ExperimentsService {
         aggregates,
         now,
       );
+      if (!(await policyFor(tx, orgId, now)).winnerAnalysis) {
+        result.suggestedDecision = null;
+        result.verdict = 'collecting';
+        result.summary =
+          'Upgrade to use experiment winner analysis. Raw variant totals remain available.';
+        for (const variant of result.variants) {
+          variant.pValue = null;
+          variant.lift = null;
+        }
+      }
+      return result;
     });
   }
 

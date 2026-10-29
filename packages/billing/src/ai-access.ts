@@ -19,7 +19,7 @@ export interface AiPlanTerms {
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: false, setupCredits: 50, hardSpendCap: 500 },
+  FREE: { cliChat: true, setupCredits: 50, hardSpendCap: 500 },
   CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000 },
   STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000 },
   STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000 },
