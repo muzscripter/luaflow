@@ -52,7 +52,7 @@ async function user(name = 'Owner') {
   });
 }
 
-async function workspace() {
+async function workspace(plan: 'FREE' | 'STUDIO' = 'STUDIO') {
   const owner = await user();
   const created = await orgs.createOrg(
     owner,
@@ -61,6 +61,21 @@ async function workspace() {
   );
   const orgId = created.org.id;
   const ctx = await orgs.getMembershipContext(orgId, owner.id);
+  // General workflow tests use a paid fixture; Free quota behavior is tested separately.
+  if (plan !== 'FREE') {
+    await withTenant(db, orgId, (tx) =>
+      tx.billingAccount.create({
+        data: {
+          orgId,
+          plan,
+          status: 'ACTIVE',
+          periodStart: NOW,
+          periodEnd: new Date(NOW.getTime() + 30 * DAY),
+        },
+      }),
+    );
+  }
+
   const projectId = uuidv7();
   await withTenant(db, orgId, (tx) =>
     tx.project.create({ data: { id: projectId, orgId, name: 'Pet Sim', createdById: owner.id } }),
@@ -295,6 +310,19 @@ describe('segments', () => {
 });
 
 describe('experiments', () => {
+  it('keeps Free to one experiment and leaves winner analysis locked', async () => {
+    const { ctx, projectId } = await workspace('FREE');
+    const created = await experiments.create(ctx, projectId, experimentInput(), request);
+    expect(
+      await code(
+        experiments.create(ctx, projectId, { ...experimentInput(), key: 'second_test' }, request),
+      ),
+    ).toBe('plan_limit_reached');
+    const results = await experiments.results(ctx, projectId, created.id);
+    expect(results.suggestedDecision).toBeNull();
+    expect(results.summary).toContain('Upgrade to use experiment winner analysis');
+  });
+
   it('follows the state machine and audits every transition', async () => {
     const { ctx, orgId, projectId, member } = await workspace();
     const analyst = await member('ANALYST');

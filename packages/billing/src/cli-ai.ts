@@ -1,8 +1,8 @@
+import { planPolicy } from './plan-policy.js';
 import type { CliAiStatusDto, AiModeDto } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
 import { aiTermsFor, cliAccess, type AiTermsOverrides } from './ai-access.js';
 import type { BillingAuthorizer, BillingMemberContext } from './billing.service.js';
-import { planById } from './catalog.js';
 import { effectivePlan, type CreditsService } from './credits.js';
 
 export interface CliAiOptions {
@@ -39,15 +39,17 @@ export class CliAiService {
       const staff = await this.credits.isStaffStudio(tx, orgId);
       return {
         mode: pref?.aiMode === 'OWN' ? 'own' : 'credits',
-        plan: { id: plan, name: planById(plan).name },
+        plan: { id: plan, name: planPolicy(plan).name },
         access: cliAccess({ plan, betaTester, staff }, this.options.aiTerms),
         credits: {
           available: await this.credits.available(tx, orgId),
+          monthlyIncluded: aiTermsFor(plan, this.options.aiTerms).monthlyCredits,
           spentThisPeriod: await this.credits.spentThisPeriod(tx, orgId, account.periodStart),
           hardCap: aiTermsFor(plan, this.options.aiTerms).hardSpendCap,
           periodEnd: account.periodEnd.toISOString(),
         },
-        hostedModel: this.options.hostedModel,
+        hostedModelName: this.options.hostedModel ? planPolicy(plan).modelName : null,
+        hostedModel: this.options.hostedModel ? planPolicy(plan).model : null,
       };
     });
   }

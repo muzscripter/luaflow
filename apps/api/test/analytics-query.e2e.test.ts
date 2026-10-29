@@ -20,11 +20,26 @@ afterAll(async () => {
   await t.close();
 });
 
-async function experience(owner: Client) {
+async function experience(owner: Client, plan: 'FREE' | 'STUDIO' = 'STUDIO') {
   const orgId = await createOrg(t, owner);
   const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Obby' });
   expect(created.statusCode, created.body).toBe(201);
   const projectId = created.json<{ project: { id: string } }>().project.id;
+  if (plan !== 'FREE') {
+    await withTenant(t.db, orgId, (tx) =>
+      tx.billingAccount.upsert({
+        where: { orgId },
+        update: { plan: plan, status: 'ACTIVE' },
+        create: {
+          orgId,
+          plan: plan,
+          status: 'ACTIVE',
+          periodStart: new Date(),
+          periodEnd: new Date(Date.now() + 30 * 86400000),
+        },
+      }),
+    );
+  }
   return { orgId, projectId, base: `/v1/orgs/${orgId}/projects/${projectId}/analytics` };
 }
 
@@ -79,6 +94,32 @@ async function seed(orgId: string, projectId: string) {
 const query = { metric: 'sdk.active_users', from: '2026-10-10', to: '2026-10-11' };
 
 describe('analytics query API', () => {
+  it('refuses history outside the Free window with an upgrade message', async () => {
+    const owner = await signup(t);
+    const { base } = await experience(owner, 'FREE');
+    const result = await call(t, owner, 'POST', `${base}/query`, query);
+    expect(result.statusCode).toBe(402);
+    expect(result.json()).toMatchObject({
+      error: { code: 'plan_limit_reached', message: expect.stringContaining('Upgrade to use') },
+    });
+  });
+
+  it('allows the default fourteen completed UTC days on Free', async () => {
+    const owner = await signup(t);
+    const { base } = await experience(owner, 'FREE');
+    const date = new Date();
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() - 14);
+    const from = date.toISOString().slice(0, 10);
+    date.setUTCDate(date.getUTCDate() + 13);
+    const result = await call(t, owner, 'POST', `${base}/query`, {
+      ...query,
+      from,
+      to: date.toISOString().slice(0, 10),
+    });
+    expect(result.statusCode, result.body).toBe(200);
+  });
+
   it('needs a session', async () => {
     const owner = await signup(t);
     const { base } = await experience(owner);

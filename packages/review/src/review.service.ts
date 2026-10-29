@@ -56,6 +56,7 @@ export interface FreeAuditMeter {
 
 export interface ReviewServiceOptions {
   model: ReviewModel | null;
+  modelForOrg?: (orgId: string) => Promise<ReviewModel | null>;
   encryptor: EnvelopeEncryptor | null;
   scheduler: ReviewScheduler;
   /** Reviews per workspace per calendar month (UTC). */
@@ -281,7 +282,10 @@ export class ReviewService {
 
   /** Worker entry point. */
   async execute(orgId: string, reviewId: string, { lastAttempt }: { lastAttempt: boolean }) {
-    const { model, encryptor } = this.options;
+    const { encryptor } = this.options;
+    const model = this.options.modelForOrg
+      ? await this.options.modelForOrg(orgId)
+      : this.options.model;
     const row = await withTenant(this.db, orgId, async (tx) => {
       const found = await tx.aiReview.findFirst({ where: { orgId, id: reviewId } });
       if (!found || (found.status !== 'QUEUED' && found.status !== 'RUNNING')) {

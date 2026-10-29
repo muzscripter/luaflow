@@ -1,9 +1,10 @@
 'use client';
 
+import { creditUsageWarning } from '@luaflow/contracts';
 import type { BillingOverviewDto, PaymentCardDto } from '@luaflow/contracts';
 import { CreditCard, Gift } from 'lucide-react';
 import { Tag } from '@/components/ui/misc';
-import { PLAN_NAMES, usePaymentMethods } from '@/lib/billing';
+import { usePaymentMethods } from '@/lib/billing';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
 
@@ -11,7 +12,15 @@ export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
 
 /** The plan's name as a chip; paid and gifted plans are lit in the brand blue. */
-export function PlanBadge({ plan, className }: { plan: string; className?: string }) {
+export function PlanBadge({
+  plan,
+  name,
+  className,
+}: {
+  plan: string;
+  name: string;
+  className?: string;
+}) {
   const paid = plan !== 'FREE';
   return (
     <Tag
@@ -20,7 +29,7 @@ export function PlanBadge({ plan, className }: { plan: string; className?: strin
         className,
       )}
     >
-      {PLAN_NAMES[plan] ?? plan}
+      {name}
     </Tag>
   );
 }
@@ -53,7 +62,10 @@ export function nextPaymentLine(data: BillingOverviewDto): string {
 export function CreditMeter({ data, compact }: { data: BillingOverviewDto; compact?: boolean }) {
   const included = data.plans.find((plan) => plan.id === data.effectivePlan)?.monthlyCredits ?? 0;
   const ratio = included > 0 ? Math.min(1, data.balances.monthly / included) : 0;
-  const low = included > 0 && ratio < 0.15;
+  const warning = data.staffAccess
+    ? null
+    : creditUsageWarning(data.balances.total, data.spentThisPeriod, included);
+  const low = warning !== null;
   const left = `${formatNumber(data.balances.monthly)} of ${formatNumber(included)} included left`;
   return (
     <div>
@@ -84,6 +96,11 @@ export function CreditMeter({ data, compact }: { data: BillingOverviewDto; compa
           style={{ width: `${Math.round(ratio * 100)}%` }}
         />
       </div>
+      {compact && warning ? (
+        <p role="status" className="mt-2 text-xs text-warn">
+          {warning}
+        </p>
+      ) : null}
       <p className="mt-2 text-xs text-fg-3 tabular-nums">
         {compact
           ? left
@@ -107,7 +124,7 @@ export function PlanSummary({ data, compact }: { data: BillingOverviewDto; compa
               compact ? 'text-base' : 'text-3xl tracking-tight',
             )}
           >
-            {PLAN_NAMES[data.effectivePlan] ?? data.effectivePlan}
+            {plan?.name ?? data.effectivePlan}
             {plan && plan.priceUsdMonthly > 0 && !data.comp ? (
               <span className="ml-2 text-sm font-normal text-fg-3">${plan.priceUsdMonthly}/mo</span>
             ) : null}

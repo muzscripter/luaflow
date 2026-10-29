@@ -1,3 +1,4 @@
+import { creditUsageWarning } from '@luaflow/contracts/credit-usage';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import type { AiModeDto } from '@luaflow/contracts';
@@ -27,7 +28,15 @@ export async function aiCommand(remote: Remote, sub?: string, arg?: string): Pro
     return 0;
   }
   const status = await remote.aiStatus();
-  say(`AI mode: ${status.mode} · plan ${status.plan.name}`);
+  const warning = creditUsageWarning(
+    status.credits.available,
+    status.credits.spentThisPeriod,
+    status.credits.monthlyIncluded ?? 0,
+  );
+  if (warning) warn(warning);
+  say(
+    `AI mode: ${status.mode} · plan ${status.plan.name} · ${status.hostedModelName ?? status.hostedModel ?? 'own key'}`,
+  );
   say(
     `Credits: ${status.credits.available} left, ${status.credits.spentThisPeriod} spent this month${status.credits.hardCap === null ? '' : ` (cap ${status.credits.hardCap})`}, resets ${status.credits.periodEnd.slice(0, 10)}`,
   );
@@ -69,6 +78,12 @@ export async function chatCommand(
   interactive = process.stdin.isTTY === true,
 ): Promise<number> {
   const status = await remote.aiStatus();
+  const warning = creditUsageWarning(
+    status.credits.available,
+    status.credits.spentThisPeriod,
+    status.credits.monthlyIncluded ?? 0,
+  );
+  if (warning) warn(warning);
   if (!status.access.allowed) {
     warn(status.access.reason ?? 'shiplua chat is not available on this plan.');
     return 1;
@@ -91,6 +106,7 @@ export async function chatCommand(
   }
   const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
   const messages: Message[] = [];
+  say(`${status.plan.name} · ${status.hostedModelName ?? status.hostedModel ?? config.model}`);
   say(`shipLua chat · ${backend.label} · ${tools.length} tools. Type /exit to leave.`);
   let next = question;
   for (;;) {

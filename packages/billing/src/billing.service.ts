@@ -1,3 +1,5 @@
+import { automationEnabled, brandedModelName, policyFor } from './plan-policy.js';
+import type { AccountLimitOverrides } from './account-limits.js';
 import type { AiTermsOverrides } from './ai-access.js';
 import { createHash } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
@@ -98,6 +100,7 @@ export interface BillingServiceOptions {
   /** Limited demo experience is available on this server (separate from Early Access). */
   /** Per-plan hosted-AI terms (AI_PLAN_TERMS), shown on the pricing page. */
   aiTerms?: AiTermsOverrides;
+  accountLimits?: AccountLimitOverrides;
   demoEnabled?: boolean;
   /** How long startDemo() lasts when demo is enabled. */
   demoDurationDays?: number;
@@ -187,23 +190,7 @@ export class BillingService {
         mode: stripe?.mode ?? null,
         portal: stripe !== null && account.stripeCustomerId !== null,
       },
-      plans: PLANS.map((plan) => {
-        const freeAuditAllowance = this.options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
-        const resolved = entitlementsForPlan(plan.id, {
-          freeAuditAllowance:
-            plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
-        });
-        return {
-          id: plan.id,
-          name: plan.name,
-          priceUsdMonthly: plan.priceUsdMonthly,
-          monthlyCredits: plan.monthlyCredits,
-          summary: plan.summary,
-          highlights: [...plan.highlights],
-          limits: { ...resolved.limits },
-          purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
-        };
-      }),
+      plans: this.catalog().plans,
       packs: TOP_UP_PACKS.filter((pack): pack is typeof pack & { id: CreditPackId } =>
         (CREDIT_PACKS as readonly string[]).includes(pack.id),
       ).map((pack) => ({
@@ -258,6 +245,7 @@ export class BillingService {
     }
     return buildPublicCatalog({
       purchasable,
+      accountLimits: this.options.accountLimits,
       freeAuditAllowance: this.options.freeAuditAllowance,
       demoEnabled: this.options.demoEnabled,
       ...(this.options.aiTerms ? { aiTerms: this.options.aiTerms } : {}),
@@ -317,7 +305,6 @@ export class BillingService {
     const memberships = await this.db.membership.findMany({
       where: { userId },
       select: { orgId: true },
-      take: 50,
     });
     let best: BillingPlan = 'FREE';
     let demo = false;
@@ -443,10 +430,35 @@ export class BillingService {
     return { url: session.url };
   }
 
+  async policyStatus(ctx: BillingMemberContext) {
+    await this.authorizer.assertAllowed(ctx, 'org.read');
+    return withTenant(this.db, ctx.org.id, async (tx) => ({
+      ...(await policyFor(tx, ctx.org.id, this.clock())),
+      brain: await automationEnabled(tx, ctx.org.id, 'brain'),
+      monitoring: await automationEnabled(tx, ctx.org.id, 'monitoring'),
+    }));
+  }
+
+  async setAutomation(ctx: BillingMemberContext, input: { brain: boolean; monitoring: boolean }) {
+    await this.authorizer.assertAllowed(ctx, 'org.update');
+    await withTenant(this.db, ctx.org.id, async (tx) => {
+      for (const kind of ['brain', 'monitoring'] as const) {
+        const key = `org:${ctx.org.id}:${kind}`;
+        const data = {
+          enabled: input[kind],
+          updatedById: ctx.membership.userId,
+          note: 'Studio automation preference',
+        };
+        await tx.featureFlag.upsert({ where: { key }, create: { key, ...data }, update: data });
+      }
+    });
+    return this.policyStatus(ctx);
+  }
+
   async usage(ctx: BillingMemberContext, days = 30): Promise<UsageSummaryDto> {
     await this.authorizer.assertAllowed(ctx, 'billing.read');
     const orgId = ctx.org.id;
-    const since = new Date(this.clock().getTime() - days * DAY_MS);
+    const since = new Date(this.clock().getTime() - Math.min(Math.max(days, 1), 90) * DAY_MS);
     const rows = await withTenant(this.db, orgId, (tx) =>
       tx.aiUsageEvent.findMany({
         where: { orgId, createdAt: { gte: since } },
@@ -466,11 +478,11 @@ export class BillingService {
       byDay.set(day, (byDay.get(day) ?? 0) + row.credits);
     }
     return {
-      events: rows.slice(0, 100).map((row) => ({
+      events: rows.map((row) => ({
         id: row.id,
         purpose: row.purpose as MeterPurposeDto,
         label: PURPOSE_LABEL[row.purpose as MeterPurposeDto] ?? row.purpose,
-        model: row.model,
+        model: brandedModelName(row.model),
         inputTokens: row.inputTokens,
         outputTokens: row.outputTokens,
         credits: row.credits,

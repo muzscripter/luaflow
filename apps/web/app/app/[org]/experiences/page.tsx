@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  AllowanceCount,
+  LockedSlotCard,
+  useGameAllowance,
+} from '@/components/app/account-allowance';
 import { AddGameButton } from '@/components/app/add-game-wizard';
 import { FoundGames } from '@/components/app/found-games';
 import { GameCards } from '@/components/app/game-cards';
@@ -26,6 +31,7 @@ type Tab = (typeof TABS)[number]['value'];
 function ExperiencesView() {
   const { org } = useOrg();
   const projects = useProjects(org.id);
+  const allowance = useGameAllowance(org.id);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -53,6 +59,7 @@ function ExperiencesView() {
         tabs={<SegmentedTabs tabs={TABS} value={tab} label="Experiences" onChange={setTab} />}
       />
       <PageBody>
+        <AllowanceCount data={allowance.data} kind="games" />
         {tab === 'found' ? (
           <FoundGames />
         ) : (
@@ -74,9 +81,13 @@ function ExperiencesView() {
                           Connect a Roblox game to see its players, health and code reviews here.
                         </EmptyState>
                         <SamplePreview />
+                        {allowance.data?.canAdd === false ? <LockedSlotCard /> : null}
                       </div>
                     ) : (
-                      <GameCards projects={active} />
+                      <GameCards
+                        projects={active}
+                        nextSlot={allowance.data?.canAdd === false ? <LockedSlotCard /> : undefined}
+                      />
                     )}
                     {archived.length > 0 ? (
                       <details className="group mt-8">

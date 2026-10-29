@@ -15,6 +15,20 @@ describe('server pricing catalog', () => {
     expect(fallbackPricingCatalog()).toEqual(buildPublicCatalog());
   });
 
+  it('uses backend-configured branded names in the public catalog', () => {
+    vi.stubEnv(
+      'PLAN_POLICY_V1',
+      JSON.stringify({
+        FREE: { name: 'shipLua Starter', modelName: 'shipLua Swift', messagesPerMonth: 12 },
+        CREATOR: { name: 'shipLua Maker' },
+      }),
+    );
+    const catalog = fallbackPricingCatalog();
+    expect(catalog.plans.find((plan) => plan.id === 'FREE')?.name).toBe('shipLua Starter');
+    expect(catalog.plans.find((plan) => plan.id === 'CREATOR')?.name).toBe('shipLua Maker');
+    expect(catalog.plans[0]?.highlights).toContain('Up to 12 AI messages a month on shipLua Swift');
+  });
+
   it('uses the private API while production browser requests stay same-origin', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('API_INTERNAL_URL', 'luaflow-api:10000');
@@ -51,7 +65,7 @@ describe('server pricing catalog', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
 
     const fromError = await loadPricingCatalog();
-    expect(fromError.plans[0]?.name).toBe('Individual');
+    expect(fromError.plans[0]?.name).toBe('Free');
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ plans: [] })));
     const fromEmpty = await loadPricingCatalog();

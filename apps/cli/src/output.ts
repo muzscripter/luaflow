@@ -14,4 +14,10 @@ export function say(text = ''): void {
 
 export function warn(text: string): void {
   process.stderr.write(`${text}\n`);
+  if (
+    /upgrade|plan_limit_reached|AI credits are at 100%/i.test(text) &&
+    !text.includes('/pricing')
+  ) {
+    process.stderr.write('Upgrade → https://shiplua.com/pricing\n');
+  }
 }

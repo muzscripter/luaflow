@@ -70,6 +70,11 @@ export class OrgsController {
     return { items: await this.orgs.listMyOrgs(auth.user.id) };
   }
 
+  @Get('orgs/allowance')
+  async allowance(@Auth() auth: RequestAuth) {
+    return this.orgs.ownedStudioAllowance(auth.user.id);
+  }
+
   @Get('orgs/:orgId')
   async get(
     @Auth() auth: RequestAuth,

@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import {
   discoveryText,
   gameDisplayName,
@@ -34,7 +36,15 @@ export function useLiveStats(orgId: string) {
  * The studio's games as pictures with their live player counts: the first thing a studio lead
  * wants to see. Numbers are Roblox's public counts; nothing here is estimated.
  */
-export function GameCards({ projects, limit }: { projects: ProjectDto[]; limit?: number }) {
+export function GameCards({
+  projects,
+  limit,
+  nextSlot,
+}: {
+  projects: ProjectDto[];
+  limit?: number;
+  nextSlot?: ReactNode;
+}) {
   const { org } = useOrg();
   const live = useLiveStats(org.id);
   const stats = new Map((live.data?.items ?? []).map((item) => [item.projectId, item]));
@@ -63,6 +73,7 @@ export function GameCards({ projects, limit }: { projects: ProjectDto[]; limit?:
           </li>
         </GameContextMenu>
       ))}
+      {nextSlot ? <li>{nextSlot}</li> : null}
     </ul>
   );
 }

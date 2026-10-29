@@ -59,7 +59,13 @@ export function ProfilePlanLine() {
   if (!overview.data) return null;
   return (
     <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-      <PlanBadge plan={overview.data.effectivePlan} />
+      <PlanBadge
+        plan={overview.data.effectivePlan}
+        name={
+          overview.data.plans.find((plan) => plan.id === overview.data.effectivePlan)?.name ??
+          overview.data.effectivePlan
+        }
+      />
       <span className="text-2xs text-fg-3 tabular-nums">
         {formatNumber(overview.data.balances.total)} credits
       </span>

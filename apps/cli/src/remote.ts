@@ -25,7 +25,9 @@ export class RemoteError extends ToolError {
     readonly code: string,
     message: string,
   ) {
-    super(message);
+    super(
+      code === 'plan_limit_reached' ? `${message}\nUpgrade → https://shiplua.com/pricing` : message,
+    );
   }
 }
 
@@ -156,6 +158,14 @@ export class Remote {
       );
     }
     return json as T;
+  }
+
+  usage(): Promise<{
+    status: CliAiStatusDto;
+    policy: import('@luaflow/contracts').PlanPolicyStatusDto;
+    usage: import('@luaflow/contracts').UsageSummaryDto;
+  }> {
+    return this.cli('GET', 'usage');
   }
 
   aiStatus(): Promise<CliAiStatusDto> {

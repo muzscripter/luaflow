@@ -1,3 +1,4 @@
+import { automationEnabled } from '@luaflow/billing';
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
@@ -134,6 +135,8 @@ export class InsightsService {
 
   /** Worker entry point: reads every metric that is due, then benchmarks once a day. */
   async refresh(orgId: string, projectId: string, { lastAttempt }: { lastAttempt: boolean }) {
+    if (!(await withTenant(this.db, orgId, (tx) => automationEnabled(tx, orgId, 'monitoring'))))
+      return;
     const { roblox, credentials } = this.options;
     const now = this.clock();
     const state = await withTenant(this.db, orgId, async (tx) => {
@@ -361,6 +364,7 @@ export class InsightsService {
       });
       for (const org of orgs) {
         const due = await withTenant(this.db, org.id, async (tx) => {
+          if (!(await automationEnabled(tx, org.id, 'monitoring'))) return [];
           const ready = await tx.capabilityStatus.findMany({
             where: { orgId: org.id, capability: 'ANALYTICS_READ', state: 'AVAILABLE' },
             select: { projectId: true },

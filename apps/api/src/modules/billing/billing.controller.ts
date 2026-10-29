@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { BillingService } from '@luaflow/billing';
 import {
@@ -52,6 +53,26 @@ export class BillingController {
   ): Promise<BillingOverviewDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.billing.overview(ctx);
+  }
+
+  @Get('orgs/:orgId/plan-policy')
+  async planPolicy(@Auth() auth: RequestAuth, @Param(orgParams) params: { orgId: string }) {
+    return this.billing.policyStatus(
+      await this.orgs.getMembershipContext(params.orgId, auth.user.id),
+    );
+  }
+
+  @Put('orgs/:orgId/automation')
+  async automation(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(z.object({ brain: z.boolean(), monitoring: z.boolean() }).strict()))
+    body: { brain: boolean; monitoring: boolean },
+  ) {
+    return this.billing.setAutomation(
+      await this.orgs.getMembershipContext(params.orgId, auth.user.id),
+      body,
+    );
   }
 
   @Get('orgs/:orgId/billing/usage')

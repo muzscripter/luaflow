@@ -19,7 +19,7 @@ export interface AiPlanTerms {
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: false, setupCredits: 50, hardSpendCap: 500 },
+  FREE: { cliChat: true, setupCredits: 50, hardSpendCap: 500 },
   CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000 },
   STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000 },
   STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000 },
@@ -50,7 +50,7 @@ export function cliAccess(
   const lowest = PLANS.find((plan) => aiTermsFor(plan.id, overrides).cliChat);
   return {
     allowed: false,
-    reason: `shiplua chat is for beta testers and the ${lowest?.name ?? 'Pro'} plan and up. The Studio plugin and MCP still work on ${planById(input.plan).name}.`,
+    reason: `shiplua chat is for beta testers and the ${lowest ? planById(lowest.id).name : 'Pro'} plan and up. The Studio plugin and MCP still work on ${planById(input.plan).name}.`,
   };
 }
 

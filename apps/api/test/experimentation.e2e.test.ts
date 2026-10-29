@@ -34,6 +34,19 @@ async function studio() {
   const project = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Pet Sim' });
   expect(project.statusCode, project.body).toBe(201);
   const projectId = project.json<{ project: { id: string } }>().project.id;
+  await withTenant(t.db, orgId, (tx) =>
+    tx.billingAccount.upsert({
+      where: { orgId },
+      update: { plan: 'STUDIO', status: 'ACTIVE' },
+      create: {
+        orgId,
+        plan: 'STUDIO',
+        status: 'ACTIVE',
+        periodStart: new Date(),
+        periodEnd: new Date(Date.now() + 30 * 86400000),
+      },
+    }),
+  );
   return { owner, orgId, projectId, base: `/v1/orgs/${orgId}/projects/${projectId}` };
 }
 
@@ -265,6 +278,20 @@ describe('experimentation API', () => {
     expect(own.statusCode).toBe(200);
     expect(own.json<{ estimatedDays: number | null }>().estimatedDays).toBeNull();
     // B's own experience with A's ids.
+    await withTenant(t.db, b.orgId, (tx) =>
+      tx.billingAccount.update({
+        where: { orgId: b.orgId },
+        data: { plan: 'FREE', status: 'NONE' },
+      }),
+    );
+    const foreignDecision = await call(
+      t,
+      b.owner,
+      'POST',
+      `${b.base}/experiments/${experimentId}/decision`,
+      { decision: 'INCONCLUSIVE', variantKey: null, note: null },
+    );
+    expect(foreignDecision.statusCode, foreignDecision.body).toBe(404);
     expect((await call(t, b.owner, 'GET', `${b.base}/segments/${segmentId}`)).statusCode).toBe(404);
     expect(
       (await call(t, b.owner, 'GET', `${b.base}/experiments/${experimentId}`)).statusCode,

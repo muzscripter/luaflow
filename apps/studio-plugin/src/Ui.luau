@@ -257,11 +257,26 @@ local NOTICE_COLORS: { [string]: Color3 } = {
 	error = C.danger,
 }
 
+function Ui.upgrade(parent: Instance)
+	local url = "https://shiplua.com/pricing"
+	Ui.button(parent, "Upgrade to add more", function()
+		local opened = pcall(function()
+			game:GetService("GuiService"):OpenBrowserWindow(url)
+		end)
+		if not opened then
+			Ui.copyable(parent, url, true)
+		end
+	end)
+end
+
 -- A tinted box with one plain sentence: what happened, or what to do.
 function Ui.notice(parent: Instance, kind: NoticeKind, text: string): Frame
 	local color = NOTICE_COLORS[kind]
 	local card = Ui.card(parent, color)
 	Ui.text(card, text, { size = 13, color = if kind == "error" then C.fg else nil })
+	if string.find(string.lower(text), "upgrade", 1, true) then
+		Ui.upgrade(card)
+	end
 	return card
 end
 

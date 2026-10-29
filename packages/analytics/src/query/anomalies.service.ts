@@ -1,3 +1,4 @@
+import { automationEnabled } from '@luaflow/billing';
 import { AppError, MetricIdSchema, type AnomalyDto, type MetricSource } from '@luaflow/contracts';
 import { Prisma, withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
@@ -114,6 +115,8 @@ export class AnomaliesService {
    * recorded. Runs as the system (worker), scoped to one org and experience.
    */
   async detect(orgId: string, projectId: string): Promise<number> {
+    if (!(await withTenant(this.db, orgId, (tx) => automationEnabled(tx, orgId, 'monitoring'))))
+      return 0;
     const now = this.clock();
     const today = dayString(now);
     const since = addDays(today, -LOOKBACK_DAYS);
@@ -200,6 +203,7 @@ export class AnomaliesService {
       });
       for (const org of orgs) {
         const due = await withTenant(this.db, org.id, async (tx) => {
+          if (!(await automationEnabled(tx, org.id, 'monitoring'))) return [];
           const sdk = await tx.analyticsSettings.findMany({
             where: { orgId: org.id, firstEventAt: { not: null } },
             select: { projectId: true },

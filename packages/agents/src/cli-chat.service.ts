@@ -51,6 +51,7 @@ export interface CliChatDeps {
   access: { status(ctx: MembershipContext): Promise<CliAiStatusDto> };
   meter: CliChatMeter;
   model: AgentModel | null;
+  modelFor?: (id: string) => AgentModel | null;
 }
 
 const SYSTEM = `You are shipLua chat, an agent in the terminal of a Roblox developer, working on their game.
@@ -75,7 +76,10 @@ export class CliChatService {
     if (!status.access.allowed) {
       throw new AppError('plan_limit_reached', status.access.reason ?? 'shiplua chat is off.');
     }
-    const model = this.deps.model;
+    const model =
+      status.hostedModel && this.deps.modelFor
+        ? this.deps.modelFor(status.hostedModel)
+        : this.deps.model;
     if (!model) {
       throw new AppError(
         'provider_unavailable',

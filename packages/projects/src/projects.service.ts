@@ -7,6 +7,7 @@ import {
   type UpdateProjectRequest,
 } from '@luaflow/contracts';
 import {
+  Prisma,
   isUniqueViolation,
   withTenant,
   type DatabaseClient,
@@ -81,6 +82,17 @@ export class ProjectsService {
     }
     try {
       return await withTenant(this.db, orgId, async (tx) => {
+        if (this.allowance) {
+          await tx.$queryRaw(Prisma.sql`SELECT id FROM users WHERE id = (
+            SELECT user_id FROM memberships WHERE org_id = ${orgId}::uuid AND role = 'OWNER' ORDER BY created_at ASC LIMIT 1
+          ) FOR UPDATE`);
+          const current = await this.allowance(orgId);
+          if (!current.canAdd)
+            throw new AppError(
+              'plan_limit_reached',
+              `Upgrade to add more games. Your ${current.planName} plan includes ${current.limit ?? 0}.`,
+            );
+        }
         const count = await tx.project.count({ where: { orgId, deletedAt: null } });
         if (this.maxProjects !== null && count >= this.maxProjects) {
           throw new AppError(

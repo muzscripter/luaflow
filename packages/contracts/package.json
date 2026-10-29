@@ -22,6 +22,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./credit-usage": {
+      "types": "./dist/credit-usage.d.ts",
+      "default": "./dist/credit-usage.js"
     }
   }
 }

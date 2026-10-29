@@ -1309,8 +1309,22 @@ local function openFunnels()
 	render()
 end
 
+local planPolicy: any = nil
+local policyChecked = -math.huge
+
 local function renderHome()
 	local current = link :: Link
+	if os.clock() - policyChecked > 30 then
+		policyChecked = os.clock()
+		task.spawn(function()
+			local response = api:request("GET", "/studio/plan-policy")
+			planPolicy = if response.ok then response.body else nil
+			render()
+		end)
+	end
+	if planPolicy then
+		Ui.text(body, tostring(planPolicy.name) .. " · " .. tostring(planPolicy.modelName) .. " (shipLua credits)", { size = 11, dim = true })
+	end
 	Ui.header(body, current.project.name, current.org.name .. " · " .. current.user.displayName)
 	renderPlaceStatus()
 

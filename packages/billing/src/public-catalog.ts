@@ -1,8 +1,10 @@
+import type { AccountLimitOverrides } from './account-limits.js';
 import { CREDIT_PACKS, type BillingCatalogDto, type CreditPackId } from '@luaflow/contracts';
 import type { BillingPlan } from '@luaflow/db';
 import {
   DEFAULT_FREE_AUDIT_CREDITS,
   PLANS,
+  planById,
   PROMO_CREDIT_VALIDITY_DAYS,
   PURCHASED_CREDIT_VALIDITY_DAYS,
   TOP_UP_PACKS,
@@ -26,6 +28,7 @@ export interface PublicCatalogOptions {
   demoEnabled?: boolean;
   /** Per-plan hosted-AI terms (AI_PLAN_TERMS). */
   aiTerms?: AiTermsOverrides;
+  accountLimits?: AccountLimitOverrides;
 }
 
 /**
@@ -36,7 +39,9 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
   const freeAuditAllowance = options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
   const purchasable = options.purchasable ?? {};
   return {
-    plans: PLANS.map((plan) => {
+    plans: PLANS.map((definition) => {
+      const plan = planById(definition.id);
+      const account = options.accountLimits?.[plan.id];
       const resolved = entitlementsForPlan(plan.id, {
         freeAuditAllowance: plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
       });
@@ -46,8 +51,15 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
         priceUsdMonthly: plan.priceUsdMonthly,
         monthlyCredits: aiTermsFor(plan.id, options.aiTerms).monthlyCredits,
         summary: plan.summary,
-        highlights: [...plan.highlights],
-        limits: { ...resolved.limits },
+        highlights: [
+          `${aiTermsFor(plan.id, options.aiTerms).monthlyCredits.toLocaleString('en-US')} AI credits a month`,
+          ...plan.highlights,
+        ],
+        limits: {
+          ...resolved.limits,
+          ...(account?.games !== undefined ? { maxGames: account.games } : {}),
+          ...(account?.studios !== undefined ? { maxStudios: account.studios } : {}),
+        },
         purchasable: plan.id !== 'FREE' && purchasable[plan.id] === true,
       };
     }),

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
+import { UpgradeButton, useGameAllowance } from './account-allowance';
 import { FormError } from './form-error';
 import { useOrg } from './org-context';
 
@@ -60,6 +61,7 @@ function AddableRow({
   onAdded: ((projectId: string) => void) | undefined;
 }) {
   const { org, csrfToken } = useOrg();
+  const allowance = useGameAllowance(org.id);
   const queryClient = useQueryClient();
   const name = item.name ?? GAME_NAME_FALLBACK;
   const add = useMutation({
@@ -114,6 +116,8 @@ function AddableRow({
       </div>
       {item.archivedProjectId ? (
         <RestoreArchivedButton projectId={item.archivedProjectId} onRestored={onAdded} />
+      ) : allowance.data?.canAdd === false ? (
+        <UpgradeButton />
       ) : (
         <Button size="sm" variant="secondary" disabled={add.isPending} onClick={() => add.mutate()}>
           {add.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}

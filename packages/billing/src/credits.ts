@@ -1,3 +1,4 @@
+import { assertRoom, planPolicy } from './plan-policy.js';
 import { AppError } from '@luaflow/contracts';
 import {
   Prisma,
@@ -85,7 +86,7 @@ interface Hold {
 }
 
 /** The fewest credits a studio needs to start any job; smaller balances cannot start one. */
-export const MIN_START_CREDITS = 5;
+export const MIN_START_CREDITS = 1;
 
 const SPEND_ORDER: Record<CreditBucketKind, number> = { MONTHLY: 0, PROMO: 1, PURCHASED: 2 };
 
@@ -500,6 +501,22 @@ export class CreditsService implements AiMeter {
     }
 
     const terms = aiTermsFor(effectivePlan(account, now), this.aiTerms);
+    if (['conversation', 'assistant_run', 'cli_chat'].includes(input.purpose)) {
+      const used = await tx.creditReservation.count({
+        where: {
+          orgId,
+          purpose: { in: ['conversation', 'assistant_run', 'cli_chat'] },
+          createdAt: { gte: account.periodStart },
+          status: { in: ['HELD', 'SETTLED'] },
+        },
+      });
+      assertRoom(
+        used,
+        planPolicy(effectivePlan(account, now)).messagesPerMonth,
+        'more AI messages this month',
+      );
+    }
+
     if (this.setupCredits && terms.setupCredits > 0 && effectivePlan(account, now) === 'FREE') {
       // Once per studio: the source key makes later jobs a no-op.
       await this.grant(tx, orgId, {

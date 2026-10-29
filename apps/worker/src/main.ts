@@ -1,3 +1,5 @@
+import { policyFor } from '@luaflow/billing';
+import { withTenant } from '@luaflow/db';
 import {
   AgentsService,
   PolicyAuthorizer,
@@ -132,6 +134,14 @@ async function main() {
   });
   const assistant = new AssistantService(db, new AuditLogService(db), workerCannotActForUsers, {
     model: assistantModel,
+    modelForOrg: async (orgId) => {
+      if (!assistantModel || assistantModel.isMock) return assistantModel;
+      const policy = await withTenant(db, orgId, (tx) => policyFor(tx, orgId));
+      return createAssistantModel(
+        { ...config.assistant, apiKey: config.assistant.apiKey ?? null, model: policy.model },
+        config.nodeEnv,
+      );
+    },
     meter,
     scheduler: { scheduleRun: () => Promise.resolve() },
   });
@@ -147,12 +157,28 @@ async function main() {
   );
   const review = new ReviewService(db, new AuditLogService(db), workerCannotActForUsers, {
     model: reviewModel,
+    modelForOrg: async (orgId) => {
+      if (!reviewModel || reviewModel.isMock) return reviewModel;
+      const policy = await withTenant(db, orgId, (tx) => policyFor(tx, orgId));
+      return createReviewModel(
+        { ...config.assistant, apiKey: config.assistant.apiKey ?? null, model: policy.model },
+        config.nodeEnv,
+      );
+    },
     encryptor: kms ? new EnvelopeEncryptor(kms) : null,
     scheduler: { scheduleReview: () => Promise.resolve() },
     meter,
   });
   const fixes = new FixService(db, new AuditLogService(db), workerCannotActForUsers, {
     model: reviewModel,
+    modelForOrg: async (orgId) => {
+      if (!reviewModel || reviewModel.isMock) return reviewModel;
+      const policy = await withTenant(db, orgId, (tx) => policyFor(tx, orgId));
+      return createReviewModel(
+        { ...config.assistant, apiKey: config.assistant.apiKey ?? null, model: policy.model },
+        config.nodeEnv,
+      );
+    },
     encryptor: kms ? new EnvelopeEncryptor(kms) : null,
     scheduler: { scheduleFix: () => Promise.resolve() },
     meter,

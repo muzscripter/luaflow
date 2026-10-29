@@ -1,3 +1,4 @@
+import type { BillingService } from '@luaflow/billing';
 import type {
   AnalyticsQueryService,
   ExperimentsService,
@@ -43,6 +44,7 @@ import {
   PROJECTS,
   STUDIO,
   STUDIO_EXPERIMENTS,
+  BILLING,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { buildSetupGuide, projectForUniverse, type GuideResult } from './setup-guide.js';
@@ -61,6 +63,7 @@ const STATUS_DAYS = 7;
 export class StudioSetupController {
   constructor(
     @Inject(STUDIO) private readonly studio: StudioLinkService,
+    @Inject(BILLING) private readonly billing: BillingService,
     @Inject(ANALYTICS_SAVED) private readonly saved: SavedAnalysesService,
     @Inject(ANALYTICS_QUERY) private readonly query: AnalyticsQueryService,
     @Inject(STUDIO_EXPERIMENTS) private readonly experiments: ExperimentsService,
@@ -68,6 +71,13 @@ export class StudioSetupController {
     @Inject(PROJECTS) private readonly projects: ProjectsService,
     @Inject(ANALYTICS_SDK) private readonly sdk: SdkService,
   ) {}
+
+  @Public()
+  @Get('plan-policy')
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: perBearerKey } })
+  async policy(@Req() request: FastifyRequest) {
+    return this.billing.policyStatus((await this.principal(request)).ctx);
+  }
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
     const header = request.headers.authorization;
