@@ -47,7 +47,6 @@ import { AppError } from '@luaflow/contracts';
 import {
   AccountEmailService,
   AccountErasureService,
-  GoogleSignIn,
   IdentityService,
   MfaService,
   RobloxSignIn,
@@ -242,7 +241,7 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
   if (deps.signInProviders) {
     return deps.signInProviders;
   }
-  const { roblox, google } = deps.config.signIn;
+  const { roblox } = deps.config.signIn;
   return [
     ...(roblox
       ? [
@@ -250,16 +249,6 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
             ...roblox,
             allowedRedirectUris: deps.config.webOrigins.map(
               (origin) => `${origin}/v1/auth/oauth/roblox/callback`,
-            ),
-          }),
-        ]
-      : []),
-    ...(google
-      ? [
-          new GoogleSignIn({
-            ...google,
-            allowedRedirectUris: deps.config.webOrigins.map(
-              (origin) => `${origin}/v1/auth/oauth/google/callback`,
             ),
           }),
         ]

@@ -153,14 +153,16 @@ export type MfaEnrollment = z.infer<typeof MfaEnrollmentSchema>;
 export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;
 
-// ───────────── Sign in with Roblox / Google ─────────────
+// ───────────── Sign in with Roblox ─────────────
+// "google" stays in the enum so accounts that linked Google before it was removed still list it
+// (and can disconnect it). The API no longer starts or accepts a Google sign-in.
 
 export const IdentityProviderSchema = z.enum(['roblox', 'google']);
 export type IdentityProviderId = z.infer<typeof IdentityProviderSchema>;
 
 export const IdentityProviderParamsSchema = z.object({ provider: IdentityProviderSchema }).strict();
 
-/** Which sign-in buttons to show. A provider is listed only when its OAuth client is configured. */
+/** Which sign-in buttons to show. A provider is listed only when its OAuth client is configured; never Google. */
 export const AuthProvidersResponseSchema = z.object({
   providers: z.array(IdentityProviderSchema),
 });
@@ -229,5 +231,7 @@ export const OAUTH_ERRORS = {
     'Your shipLua account already has a Roblox account for sign-in. Disconnect it first if you want to switch to another one.',
   account_unavailable: 'This account cannot sign in right now.',
   signup_expired: 'That sign-up took too long. Start again.',
+  google_removed:
+    'Google sign-in is no longer available. Log in with your email and password or with Roblox. If you only used Google, choose "Forgot your password?" to set a password for the same email.',
 } as const;
 export type OAuthErrorCode = keyof typeof OAUTH_ERRORS;

@@ -30,7 +30,6 @@ export {
   type SocialSignInOptions,
 } from './social.service.js';
 export {
-  GoogleSignIn,
   OidcError,
   RobloxSignIn,
   type ExternalProfile,

@@ -57,7 +57,6 @@ registrar. A registry lookup is not a trademark search.
 5. **Update OAuth apps.** Add (do not replace yet) these redirect URLs:
    - Roblox sign-in: `https://shiplua.com/v1/auth/oauth/roblox/callback`
    - Roblox connection: `https://shiplua.com/v1/connections/roblox/oauth/callback`
-   - Google, if added later: `https://shiplua.com/v1/auth/oauth/google/callback`
 6. **Test on the new domain:** sign up, sign in with Roblox, run a script check, create an MCP token
    and connect Claude Code with the new `/v1/mcp` URL.
 7. **Keep the old address working.** `luaflow-web.onrender.com` keeps serving the same app, so

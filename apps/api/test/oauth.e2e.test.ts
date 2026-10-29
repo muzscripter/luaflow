@@ -3,7 +3,7 @@ import { hashBetaCode } from '@luaflow/billing';
 import type { IdentityProviderId } from '@luaflow/contracts';
 import type { ExternalProfile, IdentityProviderPort } from '@luaflow/identity';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startTestApp, WEB_ORIGIN, type TestApp } from './helpers.js';
+import { call, signup, startTestApp, WEB_ORIGIN, type TestApp } from './helpers.js';
 
 /** The "code" is the profile to return, so each test picks who signs in. */
 class FakeProvider implements IdentityProviderPort {
@@ -19,6 +19,7 @@ class FakeProvider implements IdentityProviderPort {
 }
 
 const roblox = new FakeProvider('roblox');
+// Injected on purpose: even a configured Google client must not be offered or accepted.
 const google = new FakeProvider('google');
 let t: TestApp;
 beforeAll(async () => {
@@ -48,9 +49,9 @@ async function startFlow(next = '/app/tasks') {
 }
 
 describe('sign in with Roblox', () => {
-  it('lists only configured providers', async () => {
+  it('lists only Roblox, never Google', async () => {
     const response = await t.http.inject({ method: 'GET', url: '/v1/auth/providers' });
-    expect(response.json()).toEqual({ providers: ['roblox', 'google'] });
+    expect(response.json()).toEqual({ providers: ['roblox'] });
   });
 
   it('asks a new Roblox user for an email, then signs them in', async () => {
@@ -119,7 +120,7 @@ describe('sign in with Roblox', () => {
 });
 
 describe('invite-only social signup', () => {
-  it.each([roblox, google])(
+  it.each([roblox])(
     'enforces the invite gate for $id and permits returning users',
     async (provider) => {
       await t.db.featureFlag.update({ where: { key: 'invite_only' }, data: { enabled: true } });
@@ -231,4 +232,39 @@ describe('custom and legacy web hosts', () => {
       }
     },
   );
+});
+
+describe('Google sign-in is removed', () => {
+  it('sends the start route back to login with a plain message', async () => {
+    const start = await t.http.inject({ method: 'GET', url: '/v1/auth/oauth/google/start' });
+    expect(start.statusCode).toBe(302);
+    expect(start.headers.location).toBe(`${WEB_ORIGIN}/login?error=google_removed`);
+    expect(cookieValue(start.headers['set-cookie'], '__Secure-lf_oauth')).toBeUndefined();
+  });
+
+  it('refuses a Google callback without signing anyone in', async () => {
+    const code = randomUUID();
+    google.profiles.set(code, {
+      subject: randomUUID(),
+      email: `g-${randomUUID()}@example.com`,
+      emailVerified: true,
+      name: 'Google User',
+      label: null,
+    });
+    const callback = await t.http.inject({
+      method: 'GET',
+      url: `/v1/auth/oauth/google/callback?code=${code}&state=anything`,
+    });
+    expect(callback.statusCode).toBe(302);
+    expect(callback.headers.location).toBe(`${WEB_ORIGIN}/login?error=google_removed`);
+    expect(cookieValue(callback.headers['set-cookie'], '__Host-lf_session')).toBeUndefined();
+  });
+
+  it('will not link Google to an account and does not offer it in settings', async () => {
+    const client = await signup(t);
+    const link = await call(t, client, 'POST', '/v1/auth/oauth/google/link', {});
+    expect(link.statusCode).toBe(404);
+    const methods = await call(t, client, 'GET', '/v1/auth/methods');
+    expect(methods.json<{ available: string[] }>().available).not.toContain('google');
+  });
 });

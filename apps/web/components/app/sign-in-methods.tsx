@@ -16,7 +16,10 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { timeAgo } from '@/lib/format';
 
-/** Settings panel: connect or disconnect Roblox and Google sign-in for this account. */
+/**
+ * Settings panel: connect or disconnect Roblox sign-in for this account. A Google sign-in linked
+ * before Google was removed still shows here, so it can be disconnected.
+ */
 export function SignInMethodsPanel() {
   const { csrfToken } = useOrg();
   const pathname = usePathname();
@@ -99,6 +102,11 @@ export function SignInMethodsPanel() {
                             ? `${identity.label ? (provider === 'roblox' ? `@${identity.label}` : identity.label) : 'Connected'}${identity.lastUsedAt ? `, last used ${timeAgo(identity.lastUsedAt)}` : ''}`
                             : 'Not connected'}
                         </p>
+                        {provider === 'google' ? (
+                          <p className="text-xs text-fg-3">
+                            Google sign-in is no longer available. Use your email or Roblox.
+                          </p>
+                        ) : null}
                       </div>
                       {identity ? (
                         <Button

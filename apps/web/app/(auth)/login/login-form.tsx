@@ -26,7 +26,7 @@ export function LoginForm() {
   const me = useMe();
   const [switching, setSwitching] = useState(false);
 
-  // Signing in with Roblox or Google on an account with two-step sign-in comes back here with
+  // Signing in with Roblox on an account with two-step sign-in comes back here with
   // the challenge in the fragment, which no server or log sees. Read it once, then drop it.
   useEffect(() => {
     const match = /^#mfa=([\w-]{20,200})$/.exec(window.location.hash);

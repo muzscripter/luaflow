@@ -51,8 +51,16 @@ const withQuery = (path: string, key: string, value: string) =>
   `${path}${path.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(value)}`;
 
 /**
- * Sign in with Roblox or Google. The flow's state, nonce and PKCE verifier live in an HttpOnly
- * cookie scoped to these routes; the callback must come back to the same browser.
+ * Google sign-in was removed. Old bookmarks and in-flight callbacks land on /login with a plain
+ * message instead of an error page; accounts that linked Google keep their data and can still
+ * reset their password by email or sign in with Roblox.
+ */
+const RETIRED: ReadonlySet<IdentityProviderId> = new Set(['google']);
+const RETIRED_LOGIN = '/login?error=google_removed';
+
+/**
+ * Sign in with Roblox. The flow's state, nonce and PKCE verifier live in an HttpOnly cookie
+ * scoped to these routes; the callback must come back to the same browser.
  */
 @Controller('auth')
 export class OAuthController {
@@ -73,7 +81,7 @@ export class OAuthController {
   @Public()
   @Get('providers')
   providers(): AuthProvidersResponse {
-    return { providers: this.social.available() };
+    return { providers: this.social.available().filter((provider) => !RETIRED.has(provider)) };
   }
 
   @Public()
@@ -86,6 +94,9 @@ export class OAuthController {
     @Req() request: FastifyRequest,
     @Res() reply: FastifyReply,
   ) {
+    if (RETIRED.has(params.provider)) {
+      return reply.redirect(`${this.origin(request)}${RETIRED_LOGIN}`, 302);
+    }
     const begun = this.social.begin(
       params.provider,
       { kind: 'login', next: query.next ?? '/app' },
@@ -106,6 +117,9 @@ export class OAuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): OAuthLinkResponse {
+    if (RETIRED.has(params.provider)) {
+      throw new AppError('not_found', 'This sign-in method is not available.');
+    }
     const begun = this.social.begin(
       params.provider,
       {
@@ -134,6 +148,9 @@ export class OAuthController {
     const web = (path: string) => `${this.origin(request)}${path}`;
     const cookie = request.cookies[this.flowCookie];
     void reply.clearCookie(this.flowCookie, this.cookieOptions());
+    if (RETIRED.has(params.provider)) {
+      return reply.redirect(web(RETIRED_LOGIN), 302);
+    }
     try {
       const result = await this.social.complete({
         provider: params.provider,
@@ -201,8 +218,9 @@ export class OAuthController {
   }
 
   @Get('methods')
-  methods(@Auth() auth: RequestAuth): Promise<SignInMethods> {
-    return this.social.methods(auth.user.id);
+  async methods(@Auth() auth: RequestAuth): Promise<SignInMethods> {
+    const methods = await this.social.methods(auth.user.id);
+    return { ...methods, available: methods.available.filter((p) => !RETIRED.has(p)) };
   }
 
   @Delete('methods/:provider')

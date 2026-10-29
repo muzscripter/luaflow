@@ -66,10 +66,9 @@ previews build that branch instead of the PR:
 5. After you sync this Blueprint, confirm the website health check path is `/healthz` and that
    auto-deploy is "On commit" (not "After CI checks pass").
 
-Google sign-in appears on both Log in and Create account. It stays switched off until
-`GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` are set in `luaflow-shared`. Register
-`https://<site>/v1/auth/oauth/google/callback` on the Google client. The live API currently
-advertises only Roblox (`GET /v1/auth/providers`).
+Google sign-in was removed. `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` are no
+longer read and can be deleted from `luaflow-shared`. The old Google routes send people back to
+Log in with a message to use email ("Forgot your password?") or Roblox.
 
 ## 3. Optional settings
 
