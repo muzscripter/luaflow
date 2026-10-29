@@ -72,6 +72,12 @@ export function gameDto(u: Row, now: Date, chartRank: number | null = null): Mar
   };
 }
 
+/** UTC midnight of the last day a daily series covers: today, or yesterday for completed days. */
+export function lastSeriesDay(now: Date, completedDays: boolean): number {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return completedDays ? today - DAY_MS : today;
+}
+
 /** Days until weekly comparisons exist: two full weeks of readings. */
 const WEEKLY_AFTER_DAYS = 14;
 const HISTORY_DAYS = 7;
@@ -312,11 +318,18 @@ export class MarketService {
     ids: readonly string[],
     days: number,
     now: Date,
+    options: { completedDays?: boolean } = {},
   ): Promise<Map<string, number[]>> {
-    const from = new Date(now.getTime() - days * DAY_MS);
+    // With completedDays the series ends yesterday (UTC): today may not have a reading yet, and
+    // a missing day must not read as a drop to zero.
+    const last = lastSeriesDay(now, options.completedDays === true);
+    const first = last - (days - 1) * DAY_MS;
     const rows = ids.length
       ? await this.db.marketDaily.findMany({
-          where: { universeId: { in: [...ids] }, day: { gt: from } },
+          where: {
+            universeId: { in: [...ids] },
+            day: { gte: new Date(first), lte: new Date(last) },
+          },
           orderBy: { day: 'asc' },
           select: { universeId: true, day: true, avg: true },
         })
@@ -324,7 +337,7 @@ export class MarketService {
     const out = new Map<string, number[]>();
     for (const id of ids) out.set(id, Array<number>(days).fill(0));
     for (const r of rows) {
-      const index = days - 1 - Math.floor((now.getTime() - r.day.getTime()) / DAY_MS);
+      const index = Math.round((r.day.getTime() - first) / DAY_MS);
       const series = out.get(r.universeId);
       if (series && index >= 0 && index < days) series[index] = Math.round(r.avg * 10) / 10;
     }
@@ -356,14 +369,19 @@ export class MarketService {
           orderBy: { firstSeenAt: 'asc' },
           select: { firstSeenAt: true },
         }),
-        this.db.marketTrendBrief.findMany({ orderBy: { day: 'desc' }, take: HISTORY_DAYS + 1 }),
+        // Up to today only: a brief is never shown before its day.
+        this.db.marketTrendBrief.findMany({
+          where: { day: { lte: new Date(lastSeriesDay(now, false)) } },
+          orderBy: { day: 'desc' },
+          take: HISTORY_DAYS + 1,
+        }),
       ],
     );
     const rising = trendRising(candidates, now, cutoff);
     const themes = groupThemes(rising.rows, rising.basis);
     const shown = rising.rows.slice(0, 5);
     const ids = [...new Set([...shown, ...themes.flatMap((t) => t.rows)].map((u) => u.universeId))];
-    const spark = await this.dailySeries(ids, 7, now);
+    const spark = await this.dailySeries(ids, 7, now, { completedDays: true });
     const card = (u: Row): MarketTrendGameDto => ({
       ...gameDto(u, now),
       basis: rising.basis,
