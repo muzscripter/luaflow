@@ -66,20 +66,18 @@ export class SocialSignInError extends Error {
   }
 }
 
-const DB_PROVIDER: Record<IdentityProviderId, IdentityProvider> = {
+const DB_PROVIDER: Record<IdentityProviderId, 'ROBLOX'> = {
   roblox: 'ROBLOX',
-  google: 'GOOGLE',
 };
-const PROVIDER_ID: Record<IdentityProvider, IdentityProviderId> = {
+// GOOGLE rows from before Google sign-in was removed stay in the table but are never offered.
+const PROVIDER_ID: Partial<Record<IdentityProvider, IdentityProviderId>> = {
   ROBLOX: 'roblox',
-  GOOGLE: 'google',
 };
 
 const challengeOf = (verifier: string) => createHash('sha256').update(verifier).digest('base64url');
 
 /**
- * Sign in with Roblox or Google. Accounts are matched by the provider's subject, never by name.
- * A Google email links to an existing account only when both sides have verified it; Roblox
+ * Sign in with Roblox. Accounts are matched by the provider's subject, never by name. Roblox
  * shares no email, so a first Roblox sign-in asks for one before the account exists.
  */
 export class SocialSignInService {
@@ -236,7 +234,8 @@ export class SocialSignInService {
   /** What the finish-sign-up page shows. Null when the ticket is missing or expired. */
   async pendingSignup(ticket: string | undefined): Promise<PendingSignup | null> {
     const row = await this.liveTicket(ticket);
-    return row ? { provider: PROVIDER_ID[row.provider], suggestedName: row.label } : null;
+    const provider = row ? PROVIDER_ID[row.provider] : undefined;
+    return row && provider ? { provider, suggestedName: row.label } : null;
   }
 
   async finishSignup(
@@ -253,7 +252,7 @@ export class SocialSignInService {
         email: body.email,
         displayName: body.displayName,
         emailVerified: false,
-        identity: { provider: row.provider, subject: row.subject, label: row.label },
+        identity: { provider: 'ROBLOX', subject: row.subject, label: row.label },
         accessCode: body.accessCode ?? null,
       },
       request,
@@ -268,12 +267,15 @@ export class SocialSignInService {
   async methods(userId: string): Promise<SignInMethods> {
     const [password, identities] = await Promise.all([
       this.db.passwordCredential.findUnique({ where: { userId }, select: { userId: true } }),
-      this.db.externalIdentity.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
+      this.db.externalIdentity.findMany({
+        where: { userId, provider: { in: Object.values(DB_PROVIDER) } },
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
     return {
       hasPassword: password !== null,
       identities: identities.map((identity) => ({
-        provider: PROVIDER_ID[identity.provider],
+        provider: PROVIDER_ID[identity.provider] ?? 'roblox',
         label: identity.label,
         subject: identity.subject,
         createdAt: identity.createdAt.toISOString(),
@@ -366,7 +368,7 @@ export class SocialSignInService {
             action: 'auth.identity.linked',
             targetType: 'user',
             targetId: userId,
-            metadata: { provider: PROVIDER_ID[provider] },
+            metadata: { provider: PROVIDER_ID[provider] ?? null },
             request,
           },
           tx,

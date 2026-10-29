@@ -44,6 +44,7 @@ model User {
   mfaChallenges     MfaChallenge[]
   studioTokens      StudioToken[]
   identities        ExternalIdentity[]
+  passkeys          Passkey[]
   agentTokens       AgentToken[]
   workSessions      WorkSession[]
   workLogSettings   WorkLogSetting[]
@@ -212,6 +213,42 @@ model MfaChallenge {
   @@unique([tokenHash])
   @@index([userId])
   @@map("mfa_challenges")
+}
+
+/// A WebAuthn credential (passkey). Only the public key is stored; the private key never leaves
+/// the person's device or password manager.
+model Passkey {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  /// Base64url credential id chosen by the authenticator.
+  credentialId String    @map("credential_id") @db.VarChar(1024)
+  publicKey    Bytes     @map("public_key")
+  counter      BigInt    @default(0)
+  transports   String[]  @db.VarChar(32)
+  name         String    @db.VarChar(100)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([credentialId])
+  @@index([userId])
+  @@map("passkeys")
+}
+
+/// A WebAuthn challenge, single use and short-lived. `userId` is set when adding a passkey and
+/// null for sign-in, where the browser picks the account.
+model PasskeyChallenge {
+  id         String    @id @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  challenge  String    @db.VarChar(128)
+  purpose    String    @db.VarChar(16)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("passkey_challenges")
 }
 
 enum OrgRole {
