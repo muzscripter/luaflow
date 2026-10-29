@@ -135,8 +135,9 @@ describe('daily AI trend cards', () => {
 describe('finder by theme tag', () => {
   it('lists the games that carry a stored tag, whatever their names say', async () => {
     const finder = new MarketDiscoveryService(db, null, { clock: () => NOW });
+    // The theme's games have no weekly history yet: a trending sort must still list them.
     const result = await finder.finder(
-      MarketFinderQuerySchema.parse({ tag: theme, sort: 'newest' }),
+      MarketFinderQuerySchema.parse({ tag: theme, sort: 'trending' }),
     );
     expect(result.games.map((g) => g.universeId).sort()).toEqual(
       [0, 1, 2, 3, 4].map((i) => String(base + i)),

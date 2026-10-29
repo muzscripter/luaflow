@@ -195,8 +195,9 @@ export class MarketDiscoveryService {
         AND first_seen_at <= ${new Date(now.getTime() - 3 * DAY_MS)}`);
     }
     const { avg, prior, visitsGain } = WINDOW_COLUMNS[q.window];
-    // A name search lists every match; growth sorts then put games without history last.
-    if (!q.q && ['trending', 'growth', 'gain', 'drop'].includes(q.sort)) {
+    // A name or theme-tag search lists every match; growth sorts then put games without history
+    // last, so a theme's newly tracked games still show.
+    if (!q.q && !q.tag && ['trending', 'growth', 'gain', 'drop'].includes(q.sort)) {
       c.push(Prisma.sql`${avg} IS NOT NULL AND ${prior} IS NOT NULL`);
     }
     if (!q.q && q.sort === 'visits-gain') {
