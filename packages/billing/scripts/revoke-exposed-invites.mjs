@@ -12,7 +12,9 @@ import { revokeExposedAccessInvites } from '../dist/index.js';
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
 const beforeArg = args.find((arg) => arg.startsWith('--before='))?.slice('--before='.length);
-const createdBefore = beforeArg ? new Date(beforeArg) : new Date();
+// An empty --before= (e.g. an unset shell variable) is an error, never "now": with --apply it
+// would also revoke invites made after the fragment links went live.
+const createdBefore = beforeArg === undefined ? new Date() : new Date(beforeArg.trim() || NaN);
 if (Number.isNaN(createdBefore.getTime())) {
   console.error('--before must be an ISO date, e.g. --before=2026-10-30T00:00:00Z');
   process.exit(1);
