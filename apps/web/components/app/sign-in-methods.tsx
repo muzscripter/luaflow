@@ -72,7 +72,13 @@ export function SignInMethodsPanel() {
             const providers = [
               ...new Set([...data.identities.map((i) => i.provider), ...data.available]),
             ];
-            const ways = data.identities.length + (data.hasPassword ? 1 : 0);
+            // Google no longer signs in, so it never counts as another way in.
+            const usable = data.identities.filter((i) => i.provider !== 'google').length;
+            const ways = usable + (data.hasPassword ? 1 : 0);
+            const lastWay = (provider: string) =>
+              provider === 'google'
+                ? data.identities.length + (data.hasPassword ? 1 : 0) <= 1
+                : ways <= 1;
             return (
               <ul className="divide-y divide-line">
                 <li className="flex items-center gap-3 py-3 first:pt-0">
@@ -112,8 +118,10 @@ export function SignInMethodsPanel() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          disabled={busy || ways <= 1}
-                          title={ways <= 1 ? 'Add another way to sign in first.' : undefined}
+                          disabled={busy || lastWay(provider)}
+                          title={
+                            lastWay(provider) ? 'Add another way to sign in first.' : undefined
+                          }
                           onClick={() => disconnect.mutate(provider)}
                         >
                           {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}

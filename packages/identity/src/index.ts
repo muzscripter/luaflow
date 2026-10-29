@@ -26,6 +26,7 @@ export {
 export {
   SocialSignInService,
   SocialSignInError,
+  RETIRED_PROVIDERS,
   type SocialResult,
   type SocialSignInOptions,
 } from './social.service.js';

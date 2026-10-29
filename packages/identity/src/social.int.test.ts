@@ -202,8 +202,11 @@ describe('SocialSignInService', () => {
       expect.objectContaining({ subject: profile.subject }),
     ]);
 
-    await social.unlink(userId, 'roblox', request);
-    const last = await rejection(social.unlink(userId, 'google', request));
+    // Google no longer signs in, so Roblox is the only usable method and must stay.
+    const only = await rejection(social.unlink(userId, 'roblox', request));
+    expect((only as AppError).code).toBe('conflict');
+    await social.unlink(userId, 'google', request);
+    const last = await rejection(social.unlink(userId, 'roblox', request));
     expect((last as AppError).code).toBe('conflict');
   });
 

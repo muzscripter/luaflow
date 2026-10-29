@@ -16,6 +16,7 @@ import {
   type SignInMethods,
 } from '@luaflow/contracts';
 import {
+  RETIRED_PROVIDERS,
   SocialSignInError,
   toUserDto,
   type AccountEmailService,
@@ -55,7 +56,7 @@ const withQuery = (path: string, key: string, value: string) =>
  * message instead of an error page; accounts that linked Google keep their data and can still
  * reset their password by email or sign in with Roblox.
  */
-const RETIRED: ReadonlySet<IdentityProviderId> = new Set(['google']);
+const RETIRED = RETIRED_PROVIDERS;
 const RETIRED_LOGIN = '/login?error=google_removed';
 
 /**

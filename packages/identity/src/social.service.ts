@@ -70,6 +70,10 @@ const DB_PROVIDER: Record<IdentityProviderId, IdentityProvider> = {
   roblox: 'ROBLOX',
   google: 'GOOGLE',
 };
+/** Sign-in methods that no longer sign anyone in. Linked rows stay so they can be disconnected. */
+export const RETIRED_PROVIDERS: ReadonlySet<IdentityProviderId> = new Set(['google']);
+const RETIRED_DB = new Set([...RETIRED_PROVIDERS].map((id) => DB_PROVIDER[id]));
+
 const PROVIDER_ID: Record<IdentityProvider, IdentityProviderId> = {
   ROBLOX: 'roblox',
   GOOGLE: 'google',
@@ -293,7 +297,12 @@ export class SocialSignInService {
         throw new AppError('not_found', 'That sign-in method is not connected.');
       }
       const password = await tx.passwordCredential.findUnique({ where: { userId } });
-      if (!password && identities.length === 1) {
+      // Only methods that still sign in count: a retired Google row can't stand in for Roblox.
+      const others = identities.filter((identity) => identity.id !== target.id);
+      const remaining = RETIRED_DB.has(target.provider)
+        ? others
+        : others.filter((identity) => !RETIRED_DB.has(identity.provider));
+      if (!password && remaining.length === 0) {
         throw new AppError(
           'conflict',
           'This is your only way to sign in. Set a password or connect another method first.',
