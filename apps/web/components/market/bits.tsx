@@ -1,10 +1,11 @@
 'use client';
 
 import type { MarketCardDto, MarketMomentum } from '@luaflow/contracts';
-import { ArrowDownRight, ArrowUpRight, Gamepad2 } from 'lucide-react';
+import { Gamepad2 } from 'lucide-react';
+import { DeltaBadge } from '@/components/dash/delta-badge';
 import { cn } from '@/lib/cn';
 import { formatCompact } from '@/lib/format';
-import { MOMENTUM_LABEL, formatChange } from '@/lib/market';
+import { MOMENTUM_LABEL } from '@/lib/market';
 
 export const num = (v: number | null | undefined) =>
   v === null || v === undefined ? '—' : formatCompact(Math.round(v));
@@ -20,35 +21,27 @@ const shortDate = new Intl.DateTimeFormat('en', {
 });
 export const formatDay = (iso: string | null) => (iso ? shortDate.format(new Date(iso)) : '—');
 
-/** "+42%" in green, "−8%" in red, a dash when there is no comparable period. */
+/** Growth with an arrow (green up, red down). With `needsData`, no comparison reads as a plain note. */
 export function Growth({
   value,
   className,
-  arrow = true,
+  needsData = false,
 }: {
   value: number | null;
   className?: string;
-  arrow?: boolean;
+  /** Say "Needs a week of data" instead of a dash when there is nothing to compare yet. */
+  needsData?: boolean;
 }) {
-  const tone =
-    value === null
-      ? 'text-fg-3'
-      : value > 0.005
-        ? 'text-ok'
-        : value < -0.005
-          ? 'text-danger'
-          : 'text-fg-2';
-  const Icon = value !== null && value > 0.005 ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span
-      className={cn('inline-flex items-center gap-0.5 font-mono tabular-nums', tone, className)}
-    >
-      {arrow && value !== null && Math.abs(value) > 0.005 ? (
-        <Icon className="size-3" aria-hidden />
-      ) : null}
-      {formatChange(value)}
-    </span>
-  );
+  if (value === null) {
+    return needsData ? (
+      <span className={cn('text-2xs leading-tight text-fg-3', className)}>
+        Needs a week of data
+      </span>
+    ) : (
+      <span className={cn('text-fg-3', className)}>—</span>
+    );
+  }
+  return <DeltaBadge value={value} digits={0} className={className} />;
 }
 
 const MOMENTUM_TONE: Record<MarketMomentum, string> = {
