@@ -77,6 +77,13 @@ describe('Studio plugin package', () => {
     expect(callers).toEqual(['Tests.luau']);
   });
 
+  it('never calls a variant significant while the results are still collecting', () => {
+    const tests = readFileSync(new URL('./src/Tests.luau', import.meta.url), 'utf8');
+    const early = tests.indexOf('elseif tooEarly then');
+    expect(early).toBeGreaterThan(0);
+    expect(early).toBeLessThan(tests.indexOf('" · significant"'));
+  });
+
   it('only talks to the bridge on this computer', () => {
     expect(template).toContain('"http://127.0.0.1:"');
     const sources = template.replace(/<roblox[^>]*>/, '');

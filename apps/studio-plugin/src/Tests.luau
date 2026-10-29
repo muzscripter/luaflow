@@ -172,10 +172,14 @@ end
 -- The verdict, then one line per variant: players, change against control and its p-value.
 function Tests:renderResults(card: Instance, results: any)
 	Ui.text(card, results.summary, { size = 12 })
+	-- Below the minimum players per variant the API says not to compare yet, so neither do we.
+	local tooEarly = results.verdict == "collecting" or results.verdict == "not_enough_data"
 	for _, variant in results.variants do
 		local line = variant.name .. " · " .. tostring(variant.exposed) .. " players"
 		if variant.isControl then
 			line ..= " · control"
+		elseif tooEarly then
+			line ..= " · too few players to compare yet"
 		elseif variant.lift ~= nil and variant.pValue ~= nil then
 			local significant = variant.pValue < 0.05
 			line ..= " · " .. percent(variant.lift) .. " · " .. pText(variant.pValue)
