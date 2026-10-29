@@ -131,6 +131,28 @@
     outline-offset: 2px;
     border-radius: 2px;
   }
+  /*
+   * One hover language for everything interactive. These sit in the base layer, so a component's
+   * own hover or transition classes (utilities) always win; the link rules out-rank preflight's
+   * `a { text-decoration: inherit }`.
+   *  - Colour changes ease instead of snapping.
+   *  - Underlined text links: a soft underline that turns solid, with full-strength text, on hover.
+   *  - Disclosure rows (<summary>): brighten on hover like the rest of the UI.
+   */
+  :where(a, button, summary, [role='button'], [role='tab']) {
+    transition-property: color, background-color, border-color, text-decoration-color, box-shadow;
+    transition-duration: 150ms;
+  }
+  a.underline {
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  }
+  a.underline:hover {
+    color: var(--color-fg);
+    text-decoration-color: currentColor;
+  }
+  summary:hover {
+    color: var(--color-fg);
+  }
   code,
   kbd,
   pre,
