@@ -95,7 +95,13 @@ export function LiveConnectStep({ onConnected }: { onConnected?: (projectId: str
           </a>
         </Button>
         <p className="mt-1.5 text-xs text-fg-3">
-          Put it in your Studio Plugins folder, then restart Studio.
+          Put it in your Studio Plugins folder, then restart Studio.{' '}
+          <Link
+            href={href('/download#download')}
+            className="text-fg-2 underline underline-offset-4"
+          >
+            Install steps
+          </Link>
         </p>
       </div>
       <div>
