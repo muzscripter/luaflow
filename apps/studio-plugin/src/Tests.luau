@@ -72,34 +72,26 @@ local function luaValue(value: any): string
 	return tostring(value)
 end
 
-function Tests:create()
-	local form = self.form
-	local key = if form.key ~= "" then form.key else keyFrom(form.name)
-	if #form.name < 3 or #key < 2 or form.control == "" or form.test == "" then
-		self.problem = "Give the test a name and both values."
-		self.ctx.render()
-		return
+-- Drafts a test of one value. Used by the form and by the assistant. Returns the draft or why not.
+function Tests:draft(input: { name: string, key: string?, control: string, test: string, metric: string? }): (any, string?)
+	local key = if input.key and input.key ~= "" then input.key else keyFrom(input.name)
+	if #input.name < 3 or #key < 2 or input.control == "" or input.test == "" then
+		return nil, "Give the test a name and both values."
 	end
-	self.busy = true
-	self.problem = nil
-	self.ctx.render()
-	local control, test = valueFrom(form.control), valueFrom(form.test)
+	local control, test = valueFrom(input.control), valueFrom(input.test)
 	local response = self.ctx.api():request("POST", "/studio/experiments", {
 		key = key,
-		name = string.sub(form.name, 1, 100),
-		primaryMetric = form.metric,
+		name = string.sub(input.name, 1, 100),
+		primaryMetric = input.metric or "d1_retention",
 		variants = {
 			{ key = "control", name = "Control", isControl = true, allocation = 50, value = control },
 			{ key = "test", name = "Test", isControl = false, allocation = 50, value = test },
 		},
 	})
-	self.busy = false
 	if not response.ok then
-		self.problem = response.message
-		self.ctx.render()
-		return
+		return nil, response.message
 	end
-	self.created = {
+	return {
 		experiment = response.body.experiment,
 		dashboardUrl = response.body.dashboardUrl,
 		snippet = "local ShipLua = require(game:GetService(\"ServerScriptService\"):WaitForChild(\"ShipLua\"))\n"
@@ -110,7 +102,21 @@ function Tests:create()
 			.. luaValue(test)
 			.. " else "
 			.. luaValue(control),
-	}
+	}, nil
+end
+
+function Tests:create()
+	self.busy = true
+	self.problem = nil
+	self.ctx.render()
+	local created, problem = self:draft(self.form)
+	self.busy = false
+	if not created then
+		self.problem = problem
+		self.ctx.render()
+		return
+	end
+	self.created = created
 	self.form = { name = "", key = "", control = "", test = "", metric = "d1_retention" }
 	self.items = nil
 	self.ctx.render()

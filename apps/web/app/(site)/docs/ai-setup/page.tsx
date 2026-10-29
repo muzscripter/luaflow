@@ -38,6 +38,23 @@ export default function AiSetup() {
         lead="Claude Code, Codex or Cursor can read the place open in Studio, set up funnels and propose changes. You approve every change in the shipLua panel first."
       />
       <Prose className="mt-10">
+        <h2>Or use the built-in assistant</h2>
+        <p>
+          In Studio, the shipLua panel&rsquo;s <strong>Agent</strong> tab has an assistant that runs
+          on your own Anthropic API key or Claude token. Paste it in Settings and pick a model
+          (Claude Opus 5.5, Sonnet 5.5 or Haiku 5.5). The key stays in Studio&rsquo;s plugin
+          settings on your computer and is sent only to Anthropic, never to shipLua. The assistant
+          reads the open place by itself, shows how much context it is using, and every change it
+          proposes waits for your approval like the ones below.
+        </p>
+        <p>
+          Ask it to &ldquo;set up shipLua in this game&rdquo; and it walks through the guided setup,
+          saying what each step does first: connect the game, check your plan has room, install or
+          update the SDK, set up funnels, then draft a first A/B test. Your own AI tool can follow
+          the same guide (<code>setup_guide</code> in shiplua-mcp, <code>get_setup_guide</code> and
+          the <code>set_up_game</code> prompt on shipLua MCP).
+        </p>
+
         <h2>How it fits together</h2>
         <ul>
           <li>

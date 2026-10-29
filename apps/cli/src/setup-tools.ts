@@ -395,6 +395,25 @@ export function setupTools(
       },
     },
     {
+      name: 'setup_guide',
+      title: 'Guided setup',
+      description:
+        'The guided setup for the open game, in order: connect it to shipLua, check the plan has room, install or update the SDK, set up funnels, draft a first A/B test. Each step has a status, one sentence to say to the person before you act, and the tool that does it here. Narrate the step, do the "current" one, then call this again. Every change is shown to the person and applied only after they approve.',
+      inputSchema: {
+        type: 'object',
+        properties: { projectId: { type: 'string' } },
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: async (args) => {
+        if (bridge.connected) return bridge.call('setup_guide', {}, 30_000);
+        const projectId = await remote.projectId(
+          typeof args.projectId === 'string' ? args.projectId : null,
+        );
+        return remote.callTool('get_setup_guide', { projectId });
+      },
+    },
+    {
       name: 'check_update',
       title: 'Check for updates',
       description:

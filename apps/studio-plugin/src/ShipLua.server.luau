@@ -13,6 +13,8 @@ local Api = require(root.Api)
 local Snapshot = require(root.Snapshot)
 local Ui = require(root.Ui)
 local Agent = require(root.Agent)
+local Assistant = require(root.Assistant)
+local Guide = require(root.Guide)
 local Changes = require(root.Changes)
 local Funnels = require(root.Funnels)
 local PlaceTools = require(root.PlaceTools)
@@ -748,6 +750,43 @@ agentHandlers.sdk_install = function(args)
 	})
 end
 
+local guide = Guide.new({
+	api = currentApi,
+	render = function()
+		render()
+	end,
+	open = function(target: string)
+		tab = "grow"
+		growTab = if target == "tests" then "tests" else "funnels"
+		errorText = nil
+		render()
+	end,
+})
+
+agentHandlers.setup_guide = function()
+	if not link then
+		error("Sign the shipLua plugin in first: press Connect to shipLua in the panel. That is step 1, connecting the game.")
+	end
+	local data, problem = guide:fetch()
+	if not data then
+		error(problem)
+	end
+	return data
+end
+agentHandlers.draft_ab_test = function(args)
+	local created, problem = tests:draft({
+		name = tostring(args.name or ""),
+		key = if type(args.key) == "string" then args.key else nil,
+		control = tostring(args.control or ""),
+		test = tostring(args.test or ""),
+		metric = if type(args.metric) == "string" then args.metric else nil,
+	})
+	if not created then
+		error(problem)
+	end
+	return { status = "draft", name = created.experiment.name, startItHere = created.dashboardUrl, codeToAdd = created.snippet }
+end
+
 agent = Agent.new({
 	plugin = plugin,
 	render = function()
@@ -768,6 +807,188 @@ agent = Agent.new({
 			project = if link then link.project.name else nil,
 		}
 	end,
+})
+
+-- The built-in assistant (your own Claude key): the same tools as an outside AI tool, plus the
+-- guided setup. Everything it changes goes through the approval queue above.
+local function objectSchema(properties: { [string]: any }?, required: { string }?): { [string]: any }
+	local schema: { [string]: any } = { type = "object" }
+	if properties then
+		schema.properties = properties
+	end
+	if required then
+		schema.required = required
+	end
+	return schema
+end
+
+local function call(name: string)
+	return function(input: { [string]: any })
+		return agentHandlers[name](input)
+	end
+end
+
+local assistantTools: { [string]: any } = {
+	list_instances = {
+		description = "Children of an instance (full name with dots, e.g. ServerScriptService); omit path for the services. depth 1-3.",
+		schema = objectSchema({ path = { type = "string" }, depth = { type = "integer" } }),
+		run = call("list_instances"),
+	},
+	get_properties = {
+		description = "Common properties and attributes of one instance.",
+		schema = objectSchema({ path = { type = "string" } }, { "path" }),
+		run = call("get_properties"),
+	},
+	read_source = {
+		description = "A script's source with line numbers, optionally a line range.",
+		schema = objectSchema({ path = { type = "string" }, startLine = { type = "integer" }, endLine = { type = "integer" } }, { "path" }),
+		run = call("read_source"),
+	},
+	find_in_place = {
+		description = "Find text in script sources (in = source) or instance names (in = names).",
+		schema = objectSchema({ query = { type = "string" }, ["in"] = { type = "string", enum = { "source", "names" } }, limit = { type = "integer" } }, { "query" }),
+		run = call("find"),
+	},
+	get_output_log = {
+		description = "Recent lines of the Studio Output window.",
+		schema = objectSchema({ limit = { type = "integer" } }),
+		run = call("logs"),
+	},
+	lint_place = {
+		description = "shipLua's Guardian check of the place's scripts; findings most serious first.",
+		schema = objectSchema(),
+		run = call("lint"),
+	},
+	propose_changes = {
+		description = "Propose ALL changes of this reply as one batch. Ops: edit_script {path, find, replace} (find occurs once), set_source {path, source}, insert_after {path, anchor, text}, prepend {path, text}, create_script {parentPath, name, className, source}, create_instance {parentPath, name, className}, set_property {path, property, value}, delete_instance {path}. The person sees a diff and approves; returns the status.",
+		schema = objectSchema({
+			summary = { type = "string" },
+			changes = { type = "array", items = { type = "object" } },
+		}, { "summary", "changes" }),
+		run = function(input)
+			return agent:submit({ summary = input.summary, changes = input.changes, waitMs = 45000 })
+		end,
+	},
+	setup_guide = {
+		description = "The guided setup for this game: connect, plan, SDK, funnels, A/B test, each with a status and a sentence to say before acting.",
+		schema = objectSchema(),
+		run = call("setup_guide"),
+	},
+	install_sdk = {
+		description = "Install or update the shipLua SDK in ServerScriptService. The person approves the change in the panel.",
+		schema = objectSchema(),
+		run = call("sdk_install"),
+	},
+	plan_funnel_setup = {
+		description = "Read the place and propose the starter funnel steps, where each is counted, and warnings. Show the steps and ask which to keep.",
+		schema = objectSchema(),
+		run = function()
+			local plan, problem = funnels:fetchPlan()
+			if not plan then
+				error(problem)
+			end
+			funnels.plan = plan
+			funnels.choices = {}
+			local steps = {}
+			for _, step in plan.steps do
+				funnels.choices[step.key] = { enabled = true, label = nil, placement = 1 }
+				local where = step.placements[1]
+				table.insert(steps, {
+					key = step.key,
+					label = step.label,
+					alreadyTracked = step.alreadyTracked,
+					where = if where then where.label .. (if where.scriptPath then " (" .. where.scriptPath .. ")" else "") else "no safe spot found: the person pastes one line",
+				})
+			end
+			local warnings = {}
+			for _, warning in plan.warnings do
+				table.insert(warnings, warning.message)
+			end
+			return { steps = steps, sdk = plan.sdk.state, warnings = warnings, purchaseFix = plan.purchaseFix ~= nil }
+		end,
+	},
+	apply_funnel_setup = {
+		description = "After the person agreed: propose the tracking code for the kept steps (skip lists step keys to leave out) as one change they approve in the panel.",
+		schema = objectSchema({ skip = { type = "array", items = { type = "string" } }, includePurchaseFix = { type = "boolean" } }),
+		run = function(input)
+			if not funnels.plan then
+				error("Call plan_funnel_setup first.")
+			end
+			for _, key in (if type(input.skip) == "table" then input.skip else {}) do
+				if funnels.choices[key] then
+					funnels.choices[key].enabled = false
+				end
+			end
+			funnels.includeFix = input.includePurchaseFix ~= false
+			return agent:submit({
+				summary = "Add funnel tracking",
+				changes = funnels:selectedChanges(),
+				forceApproval = true,
+				activity = "funnel_code_applied",
+				waitMs = 45000,
+			})
+		end,
+	},
+	save_funnel = {
+		description = "Save the kept funnel steps on the shipLua dashboard (after the code is applied).",
+		schema = objectSchema(),
+		run = function()
+			if not funnels.plan then
+				error("Call plan_funnel_setup first.")
+			end
+			local saved, problem = funnels:save(funnels:keptSteps(), nil)
+			if not saved then
+				error(problem)
+			end
+			return saved
+		end,
+	},
+	draft_ab_test = {
+		description = "Draft an A/B test of one value (e.g. starting coins): name, control (today's value), test (value to try), optional metric d1_retention | playtime_per_user | payer_conversion | d7_retention. It stays a draft until the person starts it on the website.",
+		schema = objectSchema({
+			name = { type = "string" },
+			control = { type = "string" },
+			test = { type = "string" },
+			metric = { type = "string" },
+		}, { "name", "control", "test" }),
+		run = call("draft_ab_test"),
+	},
+}
+
+-- What the assistant knows at the start of a chat: the place, the shipLua link, the SDK, scripts.
+local function gatherContext(): string
+	local lines = {
+		"Place: " .. game.Name .. " (placeId " .. game.PlaceId .. ", universeId " .. game.GameId .. (if game.PlaceId > 0 then ")" else ", not published)"),
+		"shipLua: " .. (if link then "signed in, experience " .. link.project.name else "not signed in"),
+	}
+	local _, sdkVersion = Sdk.find()
+	table.insert(lines, "shipLua SDK: " .. (sdkVersion or "not installed"))
+	local snapshot = Snapshot.collect()
+	local paths = {}
+	for path in snapshot.byPath do
+		table.insert(paths, path)
+	end
+	table.sort(paths)
+	table.insert(lines, "Scripts (" .. #paths .. "):")
+	for index, path in paths do
+		if index > 150 then
+			table.insert(lines, "… " .. (#paths - 150) .. " more; use find_in_place.")
+			break
+		end
+		local item = snapshot.byPath[path]
+		local _, newlines = string.gsub((item :: any).Source, "\n", "")
+		table.insert(lines, "- " .. path .. " (" .. item.ClassName .. ", " .. (newlines + 1) .. " lines)")
+	end
+	return table.concat(lines, "\n")
+end
+
+local assistant = Assistant.new({
+	plugin = plugin,
+	render = function()
+		render()
+	end,
+	tools = assistantTools,
+	gather = gatherContext,
 })
 
 -- ───────────── Views ─────────────
@@ -1129,12 +1350,14 @@ local function renderHome()
 			growTab = id
 			render()
 		end)
+		guide:render(body)
 		if growTab == "tests" then
 			tests:render(body)
 		else
 			funnels:render(body)
 		end
 	elseif tab == "agent" then
+		assistant:render(body)
 		agent:render(body, Config.siteBase)
 	else
 		if not current.canAsk then

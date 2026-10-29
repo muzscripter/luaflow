@@ -12,10 +12,12 @@ describe('Studio plugin package', () => {
     expect(project.scripts.map((s) => `${s.className} ${s.path}`).sort()).toEqual([
       'ModuleScript shipLua.Agent',
       'ModuleScript shipLua.Api',
+      'ModuleScript shipLua.Assistant',
       'ModuleScript shipLua.Bridge',
       'ModuleScript shipLua.Changes',
       'ModuleScript shipLua.Config',
       'ModuleScript shipLua.Funnels',
+      'ModuleScript shipLua.Guide',
       'ModuleScript shipLua.PlaceTools',
       'ModuleScript shipLua.Sdk',
       'ModuleScript shipLua.Snapshot',
@@ -50,6 +52,12 @@ describe('Studio plugin package', () => {
     expect(template).not.toMatch(/LuaFlow|luaflow|onrender\.com/);
     expect(template).toContain('"https://shiplua.com"');
     expect(template).not.toMatch(/"[^"]*\bShipLua\b[^"]*(panel|plugin|is out)/);
+  });
+
+  it('keeps the assistant key local: sent only to Anthropic, never to shipLua', () => {
+    expect(template).toContain('"https://api.anthropic.com/v1/messages"');
+    const assistant = template.slice(template.indexOf('<string name="Name">Assistant</string>'));
+    expect(assistant.slice(0, assistant.indexOf('</Item>'))).not.toMatch(/api:request|apiBase/);
   });
 
   it('only talks to the bridge on this computer', () => {

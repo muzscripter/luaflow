@@ -14,7 +14,7 @@ const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 const IDLE_BEFORE_UPDATE_MS = 10 * 60 * 1000;
 
 const INSTRUCTIONS = `shipLua for Roblox Studio: these tools work in the place open in Studio through the shipLua plugin, and set up funnels and updates.
-Call studio_status first. Read before you change anything (list_instances, read_source, find_in_place, lint_place, get_output_log).
+Call studio_status first. To set shipLua up in a game, follow setup_guide step by step (connect, plan, SDK, funnels, A/B test), saying each step's sentence before you do it. Read before you change anything (list_instances, read_source, find_in_place, lint_place, get_output_log).
 Put every change of one reply into one propose_changes call: the person sees a diff in the shipLua panel and approves it there unless their approval mode says otherwise, and Ctrl+Z undoes the whole reply. Anything touching purchases always waits for them. Never claim a change was made until its status is "applied".
 To set up funnels: setup_funnel_plan, show the steps and ask the person to approve or edit them, setup_funnel_preview, ask "Want me to add the tracking code? You'll approve it first.", setup_funnel_apply, setup_funnel_save, setup_funnel_status. One question at a time, recommended option first.
 check_update shows what is out of date; ask before run_update.
