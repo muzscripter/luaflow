@@ -1,20 +1,20 @@
 'use client';
 
 import type { AnalyticsAccessRowDto, AnalyticsAccessState } from '@luaflow/contracts';
-import { useMutation } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, CircleDashed, Link2Off, Loader2 } from 'lucide-react';
+
+import { CheckCircle2, CircleAlert, CircleDashed, Link2Off } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { apiFetch } from '@/lib/api';
+
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useAnalyticsAccess } from '@/lib/insights';
-import { useLeavingForRedirect } from '@/lib/oauth-redirect';
-import { robloxOAuthStartBody } from '@/lib/roblox-oauth';
+
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
 const STATE: Record<AnalyticsAccessState, { tone: string; icon: typeof CheckCircle2 }> = {
   connected: { tone: 'text-ok', icon: CheckCircle2 },
@@ -84,27 +84,8 @@ export function AccessDetail({
 
 /** Starts OAuth again with the analytics scopes and Roblox’s permission screen. */
 function ReconnectAnalytics({ row }: { row: AnalyticsAccessRowDto }) {
-  const { org, csrfToken, href, can } = useOrg();
-  const { leaving, go } = useLeavingForRedirect();
-  const signIn = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: robloxOAuthStartBody({
-          projectId: row.project.id,
-          returnTo: href(`/experiences/${row.project.id}/integration`),
-        }),
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => go(authorizationUrl),
-  });
-  if (!can('connection.create')) return null;
-  const busy = signIn.isPending || leaving;
   return (
-    <Button size="sm" variant="primary" disabled={busy} onClick={() => signIn.mutate()}>
-      {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-      Reconnect Roblox
-    </Button>
+    <RobloxConnectButton projectId={row.project.id} label="Reconnect Roblox" hideWhenNotAllowed />
   );
 }
 

@@ -335,7 +335,7 @@ class CoreModule {
           useFactory: (): StripePort | null => {
             const stripeConfig = deps.config.billing.stripe;
             if (deps.stripe !== undefined) return deps.stripe;
-            return stripeConfig ? new StripeHttp(stripeConfig.secretKey) : null;
+            return stripeConfig ? new StripeHttp(stripeConfig.secretKey, fetch, deps.logger) : null;
           },
         },
         {
@@ -532,6 +532,7 @@ class CoreModule {
               roblox,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
+              logger: deps.logger,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;

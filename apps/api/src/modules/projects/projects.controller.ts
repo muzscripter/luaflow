@@ -90,7 +90,18 @@ export class ProjectsController {
       this.connections.list(ctx),
       this.projects.list(ctx),
     ]);
-    const known = new Set(projects.map((project) => project.robloxUniverseId).filter(Boolean));
+    const known = new Set(
+      projects
+        .filter((project) => project.status === 'ACTIVE')
+        .map((project) => project.robloxUniverseId)
+        .filter(Boolean),
+    );
+    // Archived games the connection can read come back as "Restore" instead of "Add".
+    const archived = new Map(
+      projects
+        .filter((project) => project.status === 'ARCHIVED' && project.robloxUniverseId)
+        .map((project) => [project.robloxUniverseId ?? '', project.id]),
+    );
     const via = new Map<string, string>();
     for (const connection of connections) {
       if (connection.status !== 'ACTIVE' && connection.status !== 'DEGRADED') continue;
@@ -115,6 +126,7 @@ export class ProjectsController {
           iconUrl: game?.iconUrl ?? null,
           playing: game?.playing ?? null,
           via: via.get(universeId) ?? '',
+          archivedProjectId: archived.get(universeId) ?? null,
         };
       }),
     };
@@ -200,6 +212,20 @@ export class ProjectsController {
   ): Promise<{ project: ProjectDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { project: await this.projects.update(ctx, params.projectId, body, meta) };
+  }
+
+  /** Brings an archived game back to the studio's lists. Same permission as archiving. */
+  @Post('projects/:projectId/restore')
+  @HttpCode(200)
+  async restore(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<{ project: ProjectDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      project: await this.projects.update(ctx, params.projectId, { status: 'ACTIVE' }, meta),
+    };
   }
 
   /**

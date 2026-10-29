@@ -7,7 +7,7 @@ import {
   type ProjectDto,
 } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, KeyRound, Loader2, LogIn, Plus, X } from 'lucide-react';
+import { CheckCircle2, CircleAlert, KeyRound, Loader2, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
@@ -22,6 +22,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
 import { cn } from '@/lib/cn';
 import { keys, useProjects } from '@/lib/queries';
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
 type Method = 'roblox' | 'studio' | 'id' | 'key';
 
@@ -188,45 +189,21 @@ function WizardBody({ onDone }: { onDone: () => void }) {
 }
 
 function RobloxStep({ projects, onDone }: { projects: ProjectDto[]; onDone: () => void }) {
-  const { org, csrfToken, href, can } = useOrg();
-  const start = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: { returnTo: href('/experiences/found') },
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => {
-      window.location.assign(authorizationUrl);
-    },
-  });
+  const { can } = useOrg();
   return (
     <div className="space-y-3">
       <AddableExperiences onAdded={onDone} />
       {can('connection.create') ? (
         <div className="rounded-md bg-bg-subtle p-3 hairline">
-          <p className="text-sm text-fg-2">
-            You’ll go to roblox.com and tick the experiences shipLua may read. That permission is
-            not your shipLua sign-in, and you can remove it later from Roblox or from Integrations.
+          <p className="mb-3 text-sm text-fg-2">
+            You’ll go to roblox.com and tick the experiences shipLua may read. Every game you tick
+            is added here (archived ones come back). That permission is not your shipLua sign-in,
+            and you can remove it later from Roblox or from Integrations.
           </p>
-          <FormError message={start.error instanceof ApiError ? start.error.body.message : null} />
-          <Button
-            className="mt-3"
-            variant="primary"
-            disabled={start.isPending || start.isSuccess}
-            onClick={() => start.mutate()}
-          >
-            {start.isPending || start.isSuccess ? (
-              <Loader2 className="animate-spin" aria-hidden />
-            ) : (
-              <LogIn aria-hidden />
-            )}
-            Connect with Roblox
-          </Button>
+          <RobloxConnectButton size="md" />
           {projects.length === 0 ? null : (
             <p className="mt-2 text-xs text-fg-3">
-              Games you already added stay linked. Connecting again only changes which experiences
-              Roblox shares.
+              Games you already added stay linked. Connecting again adds the games you tick.
             </p>
           )}
         </div>

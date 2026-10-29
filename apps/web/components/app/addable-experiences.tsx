@@ -9,6 +9,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { FormError } from './form-error';
 import { useOrg } from './org-context';
+import { RestoreGameButton } from './restore-game-button';
 
 const whole = new Intl.NumberFormat('en');
 
@@ -112,10 +113,14 @@ function AddableRow({
           }
         />
       </div>
-      <Button size="sm" variant="secondary" disabled={add.isPending} onClick={() => add.mutate()}>
-        {add.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
-        Add
-      </Button>
+      {item.archivedProjectId ? (
+        <RestoreGameButton projectId={item.archivedProjectId} name={name} onRestored={onAdded} />
+      ) : (
+        <Button size="sm" variant="secondary" disabled={add.isPending} onClick={() => add.mutate()}>
+          {add.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
+          Add
+        </Button>
+      )}
     </li>
   );
 }

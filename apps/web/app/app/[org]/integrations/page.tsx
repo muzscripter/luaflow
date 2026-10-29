@@ -7,7 +7,7 @@ import type {
   SignInMethods,
 } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, KeyRound, Loader2, LogIn, RefreshCw } from 'lucide-react';
+import { CheckCircle2, KeyRound, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
@@ -27,14 +27,10 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { keys, useConnections, useProjects } from '@/lib/queries';
 import { useConfirm } from '@/components/ui/confirm-dialog';
-
-const CONNECTION_ERRORS: Record<string, string> = {
-  access_denied: 'You cancelled on Roblox, so nothing was connected.',
-  invalid_state:
-    'That Roblox sign-in link expired or was already used. Start again from this page.',
-  invalid_identity: 'Roblox’s identity check did not match, so the connection was not saved.',
-  exchange_failed: 'Roblox did not accept the request. Try again in a minute.',
-};
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
+import { gameDisplayName } from '@luaflow/contracts';
+import { cn } from '@/lib/cn';
+import { GAME_CONNECT_LABEL, connectionErrorMessage, gameConnectStatus } from '@/lib/roblox-oauth';
 
 export default function IntegrationsPage() {
   const { href } = useOrg();
@@ -90,7 +86,7 @@ function ReturnBanner() {
       Dismiss
     </Button>
   );
-  return connected ? (
+  return connected && !failed ? (
     <div role="status" className="flex items-center gap-3 rounded-lg bg-ok/[0.06] p-4 hairline">
       <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden />
       <p className="flex-1 text-sm text-fg">
@@ -100,8 +96,11 @@ function ReturnBanner() {
       {dismiss}
     </div>
   ) : (
-    <ErrorState title="Roblox was not connected" action={dismiss}>
-      {CONNECTION_ERRORS[failed ?? ''] ?? 'Something went wrong while connecting. Try again.'}
+    <ErrorState
+      title={failed === 'no_universes' ? 'No game was selected' : 'Roblox was not connected'}
+      action={dismiss}
+    >
+      {connectionErrorMessage(failed)}
     </ErrorState>
   );
 }
@@ -206,16 +205,6 @@ function ConnectionRow({
       apiFetch(`/orgs/${org.id}/connections/${connection.id}`, { method: 'DELETE', csrfToken }),
     onSettled: refresh,
   });
-  // Going through Roblox again with the same account updates this connection in place.
-  const reconnect = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: { returnTo: href('/integrations') },
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
-  });
   const needsReconnect =
     connection.method === 'ROBLOX_OAUTH' &&
     (connection.status === 'EXPIRED' || connection.status === 'DEGRADED') &&
@@ -230,7 +219,7 @@ function ConnectionRow({
     (methods.data?.identities ?? []).some(
       (i) => i.provider === 'roblox' && i.subject === connection.robloxOwner?.userId,
     );
-  const error = check.error ?? link.error ?? revoke.error ?? reconnect.error;
+  const error = check.error ?? link.error ?? revoke.error;
   const linked = projects.filter((p) => connection.projectIds.includes(p.id));
   const unlinked = projects.filter(
     (p) => !connection.projectIds.includes(p.id) && p.status !== 'ARCHIVED',
@@ -262,19 +251,8 @@ function ConnectionRow({
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <ConnectionStatus status={connection.status} />
           {needsReconnect ? (
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={reconnect.isPending || reconnect.isSuccess}
-              onClick={() => reconnect.mutate()}
-            >
-              {reconnect.isPending || reconnect.isSuccess ? (
-                <Loader2 className="animate-spin" aria-hidden />
-              ) : (
-                <LogIn aria-hidden />
-              )}
-              Reconnect
-            </Button>
+            // Going through Roblox again with the same account updates this connection in place.
+            <RobloxConnectButton label="Reconnect" />
           ) : null}
           <Button
             variant="ghost"
@@ -316,8 +294,9 @@ function ConnectionRow({
             className="inline-flex h-6 items-center gap-1 rounded-sm bg-surface-3 pl-2 text-xs text-fg-2 hairline"
           >
             <Link href={href(`/experiences/${project.id}/integration`)} className="hover:text-fg">
-              {project.name}
+              {gameDisplayName(project)}
             </Link>
+            <GameStatus connection={connection} universeId={project.robloxUniverseId} />
             {can('connection.revoke') ? (
               <button
                 type="button"
@@ -360,5 +339,30 @@ function ConnectionRow({
         </p>
       ) : null}
     </li>
+  );
+}
+
+/** Whether this account covers the game: picked on Roblox and with analytics. */
+function GameStatus({
+  connection,
+  universeId,
+}: {
+  connection: ConnectionDto;
+  universeId: string | null;
+}) {
+  const status = gameConnectStatus(connection, universeId);
+  return (
+    <span
+      className={cn(
+        'text-2xs',
+        status === 'connected'
+          ? 'text-ok'
+          : status === 'missing_analytics'
+            ? 'text-warn'
+            : 'text-fg-3',
+      )}
+    >
+      · {GAME_CONNECT_LABEL[status]}
+    </span>
   );
 }

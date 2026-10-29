@@ -37,6 +37,7 @@ export const AUDIT_ACTIONS = [
   'org.invite_link.accepted',
   'authz.denied',
   'project.created',
+  'project.restored_by_connect',
   'project.updated',
   'connection.created',
   'connection.updated',

@@ -2,7 +2,7 @@
 
 import { GAME_NAME_FALLBACK, type AddableExperienceDto, type ProjectDto } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ImageIcon, Loader2, LogIn, Plus, RefreshCw } from 'lucide-react';
+import { Check, ImageIcon, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -17,6 +17,8 @@ import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { StatusDot } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys, useConnections } from '@/lib/queries';
+import { RobloxConnectButton } from './reconnect-roblox';
+import { RestoreGameButton } from './restore-game-button';
 
 const whole = new Intl.NumberFormat('en');
 
@@ -211,6 +213,12 @@ function FoundCard({
                     Added · Open game
                   </Link>
                 </Button>
+              ) : item.archivedProjectId ? (
+                <RestoreGameButton
+                  projectId={item.archivedProjectId}
+                  name={name}
+                  onRestored={onAdded}
+                />
               ) : (
                 <Button
                   size="sm"
@@ -274,40 +282,5 @@ function ConnectRobloxButton({
   variant: 'primary' | 'secondary';
   label: string;
 }) {
-  const { org, csrfToken, href, can } = useOrg();
-  const start = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: { returnTo: href('/experiences/found') },
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
-  });
-  if (!can('connection.create')) return null;
-  return (
-    <div className="flex flex-col items-start gap-1">
-      <Button
-        variant={variant}
-        disabled={start.isPending || start.isSuccess}
-        onClick={() => start.mutate()}
-      >
-        {start.isPending || start.isSuccess ? (
-          <Loader2 aria-hidden className="animate-spin" />
-        ) : (
-          <LogIn aria-hidden />
-        )}
-        {label}
-      </Button>
-      <FormError
-        message={
-          start.error
-            ? start.error instanceof ApiError
-              ? start.error.body.message
-              : 'Try again.'
-            : null
-        }
-      />
-    </div>
-  );
+  return <RobloxConnectButton size="md" variant={variant} label={label} hideWhenNotAllowed />;
 }

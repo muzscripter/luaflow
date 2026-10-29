@@ -126,6 +126,8 @@ export const AddableExperienceSchema = z.object({
   playing: z.number().int().nullable(),
   /** The Roblox account that gives access, e.g. "@builder". */
   via: z.string(),
+  /** Set when the game is already in the studio but archived: offer Restore, not Add. */
+  archivedProjectId: z.string().nullable().optional(),
 });
 export type AddableExperienceDto = z.infer<typeof AddableExperienceSchema>;
 
