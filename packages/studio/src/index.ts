@@ -1,4 +1,5 @@
 export {
+  PLUGIN_VERSION_HEADER,
   STUDIO_TOKEN_PREFIX,
   StudioLinkService,
   type StudioLinkOptions,
