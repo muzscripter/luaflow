@@ -3,11 +3,9 @@ import type { PublicSecurityControls, SecurityControlState } from '@luaflow/cont
 import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 import { getPublicSecurityControls } from '@/lib/security-controls';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Security',
-  description: 'How shipLua protects your account, your workspace and your game source.',
-};
+export const metadata: Metadata = pageMetadata('security');
 
 export const revalidate = 60;
 

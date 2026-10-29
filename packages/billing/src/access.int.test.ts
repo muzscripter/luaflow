@@ -143,7 +143,7 @@ describe('Invite-only sign-up', () => {
     const { id, code, link } = await adminService.createAccessInvite(admin, {
       label: 'One tester',
       email: null,
-      maxUses: 2,
+      maxUses: 1,
       expiresInDays: 7,
     });
     expect(code).toMatch(/^INV-[A-HJ-NP-Z2-9]{32}$/);
@@ -241,15 +241,16 @@ describe('Single-use invite enforcement', () => {
     expect(await errorCode(signUp(email(), expired.code))).toBe('validation_failed');
   });
 
-  it('admits exactly one concurrent signup, even for a legacy multi-use invite', async () => {
+  it('admits exactly maxUses concurrent signups', async () => {
     const issued = await invite();
-    await db.accessInvite.update({ where: { id: issued.id }, data: { maxUses: 50 } });
+    await db.accessInvite.update({ where: { id: issued.id }, data: { maxUses: 2 } });
     const results = await Promise.all(
-      [signUp(email(), issued.code), signUp(email(), issued.code)].map(errorCode),
+      Array.from({ length: 5 }, () => signUp(email(), issued.code)).map(errorCode),
     );
-    expect(results.sort()).toEqual(['ok', 'validation_failed']);
-    expect(await db.accessInviteUse.count({ where: { inviteId: issued.id } })).toBe(1);
-    expect((await db.accessInvite.findUniqueOrThrow({ where: { id: issued.id } })).uses).toBe(1);
+    expect(results.filter((result) => result === 'ok')).toHaveLength(2);
+    expect(results.filter((result) => result === 'validation_failed')).toHaveLength(3);
+    expect(await db.accessInviteUse.count({ where: { inviteId: issued.id } })).toBe(2);
+    expect((await db.accessInvite.findUniqueOrThrow({ where: { id: issued.id } })).uses).toBe(2);
   });
 
   it('referral codes cannot bypass invite-only signup', async () => {
@@ -259,6 +260,66 @@ describe('Single-use invite enforcement', () => {
     const target = email();
     expect(await errorCode(signUp(target, referral.code))).toBe('validation_failed');
     expect(await db.user.findUnique({ where: { email: target } })).toBeNull();
+  });
+});
+
+describe('Invite credit and studio options', () => {
+  it('grants included credits once, even when two owned studios open billing concurrently', async () => {
+    const issued = await adminService.createAccessInvite(admin, {
+      label: 'Credit invite',
+      email: null,
+      maxUses: 1,
+      expiresInDays: null,
+      credits: 250,
+    });
+    const userId = await signUp(email(), issued.code);
+    const first = await ownedStudio(userId);
+    const second = await ownedStudio(userId);
+    const balances = await Promise.all([promo(first.id), promo(second.id)]);
+    expect(balances.reduce((a, b) => a + b, 0)).toBe(250);
+    expect(
+      (await Promise.all([promo(first.id), promo(second.id)])).reduce((a, b) => a + b, 0),
+    ).toBe(250);
+    const use = await db.accessInviteUse.findUniqueOrThrow({ where: { userId } });
+    const bucket = await withTenant(db, use.creditsOrgId!, (tx) =>
+      tx.creditBucket.findUniqueOrThrow({
+        where: { orgId_source: { orgId: use.creditsOrgId!, source: `signup-invite:${use.id}` } },
+      }),
+    );
+    expect(bucket.expiresAt).toEqual(new Date(now.getTime() + 90 * 86400000));
+  });
+
+  it('joins only the optional target studio with its configured role and credits', async () => {
+    const owner = await signUp(email(), null);
+    const target = await ownedStudio(owner);
+    const issued = await adminService.createAccessInvite(admin, {
+      label: 'Analyst invite',
+      email: null,
+      maxUses: 1,
+      expiresInDays: 7,
+      credits: 75,
+      orgId: target.id,
+      role: 'ANALYST',
+    });
+    const userId = await signUp(email(), issued.code);
+    expect(
+      (
+        await db.membership.findUniqueOrThrow({
+          where: { orgId_userId: { orgId: target.id, userId } },
+        })
+      ).role,
+    ).toBe('ANALYST');
+    expect(await promo(target.id)).toBe(75);
+    const own = await ownedStudio(userId);
+    expect(await promo(own.id)).toBe(0);
+    const accountOnly = await adminService.createAccessInvite(admin, {
+      label: 'Account only',
+      email: null,
+      maxUses: 1,
+      expiresInDays: null,
+    });
+    const accountUser = await signUp(email(), accountOnly.code);
+    expect(await db.membership.count({ where: { userId: accountUser } })).toBe(0);
   });
 });
 

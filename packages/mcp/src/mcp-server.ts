@@ -1,6 +1,7 @@
 import { AppError } from '@luaflow/contracts';
 import { AgentTokenService, type AgentPrincipal } from './agent-tokens.service.js';
 import { MCP_PROMPTS } from './prompts.js';
+import type { SaveSetupFunnelPort, SetupGuidePort } from './setup-tools.js';
 import {
   buildTools,
   toolInputSchema,
@@ -35,6 +36,10 @@ export interface McpServerOptions {
   memory?: McpMemory;
   /** Market peers; adds compare_similar_games when present. */
   market?: McpMarket;
+  /** Saves a funnel approved during funnel setup; adds save_setup_funnel when present. */
+  saveSetupFunnel?: SaveSetupFunnelPort;
+  /** The guided setup for a game; adds get_setup_guide when present. */
+  setupGuide?: SetupGuidePort;
 }
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
@@ -60,6 +65,7 @@ interface ToolResult {
 const INSTRUCTIONS = `shipLua runs Roblox studios: tasks, releases, LiveOps events and script audits.
 Start with get_studio, then get_project_context for the experience you are working on, before you change code. Look up code review findings for an experience with list_findings.
 Read game analytics with get_game_metrics, query_analytics, get_retention, get_funnel, list_anomalies, list_experiments and get_experiment_results; quote each result's source and freshness. draft_funnel turns a description into a funnel definition and Luau; it does not edit the place.
+To set up shipLua in a game, follow get_setup_guide step by step (connect, plan, SDK, funnels, A/B test), saying each step's sentence before you do it. To set up funnels, call plan_funnel_setup with the game's server scripts, ask "Want me to add the tracking code? You'll approve it first.", show every edit as a diff and apply it only after the person approves, then save_setup_funnel and get_funnel_setup_status. One question at a time, with the recommended option first. check_update compares installed shipLua plugin, SDK and CLI versions with the latest; ask before updating.
 You can read, and with a drafting token you can propose: propose_experiment for a DRAFT A/B test, draft_task for a new task, propose_task_update to change one, draft_release_plan and draft_event_plan for a release or event with its tasks, propose_experience to suggest adding the game you are working on. Every proposal waits in shipLua until a person accepts or dismisses it; you cannot create, edit or close anything yourself.
 To plan the next game update, read get_update_timing with the metrics and feedback, then propose it with draft_update_plan. When Roblox's Studio MCP is connected too, read the open place with it (read-only unless the person asks) and use both together; the prompts plan_next_update, improve_game and fix_from_feedback walk through this.
 Keep a work log of what the person asks you to do: call list_work to resume open work, otherwise start_work with the goal and what is left, then update_work after each step and when you stop. The log is theirs to read later; it is not a task list.
@@ -91,6 +97,8 @@ export class McpServer {
         ...(options.playbook ? { playbook: options.playbook } : {}),
         ...(options.memory ? { memory: options.memory } : {}),
         ...(options.market ? { market: options.market } : {}),
+        ...(options.saveSetupFunnel ? { saveSetupFunnel: options.saveSetupFunnel } : {}),
+        ...(options.setupGuide ? { setupGuide: options.setupGuide } : {}),
       },
       { appUrl: options.appUrl },
     );

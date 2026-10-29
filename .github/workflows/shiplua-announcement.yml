@@ -1,0 +1,56 @@
+name: shipLua announcement
+
+# Posts an announcement to the Discord announcements channel. Run it from the Actions tab (people
+# with write access only). The webhook URL lives only in the DISCORD_ANNOUNCE_WEBHOOK_URL secret;
+# without it nothing is sent.
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Headline
+        required: true
+        type: string
+      message:
+        description: Announcement text (markdown is kept)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Post to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_ANNOUNCE_WEBHOOK_URL }}
+          TITLE: ${{ inputs.title }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL}" ]; then
+            echo "DISCORD_ANNOUNCE_WEBHOOK_URL is not set; skipping."
+            exit 0
+          fi
+          payload="$(jq -n '
+            def trimmed($max):
+              if length > $max then .[0:$max] + "…" else . end;
+            {
+              username: "shipLua",
+              allowed_mentions: { parse: [] },
+              embeds: [{
+                title: (env.TITLE | trimmed(250)),
+                description: (env.MESSAGE | trimmed(3500)),
+                color: 5793266,
+                timestamp: (now | todate)
+              }]
+            }')"
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            -H 'Content-Type: application/json' --data "${payload}" \
+            "${DISCORD_WEBHOOK_URL}")" || code="000"
+          if [ "${code}" -lt 200 ] || [ "${code}" -ge 300 ]; then
+            echo "::error::Discord webhook responded ${code}; announcement not posted."
+            exit 1
+          fi
+          echo "Posted announcement to Discord."

@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  ROBLOX_RECONNECT_PROMPT,
-  type AnalyticsAccessRowDto,
-  type ConnectionDto,
-} from '@luaflow/contracts';
+import type { AnalyticsAccessRowDto, ConnectionDto } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link2, Loader2, LogIn } from 'lucide-react';
 import Link from 'next/link';
@@ -13,6 +9,7 @@ import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useLeavingForRedirect } from '@/lib/oauth-redirect';
+import { robloxOAuthStartBody } from '@/lib/roblox-oauth';
 import { useConnections } from '@/lib/queries';
 import { useExperience } from './experience-context';
 
@@ -57,12 +54,7 @@ export function ConnectRobloxAction({
     mutationFn: () =>
       apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
         method: 'POST',
-        body: {
-          projectId: project.id,
-          returnTo: href('integration'),
-          // Roblox requires select_account for third-party apps; consent reopens scopes.
-          ...(reconnect ? { prompt: ROBLOX_RECONNECT_PROMPT } : {}),
-        },
+        body: robloxOAuthStartBody({ projectId: project.id, returnTo: href('integration') }),
         csrfToken,
       }),
     onSuccess: ({ authorizationUrl }) => go(authorizationUrl),

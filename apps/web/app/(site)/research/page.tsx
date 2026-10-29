@@ -1,12 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader, Prose } from '@/components/site/prose';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Intelligence Lab',
-  description:
-    'What shipLua implements today, what we want to investigate, and how we will report benchmarks.',
-};
+export const metadata: Metadata = pageMetadata('research');
 
 export default function ResearchPage() {
   return (

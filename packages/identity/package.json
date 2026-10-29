@@ -17,10 +17,11 @@
     "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
   },
   "dependencies": {
+    "@luaflow/audit-log": "workspace:*",
+    "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
     "@luaflow/security": "workspace:*",
-    "@luaflow/contracts": "workspace:*",
-    "@luaflow/audit-log": "workspace:*",
+    "@simplewebauthn/server": "14.0.3",
     "jose": "6.2.12"
   },
   "exports": {

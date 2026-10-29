@@ -101,7 +101,7 @@ describe('computeUpdateTiming', () => {
     expect(timing.notes[0]).toMatch(/hint/);
   });
 
-  it('falls back to Roblox weekdays and says the hour is a general default', () => {
+  it('falls back to Roblox weekdays and says the hour is not measured', () => {
     const days: { t: string; value: number }[] = [];
     for (let day = 1; day <= 28; day += 1) {
       const at = new Date(Date.UTC(2026, 9, day));
@@ -119,7 +119,7 @@ describe('computeUpdateTiming', () => {
     expect(timing.sources.weekdays).toBe('roblox');
     expect(timing.byHourUtc).toBeNull();
     expect(timing.recommended?.weekday).toBe(0);
-    expect(timing.recommended?.reason).toMatch(/general default/);
+    expect(timing.recommended?.reason).toMatch(/hour is not measured/);
     expect(timing.countries).toEqual([]);
   });
 
