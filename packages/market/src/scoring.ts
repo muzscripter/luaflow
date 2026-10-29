@@ -81,6 +81,74 @@ export function risingBand(s: Scored): 'rising' | 'small-rising' | null {
   return null;
 }
 
+/** Day-over-day stand-in for risingBand while there is not a comparable week yet. */
+export function risingBandDaily(s: {
+  avg1: number | null;
+  prior1: number | null;
+}): 'rising' | 'small-rising' | null {
+  if (s.avg1 === null || s.prior1 === null || s.avg1 <= s.prior1) return null;
+  const size = Math.max(s.avg1, s.prior1);
+  if (size >= RISING_FLOOR) return 'rising';
+  if (size >= SMALL_FLOOR) return 'small-rising';
+  return null;
+}
+
+/** Which comparison a growth number rests on: this week vs last, or today vs yesterday. */
+export type GrowthBasis = '7d' | '24h';
+
+/** Mega games (defaults; MARKET_MEGA_TOP and MARKET_MEGA_AVG override): left out of trends. */
+export const MEGA_TOP = 100;
+export const MEGA_AVG = 20_000;
+
+/**
+ * The weekly average at or above which a game counts as mega: the smaller of the top-N cutoff
+ * (`nthAvg7`, the Nth largest weekly average, null with fewer games) and the absolute floor.
+ */
+export function megaThreshold(nthAvg7: number | null, floor = MEGA_AVG): number {
+  return Math.min(nthAvg7 ?? Infinity, floor);
+}
+
+export type TrendStage = 'emerging' | 'growing' | 'peaking' | 'dying';
+
+/**
+ * The stage of a theme from its daily player totals (oldest first), computed, never guessed:
+ * dying when the week fell, peaking when the last three days were flat or it is slipping off its
+ * high, emerging when the rise began in the last week, otherwise growing.
+ */
+export function trendStage(series: readonly number[]): TrendStage | null {
+  if (series.length < 3) return null;
+  const last = series.at(-1) ?? 0;
+  const weekAgo = series[Math.max(0, series.length - 8)] ?? 0;
+  const yesterday = series.at(-2) ?? 0;
+  const high = Math.max(...series);
+  const week = percentChange(last, weekAgo) ?? 0;
+  const day = percentChange(last, yesterday) ?? 0;
+  // Three days without real growth after a rise: the top of the curve.
+  const recent = percentChange(last, series.at(-4) ?? last) ?? 0;
+  if (week <= -0.15) return 'dying';
+  if (week < 0.05 || recent < 0.03 || (high > 0 && last < high * 0.9 && day <= 0)) {
+    return 'peaking';
+  }
+  const since = growthStart(series);
+  return series.length - since <= 7 ? 'emerging' : 'growing';
+}
+
+/**
+ * Index of the day the current rise began: the low point before the highest day, allowing
+ * dips of up to 5% along the way. 0 when the series only grew.
+ */
+export function growthStart(series: readonly number[]): number {
+  let peak = 0;
+  series.forEach((v, i) => {
+    if (v >= (series[peak] ?? 0)) peak = i;
+  });
+  let start = peak;
+  while (start > 0 && (series[start - 1] ?? 0) <= (series[start] ?? 0) * 1.05) start--;
+  // Walk forward off a flat floor to the last day before the climb.
+  while (start < peak && (series[start + 1] ?? 0) <= (series[start] ?? 0)) start++;
+  return start;
+}
+
 export type Momentum =
   'breakout' | 'accelerating' | 'emerging' | 'declining' | 'established' | 'steady';
 

@@ -1,6 +1,7 @@
-import type { AccountNotifier } from '@luaflow/identity';
+import type { AccountNotifier, LoginAlertNotifier, NewSignIn } from '@luaflow/identity';
 import {
   invitationEmail,
+  newSignInEmail,
   passwordResetEmail,
   verificationEmail,
   type Mailer,
@@ -62,6 +63,26 @@ export class MailAccountNotifier implements AccountNotifier {
         name: user.displayName,
         url: link(this.appUrl, '/reset-password', token),
         validForMs,
+      }),
+    );
+  }
+}
+
+export class MailLoginAlertNotifier implements LoginAlertNotifier {
+  constructor(
+    private readonly mailer: Mailer,
+    private readonly appUrl: string,
+  ) {}
+
+  newDevice(user: { email: string; displayName: string }, signIn: NewSignIn) {
+    return this.mailer.send(
+      newSignInEmail({
+        to: user.email,
+        name: user.displayName,
+        when: signIn.at,
+        ipAddress: signIn.ipAddress,
+        browser: signIn.userAgent,
+        url: `${this.appUrl}/app`,
       }),
     );
   }

@@ -1,5 +1,20 @@
 import { z } from 'zod';
 
+const LimitEntrySchema = z
+  .object({
+    games: z.number().int().min(0).max(100_000).nullable().optional(),
+    studios: z.number().int().min(0).max(1_000).nullable().optional(),
+  })
+  .strict();
+const PlanLimitsOverrideSchema = z
+  .object({
+    FREE: LimitEntrySchema.optional(),
+    CREATOR: LimitEntrySchema.optional(),
+    STUDIO: LimitEntrySchema.optional(),
+    STUDIO_PRO: LimitEntrySchema.optional(),
+  })
+  .strict();
+
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const commaList = z.string().transform((value) =>
@@ -80,20 +95,12 @@ const EnvSchema = z.object({
   // Drives the /security marketing badge (Pending Roblox approval → Live). Does not change
   // encryption or connection behavior.
   ROBLOX_OAUTH_REVIEWED: booleanString.default(false),
-  // "Sign in with …". Roblox reuses the OAuth client above; each is on when its client is set.
-  // Redirect URLs to register: <API_PUBLIC_URL>/v1/auth/oauth/<roblox|google>/callback
+  // "Sign in with Roblox" reuses the OAuth client above and is on when that client is set.
+  // Redirect URL to register: <API_PUBLIC_URL>/v1/auth/oauth/roblox/callback
   ROBLOX_SIGN_IN: booleanString.default(true),
   // When true, workspace OWNER/ADMIN must have two-step on before org actions. Defaults on in
   // production; set explicitly in tests that cover the gate.
   MFA_REQUIRE_PRIVILEGED: booleanString.optional(),
-  GOOGLE_OAUTH_CLIENT_ID: z
-    .string()
-    .optional()
-    .transform((value) => value || undefined),
-  GOOGLE_OAUTH_CLIENT_SECRET: z
-    .string()
-    .optional()
-    .transform((value) => value || undefined),
   // Studio assistant. "anthropic" calls Claude; "mock" returns labelled demo answers for
   // development; "off" hides it. Defaults to anthropic with a key, else mock outside production.
   ASSISTANT_PROVIDER: z.enum(['anthropic', 'mock', 'off']).optional(),
@@ -134,6 +141,17 @@ const EnvSchema = z.object({
   // Market: where public numbers for tracked Roblox games come from. Off until turned on, because
   // the worker then polls Roblox's public endpoints (docs/research/MARKET_DATA_SOURCES.md).
   MARKET_SOURCE: z.enum(['roblox', 'demo', 'off']).default('off'),
+  // Trend insights leave out mega games: the top N by weekly average, or any at this average.
+  MARKET_MEGA_TOP: z.coerce.number().int().min(1).max(10_000).default(100),
+  MARKET_MEGA_AVG: z.coerce.number().min(1).default(20_000),
+  // Daily AI trend cards: one model call a day on the server's ANTHROPIC_API_KEY. The daily
+  // token cap is hard (0 turns the cards off); the output cap bounds the one answer.
+  MARKET_BRIEF_DAILY_TOKENS: z.coerce.number().int().min(0).max(1_000_000).default(20_000),
+  MARKET_BRIEF_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(200).max(8_000).default(1_500),
+  MARKET_BRIEF_MODEL: z
+    .string()
+    .regex(/^[a-z0-9.-]{3,64}$/)
+    .default('claude-haiku-5-5'),
 
   // Credits. With metering on, every hosted AI job holds studio credits before it starts and
   // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
@@ -150,6 +168,25 @@ const EnvSchema = z.object({
   // Limited demo experience (separate from Early Access invite-only). Off until enabled.
   DEMO_ENABLED: booleanString.default(false),
   DEMO_AI_JOB_CAP: z.coerce.number().int().min(1).max(100).default(5),
+  /**
+   * Overrides the per-plan game and studio limits, as JSON, e.g.
+   * {"FREE":{"games":1,"studios":1},"CREATOR":{"games":5,"studios":3}}; null means no limit.
+   */
+  PLAN_LIMITS_OVERRIDE: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      try {
+        return PlanLimitsOverrideSchema.parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'PLAN_LIMITS_OVERRIDE must be JSON like {"FREE":{"games":1,"studios":1}}',
+        });
+        return z.NEVER;
+      }
+    }),
   DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
@@ -212,7 +249,6 @@ export interface AppConfig {
   /** OAuth clients for "Sign in with …"; null when not configured. */
   signIn: {
     roblox: { clientId: string; clientSecret: string; redirectUri: string; baseUrl: string } | null;
-    google: { clientId: string; clientSecret: string; redirectUri: string } | null;
   };
   assistant: {
     provider: 'anthropic' | 'mock' | 'off';
@@ -225,8 +261,18 @@ export interface AppConfig {
     contactInbox: string | undefined;
     showcaseSource: 'roblox' | 'demo' | 'off';
     marketSource: 'roblox' | 'demo' | 'off';
+    marketMegaTop: number;
+    marketMegaAvg: number;
+    marketBrief: { dailyTokens: number; maxOutputTokens: number; model: string };
   };
   billing: {
+    /** Per-plan game and studio limits that replace the plan catalog's. */
+    planLimitsOverride: Partial<
+      Record<
+        'FREE' | 'CREATOR' | 'STUDIO' | 'STUDIO_PRO',
+        { games?: number | null; studios?: number | null }
+      >
+    >;
     metering: boolean;
     emails: boolean;
     creditMarkup: number;
@@ -371,19 +417,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
           baseUrl: env.ROBLOX_API_BASE_URL,
         }
       : null;
-  if (Boolean(env.GOOGLE_OAUTH_CLIENT_ID) !== Boolean(env.GOOGLE_OAUTH_CLIENT_SECRET)) {
-    problems.push('GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET: set both or neither');
-  }
-  const googleSignIn =
-    env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET
-      ? {
-          clientId: env.GOOGLE_OAUTH_CLIENT_ID,
-          clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
-          redirectUri: signInRedirect('google'),
-        }
-      : null;
-  if (isProduction && (robloxSignIn || googleSignIn) && !apiPublicUrl.startsWith('https://')) {
-    problems.push('API_PUBLIC_URL: sign-in with Roblox or Google needs https in production');
+  if (isProduction && robloxSignIn && !apiPublicUrl.startsWith('https://')) {
+    problems.push('API_PUBLIC_URL: sign-in with Roblox needs https in production');
   }
   if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
     problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
@@ -466,7 +501,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       oauthReviewed: env.ROBLOX_OAUTH_REVIEWED,
     },
     mfaRequirePrivileged: env.MFA_REQUIRE_PRIVILEGED ?? isProduction,
-    signIn: { roblox: robloxSignIn, google: googleSignIn },
+    signIn: { roblox: robloxSignIn },
     assistant: {
       provider: assistantProvider,
       apiKey: env.ANTHROPIC_API_KEY,
@@ -477,8 +512,16 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       contactInbox: env.CONTACT_INBOX,
       showcaseSource: env.SHOWCASE_SOURCE,
       marketSource: env.MARKET_SOURCE,
+      marketMegaTop: env.MARKET_MEGA_TOP,
+      marketMegaAvg: env.MARKET_MEGA_AVG,
+      marketBrief: {
+        dailyTokens: env.MARKET_BRIEF_DAILY_TOKENS,
+        maxOutputTokens: env.MARKET_BRIEF_MAX_OUTPUT_TOKENS,
+        model: env.MARKET_BRIEF_MODEL,
+      },
     },
     billing: {
+      planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,

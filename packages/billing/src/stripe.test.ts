@@ -134,3 +134,24 @@ describe('StripeHttp logging and customers', () => {
     expect(init.headers['idempotency-key']).toBe('customer-org-42');
   });
 });
+
+describe('StripeHttp inline prices', () => {
+  it('tags gift checkout products with the SaaS business-use tax code', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(Response.json({ id: 'cs_1', url: 'https://checkout.stripe.com/x' }));
+    await new StripeHttp(`sk_test_${'x'.repeat(24)}`, fetchImpl).createCheckoutSession({
+      mode: 'payment',
+      customer: 'cus_x',
+      price: { amountCents: 1500, name: 'Gift' },
+      orgId: 'org',
+      item: 'gift:1',
+      successUrl: 'https://example.com/ok',
+      cancelUrl: 'https://example.com/cancel',
+      idempotencyKey: 'k',
+    });
+    const init = fetchImpl.mock.calls[0]?.[1] as { body: string };
+    const body = new URLSearchParams(init.body);
+    expect(body.get('line_items[0][price_data][product_data][tax_code]')).toBe('txcd_10103001');
+  });
+});

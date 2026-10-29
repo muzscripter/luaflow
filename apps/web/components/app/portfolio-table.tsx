@@ -4,7 +4,8 @@ import { gameDisplayName, type ProjectDto, type ProjectLiveStats } from '@luaflo
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { DataTable, dataTableColumns } from '@/components/dash';
+import { DataTable } from '@/components/dash/data-table';
+import { dataTableColumns } from '@/components/dash/data-table-features';
 import { GameIcon } from '@/components/experience/game-icon';
 import { DemoDataBadge } from '@/components/states';
 import { StatusDot } from '@/components/ui/misc';

@@ -51,7 +51,7 @@ const withQuery = (path: string, key: string, value: string) =>
   `${path}${path.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(value)}`;
 
 /**
- * Sign in with Roblox or Google. The flow's state, nonce and PKCE verifier live in an HttpOnly
+ * Sign in with Roblox. The flow's state, nonce and PKCE verifier live in an HttpOnly
  * cookie scoped to these routes; the callback must come back to the same browser.
  */
 @Controller('auth')
@@ -221,11 +221,7 @@ export class OAuthController {
     const origin = request.headers['x-shiplua-origin'];
     return typeof origin === 'string' && this.config.webOrigins.includes(origin)
       ? origin
-      : new URL(
-          this.config.signIn.roblox?.redirectUri ??
-            this.config.signIn.google?.redirectUri ??
-            this.config.appUrl,
-        ).origin;
+      : new URL(this.config.signIn.roblox?.redirectUri ?? this.config.appUrl).origin;
   }
 
   private cookieOptions(maxAgeSeconds?: number): CookieSerializeOptions {

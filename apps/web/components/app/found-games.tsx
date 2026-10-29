@@ -6,7 +6,7 @@ import { Check, ImageIcon, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useAddableExperiences } from '@/components/app/addable-experiences';
+import { RestoreArchivedButton, useAddableExperiences } from '@/components/app/addable-experiences';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { InfoTip } from '@/components/dash/hint';
@@ -18,7 +18,6 @@ import { StatusDot } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys, useConnections } from '@/lib/queries';
 import { RobloxConnectButton } from './reconnect-roblox';
-import { RestoreGameButton } from './restore-game-button';
 
 const whole = new Intl.NumberFormat('en');
 
@@ -214,10 +213,10 @@ function FoundCard({
                   </Link>
                 </Button>
               ) : item.archivedProjectId ? (
-                <RestoreGameButton
+                <RestoreArchivedButton
                   projectId={item.archivedProjectId}
-                  name={name}
                   onRestored={onAdded}
+                  className="w-full"
                 />
               ) : (
                 <Button

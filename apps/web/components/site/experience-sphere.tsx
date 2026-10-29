@@ -1,10 +1,18 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useState, type ReactNode } from 'react';
-import InfiniteMenu, { type InfiniteMenuItem } from '@/components/site/reactbits/InfiniteMenu';
+import { isBrave } from '@/components/site/fx/browser';
+import { prefersLiteSphere } from '@/components/site/fx/lite-sphere';
+import type { InfiniteMenuItem } from '@/components/site/reactbits/InfiniteMenu';
 import { cn } from '@/lib/cn';
 import type { ExampleGame } from '@/lib/example-games';
 import { formatCompact } from '@/lib/format';
+
+// The WebGL sphere is its own chunk, fetched only when it will actually run.
+const InfiniteMenu = dynamic(() => import('@/components/site/reactbits/InfiniteMenu'), {
+  ssr: false,
+});
 
 /*
  * Games on a draggable sphere of their square Roblox icons; the focused tile names the game and
@@ -28,7 +36,19 @@ export function ExperienceSphere({
   const [mode, setMode] = useState<'pending' | 'sphere' | 'fallback'>('pending');
 
   useEffect(() => {
-    const webgl = Boolean(document.createElement('canvas').getContext('webgl2'));
+    const nav = navigator as Navigator & {
+      connection?: { saveData?: boolean };
+      deviceMemory?: number;
+    };
+    const lite = prefersLiteSphere({
+      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      saveData: nav.connection?.saveData === true,
+      brave: isBrave(),
+      coarse: window.matchMedia('(pointer: coarse)').matches,
+      cores: nav.hardwareConcurrency,
+      memoryGb: nav.deviceMemory,
+    });
+    const webgl = !lite && Boolean(document.createElement('canvas').getContext('webgl2'));
     setMode(webgl ? 'sphere' : 'fallback');
   }, []);
 

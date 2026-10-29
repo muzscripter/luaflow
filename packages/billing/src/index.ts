@@ -12,4 +12,5 @@ export * from './gifts.js';
 export * from './staff.js';
 export * from './free-audit.js';
 export * from './notices.js';
+export * from './account-limits.js';
 export * from './roblox-oauth-users.js';

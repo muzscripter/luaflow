@@ -117,7 +117,7 @@ describe('Roblox connect flow', () => {
     grant = new Error('Roblox is down');
     await connect(owner, orgId, `/app/${slug}/integrations`);
     expect(await grantedUniverses(owner, orgId)).toEqual([a]);
-    expect(t.logs.join('\n')).toContain('keeping the list');
+    expect(t.logs.join('\n')).toContain('kept the stored list');
   });
 
   it('restores an archived game that was picked, with an audit entry', async () => {

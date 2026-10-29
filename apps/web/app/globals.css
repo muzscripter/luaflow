@@ -846,6 +846,64 @@ html[data-browser='brave'] .site-stagger > * {
   filter: none !important;
 }
 
+/* BlurFade: fades and slides on the compositor; the blur only where it is cheap. */
+.site-blur-fade {
+  transition:
+    opacity var(--bf-duration) ease-out var(--bf-delay),
+    transform var(--bf-duration) ease-out var(--bf-delay),
+    filter var(--bf-duration) ease-out var(--bf-delay);
+}
+.site-blur-fade[data-shown] {
+  opacity: 1;
+}
+.site-blur-fade:not([data-shown]) {
+  opacity: 0;
+  transform: translate3d(var(--bf-x), var(--bf-y), 0);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-browser='brave']) .site-blur-fade:not([data-shown]) {
+    filter: blur(var(--bf-blur));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-blur-fade {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none;
+  }
+}
+
+/*
+ * Phones, tablets, Brave and reduced motion: backdrop blurs, blend modes and endless decorative
+ * loops cost the most to paint there, so the marketing pages drop them. Surfaces that relied on
+ * the blur for contrast (the header) get a near-solid fill instead. Desktop is unchanged.
+ */
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .site-root [class*='backdrop-blur'],
+  .site-root [class*='backdrop-saturate'] {
+    backdrop-filter: none !important;
+  }
+  .site-root .site-header-glass {
+    background-color: rgb(9 9 11 / 0.96);
+  }
+  .site-root .site-grain {
+    display: none;
+  }
+  .site-root .animate-drift {
+    animation: none;
+  }
+}
+html[data-browser='brave'] .site-root [class*='backdrop-blur'],
+html[data-browser='brave'] .site-root [class*='backdrop-saturate'] {
+  backdrop-filter: none !important;
+}
+html[data-browser='brave'] .site-root .site-header-glass {
+  background-color: rgb(9 9 11 / 0.96);
+}
+html[data-browser='brave'] .site-root .site-grain {
+  mix-blend-mode: normal;
+}
+
 /*
  * The inbox look, everywhere in the dashboard: one grainy page with the blue light at the top,
  * and panels that are a faint translucent tint over it instead of solid slabs, like the
