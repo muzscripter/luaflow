@@ -41,22 +41,28 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    setError(null);
+    setPending(true);
     // The schemas and API client load on submit, so the pricing page does not ship them up front.
-    const [{ WaitlistRequestSchema }, { ApiError, apiFetch }] = await Promise.all([
-      import('@luaflow/contracts'),
-      import('@/lib/api'),
-    ]);
+    let modules;
+    try {
+      modules = await Promise.all([import('@luaflow/contracts'), import('@/lib/api')]);
+    } catch {
+      setPending(false);
+      setError('The form could not load. Check your connection and try again.');
+      return;
+    }
+    const [{ WaitlistRequestSchema }, { ApiError, apiFetch }] = modules;
     const parsed = WaitlistRequestSchema.safeParse({
       email: formText(form, 'email'),
       plan,
       website: formText(form, 'website'),
     });
     if (!parsed.success) {
+      setPending(false);
       setError(parsed.error.issues[0]?.message ?? 'Enter a valid email.');
       return;
     }
-    setError(null);
-    setPending(true);
     try {
       await apiFetch('/public/waitlist', { method: 'POST', body: parsed.data });
       setSentTo(parsed.data.email);
