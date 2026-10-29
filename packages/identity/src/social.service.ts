@@ -289,7 +289,10 @@ export class SocialSignInService {
   async unlink(userId: string, providerId: IdentityProviderId, request: RequestMeta) {
     const provider = DB_PROVIDER[providerId];
     await this.db.$transaction(async (tx) => {
-      const identities = await tx.externalIdentity.findMany({ where: { userId } });
+      // Leftover GOOGLE rows no longer sign anyone in, so they never count as another way in.
+      const identities = await tx.externalIdentity.findMany({
+        where: { userId, provider: { in: Object.values(DB_PROVIDER) } },
+      });
       const target = identities.find((identity) => identity.provider === provider);
       if (!target) {
         throw new AppError('not_found', 'That sign-in method is not connected.');
