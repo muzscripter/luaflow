@@ -16,6 +16,7 @@ import {
   type AuditRunDto,
   type AuditUploadQuery,
   type CreateProjectRequest,
+  type GameAllowanceDto,
   type FindingDto,
   type FindingListQuery,
   type FindingTransitionRequest,
@@ -72,6 +73,16 @@ export class ProjectsController {
   ): Promise<{ items: ProjectDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { items: await this.projects.list(ctx) };
+  }
+
+  /** Whether another game fits the plan, for the connect step's upgrade prompt. */
+  @Get('projects/allowance')
+  async allowance(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<GameAllowanceDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.projects.gameAllowance(ctx);
   }
 
   /**

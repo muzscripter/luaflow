@@ -254,6 +254,13 @@ export function ConnectStudio() {
                     </p>
                   ) : null}
                   <FormError message={actionError} />
+                  {approve.error instanceof ApiError &&
+                  approve.error.body.code === 'plan_limit_reached' &&
+                  org ? (
+                    <Button asChild variant="secondary" size="sm">
+                      <Link href={`/app/${org.org.slug}/billing`}>Upgrade to add more games</Link>
+                    </Button>
+                  ) : null}
                   <div className="flex gap-2">
                     <Button
                       type="submit"
