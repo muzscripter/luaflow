@@ -201,9 +201,16 @@ export function pluginLine(versions: Versions, installed: string | null): Update
       message: `Studio plugin ${installed} is the latest.`,
     };
   }
+  if (!installed) {
+    return {
+      component: 'plugin',
+      status: 'manual',
+      message: `Studio plugin: the latest is ${versions.plugin.version}. Your version shows at the bottom of the shipLua panel (connect Studio with "shiplua bridge" once and this check knows it). If it is older, install it from ${versions.plugin.download}, then restart Roblox Studio.`,
+    };
+  }
   return {
     component: 'plugin',
     status: 'manual',
-    message: `${installed ? `Studio plugin ${installed} → ${versions.plugin.version}` : `Studio plugin ${versions.plugin.version}`}: install it from ${versions.plugin.download} (or run ${process.platform === 'win32' ? versions.plugin.windows : versions.plugin.mac}), then restart Roblox Studio.`,
+    message: `Studio plugin ${installed} → ${versions.plugin.version}: install it from ${versions.plugin.download} (or run ${process.platform === 'win32' ? versions.plugin.windows : versions.plugin.mac}), then restart Roblox Studio.`,
   };
 }
