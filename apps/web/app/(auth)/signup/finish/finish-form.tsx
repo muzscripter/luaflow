@@ -1,5 +1,7 @@
 'use client';
 
+import { BetaCodeField } from '@/components/auth/beta-code-field';
+
 import type { AuthResponse, PendingSignup } from '@luaflow/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -114,6 +116,7 @@ export function FinishSignupForm() {
           />
         </Field>
         <AccessCodeField error={fieldErrors.accessCode} />
+        <BetaCodeField />
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Creating account…' : 'Create account'}

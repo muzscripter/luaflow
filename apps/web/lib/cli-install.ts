@@ -1,0 +1,71 @@
+import { SHIPLUA_CLI_SHA256, SHIPLUA_CLI_VERSION } from './generated/shiplua-cli';
+
+/**
+ * Installers for the shipLua CLI: they download one file (Node 20 or newer runs it), check its
+ * SHA-256, and add `shiplua` and `shiplua-mcp` commands under ~/.shiplua/bin.
+ */
+
+export function cliCommands(origin: string) {
+  return {
+    windows: `irm ${origin}/cli/install.ps1 | iex`,
+    mac: `curl -fsSL ${origin}/cli/install.sh | sh`,
+    file: `${origin}/cli/shiplua.mjs`,
+  };
+}
+
+export function cliMacInstaller(origin: string): string {
+  return `#!/bin/sh
+# Installs the shipLua CLI (shiplua ${SHIPLUA_CLI_VERSION}) for macOS and Linux.
+set -eu
+if ! command -v node >/dev/null 2>&1; then
+  echo 'shipLua needs Node.js 20 or newer. Install it from https://nodejs.org, then run this again.' >&2
+  exit 1
+fi
+major=$(node -p 'process.versions.node.split(".")[0]')
+if [ "$major" -lt 20 ]; then
+  echo "shipLua needs Node.js 20 or newer (you have $(node --version))." >&2
+  exit 1
+fi
+dir="$HOME/.shiplua/bin"
+mkdir -p "$dir"
+curl -fsSL '${origin}/cli/shiplua.mjs' -o "$dir/shiplua.mjs.download"
+sum=$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$dir/shiplua.mjs.download") || shasum -a 256 "$dir/shiplua.mjs.download")
+if [ "\${sum%% *}" != '${SHIPLUA_CLI_SHA256}' ]; then
+  rm -f "$dir/shiplua.mjs.download"
+  echo 'The download did not match its checksum. Nothing was installed; try again.' >&2
+  exit 1
+fi
+mv -f "$dir/shiplua.mjs.download" "$dir/shiplua.mjs"
+chmod +x "$dir/shiplua.mjs"
+printf '#!/bin/sh\\nexec node "$HOME/.shiplua/bin/shiplua.mjs" "$@"\\n' > "$dir/shiplua"
+printf '#!/bin/sh\\nexec node "$HOME/.shiplua/bin/shiplua.mjs" mcp "$@"\\n' > "$dir/shiplua-mcp"
+chmod +x "$dir/shiplua" "$dir/shiplua-mcp"
+echo 'shipLua CLI ${SHIPLUA_CLI_VERSION} is installed in ~/.shiplua/bin.'
+case ":$PATH:" in
+  *":$dir:"*) ;;
+  *) echo 'Add it to your PATH: echo '"'"'export PATH="$HOME/.shiplua/bin:$PATH"'"'"' >> ~/.zshrc (or ~/.bashrc), then open a new terminal.' ;;
+esac
+echo 'Next: run "shiplua bridge" and enter its code in Studio (shipLua panel > Agent), or add shiplua-mcp to your AI tool.'
+`;
+}
+
+export function cliWindowsInstaller(origin: string): string {
+  return `# Installs the shipLua CLI (shiplua ${SHIPLUA_CLI_VERSION}) for Windows.
+$ErrorActionPreference = 'Stop'
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'shipLua needs Node.js 20 or newer. Install it from https://nodejs.org, then run this again.' }
+$major = [int](node -p "process.versions.node.split('.')[0]")
+if ($major -lt 20) { throw 'shipLua needs Node.js 20 or newer.' }
+$dir = Join-Path $env:USERPROFILE '.shiplua\\bin'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$part = Join-Path $dir 'shiplua.mjs.download'
+Invoke-WebRequest -UseBasicParsing -Uri '${origin}/cli/shiplua.mjs' -OutFile $part
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $part).Hash.ToLower() -ne '${SHIPLUA_CLI_SHA256}') { Remove-Item -LiteralPath $part -Force; throw 'The download did not match its checksum. Nothing was installed; try again.' }
+Move-Item -LiteralPath $part -Destination (Join-Path $dir 'shiplua.mjs') -Force
+Set-Content -LiteralPath (Join-Path $dir 'shiplua.cmd') -Value '@node "%USERPROFILE%\\.shiplua\\bin\\shiplua.mjs" %*'
+Set-Content -LiteralPath (Join-Path $dir 'shiplua-mcp.cmd') -Value '@node "%USERPROFILE%\\.shiplua\\bin\\shiplua.mjs" mcp %*'
+$path = [Environment]::GetEnvironmentVariable('Path', 'User')
+if (-not ($path -split ';' | Where-Object { $_ -eq $dir })) { [Environment]::SetEnvironmentVariable('Path', "$path;$dir", 'User'); Write-Host 'Added ~\\.shiplua\\bin to your PATH. Open a new terminal to use it.' }
+Write-Host 'shipLua CLI ${SHIPLUA_CLI_VERSION} is installed.'
+Write-Host 'Next: run "shiplua bridge" and enter its code in Studio (shipLua panel > Agent), or add shiplua-mcp to your AI tool.'
+`;
+}

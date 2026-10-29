@@ -20,6 +20,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { StudioIcon } from '@/components/app/studio-icon';
 import { SignInMethodsPanel } from '@/components/app/sign-in-methods';
+import { PasskeysPanel } from '@/components/app/passkeys';
 import { TwoStepSignIn } from '@/components/app/two-step';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,7 @@ import { formText } from '@/lib/form';
 const TABS = [
   { value: 'account', label: 'Account' },
   { value: 'studio', label: 'Studio' },
+  { value: 'billing', label: 'Billing' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
 ] as const;
@@ -50,9 +52,9 @@ function SettingsView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const billingRedirect = params.get('tab') === 'usage';
+  const billingRedirect = ['usage', 'billing'].includes(params.get('tab') ?? '');
   useEffect(() => {
-    if (billingRedirect) router.replace(`/app/${org.slug}/billing`);
+    if (billingRedirect) router.replace(`/app/${org.slug}/billing${window.location.hash}`);
   }, [billingRedirect, org.slug, router]);
   const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'account';
   if (billingRedirect) return null;
@@ -80,6 +82,7 @@ function SettingsView() {
             <>
               <ProfileSettings />
               <SignInMethodsPanel />
+              <PasskeysPanel />
               <TwoStepSignIn />
               <Sessions />
               <DeleteAccount />

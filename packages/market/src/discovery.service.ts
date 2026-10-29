@@ -201,6 +201,12 @@ export class MarketDiscoveryService {
     if (!q.q && q.sort === 'visits-gain') {
       c.push(Prisma.sql`${visitsGain} IS NOT NULL AND ${visitsGain} > 0`);
     }
+    // "Recently discovered": games Roblox shows as created or updated in the last 30 days.
+    if (q.sort === 'discovered') {
+      c.push(
+        Prisma.sql`COALESCE(roblox_updated_at, roblox_created_at) >= ${new Date(now.getTime() - 30 * DAY_MS)}`,
+      );
+    }
     if (q.sort === 'drop') c.push(Prisma.sql`${avg} < ${prior} AND ${prior} >= 100`);
     if (q.sort === 'gain') c.push(Prisma.sql`${avg} > ${prior}`);
     return Prisma.join(c, ' AND ');
@@ -220,7 +226,7 @@ export class MarketDiscoveryService {
       engagement: Prisma.sql`CASE WHEN up_votes + down_votes >= 100
         THEN up_votes * 1.0 / (up_votes + down_votes) END`,
       newest: Prisma.sql`roblox_created_at`,
-      discovered: Prisma.sql`first_seen_at`,
+      discovered: Prisma.sql`COALESCE(roblox_updated_at, roblox_created_at)`,
       opportunity: Prisma.sql`opportunity`,
     };
     const dir = q.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
@@ -373,6 +379,7 @@ export class MarketDiscoveryService {
         avg7: true,
         prior7: true,
         coverage7: true,
+        tags: true,
       },
       orderBy: { avg7: 'desc' },
       take: 5000,
@@ -388,7 +395,8 @@ export class MarketDiscoveryService {
       groups.set(`${kind}:${key}`, g);
     };
     for (const r of rows) {
-      for (const w of themeWords(r.name)) add(w, 'word', r);
+      // Stored theme tags (themes.ts) once the nightly job has run; name words until then.
+      for (const w of r.tags.length > 0 ? r.tags : themeWords(r.name)) add(w, 'word', r);
       if (r.subgenre) add(r.subgenre, 'subgenre', r);
     }
     const themes: (MarketThemeDto & { rank: number })[] = [];

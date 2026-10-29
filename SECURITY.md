@@ -4,7 +4,7 @@
 
 Please report security issues privately, not in public issues or Discord.
 
-- Use the contact form at https://luaflow-web.onrender.com/contact with the subject
+- Use the contact form at https://shiplua.com/contact with the subject
   "Security". A dedicated `security@` address will replace this once the shipLua domain is set up.
 - Include what you found, how to reproduce it, and what an attacker could do with it.
 - Do not access other people's data, run denial-of-service tests, or test against accounts you

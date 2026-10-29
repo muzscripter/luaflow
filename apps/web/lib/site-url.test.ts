@@ -8,7 +8,7 @@ describe('siteUrl', () => {
     else process.env.NEXT_PUBLIC_SITE_URL = previous;
   });
 
-  it('defaults to the future production domain', () => {
+  it('defaults to the production domain', () => {
     delete process.env.NEXT_PUBLIC_SITE_URL;
     delete process.env.SITE_URL;
     expect(siteUrl()).toBe(DEFAULT_SITE_URL);
@@ -16,6 +16,6 @@ describe('siteUrl', () => {
 
   it('uses a configured origin and drops a trailing slash', () => {
     process.env.NEXT_PUBLIC_SITE_URL = 'https://luaflow-web.onrender.com/';
-    expect(siteUrl()).toBe('https://luaflow-web.onrender.com');
+    expect(siteUrl()).toBe('https://shiplua.com');
   });
 });

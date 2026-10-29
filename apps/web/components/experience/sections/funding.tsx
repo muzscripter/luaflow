@@ -23,6 +23,7 @@ import { formText } from '@/lib/form';
 import { useFundingMutations, useFundingOverview } from '@/lib/funding';
 import { useExperience } from '../experience-context';
 import { SectionPage } from '../section';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const money = (value: number, currency: string) =>
   new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 2 }).format(
@@ -274,6 +275,7 @@ function SpendTable({
   budgets: FundingBudgetDto[];
   canEdit: boolean;
 }) {
+  const confirm = useConfirm();
   const { org, csrfToken } = useOrg();
   const { project } = useExperience();
   const { removeSpend } = useFundingMutations(org.id, project.id, csrfToken);
@@ -306,7 +308,13 @@ function SpendTable({
               variant="ghost"
               disabled={removeSpend.isPending}
               onClick={() => {
-                if (window.confirm('Remove this spend entry?')) removeSpend.mutate(entry.id);
+                void confirm({
+                  title: 'Remove this spend entry?',
+                  confirmLabel: 'Remove',
+                  tone: 'danger',
+                }).then((ok) => {
+                  if (ok) removeSpend.mutate(entry.id);
+                });
               }}
             >
               Remove
@@ -319,6 +327,7 @@ function SpendTable({
 }
 
 function BudgetForm({ budget, onDone }: { budget: FundingBudgetDto | null; onDone: () => void }) {
+  const confirm = useConfirm();
   const { org, csrfToken } = useOrg();
   const { project } = useExperience();
   const { createBudget, updateBudget, removeBudget } = useFundingMutations(
@@ -450,9 +459,13 @@ function BudgetForm({ budget, onDone }: { budget: FundingBudgetDto | null; onDon
             className="text-danger"
             disabled={pending}
             onClick={() => {
-              if (window.confirm('Delete this budget and its spend entries?')) {
-                removeBudget.mutate(budget.id, { onSuccess: onDone });
-              }
+              void confirm({
+                title: 'Delete this budget and its spend entries?',
+                confirmLabel: 'Delete',
+                tone: 'danger',
+              }).then((ok) => {
+                if (ok) removeBudget.mutate(budget.id, { onSuccess: onDone });
+              });
             }}
           >
             Delete

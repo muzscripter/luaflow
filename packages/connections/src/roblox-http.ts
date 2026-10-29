@@ -21,6 +21,7 @@ export interface RobloxHttpOptions {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  allowedRedirectUris?: readonly string[];
   /** https://apis.roblox.com in production; a local fake in tests. */
   baseUrl?: string;
   /** Expected `iss` of ID tokens. */
@@ -54,7 +55,7 @@ export class RobloxHttpAdapter implements RobloxPort {
   authorizationUrl(request: AuthorizationRequest): string {
     const params = new URLSearchParams({
       client_id: this.options.clientId,
-      redirect_uri: this.options.redirectUri,
+      redirect_uri: this.callbackUri(request.redirectUri),
       scope: request.scopes.join(' '),
       response_type: 'code',
       state: request.state,
@@ -69,13 +70,21 @@ export class RobloxHttpAdapter implements RobloxPort {
     return `${this.base}/oauth/v1/authorize?${params.toString()}`;
   }
 
-  exchangeCode(code: string, codeVerifier: string): Promise<OAuthTokens> {
+  exchangeCode(code: string, codeVerifier: string, redirectUri?: string): Promise<OAuthTokens> {
     return this.tokenRequest({
       grant_type: 'authorization_code',
       code,
       code_verifier: codeVerifier,
-      redirect_uri: this.options.redirectUri,
+      redirect_uri: this.callbackUri(redirectUri),
     });
+  }
+
+  private callbackUri(override?: string): string {
+    const uri = override ?? this.options.redirectUri;
+    if (uri !== this.options.redirectUri && !this.options.allowedRedirectUris?.includes(uri)) {
+      throw new Error('OAuth callback is not allowlisted');
+    }
+    return uri;
   }
 
   refresh(refreshToken: string): Promise<OAuthTokens> {
@@ -116,6 +125,19 @@ export class RobloxHttpAdapter implements RobloxPort {
     return this.form('/oauth/v1/token/resources', { token: accessToken }).then(
       parseGrantedUniverses,
     );
+  }
+
+  async ownerUniverses(owner: { kind: 'user' | 'group'; id: string }): Promise<string[]> {
+    if (!/^\d{1,19}$/.test(owner.id)) return [];
+    const path = owner.kind === 'group' ? 'groups' : 'users';
+    const response = await this.fetchImpl(
+      `https://games.roblox.com/v2/${path}/${owner.id}/games?accessFilter=Public&limit=50&sortOrder=Desc`,
+      { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10_000) },
+    );
+    if (!response.ok) {
+      throw new RobloxApiError(response.status, 'owner_games_failed', 'Roblox did not list games.');
+    }
+    return parseOwnerUniverses(await response.json().catch(() => null));
   }
 
   async introspectApiKey(apiKey: string): Promise<ApiKeyInfo> {
@@ -476,4 +498,14 @@ export function parseOwner(value: unknown, kind: 'user' | 'group') {
   if (typeof value !== 'string') return null;
   const match = /^(?:users|groups)\/(\d{1,19})$/.exec(value);
   return match?.[1] ? { kind, id: match[1] } : null;
+}
+
+/** Universe ids from games.roblox.com/v2/{users|groups}/{id}/games. */
+export function parseOwnerUniverses(body: unknown): string[] {
+  const data = (body as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((game) => {
+    const id = (game as { id?: unknown }).id;
+    return typeof id === 'number' && Number.isInteger(id) && id > 0 ? [String(id)] : [];
+  });
 }

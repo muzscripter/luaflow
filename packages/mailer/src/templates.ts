@@ -85,6 +85,28 @@ export function passwordResetEmail(input: {
   );
 }
 
+export function newSignInEmail(input: {
+  to: string;
+  name: string;
+  when: Date;
+  ipAddress: string | null;
+  browser: string | null;
+  url: string;
+}) {
+  return message(
+    'new_sign_in',
+    input.to,
+    'New sign-in to your shipLua account',
+    `New sign-in, ${input.name}`,
+    [
+      `Your account was signed in from a device or network we have not seen before, at ${input.when.toUTCString()}.`,
+      `Network: ${input.ipAddress ?? 'unknown'}. Browser: ${input.browser ?? 'unknown'}.`,
+      'If this was you, there is nothing to do. If not, sign out that session and change your password now.',
+    ],
+    { label: 'Review your sessions', url: input.url },
+  );
+}
+
 export function invitationEmail(input: {
   to: string;
   orgName: string;

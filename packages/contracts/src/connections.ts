@@ -105,6 +105,40 @@ export const AddApiKeyRequestSchema = z
   .strict();
 export type AddApiKeyRequest = z.infer<typeof AddApiKeyRequestSchema>;
 
+/** Checks a pasted Open Cloud key with Roblox without storing it. */
+export const CheckApiKeyRequestSchema = AddApiKeyRequestSchema.pick({ apiKey: true }).strict();
+export type CheckApiKeyRequest = z.infer<typeof CheckApiKeyRequestSchema>;
+
+export const CheckApiKeyResponseSchema = z.object({
+  /** The key's name on Creator Hub. */
+  name: z.string(),
+  expiresAt: z.iso.datetime().nullable(),
+  /** Universes the key is limited to; empty when it is not limited. */
+  universeIds: z.array(z.string()),
+  /** Read scopes shipLua uses that the key lacks, e.g. "universe.analytics:read". */
+  missingScopes: z.array(z.string()),
+  /** Scopes that can change a game. shipLua never uses them; the person should remove them. */
+  writeScopes: z.array(z.string()),
+});
+export type CheckApiKeyResponse = z.infer<typeof CheckApiKeyResponseSchema>;
+
+/**
+ * Plain-language problem with pasted text before it is sent anywhere, or null when it looks like
+ * an Open Cloud key. A .ROBLOSECURITY cookie is refused outright (ADR-0007).
+ */
+export function apiKeyPasteProblem(text: string): string | null {
+  const key = text.trim();
+  if (!key) return 'Paste the key you copied from Creator Hub.';
+  if (/_\|WARNING:|ROBLOSECURITY/i.test(key)) {
+    return 'That is a Roblox sign-in cookie, not an API key. Never share it. Delete it from your clipboard.';
+  }
+  if (/\s/.test(key))
+    return 'The key has spaces or line breaks in it. Copy it again from Creator Hub.';
+  if (key.length < 20) return 'That is too short to be an Open Cloud key. Copy the whole key.';
+  if (key.length > 4096) return 'That is too long to be an Open Cloud key.';
+  return null;
+}
+
 export const ConnectionParamsSchema = z
   .object({ orgId: IdSchema, connectionId: IdSchema })
   .strict();

@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  Bell,
-  Check,
-  ChevronsUpDown,
-  Maximize2,
-  Menu,
-  Minimize2,
-  Search,
-  Sparkles,
-} from 'lucide-react';
+import { Check, ChevronsUpDown, Maximize2, Menu, Minimize2, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { DropdownMenu } from 'radix-ui';
@@ -26,9 +17,9 @@ import {
 import { GameIcon } from '@/components/experience/game-icon';
 import { experienceSectionLabel } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
+import { NotificationCenter } from './notification-center';
 import { ThemeToggleButton } from './theme-switch';
 import { cn } from '@/lib/cn';
-import { useInboxUnread } from '@/lib/inbox';
 import { useProjects } from '@/lib/queries';
 import { NAV_GROUPS, NAV_TOP } from './nav';
 import { useOrg } from './org-context';
@@ -94,7 +85,6 @@ const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { href, can } = useOrg();
   const { focus, toggleFocus, setPaletteOpen, aiOpen, toggleAi } = useShellLayout();
-  const unread = useInboxUnread().data ?? 0;
   const mod = useSyncExternalStore(
     noop,
     () => (isMac() ? '⌘' : 'Ctrl '),
@@ -127,15 +117,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             <span className="sr-only">Search and commands</span>
           </button>
         </Hint>
-        <Hint label="Inbox" side="bottom">
-          <Link href={href('/inbox')} className={barButton}>
-            <Bell aria-hidden className="size-4" />
-            {unread > 0 ? (
-              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent" />
-            ) : null}
-            <span className="sr-only">Inbox{unread > 0 ? `, ${unread} unread` : ''}</span>
-          </Link>
-        </Hint>
+        <NotificationCenter className={barButton} />
         {can('agent.run.create') ? (
           <>
             {/* On phones the agent opens as its own page; on desktops it is a side panel. */}

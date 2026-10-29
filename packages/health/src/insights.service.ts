@@ -5,6 +5,7 @@ import {
   type InsightBenchmarkDto,
   type InsightMetricDto,
   type InsightMetricId,
+  type InsightFeedbackRequest,
   type InsightSignalDto,
   type InsightsOverviewDto,
   type MetricPointDto,
@@ -477,8 +478,9 @@ export class InsightsService {
             release.name,
           );
           if (row.verdict !== 'worse') continue;
+          const id = `${release.id}:${info.metric}`;
           out.push({
-            id: `${release.id}:${info.metric}`,
+            id,
             level:
               info.group === 'stability' || info.metric === 'ForwardD1Retention'
                 ? 'warning'
@@ -487,10 +489,49 @@ export class InsightsService {
             release: { id: release.id, name: release.name },
             row,
             isMock,
+            helpful: null,
           });
         }
       }
-      return out.slice(0, 10);
+      const shown = out.slice(0, 10);
+      const answers = await tx.insightFeedback.findMany({
+        where: { orgId, userId: ctx.membership.userId, insightKey: { in: shown.map((s) => s.id) } },
+        select: { insightKey: true, helpful: true },
+      });
+      const byKey = new Map(answers.map((a) => [a.insightKey, a.helpful]));
+      return shown.map((s) => ({ ...s, helpful: byKey.get(s.id) ?? null }));
+    });
+  }
+
+  /** Stores a member's "Was this helpful?" on an insight, so the Brain can learn what lands. */
+  async rateInsight(
+    ctx: MembershipContext,
+    input: InsightFeedbackRequest,
+  ): Promise<{ helpful: boolean }> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    const userId = ctx.membership.userId;
+    return withTenant(this.db, orgId, async (tx) => {
+      const project = await tx.project.findFirst({
+        where: { orgId, id: input.projectId, deletedAt: null, ...projectWhere(ctx) },
+        select: { id: true },
+      });
+      if (!project) throw new AppError('not_found', 'Experience not found.');
+      const row = await tx.insightFeedback.upsert({
+        where: { orgId_insightKey_userId: { orgId, insightKey: input.insightId, userId } },
+        create: {
+          id: uuidv7(),
+          orgId,
+          projectId: project.id,
+          userId,
+          insightKey: input.insightId,
+          metric: input.metric,
+          helpful: input.helpful,
+        },
+        update: { helpful: input.helpful, metric: input.metric, projectId: project.id },
+        select: { helpful: true },
+      });
+      return { helpful: row.helpful };
     });
   }
 

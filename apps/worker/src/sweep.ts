@@ -37,6 +37,9 @@ export async function sweep<D extends JobDefinitions>(
   const mfaChallenges = await db.mfaChallenge.deleteMany({
     where: { expiresAt: { lt: new Date(now.getTime() - DAY_MS) } },
   });
+  await db.passkeyChallenge.deleteMany({
+    where: { expiresAt: { lt: new Date(now.getTime() - DAY_MS) } },
+  });
 
   // job_runs is tenant-scoped (RLS), so stale runs are found one workspace at a time.
   const staleBefore = new Date(now.getTime() - 10 * 60_000);
