@@ -153,7 +153,7 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
             key: 'ab_tests',
             title: 'Draft an A/B test',
             status: 'todo',
-            say: 'I will suggest a first A/B test of one value, like starting coins. It is a draft until you start it on the website.',
+            say: 'I will suggest a first A/B test of one value, like starting coins. It is a draft until you start it yourself, in Studio or on the website.',
             how: {
               plugin: 'Grow › A/B tests, or the draft_ab_test tool',
               mcp: 'plan_experiment, then propose_experiment (a draft a person accepts)',

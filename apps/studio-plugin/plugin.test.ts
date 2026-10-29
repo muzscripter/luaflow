@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { ONBOARDING_TOUR } from '@luaflow/contracts';
 import { parseRobloxXml, runAudit } from '@luaflow/guardian';
 import { describe, expect, it } from 'vitest';
@@ -67,6 +67,14 @@ describe('Studio plugin package', () => {
       expect(template).toContain(JSON.stringify(slide.title));
       expect(template).toContain(JSON.stringify(slide.body));
     }
+  });
+
+  it('starts or stops an A/B test only from the panel button, never from an AI tool', () => {
+    const dir = new URL('./src/', import.meta.url);
+    const callers = readdirSync(dir).filter((file) =>
+      /\/transition"|:transition\(/.test(readFileSync(new URL(file, dir), 'utf8')),
+    );
+    expect(callers).toEqual(['Tests.luau']);
   });
 
   it('only talks to the bridge on this computer', () => {

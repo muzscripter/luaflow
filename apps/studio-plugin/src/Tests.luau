@@ -1,6 +1,7 @@
--- A/B tests from Studio: draft a test of one value (starting coins, a price, a difficulty) and
--- get the line that reads it in game. Drafts wait on the website, where a person with release
--- rights starts them, since starting one changes what live players get.
+-- A/B tests from Studio: draft a test of one value (starting coins, a price, a difficulty), get
+-- the line that reads it in game, see results with significance, and start or stop a test after
+-- confirming. Starting changes what live players get, so it is a button only (never an AI tool)
+-- and the server lets only roles with release rights do it.
 local Ui = require(script.Parent.Ui)
 
 local Tests = {}
@@ -27,6 +28,12 @@ function Tests.new(ctx: Context)
 	self.created = nil :: any
 	self.problem = nil :: string?
 	self.busy = false
+	-- "<id>:start" or "<id>:stop" while the person is asked to confirm.
+	self.confirming = nil :: string?
+	-- The test whose results are open, and the results by test id.
+	self.opened = nil :: string?
+	self.results = {} :: { [string]: any }
+	self.loadingResults = nil :: string?
 	return self
 end
 
@@ -122,8 +129,130 @@ function Tests:create()
 	self.ctx.render()
 end
 
+function Tests:loadResults(id: string)
+	if self.loadingResults == id then
+		return
+	end
+	self.loadingResults = id
+	local response = self.ctx.api():request("GET", "/studio/experiments/" .. id .. "/results")
+	if response.ok then
+		self.results[id] = response.body
+	else
+		self.problem = response.message
+		self.opened = nil
+	end
+	self.loadingResults = nil
+	self.ctx.render()
+end
+
+-- Start or stop a test. Only called from a button the person pressed twice.
+function Tests:transition(id: string, action: string)
+	self.busy = true
+	self.problem = nil
+	self.ctx.render()
+	local response = self.ctx.api():request("POST", "/studio/experiments/" .. id .. "/transition", { action = action })
+	self.busy = false
+	self.confirming = nil
+	if not response.ok then
+		self.problem = response.message
+	end
+	self.items = nil
+	self.results[id] = nil
+	self.ctx.render()
+end
+
+local function percent(value: number): string
+	return string.format("%+.1f%%", value * 100)
+end
+
+local function pText(p: number): string
+	return if p < 0.001 then "p < 0.001" else string.format("p = %.3f", p)
+end
+
+-- The verdict, then one line per variant: players, change against control and its p-value.
+function Tests:renderResults(card: Instance, results: any)
+	Ui.text(card, results.summary, { size = 12 })
+	for _, variant in results.variants do
+		local line = variant.name .. " · " .. tostring(variant.exposed) .. " players"
+		if variant.isControl then
+			line ..= " · control"
+		elseif variant.lift ~= nil and variant.pValue ~= nil then
+			local significant = variant.pValue < 0.05
+			line ..= " · " .. percent(variant.lift) .. " · " .. pText(variant.pValue)
+			line ..= if significant then " · significant" else " · not significant yet"
+		else
+			line ..= " · not enough data yet"
+		end
+		Ui.text(card, line, { size = 12, dim = true, mono = true })
+	end
+	if results.srm and results.srm.mismatch then
+		Ui.notice(card, "warning", "Players are not splitting as planned, so these numbers may be off. Check the test on the website.")
+	end
+	for _, caveat in results.caveats or {} do
+		Ui.text(card, caveat, { size = 11, dim = true })
+	end
+end
+
+local CONFIRM = {
+	start = "Start this test? Live players will start getting the test value.",
+	stop = "Stop this test? Players stop getting the test value and the results stay.",
+}
+
+function Tests:renderItem(body: Instance, item: any)
+	local card = Ui.card(body)
+	Ui.text(card, item.name, { bold = true, size = 13 })
+	Ui.text(card, string.lower(item.status) .. " · " .. item.key, { size = 12, dim = true, mono = true })
+	local action = if item.status == "DRAFT" or item.status == "SCHEDULED"
+		then "start"
+		elseif item.status == "RUNNING" then "stop"
+		else nil
+	local pending = action and self.confirming == item.id .. ":" .. action
+	if pending and action then
+		Ui.notice(card, "warning", CONFIRM[action])
+		local row = Ui.row(card)
+		Ui.button(row, if action == "start" then "Yes, start it" else "Yes, stop it", function()
+			task.spawn(function()
+				self:transition(item.id, action)
+			end)
+		end, { primary = action == "start", danger = action == "stop" })
+		Ui.button(row, "Cancel", function()
+			self.confirming = nil
+			self.ctx.render()
+		end)
+		return
+	end
+	local row = Ui.row(card)
+	if action and not self.busy then
+		Ui.button(row, if action == "start" then "Start test" else "Stop test", function()
+			self.confirming = item.id .. ":" .. action
+			self.ctx.render()
+		end, { danger = action == "stop" })
+	end
+	if item.status ~= "DRAFT" then
+		local open = self.opened == item.id
+		Ui.button(row, if open then "Hide results" else "Results", function()
+			self.opened = if open then nil else item.id
+			if not open then
+				self.results[item.id] = nil
+			end
+			self.ctx.render()
+		end)
+		if open then
+			local results = self.results[item.id]
+			if results then
+				self:renderResults(card, results)
+			else
+				Ui.progress(card, "Loading results…")
+				task.defer(function()
+					self:loadResults(item.id)
+				end)
+			end
+		end
+	end
+end
+
 function Tests:render(body: Instance)
-	Ui.section(body, "A/B tests", "Try two values with real players and keep the one that works. Tests start on the website.")
+	Ui.section(body, "A/B tests", "Try two values with real players and keep the one that works.")
 	if self.problem then
 		Ui.notice(body, "error", self.problem)
 	end
@@ -136,7 +265,7 @@ function Tests:render(body: Instance)
 		box.TextWrapped = true
 		box.TextSize = 12
 		box.AutomaticSize = Enum.AutomaticSize.Y
-		Ui.text(card, "Start it on the website when the line is in and published:", { size = 12, dim = true })
+		Ui.text(card, "Once the line is in and published, start it below or on the website:", { size = 12, dim = true })
 		Ui.copyable(card, tostring(self.created.dashboardUrl))
 	end
 
@@ -184,9 +313,7 @@ function Tests:render(body: Instance)
 	if #self.items > 0 then
 		Ui.section(body, "Tests in this game")
 		for _, item in self.items do
-			local row2 = Ui.card(body)
-			Ui.text(row2, item.name, { bold = true, size = 13 })
-			Ui.text(row2, string.lower(item.status) .. " · " .. item.key, { size = 12, dim = true, mono = true })
+			self:renderItem(body, item)
 		end
 	end
 end
