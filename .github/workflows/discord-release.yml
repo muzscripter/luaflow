@@ -61,3 +61,132 @@ jobs:
           else
             echo "Posted release note to Discord (${status})."
           fi
+
+  # Waits for Render to roll out the merge commit, then posts a public "live" or "failed" note.
+  # Needs RENDER_API_KEY and DISCORD_WEBHOOK_URL; without either it skips quietly. Render answers
+  # and errors are only logged as status words, never posted.
+  deploy-status:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    concurrency:
+      group: discord-deploy-status
+      cancel-in-progress: true
+    steps:
+      - name: Wait for Render and post the result
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          # Render service name = what people see in the post.
+          SERVICES: |
+            luaflow-web=Website
+            luaflow-api=API
+            luaflow-worker=Background jobs
+          POLL_SECONDS: '30'
+          # Give up after this long; a service with no deploy for the commit by then is skipped.
+          MAX_WAIT_SECONDS: '1800'
+          START_WAIT_SECONDS: '600'
+        run: |
+          set -uo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL}" ] || [ -z "${RENDER_API_KEY}" ]; then
+            echo "DISCORD_WEBHOOK_URL or RENDER_API_KEY is not set; skipping."
+            exit 0
+          fi
+
+          render() {
+            curl -sf --max-time 20 -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H 'Accept: application/json' "https://api.render.com/v1$1"
+          }
+
+          declare -A ids=() labels=() state=()
+          while IFS='=' read -r name label; do
+            [ -z "${name}" ] && continue
+            id="$(render "/services?name=${name}&limit=20" \
+              | jq -r --arg n "${name}" '[.[].service | select(.name == $n)][0].id // empty' 2>/dev/null)"
+            if [ -z "${id}" ]; then
+              echo "Could not look up Render service ${name}; leaving it out."
+              continue
+            fi
+            ids["${name}"]="${id}"
+            labels["${name}"]="${label}"
+            state["${name}"]="waiting"
+          done <<< "${SERVICES}"
+          if [ "${#ids[@]}" -eq 0 ]; then
+            echo "No Render services found; skipping."
+            exit 0
+          fi
+
+          started="$(date +%s)"
+          while :; do
+            pending=0
+            for name in "${!ids[@]}"; do
+              case "${state[$name]}" in live|failed|superseded|none) continue ;; esac
+              status="$(render "/services/${ids[$name]}/deploys?limit=20" \
+                | jq -r --arg sha "${MERGE_SHA}" \
+                  '[.[].deploy | select(.commit.id == $sha)][0].status // "waiting"' 2>/dev/null)"
+              case "${status}" in
+                live) state["${name}"]="live" ;;
+                build_failed|update_failed|pre_deploy_failed) state["${name}"]="failed" ;;
+                # A newer merge replaced this one; that merge reports for itself.
+                deactivated|canceled) state["${name}"]="superseded" ;;
+                *) state["${name}"]="${status:-waiting}"; pending=$((pending + 1)) ;;
+              esac
+              echo "${name}: ${state[$name]}"
+            done
+            elapsed=$(( $(date +%s) - started ))
+            [ "${pending}" -eq 0 ] && break
+            if [ "${elapsed}" -ge "${START_WAIT_SECONDS}" ]; then
+              # Services that never started a deploy for this commit are not part of it.
+              for name in "${!ids[@]}"; do
+                [ "${state[$name]}" = "waiting" ] && state["${name}"]="none"
+              done
+            fi
+            [ "${elapsed}" -ge "${MAX_WAIT_SECONDS}" ] && break
+            sleep "${POLL_SECONDS}"
+          done
+
+          live=(); failed=()
+          for name in "${!ids[@]}"; do
+            case "${state[$name]}" in
+              live) live+=("${labels[$name]}") ;;
+              failed) failed+=("${labels[$name]}") ;;
+            esac
+          done
+          join() { local IFS=','; echo "$*" | sed 's/,/, /g'; }
+
+          if [ "${#failed[@]}" -gt 0 ]; then
+            title="Deploy failed"
+            color=15548997
+            text="Part of the latest shipLua update could not be rolled out ($(join "${failed[@]}")). The previous version is still running, so nothing changed for you. We are looking into it."
+          elif [ "${#live[@]}" -gt 0 ]; then
+            title="Deploy live"
+            color=5763719
+            text="The latest shipLua update is now live ($(join "${live[@]}"))."
+          else
+            echo "No finished deploy for this commit; nothing to post."
+            exit 0
+          fi
+
+          payload="$(jq -n --arg title "${title}" --arg text "${text}" --argjson color "${color}" '{
+            username: "shipLua",
+            allowed_mentions: { parse: [] },
+            embeds: [{
+              title: $title,
+              url: env.PR_URL,
+              description: $text,
+              color: $color,
+              footer: { text: ("Update #" + env.PR_NUMBER + " · " + (env.MERGE_SHA // "")[0:7]) },
+              timestamp: (now | todate)
+            }]
+          }')"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
+            -H 'Content-Type: application/json' --data "${payload}" \
+            "${DISCORD_WEBHOOK_URL}")" || code="000"
+          if [ "${code}" -lt 200 ] || [ "${code}" -ge 300 ]; then
+            echo "::warning::Discord webhook responded ${code}; deploy notice not posted."
+          else
+            echo "Posted '${title}' to Discord."
+          fi
