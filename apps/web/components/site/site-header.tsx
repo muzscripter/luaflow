@@ -63,7 +63,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-4">
       <div
         className={cn(
-          'mx-auto grid h-12 max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-full px-3 transition-[background-color,box-shadow,backdrop-filter] duration-200 sm:h-14 sm:gap-3 sm:px-4',
+          'site-header-glass mx-auto grid h-12 max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-full px-3 transition-[background-color,box-shadow,backdrop-filter] duration-200 sm:h-14 sm:gap-3 sm:px-4',
           // Floating gloss pill: translucent glass, no full-width scroll border.
           scrolled || open
             ? 'bg-bg/70 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_8px_32px_-12px_rgb(0_0_0/0.55)] backdrop-blur-xl backdrop-saturate-150'
