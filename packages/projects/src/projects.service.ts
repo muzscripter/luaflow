@@ -18,9 +18,19 @@ import { uuidv7 } from '@luaflow/security';
 import type { Authorizer } from './authorizer.js';
 import { emptySeverityCounts, toProjectDto } from './mappers.js';
 
+/** Room for another game on the studio owner's account and plan (billing AccountLimits). */
+export interface GameAllowance {
+  planName: string;
+  limit: number | null;
+  used: number;
+  canAdd: boolean;
+}
+
 export interface ProjectsServiceOptions {
-  /** Games a studio may add; null or absent means no limit (MAX_GAMES_PER_STUDIO). */
+  /** A hard per-studio cap, apart from plan limits; null or absent means none. */
   maxProjectsPerOrg?: number | null;
+  /** The account's plan limit on games; absent means no plan limit (tests, the worker). */
+  gameAllowance?: (orgId: string) => Promise<GameAllowance>;
 }
 
 const NOT_FOUND = 'Project not found.';
@@ -28,6 +38,7 @@ const ACTIVE_FINDING_STATUSES = ['OPEN', 'ACKNOWLEDGED'] as const;
 
 export class ProjectsService {
   private readonly maxProjects: number | null;
+  private readonly allowance: ((orgId: string) => Promise<GameAllowance>) | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -36,21 +47,17 @@ export class ProjectsService {
     options: ProjectsServiceOptions = {},
   ) {
     this.maxProjects = options.maxProjectsPerOrg ?? null;
+    this.allowance = options.gameAllowance ?? null;
   }
 
-  /** Whether the studio may add another game; read-only, for setup guides. */
-  async gameAllowance(
-    ctx: MembershipContext,
-  ): Promise<{ limit: number | null; used: number; canAdd: boolean }> {
+  /** Whether the studio's account may add another game; read-only, for setup guides. */
+  async gameAllowance(ctx: MembershipContext): Promise<GameAllowance> {
+    if (this.allowance) return this.allowance(ctx.org.id);
     const orgId = ctx.org.id;
     const used = await withTenant(this.db, orgId, (tx) =>
       tx.project.count({ where: { orgId, deletedAt: null } }),
     );
-    return {
-      limit: this.maxProjects,
-      used,
-      canAdd: this.maxProjects === null || used < this.maxProjects,
-    };
+    return { planName: '', limit: null, used, canAdd: true };
   }
 
   async create(
@@ -60,6 +67,13 @@ export class ProjectsService {
   ): Promise<ProjectDto> {
     await this.authorizer.assertAllowed(ctx, 'project.create', {}, request);
     const orgId = ctx.org.id;
+    const allowance = this.allowance ? await this.allowance(orgId) : null;
+    if (allowance && !allowance.canAdd) {
+      throw new AppError(
+        'plan_limit_reached',
+        `Upgrade to add more games. Your ${allowance.planName} plan includes ${allowance.limit ?? 0} ${allowance.limit === 1 ? 'game' : 'games'}.`,
+      );
+    }
     try {
       return await withTenant(this.db, orgId, async (tx) => {
         const count = await tx.project.count({ where: { orgId, deletedAt: null } });

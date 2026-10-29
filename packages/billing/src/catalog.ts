@@ -19,6 +19,10 @@ export interface PlanDefinition {
 
 /** Limits the server enforces per plan. null means no limit. */
 export interface PlanLimits {
+  /** Games across all studios the account owns (archived ones count until deleted). */
+  maxGames: number | null;
+  /** Studios the account may own. */
+  maxStudios: number | null;
   /** How many Market opportunities (ranked best first) a member can see in full. */
   marketOpportunities: number | null;
   /** Full intel (hourly, similar, charts, profile). Summary intel stays on every plan. */
@@ -64,6 +68,8 @@ export const PLANS: readonly PlanDefinition[] = [
       'Studio plugin and MCP',
     ],
     limits: {
+      maxGames: 1,
+      maxStudios: 1,
       marketOpportunities: 3,
       marketIntelFull: false,
       marketCompareSlots: 2,
@@ -85,6 +91,8 @@ export const PLANS: readonly PlanDefinition[] = [
       'Everything in Individual',
     ],
     limits: {
+      maxGames: 5,
+      maxStudios: 3,
       marketOpportunities: 25,
       marketIntelFull: false,
       marketCompareSlots: 4,
@@ -106,6 +114,8 @@ export const PLANS: readonly PlanDefinition[] = [
       'Scheduled agents for the team',
     ],
     limits: {
+      maxGames: null,
+      maxStudios: null,
       marketOpportunities: null,
       marketIntelFull: true,
       marketCompareSlots: null,
@@ -127,6 +137,8 @@ export const PLANS: readonly PlanDefinition[] = [
       'Priority support from the team',
     ],
     limits: {
+      maxGames: null,
+      maxStudios: null,
       marketOpportunities: null,
       marketIntelFull: true,
       marketCompareSlots: null,

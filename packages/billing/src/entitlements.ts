@@ -55,6 +55,7 @@ export function entitlementsForPlan(
   const demo = options.demo === true;
   if (demo) {
     limits = {
+      ...limits,
       marketOpportunities: Math.min(limits.marketOpportunities ?? 3, 3),
       marketIntelFull: false,
       marketCompareSlots: Math.min(limits.marketCompareSlots ?? 2, 2),

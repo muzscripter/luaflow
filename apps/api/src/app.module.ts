@@ -24,6 +24,7 @@ import {
 import { AuditLogService, SystemLogService } from '@luaflow/audit-log';
 import {
   AccessService,
+  AccountLimits,
   BillingService,
   CreditsService,
   FreeAuditService,
@@ -297,6 +298,8 @@ class CoreModule {
   static register(deps: AppDependencies): DynamicModule {
     // Audits start audit agents, and agents read audits: the hook breaks the cycle.
     const agentsRef: { current: AgentsService | null } = { current: null };
+    // Billing reads orgs, and orgs check plan limits when a studio is created.
+    const limitsRef: { current: AccountLimits | null } = { current: null };
     return {
       module: CoreModule,
       providers: [
@@ -399,7 +402,7 @@ class CoreModule {
                   }
                 }
               : null;
-            return new BillingService(deps.db, audit, orgs, credits, {
+            const billing = new BillingService(deps.db, audit, orgs, credits, {
               notify,
               stripe,
               webhookSecret: stripeConfig?.webhookSecret ?? null,
@@ -414,6 +417,12 @@ class CoreModule {
               notices: postInboxNotice,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
+            limitsRef.current = new AccountLimits(
+              deps.db,
+              billing,
+              deps.config.billing.planLimitsOverride,
+            );
+            return billing;
           },
         },
         {
@@ -475,6 +484,7 @@ class CoreModule {
                 appUrl: deps.config.appUrl,
                 requirePrivilegedMfa: deps.config.mfaRequirePrivileged,
                 isMfaEnabled: (userId) => mfa.isEnabled(userId),
+                studioAllowance: (userId) => accountLimits(limitsRef).studios(userId),
                 ...(deps.clock ? { clock: deps.clock } : {}),
               },
             ),
@@ -909,7 +919,7 @@ class CoreModule {
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
             new ProjectsService(deps.db, audit, orgs, {
-              maxProjectsPerOrg: deps.config.billing.maxGamesPerStudio,
+              gameAllowance: (orgId) => accountLimits(limitsRef).games(orgId),
             }),
         },
         {
@@ -1312,4 +1322,10 @@ export class AppModule {
       ],
     };
   }
+}
+
+/** Plan limits on games and studios, once billing exists (see limitsRef in CoreModule). */
+function accountLimits(ref: { current: AccountLimits | null }): AccountLimits {
+  if (!ref.current) throw new Error('Plan limits are not ready yet.');
+  return ref.current;
 }

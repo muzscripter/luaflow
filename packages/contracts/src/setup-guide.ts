@@ -80,7 +80,7 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
           key: 'plan',
           title: 'Check the plan',
           status: 'blocked',
-          say: `Your plan is full (${room}). Archive a game or upgrade, then connect this one.`,
+          say: `Upgrade to add more games: your plan is full (${room}). Then connect this one.`,
           how: null,
         },
   ];
