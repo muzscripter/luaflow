@@ -4,6 +4,7 @@ import { Monitor, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 
 /*
  * On a phone, the advanced analytics and management views (funnels, explore, experiments,
@@ -53,10 +54,11 @@ export function DesktopHint() {
         </Link>
         .
       </span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         aria-label="Dismiss"
-        className="grid size-6 place-items-center rounded text-fg-3 hover:text-fg"
+        className="size-6 text-fg-3"
         onClick={() => {
           setDismissed(true);
           try {
@@ -67,7 +69,7 @@ export function DesktopHint() {
         }}
       >
         <X className="size-3.5" aria-hidden />
-      </button>
+      </Button>
     </div>
   );
 }
