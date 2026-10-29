@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState, type FormEvent } from 'react';
-import { FormError } from '@/components/app/form-error';
+import { FormError, type FormErrorValue } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
+import { friendlyError } from '@/lib/api-errors';
 import { cn } from '@/lib/cn';
 import { formText } from '@/lib/form';
 import { REPORT_KIND_LABEL, useSendReport } from '@/lib/trust';
@@ -47,7 +48,7 @@ export function ReportProblemDialog() {
   const send = useSendReport(csrfToken);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ReportKindDto>('BUG');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormErrorValue | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -86,9 +87,11 @@ export function ReportProblemDialog() {
           (caught.body.details ?? []).map((d) => [d.path, d.message]),
         );
         setFieldErrors(details);
-        setError(Object.keys(details).length ? null : caught.body.message);
+        setError(Object.keys(details).length ? null : friendlyError(caught));
       } else {
-        setError('Your report was not sent. Check your connection and try again.');
+        setError(
+          friendlyError(caught, 'Your report was not sent. Check your connection and try again.'),
+        );
       }
     }
   }
@@ -181,7 +184,7 @@ export function ReportProblemDialog() {
               </span>
             </span>
           </label>
-          <FormError message={error} />
+          <FormError error={error} />
         </div>
         <DialogFooter pending={send.isPending} submitLabel="Send" />
       </form>

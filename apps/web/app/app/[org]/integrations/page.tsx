@@ -23,7 +23,7 @@ import { DemoDataBadge, EmptyState, ErrorState, LoadingState } from '@/component
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/field';
 import { Panel, Tag } from '@/components/ui/misc';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { keys, useConnections, useProjects } from '@/lib/queries';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -31,6 +31,7 @@ import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 import { gameDisplayName } from '@luaflow/contracts';
 import { cn } from '@/lib/cn';
 import { GAME_CONNECT_LABEL, connectionErrorMessage, gameConnectStatus } from '@/lib/roblox-oauth';
+import { errorMessage } from '@/lib/api-errors';
 
 export default function IntegrationsPage() {
   const { href } = useOrg();
@@ -335,7 +336,7 @@ function ConnectionRow({
       </div>
       {error ? (
         <p role="alert" className="text-xs text-danger">
-          {error instanceof ApiError ? error.body.message : 'Something went wrong.'}
+          {errorMessage(error)}
         </p>
       ) : null}
     </li>

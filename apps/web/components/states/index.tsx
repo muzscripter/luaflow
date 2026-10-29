@@ -1,6 +1,7 @@
 import { AlertTriangle, Inbox, Lock, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { InlineEmpty } from '@/components/dash/empty';
+import { RequestId } from '@/components/ui/request-id';
 import { cn } from '@/lib/cn';
 
 export { DemoDataBadge } from './demo-data-badge';
@@ -98,9 +99,7 @@ export function ErrorState({
       <div className="min-w-0">
         <h2 className="text-sm font-medium text-fg">{title}</h2>
         {children ? <div className="mt-1 text-sm text-fg-2">{children}</div> : null}
-        {requestId ? (
-          <p className="mt-2 font-mono text-2xs text-fg-3">Reference {requestId}</p>
-        ) : null}
+        {requestId ? <RequestId id={requestId} className="mt-2" /> : null}
         {action ? <div className="mt-3">{action}</div> : null}
       </div>
     </div>
