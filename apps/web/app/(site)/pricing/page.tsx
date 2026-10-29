@@ -146,6 +146,47 @@ export default async function PricingPage() {
 
         <WaitlistForm catalog={catalog} />
 
+        {catalog.aiBenefits?.length ? (
+          <section aria-labelledby="ai-benefits" className="mx-auto mt-20 max-w-5xl">
+            <h2
+              id="ai-benefits"
+              className="text-center font-display text-2xl font-semibold tracking-tight"
+            >
+              AI in your terminal and through shipLua
+            </h2>
+            <div className="mt-8 overflow-x-auto rounded-2xl ring-1 ring-white/[0.06]">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/[0.06] text-xs text-fg-3">
+                    <th scope="col" className="px-5 py-3 font-medium">
+                      <span className="sr-only">Benefit</span>
+                    </th>
+                    {catalog.plans.map((plan) => (
+                      <th key={plan.id} scope="col" className="px-4 py-3 font-medium">
+                        {plan.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {catalog.aiBenefits.map((row) => (
+                    <tr key={row.key}>
+                      <th scope="row" className="px-5 py-4 align-top font-normal">
+                        <Feature title={row.label} detail={row.detail} />
+                      </th>
+                      {catalog.plans.map((plan) => (
+                        <td key={plan.id} className="px-4 py-4 align-top text-fg-2">
+                          {row.values[plan.id]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
         <section aria-labelledby="every-plan" className="mx-auto mt-20 max-w-4xl">
           <h2
             id="every-plan"

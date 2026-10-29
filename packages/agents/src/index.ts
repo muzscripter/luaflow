@@ -16,6 +16,7 @@ export {
   type ModelOption,
 } from './model-roster.js';
 export { MockAgentModel } from './mock-model.js';
+export { CliChatService, type CliChatDeps, type CliChatMeter } from './cli-chat.service.js';
 export {
   CONVERSATION_FINISH_TOOL_SPEC,
   FINISH_TOOL,
