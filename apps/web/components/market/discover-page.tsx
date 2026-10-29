@@ -97,7 +97,7 @@ export function DiscoverPage() {
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search games or creators, or paste a Roblox link"
+              placeholder="Search games, creators or links"
               aria-label="Search games or creators, or paste a Roblox game link"
               className="pl-8"
             />

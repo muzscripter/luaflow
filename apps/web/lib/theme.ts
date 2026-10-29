@@ -79,12 +79,13 @@ export function useTheme(): {
  * so the marketing site keeps its own look after a client-side navigation.
  */
 export function ThemeController() {
-  const { theme } = useTheme();
+  const { choice, theme } = useTheme();
   useEffect(() => {
     // Read the saved choice, not `theme`: while hydrating, `theme` is the server's guess ("dark"),
     // and writing it would flip a light page (and only part of it) until the next render.
     apply(readChoice());
-  }, [theme]);
+    // `choice` and `theme` are the triggers: classic and light share a theme but differ in palette.
+  }, [choice, theme]);
   useEffect(
     () => () => {
       delete document.documentElement.dataset.theme;

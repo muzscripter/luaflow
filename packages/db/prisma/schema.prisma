@@ -1071,6 +1071,8 @@ model StudioToken {
   tokenHash  Bytes     @map("token_hash")
   label      String    @db.VarChar(100)
   placeId    BigInt?   @map("place_id")
+  /// Plugin version this Studio last reported in x-shiplua-plugin; null if it never did.
+  pluginVersion String? @map("plugin_version") @db.VarChar(20)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)

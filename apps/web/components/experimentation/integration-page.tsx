@@ -1,19 +1,10 @@
 'use client';
 
 import type { AnalyticsEnvironmentDto, IngestKeyDto, SdkStatusDto } from '@luaflow/contracts';
-import {
-  AlertTriangle,
-  Check,
-  KeyRound,
-  Loader2,
-  Plus,
-  RefreshCw,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, Check, KeyRound, Plus, RefreshCw, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Dialog } from 'radix-ui';
+import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { JobProgress, type JobStage } from '@/components/ai/job-progress';
 import { FormError } from '@/components/app/form-error';
@@ -673,119 +664,98 @@ function CreateKeyDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={close}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[10vh] left-1/2 z-50 max-h-[84dvh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-pop hairline">
-          <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-            <div>
-              <Dialog.Title className="text-base font-semibold tracking-tight">
-                {secret ? 'Copy your ingest key' : 'Create ingest key'}
-              </Dialog.Title>
-              <Dialog.Description className="mt-0.5 text-sm text-fg-3">
-                {secret
-                  ? 'Store it in Roblox Secrets as ShipLuaIngestKey.'
-                  : 'The SDK sends events with it. It can’t read any data.'}
-              </Dialog.Description>
-            </div>
-            <Dialog.Close asChild>
-              <Button variant="ghost" size="icon" aria-label="Close">
-                <X aria-hidden />
-              </Button>
-            </Dialog.Close>
+    <DialogShell
+      open={open}
+      onOpenChange={close}
+      title={secret ? 'Copy your ingest key' : 'Create ingest key'}
+      description={
+        secret
+          ? 'Store it in Roblox Secrets as ShipLuaIngestKey.'
+          : 'The SDK sends events with it. It can’t read any data.'
+      }
+    >
+      {secret ? (
+        <div className="mt-5 space-y-4">
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-status-warn/30 bg-status-warn/[0.06] px-3 py-2 text-sm text-fg"
+          >
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-status-warn" aria-hidden />
+            This is the only time shipLua shows this key. Copy it now; if you lose it, revoke it and
+            create a new one.
+          </p>
+          <div className="flex items-center gap-2 rounded-md bg-bg-subtle py-1 pr-1 pl-3 hairline">
+            <code className="min-w-0 flex-1 font-mono text-xs break-all text-fg">{secret}</code>
+            <CopyButton value={secret} label="ingest key" />
           </div>
-          {secret ? (
-            <div className="space-y-4 px-5 py-5">
-              <p
-                role="alert"
-                className="flex items-start gap-2 rounded-md border border-status-warn/30 bg-status-warn/[0.06] px-3 py-2 text-sm text-fg"
-              >
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-status-warn" aria-hidden />
-                This is the only time shipLua shows this key. Copy it now; if you lose it, revoke it
-                and create a new one.
-              </p>
-              <div className="flex items-center gap-2 rounded-md bg-bg-subtle py-1 pr-1 pl-3 hairline">
-                <code className="min-w-0 flex-1 font-mono text-xs break-all text-fg">{secret}</code>
-                <CopyButton value={secret} label="ingest key" />
-              </div>
-              <div className="flex justify-end">
-                <Button variant="primary" onClick={() => close(false)}>
-                  I’ve stored it
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={(event) => void onSubmit(event)} noValidate>
-              <div className="space-y-4 px-5 py-5">
-                <Field
-                  label="Label"
-                  htmlFor="key-label"
-                  error={fieldErrors.label}
-                  hint="Where it is used, e.g. Studio testing"
+          <div className="flex justify-end">
+            <Button variant="primary" onClick={() => close(false)}>
+              I’ve stored it
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={(event) => void onSubmit(event)} noValidate>
+          <div className="mt-5 space-y-4">
+            <Field
+              label="Label"
+              htmlFor="key-label"
+              error={fieldErrors.label}
+              hint="Where it is used, e.g. Studio testing"
+            >
+              <Input
+                id="key-label"
+                name="label"
+                required
+                maxLength={60}
+                autoFocus
+                placeholder="Studio testing"
+                aria-invalid={Boolean(fieldErrors.label)}
+              />
+            </Field>
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-medium text-fg-2">Environment</legend>
+              {(
+                [
+                  [
+                    'TEST',
+                    'Test',
+                    'For Studio. Events show in Live events and stay out of your numbers.',
+                  ],
+                  [
+                    'LIVE',
+                    'Live',
+                    'For the published game. Events count toward analytics and experiments.',
+                  ],
+                ] as const
+              ).map(([value, label, help]) => (
+                <label
+                  key={value}
+                  className={cn(
+                    'flex cursor-pointer gap-3 rounded-md px-3 py-2.5 hairline',
+                    environment === value ? 'bg-surface-3' : 'bg-bg-subtle hover:bg-surface-2',
+                  )}
                 >
-                  <Input
-                    id="key-label"
-                    name="label"
-                    required
-                    maxLength={60}
-                    autoFocus
-                    placeholder="Studio testing"
-                    aria-invalid={Boolean(fieldErrors.label)}
+                  <input
+                    type="radio"
+                    name="environment"
+                    value={value}
+                    checked={environment === value}
+                    onChange={() => setEnvironment(value)}
+                    className="mt-1 accent-[var(--color-accent)]"
                   />
-                </Field>
-                <fieldset className="space-y-2">
-                  <legend className="text-xs font-medium text-fg-2">Environment</legend>
-                  {(
-                    [
-                      [
-                        'TEST',
-                        'Test',
-                        'For Studio. Events show in Live events and stay out of your numbers.',
-                      ],
-                      [
-                        'LIVE',
-                        'Live',
-                        'For the published game. Events count toward analytics and experiments.',
-                      ],
-                    ] as const
-                  ).map(([value, label, help]) => (
-                    <label
-                      key={value}
-                      className={cn(
-                        'flex cursor-pointer gap-3 rounded-md px-3 py-2.5 hairline',
-                        environment === value ? 'bg-surface-3' : 'bg-bg-subtle hover:bg-surface-2',
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="environment"
-                        value={value}
-                        checked={environment === value}
-                        onChange={() => setEnvironment(value)}
-                        className="mt-1 accent-[var(--color-accent)]"
-                      />
-                      <span>
-                        <span className="block text-sm text-fg">{label}</span>
-                        <span className="block text-xs text-fg-3">{help}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-                <FormError message={error} />
-              </div>
-              <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
-                <Dialog.Close asChild>
-                  <Button variant="ghost">Cancel</Button>
-                </Dialog.Close>
-                <Button type="submit" variant="primary" disabled={createKey.isPending}>
-                  {createKey.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                  Create key
-                </Button>
-              </div>
-            </form>
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+                  <span>
+                    <span className="block text-sm text-fg">{label}</span>
+                    <span className="block text-xs text-fg-3">{help}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <FormError message={error} />
+          </div>
+          <DialogFooter pending={createKey.isPending} submitLabel="Create key" />
+        </form>
+      )}
+    </DialogShell>
   );
 }

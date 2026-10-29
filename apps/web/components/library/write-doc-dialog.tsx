@@ -1,9 +1,9 @@
 'use client';
 
 import { DOC_KINDS, type DocKind, type GenerateDocRequest } from '@luaflow/contracts';
-import { Loader2, Sparkles, X } from 'lucide-react';
+import { Loader2, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Dialog } from 'radix-ui';
+import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useState, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -54,157 +54,141 @@ export function WriteDocDialog({
         : null;
 
   return (
-    <Dialog.Root
+    <DialogShell
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) generate.reset();
       }}
-    >
-      <Dialog.Trigger asChild>
-        {trigger ?? (
+      trigger={
+        trigger ?? (
           <Button variant="brand" size="sm">
             <Sparkles aria-hidden />
             Write with AI
           </Button>
-        )}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-up" />
-        <Dialog.Content className="fixed top-[10vh] left-1/2 z-50 max-h-[80vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-xl bg-surface p-4 shadow-pop data-[state=open]:animate-fade-up">
-          <div className="mb-1 flex items-center gap-2">
-            <Dialog.Title className="flex-1 text-sm font-medium text-fg">
-              Write a doc with AI
-            </Dialog.Title>
-            <Dialog.Close className="rounded-md p-1 text-fg-3 hover:text-fg">
-              <X aria-hidden className="size-4" />
-              <span className="sr-only">Close</span>
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="mb-4 text-xs text-fg-3">
-            shipLua writes it from your studio&rsquo;s tasks, updates and numbers, saves it to the
-            Library and opens the conversation, where you can ask for changes.
-          </Dialog.Description>
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              generate.mutate(
-                {
-                  prompt: prompt.trim(),
-                  kind,
-                  ...(summary.trim() ? { summary: summary.trim() } : {}),
-                  ...(projectId ? { projectId } : {}),
-                  ...(releaseId ? { releaseId } : {}),
-                  ...(defaults?.eventId ? { eventId: defaults.eventId } : {}),
-                },
-                {
-                  onSuccess: ({ conversationId }) => {
-                    setOpen(false);
-                    toast({
-                      title: 'Writing your doc',
-                      description:
-                        'Queued for a worker, then runs with live steps — no fake progress. It appears in the Library when the answer finishes.',
-                    });
-                    router.push(href(`/ai?c=${conversationId}`));
-                  },
-                },
-              );
-            }}
-          >
-            <Field label="What should it cover?" htmlFor="write-doc-prompt">
-              <Textarea
-                id="write-doc-prompt"
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-                maxLength={1000}
-                required
-                minLength={3}
-                autoFocus
-                placeholder="An update spec for the Halloween update: new map, a pumpkin pet, codes"
-                className="min-h-20 font-sans text-sm"
-              />
-            </Field>
-            <Field
-              label="Notes to build on"
-              htmlFor="write-doc-summary"
-              hint="Optional. Decisions already made, what to leave out, who it is for."
+        )
+      }
+      size="md"
+      title="Write a doc with AI"
+      description={
+        <>
+          shipLua writes it from your studio&rsquo;s tasks, updates and numbers, saves it to the
+          Library and opens the conversation, where you can ask for changes.
+        </>
+      }
+    >
+      <form
+        className="mt-4 space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          generate.mutate(
+            {
+              prompt: prompt.trim(),
+              kind,
+              ...(summary.trim() ? { summary: summary.trim() } : {}),
+              ...(projectId ? { projectId } : {}),
+              ...(releaseId ? { releaseId } : {}),
+              ...(defaults?.eventId ? { eventId: defaults.eventId } : {}),
+            },
+            {
+              onSuccess: ({ conversationId }) => {
+                setOpen(false);
+                toast({
+                  title: 'Writing your doc',
+                  description:
+                    'Queued for a worker, then runs with live steps — no fake progress. It appears in the Library when the answer finishes.',
+                });
+                router.push(href(`/ai?c=${conversationId}`));
+              },
+            },
+          );
+        }}
+      >
+        <Field label="What should it cover?" htmlFor="write-doc-prompt">
+          <Textarea
+            id="write-doc-prompt"
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            maxLength={1000}
+            required
+            minLength={3}
+            autoFocus
+            placeholder="An update spec for the Halloween update: new map, a pumpkin pet, codes"
+            className="min-h-20 font-sans text-sm"
+          />
+        </Field>
+        <Field
+          label="Notes to build on"
+          htmlFor="write-doc-summary"
+          hint="Optional. Decisions already made, what to leave out, who it is for."
+        >
+          <Textarea
+            id="write-doc-summary"
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
+            maxLength={3000}
+            className="min-h-16 font-sans text-sm"
+          />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Type" htmlFor="write-doc-kind">
+            <Select
+              id="write-doc-kind"
+              value={kind}
+              onChange={(event) => setKind(event.target.value as DocKind)}
             >
-              <Textarea
-                id="write-doc-summary"
-                value={summary}
-                onChange={(event) => setSummary(event.target.value)}
-                maxLength={3000}
-                className="min-h-16 font-sans text-sm"
-              />
-            </Field>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Type" htmlFor="write-doc-kind">
-                <Select
-                  id="write-doc-kind"
-                  value={kind}
-                  onChange={(event) => setKind(event.target.value as DocKind)}
-                >
-                  {DOC_KINDS.map((value) => (
-                    <option key={value} value={value}>
-                      {DOC_KIND_LABEL[value]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Experience" htmlFor="write-doc-project">
-                <Select
-                  id="write-doc-project"
-                  value={projectId}
-                  onChange={(event) => setProjectId(event.target.value)}
-                >
-                  <option value="">Whole studio</option>
-                  {lookups.projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Update" htmlFor="write-doc-release">
-                <Select
-                  id="write-doc-release"
-                  value={releaseId}
-                  onChange={(event) => setReleaseId(event.target.value)}
-                >
-                  <option value="">None</option>
-                  {releases.map((release) => (
-                    <option key={release.id} value={release.id}>
-                      {release.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-            <FormError message={error} />
-            <div className="flex justify-end gap-2 pt-1">
-              <Dialog.Close asChild>
-                <Button type="button" variant="ghost" size="sm">
-                  Cancel
-                </Button>
-              </Dialog.Close>
-              <Button
-                type="submit"
-                variant="brand"
-                size="sm"
-                disabled={generate.isPending || prompt.trim().length < 3}
-              >
-                {generate.isPending ? (
-                  <Loader2 aria-hidden className="animate-spin" />
-                ) : (
-                  <Sparkles aria-hidden />
-                )}
-                Write it
-              </Button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+              {DOC_KINDS.map((value) => (
+                <option key={value} value={value}>
+                  {DOC_KIND_LABEL[value]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Experience" htmlFor="write-doc-project">
+            <Select
+              id="write-doc-project"
+              value={projectId}
+              onChange={(event) => setProjectId(event.target.value)}
+            >
+              <option value="">Whole studio</option>
+              {lookups.projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Update" htmlFor="write-doc-release">
+            <Select
+              id="write-doc-release"
+              value={releaseId}
+              onChange={(event) => setReleaseId(event.target.value)}
+            >
+              <option value="">None</option>
+              {releases.map((release) => (
+                <option key={release.id} value={release.id}>
+                  {release.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <FormError message={error} />
+        <DialogFooter>
+          <Button
+            type="submit"
+            variant="brand"
+            disabled={generate.isPending || prompt.trim().length < 3}
+          >
+            {generate.isPending ? (
+              <Loader2 aria-hidden className="animate-spin" />
+            ) : (
+              <Sparkles aria-hidden />
+            )}
+            Write it
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogShell>
   );
 }

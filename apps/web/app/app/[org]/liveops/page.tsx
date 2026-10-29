@@ -12,8 +12,9 @@ import { EventCalendar, NewEventDialog } from '@/components/work/liveops-parts';
 import { ReleaseBar } from '@/components/work/release-parts';
 import { useWorkLookups } from '@/components/work/task-parts';
 import { cn } from '@/lib/cn';
+import { progressCopy } from '@/lib/event-progress';
 import { eventWhen, eventWindow, useEvents } from '@/lib/liveops';
-import { formatDay, useTasks } from '@/lib/work';
+import { useTasks } from '@/lib/work';
 
 function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummaryDto[] }) {
   const { href } = useOrg();
@@ -37,10 +38,7 @@ function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummary
         <div className="min-w-0">
           <ReleaseBar tasks={tasks} />
           <p className="mt-1.5 text-xs text-fg-3 tabular-nums">
-            {r.total === 0
-              ? 'No prep tasks yet'
-              : `${r.done} of ${r.total} done${r.blocked ? `, ${r.blocked} blocked` : ''}${r.overdue ? `, ${r.overdue} overdue` : ''}`}
-            {event.nextDeadline ? `, next due ${formatDay(event.nextDeadline)}` : ''}
+            {progressCopy(r, event.nextDeadline)}
           </p>
         </div>
         <p

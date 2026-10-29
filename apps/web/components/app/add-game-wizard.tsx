@@ -7,10 +7,10 @@ import {
   type ProjectDto,
 } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, KeyRound, Loader2, Plus, X } from 'lucide-react';
+import { CheckCircle2, CircleAlert, KeyRound, Loader2, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Dialog } from 'radix-ui';
+import { DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { StudioConnectPanel } from '@/components/app/add-from-studio';
 import { AddableExperiences } from '@/components/app/addable-experiences';
@@ -59,27 +59,16 @@ export function AddGameButton({
 export function AddGameWizard({ trigger }: { trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[6vh] left-1/2 z-50 max-h-[88vh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-lg bg-surface p-6 shadow-pop hairline">
-          <Dialog.Title className="font-display text-lg font-semibold tracking-tight">
-            Add a game
-          </Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm leading-6 text-fg-2">
-            Signing in with Roblox only tells shipLua who you are. It does not let shipLua read a
-            game. Adding a game is separate: you choose which experiences shipLua may read. shipLua
-            never asks for your Roblox password or cookie.
-          </Dialog.Description>
-          <Dialog.Close className="absolute top-4 right-4 rounded-md p-1 text-fg-3 hover:text-fg">
-            <X className="size-4" aria-hidden />
-            <span className="sr-only">Close</span>
-          </Dialog.Close>
-          {open ? <WizardBody onDone={() => setOpen(false)} /> : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <DialogShell
+      open={open}
+      onOpenChange={setOpen}
+      trigger={trigger}
+      size="md"
+      title="Add a game"
+      description="Signing in with Roblox only tells shipLua who you are. It does not let shipLua read a game. Adding a game is separate: you choose which experiences shipLua may read. shipLua never asks for your Roblox password or cookie."
+    >
+      {open ? <WizardBody onDone={() => setOpen(false)} /> : null}
+    </DialogShell>
   );
 }
 
