@@ -1,6 +1,6 @@
 'use client';
 
-import type { StudioPreferencesDto, StudioTokenDto } from '@luaflow/contracts';
+import { isNewerVersion, type StudioPreferencesDto, type StudioTokenDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, MonitorSmartphone, Unplug } from 'lucide-react';
 import Link from 'next/link';
@@ -98,6 +98,7 @@ function SessionList({ items }: { items: StudioTokenDto[] }) {
                   ? `used ${timeAgo(item.lastUsedAt)}`
                   : `connected ${timeAgo(item.createdAt)}`}
               </p>
+              <PluginVersion item={item} />
             </div>
             {item.isMine || can('studio.manage') ? (
               <Button
@@ -117,6 +118,32 @@ function SessionList({ items }: { items: StudioTokenDto[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** "Installed 0.8.x · Latest 0.8.y" with an Update badge and download link when behind. */
+function PluginVersion({ item }: { item: StudioTokenDto }) {
+  const { pluginVersion: installed, latestPluginVersion: latest } = item;
+  if (!installed) {
+    return <p className="truncate text-xs text-fg-3">Plugin version: Unknown</p>;
+  }
+  const behind = isNewerVersion(latest, installed);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-3">
+      <span>
+        Installed {installed} · Latest {latest}
+      </span>
+      {behind ? (
+        <>
+          <Tag>Update</Tag>
+          <a href="/download#download" className="text-accent hover:underline">
+            Download
+          </a>
+        </>
+      ) : (
+        <span className="text-ok">Up to date</span>
+      )}
+    </p>
   );
 }
 
