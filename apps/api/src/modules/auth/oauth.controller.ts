@@ -239,11 +239,7 @@ export class OAuthController {
     const origin = request.headers['x-shiplua-origin'];
     return typeof origin === 'string' && this.config.webOrigins.includes(origin)
       ? origin
-      : new URL(
-          this.config.signIn.roblox?.redirectUri ??
-            this.config.signIn.google?.redirectUri ??
-            this.config.appUrl,
-        ).origin;
+      : new URL(this.config.signIn.roblox?.redirectUri ?? this.config.appUrl).origin;
   }
 
   private cookieOptions(maxAgeSeconds?: number): CookieSerializeOptions {
