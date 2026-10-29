@@ -1,58 +1,66 @@
 name: Discord release note
 
-# Posts a short note to the private beta updates channel on Discord when a pull request is merged
-# into ops-combined (the branch Render deploys). The webhook URL lives only in the DISCORD_WEBHOOK_URL secret; without it the
-# job does nothing and still succeeds. PR text is passed through env and built into JSON by jq,
-# never interpolated into the script, so a PR title or body cannot inject shell.
+# Runs on every push to ops-combined (the branch Render deploys), which is how merged pull requests
+# land. It looks up the merged pull request for the pushed commit and posts a short note to the
+# private beta updates channel. The webhook URL lives only in the DISCORD_WEBHOOK_URL secret and is
+# never printed; without it the job does nothing and still succeeds. PR text is fetched as data and
+# built into JSON by jq, never interpolated into the script, so it cannot inject shell.
 
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches: [ops-combined]
 
 permissions: {}
 
 jobs:
   notify:
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    # Read the pull request behind the pushed commit; nothing else.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Post to Discord
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          PR_AUTHOR_URL: ${{ github.event.pull_request.user.html_url }}
-          PR_AUTHOR_AVATAR: ${{ github.event.pull_request.user.avatar_url }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [ -z "${DISCORD_WEBHOOK_URL}" ]; then
             echo "DISCORD_WEBHOOK_URL is not set; skipping."
             exit 0
           fi
-          payload="$(jq -n '
+          pulls="$(curl -s --fail --max-time 15 \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${REPO}/commits/${MERGE_SHA}/pulls")" || pulls="[]"
+          pr="$(jq -c '[.[] | select(.merged_at != null and .base.ref == "ops-combined")][0] // empty' \
+            <<< "${pulls}" 2>/dev/null || true)"
+          if [ -z "${pr}" ]; then
+            echo "No merged pull request for this push; skipping."
+            exit 0
+          fi
+          payload="$(jq -c '
             def trimmed($max):
               if length > $max then .[0:$max] + "…" else . end;
             {
               username: "shipLua",
               allowed_mentions: { parse: [] },
               embeds: [{
-                title: ("shipLua update: " + env.PR_TITLE + " (#" + env.PR_NUMBER + ")" | trimmed(250)),
-                url: env.PR_URL,
-                description: ((env.PR_BODY // "") | if . == "" then "No description." else trimmed(1800) end),
+                title: ("shipLua update: " + .title + " (#" + (.number | tostring) + ")" | trimmed(250)),
+                url: .html_url,
+                description: ((.body // "") | if . == "" then "No description." else trimmed(1800) end),
                 color: 5793266,
-                author: { name: env.PR_AUTHOR, url: env.PR_AUTHOR_URL, icon_url: env.PR_AUTHOR_AVATAR },
-                fields: [{ name: "Merge commit", value: ("`" + (env.MERGE_SHA // "")[0:7] + "`"), inline: true }],
+                author: { name: .user.login, url: .user.html_url, icon_url: .user.avatar_url },
+                fields: [{ name: "Merge commit", value: ("`" + env.MERGE_SHA[0:7] + "`"), inline: true }],
                 timestamp: (now | todate)
               }]
-            }')"
-          # Discord problems must never fail the merge pipeline; report and move on.
-          status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
+            }' <<< "${pr}")"
+          # Discord problems must never fail the deploy branch; report and move on.
+          status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
             -H 'Content-Type: application/json' \
             --data "${payload}" \
             "${DISCORD_WEBHOOK_URL}")" || status="000"
@@ -66,7 +74,6 @@ jobs:
   # Needs RENDER_API_KEY and DISCORD_WEBHOOK_URL; without either it skips quietly. Render answers
   # and errors are only logged as status words, never posted.
   deploy-status:
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 35
     concurrency:
@@ -77,9 +84,8 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+          MERGE_SHA: ${{ github.sha }}
           # Render service name = what people see in the post.
           SERVICES: |
             luaflow-web=Website
@@ -97,7 +103,7 @@ jobs:
           fi
 
           render() {
-            curl -sf --max-time 20 -H "Authorization: Bearer ${RENDER_API_KEY}" \
+            curl -s --fail --max-time 20 -H "Authorization: Bearer ${RENDER_API_KEY}" \
               -H 'Accept: application/json' "https://api.render.com/v1$1"
           }
 
@@ -175,14 +181,14 @@ jobs:
             allowed_mentions: { parse: [] },
             embeds: [{
               title: $title,
-              url: env.PR_URL,
+              url: env.COMMIT_URL,
               description: $text,
               color: $color,
-              footer: { text: ("Update #" + env.PR_NUMBER + " · " + (env.MERGE_SHA // "")[0:7]) },
+              footer: { text: ("Update " + env.MERGE_SHA[0:7]) },
               timestamp: (now | todate)
             }]
           }')"
-          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
             -H 'Content-Type: application/json' --data "${payload}" \
             "${DISCORD_WEBHOOK_URL}")" || code="000"
           if [ "${code}" -lt 200 ] || [ "${code}" -ge 300 ]; then

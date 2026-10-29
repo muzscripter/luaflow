@@ -53,7 +53,7 @@ jobs:
                   timestamp: (now | todate)
                 }]
               }')"
-          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
             -H 'Content-Type: application/json' --data "${payload}" \
             "${DISCORD_WEBHOOK_URL}")" || code="000"
           if [ "${code}" -lt 200 ] || [ "${code}" -ge 300 ]; then
