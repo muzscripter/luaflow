@@ -3440,6 +3440,10 @@ model MarketUniverse {
   passMedianPrice Int?       @map("pass_median_price")
   passMaxPrice    Int?       @map("pass_max_price")
   profiledAt      DateTime?  @map("profiled_at") @db.Timestamptz(3)
+  /// The public description, clipped; read for social links and theme tags, never shown.
+  description     String?    @db.VarChar(1000)
+  /// Up to 3 theme tags from the name and description (themes.ts), recomputed nightly.
+  tags            String[]   @default([])
 
   samples MarketSample[]
   charts  MarketChartObservation[]
@@ -3459,7 +3463,23 @@ model MarketUniverse {
   @@index([isDemo, hiddenAt, visitsGain1])
   @@index([isDemo, hiddenAt, visitsGain7])
   @@index([isDemo, hiddenAt, robloxCreatedAt])
+  @@index([tags], type: Gin)
   @@map("market_universes")
+}
+
+/// The daily AI trend cards: one capped model call writes the words and picks a layout from a
+/// fixed set; every number, stage and date in `cards` was computed in code. Global public data.
+model MarketTrendBrief {
+  id           String   @id @db.Uuid
+  day          DateTime @unique @db.Date
+  model        String   @db.VarChar(64)
+  inputTokens  Int      @map("input_tokens")
+  outputTokens Int      @map("output_tokens")
+  /// MarketTrendCard[] (contracts), validated on write and on read.
+  cards        Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("market_trend_briefs")
 }
 
 /// One reading of an experience's public counts (CCU, visits, favorites, likes).
