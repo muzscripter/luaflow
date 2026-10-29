@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
@@ -28,6 +29,19 @@ function cli(secret: string | null, method: 'GET' | 'PUT' | 'POST', path: string
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     ...(body === undefined ? {} : { payload: body as Record<string, unknown> }),
+  });
+}
+
+function mcp(secret: string, userAgent: string) {
+  return t.http.inject({
+    method: 'POST',
+    url: '/v1/mcp',
+    headers: {
+      authorization: `Bearer ${secret}`,
+      'content-type': 'application/json',
+      'user-agent': userAgent,
+    },
+    payload: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
   });
 }
 
@@ -99,5 +113,62 @@ describe('shiplua chat and the AI mode', () => {
     const catalog = await t.http.inject({ method: 'GET', url: '/v1/billing/catalog' });
     const rows = catalog.json<{ aiBenefits: { key: string }[] }>().aiBenefits;
     expect(rows.map((r) => r.key)).toContain('cli_chat');
+  });
+
+  it('keeps the hosted MCP open to the shipLua CLI only for beta testers and Pro and up', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const secret = await newToken(owner, orgId);
+
+    // Free: the CLI is refused with a reason; other AI tools keep MCP on every plan.
+    const refused = await mcp(secret, 'shiplua-cli/0.2.0');
+    expect(refused.statusCode, refused.body).toBe(402);
+    expect(refused.json()).toMatchObject({
+      error: { code: 'plan_limit_reached', message: expect.stringContaining('Pro plan and up') },
+    });
+    expect((await mcp(secret, 'claude-code/2.1')).statusCode).toBe(200);
+
+    // A beta tester gets the CLI on Free.
+    const code = await t.db.betaCode.create({
+      data: {
+        id: randomUUID(),
+        codeHash: randomUUID(),
+        prefix: 'BETA-CLI',
+        label: 'cli gate',
+        credits: 0,
+        maxUses: 1,
+        createdById: owner.userId,
+      },
+    });
+    await withTenant(t.db, orgId, (tx) =>
+      tx.betaRedemption.create({
+        data: { id: randomUUID(), codeId: code.id, orgId, userId: owner.userId },
+      }),
+    );
+    expect((await mcp(secret, 'shiplua-cli/0.2.0')).statusCode).toBe(200);
+  });
+
+  it('opens the CLI on Pro without a beta code', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const secret = await newToken(owner, orgId);
+    await withTenant(t.db, orgId, (tx) =>
+      tx.billingAccount.upsert({
+        where: { orgId },
+        create: {
+          orgId,
+          plan: 'CREATOR',
+          status: 'ACTIVE',
+          periodStart: new Date(),
+          periodEnd: new Date(Date.now() + 30 * 86_400_000),
+        },
+        update: { plan: 'CREATOR', status: 'ACTIVE' },
+      }),
+    );
+    const response = await mcp(secret, 'shiplua-cli/0.2.0');
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json<{ result: { tools: unknown[] } }>().result.tools.length).toBeGreaterThan(
+      0,
+    );
   });
 });

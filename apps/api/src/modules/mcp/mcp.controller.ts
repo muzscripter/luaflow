@@ -15,6 +15,7 @@ import {
   type TaskDraftDto,
   type TaskDraftListDto,
 } from '@luaflow/contracts';
+import type { CliAiService } from '@luaflow/billing';
 import type { AgentPrincipal, AgentTokenService, McpServer } from '@luaflow/mcp';
 import type { OrgsService } from '@luaflow/orgs';
 import type { WorkService } from '@luaflow/work';
@@ -37,7 +38,7 @@ import { z } from 'zod';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import { perBearerKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { AGENT_TOKENS, MCP, ORGS, WORK } from '../../common/tokens.js';
+import { AGENT_TOKENS, CLI_CHAT, MCP, ORGS, WORK } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
@@ -59,6 +60,7 @@ export class McpController {
     @Inject(WORK) private readonly work: WorkService,
     @Inject(AGENT_TOKENS) private readonly tokens: AgentTokenService,
     @Inject(MCP) private readonly mcp: McpServer,
+    @Inject(CLI_CHAT) private readonly cli: { access: CliAiService },
   ) {}
 
   // ───────────── MCP (Streamable HTTP, stateless, JSON responses) ─────────────
@@ -77,6 +79,20 @@ export class McpController {
         return;
       }
       throw error;
+    }
+    // The shipLua CLI is Pro and up (and beta testers). Other AI tools keep MCP on every plan;
+    // a client that hides its name only gets that same every-plan MCP.
+    if (isShipLuaCli(request)) {
+      const access = await this.cli.access.access(principal.ctx);
+      if (!access.allowed) {
+        void reply.code(402).send({
+          error: {
+            code: 'plan_limit_reached',
+            message: access.reason ?? 'Upgrade to use the shipLua CLI.',
+          },
+        });
+        return;
+      }
     }
     const result = await this.mcp.handle(principal, request.body);
     void reply.code(result.status);
@@ -191,6 +207,11 @@ export class McpController {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.work.dismissDraft(ctx, params.draftId, meta);
   }
+}
+
+function isShipLuaCli(request: FastifyRequest): boolean {
+  const agent = request.headers['user-agent'];
+  return typeof agent === 'string' && agent.startsWith('shiplua-cli/');
 }
 
 function bearer(request: FastifyRequest): string | undefined {

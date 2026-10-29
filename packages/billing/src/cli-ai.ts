@@ -1,6 +1,6 @@
 import type { CliAiStatusDto, AiModeDto } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
-import { aiTermsFor, cliAccess, type AiTermsOverrides } from './ai-access.js';
+import { aiTermsFor, cliAccess, type AiTermsOverrides, type CliAccess } from './ai-access.js';
 import type { BillingAuthorizer, BillingMemberContext } from './billing.service.js';
 import { planById } from './catalog.js';
 import { effectivePlan, type CreditsService } from './credits.js';
@@ -49,6 +49,29 @@ export class CliAiService {
         },
         hostedModel: this.options.hostedModel,
       };
+    });
+  }
+
+  /**
+   * Whether the CLI may use this studio's server features. Checked on every CLI call, so it only
+   * reads: no account lock, no period roll-over, no grants. A studio without a billing account
+   * yet is on Free.
+   */
+  async access(ctx: BillingMemberContext): Promise<CliAccess> {
+    await this.authorizer.assertAllowed(ctx, 'org.read');
+    const orgId = ctx.org.id;
+    const now = (this.options.clock ?? (() => new Date()))();
+    return withTenant(this.db, orgId, async (tx) => {
+      const account = await tx.billingAccount.findUnique({ where: { orgId } });
+      const plan = account
+        ? effectivePlan(
+            { ...account, comp: await tx.compPlan.findUnique({ where: { orgId } }) },
+            now,
+          )
+        : 'FREE';
+      const betaTester = (await tx.betaRedemption.count({ where: { orgId } })) > 0;
+      const staff = await this.credits.isStaffStudio(tx, orgId);
+      return cliAccess({ plan, betaTester, staff }, this.options.aiTerms);
     });
   }
 

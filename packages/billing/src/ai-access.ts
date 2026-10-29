@@ -8,7 +8,7 @@ import { PLANS, planById } from './catalog.js';
  */
 export interface AiPlanTerms {
   monthlyCredits: number;
-  /** `shiplua chat` and the CLI's AI features. Beta testers get them on any plan. */
+  /** The shipLua CLI's server features, `shiplua chat` included. Beta testers get them on any plan. */
   cliChat: boolean;
   /** Credits granted once per studio, on its first hosted-AI job, to finish setup. */
   setupCredits: number;
@@ -39,7 +39,10 @@ export interface CliAccess {
   reason: string | null;
 }
 
-/** `shiplua chat` runs for beta testers, staff and plans whose terms include it (Pro and up). */
+/**
+ * The shipLua CLI (`shiplua chat` and its calls to the hosted MCP) runs for beta testers, staff
+ * and plans whose terms include it (Pro and up). Other AI tools keep the hosted MCP on every plan.
+ */
 export function cliAccess(
   input: { plan: BillingPlan; betaTester: boolean; staff: boolean },
   overrides: AiTermsOverrides = {},
@@ -50,7 +53,7 @@ export function cliAccess(
   const lowest = PLANS.find((plan) => aiTermsFor(plan.id, overrides).cliChat);
   return {
     allowed: false,
-    reason: `shiplua chat is for beta testers and the ${lowest?.name ?? 'Pro'} plan and up. The Studio plugin and MCP still work on ${planById(input.plan).name}.`,
+    reason: `The shipLua CLI and shiplua chat are for beta testers and the ${lowest?.name ?? 'Pro'} plan and up. The Studio plugin and the hosted MCP for your own AI tools still work on ${planById(input.plan).name}.`,
   };
 }
 
