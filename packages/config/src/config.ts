@@ -15,6 +15,23 @@ const PlanLimitsOverrideSchema = z
   })
   .strict();
 
+const AiTermsEntrySchema = z
+  .object({
+    monthlyCredits: z.number().int().min(0).max(1_000_000).optional(),
+    cliChat: z.boolean().optional(),
+    setupCredits: z.number().int().min(0).max(100_000).optional(),
+    hardSpendCap: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  })
+  .strict();
+const AiPlanTermsSchema = z
+  .object({
+    FREE: AiTermsEntrySchema.optional(),
+    CREATOR: AiTermsEntrySchema.optional(),
+    STUDIO: AiTermsEntrySchema.optional(),
+    STUDIO_PRO: AiTermsEntrySchema.optional(),
+  })
+  .strict();
+
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const commaList = z.string().transform((value) =>
@@ -184,6 +201,23 @@ const EnvSchema = z.object({
         return z.NEVER;
       }
     }),
+  // Hosted-AI terms per plan, replacing the defaults in packages/billing/src/ai-access.ts:
+  // {"FREE":{"setupCredits":50,"hardSpendCap":500},"CREATOR":{"monthlyCredits":1000,"cliChat":true}}
+  AI_PLAN_TERMS: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      try {
+        return AiPlanTermsSchema.parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'AI_PLAN_TERMS must be JSON like {"FREE":{"setupCredits":50,"cliChat":false}}',
+        });
+        return z.NEVER;
+      }
+    }),
   DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
@@ -268,6 +302,8 @@ export interface AppConfig {
         { games?: number | null; studios?: number | null }
       >
     >;
+    /** Per-plan hosted-AI terms: allowance, CLI chat, setup credit, hard spend cap. */
+    aiTerms: z.infer<typeof AiPlanTermsSchema>;
     metering: boolean;
     emails: boolean;
     creditMarkup: number;
@@ -521,6 +557,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     },
     billing: {
       planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
+      aiTerms: env.AI_PLAN_TERMS,
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,

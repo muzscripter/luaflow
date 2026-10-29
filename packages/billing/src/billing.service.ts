@@ -1,3 +1,4 @@
+import type { AiTermsOverrides } from './ai-access.js';
 import { createHash } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
@@ -95,6 +96,8 @@ export interface BillingServiceOptions {
   /** Overrides catalog FREE freeAuditCredits (env FREE_AUDIT_ALLOWANCE). */
   freeAuditAllowance?: number;
   /** Limited demo experience is available on this server (separate from Early Access). */
+  /** Per-plan hosted-AI terms (AI_PLAN_TERMS), shown on the pricing page. */
+  aiTerms?: AiTermsOverrides;
   demoEnabled?: boolean;
   /** How long startDemo() lasts when demo is enabled. */
   demoDurationDays?: number;
@@ -257,6 +260,7 @@ export class BillingService {
       purchasable,
       freeAuditAllowance: this.options.freeAuditAllowance,
       demoEnabled: this.options.demoEnabled,
+      ...(this.options.aiTerms ? { aiTerms: this.options.aiTerms } : {}),
     });
   }
 

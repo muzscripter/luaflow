@@ -241,6 +241,35 @@ describe('CreditsService', () => {
     }
   });
 
+  it('grants Free its one-time setup credit and stops at the plan’s hard cap', async () => {
+    const terms = new CreditsService(db, {
+      clock: () => now,
+      maxConcurrentJobs: 10,
+      setupCredits: true,
+      aiTerms: { FREE: { setupCredits: 30, hardSpendCap: 60 } },
+    });
+    const orgId = await studio();
+    const reserve = (refId: string) =>
+      withTenant(db, orgId, (tx) => terms.reserve(tx, orgId, { purpose: 'cli_chat', refId }));
+    const settle = (refId: string) =>
+      withTenant(db, orgId, (tx) =>
+        terms.settle(tx, orgId, { purpose: 'cli_chat', refId, usage: opus(100_000, 0) }),
+      );
+
+    await reserve('a');
+    expect((await balance(orgId)).PROMO).toBe(30);
+    // $0.40 of Opus input ×1.5 = 60 credits measured. Whatever a charges and b holds within the
+    // cap, a third job cannot start past it.
+    await settle('a');
+    await reserve('b').catch(() => undefined);
+    expect(await code(reserve('c'))).toBe('plan_limit_reached');
+    // The setup credit came once, however many jobs started.
+    const grants = await withTenant(db, orgId, (tx) =>
+      tx.creditBucket.count({ where: { orgId, source: 'setup' } }),
+    );
+    expect(grants).toBe(1);
+  });
+
   it('keeps the ledger append-only for the application role', async () => {
     const orgId = await studio();
     await balance(orgId);

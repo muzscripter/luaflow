@@ -50,6 +50,9 @@ const config = (home: string): CliConfig => ({
   token: null,
   projectId: null,
   bridgePort: 47615,
+  anthropicKey: null,
+  aiCli: null,
+  model: 'claude-opus-5-5',
   home,
 });
 

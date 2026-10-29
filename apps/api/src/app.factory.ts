@@ -24,8 +24,8 @@ const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:
  * cross-site request has nothing to ride on; Studio sends no Origin header.
  */
 const STUDIO_ROUTE = /^\/v1\/studio\//;
-/** Bearer-only like the plugin; a browser Origin, if one is sent, must still be ours. */
-const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
+/** Bearer-only like the plugin (MCP and `shiplua` CLI); a browser Origin must still be ours. */
+const MCP_ROUTE = /^\/v1\/(mcp(\?|$)|cli\/)/;
 /** Roblox signs the exact body bytes, so this route keeps them; it sends no Origin header. */
 const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
 /** Stripe also signs the exact bytes; it sends no Origin header either. */

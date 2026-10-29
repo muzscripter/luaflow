@@ -12,6 +12,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { AutoTasksSetting } from '@/components/app/work-log';
+import { CliAiMode } from '@/components/app/cli-ai-mode';
 import { QueryState } from '@/components/app/query-state';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -527,6 +528,7 @@ export function AiToolsPanel() {
         description="Let your coding agent read this studio’s tasks, updates, LiveOps events and code review findings while it works on your game. Anything it proposes waits for you."
       >
         <div className="space-y-5">
+          <CliAiMode />
           <div className="flex flex-wrap items-center gap-2 text-xs text-fg-3">
             <span id="ai-tools-shell">Commands for</span>
             <ShellToggle shell={shell} onChange={setShell} />

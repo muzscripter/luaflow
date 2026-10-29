@@ -22,6 +22,7 @@ export * from './insights.js';
 export * from './funding.js';
 export * from './playbook.js';
 export * from './billing.js';
+export * from './cli-ai.js';
 export * from './admin.js';
 export * from './library.js';
 export * from './docs.js';

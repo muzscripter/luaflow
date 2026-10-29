@@ -36,6 +36,7 @@ const HOLD_LABELS: Record<MeterPurposeDto, string> = {
   assistant_run: 'An experience assistant run',
   ai_review: 'An AI script review',
   ai_fix: 'AI fix suggestions in Studio',
+  cli_chat: 'A shiplua chat turn',
 };
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.body.message : null);
