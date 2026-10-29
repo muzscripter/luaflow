@@ -112,6 +112,9 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
+    /* Decorative backgrounds (auth, pricing, home) must never widen the page on phones. clip,
+       unlike hidden, keeps position: sticky working. */
+    overflow-x: clip;
     background-color: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
@@ -780,6 +783,11 @@ html[data-theme='light'] select optgroup {
   .site-marquee:focus-within .site-marquee-track {
     animation-play-state: paused;
   }
+}
+/* Set by OffscreenPause: decorations scrolled out of view stop animating. */
+[data-offscreen],
+[data-offscreen] * {
+  animation-play-state: paused !important;
 }
 @keyframes site-marquee {
   from {

@@ -12,6 +12,9 @@ const config: NextConfig = {
   // Releases were renamed Updates; old links and bookmarks keep working.
   async redirects() {
     return [
+      // Short links people type: the dashboard, and the Market page of their studio.
+      { source: '/dashboard', destination: '/app', permanent: false },
+      { source: '/market', destination: '/app/market', permanent: false },
       { source: '/app/:org/releases', destination: '/app/:org/updates', permanent: true },
       {
         source: '/app/:org/releases/:releaseId',

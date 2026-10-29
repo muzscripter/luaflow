@@ -34,6 +34,7 @@ export function DeltaBadge({
   const Icon = direction === 'up' ? ArrowUpRight : direction === 'down' ? ArrowDownRight : Minus;
   return (
     <span
+      title={period ? `vs ${period}` : undefined}
       className={cn(
         'inline-flex items-center gap-0.5 text-2xs font-medium tabular-nums',
         TONE[deltaTone(value, better)],

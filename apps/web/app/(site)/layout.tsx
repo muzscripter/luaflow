@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site/site-footer';
+import { OffscreenPause } from '@/components/site/fx/offscreen-pause';
 import { PointerTracker } from '@/components/site/fx/pointer-tracker';
 import { RevealObserver } from '@/components/site/fx/reveal-observer';
 import { SmoothScroll } from '@/components/site/fx/smooth-scroll';
@@ -24,6 +25,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       </a>
       <PointerTracker />
       <RevealObserver />
+      <OffscreenPause />
       <SmoothScroll />
       <SiteHeader />
       <main id="main" className="min-w-0 flex-1">
