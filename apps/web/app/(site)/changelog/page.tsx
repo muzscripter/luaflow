@@ -4,10 +4,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader } from '@/components/site/prose';
 import { cn } from '@/lib/cn';
+import { pageMetadata } from '@/lib/page-meta';
 
 export const metadata: Metadata = {
-  title: 'Changelog',
-  description: 'What changed in shipLua, release by release.',
+  ...pageMetadata('changelog'),
   alternates: { types: { 'application/rss+xml': '/changelog/rss.xml' } },
 };
 

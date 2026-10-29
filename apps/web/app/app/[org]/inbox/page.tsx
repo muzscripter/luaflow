@@ -10,6 +10,7 @@ import {
   Bug,
   CheckCheck,
   CircleDot,
+  Gamepad2,
   Gift,
   Inbox as InboxIcon,
   Mail,
@@ -45,6 +46,7 @@ const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
   ALERT: Activity,
   GIFT: Gift,
   ADMIN: MessageSquare,
+  GAME: Gamepad2,
 };
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -414,7 +416,9 @@ function Message({
                   ? 'Open task'
                   : item.kind === 'ALERT'
                     ? 'See the numbers'
-                    : 'Open'}
+                    : item.kind === 'GAME'
+                      ? 'Open game'
+                      : 'Open'}
               </Link>
             </Button>
           ) : null}

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { ONBOARDING_TOUR } from '@luaflow/contracts';
 import { parseRobloxXml, runAudit } from '@luaflow/guardian';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain ESM build script without types
@@ -10,15 +11,25 @@ describe('Studio plugin package', () => {
   it('is a model with the plugin script and its modules', () => {
     const project = parseRobloxXml(Buffer.from(template), 'rbxmx');
     expect(project.scripts.map((s) => `${s.className} ${s.path}`).sort()).toEqual([
-      'ModuleScript ShipLua.Api',
-      'ModuleScript ShipLua.Config',
-      'ModuleScript ShipLua.Snapshot',
-      'ModuleScript ShipLua.Ui',
-      'Script ShipLua',
+      'ModuleScript shipLua.Agent',
+      'ModuleScript shipLua.Api',
+      'ModuleScript shipLua.Assistant',
+      'ModuleScript shipLua.Bridge',
+      'ModuleScript shipLua.Changes',
+      'ModuleScript shipLua.Config',
+      'ModuleScript shipLua.Funnels',
+      'ModuleScript shipLua.Guide',
+      'ModuleScript shipLua.PlaceTools',
+      'ModuleScript shipLua.Sdk',
+      'ModuleScript shipLua.Snapshot',
+      'ModuleScript shipLua.Tests',
+      'ModuleScript shipLua.Tour',
+      'ModuleScript shipLua.Ui',
+      'Script shipLua',
     ]);
-    expect(template).toContain('__LUAFLOW_API_BASE__');
-    expect(template).toContain('__LUAFLOW_SITE_BASE__');
-    expect(template).not.toContain('__LUAFLOW_VERSION__');
+    expect(template).toContain('__SHIPLUA_API_BASE__');
+    expect(template).toContain('__SHIPLUA_SITE_BASE__');
+    expect(template).not.toContain('__SHIPLUA_VERSION__');
   });
 
   it('passes its own checks', () => {
@@ -37,5 +48,30 @@ describe('Studio plugin package', () => {
 
   it('never stores or sends a Roblox cookie or password', () => {
     expect(template).not.toMatch(/ROBLOSECURITY|headers\.Cookie|\["Cookie"\]|password\s*=/i);
+  });
+
+  it('says shipLua, points at shiplua.com and never at the old hosts', () => {
+    expect(template).not.toMatch(/LuaFlow|luaflow|onrender\.com/);
+    expect(template).toContain('"https://shiplua.com"');
+    expect(template).not.toMatch(/"[^"]*\bShipLua\b[^"]*(panel|plugin|is out)/);
+  });
+
+  it('keeps the assistant key local: sent only to Anthropic, never to shipLua', () => {
+    expect(template).toContain('"https://api.anthropic.com/v1/messages"');
+    const assistant = template.slice(template.indexOf('<string name="Name">Assistant</string>'));
+    expect(assistant.slice(0, assistant.indexOf('</Item>'))).not.toMatch(/api:request|apiBase/);
+  });
+
+  it('shows the same tour as the dashboard', () => {
+    for (const slide of ONBOARDING_TOUR) {
+      expect(template).toContain(JSON.stringify(slide.title));
+      expect(template).toContain(JSON.stringify(slide.body));
+    }
+  });
+
+  it('only talks to the bridge on this computer', () => {
+    expect(template).toContain('"http://127.0.0.1:"');
+    const sources = template.replace(/<roblox[^>]*>/, '');
+    expect(sources).not.toMatch(/http:\/\/(?!127\.0\.0\.1)/);
   });
 });

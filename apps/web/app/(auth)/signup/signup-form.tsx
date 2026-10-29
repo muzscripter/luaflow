@@ -1,5 +1,7 @@
 'use client';
 
+import { BetaCodeField } from '@/components/auth/beta-code-field';
+
 import type { AuthResponse } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -118,6 +120,7 @@ export function SignupForm() {
           />
         </Field>
         <AccessCodeField error={fieldErrors.accessCode} />
+        <BetaCodeField />
         <PolicyAcceptanceField
           error={fieldErrors.termsVersion ?? fieldErrors.dataUseVersion}
           disabled={pending}

@@ -10,8 +10,9 @@ import { Controller, Get, HttpCode, Inject, Post, Req } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Public } from '../../common/decorators.js';
+import type { LiveEvents } from '../../common/live-events.js';
 import { perBearerKey } from '../../common/rate-limits.js';
-import { ANALYTICS_INGEST, CONFIG_RESOLVER } from '../../common/tokens.js';
+import { ANALYTICS_INGEST, CONFIG_RESOLVER, LIVE_EVENTS } from '../../common/tokens.js';
 
 function bearer(request: FastifyRequest): string | undefined {
   const header = request.headers.authorization;
@@ -28,6 +29,7 @@ export class IngestController {
   constructor(
     @Inject(ANALYTICS_INGEST) private readonly ingest: IngestService,
     @Inject(CONFIG_RESOLVER) private readonly resolver: RemoteConfigResolver,
+    @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
   ) {}
 
   @Public()
@@ -53,7 +55,10 @@ export class IngestController {
       });
       throw new AppError('validation_failed', `The batch is not valid (${where}).`);
     }
-    return this.ingest.ingest(principal, parsed.data);
+    const result = await this.ingest.ingest(principal, parsed.data);
+    // Open dashboards of this game refetch; throttled, since servers send every few seconds.
+    this.live.publish(principal.orgId, principal.projectId, { kind: 'events' }, true);
+    return result;
   }
 
   /** Config values and experiment variants for up to 50 players joining a server. */

@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader, Prose } from '@/components/site/prose';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Terms of service',
-  description: 'The terms for using shipLua during early access.',
-};
+export const metadata: Metadata = pageMetadata('terms');
 
 export default function TermsPage() {
   return (

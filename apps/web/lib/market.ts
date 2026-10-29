@@ -2,6 +2,7 @@
 
 import type {
   MarketCardDto,
+  MarketTrendInsights,
   MarketCompareResponse,
   MarketDiscoverResponse,
   MarketFacetsDto,
@@ -390,3 +391,11 @@ export const SECTION_INFO: Record<MarketSection, { title: string; about: string 
     about: 'Well-liked games (88%+ of 200+ votes) that are still small: 20 to 2,000 players.',
   },
 };
+
+export function useMarketTrendInsights() {
+  return useQuery({
+    queryKey: ['market', 'trend-insights'],
+    queryFn: () => apiFetch<MarketTrendInsights>('/market/trend-insights'),
+    staleTime: 60_000,
+  });
+}

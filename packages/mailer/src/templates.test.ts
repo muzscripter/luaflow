@@ -6,6 +6,7 @@ import { DevOutboxMailer } from './dev-mailer.js';
 import {
   aiPausedEmail,
   invitationEmail,
+  newSignInEmail,
   passwordResetEmail,
   paymentFailedEmail,
   trialEndingEmail,
@@ -45,6 +46,17 @@ describe('email templates', () => {
     });
     expect(reset.text).toContain('60 minutes');
     expect(reset.kind).toBe('password_reset');
+    const alert = newSignInEmail({
+      to: 'a@example.com',
+      name: 'Ana',
+      when: new Date('2026-10-29T12:00:00Z'),
+      ipAddress: '203.0.113.9',
+      browser: '<b>Firefox</b>',
+      url: 'https://x/app/settings',
+    });
+    expect(alert.kind).toBe('new_sign_in');
+    expect(alert.text).toContain('203.0.113.9');
+    expect(alert.html).not.toContain('<b>Firefox');
   });
 });
 

@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader, Prose } from '@/components/site/prose';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Privacy policy',
-  description: 'What shipLua stores, who can see it, who processes it and how to delete it.',
-};
+export const metadata: Metadata = pageMetadata('privacy');
 
 export default function PrivacyPage() {
   return (

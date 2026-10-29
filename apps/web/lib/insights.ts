@@ -5,6 +5,7 @@ import type {
   AnalyticsAccessRowDto,
   AnalyticsWebhookDto,
   CampaignPlanDto,
+  InsightFeedbackRequest,
   InsightMetricDto,
   InsightSignalDto,
   InsightsOverviewDto,
@@ -77,6 +78,23 @@ export function useSignals(orgId: string, enabled = true) {
     queryFn: async () =>
       (await apiFetch<{ items: InsightSignalDto[] }>(`/orgs/${orgId}/insights/signals`)).items,
     enabled,
+  });
+}
+
+/** "Was this helpful?" on an insight; the signals list shows the stored answer. */
+export function useRateInsight(orgId: string, csrfToken: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: InsightFeedbackRequest) =>
+      apiFetch<{ helpful: boolean }>(`/orgs/${orgId}/insights/feedback`, {
+        method: 'PUT',
+        body,
+        csrfToken,
+      }),
+    onSuccess: ({ helpful }, body) =>
+      queryClient.setQueryData<InsightSignalDto[]>(insightKeys.signals(orgId), (items) =>
+        items?.map((s) => (s.id === body.insightId ? { ...s, helpful } : s)),
+      ),
   });
 }
 

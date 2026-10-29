@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  Compass,
   CreditCard,
   FileText,
   Gift,
@@ -39,11 +40,13 @@ import { InboxBadge } from '@/components/trust/inbox-badge';
 import { useInboxUnread } from '@/lib/inbox';
 import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
+import { openTour } from './onboarding-tour';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
 import { EXPERIENCE_NAV, type ExperienceNavItem } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
+import { clearPendingBetaCode } from '@/components/auth/beta-code-field';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { roleLabel } from '@/lib/roles';
@@ -245,7 +248,7 @@ export function SidebarContents({
     <>
       <div
         className={cn(
-          'flex items-center gap-0.5 pt-2.5',
+          'flex shrink-0 items-center gap-0.5 pt-2.5',
           rail ? 'flex-col px-2' : 'px-2.5',
           inDrawer && 'pr-12',
         )}
@@ -297,7 +300,7 @@ export function SidebarContents({
         <nav
           aria-label="Studio"
           className={cn(
-            'scrollbar-thin flex-1 overflow-y-auto pt-2 pb-4',
+            'scrollbar-thin min-h-0 flex-1 overflow-y-auto pt-2 pb-4',
             rail ? 'px-2' : 'px-2.5',
           )}
         >
@@ -311,7 +314,9 @@ export function SidebarContents({
           </Suspense>
         </nav>
       )}
-      <div className={cn('flex items-center gap-1 pb-2.5', rail ? 'flex-col px-2' : 'px-2.5')}>
+      <div
+        className={cn('flex shrink-0 items-center gap-1 pb-2.5', rail ? 'flex-col px-2' : 'px-2.5')}
+      >
         <RailHint rail={rail} label="shipLua home">
           <Link
             href="/"
@@ -385,7 +390,10 @@ function GameNav({
   return (
     <nav
       aria-label="Experience"
-      className={cn('scrollbar-thin flex-1 overflow-y-auto pt-2 pb-4', rail ? 'px-2' : 'px-2.5')}
+      className={cn(
+        'scrollbar-thin min-h-0 flex-1 overflow-y-auto pt-2 pb-4',
+        rail ? 'px-2' : 'px-2.5',
+      )}
     >
       <ul className={cn(rail && 'flex flex-col items-center gap-px')}>
         <li>
@@ -717,6 +725,10 @@ function HelpMenu({ rail }: { rail: boolean }) {
               Docs
             </Link>
           </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => openTour()}>
+            <Compass className="size-3.5" aria-hidden />
+            Take the tour
+          </DropdownMenu.Item>
           <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
             <Bug className="size-3.5" aria-hidden />
             Report a problem
@@ -749,6 +761,7 @@ export function useLogout() {
       await apiFetch('/auth/logout', { method: 'POST', csrfToken });
     } finally {
       queryClient.clear();
+      clearPendingBetaCode();
       router.replace('/login');
     }
   };
@@ -774,7 +787,7 @@ function UserMenu({ rail }: { rail: boolean }) {
           <DropdownMenu.Trigger
             className={cn(
               'flex items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-              !rail && 'w-full',
+              !rail && 'min-w-0 flex-1',
             )}
           >
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-2xs font-medium text-fg-2 hairline">

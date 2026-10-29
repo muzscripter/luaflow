@@ -53,6 +53,9 @@ export async function startTestApp(
     GLOBAL_RATE_LIMIT_PER_MINUTE: '10000',
     LOG_LEVEL: 'info',
     SHOWCASE_SOURCE: 'off',
+    // Suites create many studios and games; plan-limits.e2e.test.ts turns the real limits on.
+    PLAN_LIMITS_OVERRIDE:
+      '{"FREE":{"games":null,"studios":null},"CREATOR":{"games":null,"studios":null}}',
     ...env,
   });
   const logs: string[] = [];

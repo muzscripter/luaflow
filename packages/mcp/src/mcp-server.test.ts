@@ -222,6 +222,8 @@ describe('McpServer', () => {
     const list = await server.handle(principal('DEVELOPER', 'READ'), rpc(1, 'prompts/list'));
     const prompts = (list.body as { result: { prompts: { name: string }[] } }).result.prompts;
     expect(prompts.map((prompt) => prompt.name)).toEqual([
+      'set_up_game',
+      'set_up_funnels',
       'instrument_funnel',
       'plan_next_update',
       'improve_game',

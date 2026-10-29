@@ -176,6 +176,18 @@ describe('two-step sign-in', () => {
     );
   });
 
+  it('expires a pending two-step sign-in after three minutes', async () => {
+    const { address, secret } = await enrolledUser();
+    const pending = await identity.login({ email: address, password }, request);
+    if (!('mfaRequired' in pending)) throw new Error('expected a challenge');
+    expect(pending.expiresAt.getTime() - now.getTime()).toBe(3 * 60_000);
+    now = new Date(now.getTime() + 3 * 60_000 + 1_000);
+    await expectAppError(
+      identity.completeMfaLogin(pending.challengeToken, totpCode(secret, totpStep(now)), request),
+      'unauthenticated',
+    );
+  });
+
   it('accepts each recovery code once', async () => {
     const { address, user, codes } = await enrolledUser();
     const recovery = codes[0] ?? '';

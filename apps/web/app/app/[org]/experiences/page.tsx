@@ -55,7 +55,28 @@ function ExperiencesView() {
           <>
             <PendingExperiences />
             <QueryState query={projects}>
-              {(items) => (items.length === 0 ? <SamplePreview /> : <GameCards projects={items} />)}
+              {(items) => {
+                const active = items.filter((p) => p.status !== 'ARCHIVED');
+                const archived = items.filter((p) => p.status === 'ARCHIVED');
+                return (
+                  <>
+                    {active.length === 0 ? <SamplePreview /> : <GameCards projects={active} />}
+                    {archived.length > 0 ? (
+                      <details className="group mt-8">
+                        <summary className="cursor-pointer text-sm font-medium text-fg-2 select-none hover:text-fg">
+                          Archived ({archived.length})
+                          <span className="ml-2 text-xs font-normal text-fg-3">
+                            Right-click a game to restore it.
+                          </span>
+                        </summary>
+                        <div className="mt-3 opacity-80">
+                          <GameCards projects={archived} />
+                        </div>
+                      </details>
+                    ) : null}
+                  </>
+                );
+              }}
             </QueryState>
           </>
         )}

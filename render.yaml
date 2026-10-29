@@ -40,10 +40,9 @@ services:
       # (Next inlines NEXT_PUBLIC_* at build time).
       - key: NEXT_PUBLIC_API_ORIGIN
         sync: false
-      # Canonical origin for robots, sitemap and social cards. Use the live URL until shiplua.com
-      # has DNS (https://luaflow-web.onrender.com), then https://shiplua.com, and rebuild the site.
+      # Canonical origin for robots, sitemap and social cards. Rebuild after changing it.
       - key: NEXT_PUBLIC_SITE_URL
-        sync: false
+        value: https://shiplua.com
 
   - type: pserv
     name: luaflow-api
@@ -101,6 +100,9 @@ services:
           type: keyvalue
           name: luaflow-redis
           property: connectionString
+      # Cap concurrent BullMQ jobs per process (connections + assistant + maintenance).
+      - key: WORKER_CONCURRENCY
+        value: '2'
 
   - type: keyvalue
     name: luaflow-redis
@@ -125,14 +127,13 @@ envVarGroups:
         value: 'true'
       - key: APP_DB_PASSWORD
         generateValue: true
-      # The site's public URL (same value for all three). Render does not prompt for these in a
-      # group: add them in the dashboard after the first Apply (docs/deploy/render.md).
+      # Public links use shiplua.com; both hosts stay allowed for same-origin API/auth flows.
       - key: WEB_ORIGINS
-        sync: false
+        value: https://shiplua.com,https://luaflow-web.onrender.com
       - key: APP_URL
-        sync: false
+        value: https://shiplua.com
       - key: API_PUBLIC_URL
-        sync: false
+        value: https://shiplua.com
       # Key service for stored secrets (Roblox tokens, MFA): 32 random bytes, base64. Newest
       # first, comma separated when rotating (docs/deploy/render.md).
       - key: SHIPLUA_KMS_KEYS

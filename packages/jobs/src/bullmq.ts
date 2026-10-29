@@ -40,6 +40,7 @@ export class BullMqTransport implements JobTransport {
 }
 
 export interface WorkerOptions {
+  /** Jobs each queue may run at once. Default 2; keep ≤ 4 on small instances. */
   concurrency?: number;
   prefix?: string;
 }
@@ -51,6 +52,7 @@ export function startQueueWorkers<D extends JobDefinitions>(
   runner: JobRunner<D>,
   options: WorkerOptions = {},
 ): Worker[] {
+  const concurrency = options.concurrency ?? 2;
   return queues.map(
     (name) =>
       new Worker<JobMessage>(
@@ -62,7 +64,7 @@ export function startQueueWorkers<D extends JobDefinitions>(
         {
           connection,
           prefix: options.prefix ?? 'lf',
-          concurrency: options.concurrency ?? 4,
+          concurrency,
         },
       ),
   );
