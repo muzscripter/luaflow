@@ -14,7 +14,8 @@ describe('CLI installers', () => {
     expect(windows).toContain(SHIPLUA_CLI_SHA256);
     expect(windows).toContain('shiplua-mcp.cmd');
     expect(cliCommands('https://shiplua.com')).toEqual({
-      windows: 'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1',
+      windows:
+        'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1',
       mac: 'curl -fsSL https://shiplua.com/cli/install.sh | sh',
       file: 'https://shiplua.com/cli/shiplua.mjs',
     });
