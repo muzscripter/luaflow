@@ -3,6 +3,7 @@
 import type { StudioPreferencesDto, StudioTokenDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, MonitorSmartphone, Unplug } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
@@ -163,17 +164,25 @@ function AutoSwitch() {
 }
 
 function InstallPanel({ collapsed }: { collapsed: boolean }) {
+  const { href } = useOrg();
   const [open, setOpen] = useState(false);
   const shown = !collapsed || open;
   return (
     <Panel
       title="Install the plugin"
-      description="Check scripts and ask the assistant from a panel inside Roblox Studio."
+      description={
+        <>
+          Check scripts and ask the assistant from a panel inside Roblox Studio.{' '}
+          <Link href={href('/download#download')} className="underline underline-offset-4">
+            Open the download page
+          </Link>
+        </>
+      }
       actions={
         collapsed ? (
           <Button variant="ghost" size="sm" onClick={() => setOpen((value) => !value)}>
             <ChevronRight aria-hidden className={cn('transition-transform', open && 'rotate-90')} />
-            {open ? 'Hide steps' : 'Install on another computer'}
+            {open ? 'Hide steps' : 'Download'}
           </Button>
         ) : null
       }

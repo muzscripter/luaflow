@@ -14,6 +14,7 @@ import {
   CircleHelp,
   Compass,
   CreditCard,
+  Download,
   FileText,
   Gift,
   Activity,
@@ -636,9 +637,9 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings?tab=studio')}>
+            <Link href={href('/download')}>
               <MonitorSmartphone className="size-3.5" aria-hidden />
-              Roblox Studio plugin
+              Download Studio plugin
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
@@ -713,6 +714,12 @@ function HelpMenu({ rail }: { rail: boolean }) {
             <Link href={href('/help')}>
               <LifeBuoy className="size-3.5" aria-hidden />
               Help and feedback
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/download')}>
+              <Download className="size-3.5" aria-hidden />
+              Download Studio plugin
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>

@@ -78,7 +78,12 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
           <Link href={href('/experiences')}>View games</Link>
         </Button>
       ) : (
-        <AddGameButton size="sm" />
+        <>
+          <AddGameButton size="sm" />
+          <Button asChild size="sm" variant="ghost">
+            <Link href={href('/download#download')}>Get the plugin</Link>
+          </Button>
+        </>
       ),
     },
     {
