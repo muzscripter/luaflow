@@ -2,6 +2,7 @@
 
 import { Maximize2, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
+import { DialogOverlay } from '@/components/ui/dialog';
 import { type ReactNode, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { ChartHeightContext } from './charts/motion';
@@ -189,7 +190,7 @@ export function ChartFrame({
       {expandable ? (
         <Dialog.Root open={expanded} onOpenChange={setExpanded}>
           <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+            <DialogOverlay className="z-50" />
             <Dialog.Content
               onCloseAutoFocus={returnFocus}
               aria-describedby={undefined}
