@@ -11,15 +11,10 @@ function internalApi(): string | null {
   return internalApiOrigin();
 }
 
-/** Signed-in app pages are rendered per request so their CSP nonce matches the HTML. */
-function isAppShell(pathname: string): boolean {
-  return pathname === '/app' || pathname.startsWith('/app/');
-}
-
 /**
- * Per-request Content Security Policy. The signed-in app allows scripts only with a nonce.
- * Marketing pages are cached, so they cannot carry a fresh nonce; their policy allows the
- * site's own scripts (including Next's inline bootstrap) and nothing else.
+ * Per-request Content Security Policy with a fresh nonce. HTML that runs scripts is rendered
+ * per request (root layout reads `x-nonce`) so the nonce in the policy matches the tags Next
+ * emits — no `'unsafe-inline'` on script-src.
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -45,14 +40,10 @@ export function proxy(request: NextRequest) {
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const nodeEnv = process.env.NODE_ENV ?? 'production';
-  // Development always uses a nonce (and the dev server's websocket). Production marketing
-  // pages are static or ISR, so a nonce baked into cached HTML would not match the next request.
-  const variant = nodeEnv !== 'production' || isAppShell(pathname) ? 'nonce' : 'public';
   const csp = contentSecurityPolicy({
     nonce,
     nodeEnv,
     apiOrigin: process.env.NEXT_PUBLIC_API_ORIGIN,
-    variant,
   });
 
   const requestHeaders = new Headers(request.headers);
@@ -60,9 +51,8 @@ export function proxy(request: NextRequest) {
   requestHeaders.set('Content-Security-Policy', csp);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', csp);
-  if (isAppShell(pathname)) {
-    response.headers.set('Cache-Control', 'private, no-store');
-  }
+  // HTML is per-request (nonce). Must not be served from a CDN cache with a stale CSP.
+  response.headers.set('Cache-Control', 'private, no-store');
   return response;
 }
 

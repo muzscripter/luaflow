@@ -2,6 +2,7 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { ScrollReset } from '@/components/scroll-reset';
 import { siteUrl } from '@/lib/site-url';
@@ -35,10 +36,11 @@ export const viewport: Viewport = {
   colorScheme: 'dark',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
-  // No request data here. Reading headers() would opt every page into dynamic rendering and
-  // Cache-Control: no-store, which stops the CDN from caching the marketing site. The dashboard
-  // theme script lives in the app layout, where a per-request CSP nonce is available.
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Reading the per-request nonce opts every page into dynamic rendering so Next can stamp the
+  // same nonce on its script tags. That lets CSP drop script 'unsafe-inline' site-wide.
+  // Static assets under /_next/static remain cached; HTML is not.
+  await headers();
   return (
     // The dashboard sets data-theme on <html> before hydration, from the saved choice.
     <html lang="en" suppressHydrationWarning>
