@@ -164,6 +164,15 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  apps/cli:
+    devDependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   apps/roblox-sdk:
     devDependencies:
       '@luaflow/contracts':
@@ -175,6 +184,9 @@ importers:
 
   apps/studio-plugin:
     devDependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@luaflow/guardian':
         specifier: workspace:*
         version: link:../../packages/guardian

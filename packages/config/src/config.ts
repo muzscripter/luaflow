@@ -1,5 +1,20 @@
 import { z } from 'zod';
 
+const LimitEntrySchema = z
+  .object({
+    games: z.number().int().min(0).max(100_000).nullable().optional(),
+    studios: z.number().int().min(0).max(1_000).nullable().optional(),
+  })
+  .strict();
+const PlanLimitsOverrideSchema = z
+  .object({
+    FREE: LimitEntrySchema.optional(),
+    CREATOR: LimitEntrySchema.optional(),
+    STUDIO: LimitEntrySchema.optional(),
+    STUDIO_PRO: LimitEntrySchema.optional(),
+  })
+  .strict();
+
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const commaList = z.string().transform((value) =>
@@ -142,6 +157,25 @@ const EnvSchema = z.object({
   // Limited demo experience (separate from Early Access invite-only). Off until enabled.
   DEMO_ENABLED: booleanString.default(false),
   DEMO_AI_JOB_CAP: z.coerce.number().int().min(1).max(100).default(5),
+  /**
+   * Overrides the per-plan game and studio limits, as JSON, e.g.
+   * {"FREE":{"games":1,"studios":1},"CREATOR":{"games":5,"studios":3}}; null means no limit.
+   */
+  PLAN_LIMITS_OVERRIDE: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      try {
+        return PlanLimitsOverrideSchema.parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'PLAN_LIMITS_OVERRIDE must be JSON like {"FREE":{"games":1,"studios":1}}',
+        });
+        return z.NEVER;
+      }
+    }),
   DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
@@ -218,6 +252,13 @@ export interface AppConfig {
     marketSource: 'roblox' | 'demo' | 'off';
   };
   billing: {
+    /** Per-plan game and studio limits that replace the plan catalog's. */
+    planLimitsOverride: Partial<
+      Record<
+        'FREE' | 'CREATOR' | 'STUDIO' | 'STUDIO_PRO',
+        { games?: number | null; studios?: number | null }
+      >
+    >;
     metering: boolean;
     emails: boolean;
     creditMarkup: number;
@@ -459,6 +500,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       marketSource: env.MARKET_SOURCE,
     },
     billing: {
+      planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,
