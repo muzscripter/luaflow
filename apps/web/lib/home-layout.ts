@@ -26,6 +26,11 @@ function writeJson(key: string, value: unknown): void {
 export const HOME_CARDS = [
   { id: 'kpis', label: 'Work this week', question: 'How is it doing?' },
   { id: 'games', label: 'Games', question: 'How is it doing?' },
+  {
+    id: 'market',
+    label: 'Market trend insights',
+    question: 'What changed across tracked Roblox games?',
+  },
   { id: 'signals', label: 'Game signals', question: 'What changed?' },
   { id: 'attention', label: 'Needs attention', question: 'Why · what should we focus on?' },
   { id: 'runs', label: 'Running now', question: 'What is the Coordinator monitoring?' },

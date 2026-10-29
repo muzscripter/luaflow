@@ -6,6 +6,7 @@ import {
   type MarketGenreDto,
   type MarketQuery,
   type MarketResponse,
+  type MarketTrendInsights,
   type MarketStudioDto,
 } from '@luaflow/contracts';
 import type { DatabaseClient } from '@luaflow/db';
@@ -250,6 +251,72 @@ export class MarketService {
         return studio;
       })
       .sort((a, b) => b.avg7 - a.avg7);
+  }
+
+  /** Reads stored observations only. Never calls a discovery source or substitutes demo data. */
+  async trendInsights(): Promise<MarketTrendInsights> {
+    const now = this.clock();
+    const real = { hiddenAt: null, isDemo: false } as const;
+    const fresh = { ...real, sampledAt: { gt: new Date(now.getTime() - 3_600_000) } };
+    const [tracked, freshGames, latest, top, rising, genres] = await Promise.all([
+      this.db.marketUniverse.count({ where: real }),
+      this.db.marketUniverse.count({ where: { ...fresh, playing: { not: null } } }),
+      this.db.marketUniverse.findFirst({
+        where: real,
+        orderBy: { sampledAt: { sort: 'desc', nulls: 'last' } },
+      }),
+      this.db.marketUniverse.findMany({
+        where: { ...fresh, playing: { not: null } },
+        orderBy: [{ playing: 'desc' }, { universeId: 'asc' }],
+        take: 10,
+      }),
+      this.db.marketUniverse.findMany({
+        where: {
+          ...real,
+          sampledAt: { gt: new Date(now.getTime() - DAY_MS) },
+          coverage7: { gte: MIN_COVERAGE },
+          avg7: { gte: RISING_FLOOR },
+          prior7: { gt: 0 },
+        },
+        orderBy: { avg7: 'desc' },
+        take: CANDIDATES,
+      }),
+      this.db.marketUniverse.groupBy({
+        by: ['genre'],
+        where: {
+          ...real,
+          sampledAt: { gt: new Date(now.getTime() - DAY_MS) },
+          genre: { not: null },
+          coverage7: { gte: MIN_COVERAGE },
+          avg7: { not: null },
+          prior7: { gt: 0 },
+        },
+        _sum: { avg7: true, prior7: true },
+        _count: { _all: true },
+      }),
+    ]);
+    return {
+      observedAt: latest?.sampledAt?.toISOString() ?? null,
+      tracked,
+      freshGames,
+      top: top.map((u) => gameDto(u, now)),
+      rising: rising
+        .filter((u) => (u.avg7 ?? 0) > (u.prior7 ?? 0))
+        .sort(
+          (a, b) =>
+            growthScore(b.avg7 ?? 0, b.prior7 ?? 0) - growthScore(a.avg7 ?? 0, a.prior7 ?? 0),
+        )
+        .slice(0, 5)
+        .map((u) => gameDto(u, now)),
+      genres: genres
+        .map((g) => ({
+          genre: g.genre ?? '',
+          games: g._count._all,
+          avg7: g._sum.avg7 ?? 0,
+          change7: percentChange(g._sum.avg7, g._sum.prior7),
+        }))
+        .sort((a, b) => b.avg7 - a.avg7),
+    };
   }
 
   private async genres(now: Date): Promise<MarketGenreDto[]> {

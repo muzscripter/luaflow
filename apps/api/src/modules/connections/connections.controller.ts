@@ -82,10 +82,27 @@ export class ConnectionsController {
     @Auth() auth: RequestAuth,
     @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
     @Body(new ZodValidationPipe(StartOAuthRequestSchema)) body: StartOAuthRequest,
+    @Req() request: FastifyRequest,
     @Meta() meta: RequestMeta,
   ): Promise<StartOAuthResponse> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    return this.connections.startOAuth(ctx, auth.sessionId, body, meta);
+    return this.connections.startOAuth(
+      ctx,
+      auth.sessionId,
+      body,
+      meta,
+      `${this.callbackOrigin(request)}/v1/connections/roblox/oauth/callback`,
+    );
+  }
+
+  private callbackOrigin(request: FastifyRequest): string {
+    return this.allowedOrigin(request) ?? new URL(this.config.roblox.redirectUri).origin;
+  }
+
+  /** The allow-listed site host the request came through, if the web proxy named one. */
+  private allowedOrigin(request: FastifyRequest): string | null {
+    const origin = request.headers['x-shiplua-origin'];
+    return typeof origin === 'string' && this.config.webOrigins.includes(origin) ? origin : null;
   }
 
   /**
@@ -111,7 +128,11 @@ export class ConnectionsController {
         target = '/app?connection_error=failed';
       }
     }
-    await reply.redirect(new URL(target, this.config.appUrl).toString(), 303);
+    // Back to the host the flow started on; otherwise the app, never the API host.
+    await reply.redirect(
+      new URL(target, this.allowedOrigin(request) ?? this.config.appUrl).toString(),
+      303,
+    );
   }
 
   @Post('orgs/:orgId/connections/api-keys')

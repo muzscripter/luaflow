@@ -16,7 +16,11 @@ const EnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   // Exact origins allowed to call the API with credentials (the web app).
-  WEB_ORIGINS: commaList.pipe(z.array(z.url()).min(1)),
+  WEB_ORIGINS: z
+    .string()
+    .default('https://shiplua.com,https://luaflow-web.onrender.com')
+    .pipe(commaList)
+    .pipe(z.array(z.url()).min(1)),
   // Number of trusted reverse proxies in front of the API (for client IP resolution).
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   SESSION_COOKIE_SECURE: booleanString.default(true),
@@ -34,6 +38,8 @@ const EnvSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Base URL of the web app, used in emailed links. Defaults to the first WEB_ORIGINS entry.
   APP_URL: z.url().optional(),
+  // Compatibility name for deployments that use WEB_URL for public links.
+  WEB_URL: z.url().optional(),
   // Outbound email. Without SMTP_URL, production cannot send mail and development writes
   // messages to DEV_MAIL_DIR instead of delivering them.
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
@@ -196,6 +202,7 @@ export interface AppConfig {
     clientId: string | undefined;
     clientSecret: string | undefined;
     redirectUri: string;
+    allowedRedirectUris: readonly string[];
     apiBaseUrl: string;
     /** True once the owner confirms Roblox finished OAuth app review. */
     oauthReviewed: boolean;
@@ -287,7 +294,16 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (env.SMTP_URL && !env.MAIL_FROM) {
     problems.push('MAIL_FROM: required when SMTP_URL is set');
   }
-  const appUrl = new URL(env.APP_URL ?? env.WEB_ORIGINS[0] ?? 'http://localhost:3000').origin;
+  const configuredAppUrl = new URL(
+    env.APP_URL ??
+      env.WEB_URL ??
+      (isProduction ? 'https://shiplua.com' : env.WEB_ORIGINS[0]) ??
+      'http://localhost:3000',
+  ).origin;
+  const appUrl =
+    isProduction && configuredAppUrl === 'https://luaflow-web.onrender.com'
+      ? 'https://shiplua.com'
+      : configuredAppUrl;
   if (isProduction && !appUrl.startsWith('https://')) {
     problems.push('APP_URL: must use https in production');
   }
@@ -324,7 +340,14 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       'ROBLOX_OAUTH_CLIENT_ID / ROBLOX_OAUTH_CLIENT_SECRET: required for ROBLOX_ADAPTER=http',
     );
   }
-  const apiPublicUrl = new URL(env.API_PUBLIC_URL ?? `http://localhost:${env.API_PORT}`).origin;
+  const configuredApiPublicUrl = new URL(
+    env.API_PUBLIC_URL ??
+      (isProduction ? 'https://shiplua.com' : `http://localhost:${env.API_PORT}`),
+  ).origin;
+  const apiPublicUrl =
+    isProduction && configuredApiPublicUrl === 'https://luaflow-web.onrender.com'
+      ? 'https://shiplua.com'
+      : configuredApiPublicUrl;
   const assistantProvider =
     env.ASSISTANT_PROVIDER ?? (env.ANTHROPIC_API_KEY ? 'anthropic' : isProduction ? 'off' : 'mock');
   if (assistantProvider === 'mock' && isProduction) {
@@ -406,7 +429,12 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     api: { host: env.API_HOST, port: env.API_PORT, trustProxyHops: env.TRUST_PROXY_HOPS },
     databaseUrl: env.DATABASE_URL,
     redisUrl: env.REDIS_URL,
-    webOrigins: Object.freeze(env.WEB_ORIGINS.map((origin) => new URL(origin).origin)),
+    webOrigins: Object.freeze([
+      ...new Set([
+        ...env.WEB_ORIGINS.map((origin) => new URL(origin).origin),
+        ...(isProduction ? ['https://shiplua.com', 'https://luaflow-web.onrender.com'] : []),
+      ]),
+    ]),
     session: {
       cookieSecure: env.SESSION_COOKIE_SECURE,
       ttlDays: env.SESSION_TTL_DAYS,
@@ -428,6 +456,12 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       clientId: env.ROBLOX_OAUTH_CLIENT_ID,
       clientSecret: env.ROBLOX_OAUTH_CLIENT_SECRET,
       redirectUri,
+      allowedRedirectUris: [
+        ...new Set([
+          ...env.WEB_ORIGINS.map((origin) => new URL(origin).origin),
+          ...(isProduction ? ['https://shiplua.com', 'https://luaflow-web.onrender.com'] : []),
+        ]),
+      ].map((origin) => `${origin}/v1/connections/roblox/oauth/callback`),
       apiBaseUrl: env.ROBLOX_API_BASE_URL,
       oauthReviewed: env.ROBLOX_OAUTH_REVIEWED,
     },

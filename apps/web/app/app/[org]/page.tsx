@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { SamplePreview } from '@/components/app/sample-preview';
 import { HomeCustomize } from '@/components/app/home-customize';
 import { SetupChecklist } from '@/components/app/setup-checklist';
+import { MarketTrendCard } from '@/components/market/trend-insights';
 import { Signals } from '@/components/insights/signals';
 import { EmptyState } from '@/components/states';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
@@ -59,7 +60,14 @@ import { UpdateNotice } from '@/components/app/update-notice';
 
 /** Cards that sit in the main column vs the right rail. Order within each column follows prefs. */
 const MAIN_CARDS = new Set<HomeCardId>(['games', 'proposals', 'attention', 'signals', 'releases']);
-const RAIL_CARDS = new Set<HomeCardId>(['myWork', 'activity', 'conversations', 'runs', 'workload']);
+const RAIL_CARDS = new Set<HomeCardId>([
+  'myWork',
+  'activity',
+  'conversations',
+  'runs',
+  'workload',
+  'market',
+]);
 
 export default function CommandCenterPage() {
   const { org } = useOrg();
@@ -164,6 +172,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
     conversations: <RecentConversations />,
     runs: <ActiveRuns />,
     workload: <Workload rows={data.workload} />,
+    market: <MarketTrendCard />,
   };
 
   return (

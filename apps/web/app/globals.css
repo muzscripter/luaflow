@@ -799,22 +799,25 @@ html[data-theme='light'] .btn-primary:hover {
   background-color: var(--color-brand-hover);
 }
 
-/* Light theme: the frame is shipLua blue and the sidebar reads white on it. */
+/* Keep navigation dark in both themes; the page panel may still use the light palette. */
 html[data-theme='light'] .app-frame {
-  background: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+  background: #050506;
 }
-html[data-theme='light'] .app-sidebar {
-  --color-fg: #ffffff;
-  --color-fg-2: rgb(255 255 255 / 0.86);
-  --color-fg-3: rgb(255 255 255 / 0.72);
-  --color-fg-4: rgb(255 255 255 / 0.55);
-  --color-accent: #ffffff;
-  --color-bg-subtle: rgb(255 255 255 / 0.1);
-  --color-surface: rgb(255 255 255 / 0.12);
-  --color-surface-2: rgb(255 255 255 / 0.16);
-  --color-surface-3: rgb(255 255 255 / 0.22);
-  --color-line: rgb(255 255 255 / 0.2);
-  --color-line-strong: rgb(255 255 255 / 0.3);
+.app-sidebar {
+  color-scheme: dark;
+  --color-bg: #09090b;
+  --color-fg: #f4f4f5;
+  --color-fg-2: #a1a1aa;
+  --color-fg-3: #71717a;
+  --color-fg-4: #52525b;
+  --color-accent: #93a4f4;
+  --color-bg-subtle: #0d0d10;
+  --color-surface: #111114;
+  --color-surface-2: #18181b;
+  --color-surface-3: #1f1f23;
+  --color-line: #222226;
+  --color-line-strong: #2e2e33;
+  background: #050506;
 }
 
 /*
@@ -878,7 +881,7 @@ html[data-theme='light'] .app-noise:not(.app-frame) {
 html[data-theme='light'] .app-frame.app-noise {
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+    linear-gradient(#050506, #050506);
 }
 html[data-theme='dark'] .app-panel {
   --color-bg-subtle: rgb(255 255 255 / 0.018);

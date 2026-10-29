@@ -1147,10 +1147,13 @@ export class PlatformAdminService {
         email: invite.email,
         uses: invite.uses,
         maxUses: invite.maxUses,
+        credits: invite.credits,
+        orgId: invite.orgId,
+        role: invite.role,
         expiresAt: invite.expiresAt?.toISOString() ?? null,
         active:
           invite.revokedAt === null &&
-          invite.uses === 0 &&
+          invite.uses < invite.maxUses &&
           (invite.expiresAt === null || invite.expiresAt > now),
         revoked: invite.revokedAt !== null,
         createdAt: invite.createdAt.toISOString(),
@@ -1208,9 +1211,36 @@ export class PlatformAdminService {
   /** Returns the code and link once; only the code's hash is stored. */
   async createAccessInvite(
     admin: PlatformAdmin,
-    input: { label: string; email: string | null; maxUses: number; expiresInDays: number | null },
+    input: {
+      label: string;
+      email: string | null;
+      maxUses: number;
+      expiresInDays: number | null;
+      credits?: number;
+      orgId?: string | null;
+      role?: 'ADMIN' | 'PROJECT_MANAGER' | 'DEVELOPER' | 'ANALYST' | 'VIEWER';
+    },
     request: RequestMeta = {},
   ): Promise<{ id: string; code: string; link: string }> {
+    if (
+      !Number.isInteger(input.maxUses) ||
+      input.maxUses < 1 ||
+      input.maxUses > 10000 ||
+      !Number.isInteger(input.credits ?? 0) ||
+      (input.credits ?? 0) < 0 ||
+      (input.credits ?? 0) > 1000000
+    ) {
+      throw new AppError('validation_failed', 'Enter valid signup and credit limits.');
+    }
+    if (
+      input.orgId &&
+      !(await this.db.organization.findFirst({
+        where: { id: input.orgId, deletedAt: null },
+        select: { id: true },
+      }))
+    ) {
+      throw new AppError('not_found', 'Target studio not found.');
+    }
     // 160 random bits; even the stored four-character preview leaves 140 bits unknown.
     const code = `INV-${randomCode(32)}`;
     const id = uuidv7();
@@ -1223,7 +1253,10 @@ export class PlatformAdminService {
           prefix: code.slice(0, 8),
           label: input.label,
           email: input.email,
-          maxUses: 1,
+          maxUses: input.maxUses,
+          credits: input.credits ?? 0,
+          orgId: input.orgId ?? null,
+          role: input.role ?? 'DEVELOPER',
           expiresAt: input.expiresInDays
             ? new Date(now.getTime() + input.expiresInDays * DAY_MS)
             : null,
@@ -1237,7 +1270,14 @@ export class PlatformAdminService {
           action: 'admin.access_invite_created',
           targetType: 'access_invite',
           targetId: id,
-          metadata: { label: input.label, forEmail: input.email !== null, maxUses: 1 },
+          metadata: {
+            label: input.label,
+            forEmail: input.email !== null,
+            maxUses: input.maxUses,
+            credits: input.credits ?? 0,
+            orgId: input.orgId ?? null,
+            role: input.role ?? 'DEVELOPER',
+          },
           request,
         },
         tx,

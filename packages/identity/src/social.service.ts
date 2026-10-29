@@ -33,6 +33,7 @@ interface FlowState {
   i: 'login' | 'link';
   u?: string;
   next: string;
+  r?: string;
   exp: number;
 }
 
@@ -107,10 +108,12 @@ export class SocialSignInService {
   begin(
     providerId: IdentityProviderId,
     intent: { kind: 'login'; next: string } | { kind: 'link'; userId: string; next: string },
+    redirectUri?: string,
   ): { url: string; cookie: string; maxAgeSeconds: number } {
     const provider = this.provider(providerId);
     const flow: FlowState = {
       p: providerId,
+      ...(redirectUri ? { r: redirectUri } : {}),
       s: generateToken(24),
       n: generateToken(24),
       v: generateToken(48),
@@ -121,6 +124,7 @@ export class SocialSignInService {
     };
     return {
       url: provider.authorizationUrl({
+        redirectUri,
         state: flow.s,
         nonce: flow.n,
         codeChallenge: challengeOf(flow.v),
@@ -160,7 +164,7 @@ export class SocialSignInService {
     }
     let profile: ExternalProfile;
     try {
-      profile = await this.provider(input.provider).complete(input.code, flow.v, flow.n);
+      profile = await this.provider(input.provider).complete(input.code, flow.v, flow.n, flow.r);
     } catch {
       throw new SocialSignInError('oauth_failed', next);
     }

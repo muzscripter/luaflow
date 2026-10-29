@@ -104,6 +104,7 @@ export class RobloxApiError extends Error {
 }
 
 export interface AuthorizationRequest {
+  redirectUri?: string | undefined;
   state: string;
   nonce: string;
   codeChallenge: string;
@@ -121,7 +122,7 @@ export interface RobloxPort {
   readonly label: string;
   readonly isMock: boolean;
   authorizationUrl(request: AuthorizationRequest): string;
-  exchangeCode(code: string, codeVerifier: string): Promise<OAuthTokens>;
+  exchangeCode(code: string, codeVerifier: string, redirectUri?: string): Promise<OAuthTokens>;
   refresh(refreshToken: string): Promise<OAuthTokens>;
   revoke(refreshToken: string): Promise<void>;
   /** Validates signature, issuer, audience and expiry. The caller checks the nonce. */

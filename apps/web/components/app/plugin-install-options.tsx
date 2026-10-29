@@ -12,7 +12,15 @@ import { PLUGIN_FOLDERS, installCommands } from '@/lib/studio';
  */
 export function PluginInstallOptions() {
   const [origin, setOrigin] = useState<string | null>(null);
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(
+    () =>
+      setOrigin(
+        window.location.hostname === 'luaflow-web.onrender.com'
+          ? 'https://shiplua.com'
+          : window.location.origin,
+      ),
+    [],
+  );
   if (!origin) return null;
   const commands = installCommands(origin);
   return (

@@ -56,7 +56,7 @@ describe('studio install', () => {
     const behindProxy = new Request('https://localhost:3000/studio/install.ps1', {
       headers: { host: 'luaflow-web.onrender.com', 'x-forwarded-proto': 'https' },
     });
-    expect(publicOrigin(behindProxy)).toBe('https://luaflow-web.onrender.com');
+    expect(publicOrigin(behindProxy)).toBe('https://shiplua.com');
     const forwarded = new Request('http://localhost:3000/x', {
       headers: {
         'x-forwarded-host': 'app.example, proxy.internal',

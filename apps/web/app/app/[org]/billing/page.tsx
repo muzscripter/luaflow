@@ -3,7 +3,8 @@
 import type { BillingOverviewDto, GiftCodeDto, MeterPurposeDto } from '@luaflow/contracts';
 import { Check, Gift } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { pendingBetaCode, clearPendingBetaCode } from '@/components/auth/beta-code-field';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -376,23 +377,46 @@ function SpendLimitPanel({ data }: { data: BillingOverviewDto }) {
 function RedeemPanel() {
   const { org, csrfToken } = useOrg();
   const { redeem } = useBillingMutations(org.id, csrfToken);
+  const [savedCode, setSavedCode] = useState('');
+  useEffect(() => {
+    setSavedCode(pendingBetaCode());
+    if (window.location.hash === '#redeem') document.getElementById('redeem')?.scrollIntoView();
+  }, []);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const code = formText(new FormData(form), 'code');
-    redeem.mutate(code, { onSuccess: () => form.reset() });
+    redeem.mutate(code, {
+      onSuccess: () => {
+        form.reset();
+        setSavedCode('');
+        clearPendingBetaCode();
+      },
+    });
   }
 
   const result = redeem.data;
   return (
     <Panel
-      title="Redeem a code"
+      title={
+        <span id="redeem" className="scroll-mt-24">
+          Redeem a code
+        </span>
+      }
       description="Gift codes (GIFT-…) add a plan or credits. Voucher and beta codes from the shipLua team add promotional credits, one per studio."
     >
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
         <Field label="Code" htmlFor="redeem-code">
-          <Input id="redeem-code" name="code" autoComplete="off" required className="w-56" />
+          <Input
+            key={savedCode}
+            defaultValue={savedCode}
+            id="redeem-code"
+            name="code"
+            autoComplete="off"
+            required
+            className="w-56"
+          />
         </Field>
         <Button type="submit" disabled={redeem.isPending}>
           Redeem
