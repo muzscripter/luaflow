@@ -211,7 +211,7 @@ async function main(argv: string[]): Promise<number> {
         data.status.credits.spentThisPeriod,
         data.status.credits.monthlyIncluded ?? 0,
       );
-      if (warning) say(warning);
+      if (warning) warn(warning);
       for (const row of data.usage.byPurpose)
         say(`${row.label}: ${row.credits} credits · ${row.jobs} jobs`);
       for (const row of data.usage.events)

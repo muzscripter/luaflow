@@ -1,4 +1,5 @@
-import { automationEnabled, brandedModelName, policyFor, planPolicy } from './plan-policy.js';
+import { automationEnabled, brandedModelName, policyFor } from './plan-policy.js';
+import type { AccountLimitOverrides } from './account-limits.js';
 import type { AiTermsOverrides } from './ai-access.js';
 import { createHash } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
@@ -99,6 +100,7 @@ export interface BillingServiceOptions {
   /** Limited demo experience is available on this server (separate from Early Access). */
   /** Per-plan hosted-AI terms (AI_PLAN_TERMS), shown on the pricing page. */
   aiTerms?: AiTermsOverrides;
+  accountLimits?: AccountLimitOverrides;
   demoEnabled?: boolean;
   /** How long startDemo() lasts when demo is enabled. */
   demoDurationDays?: number;
@@ -188,23 +190,7 @@ export class BillingService {
         mode: stripe?.mode ?? null,
         portal: stripe !== null && account.stripeCustomerId !== null,
       },
-      plans: PLANS.map((plan) => {
-        const freeAuditAllowance = this.options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
-        const resolved = entitlementsForPlan(plan.id, {
-          freeAuditAllowance:
-            plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
-        });
-        return {
-          id: plan.id,
-          name: planPolicy(plan.id).name,
-          priceUsdMonthly: plan.priceUsdMonthly,
-          monthlyCredits: plan.monthlyCredits,
-          summary: plan.summary,
-          highlights: [...plan.highlights],
-          limits: { ...resolved.limits },
-          purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
-        };
-      }),
+      plans: this.catalog().plans,
       packs: TOP_UP_PACKS.filter((pack): pack is typeof pack & { id: CreditPackId } =>
         (CREDIT_PACKS as readonly string[]).includes(pack.id),
       ).map((pack) => ({
@@ -259,6 +245,7 @@ export class BillingService {
     }
     return buildPublicCatalog({
       purchasable,
+      accountLimits: this.options.accountLimits,
       freeAuditAllowance: this.options.freeAuditAllowance,
       demoEnabled: this.options.demoEnabled,
       ...(this.options.aiTerms ? { aiTerms: this.options.aiTerms } : {}),
@@ -318,7 +305,6 @@ export class BillingService {
     const memberships = await this.db.membership.findMany({
       where: { userId },
       select: { orgId: true },
-      take: 50,
     });
     let best: BillingPlan = 'FREE';
     let demo = false;

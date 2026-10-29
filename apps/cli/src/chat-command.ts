@@ -1,3 +1,4 @@
+import { creditUsageWarning } from '@luaflow/contracts/credit-usage';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import type { AiModeDto } from '@luaflow/contracts';
@@ -27,6 +28,12 @@ export async function aiCommand(remote: Remote, sub?: string, arg?: string): Pro
     return 0;
   }
   const status = await remote.aiStatus();
+  const warning = creditUsageWarning(
+    status.credits.available,
+    status.credits.spentThisPeriod,
+    status.credits.monthlyIncluded ?? 0,
+  );
+  if (warning) warn(warning);
   say(
     `AI mode: ${status.mode} · plan ${status.plan.name} · ${status.hostedModelName ?? status.hostedModel ?? 'own key'}`,
   );
@@ -71,6 +78,12 @@ export async function chatCommand(
   interactive = process.stdin.isTTY === true,
 ): Promise<number> {
   const status = await remote.aiStatus();
+  const warning = creditUsageWarning(
+    status.credits.available,
+    status.credits.spentThisPeriod,
+    status.credits.monthlyIncluded ?? 0,
+  );
+  if (warning) warn(warning);
   if (!status.access.allowed) {
     warn(status.access.reason ?? 'shiplua chat is not available on this plan.');
     return 1;

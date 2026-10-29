@@ -50,7 +50,7 @@ export function cliAccess(
   const lowest = PLANS.find((plan) => aiTermsFor(plan.id, overrides).cliChat);
   return {
     allowed: false,
-    reason: `shiplua chat is for beta testers and the ${lowest?.name ?? 'Pro'} plan and up. The Studio plugin and MCP still work on ${planById(input.plan).name}.`,
+    reason: `shiplua chat is for beta testers and the ${lowest ? planById(lowest.id).name : 'Pro'} plan and up. The Studio plugin and MCP still work on ${planById(input.plan).name}.`,
   };
 }
 

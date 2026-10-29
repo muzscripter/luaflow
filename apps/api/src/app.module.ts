@@ -433,6 +433,7 @@ class CoreModule {
               demoEnabled: deps.config.billing.demoEnabled,
               demoDurationDays: deps.config.billing.demoDurationDays,
               aiTerms: deps.config.billing.aiTerms,
+              accountLimits: deps.config.billing.planLimitsOverride,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
               notices: postInboxNotice,

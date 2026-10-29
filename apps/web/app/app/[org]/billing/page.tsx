@@ -1,6 +1,7 @@
 'use client';
 
 import { creditUsageCsv, creditUsageWarning } from '@luaflow/contracts';
+import { UpgradeButton } from '@/components/app/account-allowance';
 import { AutomationControls } from '@/components/app/plan-policy-status';
 import type { BillingOverviewDto, GiftCodeDto, MeterPurposeDto } from '@luaflow/contracts';
 import { Check, Gift } from 'lucide-react';
@@ -19,7 +20,6 @@ import { Panel, Tag } from '@/components/ui/misc';
 import { PaymentMethodsList, PlanSummary, shortDate } from '@/components/billing/plan-summary';
 import { ApiError } from '@/lib/api';
 import {
-  PLAN_NAMES,
   useBillingLedger,
   useBillingMutations,
   useBillingOverview,
@@ -121,7 +121,7 @@ function Billing() {
               {data.canManage && data.gifts.enabled ? (
                 <GiftsPanel data={data} confirming={params.get('gift') === 'returned'} />
               ) : null}
-              {data.canManage ? <RedeemPanel /> : null}
+              {data.canManage ? <RedeemPanel data={data} /> : null}
               <ReferralPanel />
               {data.canManage ? <SpendLimitPanel data={data} /> : null}
               <AutomationControls />
@@ -204,7 +204,9 @@ function PaymentMethodsPanel({ data }: { data: BillingOverviewDto }) {
 function CreditsPanel({ data }: { data: BillingOverviewDto }) {
   const { balances } = data;
   const allowance = data.plans.find((plan) => plan.id === data.effectivePlan)?.monthlyCredits ?? 0;
-  const warning = creditUsageWarning(balances.total, data.spentThisPeriod, allowance);
+  const warning = data.staffAccess
+    ? null
+    : creditUsageWarning(balances.total, data.spentThisPeriod, allowance);
   const parts = [
     { label: 'Included this month', value: balances.monthly },
     { label: 'Promotional', value: balances.promo },
@@ -217,9 +219,12 @@ function CreditsPanel({ data }: { data: BillingOverviewDto }) {
       description="Credits pay only for hosted AI, metered from tokens at the configured rate. Other tools stay available at zero credits."
     >
       {warning ? (
-        <p role="status" className="mb-3 text-sm text-warn">
-          {warning}
-        </p>
+        <div className="mb-3 space-y-2">
+          <p role="status" className="text-sm text-warn">
+            {warning}
+          </p>
+          <UpgradeButton label="Upgrade for more AI credits" />
+        </div>
       ) : null}
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {parts.map((part) => (
@@ -410,7 +415,7 @@ function SpendLimitPanel({ data }: { data: BillingOverviewDto }) {
   );
 }
 
-function RedeemPanel() {
+function RedeemPanel({ data }: { data: BillingOverviewDto }) {
   const { org, csrfToken } = useOrg();
   const { redeem } = useBillingMutations(org.id, csrfToken);
   const [savedCode, setSavedCode] = useState('');
@@ -461,7 +466,7 @@ function RedeemPanel() {
       {result ? (
         <p role="status" className="mt-3 text-sm text-fg-2">
           {result.kind === 'plan'
-            ? `This studio is on ${PLAN_NAMES[result.plan]} until ${shortDate(result.until)}.`
+            ? `This studio is on ${data.plans.find((plan) => plan.id === result.plan)?.name ?? result.plan} until ${shortDate(result.until)}.`
             : `Added ${formatNumber(result.credits)} credits, valid until ${shortDate(result.expiresAt)}.`}
         </p>
       ) : null}
@@ -479,9 +484,9 @@ const GIFT_STATUS: Record<GiftCodeDto['status'], string> = {
   REVOKED: 'Refunded',
 };
 
-function giftLabel(gift: GiftCodeDto): string {
+function giftLabel(gift: GiftCodeDto, plans: BillingOverviewDto['plans']): string {
   return gift.kind === 'PLAN' && gift.plan
-    ? `${PLAN_NAMES[gift.plan]}, ${gift.months} month${gift.months === 1 ? '' : 's'}`
+    ? `${plans.find((plan) => plan.id === gift.plan)?.name ?? gift.plan}, ${gift.months} month${gift.months === 1 ? '' : 's'}`
     : `${formatNumber(gift.credits ?? 0)} credits`;
 }
 
@@ -572,7 +577,7 @@ function GiftsPanel({ data, confirming }: { data: BillingOverviewDto; confirming
           {gifts.data.map((gift) => (
             <li key={gift.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
               <span className="min-w-0 flex-1">
-                <span className="block text-sm">{giftLabel(gift)}</span>
+                <span className="block text-sm">{giftLabel(gift, data.plans)}</span>
                 <span className="block text-xs text-fg-3">
                   {GIFT_STATUS[gift.status]} · bought {shortDate(gift.createdAt)}
                   {gift.redeemedAt ? ` · redeemed ${shortDate(gift.redeemedAt)}` : ''}
@@ -657,6 +662,9 @@ function UsagePanel() {
         <p className="text-sm text-fg-3">No hosted AI jobs have used credits yet.</p>
       ) : (
         <>
+          <p className="mb-3 text-xs text-fg-3">
+            Last 30 days, up to 1,000 AI jobs. CSV contains the listed jobs.
+          </p>
           <Button
             size="sm"
             variant="secondary"
@@ -723,7 +731,10 @@ function UsagePanel() {
               {usage.data.events.map((event) => (
                 <tr key={event.id} className="border-t border-line">
                   <td className="py-1.5 text-fg-2">{formatDateTime(event.createdAt)}</td>
-                  <td className="py-1.5">{event.label}</td>
+                  <td className="py-1.5">
+                    {event.label}
+                    <span className="block text-xs text-fg-3">{event.model}</span>
+                  </td>
                   <td className="py-1.5 text-right tabular-nums">{event.credits}</td>
                 </tr>
               ))}

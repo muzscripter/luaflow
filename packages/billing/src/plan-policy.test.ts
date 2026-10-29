@@ -74,9 +74,9 @@ describe('plan limits v1', () => {
     });
   });
 
-  it('allows the fourteenth UTC day and refuses older history', () => {
+  it('allows fourteen completed UTC days and the partial current day', () => {
     const now = new Date('2026-10-29T23:00:00Z');
-    expect(() => assertHistory('2026-10-16', 14, now)).not.toThrow();
-    expect(() => assertHistory('2026-10-15', 14, now)).toThrow('Upgrade to use');
+    expect(() => assertHistory('2026-10-15', 14, now)).not.toThrow();
+    expect(() => assertHistory('2026-10-14', 14, now)).toThrow('Upgrade to use');
   });
 });

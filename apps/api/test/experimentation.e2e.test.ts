@@ -278,6 +278,20 @@ describe('experimentation API', () => {
     expect(own.statusCode).toBe(200);
     expect(own.json<{ estimatedDays: number | null }>().estimatedDays).toBeNull();
     // B's own experience with A's ids.
+    await withTenant(t.db, b.orgId, (tx) =>
+      tx.billingAccount.update({
+        where: { orgId: b.orgId },
+        data: { plan: 'FREE', status: 'NONE' },
+      }),
+    );
+    const foreignDecision = await call(
+      t,
+      b.owner,
+      'POST',
+      `${b.base}/experiments/${experimentId}/decision`,
+      { decision: 'INCONCLUSIVE', variantKey: null, note: null },
+    );
+    expect(foreignDecision.statusCode, foreignDecision.body).toBe(404);
     expect((await call(t, b.owner, 'GET', `${b.base}/segments/${segmentId}`)).statusCode).toBe(404);
     expect(
       (await call(t, b.owner, 'GET', `${b.base}/experiments/${experimentId}`)).statusCode,

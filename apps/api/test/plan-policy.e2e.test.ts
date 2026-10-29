@@ -1,3 +1,5 @@
+import { withTenant } from '@luaflow/db';
+import { uuidv7 } from '@luaflow/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.js';
 
@@ -50,6 +52,48 @@ describe('plan policy API', () => {
     });
     expect(refused.statusCode).toBe(402);
     expect(refused.json()).toMatchObject({ error: { code: 'plan_limit_reached' } });
+  });
+
+  it('counts every owned studio when configured limits exceed the old 50-studio lookup', async () => {
+    const owner = await signup(t);
+    const ids = Array.from({ length: 51 }, () => uuidv7());
+    await t.db.organization.createMany({
+      data: ids.map((id) => ({ id, name: 'Existing studio', slug: `existing-${id}` })),
+    });
+    await t.db.membership.createMany({
+      data: ids.map((orgId) => ({
+        id: uuidv7(),
+        orgId,
+        userId: owner.userId,
+        role: 'OWNER' as const,
+      })),
+    });
+    for (const orgId of ids) {
+      await withTenant(t.db, orgId, (tx) =>
+        tx.project.create({
+          data: { id: uuidv7(), orgId, name: 'Existing game', createdById: owner.userId },
+        }),
+      );
+    }
+    const last = ids.at(-1)!;
+    await withTenant(t.db, last, (tx) =>
+      tx.billingAccount.create({
+        data: {
+          orgId: last,
+          plan: 'CREATOR',
+          status: 'ACTIVE',
+          periodStart: new Date(),
+          periodEnd: new Date(Date.now() + 30 * 86400000),
+        },
+      }),
+    );
+    const allowance = await call(t, owner, 'GET', `/v1/orgs/${ids[0]}/projects/allowance`);
+    expect(allowance.statusCode, allowance.body).toBe(200);
+    expect(allowance.json()).toMatchObject({ plan: 'CREATOR', used: 51, canAdd: false });
+    const refused = await call(t, owner, 'POST', `/v1/orgs/${ids[0]}/projects`, {
+      name: 'Over quota',
+    });
+    expect(refused.statusCode, refused.body).toBe(402);
   });
 
   it('returns server defaults and persists authorized automation switches', async () => {

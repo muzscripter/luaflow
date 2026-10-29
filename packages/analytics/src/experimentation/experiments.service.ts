@@ -362,9 +362,9 @@ export class ExperimentsService {
     await this.authorizer.assertAllowed(ctx, 'experiment.launch', {}, request);
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
+      const existing = await this.find(tx, orgId, projectId, experimentId);
       if (!(await policyFor(tx, orgId)).winnerAnalysis)
         throw new AppError('plan_limit_reached', 'Upgrade to use experiment winner analysis.');
-      const existing = await this.find(tx, orgId, projectId, experimentId);
       if (existing.status !== 'COMPLETED') {
         throw new AppError('conflict', 'Decide once the experiment has been stopped.');
       }

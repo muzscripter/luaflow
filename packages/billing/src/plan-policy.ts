@@ -119,7 +119,8 @@ export async function assertProjectRoom(
 export function assertHistory(from: string, days: number, now = new Date()): void {
   const earliest = new Date(now);
   earliest.setUTCHours(0, 0, 0, 0);
-  earliest.setUTCDate(earliest.getUTCDate() - days + 1);
+  // Date queries use completed UTC days, ending yesterday by default. Today may be partial.
+  earliest.setUTCDate(earliest.getUTCDate() - days);
   if (new Date(from) < earliest)
     throw new AppError('plan_limit_reached', `Upgrade to use more than ${days} days of history.`);
 }

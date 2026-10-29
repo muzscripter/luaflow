@@ -76,6 +76,33 @@ describe('shiplua chat and the AI mode', () => {
     expect((await cli(secret, 'POST', 'chat', { ...question, system: 'x' })).statusCode).toBe(400);
   });
 
+  it('pauses only hosted AI at zero credits while games and analytics still work', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const secret = await newToken(owner, orgId);
+    // Consume the one-time setup grant path before exhausting the balance.
+    const initial = await cli(secret, 'POST', 'chat', question);
+    expect(initial.statusCode, initial.body).toBe(200);
+    await withTenant(t.db, orgId, (tx) =>
+      tx.creditBucket.updateMany({ where: { orgId }, data: { remaining: 0 } }),
+    );
+    expect((await cli(secret, 'GET', 'ai')).json()).toMatchObject({ credits: { available: 0 } });
+    const blocked = await cli(secret, 'POST', 'chat', question);
+    expect(blocked.statusCode, blocked.body).toBe(402);
+    const game = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, {
+      name: 'Still available',
+    });
+    expect(game.statusCode, game.body).toBe(201);
+    const projectId = game.json<{ project: { id: string } }>().project.id;
+    const metrics = await call(
+      t,
+      owner,
+      'GET',
+      `/v1/orgs/${orgId}/projects/${projectId}/analytics/metrics`,
+    );
+    expect(metrics.statusCode, metrics.body).toBe(200);
+  });
+
   it('shares one AI mode between the CLI and the dashboard', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);

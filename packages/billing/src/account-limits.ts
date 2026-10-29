@@ -22,8 +22,6 @@ export interface AccountPlans {
   limitsForUser(userId: string): Promise<{ plan: BillingPlan; limits: PlanLimits }>;
 }
 
-const MAX_OWNED = 50;
-
 /**
  * Game and studio limits per account and plan: games count across every studio the account owns,
  * and a studio's games belong to its first owner's account. Read here, enforced where games and
@@ -52,7 +50,6 @@ export class AccountLimits {
     const rows = await this.db.membership.findMany({
       where: { userId, role: 'OWNER', org: { deletedAt: null } },
       select: { orgId: true },
-      take: MAX_OWNED,
     });
     return rows.map((row) => row.orgId);
   }

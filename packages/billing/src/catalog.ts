@@ -54,7 +54,7 @@ export function higherPlan(a: BillingPlan, b: BillingPlan): BillingPlan {
 }
 
 // The enum ids predate the plan names and stay as they are, since Stripe prices and stored rows
-// use them: FREE is Individual, CREATOR is Pro, STUDIO is Pro Plus, STUDIO_PRO is Enterprise.
+// use them: FREE is Free, CREATOR is Pro, STUDIO is Pro Plus, STUDIO_PRO is Enterprise.
 export const PLANS: readonly PlanDefinition[] = [
   {
     id: 'FREE',
@@ -62,14 +62,7 @@ export const PLANS: readonly PlanDefinition[] = [
     priceUsdMonthly: 0,
     monthlyCredits: 200,
     summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
-    highlights: [
-      'About 30 AI messages a month on shipLua Quick',
-      '1 funnel group and 1 experiment per game',
-      '14-day history',
-      'Top 3 Market opportunities',
-      '2 free AI code reviews',
-      'Studio plugin and MCP',
-    ],
+    highlights: ['Top 3 Market opportunities', '2 free AI code reviews', 'Studio plugin and MCP'],
     limits: {
       maxGames: 1,
       maxStudios: 1,
@@ -87,14 +80,7 @@ export const PLANS: readonly PlanDefinition[] = [
     priceUsdMonthly: 15,
     monthlyCredits: 1_000,
     summary: 'For a solo developer who uses the assistant most days.',
-    highlights: [
-      '1,000 AI credits a month',
-      'Top 25 Market opportunities',
-      'Advanced Market filters',
-      '5 funnel groups per game',
-      'Experiment winner analysis',
-      'Everything in Free',
-    ],
+    highlights: ['Top 25 Market opportunities', 'Advanced Market filters'],
     limits: {
       maxGames: 5,
       maxStudios: 3,
@@ -113,7 +99,6 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 3_000,
     summary: 'For a small team with scheduled agents.',
     highlights: [
-      '3,000 AI credits a month',
       'Every Market opportunity',
       'Full Market intelligence',
       'Scheduled agents for the team',
@@ -136,7 +121,6 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 8_000,
     summary: 'For studios that run agents across several experiences.',
     highlights: [
-      '8,000 AI credits a month',
       'Every Market opportunity',
       'Full Market intelligence',
       'Priority support from the team',
@@ -154,7 +138,7 @@ export const PLANS: readonly PlanDefinition[] = [
   },
 ];
 
-/** Default free AI-review runs granted to eligible (Individual) studios; overridable by env. */
+/** Default free AI-review runs granted to eligible Free studios; overridable by env. */
 export const DEFAULT_FREE_AUDIT_CREDITS = 2;
 
 /** How many locked opportunity teasers (name/genre/icon only) may accompany a truncated page. */
@@ -165,7 +149,19 @@ export const PAID_PLANS = PLANS.filter((plan) => plan.priceUsdMonthly > 0);
 export function planById(id: BillingPlan): PlanDefinition {
   const plan = PLANS.find((candidate) => candidate.id === id);
   if (!plan) throw new Error(`Unknown plan ${id}`);
-  return { ...plan, name: planPolicy(id).name };
+  const policy = planPolicy(id);
+  return {
+    ...plan,
+    name: policy.name,
+    highlights: [
+      `Up to ${policy.messagesPerMonth.toLocaleString('en-US')} AI messages a month on ${policy.modelName}`,
+      `${policy.funnelGroupsPerGame} funnel group${policy.funnelGroupsPerGame === 1 ? '' : 's'} per game`,
+      `${policy.experimentsPerGame} experiment${policy.experimentsPerGame === 1 ? '' : 's'} per game`,
+      `${policy.historyDays}-day history`,
+      ...(policy.winnerAnalysis ? ['Experiment winner analysis'] : []),
+      ...plan.highlights,
+    ],
+  };
 }
 
 export interface TopUpPack {

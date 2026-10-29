@@ -104,6 +104,22 @@ describe('analytics query API', () => {
     });
   });
 
+  it('allows the default fourteen completed UTC days on Free', async () => {
+    const owner = await signup(t);
+    const { base } = await experience(owner, 'FREE');
+    const date = new Date();
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() - 14);
+    const from = date.toISOString().slice(0, 10);
+    date.setUTCDate(date.getUTCDate() + 13);
+    const result = await call(t, owner, 'POST', `${base}/query`, {
+      ...query,
+      from,
+      to: date.toISOString().slice(0, 10),
+    });
+    expect(result.statusCode, result.body).toBe(200);
+  });
+
   it('needs a session', async () => {
     const owner = await signup(t);
     const { base } = await experience(owner);

@@ -16,7 +16,9 @@ monthly spend caps. One credit can start a job; a zero balance pauses hosted AI
 only. Private and shared saved funnel definitions both count; archived definitions
 and experiments free a slot. Downgrades preserve existing data and definitions.
 History limits apply to analytics queries and AI conversation access, without
-deleting the underlying records. Credit usage remains visible for the accounting
+deleting the underlying records. Analytics date queries allow the previous 14
+completed UTC days plus the partial current day on Free; conversation access uses
+a rolling 14-day window. Credit usage remains visible for the accounting
 window regardless of the plan's analytics history allowance.
 
 Backend operators can set `PLAN_POLICY_V1` to a JSON object keyed by the existing
@@ -65,7 +67,9 @@ history boundaries, CSV injection protection and warnings, plus an API integrati
 tests for persistent automation controls, concurrent last-slot creation and
 cross-tenant rejection. Desktop/mobile quota browser tests cover server counts,
 locked cards and upgrade links. Billing and analytics database integration suites
-have passed locally, along with all 214 API end-to-end tests. CI remains required
+have passed locally, along with all 217 API end-to-end tests. The 10 desktop/mobile
+browser cases cover quota cards, usage warnings, chart/log visibility, configured
+plan names and CSV downloads. CI remains required
 before merge.
 
 ## Studio and game slots

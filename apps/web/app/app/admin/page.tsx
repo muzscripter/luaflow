@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Field, Input, Select } from '@/components/ui/field';
-import { PLAN_NAMES } from '@/lib/billing';
+import { usePlanNames } from '@/lib/billing';
 import { Alert } from '@/components/ui/alert';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -375,6 +375,7 @@ function SearchBox({ onSearch, label }: { onSearch: (q: string) => void; label: 
 }
 
 function StudiosTab({ csrfToken }: { csrfToken: string }) {
+  const planNames = usePlanNames();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const studios = useQuery({
@@ -406,7 +407,7 @@ function StudiosTab({ csrfToken }: { csrfToken: string }) {
                   {row.deleted ? <Tag className="ml-2">Deleted</Tag> : null}
                 </td>
                 <td className="px-4 py-2">
-                  {row.plan}
+                  {planNames[row.plan] ?? row.plan}
                   {row.status !== 'NONE' ? (
                     <span className="text-fg-3"> {row.status.toLowerCase()}</span>
                   ) : null}
@@ -432,6 +433,7 @@ function StudiosTab({ csrfToken }: { csrfToken: string }) {
 }
 
 function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
+  const planNames = usePlanNames();
   const queryClient = useQueryClient();
   const detail = useQuery({
     queryKey: ['admin', 'studio', id],
@@ -479,7 +481,7 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
         <div className="space-y-2 text-sm">
           <p>
             {studio.billing
-              ? `${PLAN_NAMES[studio.billing.plan] ?? studio.billing.plan}${studio.billing.status !== 'NONE' ? ` · ${studio.billing.status.toLowerCase()}` : ''} · period ends ${formatDateTime(studio.billing.periodEnd)}`
+              ? `${planNames[studio.billing.plan] ?? studio.billing.plan}${studio.billing.status !== 'NONE' ? ` · ${studio.billing.status.toLowerCase()}` : ''} · period ends ${formatDateTime(studio.billing.periodEnd)}`
               : 'No billing record yet.'}
           </p>
           {studio.billing?.frozen ? (
@@ -487,7 +489,7 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
           ) : null}
           {studio.billing?.comp ? (
             <p className="text-fg-2">
-              Given plan: {PLAN_NAMES[studio.billing.comp.plan] ?? studio.billing.comp.plan} until{' '}
+              Given plan: {planNames[studio.billing.comp.plan] ?? studio.billing.comp.plan} until{' '}
               {formatDateTime(studio.billing.comp.until)} ({studio.billing.comp.source})
             </p>
           ) : null}
@@ -572,6 +574,7 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
 
 /** Gives the studio a plan for some months without charging, e.g. Enterprise for a partner. */
 function CompPlanForm({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const planNames = usePlanNames();
   const queryClient = useQueryClient();
   const set = useMutation({
     mutationFn: (body: {
@@ -603,9 +606,9 @@ function CompPlanForm({ studio, csrfToken }: { studio: StudioDetail; csrfToken: 
       <div className="flex gap-3">
         <Field label="Plan" htmlFor="comp-plan">
           <Select id="comp-plan" name="plan" defaultValue="STUDIO_PRO">
-            <option value="CREATOR">Pro</option>
-            <option value="STUDIO">Pro Plus</option>
-            <option value="STUDIO_PRO">Enterprise</option>
+            <option value="CREATOR">{planNames.CREATOR}</option>
+            <option value="STUDIO">{planNames.STUDIO}</option>
+            <option value="STUDIO_PRO">{planNames.STUDIO_PRO}</option>
             <option value="none">Take the given plan away</option>
           </Select>
         </Field>
@@ -633,6 +636,7 @@ function CompPlanForm({ studio, csrfToken }: { studio: StudioDetail; csrfToken: 
 
 /** Reset ends a paid subscription now. Changing the paid plan waits for Stripe to confirm. */
 function SubscriptionTools({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const planNames = usePlanNames();
   const queryClient = useQueryClient();
   const reset = useMutation({
     mutationFn: (body: { reason: string; confirmSlug: string }) =>
@@ -696,9 +700,9 @@ function SubscriptionTools({ studio, csrfToken }: { studio: StudioDetail; csrfTo
         </p>
         <Field label="Plan" htmlFor="paid-plan">
           <Select id="paid-plan" name="plan" defaultValue="STUDIO">
-            <option value="CREATOR">Pro</option>
-            <option value="STUDIO">Pro Plus</option>
-            <option value="STUDIO_PRO">Enterprise</option>
+            <option value="CREATOR">{planNames.CREATOR}</option>
+            <option value="STUDIO">{planNames.STUDIO}</option>
+            <option value="STUDIO_PRO">{planNames.STUDIO_PRO}</option>
           </Select>
         </Field>
         <ConfirmFields slug={studio.slug} idPrefix="paid" />

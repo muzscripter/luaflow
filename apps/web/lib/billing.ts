@@ -2,6 +2,7 @@
 
 import type {
   BillingOverviewDto,
+  BillingCatalogDto,
   CheckoutRequest,
   GiftCheckoutRequest,
   GiftCodeDto,
@@ -30,6 +31,19 @@ export const PLAN_NAMES: Record<string, string> = {
   STUDIO: 'Pro Plus',
   STUDIO_PRO: 'Enterprise',
 };
+
+/** Public configured names for admin views that do not load a studio billing overview. */
+export function usePlanNames() {
+  const catalog = useQuery({
+    queryKey: ['billing', 'catalog'],
+    queryFn: () => apiFetch<BillingCatalogDto>('/billing/catalog'),
+    staleTime: 60_000,
+  });
+  return {
+    ...PLAN_NAMES,
+    ...Object.fromEntries((catalog.data?.plans ?? []).map((plan) => [plan.id, plan.name])),
+  };
+}
 
 /** `confirming` polls while a returned checkout waits for Stripe's webhook. */
 export function useBillingOverview(orgId: string, confirming = false) {

@@ -16,6 +16,16 @@ describe('buildPublicCatalog', () => {
     expect(catalog.earlyAccess).toBe(true);
   });
 
+  it('shows the same configured slots and credit allowance as enforcement', () => {
+    const catalog = buildPublicCatalog({
+      accountLimits: { FREE: { games: 3, studios: 2 } },
+      aiTerms: { FREE: { monthlyCredits: 75 } },
+    });
+    expect(catalog.plans[0]?.limits).toMatchObject({ maxGames: 3, maxStudios: 2 });
+    expect(catalog.plans[0]?.monthlyCredits).toBe(75);
+    expect(catalog.plans[0]?.highlights).toContain('75 AI credits a month');
+  });
+
   it('marks only priced Stripe products as purchasable', () => {
     const catalog = buildPublicCatalog({
       purchasable: { CREATOR: true, credits_1000: true },

@@ -93,7 +93,7 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
   const [metric, setMetric] = useState<DistributionMetric>('playtime_seconds');
   const [scope, setScope] = useState<DistributionQuery['scope']>('lifetime');
   const [buckets, setBuckets] = useState(DEFAULT_BUCKETS);
-  const [range, setRange] = useState<DateRangeState>(() => defaultRange('30d'));
+  const [range, setRange] = useState<DateRangeState>(() => defaultRange('14d'));
   const query: DistributionQuery = { metric, scope, buckets, ...resolveRange(range) };
   const result = useDistribution(org.id, projectId, csrfToken, query);
   const preset = PRESETS.find((p) => p.metric === metric && p.scope === scope)?.value ?? '';
