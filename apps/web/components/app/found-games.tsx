@@ -1,6 +1,6 @@
 'use client';
 
-import type { AddableExperienceDto, ProjectDto } from '@luaflow/contracts';
+import { GAME_NAME_FALLBACK, type AddableExperienceDto, type ProjectDto } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ImageIcon, Loader2, LogIn, Plus, RefreshCw } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -130,7 +130,7 @@ function FoundCard({
   const { org, csrfToken, href } = useOrg();
   const queryClient = useQueryClient();
   const reduce = useReducedMotion();
-  const name = item.name ?? `Universe ${item.universeId}`;
+  const name = item.name ?? GAME_NAME_FALLBACK;
   const add = useMutation({
     mutationFn: async () =>
       (

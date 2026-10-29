@@ -1,6 +1,6 @@
 'use client';
 
-import type { AddableExperienceDto, ProjectDto } from '@luaflow/contracts';
+import { GAME_NAME_FALLBACK, type AddableExperienceDto, type ProjectDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImageIcon, Loader2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,7 +61,7 @@ function AddableRow({
 }) {
   const { org, csrfToken } = useOrg();
   const queryClient = useQueryClient();
-  const name = item.name ?? `Universe ${item.universeId}`;
+  const name = item.name ?? GAME_NAME_FALLBACK;
   const add = useMutation({
     mutationFn: async () =>
       (
