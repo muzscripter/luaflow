@@ -23,11 +23,11 @@ colors:
   fg-3: '#71717a'
   fg-4: '#52525b'
   ok: '#4cb782'
-  warn: '#d9a441'
+  warn: '#eb9f86'
   danger: '#e5625e'
   sev-critical: '#e5625e'
   sev-high: '#dc8a5a'
-  sev-medium: '#cfa64e'
+  sev-medium: '#e8b4a0'
   sev-low: '#8394bd'
   sev-info: '#71717a'
   chart-1: '#93a4f4'
@@ -182,9 +182,9 @@ Source of truth for tokens: `apps/web/app/globals.css` (Tailwind 4 `@theme`). Do
 
 shipLua is a **dark-first operations workspace** for Roblox studios: Intelligence, Guardian, Economy, Agent. The default canvas is near-black zinc (`{colors.canvas}` / `--color-bg` `#09090b`) with a slightly cooler frame (`{colors.frame}` `#050506`) around the inset app panel — Linear-inspired chrome, not a purple SaaS shell.
 
-**Mood:** calm, technical, product-led. Colour is semantic. Cobalt brand (`{colors.brand}` `#2f5bff`) marks the single primary AI action and marketing CTAs. Soft accent blue (`{colors.accent}` `#93a4f4`) is for focus, links and the first chart series — never decoration. Green / amber / red mean real states only.
+**Mood:** calm, technical, product-led. Colour is semantic. Cobalt brand (`{colors.brand}` `#2f5bff`) marks the single primary AI action and marketing CTAs. Soft accent blue (`{colors.accent}` `#93a4f4`) is for focus, links and the first chart series — never decoration. Green / coral / red mean real states only.
 
-**Density:** App surfaces are compact (8–32px control heights, tight gaps). Marketing is airier (section spacing ~96px) but still uses the same tokens. Grain (`app-noise`, `site-grain`) and soft blue aura (`app-aura`, `site-aurora`) add atmosphere without a second brand colour.
+**Density:** App surfaces are compact (8–32px control heights, tight gaps). Marketing is airier (section spacing ~96px) but still uses the same tokens. The app has no grain: panels and frame are flat. Marketing grain (`site-grain`) and soft blue aura (`app-aura`, `site-aurora`) add atmosphere without a second brand colour.
 
 **Key characteristics:**
 
@@ -235,8 +235,9 @@ All values below are the **default / marketing dark** tokens from `@theme` in `g
 
 Use only for real status. Never as brand chrome.
 
-- `{colors.ok}` `#4cb782` · `{colors.warn}` `#d9a441` · `{colors.danger}` `#e5625e`
+- `{colors.ok}` `#4cb782` · `{colors.warn}` `#eb9f86` (soft coral, not yellow/gold; light theme `#a04c32`) · `{colors.danger}` `#e5625e`
 - Severity ladder: `sev-critical` → `sev-info` (muted; finding level ≠ brand)
+- `sev-medium` is a pale peach (`#e8b4a0` dark, `#8f5240` light), kept apart from `sev-high` (saturated orange) and `danger` (red). Warn and sev-medium clear WCAG AA (4.5:1) on `bg`, `surface`, `surface-2` and `surface-3` in both themes. Do not reintroduce mustard or gold for status.
 
 ### Charts
 

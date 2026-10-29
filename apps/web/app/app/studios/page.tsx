@@ -26,7 +26,7 @@ const whole = new Intl.NumberFormat('en');
 export default function StudiosPage() {
   const orgs = useOrgs();
   return (
-    <div className="app-noise relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
       <AppWaves className="h-[560px]" />
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
         <Link
