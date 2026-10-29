@@ -269,7 +269,7 @@ describe('platform admin API', () => {
       404,
     );
     expect(
-      (await call(t, admin, 'POST', '/v1/admin/access/invites', { ...inviteBody, maxUses: 2 }))
+      (await call(t, admin, 'POST', '/v1/admin/access/invites', { ...inviteBody, maxUses: 0 }))
         .statusCode,
     ).toBe(400);
 
