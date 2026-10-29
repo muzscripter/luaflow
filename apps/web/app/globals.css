@@ -799,26 +799,7 @@ html[data-theme='light'] .btn-primary:hover {
   background-color: var(--color-brand-hover);
 }
 
-/* Keep navigation dark in both themes; the page panel may still use the light palette. */
-html[data-theme='light'] .app-frame {
-  background: #050506;
-}
-.app-sidebar {
-  color-scheme: dark;
-  --color-bg: #09090b;
-  --color-fg: #f4f4f5;
-  --color-fg-2: #a1a1aa;
-  --color-fg-3: #71717a;
-  --color-fg-4: #52525b;
-  --color-accent: #93a4f4;
-  --color-bg-subtle: #0d0d10;
-  --color-surface: #111114;
-  --color-surface-2: #18181b;
-  --color-surface-3: #1f1f23;
-  --color-line: #222226;
-  --color-line-strong: #2e2e33;
-  background: #050506;
-}
+/* The sidebar and frame follow the same html[data-theme] as the page panel (--color-frame). */
 
 /*
  * Leftover native <select> popups. Do not paint option text with the theme foreground: on Linux
@@ -933,13 +914,8 @@ html[data-browser='brave'] .site-root .site-grain {
 .app-noise {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-html[data-theme='light'] .app-noise:not(.app-frame) {
+html[data-theme='light'] .app-noise {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.15 0 0 0 0 0.4 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-html[data-theme='light'] .app-frame.app-noise {
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(#050506, #050506);
 }
 html[data-theme='dark'] .app-panel {
   --color-bg-subtle: rgb(255 255 255 / 0.018);

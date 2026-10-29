@@ -1,16 +1,8 @@
 'use client';
 
 import type { SystemLogCategory, SystemLogEntry, SystemLogLevel } from '@luaflow/contracts';
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  LogIn,
-  RefreshCw,
-  ScrollText,
-  XCircle,
-} from 'lucide-react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2, Info, RefreshCw, ScrollText, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
@@ -20,10 +12,11 @@ import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/c
 import { Button } from '@/components/ui/button';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Select } from '@/components/ui/field';
-import { errorMessage, useToast } from '@/components/ui/toaster';
+import { errorMessage } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
 const LEVELS: { value: 'all' | SystemLogLevel; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -212,31 +205,9 @@ function LogRow({ entry }: { entry: SystemLogEntry }) {
 }
 
 function FixAction({ fix }: { fix: NonNullable<SystemLogEntry['fix']> }) {
-  const { org, csrfToken, href, can } = useOrg();
-  const toast = useToast();
-  const reconnect = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: { returnTo: href('/integrations') },
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
-    onError: (error) => toast.error('Couldn’t start reconnecting', errorMessage(error)),
-  });
+  const { href, can } = useOrg();
   if (fix === 'reconnect_roblox' && can('connection.create')) {
-    return (
-      <Button
-        size="sm"
-        variant="primary"
-        className="shrink-0 self-start"
-        disabled={reconnect.isPending || reconnect.isSuccess}
-        onClick={() => reconnect.mutate()}
-      >
-        <LogIn aria-hidden />
-        Reconnect
-      </Button>
-    );
+    return <RobloxConnectButton label="Reconnect" />;
   }
   return (
     <Button asChild size="sm" variant="ghost" className="shrink-0 self-start">

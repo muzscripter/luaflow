@@ -12,6 +12,8 @@ import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { useProjects } from '@/lib/queries';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
+import { RestoreGameButton } from '@/components/app/restore-game-button';
+import { gameDisplayName } from '@luaflow/contracts';
 
 const TABS = [
   { value: 'yours', label: 'Your games' },
@@ -65,13 +67,20 @@ function ExperiencesView() {
                       <details className="group mt-8">
                         <summary className="cursor-pointer text-sm font-medium text-fg-2 select-none hover:text-fg">
                           Archived ({archived.length})
-                          <span className="ml-2 text-xs font-normal text-fg-3">
-                            Right-click a game to restore it.
-                          </span>
                         </summary>
-                        <div className="mt-3 opacity-80">
-                          <GameCards projects={archived} />
-                        </div>
+                        <ul className="mt-3 divide-y divide-line rounded-lg bg-surface hairline">
+                          {archived.map((project) => (
+                            <li key={project.id} className="flex items-center gap-3 px-3 py-2.5">
+                              <span className="min-w-0 flex-1 truncate text-sm text-fg-2">
+                                {gameDisplayName(project)}
+                              </span>
+                              <RestoreGameButton
+                                projectId={project.id}
+                                name={gameDisplayName(project)}
+                              />
+                            </li>
+                          ))}
+                        </ul>
                       </details>
                     ) : null}
                   </>

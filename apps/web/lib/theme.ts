@@ -70,7 +70,9 @@ export function useTheme(): {
 export function ThemeController() {
   const { theme } = useTheme();
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    // Read the saved choice, not `theme`: while hydrating, `theme` is the server's guess ("dark"),
+    // and writing it would flip a light page (and only part of it) until the next render.
+    document.documentElement.dataset.theme = resolve(readChoice());
   }, [theme]);
   useEffect(
     () => () => {

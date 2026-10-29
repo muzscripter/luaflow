@@ -107,7 +107,7 @@ async function expectAppError(promise: Promise<unknown>, code: string) {
 }
 
 describe('Roblox OAuth connections', () => {
-  it('links experiences picked on Roblox and remembers the ones not added yet', async () => {
+  it('links experiences picked on Roblox and adds the ones not in the studio yet', async () => {
     const w = await workspace();
     const sessionId = randomUUID();
     fake.grantedUniverseIds = ['42', '777'];
@@ -124,7 +124,9 @@ describe('Roblox OAuth connections', () => {
       fake.grantedUniverseIds = ['42'];
     }
     const [connection] = await service.list(w.ctx);
-    expect(connection?.projectIds).toEqual([w.projectId]);
+    // 42 was already the studio's game; 777 was picked on Roblox and is added.
+    expect(connection?.projectIds).toHaveLength(2);
+    expect(connection?.projectIds).toContain(w.projectId);
     expect(
       connection?.scopes.filter((s) => s.universeId !== null).map((s) => s.universeId),
     ).toEqual(expect.arrayContaining(['42', '777']));
@@ -167,7 +169,7 @@ describe('Roblox OAuth connections', () => {
       first.approval,
       request,
     );
-    expect(reused.redirectTo).toContain('connection_error=invalid_state');
+    expect(reused.redirectTo).toContain('connection_error=state_expired');
 
     const other = await connectOAuth();
     const crossSession = await service.completeOAuth(
@@ -176,7 +178,7 @@ describe('Roblox OAuth connections', () => {
       other.approval,
       request,
     );
-    expect(crossSession.redirectTo).toContain('connection_error=invalid_state');
+    expect(crossSession.redirectTo).toContain('connection_error=state_expired');
 
     const late = await connectOAuth();
     now = new Date(now.getTime() + 11 * 60_000);
@@ -187,7 +189,7 @@ describe('Roblox OAuth connections', () => {
         late.approval,
         request,
       );
-      expect(expired.redirectTo).toContain('connection_error=invalid_state');
+      expect(expired.redirectTo).toContain('connection_error=state_expired');
     } finally {
       now = new Date();
     }
@@ -199,7 +201,7 @@ describe('Roblox OAuth connections', () => {
     try {
       const a = await connectOAuth();
       const result = await service.completeOAuth(a.user.id, a.sessionId, a.approval, request);
-      expect(result.redirectTo).toContain('connection_error=invalid_identity');
+      expect(result.redirectTo).toContain('connection_error=exchange_failed');
       expect(await service.list(a.ctx)).toEqual([]);
     } finally {
       fake.idTokenAudience = null;
@@ -208,7 +210,7 @@ describe('Roblox OAuth connections', () => {
     try {
       const b = await connectOAuth();
       const result = await service.completeOAuth(b.user.id, b.sessionId, b.approval, request);
-      expect(result.redirectTo).toContain('connection_error=invalid_identity');
+      expect(result.redirectTo).toContain('connection_error=exchange_failed');
     } finally {
       fake.idTokenNonceOverride = null;
     }

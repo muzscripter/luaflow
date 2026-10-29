@@ -1,5 +1,6 @@
 'use client';
 
+import { gameDisplayName } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -543,7 +544,7 @@ function ExperiencesNav({
             <li>
               <SideLink
                 href={target}
-                label={project.name}
+                label={gameDisplayName(project)}
                 icon={
                   <GameIcon
                     project={project}

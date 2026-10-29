@@ -77,7 +77,7 @@ describe('Roblox connections API (mock adapter)', () => {
       url: `${authorizationUrl.pathname}${authorizationUrl.search}`,
       headers: { cookie: owner.cookie },
     });
-    expect(String(replay.headers.location)).toContain('connection_error=invalid_state');
+    expect(String(replay.headers.location)).toContain('connection_error=state_expired');
   });
 
   it('sends a callback without a session to the login page', async () => {

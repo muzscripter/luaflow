@@ -278,7 +278,6 @@ export function Toaster({ children }: { children: ReactNode }) {
                 background="var(--color-tip)"
                 color="var(--color-tip-fg)"
                 fuseColor={FUSE[tone]}
-                className="shadow-pop"
                 onClose={(reason) => {
                   if (reason !== 'action') entry.commit?.();
                   remove(entry.id);
