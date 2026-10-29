@@ -58,7 +58,11 @@ function ToolCards({
               )}
             >
               {tool.logo ? (
-                <img src={tool.logo} alt="" className="size-6" />
+                <img
+                  src={tool.logo}
+                  alt=""
+                  className={cn('size-6', tool.paleLogo && '[html[data-theme=light]_&]:invert')}
+                />
               ) : (
                 <Terminal aria-hidden className="size-6 text-fg-2" />
               )}

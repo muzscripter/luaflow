@@ -8,6 +8,8 @@ export const SETUP_TOOLS: {
   name: string;
   blurb: string;
   logo: string | null;
+  /** The mark is white or near-white, so it is inverted on the light theme. */
+  paleLogo?: boolean;
 }[] = [
   { id: 'cli', name: 'shipLua CLI', blurb: 'Studio and terminal', logo: null },
   {
@@ -16,8 +18,20 @@ export const SETUP_TOOLS: {
     blurb: 'Anthropic’s terminal agent',
     logo: '/logos/claude.svg',
   },
-  { id: 'codex', name: 'Codex', blurb: 'OpenAI’s coding agent', logo: '/logos/openai.svg' },
-  { id: 'cursor', name: 'Cursor', blurb: 'The AI code editor', logo: '/logos/cursor.svg' },
+  {
+    id: 'codex',
+    name: 'Codex',
+    blurb: 'OpenAI’s coding agent',
+    logo: '/logos/openai.svg',
+    paleLogo: true,
+  },
+  {
+    id: 'cursor',
+    name: 'Cursor',
+    blurb: 'The AI code editor',
+    logo: '/logos/cursor.svg',
+    paleLogo: true,
+  },
 ];
 
 /** Stop watching for a first call after this long; the person can press “Check again”. */
