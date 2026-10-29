@@ -235,9 +235,9 @@ All values below are the **default / marketing dark** tokens from `@theme` in `g
 
 Use only for real status. Never as brand chrome.
 
-- `{colors.ok}` `#4cb782` · `{colors.warn}` `#eb9f86` (soft coral, not yellow/gold; light theme `#a04c32`) · `{colors.danger}` `#e5625e`
+- `{colors.ok}` `#4cb782` · `{colors.warn}` `#eb9f86` (soft coral, not yellow/gold; light theme `#9a5806`, amber-brown, per #156) · `{colors.danger}` `#e5625e`
 - Severity ladder: `sev-critical` → `sev-info` (muted; finding level ≠ brand)
-- `sev-medium` is a pale peach (`#e8b4a0` dark, `#8f5240` light), kept apart from `sev-high` (saturated orange) and `danger` (red). Warn and sev-medium clear WCAG AA (4.5:1) on `bg`, `surface`, `surface-2` and `surface-3` in both themes. Do not reintroduce mustard or gold for status.
+- `sev-medium` is a pale peach in dark (`#e8b4a0`) and a plum (`#8f3f6b`) in light, kept apart from `warn`, `sev-high` (saturated orange) and `danger` (red). Warn and sev-medium clear WCAG AA (4.5:1) on `bg`, `surface`, `surface-2` and `surface-3` in both themes. Do not reintroduce mustard or gold for status.
 
 ### Charts
 

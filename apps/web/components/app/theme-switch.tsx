@@ -1,6 +1,6 @@
 'use client';
 
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Palette, Sun } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
@@ -8,11 +8,12 @@ import { useTheme, type ThemeChoice } from '@/lib/theme';
 
 const CHOICES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', icon: Sun },
+  { value: 'classic', label: 'Classic blue', icon: Palette },
   { value: 'dark', label: 'Dark', icon: Moon },
   { value: 'system', label: 'System', icon: Monitor },
 ];
 
-/** Light, dark or follow the computer: three small buttons, for menus and Settings. */
+/** Light, classic blue, dark or follow the computer: small buttons, for menus and Settings. */
 export function ThemeSwitch({ className }: { className?: string }) {
   const { choice, setChoice } = useTheme();
   return (

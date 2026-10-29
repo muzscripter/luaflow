@@ -18,7 +18,7 @@ export const ANALYTICS_ROUTES: readonly AnalyticsRoute[] = [
   { slug: 'explore', label: 'Explore', group: 'Analytics', ready: true },
   { slug: 'funnels', label: 'Funnels', group: 'Analytics', ready: true },
   { slug: 'engagement', label: 'Engagement', group: 'Analytics', ready: true },
-  { slug: 'distributions', label: 'Distributions', group: 'Analytics', ready: true },
+  { slug: 'distributions', label: 'Player spread', group: 'Analytics', ready: true },
   { slug: 'monetization', label: 'Monetization', group: 'Analytics', ready: true },
   { slug: 'health', label: 'Health', group: 'Analytics', ready: true },
   { slug: 'anomalies', label: 'Anomalies', group: 'Analytics', ready: true },
