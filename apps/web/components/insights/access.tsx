@@ -18,7 +18,7 @@ import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
 const STATE: Record<AnalyticsAccessState, { tone: string; icon: typeof CheckCircle2 }> = {
   connected: { tone: 'text-ok', icon: CheckCircle2 },
-  missing_permission: { tone: 'text-warn', icon: CircleAlert },
+  missing_permission: { tone: 'text-status-warn', icon: CircleAlert },
   not_connected: { tone: 'text-fg-2', icon: Link2Off },
   needs_universe: { tone: 'text-fg-2', icon: CircleDashed },
   not_checked: { tone: 'text-fg-2', icon: CircleDashed },

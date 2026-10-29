@@ -84,7 +84,7 @@ const ICONS: Record<ToastTone, ReactNode> = {
   default: null,
   success: <CheckCircle2 className="text-ok" />,
   error: <XCircle className="text-danger" />,
-  warning: <AlertTriangle className="text-warn" />,
+  warning: <AlertTriangle className="text-status-warn" />,
   info: <Info className="text-accent" />,
   loading: <Loader2 className="animate-spin text-fg-3" />,
 };
@@ -93,7 +93,7 @@ const FUSE: Record<ToastTone, string> = {
   default: 'var(--color-accent)',
   success: 'var(--color-ok)',
   error: 'var(--color-danger)',
-  warning: 'var(--color-warn)',
+  warning: 'var(--color-status-warn)',
   info: 'var(--color-accent)',
   loading: 'var(--color-accent)',
 };

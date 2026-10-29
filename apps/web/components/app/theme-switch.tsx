@@ -5,6 +5,7 @@ import { DropdownMenu } from 'radix-ui';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
+import { menuContent, menuItem } from './sidebar';
 
 const CHOICES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', icon: Sun },
@@ -61,23 +62,28 @@ export function ThemeMenuItems({ itemClassName }: { itemClassName: string }) {
   );
 }
 
-/** A sun or moon in the top bar that flips between light and dark in one click. */
+/** The label of a choice, for tooltips. */
+export function themeLabel(choice: ThemeChoice): string {
+  return CHOICES.find((c) => c.value === choice)?.label ?? 'Dark';
+}
+
+/** The top-bar button: shows the active theme and opens the theme menu. */
 export function ThemeToggleButton(props: ComponentProps<'button'>) {
-  const { theme, setChoice } = useTheme();
-  const next = theme === 'dark' ? 'light' : 'dark';
+  const { choice } = useTheme();
+  const Icon = CHOICES.find((c) => c.value === choice)?.icon ?? Moon;
   return (
-    // Spread first: a tooltip trigger passes its handlers and ref through here.
-    <button
-      {...props}
-      type="button"
-      onClick={() => setChoice(next)}
-      aria-label={`Switch to ${next} mode`}
-    >
-      {theme === 'dark' ? (
-        <Sun aria-hidden className="size-4" />
-      ) : (
-        <Moon aria-hidden className="size-4" />
-      )}
-    </button>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        {/* Spread first: a tooltip trigger passes its handlers and ref through here. */}
+        <button {...props} type="button" aria-label={`Theme: ${themeLabel(choice)}`}>
+          <Icon aria-hidden className="size-4" />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={6} className={menuContent}>
+          <ThemeMenuItems itemClassName={menuItem} />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

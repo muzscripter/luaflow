@@ -1,3 +1,4 @@
+import { WINDOWS_SECURITY_HELP_TEXT } from '@luaflow/contracts';
 import { z } from 'zod';
 import type { Tool } from './tools.js';
 
@@ -26,8 +27,7 @@ export function pluginInstall(appUrl: string) {
   const download = `${appUrl}/studio/ShipLua.rbxmx`;
   return {
     download,
-    windowsTroubleshooting:
-      'Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.',
+    windowsTroubleshooting: WINDOWS_SECURITY_HELP_TEXT,
     windows: `irm ${appUrl}/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1`,
     mac: `curl -fsSL ${appUrl}/studio/install.sh | sh`,
     folders: PLUGIN_FOLDERS,
@@ -107,8 +107,7 @@ export function setupHelpTool(appUrl: string): Tool {
           title: 'Install the shipLua CLI',
           docs: `${appUrl}/docs/ai-setup`,
           commands: {
-            windowsTroubleshooting:
-              'Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.',
+            windowsTroubleshooting: WINDOWS_SECURITY_HELP_TEXT,
             windows: `irm ${appUrl}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
             mac: `curl -fsSL ${appUrl}/cli/install.sh | sh`,
           },
