@@ -6,14 +6,17 @@ import { AlertTriangle, CheckCircle2, Info, RefreshCw, ScrollText, XCircle } fro
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
+import { AccessState } from '@/components/app/access-state';
+import { useSetupGate } from '@/components/app/setup-gate';
 import { WorkLog } from '@/components/app/work-log';
 import { PageBody, PageHeader } from '@/components/app/page-header';
-import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Select } from '@/components/ui/field';
 import { errorMessage } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
+import { isSetupGateError } from '@/lib/setup-gate';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
@@ -45,6 +48,7 @@ const PAGE = 50;
 export default function LogsPage() {
   const { org, can } = useOrg();
   const allowed = can('logs.read');
+  const gate = useSetupGate();
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -119,7 +123,7 @@ export default function LogsPage() {
         {section === 'work' ? (
           <WorkLog />
         ) : !allowed ? (
-          <PermissionDeniedState action="view logs" />
+          <AccessState reason="role" action="view logs" />
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -145,7 +149,9 @@ export default function LogsPage() {
                 ))}
               </Select>
             </div>
-            {logs.isPending ? (
+            {gate.blocked || isSetupGateError(logs.error) ? (
+              <AccessState reason="mfa_required" />
+            ) : logs.isPending ? (
               <LoadingState />
             ) : logs.isError ? (
               <ErrorState title="Couldn’t load logs">{errorMessage(logs.error)}</ErrorState>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
@@ -8,13 +9,21 @@ import { OrgProvider } from '@/components/app/org-context';
 import { AppShell } from '@/components/app/shell';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { GatedQueryClient } from '@/lib/gated-query-client';
 import { useMe, useOrgs } from '@/lib/queries';
+import { setupGateFor } from '@/lib/setup-gate';
 
 export default function OrgLayout({ children }: { children: ReactNode }) {
   const { org: slug } = useParams<{ org: string }>();
   const me = useMe();
   const orgs = useOrgs();
   const membership = orgs.data?.find((item) => item.org.slug === slug);
+  const queryClient = useQueryClient();
+  // Set during render so the shell's and page's first queries already see it.
+  if (queryClient instanceof GatedQueryClient && me.data && membership) {
+    const gate = setupGateFor(me.data, membership.role);
+    queryClient.setPausedOrg(gate.blocked ? membership.org.id : null);
+  }
 
   useEffect(() => {
     if (membership) {

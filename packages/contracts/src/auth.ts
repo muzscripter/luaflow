@@ -71,6 +71,11 @@ export const AuthResponseSchema = z.object({
    * required before privileged workspace actions. Named apart from login's `mfaRequired`.
    */
   privilegedMfaRequired: z.boolean().optional(),
+  /**
+   * On /auth/me only: this server blocks studio data for owners and admins until two-step is on
+   * (their requests fail with `mfa_required`), so the web app can skip those calls.
+   */
+  privilegedMfaEnforced: z.boolean().optional(),
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 

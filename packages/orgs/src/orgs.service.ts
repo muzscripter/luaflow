@@ -134,7 +134,7 @@ export class OrgsService {
       this.isMfaEnabled &&
       !(await this.isMfaEnabled(ctx.membership.userId))
     ) {
-      throw new AppError('forbidden', MFA_REQUIRED);
+      throw new AppError('mfa_required', MFA_REQUIRED);
     }
     const decision = authorize({
       actor: { type: 'user', userId: ctx.membership.userId },

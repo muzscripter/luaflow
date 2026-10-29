@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessState } from '@/components/app/access-state';
 import type { AuditLogEntry } from '@luaflow/contracts';
 import { ScrollText, Search } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -7,7 +8,7 @@ import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
-import { EmptyState, PermissionDeniedState } from '@/components/states';
+import { EmptyState } from '@/components/states';
 import { Input, Select } from '@/components/ui/field';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
@@ -172,7 +173,7 @@ export default function ActivityPage() {
       />
       <PageBody>
         {!allowed ? (
-          <PermissionDeniedState action="view the activity log" />
+          <AccessState reason="role" action="view the activity log" />
         ) : (
           <QueryState query={activity}>
             {({ items }) => {

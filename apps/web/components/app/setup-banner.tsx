@@ -2,25 +2,32 @@
 
 import type { ResendVerificationResponse } from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { MailWarning, X } from 'lucide-react';
+import { Info, X } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useOrg } from '@/components/app/org-context';
+import { useSetupGate } from '@/components/app/setup-gate';
 import { errorMessage, useToast } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/queries';
 
 /*
- * Asks an unverified member to confirm their email. Says plainly what happened on resend:
- * sent (and for how long the link works), already sent a moment ago (with a countdown), or
- * that this server can't send email at all, instead of always claiming "Sent".
+ * One neutral setup line for what the account still needs: a confirmed email and, for owners and
+ * admins, two-step sign-in. Replaces the separate email and two-step banners. Resend says plainly
+ * what happened (sent, sent a moment ago with a countdown, or email is off on this server).
  */
 const dismissKey = (userId: string) => `shiplua:verify-dismissed:${userId}`;
 
-export function VerifyEmailBanner() {
+export function SetupBanner() {
   const me = useMe();
+  const { href, role } = useOrg();
+  const gate = useSetupGate();
+  const pathname = usePathname();
   const toast = useToast();
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [dismissed, setDismissed] = useState(true);
+  const [emailDismissed, setEmailDismissed] = useState(true);
   const resend = useMutation({
     mutationFn: () =>
       apiFetch<ResendVerificationResponse>('/auth/email/resend', {
@@ -63,52 +70,51 @@ export function VerifyEmailBanner() {
   useEffect(() => {
     if (!userId) return;
     try {
-      setDismissed(window.localStorage.getItem(dismissKey(userId)) === '1');
+      setEmailDismissed(window.localStorage.getItem(dismissKey(userId)) === '1');
     } catch {
-      setDismissed(false);
+      setEmailDismissed(false);
     }
   }, [userId]);
 
-  if (!user || user.emailVerified || dismissed) {
-    return null;
-  }
+  if (!user) return null;
+  const privileged = role === 'OWNER' || role === 'ADMIN';
+  const needsMfa =
+    Boolean(me.data?.privilegedMfaRequired ?? privileged) && me.data?.mfaEnabled === false;
+  const needsEmail = !user.emailVerified && !emailDismissed;
+  if (!needsMfa && !needsEmail) return null;
+
   const deliveryOff = me.data?.emailDelivery === false;
   const secondsLeft = waitUntil ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0;
-  const hide = () => {
-    setDismissed(true);
+  const onSettings = pathname.includes('/settings');
+  const hideEmail = () => {
+    setEmailDismissed(true);
     try {
       window.localStorage.setItem(dismissKey(user.id), '1');
     } catch {
       // Hidden for this visit only.
     }
   };
+  const mfaText = gate.blocked
+    ? 'Turn on two-step sign-in to open this studio’s data.'
+    : 'Owners and admins need two-step sign-in.';
+  const emailText = deliveryOff
+    ? 'Your email isn’t confirmed, and shipLua can’t send email right now.'
+    : 'Confirm your email with the link we sent.';
 
   return (
-    <div className="flex items-center gap-2 border-b border-accent/20 bg-accent/[0.06] px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-8">
-      <MailWarning className="size-3.5 shrink-0 text-accent" aria-hidden />
+    <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-8">
+      <Info className="size-3.5 shrink-0 text-fg-3" aria-hidden />
       <p className="min-w-0 flex-1 truncate text-fg-2">
-        {deliveryOff ? (
-          <>
-            <span className="sm:hidden">
-              <span className="text-fg">{user.email}</span> isn’t confirmed. Email is off.
-            </span>
-            <span className="hidden sm:inline">
-              <span className="text-fg">{user.email}</span> isn’t confirmed, and shipLua can’t send
-              email right now. Nothing is blocked.
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="sm:hidden">
-              Confirm <span className="text-fg">{user.email}</span>
-            </span>
-            <span className="hidden sm:inline">
-              Confirm your email. We sent a link to <span className="text-fg">{user.email}</span>.
-            </span>
-          </>
-        )}
+        <span className="sm:hidden">
+          {needsMfa ? 'Turn on two-step sign-in' : `Confirm ${user.email}`}
+          {needsMfa && needsEmail ? ' and confirm your email' : ''}
+        </span>
+        <span className="hidden sm:inline">
+          {needsEmail ? `${emailText} ` : ''}
+          {needsMfa ? mfaText : ''}
+        </span>
       </p>
-      {deliveryOff ? null : (
+      {needsEmail && !deliveryOff ? (
         <button
           type="button"
           onClick={() => resend.mutate()}
@@ -117,15 +123,25 @@ export function VerifyEmailBanner() {
         >
           {resend.isPending ? 'Sending…' : secondsLeft > 0 ? `${secondsLeft}s` : 'Resend'}
         </button>
-      )}
-      <button
-        type="button"
-        onClick={hide}
-        className="relative shrink-0 rounded-md p-1 text-fg-3 before:absolute before:-inset-3 before:content-[''] hover:text-fg"
-        aria-label="Dismiss email reminder"
-      >
-        <X className="size-3.5" aria-hidden />
-      </button>
+      ) : null}
+      {needsMfa && !onSettings ? (
+        <Link
+          href={href('/settings?tab=account#two-step')}
+          className="relative shrink-0 text-fg underline underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] hover:text-fg-2"
+        >
+          Set up
+        </Link>
+      ) : null}
+      {needsEmail && !needsMfa ? (
+        <button
+          type="button"
+          onClick={hideEmail}
+          className="relative shrink-0 rounded-md p-1 text-fg-3 before:absolute before:-inset-3 before:content-[''] hover:text-fg"
+          aria-label="Dismiss email reminder"
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      ) : null}
     </div>
   );
 }

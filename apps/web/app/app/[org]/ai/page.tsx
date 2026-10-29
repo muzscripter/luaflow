@@ -6,6 +6,8 @@ import { AiUnavailable } from '@/components/ai/ai-unavailable';
 import { FeatureHelp } from '@/components/app/feature-help';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
+import { AccessState } from '@/components/app/access-state';
+import { useSetupGate } from '@/components/app/setup-gate';
 import { LibraryView } from '@/components/library/library-view';
 import { Conversations } from '@/components/ops/conversations';
 import { Skeleton } from '@/components/ui/misc';
@@ -22,11 +24,19 @@ function Workspace() {
   const view = params.get('c') ?? undefined;
   const library = params.get('tab') === 'library';
   const provider = agents.data?.provider;
+  const gate = useSetupGate();
 
   function openChat(next: string | undefined) {
     router.replace(next ? `${pathname}?c=${next}` : pathname, { scroll: false });
   }
 
+  if (gate.blocked) {
+    return (
+      <div className="mx-auto max-w-2xl p-6">
+        <AccessState reason="mfa_required" />
+      </div>
+    );
+  }
   if (agents.isPending) return <Skeleton className="m-6 h-96" />;
   if (provider === 'off') {
     return (

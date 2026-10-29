@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessState } from '@/components/app/access-state';
 import type { ProjectDto } from '@luaflow/contracts';
 import { CheckCircle2, CircleDashed, Clock } from 'lucide-react';
 import Link from 'next/link';
@@ -8,7 +9,7 @@ import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
 import { useOrg } from '@/components/app/org-context';
 import { LearnMore } from '@/components/dash/hint';
 import { AccessBadge, AccessDetail } from '@/components/insights/access';
-import { DemoDataBadge, LoadingState, PermissionDeniedState } from '@/components/states';
+import { DemoDataBadge, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/misc';
 import { timeAgo } from '@/lib/format';
@@ -154,7 +155,7 @@ function RobloxConnections({ project }: { project: ProjectDto }) {
   const waiting = linked.some((c) => !c.lastVerifiedAt);
   const capabilities = useCapabilities(org.id, project.id, waiting);
   if (!allowed) {
-    return <PermissionDeniedState action="view Roblox connections" />;
+    return <AccessState reason="role" action="view Roblox connections" />;
   }
   if (connections.isPending) {
     return <LoadingState />;
