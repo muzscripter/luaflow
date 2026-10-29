@@ -1,8 +1,7 @@
 'use client';
 
 import { ONBOARDING_TOUR, ONBOARDING_TOUR_VERSION } from '@luaflow/contracts';
-import { X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState } from 'react';
 import { LiveConnectStep } from '@/components/onboarding/live-connect-step';
 import { Button } from '@/components/ui/button';
@@ -71,62 +70,43 @@ export function OnboardingTour() {
   const last = index === ONBOARDING_TOUR.length - 1;
 
   return (
-    <Dialog.Root open={open} onOpenChange={close}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[14vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-lg bg-surface shadow-pop hairline">
-          <div className="flex items-start justify-between gap-4 px-5 pt-5">
-            <div>
-              <p className="text-2xs font-medium text-accent">
-                Welcome to shipLua · {index + 1} of {ONBOARDING_TOUR.length}
-              </p>
-              <Dialog.Title className="mt-1 text-base font-semibold tracking-tight">
-                {slide.title}
-              </Dialog.Title>
-            </div>
-            <Dialog.Close asChild>
-              <Button variant="ghost" size="icon" aria-label="Close the tour">
-                <X aria-hidden />
-              </Button>
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="px-5 pt-2 pb-5 text-sm leading-6 text-fg-2">
-            {live ? 'Connect a game now, or skip and add one later.' : slide.body}
-          </Dialog.Description>
-          {live ? (
-            <div className="max-h-[50vh] overflow-y-auto px-5 pb-5">
-              <LiveConnectStep />
-            </div>
+    <DialogShell
+      open={open}
+      onOpenChange={close}
+      eyebrow={`Welcome to shipLua · ${index + 1} of ${ONBOARDING_TOUR.length}`}
+      title={slide.title}
+      description={live ? 'Connect a game now, or skip and add one later.' : slide.body}
+      closeLabel="Close the tour"
+    >
+      {live ? (
+        <div className="mt-4 max-h-[50vh] overflow-y-auto">
+          <LiveConnectStep />
+        </div>
+      ) : null}
+      <div className="-mx-5 -mb-5 mt-5 flex items-center justify-between gap-3 border-t border-line px-5 py-3">
+        <div className="flex gap-1.5" aria-hidden>
+          {ONBOARDING_TOUR.map((item, dot) => (
+            <span
+              key={item.title}
+              className={cn('size-1.5 rounded-full', dot === index ? 'bg-brand' : 'bg-line-strong')}
+            />
+          ))}
+        </div>
+        <div className="flex gap-2">
+          {!last ? (
+            <Button variant="ghost" size="sm" onClick={() => close(false)}>
+              Skip
+            </Button>
           ) : null}
-          <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
-            <div className="flex gap-1.5" aria-hidden>
-              {ONBOARDING_TOUR.map((item, dot) => (
-                <span
-                  key={item.title}
-                  className={cn(
-                    'size-1.5 rounded-full',
-                    dot === index ? 'bg-brand' : 'bg-line-strong',
-                  )}
-                />
-              ))}
-            </div>
-            <div className="flex gap-2">
-              {!last ? (
-                <Button variant="ghost" size="sm" onClick={() => close(false)}>
-                  Skip
-                </Button>
-              ) : null}
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => (last ? close(false) : setIndex((value) => value + 1))}
-              >
-                {last ? 'Get started' : 'Next'}
-              </Button>
-            </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => (last ? close(false) : setIndex((value) => value + 1))}
+          >
+            {last ? 'Get started' : 'Next'}
+          </Button>
+        </div>
+      </div>
+    </DialogShell>
   );
 }

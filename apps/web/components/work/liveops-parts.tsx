@@ -1,9 +1,9 @@
 'use client';
 
 import type { LiveOpsEventDto } from '@luaflow/contracts';
-import { ChevronLeft, ChevronRight, Loader2, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { Dialog } from 'radix-ui';
+import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -80,132 +80,106 @@ export function NewEventDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        {trigger ?? (
+    <DialogShell
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        trigger ?? (
           <Button variant="primary">
             <Plus aria-hidden />
             New event
           </Button>
-        )}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[6vh] left-1/2 z-50 max-h-[88vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-pop hairline">
-          <form onSubmit={(event) => void onSubmit(event)} noValidate>
-            <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-              <div>
-                <Dialog.Title className="text-base font-semibold tracking-tight">
-                  New event
-                </Dialog.Title>
-                <Dialog.Description className="mt-0.5 text-sm text-fg-3">
-                  A weekend event, sale or season with dates. Add its prep tasks after.
-                </Dialog.Description>
-              </div>
-              <Dialog.Close asChild>
-                <Button variant="ghost" size="icon" aria-label="Close">
-                  <X aria-hidden />
-                </Button>
-              </Dialog.Close>
-            </div>
-            <div className="space-y-4 px-5 py-5">
-              <Field label="Name" htmlFor="event-name" error={fieldErrors.name}>
-                <Input
-                  id="event-name"
-                  name="name"
-                  required
-                  maxLength={100}
-                  autoFocus
-                  placeholder="Halloween weekend"
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Starts" htmlFor="event-start" error={fieldErrors.startsAt}>
-                  <Input
-                    id="event-start"
-                    name="startsAt"
-                    type="datetime-local"
-                    defaultValue={toLocalInput(start.toISOString())}
-                  />
-                </Field>
-                <Field label="Ends" htmlFor="event-end" error={fieldErrors.endsAt}>
-                  <Input
-                    id="event-end"
-                    name="endsAt"
-                    type="datetime-local"
-                    defaultValue={toLocalInput(end.toISOString())}
-                  />
-                </Field>
-                <Field label="Owner" htmlFor="event-owner" error={fieldErrors.ownerId}>
-                  <Select key={me} id="event-owner" name="ownerId" defaultValue={me}>
-                    <option value="">No owner</option>
-                    {lookups.members.map((member) => (
-                      <option key={member.userId} value={member.userId}>
-                        {member.displayName}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Reminder" htmlFor="event-reminder">
-                  <Select id="event-reminder" name="remindBeforeMinutes" defaultValue="1440">
-                    <option value="">No reminder</option>
-                    {Object.entries(REMINDER_LABEL).map(([minutes, label]) => (
-                      <option key={minutes} value={minutes}>
-                        {label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Experience" htmlFor="event-project" error={fieldErrors.projectId}>
-                  <Select id="event-project" name="projectId" defaultValue="">
-                    <option value="">Whole studio</option>
-                    {lookups.projects.map((project) => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field
-                  label="Ships with update"
-                  htmlFor="event-release"
-                  error={fieldErrors.releaseId}
-                >
-                  <Select id="event-release" name="releaseId" defaultValue="">
-                    <option value="">None</option>
-                    {lookups.releases
-                      .filter((r) => r.status === 'PLANNED' || r.status === 'IN_PROGRESS')
-                      .map((release) => (
-                        <option key={release.id} value={release.id}>
-                          {release.name}
-                        </option>
-                      ))}
-                  </Select>
-                </Field>
-              </div>
-              <Field label="Description" htmlFor="event-description" hint="What players get and do">
-                <Textarea
-                  id="event-description"
-                  name="description"
-                  maxLength={5000}
-                  className="font-sans text-sm leading-6"
-                />
-              </Field>
-              <FormError message={error} />
-            </div>
-            <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
-              <Dialog.Close asChild>
-                <Button variant="ghost">Cancel</Button>
-              </Dialog.Close>
-              <Button type="submit" variant="primary" disabled={create.isPending}>
-                {create.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                Create event
-              </Button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        )
+      }
+      size="md"
+      title="New event"
+      description="A weekend event, sale or season with dates. Add its prep tasks after."
+    >
+      <form onSubmit={(event) => void onSubmit(event)} noValidate>
+        <div className="mt-5 space-y-4">
+          <Field label="Name" htmlFor="event-name" error={fieldErrors.name}>
+            <Input
+              id="event-name"
+              name="name"
+              required
+              maxLength={100}
+              autoFocus
+              placeholder="Halloween weekend"
+            />
+          </Field>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Starts" htmlFor="event-start" error={fieldErrors.startsAt}>
+              <Input
+                id="event-start"
+                name="startsAt"
+                type="datetime-local"
+                defaultValue={toLocalInput(start.toISOString())}
+              />
+            </Field>
+            <Field label="Ends" htmlFor="event-end" error={fieldErrors.endsAt}>
+              <Input
+                id="event-end"
+                name="endsAt"
+                type="datetime-local"
+                defaultValue={toLocalInput(end.toISOString())}
+              />
+            </Field>
+            <Field label="Owner" htmlFor="event-owner" error={fieldErrors.ownerId}>
+              <Select key={me} id="event-owner" name="ownerId" defaultValue={me}>
+                <option value="">No owner</option>
+                {lookups.members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.displayName}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Reminder" htmlFor="event-reminder">
+              <Select id="event-reminder" name="remindBeforeMinutes" defaultValue="1440">
+                <option value="">No reminder</option>
+                {Object.entries(REMINDER_LABEL).map(([minutes, label]) => (
+                  <option key={minutes} value={minutes}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Experience" htmlFor="event-project" error={fieldErrors.projectId}>
+              <Select id="event-project" name="projectId" defaultValue="">
+                <option value="">Whole studio</option>
+                {lookups.projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Ships with update" htmlFor="event-release" error={fieldErrors.releaseId}>
+              <Select id="event-release" name="releaseId" defaultValue="">
+                <option value="">None</option>
+                {lookups.releases
+                  .filter((r) => r.status === 'PLANNED' || r.status === 'IN_PROGRESS')
+                  .map((release) => (
+                    <option key={release.id} value={release.id}>
+                      {release.name}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+          </div>
+          <Field label="Description" htmlFor="event-description" hint="What players get and do">
+            <Textarea
+              id="event-description"
+              name="description"
+              maxLength={5000}
+              className="font-sans text-sm leading-6"
+            />
+          </Field>
+          <FormError message={error} />
+        </div>
+        <DialogFooter pending={create.isPending} submitLabel="Create event" />
+      </form>
+    </DialogShell>
   );
 }
 

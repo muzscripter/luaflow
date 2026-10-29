@@ -1,8 +1,8 @@
 'use client';
 
-import { Dialog } from 'radix-ui';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Button } from './button';
+import { DialogFooter, DialogShell } from './dialog';
 
 /*
  * In-app replacement for window.confirm and window.alert. `confirm()` opens a dialog and resolves
@@ -62,40 +62,26 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <ConfirmContext.Provider value={api.current}>
       {children}
-      <Dialog.Root open={pending !== null} onOpenChange={(next) => (next ? null : settle(false))}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/60" />
-          <Dialog.Content
-            role="alertdialog"
-            className="fixed top-[20vh] left-1/2 z-[60] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-lg bg-surface p-5 shadow-pop hairline"
+      <DialogShell
+        open={pending !== null}
+        onOpenChange={(next) => (next ? null : settle(false))}
+        role="alertdialog"
+        layer={60}
+        hideClose
+        title={pending?.title}
+        description={pending?.description ?? 'Confirm or cancel'}
+        descriptionHidden={!pending?.description}
+      >
+        <DialogFooter noCancel={pending?.alert} cancelLabel={pending?.cancelLabel}>
+          <Button
+            autoFocus
+            variant={pending?.tone === 'danger' ? 'danger' : 'primary'}
+            onClick={() => settle(true)}
           >
-            <Dialog.Title className="font-display text-base font-semibold tracking-tight">
-              {pending?.title}
-            </Dialog.Title>
-            {pending?.description ? (
-              <Dialog.Description className="mt-2 text-sm leading-6 text-fg-2">
-                {pending.description}
-              </Dialog.Description>
-            ) : (
-              <Dialog.Description className="sr-only">Confirm or cancel</Dialog.Description>
-            )}
-            <div className="mt-5 flex justify-end gap-2">
-              {pending?.alert ? null : (
-                <Button variant="secondary" onClick={() => settle(false)}>
-                  {pending?.cancelLabel ?? 'Cancel'}
-                </Button>
-              )}
-              <Button
-                autoFocus
-                variant={pending?.tone === 'danger' ? 'danger' : 'primary'}
-                onClick={() => settle(true)}
-              >
-                {pending?.confirmLabel ?? (pending?.alert ? 'OK' : 'Confirm')}
-              </Button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+            {pending?.confirmLabel ?? (pending?.alert ? 'OK' : 'Confirm')}
+          </Button>
+        </DialogFooter>
+      </DialogShell>
     </ConfirmContext.Provider>
   );
 }
