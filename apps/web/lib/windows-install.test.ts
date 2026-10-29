@@ -21,20 +21,21 @@ describe('Windows install instructions', () => {
 
   it('keeps source and shipped assets free of PowerShell executable pipes', () => {
     const offenders: string[] = [];
-    for (const directory of ['apps', 'packages', 'docs']) {
-      for (const entry of readdirSync(join(root, directory), {
-        recursive: true,
-        withFileTypes: true,
-      })) {
-        if (entry.name.endsWith('.test.ts')) continue;
-        if (!entry.isFile() || !/\.(ts|tsx|luau|md|mjs)$/.test(entry.name)) continue;
-        const path = join(entry.parentPath, entry.name);
-        if (/[/\\](node_modules|dist|\.next)[/\\]/.test(path)) continue;
+    function scan(directory: string) {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, entry.name);
+        if (entry.isDirectory()) {
+          if (!['node_modules', 'dist', '.next', '.vitest-cache'].includes(entry.name)) scan(path);
+          continue;
+        }
+        if (!entry.isFile() || entry.name.endsWith('.test.ts')) continue;
+        if (!/\.(ts|tsx|luau|md|mjs)$/.test(entry.name)) continue;
         if (/\|\s*(?:iex\b|Invoke-Expression\b)/i.test(readFileSync(path, 'utf8'))) {
           offenders.push(path.slice(root.length));
         }
       }
     }
+    for (const directory of ['apps', 'packages', 'docs']) scan(join(root, directory));
     expect(offenders).toEqual([]);
   });
 });
