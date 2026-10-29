@@ -80,10 +80,10 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
             <h1 className="t-hero relative mt-3 max-w-[16ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
               Popular on Roblox right now
             </h1>
-            <dl className="relative mt-10 grid w-full grid-cols-3 items-end gap-x-3 gap-y-6 sm:gap-x-12 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
+            <dl className="relative mt-10 grid w-full grid-cols-3 items-end gap-x-3 gap-y-6 sm:w-auto sm:grid-cols-[auto_auto_auto] sm:gap-x-10 lg:gap-x-12 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
               <div>
                 <dt className="sr-only">Playing right now</dt>
-                <dd className="text-3xl font-bold tracking-[-0.04em] text-fg tabular-nums sm:text-7xl">
+                <dd className="text-3xl font-bold tracking-[-0.04em] text-fg tabular-nums sm:text-5xl lg:text-7xl">
                   <CountUp value={playing} format="integer" delay={250} duration={1800} />
                 </dd>
                 <dd className="mt-2 flex items-center justify-center gap-1.5 text-sm text-fg-2">
