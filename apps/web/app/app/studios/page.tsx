@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  AllowanceCount,
+  LockedSlotCard,
+  UpgradeButton,
+  useStudioAllowance,
+} from '@/components/app/account-allowance';
 import type { OrgWithRole } from '@luaflow/contracts';
 import { ArrowRight, ArrowUpRight, Gamepad2, Plus, Users } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -25,6 +31,7 @@ const whole = new Intl.NumberFormat('en');
  */
 export default function StudiosPage() {
   const orgs = useOrgs();
+  const allowance = useStudioAllowance();
   return (
     <div className="app-noise relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
       <AppWaves className="h-[560px]" />
@@ -38,12 +45,16 @@ export default function StudiosPage() {
         </Link>
         <div className="flex items-center gap-1">
           <ThemeToggleButton className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg" />
-          <Button asChild size="sm" variant="secondary">
-            <Link href="/app/new">
-              <Plus aria-hidden />
-              New studio
-            </Link>
-          </Button>
+          {allowance.data?.canAdd === false ? (
+            <UpgradeButton />
+          ) : (
+            <Button asChild size="sm" variant="secondary">
+              <Link href="/app/new">
+                <Plus aria-hidden />
+                New studio
+              </Link>
+            </Button>
+          )}
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-8 sm:pt-8">
@@ -55,6 +66,7 @@ export default function StudiosPage() {
           Open a studio to reach Home — tasks, Market, Agent and live game numbers. Each studio has
           its own games, team and billing.
         </p>
+        <AllowanceCount data={allowance.data} kind="studios" />
         <div className="mt-8">
           <QueryState query={orgs} loading={<LoadingState />}>
             {(items) => (
@@ -65,15 +77,19 @@ export default function StudiosPage() {
                   </Rise>
                 ))}
                 <Rise index={items.length}>
-                  <Link
-                    href="/app/new"
-                    className="group flex h-full min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line-strong text-sm text-fg-3 transition-colors hover:border-accent/60 hover:bg-surface/60 hover:text-fg"
-                  >
-                    <span className="flex size-10 items-center justify-center rounded-full bg-surface-2 shadow-panel transition-transform group-hover:scale-105">
-                      <Plus aria-hidden className="size-4" />
-                    </span>
-                    Create a studio
-                  </Link>
+                  {allowance.data?.canAdd === false ? (
+                    <LockedSlotCard />
+                  ) : (
+                    <Link
+                      href="/app/new"
+                      className="group flex h-full min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line-strong text-sm text-fg-3 transition-colors hover:border-accent/60 hover:bg-surface/60 hover:text-fg"
+                    >
+                      <span className="flex size-10 items-center justify-center rounded-full bg-surface-2 shadow-panel transition-transform group-hover:scale-105">
+                        <Plus aria-hidden className="size-4" />
+                      </span>
+                      Create a studio
+                    </Link>
+                  )}
                 </Rise>
               </ul>
             )}

@@ -3,13 +3,55 @@ import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.j
 
 let t: TestApp;
 beforeAll(async () => {
-  t = await startTestApp();
+  t = await startTestApp({
+    PLAN_LIMITS_OVERRIDE: JSON.stringify({ FREE: { games: 3, studios: 3 } }),
+  });
 });
 afterAll(async () => {
   await t.close();
 });
 
 describe('plan policy API', () => {
+  it('reports game slots and enforces the last studio slot under concurrent requests', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const allowance = await call(t, owner, 'GET', `/v1/orgs/${orgId}/projects/allowance`);
+    expect(allowance.json()).toMatchObject({ used: 0, limit: 3, canAdd: true });
+    for (let i = 0; i < 3; i++) {
+      const added = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, {
+        name: `Game ${i}`,
+      });
+      expect(added.statusCode, added.body).toBe(201);
+    }
+    expect(
+      (await call(t, owner, 'GET', `/v1/orgs/${orgId}/projects/allowance`)).json(),
+    ).toMatchObject({ used: 3, limit: 3, canAdd: false });
+    expect(
+      (await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Fourth' })).statusCode,
+    ).toBe(402);
+    await createOrg(t, owner);
+    const requests = await Promise.all([
+      call(t, owner, 'POST', '/v1/orgs', { name: 'Third', slug: `third-${orgId.slice(0, 8)}` }),
+      call(t, owner, 'POST', '/v1/orgs', { name: 'Fourth', slug: `fourth-${orgId.slice(0, 8)}` }),
+    ]);
+    expect(requests.map((response) => response.statusCode).sort()).toEqual([201, 402]);
+  });
+
+  it('reports backend-configured studio counts and rejects the next creation at the cap', async () => {
+    const owner = await signup(t);
+    const before = await call(t, owner, 'GET', '/v1/orgs/allowance');
+    expect(before.json()).toMatchObject({ used: 0, limit: 3, canAdd: true });
+    for (let i = 0; i < 3; i++) await createOrg(t, owner);
+    const atLimit = await call(t, owner, 'GET', '/v1/orgs/allowance');
+    expect(atLimit.json()).toMatchObject({ used: 3, limit: 3, canAdd: false });
+    const refused = await call(t, owner, 'POST', '/v1/orgs', {
+      name: 'Over quota',
+      slug: 'over-quota-plan-test',
+    });
+    expect(refused.statusCode).toBe(402);
+    expect(refused.json()).toMatchObject({ error: { code: 'plan_limit_reached' } });
+  });
+
   it('returns server defaults and persists authorized automation switches', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);

@@ -18,6 +18,7 @@ import {
   type UpdateOrgRequest,
 } from '@luaflow/contracts';
 import {
+  Prisma,
   isUniqueViolation,
   type DatabaseClient,
   type Invitation,
@@ -39,7 +40,7 @@ export interface OrgsServiceOptions {
   /** Room for another studio on the account's plan (billing AccountLimits); absent = no limit. */
   studioAllowance?: (
     userId: string,
-  ) => Promise<{ planName: string; limit: number | null; canAdd: boolean }>;
+  ) => Promise<{ planName: string; limit: number | null; canAdd: boolean; used?: number }>;
   /** Public web origin, for building invite links (no trailing slash). */
   appUrl?: string;
   clock?: () => Date;
@@ -158,6 +159,20 @@ export class OrgsService {
     throw new AppError('forbidden', forbiddenMessage(decision.reason));
   }
 
+  async ownedStudioAllowance(userId: string) {
+    const allowance = await this.studioAllowance?.(userId);
+    return {
+      planName: allowance?.planName ?? '',
+      limit: allowance?.limit ?? null,
+      used:
+        allowance?.used ??
+        (await this.db.membership.count({
+          where: { userId, role: 'OWNER', org: { deletedAt: null } },
+        })),
+      canAdd: allowance?.canAdd ?? true,
+    };
+  }
+
   async createOrg(user: User, input: CreateOrgRequest, request: RequestMeta): Promise<OrgWithRole> {
     const studios = await this.studioAllowance?.(user.id);
     if (studios && !studios.canAdd) {
@@ -175,6 +190,17 @@ export class OrgsService {
     }
     try {
       return await this.db.$transaction(async (tx) => {
+        if (this.studioAllowance) {
+          await tx.$queryRaw(
+            Prisma.sql`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`,
+          );
+          const current = await this.studioAllowance(user.id);
+          if (!current.canAdd)
+            throw new AppError(
+              'plan_limit_reached',
+              `Upgrade to add more studios. Your ${current.planName} plan includes ${current.limit ?? 0}.`,
+            );
+        }
         const org = await tx.organization.create({
           data: { id: uuidv7(), name: input.name, slug: input.slug },
         });

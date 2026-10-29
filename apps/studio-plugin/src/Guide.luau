@@ -61,6 +61,9 @@ function Guide:render(body: Instance)
 	Ui.text(card, if self.data.current then "Set up shipLua in this game" else "shipLua is set up in this game", { bold = true })
 	for index, step in self.data.steps do
 		local current = step.key == self.data.current
+		if step.status == "blocked" and (step.key == "plan" or string.find(string.lower(step.sentence or ""), "upgrade", 1, true)) then
+			Ui.upgrade(card)
+		end
 		Ui.text(card, (MARKS[step.status] or "·") .. " " .. index .. ". " .. step.title, {
 			size = 13,
 			bold = current,

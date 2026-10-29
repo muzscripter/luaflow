@@ -25,7 +25,9 @@ export class RemoteError extends ToolError {
     readonly code: string,
     message: string,
   ) {
-    super(message);
+    super(
+      code === 'plan_limit_reached' ? `${message}\nUpgrade → https://shiplua.com/pricing` : message,
+    );
   }
 }
 

@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  AllowanceCount,
+  UpgradeButton,
+  useStudioAllowance,
+} from '@/components/app/account-allowance';
+
 import type { MyInvitationDto, OrgWithRole } from '@luaflow/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plus } from 'lucide-react';
@@ -188,6 +194,7 @@ function CreateCard() {
 }
 
 function CreateStudioForm() {
+  const allowance = useStudioAllowance();
   const me = useMe();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -210,6 +217,7 @@ function CreateStudioForm() {
         csrfToken: me.data?.csrfToken,
       });
       await queryClient.invalidateQueries({ queryKey: keys.orgs });
+      await queryClient.invalidateQueries({ queryKey: ['account', 'studio-allowance'] });
       const path = startPath(me.data?.user.startWith ?? null);
       router.replace(`/app/${created.org.slug}${path || '?welcome=1'}`);
     } catch (caught) {
@@ -226,6 +234,13 @@ function CreateStudioForm() {
     }
   }
 
+  if (allowance.data?.canAdd === false)
+    return (
+      <div className="space-y-3">
+        <AllowanceCount data={allowance.data} kind="studios" />
+        <UpgradeButton />
+      </div>
+    );
   return (
     <form onSubmit={(event) => void onSubmit(event)} className="mt-5 space-y-4">
       <FormError message={error} />

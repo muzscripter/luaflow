@@ -64,3 +64,14 @@ Validation includes unit tests for configuration, count locking, plan resolution
 history boundaries, CSV injection protection and warnings, plus an API integration
 test for persistent automation controls and cross-tenant rejection. Database and
 Windows/browser checks must run in CI or a configured development environment.
+
+## Studio and game slots
+
+`PLAN_LIMITS_OVERRIDE` configures `games` and `studios` per stored plan id.
+Defaults come from the plan catalog; studio counts include owned workspaces only,
+and game counts include non-deleted games across the owner's studios (archived
+games still count, matching enforcement). The Studios and Games pages display
+server counts such as “2 of 3 studios” and show a locked next card at the cap.
+Add buttons, quota errors, plugin setup and CLI errors link to `/pricing`.
+Creation rechecks the limit under an owner-row transaction lock so concurrent
+requests cannot both take the last slot.

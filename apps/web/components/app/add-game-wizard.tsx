@@ -21,6 +21,7 @@ import { Field, Input, Select } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
 import { cn } from '@/lib/cn';
+import { UpgradeButton, useGameAllowance } from './account-allowance';
 import { keys, useProjects } from '@/lib/queries';
 import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
@@ -42,8 +43,10 @@ export function AddGameButton({
   label?: string;
   className?: string;
 }) {
-  const { can } = useOrg();
+  const { can, org } = useOrg();
+  const allowance = useGameAllowance(org.id);
   if (!can('project.create')) return null;
+  if (allowance.data?.canAdd === false) return <UpgradeButton />;
   return (
     <AddGameWizard
       trigger={

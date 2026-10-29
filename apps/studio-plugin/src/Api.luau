@@ -20,7 +20,7 @@ end
 
 local function messageFrom(status: number, body: any): string
 	if type(body) == "table" and type(body.error) == "table" and type(body.error.message) == "string" then
-		return body.error.message
+		return body.error.message .. (if body.error.code == "plan_limit_reached" then " Upgrade to continue: https://shiplua.com/pricing" else "")
 	end
 	if type(body) == "table" and type(body.message) == "string" then
 		return body.message

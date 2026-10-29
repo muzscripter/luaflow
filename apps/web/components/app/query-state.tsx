@@ -1,5 +1,6 @@
 'use client';
 
+import { UpgradeButton } from './account-allowance';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { EmptyState, ErrorState, PermissionDeniedState } from '@/components/states';
@@ -39,9 +40,13 @@ export function QueryState<T>({
             title="This page could not be loaded"
             requestId={isApiError(error) ? error.body.requestId : undefined}
             action={
-              <Button size="sm" onClick={() => void query.refetch()}>
-                Try again
-              </Button>
+              isApiError(error) && error.body.code === 'plan_limit_reached' ? (
+                <UpgradeButton />
+              ) : (
+                <Button size="sm" onClick={() => void query.refetch()}>
+                  Try again
+                </Button>
+              )
             }
           >
             {errorMessage(error)}

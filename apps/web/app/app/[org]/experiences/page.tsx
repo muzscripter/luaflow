@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  AllowanceCount,
+  LockedSlotCard,
+  useGameAllowance,
+} from '@/components/app/account-allowance';
 import { AddGameButton } from '@/components/app/add-game-wizard';
 import { FoundGames } from '@/components/app/found-games';
 import { GameCards } from '@/components/app/game-cards';
@@ -24,6 +29,7 @@ type Tab = (typeof TABS)[number]['value'];
 function ExperiencesView() {
   const { org } = useOrg();
   const projects = useProjects(org.id);
+  const allowance = useGameAllowance(org.id);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -51,6 +57,7 @@ function ExperiencesView() {
         tabs={<SegmentedTabs tabs={TABS} value={tab} label="Experiences" onChange={setTab} />}
       />
       <PageBody>
+        <AllowanceCount data={allowance.data} kind="games" />
         {tab === 'found' ? (
           <FoundGames />
         ) : (
@@ -62,7 +69,17 @@ function ExperiencesView() {
                 const archived = items.filter((p) => p.status === 'ARCHIVED');
                 return (
                   <>
-                    {active.length === 0 ? <SamplePreview /> : <GameCards projects={active} />}
+                    {active.length === 0 ? (
+                      <>
+                        <SamplePreview />
+                        {allowance.data?.canAdd === false ? <LockedSlotCard /> : null}
+                      </>
+                    ) : (
+                      <GameCards
+                        projects={active}
+                        nextSlot={allowance.data?.canAdd === false ? <LockedSlotCard /> : undefined}
+                      />
+                    )}
                     {archived.length > 0 ? (
                       <details className="group mt-8">
                         <summary className="cursor-pointer text-sm font-medium text-fg-2 select-none hover:text-fg">
