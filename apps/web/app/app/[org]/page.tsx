@@ -217,7 +217,6 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         {empty ? (
           active.length === 0 ? null : (
             <EmptyState
-              brand
               title="Nothing on the board yet"
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2">
