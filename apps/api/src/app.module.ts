@@ -552,6 +552,7 @@ class CoreModule {
               roblox,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
+              logger: deps.logger,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
