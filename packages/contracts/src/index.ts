@@ -34,6 +34,7 @@ export * from './funnel-setup.js';
 export * from './funnel-setup-plan.js';
 export * from './releases.js';
 export * from './install-commands.js';
+export * from './ai-connect.js';
 export * from './setup-guide.js';
 export * from './onboarding-tour.js';
 export * from './update-planner.js';

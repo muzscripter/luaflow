@@ -16,6 +16,7 @@ local Agent = require(root.Agent)
 local Assistant = require(root.Assistant)
 local Guide = require(root.Guide)
 local Tour = require(root.Tour)
+local Help = require(root.Help)
 local Changes = require(root.Changes)
 local Funnels = require(root.Funnels)
 local PlaceTools = require(root.PlaceTools)
@@ -997,6 +998,12 @@ local assistant = Assistant.new({
 local tour = Tour.new(plugin, function()
 	render()
 end)
+-- Install help (requirements and troubleshooting), opened from "Install help".
+local helpOpen = false
+local function openHelp()
+	helpOpen = true
+	render()
+end
 
 -- ───────────── Views ─────────────
 
@@ -1035,6 +1042,7 @@ local function renderSignedOut()
 	Ui.button(body, "Take the tour", function()
 		tour:start()
 	end)
+	Ui.button(body, "Install help", openHelp)
 end
 
 local function renderPairing()
@@ -1410,6 +1418,7 @@ local function renderHome()
 	Ui.button(footer, "Take the tour", function()
 		tour:start()
 	end)
+	Ui.button(footer, "Install help", openHelp)
 end
 
 render = function()
@@ -1420,6 +1429,14 @@ render = function()
 	if tour.open then
 		header(body)
 		tour:draw(body)
+		return
+	end
+	if helpOpen then
+		header(body)
+		Help.draw(body, Config.siteBase, function()
+			helpOpen = false
+			render()
+		end)
 		return
 	end
 	if errorText then

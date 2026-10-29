@@ -1,6 +1,11 @@
-import { cliInstallCommands } from '@luaflow/contracts';
+import {
+  INSTALL_REQUIREMENTS,
+  INSTALL_TROUBLESHOOTING,
+  cliInstallCommands,
+} from '@luaflow/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { HelpList } from '@/components/onboarding/help-list';
 import { CodeBlock } from '@/components/site/code-block';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
@@ -57,23 +62,16 @@ export default function InstallHelp() {
         </Callout>
 
         <h2>Requirements</h2>
-        <ul>
-          <li>
-            <strong>Node.js 20 or newer.</strong> Check with <code>node -v</code>. Get the LTS
-            version from <a href="https://nodejs.org">nodejs.org</a>. The installer tells you if
-            Node is missing or too old instead of failing quietly.
-          </li>
-          <li>
-            <strong>Windows:</strong> PowerShell (built in).
-          </li>
-          <li>
-            <strong>Roblox Studio:</strong> HTTP requests on, so the plugin can reach shipLua and
-            the CLI on your computer (Studio asks the first time).
-          </li>
-        </ul>
+        <HelpList items={INSTALL_REQUIREMENTS} />
+
+        <h2>Troubleshooting</h2>
+        <HelpList
+          items={INSTALL_TROUBLESHOOTING.filter(
+            (item) => !item.title.startsWith('Windows Security'),
+          )}
+        />
         <p>
-          There is no npm package: <code>npm i -g shiplua</code> does not exist. Use the commands
-          above, or the ones in <Link href="/docs/ai-setup">Use your own AI tool</Link>.
+          Still stuck? Write to us from the <Link href="/contact">contact page</Link>.
         </p>
       </Prose>
     </>

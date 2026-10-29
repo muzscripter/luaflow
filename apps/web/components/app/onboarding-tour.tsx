@@ -4,6 +4,7 @@ import { ONBOARDING_TOUR, ONBOARDING_TOUR_VERSION } from '@luaflow/contracts';
 import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState } from 'react';
+import { ConnectAiStep } from '@/components/onboarding/connect-ai-step';
 import { LiveConnectStep } from '@/components/onboarding/live-connect-step';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -14,6 +15,8 @@ import { shouldAutoOpen } from '@/lib/tour';
 const OPEN_EVENT = 'shiplua:tour';
 /** The tour slide the dashboard replaces with the live connect step. */
 const CONNECT_SLIDE = 'Connect your game';
+/** The tour slide the dashboard replaces with the two-path AI setup. */
+const AI_SLIDE = 'Connect your AI';
 const SEEN_KEY = `shiplua.tour.v${ONBOARDING_TOUR_VERSION}`;
 
 /** Opens the tour from anywhere in the dashboard (Help menu). */
@@ -68,6 +71,7 @@ export function OnboardingTour() {
   const slide = ONBOARDING_TOUR[index] ?? ONBOARDING_TOUR[0];
   // On the dashboard the connect slide is the real thing: get the plugin, then wait for Studio.
   const live = slide.title === CONNECT_SLIDE && can('project.create');
+  const aiStep = slide.title === AI_SLIDE;
   const last = index === ONBOARDING_TOUR.length - 1;
 
   return (
@@ -91,11 +95,19 @@ export function OnboardingTour() {
             </Dialog.Close>
           </div>
           <Dialog.Description className="px-5 pt-2 pb-5 text-sm leading-6 text-fg-2">
-            {live ? 'Connect a game now, or skip and add one later.' : slide.body}
+            {live
+              ? 'Connect a game now, or skip and add one later.'
+              : aiStep
+                ? 'Pick how you want to use AI. You can change it any time.'
+                : slide.body}
           </Dialog.Description>
           {live ? (
             <div className="max-h-[50vh] overflow-y-auto px-5 pb-5">
               <LiveConnectStep />
+            </div>
+          ) : aiStep ? (
+            <div className="max-h-[50vh] overflow-y-auto px-5 pb-5">
+              <ConnectAiStep />
             </div>
           ) : null}
           <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
