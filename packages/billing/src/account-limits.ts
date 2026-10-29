@@ -84,7 +84,9 @@ export class AccountLimits {
   /** Room for another studio owned by this account. */
   async studios(userId: string): Promise<Allowance> {
     const limits = await this.limitsOf(userId);
-    const used = await this.db.membership.count({ where: { userId, role: 'OWNER', org: { deletedAt: null } } });
+    const used = await this.db.membership.count({
+      where: { userId, role: 'OWNER', org: { deletedAt: null } },
+    });
     return {
       plan: limits.plan,
       planName: limits.planName,

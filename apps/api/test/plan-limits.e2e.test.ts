@@ -21,7 +21,7 @@ describe('plan limits on games and studios', () => {
     expect(second.json()).toMatchObject({
       error: {
         code: 'plan_limit_reached',
-        message: 'Upgrade to add more games. Your Individual plan includes 1 game.',
+        message: 'Upgrade to add more games. Your Free plan includes 1 game.',
       },
     });
     const studio = await call(t, owner, 'POST', '/v1/orgs', {

@@ -61,7 +61,8 @@ export function CliAiMode() {
         </div>
       </div>
       <p className="mt-1.5 text-xs text-fg-3">
-        {data.plan.name} · {data.hostedModelName ?? data.hostedModel} · {formatNumber(data.credits.available)} credits left
+        {data.plan.name} · {data.hostedModelName ?? data.hostedModel} ·{' '}
+        {formatNumber(data.credits.available)} credits left
         {data.credits.hardCap !== null
           ? ` · cap ${formatNumber(data.credits.hardCap)} a month`
           : ''}

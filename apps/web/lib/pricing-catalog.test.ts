@@ -51,7 +51,7 @@ describe('server pricing catalog', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
 
     const fromError = await loadPricingCatalog();
-    expect(fromError.plans[0]?.name).toBe('Individual');
+    expect(fromError.plans[0]?.name).toBe('Free');
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ plans: [] })));
     const fromEmpty = await loadPricingCatalog();

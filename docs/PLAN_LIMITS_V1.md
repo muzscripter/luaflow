@@ -62,8 +62,11 @@ manual tools, saved data and game event ingestion remain available.
 
 Validation includes unit tests for configuration, count locking, plan resolution,
 history boundaries, CSV injection protection and warnings, plus an API integration
-test for persistent automation controls and cross-tenant rejection. Database and
-Windows/browser checks must run in CI or a configured development environment.
+tests for persistent automation controls, concurrent last-slot creation and
+cross-tenant rejection. Desktop/mobile quota browser tests cover server counts,
+locked cards and upgrade links. Billing and analytics database integration suites
+have passed locally. The final full API rerun is pending access to the local
+PostgreSQL test container; CI remains required before merge.
 
 ## Studio and game slots
 

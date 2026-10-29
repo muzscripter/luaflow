@@ -1,3 +1,4 @@
+import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   call,
@@ -142,6 +143,19 @@ describe('MCP server', () => {
     const orgId = await createOrg(t, owner);
     const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Obby' });
     const projectId = created.json<{ project: { id: string } }>().project.id;
+    await withTenant(t.db, orgId, (tx) =>
+      tx.billingAccount.upsert({
+        where: { orgId },
+        update: { plan: 'STUDIO', status: 'ACTIVE' },
+        create: {
+          orgId,
+          plan: 'STUDIO',
+          status: 'ACTIVE',
+          periodStart: new Date(),
+          periodEnd: new Date(Date.now() + 30 * 86400000),
+        },
+      }),
+    );
     const read = await newToken(owner, orgId, 'READ');
     const drafting = await newToken(owner, orgId, 'DRAFT');
 

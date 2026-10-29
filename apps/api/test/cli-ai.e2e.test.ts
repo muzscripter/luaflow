@@ -37,7 +37,7 @@ const question = {
 };
 
 describe('shiplua chat and the AI mode', () => {
-  it('keeps the CLI to beta testers and Pro, and charges chat turns to credits', async () => {
+  it('allows metered Free and paid CLI chat, and charges turns to credits', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const secret = await newToken(owner, orgId);
@@ -48,11 +48,15 @@ describe('shiplua chat and the AI mode', () => {
     expect(free.json()).toMatchObject({
       mode: 'credits',
       plan: { id: 'FREE' },
-      access: { allowed: false },
+      access: { allowed: true },
       credits: { hardCap: 500 },
     });
-    const refused = await cli(secret, 'POST', 'chat', question);
-    expect(refused.statusCode, refused.body).toBe(402);
+    const freeReply = await cli(secret, 'POST', 'chat', question);
+    expect(freeReply.statusCode, freeReply.body).toBe(200);
+    expect(free.json()).toMatchObject({
+      hostedModel: 'claude-haiku-5-5',
+      hostedModelName: 'shipLua Quick',
+    });
 
     // Pro: the CLI opens and a turn runs on the server's model (the labelled mock in tests).
     await withTenant(t.db, orgId, (tx) =>

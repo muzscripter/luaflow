@@ -416,4 +416,3 @@ main().catch(async (error: unknown) => {
   await flushErrorReporting();
   process.exit(1);
 });
-

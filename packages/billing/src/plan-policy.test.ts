@@ -32,13 +32,11 @@ describe('plan limits v1', () => {
     const now = new Date('2026-10-29T12:00:00Z');
     const tx = {
       billingAccount: {
-        findUnique: vi
-          .fn()
-          .mockResolvedValue({
-            plan: 'CREATOR',
-            status: 'PAST_DUE',
-            pastDueSince: new Date('2026-10-01'),
-          }),
+        findUnique: vi.fn().mockResolvedValue({
+          plan: 'CREATOR',
+          status: 'PAST_DUE',
+          pastDueSince: new Date('2026-10-01'),
+        }),
       },
       compPlan: {
         findUnique: vi
@@ -54,16 +52,16 @@ describe('plan limits v1', () => {
   it('locks the project before counting tenant-scoped funnels and rejects the second group', async () => {
     const sequence: string[] = [];
     const tx = {
-      $queryRaw: vi.fn(async () => {
+      $queryRaw: vi.fn(() => {
         sequence.push('lock');
-        return [];
+        return Promise.resolve([]);
       }),
       billingAccount: { findUnique: vi.fn().mockResolvedValue(null) },
       compPlan: { findUnique: vi.fn().mockResolvedValue(null) },
       savedAnalysis: {
-        count: vi.fn(async () => {
+        count: vi.fn(() => {
           sequence.push('count');
-          return 1;
+          return Promise.resolve(1);
         }),
       },
     };

@@ -34,6 +34,19 @@ async function studio() {
   const project = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Pet Sim' });
   expect(project.statusCode, project.body).toBe(201);
   const projectId = project.json<{ project: { id: string } }>().project.id;
+  await withTenant(t.db, orgId, (tx) =>
+    tx.billingAccount.upsert({
+      where: { orgId },
+      update: { plan: 'STUDIO', status: 'ACTIVE' },
+      create: {
+        orgId,
+        plan: 'STUDIO',
+        status: 'ACTIVE',
+        periodStart: new Date(),
+        periodEnd: new Date(Date.now() + 30 * 86400000),
+      },
+    }),
+  );
   return { owner, orgId, projectId, base: `/v1/orgs/${orgId}/projects/${projectId}` };
 }
 

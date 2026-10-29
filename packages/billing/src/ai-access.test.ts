@@ -26,7 +26,10 @@ describe('cliAccess', () => {
     expect(cliAccess({ plan: 'CREATOR', betaTester: false, staff: false }).allowed).toBe(true);
     expect(cliAccess({ plan: 'FREE', betaTester: true, staff: false }).allowed).toBe(true);
     expect(cliAccess({ plan: 'FREE', betaTester: false, staff: true }).allowed).toBe(true);
-    const free = cliAccess({ plan: 'FREE', betaTester: false, staff: false }, { FREE: { cliChat: false } });
+    const free = cliAccess(
+      { plan: 'FREE', betaTester: false, staff: false },
+      { FREE: { cliChat: false } },
+    );
     expect(free).toEqual({
       allowed: false,
       reason: expect.stringContaining('beta testers and the Pro plan'),

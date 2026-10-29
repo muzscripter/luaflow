@@ -3,7 +3,6 @@ import type { CliAiStatusDto, AiModeDto } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
 import { aiTermsFor, cliAccess, type AiTermsOverrides } from './ai-access.js';
 import type { BillingAuthorizer, BillingMemberContext } from './billing.service.js';
-import { planById } from './catalog.js';
 import { effectivePlan, type CreditsService } from './credits.js';
 
 export interface CliAiOptions {
