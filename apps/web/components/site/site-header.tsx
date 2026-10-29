@@ -175,7 +175,7 @@ export function SiteHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="justify-self-end lg:hidden"
+          className="size-11 justify-self-end lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}

@@ -113,7 +113,7 @@ export function VerifyEmailBanner() {
           type="button"
           onClick={() => resend.mutate()}
           disabled={resend.isPending || secondsLeft > 0}
-          className="shrink-0 text-fg underline underline-offset-4 hover:text-fg-2 disabled:no-underline disabled:opacity-60"
+          className="relative shrink-0 text-fg underline underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] hover:text-fg-2 disabled:no-underline disabled:opacity-60"
         >
           {resend.isPending ? 'Sending…' : secondsLeft > 0 ? `${secondsLeft}s` : 'Resend'}
         </button>
@@ -121,7 +121,7 @@ export function VerifyEmailBanner() {
       <button
         type="button"
         onClick={hide}
-        className="shrink-0 rounded-md p-1 text-fg-3 hover:text-fg"
+        className="relative shrink-0 rounded-md p-1 text-fg-3 before:absolute before:-inset-3 before:content-[''] hover:text-fg"
         aria-label="Dismiss email reminder"
       >
         <X className="size-3.5" aria-hidden />

@@ -1,8 +1,8 @@
 'use client';
 
 import type { InsightSignalDto } from '@luaflow/contracts';
-import { BarChart3, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { BarChart3 } from 'lucide-react';
+import { DialogShell } from '@/components/ui/dialog';
 import { useState, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge } from '@/components/states';
@@ -21,38 +21,27 @@ import { DeltaBadge } from '@/components/dash/delta-badge';
 export function InsightStatsButton({ signal }: { signal: InsightSignalDto }) {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
+    <DialogShell
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
         <Button size="sm" variant="ghost">
           <BarChart3 aria-hidden />
           Stats
         </Button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[8vh] left-1/2 z-50 max-h-[86dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-pop hairline">
-          <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-            <div className="min-w-0">
-              <p className="text-2xs text-fg-3">
-                {signal.project.name} · after {signal.release.name}
-              </p>
-              <Dialog.Title className="mt-0.5 text-base font-semibold tracking-tight">
-                {signal.row.label}
-              </Dialog.Title>
-              <Dialog.Description className="sr-only">
-                Daily numbers for this metric, one week at a time.
-              </Dialog.Description>
-            </div>
-            <Dialog.Close asChild>
-              <Button size="sm" variant="ghost" aria-label="Close">
-                <X aria-hidden />
-              </Button>
-            </Dialog.Close>
-          </div>
-          {open ? <StatsBody signal={signal} /> : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      }
+      size="md"
+      eyebrow={`${signal.project.name} · after ${signal.release.name}`}
+      title={signal.row.label}
+      description="Daily numbers for this metric, one week at a time."
+      descriptionHidden
+    >
+      {open ? (
+        <div className="-mx-5 -mb-5 mt-1">
+          <StatsBody signal={signal} />
+        </div>
+      ) : null}
+    </DialogShell>
   );
 }
 
