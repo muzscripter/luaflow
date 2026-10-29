@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { ONBOARDING_TOUR } from '@luaflow/contracts';
 import { parseRobloxXml, runAudit } from '@luaflow/guardian';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain ESM build script without types
@@ -22,6 +23,7 @@ describe('Studio plugin package', () => {
       'ModuleScript shipLua.Sdk',
       'ModuleScript shipLua.Snapshot',
       'ModuleScript shipLua.Tests',
+      'ModuleScript shipLua.Tour',
       'ModuleScript shipLua.Ui',
       'Script shipLua',
     ]);
@@ -58,6 +60,13 @@ describe('Studio plugin package', () => {
     expect(template).toContain('"https://api.anthropic.com/v1/messages"');
     const assistant = template.slice(template.indexOf('<string name="Name">Assistant</string>'));
     expect(assistant.slice(0, assistant.indexOf('</Item>'))).not.toMatch(/api:request|apiBase/);
+  });
+
+  it('shows the same tour as the dashboard', () => {
+    for (const slide of ONBOARDING_TOUR) {
+      expect(template).toContain(JSON.stringify(slide.title));
+      expect(template).toContain(JSON.stringify(slide.body));
+    }
   });
 
   it('only talks to the bridge on this computer', () => {

@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  Compass,
   CreditCard,
   FileText,
   Gift,
@@ -39,6 +40,7 @@ import { InboxBadge } from '@/components/trust/inbox-badge';
 import { useInboxUnread } from '@/lib/inbox';
 import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
+import { openTour } from './onboarding-tour';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
@@ -716,6 +718,10 @@ function HelpMenu({ rail }: { rail: boolean }) {
               <FileText className="size-3.5" aria-hidden />
               Docs
             </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => openTour()}>
+            <Compass className="size-3.5" aria-hidden />
+            Take the tour
           </DropdownMenu.Item>
           <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
             <Bug className="size-3.5" aria-hidden />

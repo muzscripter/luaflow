@@ -184,6 +184,9 @@ importers:
 
   apps/studio-plugin:
     devDependencies:
+      '@luaflow/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@luaflow/guardian':
         specifier: workspace:*
         version: link:../../packages/guardian

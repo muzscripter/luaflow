@@ -9,6 +9,7 @@
     "test": "vitest run --fsModuleCachePath .vitest-cache"
   },
   "devDependencies": {
+    "@luaflow/contracts": "workspace:*",
     "@luaflow/guardian": "workspace:*"
   }
 }

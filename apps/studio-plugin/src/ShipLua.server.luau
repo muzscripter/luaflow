@@ -15,6 +15,7 @@ local Ui = require(root.Ui)
 local Agent = require(root.Agent)
 local Assistant = require(root.Assistant)
 local Guide = require(root.Guide)
+local Tour = require(root.Tour)
 local Changes = require(root.Changes)
 local Funnels = require(root.Funnels)
 local PlaceTools = require(root.PlaceTools)
@@ -991,6 +992,10 @@ local assistant = Assistant.new({
 	gather = gatherContext,
 })
 
+local tour = Tour.new(plugin, function()
+	render()
+end)
+
 -- ───────────── Views ─────────────
 
 local function header(parent: Instance)
@@ -1025,6 +1030,9 @@ local function renderSignedOut()
 
 	-- Reading the place and approving changes from your AI tool works without signing in.
 	agent:render(body, Config.siteBase)
+	Ui.button(body, "Take the tour", function()
+		tour:start()
+	end)
 end
 
 local function renderPairing()
@@ -1397,12 +1405,20 @@ local function renderHome()
 	Ui.text(footer, "Full history, team and settings:", { size = 12, dim = true })
 	Ui.copyable(footer, current.dashboardUrl)
 	Ui.button(footer, "Sign out of this Studio", signOut)
+	Ui.button(footer, "Take the tour", function()
+		tour:start()
+	end)
 end
 
 render = function()
 	Ui.clear(body)
 	if update then
 		renderUpdate()
+	end
+	if tour.open then
+		header(body)
+		tour:draw(body)
+		return
 	end
 	if errorText then
 		Ui.notice(body, "error", errorText)
