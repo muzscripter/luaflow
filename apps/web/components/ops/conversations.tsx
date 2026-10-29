@@ -45,6 +45,7 @@ import {
 import { AnswerFeedbackBar } from '@/components/ai/answer-feedback';
 import { Checkpoint } from '@/components/ai/checkpoint';
 import { ConversationScroller } from '@/components/ai/conversation';
+import { combineStarter, starterReserve } from '@/lib/message-limit';
 import { PromptInput } from '@/components/ai/prompt-input';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
@@ -513,10 +514,10 @@ function NewConversation({
     models.data?.models[0];
   const send = (text: string, extra?: Partial<Context>, docIds: string[] = []) => {
     const merged = { ...context, ...extra };
-    const body = specialist ? [specialist.starter, text].filter(Boolean).join('\n\n') : text;
+    const body = combineStarter(specialist?.starter, text);
     start.mutate(
       {
-        text: body.slice(0, 2000),
+        text: body,
         ...(docIds.length ? { docIds } : {}),
         ...(merged.projectId ? { projectId: merged.projectId } : {}),
         ...(merged.releaseId ? { releaseId: merged.releaseId } : {}),
@@ -574,6 +575,7 @@ function NewConversation({
               onSend={(text, docIds) => send(text, undefined, docIds)}
               attach
               allowEmpty={Boolean(specialist)}
+              reserve={starterReserve(specialist?.starter)}
               chip={
                 specialist ? (
                   <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-surface-2 py-0.5 pr-1 pl-2 text-xs text-fg hairline">

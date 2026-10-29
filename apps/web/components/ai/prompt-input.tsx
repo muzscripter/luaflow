@@ -9,6 +9,7 @@ import { apiFetch } from '@/lib/api';
 import { CHAT_FILE_ACCEPT, extractChatFile } from '@/lib/chat-files';
 import { cn } from '@/lib/cn';
 import { isDocDrag, readDocDrag, type DraggedDoc } from '@/lib/doc-drag';
+import { MESSAGE_LIMIT } from '@/lib/message-limit';
 import { DocPicker } from './doc-picker';
 
 /*
@@ -19,7 +20,7 @@ import { DocPicker } from './doc-picker';
  * pdf/doc/xlsx/images) become Library NOTES with untrusted extracts the assistant reads as data.
  */
 
-const LIMIT = 2000;
+const LIMIT = MESSAGE_LIMIT;
 const MAX_DOCS = 5;
 const MAX_HEIGHT = 240;
 
@@ -41,6 +42,7 @@ export function PromptInput({
   className,
   value,
   onValueChange,
+  reserve = 0,
 }: {
   onSend: (text: string, docIds: string[]) => void;
   busy: boolean;
@@ -67,6 +69,8 @@ export function PromptInput({
   /** Controlled draft text (e.g. specialist toolkit prefills). */
   value?: string;
   onValueChange?: (next: string) => void;
+  /** Characters already taken from the limit by text sent with the message (a picked starter). */
+  reserve?: number;
 }) {
   const { org, csrfToken } = useOrg();
   const [uncontrolled, setUncontrolled] = useState('');
@@ -128,10 +132,11 @@ export function PromptInput({
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
   }, [text]);
 
+  const room = Math.max(0, LIMIT - reserve);
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = text.trim();
-    if ((value.length < 2 && !allowEmpty) || disabled || busy) return;
+    if ((value.length < 2 && !allowEmpty) || disabled || busy || value.length > room) return;
     onSend(
       value,
       docs.map((doc) => doc.id),
@@ -139,7 +144,8 @@ export function PromptInput({
     setText('');
     setDocs([]);
   }
-  const near = text.length > LIMIT - 300;
+  const over = text.trim().length > room || reserve > LIMIT;
+  const near = text.length > room - 300;
   return (
     <form
       onSubmit={onSubmit}
@@ -201,7 +207,7 @@ export function PromptInput({
         ref={area}
         id={id}
         value={text}
-        maxLength={LIMIT}
+        maxLength={room}
         rows={rows}
         autoFocus={autoFocus}
         onChange={(event) => setText(event.target.value)}
@@ -255,23 +261,30 @@ export function PromptInput({
           id={`${id}-hint`}
           className={cn(
             'px-1 text-2xs tabular-nums',
-            near ? 'text-warn' : 'text-fg-4',
-            near || hint ? 'hidden sm:inline' : 'sr-only',
+            over ? 'text-danger' : near ? 'text-warn' : 'text-fg-4',
           )}
         >
-          {near ? `${LIMIT - text.length} left` : 'Shift+Enter for a new line'}
+          {Math.min(reserve, LIMIT) + text.length} / {LIMIT}
+          {hint && !over && !near ? (
+            <span className="hidden sm:inline"> · Shift+Enter for a new line</span>
+          ) : null}
         </span>
         <Button
           type="submit"
           size="sm"
           variant="brand"
           aria-label="Send"
-          disabled={busy || disabled || (text.trim().length < 2 && !allowEmpty)}
+          disabled={busy || disabled || over || (text.trim().length < 2 && !allowEmpty)}
         >
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowUp aria-hidden />}
           Send
         </Button>
       </div>
+      {over ? (
+        <p role="alert" className="px-3.5 pb-2 text-2xs text-danger">
+          Too long to send with the picked topic. Shorten your text.
+        </p>
+      ) : null}
     </form>
   );
 }
