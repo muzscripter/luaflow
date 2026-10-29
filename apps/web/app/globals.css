@@ -29,6 +29,8 @@
   --color-fg-3: #71717a;
   --color-fg-4: #52525b;
   --color-accent: #93a4f4;
+  /* Ring on a picked card: neutral, so it never reads as brand or warning. */
+  --color-selected-ring: #e4e4ec;
   /* The homepage's cobalt. Only for the primary AI action, the composer focus and its one glow. */
   --color-brand: #2f5bff;
   --color-brand-hover: #4a70ff;
@@ -350,6 +352,7 @@ html[data-theme='light'] {
   --color-fg-3: #3e4b6e;
   --color-fg-4: #5c6888;
   --color-accent: #2f5bff;
+  --color-selected-ring: #0b1437;
   --color-brand: #2f5bff;
   --color-brand-hover: #2148e6;
   --color-ok: #17905a;

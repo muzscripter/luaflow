@@ -575,11 +575,18 @@ function NewConversation({
               onSend={(text, docIds) => send(text, undefined, docIds)}
               attach
               allowEmpty={Boolean(specialist)}
+              sendLabel={specialist && !draft.trim() ? `Ask ${specialist.label}` : undefined}
               reserve={starterReserve(specialist?.starter)}
               chip={
                 specialist ? (
                   <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-surface-2 py-0.5 pr-1 pl-2 text-xs text-fg hairline">
-                    <span className="min-w-0 truncate">{specialist.label}</span>
+                    <span
+                      className="min-w-0 truncate"
+                      title="Topic: sent with your message so the answer focuses on it."
+                    >
+                      <span className="text-fg-3">Topic: </span>
+                      {specialist.label}
+                    </span>
                     <button
                       type="button"
                       aria-label={`Remove ${specialist.label}`}
