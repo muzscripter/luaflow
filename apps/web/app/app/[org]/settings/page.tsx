@@ -41,6 +41,7 @@ import { formText } from '@/lib/form';
 const TABS = [
   { value: 'account', label: 'Account' },
   { value: 'studio', label: 'Studio' },
+  { value: 'billing', label: 'Billing' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
 ] as const;
@@ -51,9 +52,9 @@ function SettingsView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const billingRedirect = params.get('tab') === 'usage';
+  const billingRedirect = ['usage', 'billing'].includes(params.get('tab') ?? '');
   useEffect(() => {
-    if (billingRedirect) router.replace(`/app/${org.slug}/billing`);
+    if (billingRedirect) router.replace(`/app/${org.slug}/billing${window.location.hash}`);
   }, [billingRedirect, org.slug, router]);
   const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'account';
   if (billingRedirect) return null;

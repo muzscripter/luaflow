@@ -5,6 +5,7 @@ const SAFE_ORIGIN = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
 /** Only plain origins go into downloaded files and scripts. */
 export function safeOrigin(value: string | undefined, fallback: string): string {
   const trimmed = (value ?? '').replace(/\/+$/, '');
+  if (trimmed === 'https://luaflow-web.onrender.com') return 'https://shiplua.com';
   return SAFE_ORIGIN.test(trimmed) ? trimmed : fallback;
 }
 

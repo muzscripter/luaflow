@@ -1,6 +1,5 @@
 'use client';
 
-import { ROBLOX_RECONNECT_PROMPT } from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { Loader2, LogIn } from 'lucide-react';
 import { FormError } from '@/components/app/form-error';
@@ -8,6 +7,7 @@ import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useLeavingForRedirect } from '@/lib/oauth-redirect';
+import { robloxOAuthStartBody } from '@/lib/roblox-oauth';
 
 /**
  * Starts the connect-Roblox OAuth flow again. The server asks for the read scopes
@@ -34,11 +34,7 @@ export function RobloxConnectButton({
     mutationFn: () =>
       apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
         method: 'POST',
-        body: {
-          returnTo,
-          ...(projectId ? { projectId } : {}),
-          prompt: ROBLOX_RECONNECT_PROMPT,
-        },
+        body: robloxOAuthStartBody({ returnTo, projectId }),
         csrfToken,
       }),
     onSuccess: ({ authorizationUrl }) => go(authorizationUrl),

@@ -15,6 +15,7 @@ import {
   useDeleteConversationWithUndo,
 } from '@/lib/conversations';
 import { formText } from '@/lib/form';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 /**
  * Archive / rename / delete for a conversation. Right-click opens a context menu; the overflow
@@ -32,6 +33,7 @@ export function ConversationMenu({
   onOpen: () => void;
   onDeleted?: () => void;
 }) {
+  const confirm = useConfirm();
   const { org, csrfToken } = useOrg();
   const { update } = useConversationMutations(org.id, csrfToken);
   const remove = useDeleteConversationWithUndo(org.id, csrfToken);
@@ -42,14 +44,14 @@ export function ConversationMenu({
   const actions = {
     rename: () => setRenaming(true),
     archive: () => update.mutate({ id: conversation.id, body: { archived: !archived } }),
-    delete: () => {
-      if (
-        !window.confirm(
-          `Delete “${title}”? This cannot be undone from the list (you get a short undo toast).`,
-        )
-      ) {
-        return;
-      }
+    delete: async () => {
+      const ok = await confirm({
+        title: `Delete “${title}”?`,
+        description: 'It leaves the list. You get a short Undo right after.',
+        confirmLabel: 'Delete',
+        tone: 'danger',
+      });
+      if (!ok) return;
       remove({ id: conversation.id, title });
       onDeleted?.();
     },
@@ -82,7 +84,7 @@ export function ConversationMenu({
             <ContextMenu.Separator className="my-1 h-px bg-line" />
             <ContextMenu.Item
               className={cn(menuItem, 'text-danger data-[highlighted]:text-danger')}
-              onSelect={actions.delete}
+              onSelect={() => void actions.delete()}
             >
               <Trash2 aria-hidden className="size-3.5" />
               Delete
@@ -116,6 +118,7 @@ export function ConversationMenuButton({
   onOpen: () => void;
   onDeleted?: () => void;
 }) {
+  const confirm = useConfirm();
   const { org, csrfToken } = useOrg();
   const { update } = useConversationMutations(org.id, csrfToken);
   const remove = useDeleteConversationWithUndo(org.id, csrfToken);
@@ -161,15 +164,16 @@ export function ConversationMenuButton({
             <DropdownMenu.Item
               className={cn(menuItem, 'text-danger data-[highlighted]:text-danger')}
               onSelect={() => {
-                if (
-                  !window.confirm(
-                    `Delete “${title}”? This cannot be undone from the list (you get a short undo toast).`,
-                  )
-                ) {
-                  return;
-                }
-                remove({ id: conversation.id, title });
-                onDeleted?.();
+                void confirm({
+                  title: `Delete “${title}”?`,
+                  description: 'It leaves the list. You get a short Undo right after.',
+                  confirmLabel: 'Delete',
+                  tone: 'danger',
+                }).then((ok) => {
+                  if (!ok) return;
+                  remove({ id: conversation.id, title });
+                  onDeleted?.();
+                });
               }}
             >
               <Trash2 aria-hidden className="size-3.5" />

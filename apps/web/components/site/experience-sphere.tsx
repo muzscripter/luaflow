@@ -8,7 +8,7 @@ import { formatCompact } from '@/lib/format';
 
 /*
  * Games on a draggable sphere of their square Roblox icons; the focused tile names the game and
- * opens it. Captions render in a solid bar under the canvas — never over thumbnails. Without
+ * opens it. Captions overlay the focused experience. Without
  * WebGL 2 the page shows `fallback` instead.
  */
 
@@ -22,7 +22,7 @@ export function ExperienceSphere({
   fallback: ReactNode;
   /** Sets the sphere's height; defaults to a fixed block. */
   className?: string;
-  /** When false (intro overlay), hide the focused-game caption bar. */
+  /** When false (intro overlay), hide the focused-game caption. */
   showCaptions?: boolean;
 }) {
   const [mode, setMode] = useState<'pending' | 'sphere' | 'fallback'>('pending');
@@ -38,7 +38,7 @@ export function ExperienceSphere({
           {
             image: game.iconUrl,
             title: game.name,
-            description: `${game.studio} · ${formatCompact(game.playing)} playing now`,
+            description: `${formatCompact(game.playing)} playing`,
             link: game.url,
           },
         ]
@@ -70,32 +70,18 @@ export function ExperienceSphere({
           showInfo={showCaptions}
           theme="dark"
           accentColor="#ffffff"
-          renderInfo={(item, _index, moving) => (
-            <div
-              className={cn(
-                'pointer-events-none absolute inset-x-0 bottom-6 flex justify-center px-4 transition-opacity duration-300',
-                moving && 'opacity-0',
-              )}
-            >
-              <div className="max-w-lg rounded-xl bg-bg/90 px-4 py-3 text-center shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08),0_12px_32px_-16px_rgb(0_0_0/0.7)] backdrop-blur-md">
-                {item.title ? (
-                  <p className="text-[15px] font-semibold tracking-[-0.02em] text-fg">
-                    {item.title}
-                  </p>
-                ) : null}
-                {item.description ? (
-                  <p className="mt-1 text-xs leading-5 text-fg-2">{item.description}</p>
-                ) : null}
-                {item.link ? (
-                  <a
-                    href={item.link}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="pointer-events-auto mt-2 inline-flex text-xs text-accent underline-offset-4 hover:underline"
-                  >
-                    Open on Roblox
-                  </a>
-                ) : null}
+          renderInfo={(item) => (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4">
+              <div className="max-w-[70%] text-center [text-shadow:0_2px_12px_var(--color-bg)]">
+                <a
+                  href={item.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="pointer-events-auto text-lg font-semibold text-fg hover:underline sm:text-2xl"
+                >
+                  {item.title}
+                </a>
+                <p className="mt-1 text-sm text-fg">{item.description}</p>
               </div>
             </div>
           )}

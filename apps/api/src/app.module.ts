@@ -248,7 +248,18 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
     return deps.signInProviders;
   }
   const { roblox } = deps.config.signIn;
-  return [...(roblox ? [new RobloxSignIn(roblox)] : [])];
+  return [
+    ...(roblox
+      ? [
+          new RobloxSignIn({
+            ...roblox,
+            allowedRedirectUris: deps.config.webOrigins.map(
+              (origin) => `${origin}/v1/auth/oauth/roblox/callback`,
+            ),
+          }),
+        ]
+      : []),
+  ];
 }
 
 /** Tests never reach Roblox; everything else reads its public game endpoints. */
@@ -821,6 +832,7 @@ class CoreModule {
                     ctx,
                     { name: input.name, robloxUniverseId: input.universeId },
                     request,
+                    { via: 'STUDIO', label: null },
                   ),
               },
               ...(deps.clock ? { clock: deps.clock } : {}),

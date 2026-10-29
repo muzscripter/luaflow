@@ -9,7 +9,7 @@ import type { ExampleGame } from '@/lib/example-games';
 /*
  * The Experiences page: the sphere fills the screen and stays pinned while the title and the big
  * live numbers sit in the middle. Scrolling fades the text away and leaves the sphere centred
- * to drag around. Sphere game labels never draw over thumbnails — they sit in a solid bar below.
+ * to drag around. The focused experience caption sits on the sphere after the intro fades.
  */
 
 export function ExperienceStage({ games }: { games: ExampleGame[] }) {
@@ -51,7 +51,7 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
 
   return (
     <section ref={stage} className="relative h-[185svh]">
-      <div className="sticky top-0 h-[100svh] min-h-[560px] overflow-hidden">
+      <div className="sticky top-0 h-[100svh] overflow-hidden">
         <div className="absolute inset-0 [mask-image:radial-gradient(ellipse_78%_72%_at_50%_52%,#000_58%,transparent_100%)] [&_canvas]:touch-pan-y">
           <ExperienceSphere
             games={games}
@@ -72,7 +72,7 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
           {/* Stronger centre scrim so heading/stats never read through thumbnails. */}
           <div
             aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(48%_42%_at_50%_48%,rgb(9_9_11/0.94),rgb(9_9_11/0.72)_55%,rgb(9_9_11/0.2)_78%,transparent)]"
+            className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,var(--color-bg)_0%,transparent_70%)]"
           />
           <div className="relative z-10 flex max-w-3xl flex-col items-center">
             <p className="t-eyebrow motion-safe:animate-fade-up">Experiences</p>

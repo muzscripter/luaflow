@@ -5,6 +5,8 @@ import type { FastifyReply } from 'fastify';
 /**
  * `__Host-` prefix when Secure: the browser then guarantees Secure, Path=/ and no Domain,
  * so subdomains cannot set or overwrite the session cookie.
+ * Through /v1 on shiplua.com or luaflow-web.onrender.com this is host-only for that site.
+ * Never set Domain: these unrelated domains cannot share cookies; OAuth returns to its start host.
  */
 export function sessionCookieName(config: AppConfig): string {
   return config.session.cookieSecure ? '__Host-lf_session' : 'lf_session';

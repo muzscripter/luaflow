@@ -16,6 +16,7 @@ export interface AuthorizationParams {
   state: string;
   nonce: string;
   codeChallenge: string;
+  redirectUri?: string | undefined;
 }
 
 /** One "Sign in with …" provider. Tests swap in a fake. */
@@ -23,13 +24,19 @@ export interface IdentityProviderPort {
   readonly id: IdentityProviderId;
   authorizationUrl(params: AuthorizationParams): string;
   /** Exchanges the code and verifies the ID token, including its nonce. Throws on any doubt. */
-  complete(code: string, codeVerifier: string, nonce: string): Promise<ExternalProfile>;
+  complete(
+    code: string,
+    codeVerifier: string,
+    nonce: string,
+    redirectUri?: string,
+  ): Promise<ExternalProfile>;
 }
 
 export interface OidcClientOptions {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  allowedRedirectUris?: string[];
   timeoutMs?: number;
   fetch?: typeof fetch;
 }
@@ -71,7 +78,7 @@ abstract class OidcProvider implements IdentityProviderPort {
   authorizationUrl(params: AuthorizationParams): string {
     const query = new URLSearchParams({
       client_id: this.options.clientId,
-      redirect_uri: this.options.redirectUri,
+      redirect_uri: this.redirectUri(params.redirectUri),
       response_type: 'code',
       scope: this.endpoints.scopes.join(' '),
       state: params.state,
@@ -83,7 +90,12 @@ abstract class OidcProvider implements IdentityProviderPort {
     return `${this.endpoints.authorizeUrl}?${query.toString()}`;
   }
 
-  async complete(code: string, codeVerifier: string, nonce: string): Promise<ExternalProfile> {
+  async complete(
+    code: string,
+    codeVerifier: string,
+    nonce: string,
+    redirectUri?: string,
+  ): Promise<ExternalProfile> {
     const response = await this.fetchImpl(this.endpoints.tokenUrl, {
       method: 'POST',
       headers: {
@@ -94,7 +106,7 @@ abstract class OidcProvider implements IdentityProviderPort {
         grant_type: 'authorization_code',
         code,
         code_verifier: codeVerifier,
-        redirect_uri: this.options.redirectUri,
+        redirect_uri: this.redirectUri(redirectUri),
         client_id: this.options.clientId,
         client_secret: this.options.clientSecret,
       }),
@@ -126,6 +138,14 @@ abstract class OidcProvider implements IdentityProviderPort {
       throw new OidcError('the ID token has no usable subject');
     }
     return this.profile(subject, payload);
+  }
+
+  private redirectUri(override?: string): string {
+    const uri = override ?? this.options.redirectUri;
+    if (uri !== this.options.redirectUri && !this.options.allowedRedirectUris?.includes(uri)) {
+      throw new OidcError('callback URI is not allowed');
+    }
+    return uri;
   }
 
   protected abstract profile(subject: string, claims: Record<string, unknown>): ExternalProfile;

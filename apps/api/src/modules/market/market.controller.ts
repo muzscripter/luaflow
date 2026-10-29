@@ -29,6 +29,7 @@ import {
   type MarketOpportunitiesResponse,
   type MarketQuery,
   type MarketResponse,
+  type MarketTrendInsights,
   type MarketRobloxSearchQuery,
   type MarketRobloxSearchResponse,
   type MarketStudioDetailDto,
@@ -96,6 +97,11 @@ export class MarketController {
     @Query(new ZodValidationPipe(MarketRobloxSearchQuerySchema)) query: MarketRobloxSearchQuery,
   ): Promise<MarketRobloxSearchResponse> {
     return this.lookup.search(query.q);
+  }
+
+  @Get('trend-insights')
+  trendInsights(@Auth() _auth: RequestAuth): Promise<MarketTrendInsights> {
+    return this.market.trendInsights();
   }
 
   @Get('discover')

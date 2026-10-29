@@ -192,3 +192,47 @@ describe('invite-only social signup', () => {
     },
   );
 });
+
+describe('custom and legacy web hosts', () => {
+  it.each(['https://shiplua.com', 'https://luaflow-web.onrender.com'])(
+    'keeps OAuth cookie and redirects on %s',
+    async (origin) => {
+      const app = await startTestApp(
+        {
+          WEB_ORIGINS: 'https://shiplua.com,https://luaflow-web.onrender.com',
+          APP_URL: 'https://shiplua.com',
+          API_PUBLIC_URL: 'https://shiplua.com',
+        },
+        { signInProviders: [roblox] },
+      );
+      try {
+        const start = await app.http.inject({
+          method: 'GET',
+          url: '/v1/auth/oauth/roblox/start',
+          headers: { 'x-shiplua-origin': origin },
+        });
+        const flow = cookieValue(start.headers['set-cookie'], '__Secure-lf_oauth') ?? '';
+        expect(String(start.headers['set-cookie'])).not.toContain('Domain=');
+        const location = new URL(String(start.headers.location));
+        const decoded = JSON.parse(
+          Buffer.from(decodeURIComponent(flow.split('=')[1] ?? ''), 'base64url').toString(),
+        ) as { r: string };
+        expect(decoded.r).toBe(`${origin}/v1/auth/oauth/roblox/callback`);
+        const callback = await app.http.inject({
+          method: 'GET',
+          url: `/v1/auth/oauth/roblox/callback?state=${location.searchParams.get('state')}&error=access_denied`,
+          headers: { cookie: flow, 'x-shiplua-origin': origin },
+        });
+        expect(callback.headers.location).toBe(`${origin}/login?error=oauth_cancelled`);
+        const cors = await app.http.inject({
+          method: 'OPTIONS',
+          url: '/v1/auth/signup',
+          headers: { origin, 'access-control-request-method': 'POST' },
+        });
+        expect(cors.headers['access-control-allow-origin']).toBe(origin);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+});

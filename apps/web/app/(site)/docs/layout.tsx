@@ -1,5 +1,14 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { OG_SIZE, previewImagePath } from '@/lib/page-meta';
 import { DocsNav } from './docs-nav';
+
+// Every guide shares the Docs preview image; each guide's own title stays in <title>.
+const image = { url: previewImagePath('docs'), ...OG_SIZE, alt: 'shipLua docs' };
+export const metadata: Metadata = {
+  openGraph: { type: 'website', siteName: 'shipLua', images: [image] },
+  twitter: { card: 'summary_large_image', images: [image] },
+};
 
 export default function DocsLayout({ children }: { children: ReactNode }) {
   return (

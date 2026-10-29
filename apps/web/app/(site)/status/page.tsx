@@ -6,12 +6,9 @@ import { PageHeader } from '@/components/site/prose';
 import { IssueStatus } from '@/components/trust/issue-parts';
 import { ANNOUNCEMENT_LEVEL_LABEL, ISSUE_AREA_LABEL } from '@/lib/trust-labels';
 import { getPublicStatus } from '@/lib/status';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Status and known issues',
-  description:
-    'Problems the shipLua team has confirmed, what we are doing about them, and workarounds.',
-};
+export const metadata: Metadata = pageMetadata('status');
 
 export const revalidate = 30;
 

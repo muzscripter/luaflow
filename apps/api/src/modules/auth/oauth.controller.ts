@@ -51,7 +51,7 @@ const withQuery = (path: string, key: string, value: string) =>
   `${path}${path.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(value)}`;
 
 /**
- * Sign in with Roblox or Google. The flow's state, nonce and PKCE verifier live in an HttpOnly
+ * Sign in with Roblox. The flow's state, nonce and PKCE verifier live in an HttpOnly
  * cookie scoped to these routes; the callback must come back to the same browser.
  */
 @Controller('auth')
@@ -83,9 +83,14 @@ export class OAuthController {
     @Param(new ZodValidationPipe(IdentityProviderParamsSchema))
     params: { provider: IdentityProviderId },
     @Query(new ZodValidationPipe(OAuthStartQuerySchema)) query: { next?: string | undefined },
+    @Req() request: FastifyRequest,
     @Res() reply: FastifyReply,
   ) {
-    const begun = this.social.begin(params.provider, { kind: 'login', next: query.next ?? '/app' });
+    const begun = this.social.begin(
+      params.provider,
+      { kind: 'login', next: query.next ?? '/app' },
+      `${this.origin(request)}/v1/auth/oauth/${params.provider}/callback`,
+    );
     void reply.setCookie(this.flowCookie, begun.cookie, this.cookieOptions(begun.maxAgeSeconds));
     return reply.redirect(begun.url, 302);
   }
@@ -98,13 +103,18 @@ export class OAuthController {
     @Param(new ZodValidationPipe(IdentityProviderParamsSchema))
     params: { provider: IdentityProviderId },
     @Body(new ZodValidationPipe(OAuthStartQuerySchema)) body: { next?: string | undefined },
+    @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): OAuthLinkResponse {
-    const begun = this.social.begin(params.provider, {
-      kind: 'link',
-      userId: auth.user.id,
-      next: body.next ?? '/app',
-    });
+    const begun = this.social.begin(
+      params.provider,
+      {
+        kind: 'link',
+        userId: auth.user.id,
+        next: body.next ?? '/app',
+      },
+      `${this.origin(request)}/v1/auth/oauth/${params.provider}/callback`,
+    );
     void reply.setCookie(this.flowCookie, begun.cookie, this.cookieOptions(begun.maxAgeSeconds));
     return { url: begun.url };
   }
@@ -121,6 +131,7 @@ export class OAuthController {
     @Meta() meta: RequestMeta,
     @Res() reply: FastifyReply,
   ) {
+    const web = (path: string) => `${this.origin(request)}${path}`;
     const cookie = request.cookies[this.flowCookie];
     void reply.clearCookie(this.flowCookie, this.cookieOptions());
     try {
@@ -137,26 +148,26 @@ export class OAuthController {
       switch (result.kind) {
         case 'signed_in':
           setSessionCookie(reply, this.config, result.issued.token, result.issued.expiresAt);
-          return reply.redirect(this.web(next), 302);
+          return reply.redirect(web(next), 302);
         case 'mfa':
           // The fragment never reaches a server or a log; the login page reads it.
           return reply.redirect(
-            `${this.web(`/login?next=${encodeURIComponent(next)}`)}#mfa=${result.pending.challengeToken}`,
+            `${web(`/login?next=${encodeURIComponent(next)}`)}#mfa=${result.pending.challengeToken}`,
             302,
           );
         case 'needs_email':
           void reply.setCookie(this.signupCookie, result.ticket, this.cookieOptions(15 * 60));
-          return reply.redirect(this.web(`/signup/finish?next=${encodeURIComponent(next)}`), 302);
+          return reply.redirect(web(`/signup/finish?next=${encodeURIComponent(next)}`), 302);
         case 'linked':
-          return reply.redirect(this.web(withQuery(next, 'connected', params.provider)), 302);
+          return reply.redirect(web(withQuery(next, 'connected', params.provider)), 302);
       }
     } catch (error) {
       if (error instanceof SocialSignInError) {
         const target = error.intent === 'link' ? error.next : '/login';
-        return reply.redirect(this.web(withQuery(target, 'error', error.code)), 302);
+        return reply.redirect(web(withQuery(target, 'error', error.code)), 302);
       }
       this.logger.error({ err: error, provider: params.provider }, 'sign-in callback failed');
-      return reply.redirect(this.web('/login?error=oauth_failed'), 302);
+      return reply.redirect(web('/login?error=oauth_failed'), 302);
     }
   }
 
@@ -205,8 +216,14 @@ export class OAuthController {
     await this.social.unlink(auth.user.id, params.provider, meta);
   }
 
-  private web(path: string): string {
-    return `${this.config.appUrl}${path}`;
+  private origin(request: FastifyRequest): string {
+    // Set by our same-origin web proxy; allowlist still applies if the API is reached directly.
+    const origin = request.headers['x-shiplua-origin'];
+    return typeof origin === 'string' && this.config.webOrigins.includes(origin)
+      ? origin
+      : new URL(
+          this.config.signIn.roblox?.redirectUri ?? this.config.appUrl,
+        ).origin;
   }
 
   private cookieOptions(maxAgeSeconds?: number): CookieSerializeOptions {

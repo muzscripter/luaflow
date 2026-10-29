@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Field, Input, Select } from '@/components/ui/field';
 import { PLAN_NAMES } from '@/lib/billing';
+import { Alert } from '@/components/ui/alert';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
@@ -38,6 +39,8 @@ type Overview = {
     failedAgentRunsToday: number;
   };
   payments: { eventsNeedingAttention: number };
+  /** People who authorized the Roblox OAuth app; a private app allows 10 until Roblox reviews it. */
+  robloxOAuth: { users: number; limit: number; warnAt: number; level: 'ok' | 'warn' | 'full' };
 };
 type StudioRow = {
   id: string;
@@ -145,6 +148,9 @@ type AccessData = {
     email: string | null;
     uses: number;
     maxUses: number;
+    credits: number;
+    orgId: string | null;
+    role: string;
     expiresAt: string | null;
     active: boolean;
     revoked: boolean;
@@ -174,14 +180,7 @@ type BetaCodeRow = {
   disabled: boolean;
 };
 
-const TABS = [
-  'Overview',
-  'Studios',
-  'Users',
-  'Sign-up access',
-  'AI and payments',
-  'Beta codes',
-] as const;
+const TABS = ['Overview', 'Studios', 'Users', 'Invites & beta', 'AI and payments'] as const;
 type TabName = (typeof TABS)[number];
 
 const usd = (value: number) =>
@@ -262,9 +261,19 @@ export default function AdminPage() {
           {tab === 'Overview' ? <OverviewTab /> : null}
           {tab === 'Studios' ? <StudiosTab csrfToken={csrfToken} /> : null}
           {tab === 'Users' ? <UsersTab csrfToken={csrfToken} /> : null}
-          {tab === 'Sign-up access' ? <AccessTab csrfToken={csrfToken} /> : null}
+          {tab === 'Invites & beta' ? (
+            <>
+              <p className="mb-6 text-sm text-fg-2">
+                Invites allow people to create accounts. Beta codes grant promotional credits to
+                studios, once per studio.
+              </p>
+              <AccessTab csrfToken={csrfToken} />
+              <div className="mt-10">
+                <BetaCodesTab csrfToken={csrfToken} />
+              </div>
+            </>
+          ) : null}
           {tab === 'AI and payments' ? <AiTab csrfToken={csrfToken} /> : null}
-          {tab === 'Beta codes' ? <BetaCodesTab csrfToken={csrfToken} /> : null}
         </div>
       </PageBody>
     </>
@@ -286,9 +295,25 @@ function OverviewTab() {
     queryFn: () => apiFetch<Overview>('/admin/overview'),
   });
   if (!overview.data) return <p className="text-sm text-fg-3">Loading…</p>;
-  const { users, studios, ai, payments } = overview.data;
+  const { users, studios, ai, payments, robloxOAuth } = overview.data;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {robloxOAuth.level !== 'ok' ? (
+        <Alert
+          variant="warning"
+          className="lg:col-span-2"
+          title={
+            robloxOAuth.level === 'full'
+              ? 'Roblox OAuth user limit reached'
+              : 'Roblox OAuth user limit is close'
+          }
+        >
+          {robloxOAuth.users} of {robloxOAuth.limit} people have authorized shipLua’s Roblox app.
+          Until Roblox reviews the app, new people can’t sign in with Roblox or link a Roblox
+          account{robloxOAuth.level === 'full' ? '' : ' once it is full'}. Submit the app for review
+          on Creator Hub, or point new studios to Open Cloud keys.
+        </Alert>
+      ) : null}
       <Panel title="People and studios">
         <dl className="grid grid-cols-2 gap-4">
           <Stat label="Accounts" value={formatNumber(users.total)} />
@@ -297,6 +322,10 @@ function OverviewTab() {
           <Stat label="Suspended" value={formatNumber(users.disabled)} />
           <Stat label="Studios" value={formatNumber(studios.total)} />
           <Stat label="AI on hold" value={formatNumber(studios.frozen)} />
+          <Stat
+            label="Roblox OAuth users"
+            value={`${formatNumber(robloxOAuth.users)} of ${robloxOAuth.limit}`}
+          />
         </dl>
         <ul className="mt-4 space-y-1 text-sm text-fg-2">
           {studios.byPlan.map((row) => (
@@ -926,6 +955,16 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
     queryKey: ['admin', 'access'],
     queryFn: () => apiFetch<AccessData>('/admin/access'),
   });
+  const [studioQuery, setStudioQuery] = useState('');
+  const studios = useQuery({
+    queryKey: ['admin', 'invite-studios', studioQuery],
+    queryFn: async () =>
+      (
+        await apiFetch<{ items: StudioRow[] }>(
+          `/admin/studios?q=${encodeURIComponent(studioQuery)}`,
+        )
+      ).items,
+  });
   const [inviteForm, setInviteForm] = useState(false);
   const toggle = useMutation({
     mutationFn: (body: { enabled: boolean; reason: string }) =>
@@ -940,6 +979,9 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
       label: string;
       email: string | null;
       maxUses: number;
+      credits: number;
+      orgId: string | null;
+      role: string;
       expiresInDays: number | null;
     }) =>
       apiFetch<{ id: string; code: string; link: string }>('/admin/access/invites', {
@@ -988,7 +1030,10 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
     create.mutate({
       label: formText(form, 'label'),
       email: email || null,
-      maxUses: 1,
+      maxUses: Number(formText(form, 'maxUses') || 1),
+      credits: Number(formText(form, 'credits') || 0),
+      orgId: formText(form, 'orgId') || null,
+      role: formText(form, 'role') || 'DEVELOPER',
       expiresInDays: days ? Number(days) : null,
     });
   }
@@ -1011,7 +1056,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
       >
         <p className="text-sm text-fg-2">
           {inviteOnly
-            ? 'Invite-only. New accounts need a valid, unused invite code created below. Existing accounts are not affected.'
+            ? 'Invite-only. New accounts need a valid invite code with uses remaining created below. Existing accounts are not affected.'
             : 'Open. Anyone can create an account; referral codes still count.'}
         </p>
         {inviteForm ? (
@@ -1066,7 +1111,57 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
           <Field label="Only for this email (optional)" htmlFor="invite-email">
             <Input id="invite-email" name="email" type="email" />
           </Field>
-          <p className="text-sm text-fg-2">Each invite can create one account.</p>
+          <Field label="How many people can sign up with this" htmlFor="invite-uses">
+            <Input
+              id="invite-uses"
+              name="maxUses"
+              type="number"
+              min={1}
+              max={10000}
+              required
+              defaultValue={1}
+            />
+          </Field>
+          <Field label="Credits to include per person (optional)" htmlFor="invite-credits">
+            <Input id="invite-credits" name="credits" type="number" min={0} max={1000000} />
+          </Field>
+          <p className="text-xs text-fg-3 sm:col-span-2">
+            Default: one person can create an account. Credits are granted when the eligible studio
+            opens billing and expire 90 days after that grant.
+          </p>
+          <div className="sm:col-span-2">
+            <Field label="Find a target studio (optional)" htmlFor="invite-studio-search">
+              <Input
+                id="invite-studio-search"
+                value={studioQuery}
+                onChange={(event) => setStudioQuery(event.target.value)}
+                placeholder="Search studios by name"
+              />
+            </Field>
+          </div>
+          <Field label="Studio to join (optional)" htmlFor="invite-org">
+            <Select id="invite-org" name="orgId" defaultValue="">
+              <option value="">Account access only</option>
+              {(studios.data ?? []).map((studio) => (
+                <option key={studio.id} value={studio.id}>
+                  {studio.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Role in that studio" htmlFor="invite-role">
+            <Select id="invite-role" name="role" defaultValue="DEVELOPER">
+              <option value="ADMIN">Admin</option>
+              <option value="PROJECT_MANAGER">Project manager</option>
+              <option value="DEVELOPER">Developer</option>
+              <option value="ANALYST">Analyst</option>
+              <option value="VIEWER">Viewer</option>
+            </Select>
+          </Field>
+          <p className="text-xs text-fg-3 sm:col-span-2">
+            The role applies only when a target studio is chosen. Included credits go to that
+            studio; account-only invites credit one studio the person owns.
+          </p>
           <Field label="Expires after (days, optional)" htmlFor="invite-days">
             <Input id="invite-days" name="days" type="number" min={1} max={365} defaultValue={14} />
           </Field>
@@ -1087,7 +1182,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
           </div>
         ) : null}
       </Panel>
-      <Panel title="Invites" bodyClassName="p-0">
+      <Panel title="Invites" bodyClassName="relative overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
           <tbody>
             {invites.length === 0 ? (
@@ -1100,12 +1195,25 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
                 <td className="px-4 py-2">
                   {row.prefix}… <span className="text-fg-3">{row.label}</span>
                   {row.email ? <span className="text-fg-3"> · {row.email}</span> : null}
+                  {row.orgId ? (
+                    <span className="text-xs text-fg-3">
+                      {' '}
+                      · Joins studio as {row.role.toLowerCase().replaceAll('_', ' ')}
+                    </span>
+                  ) : null}
                   {!row.active ? (
-                    <Tag className="ml-2">{row.revoked ? 'Off' : 'Used up'}</Tag>
+                    <Tag className="ml-2">
+                      {row.revoked
+                        ? 'Off'
+                        : row.expiresAt && Date.parse(row.expiresAt) <= Date.now()
+                          ? 'Expired'
+                          : 'Used up'}
+                    </Tag>
                   ) : null}
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">
-                  {row.uses}/{row.maxUses}
+                  {row.uses}/{row.maxUses} people
+                  {row.credits > 0 ? ` · ${row.credits} credits/person` : ''}
                 </td>
                 <td className="px-4 py-2 text-right">
                   {row.active ? (
@@ -1719,7 +1827,7 @@ function BetaCodesTab({ csrfToken }: { csrfToken: string }) {
               required
             />
           </Field>
-          <Field label="How many studios can use it" htmlFor="code-uses">
+          <Field label="Maximum studios that can redeem this (once per studio)" htmlFor="code-uses">
             <Input
               id="code-uses"
               name="uses"
@@ -1749,7 +1857,7 @@ function BetaCodesTab({ csrfToken }: { csrfToken: string }) {
           </div>
         ) : null}
       </Panel>
-      <Panel bodyClassName="p-0">
+      <Panel bodyClassName="relative overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-fg-3">
             <tr>
@@ -1768,7 +1876,7 @@ function BetaCodesTab({ csrfToken }: { csrfToken: string }) {
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">{row.credits}</td>
                 <td className="px-4 py-2 text-right tabular-nums">
-                  {row.uses}/{row.maxUses}
+                  {row.uses}/{row.maxUses} studios
                 </td>
                 <td className="px-4 py-2 text-right">
                   {row.disabled ? null : (

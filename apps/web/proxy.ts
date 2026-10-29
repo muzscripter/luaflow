@@ -25,8 +25,19 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (pathname === '/v1' || pathname.startsWith('/v1/')) {
     const api = internalApi();
+    const apiHeaders = new Headers(request.headers);
+    const host =
+      request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ??
+      request.headers.get('host') ??
+      request.nextUrl.host;
+    const proto =
+      request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ??
+      request.nextUrl.protocol.replace(':', '');
+    apiHeaders.set('x-shiplua-origin', new URL(`${proto}://${host}`).origin);
     return api
-      ? NextResponse.rewrite(new URL(`${pathname}${search}`, api))
+      ? NextResponse.rewrite(new URL(`${pathname}${search}`, api), {
+          request: { headers: apiHeaders },
+        })
       : NextResponse.json(
           { error: { code: 'api_unavailable', message: 'The shipLua API is not configured.' } },
           { status: 503 },
