@@ -14,7 +14,7 @@ const STATUS: Record<TaskStepStatus, { icon: LucideIcon; tone: string; label: st
   queued: { icon: CircleDashed, tone: 'text-fg-4', label: 'Not started' },
   running: { icon: Loader2, tone: 'text-fg-2', label: 'Running' },
   complete: { icon: Check, tone: 'text-fg-3', label: 'Done' },
-  blocked: { icon: Ban, tone: 'text-warn', label: 'Blocked' },
+  blocked: { icon: Ban, tone: 'text-status-warn', label: 'Blocked' },
   failed: { icon: X, tone: 'text-danger', label: 'Failed' },
 };
 

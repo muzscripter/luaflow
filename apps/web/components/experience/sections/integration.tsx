@@ -139,7 +139,7 @@ function SdkStage() {
   ) : stage === 'receiving_test_events' ? (
     <Plain icon={Clock} tone="text-fg-2" label="Test events only" />
   ) : stage === 'stale' ? (
-    <Plain icon={Clock} tone="text-warn" label="No events lately" />
+    <Plain icon={Clock} tone="text-status-warn" label="No events lately" />
   ) : (
     <Plain icon={CircleDashed} tone="text-fg-2" label="Not set up" />
   );

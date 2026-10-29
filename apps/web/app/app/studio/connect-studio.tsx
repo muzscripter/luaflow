@@ -145,7 +145,7 @@ export function ConnectStudio() {
                 can then check scripts and ask the assistant as you.
               </p>
               {orgs.data && allowed.length === 0 ? (
-                <p className="mt-8 text-sm text-warn">
+                <p className="mt-8 text-sm text-status-warn">
                   {orgs.data.length === 0
                     ? 'Create a workspace first, then come back to this page.'
                     : 'Your role cannot connect Studio. Ask an owner or admin to change it.'}

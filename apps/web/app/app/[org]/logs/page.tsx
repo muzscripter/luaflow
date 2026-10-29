@@ -38,7 +38,7 @@ const CATEGORIES: { value: 'all' | SystemLogCategory; label: string }[] = [
 
 const LEVEL_STYLE: Record<SystemLogLevel, { icon: typeof Info; className: string }> = {
   error: { icon: XCircle, className: 'text-danger' },
-  warning: { icon: AlertTriangle, className: 'text-warn' },
+  warning: { icon: AlertTriangle, className: 'text-status-warn' },
   success: { icon: CheckCircle2, className: 'text-ok' },
   info: { icon: Info, className: 'text-fg-3' },
 };

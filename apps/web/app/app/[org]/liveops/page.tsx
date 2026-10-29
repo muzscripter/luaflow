@@ -47,7 +47,7 @@ function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummary
             event.phase === 'live'
               ? 'text-fg'
               : event.phase === 'ended'
-                ? 'text-warn'
+                ? 'text-status-warn'
                 : 'text-fg-2',
           )}
         >

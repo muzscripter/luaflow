@@ -6,7 +6,7 @@ export type MeterTone = 'accent' | 'ok' | 'warn' | 'danger' | 'neutral';
 const FILL: Record<MeterTone, string> = {
   accent: 'bg-accent',
   ok: 'bg-ok',
-  warn: 'bg-warn',
+  warn: 'bg-status-warn',
   danger: 'bg-danger',
   neutral: 'bg-fg-3',
 };
@@ -14,7 +14,7 @@ const FILL: Record<MeterTone, string> = {
 const STROKE: Record<MeterTone, string> = {
   accent: 'var(--color-accent)',
   ok: 'var(--color-ok)',
-  warn: 'var(--color-warn)',
+  warn: 'var(--color-status-warn)',
   danger: 'var(--color-danger)',
   neutral: 'var(--color-fg-3)',
 };

@@ -92,7 +92,13 @@ export function DueDate({
       dateTime={date}
       className={cn(
         'shrink-0 text-xs tabular-nums',
-        done ? 'text-fg-3' : days < 0 ? 'text-danger' : days <= 1 ? 'text-warn' : 'text-fg-3',
+        done
+          ? 'text-fg-3'
+          : days < 0
+            ? 'text-status-overdue'
+            : days <= 1
+              ? 'text-status-warn'
+              : 'text-fg-3',
         className,
       )}
       title={days < 0 && !done ? 'Overdue' : undefined}
