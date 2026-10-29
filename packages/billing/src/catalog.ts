@@ -25,6 +25,7 @@ export interface PlanDefinition {
 
 export interface PlanExtras {
   scheduledAgents: boolean;
+  /** The shipLua CLI and `shiplua chat`. Keep equal to `cliChat` in the hosted-AI terms. */
   cli: boolean;
   prioritySupport: boolean;
 }
@@ -182,7 +183,7 @@ const COMPARED_FEATURES: readonly { label: string; has: (plan: PlanDefinition) =
   { label: 'Advanced Market filters', has: (plan) => plan.limits.marketFinderAdvanced },
   { label: 'Full Market intelligence', has: (plan) => plan.limits.marketIntelFull },
   { label: 'Scheduled agents', has: (plan) => plan.extras.scheduledAgents },
-  { label: 'shipLua CLI', has: (plan) => plan.extras.cli },
+  { label: 'shipLua CLI and shiplua chat', has: (plan) => plan.extras.cli },
   { label: 'Priority support', has: (plan) => plan.extras.prioritySupport },
 ];
 

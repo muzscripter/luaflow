@@ -41,7 +41,7 @@ describe('buildPublicCatalog', () => {
         'Advanced Market filters',
         'Full Market intelligence',
         'Scheduled agents',
-        'shipLua CLI',
+        'shipLua CLI and shiplua chat',
         'Priority support',
       ],
       CREATOR: ['Full Market intelligence', 'Scheduled agents', 'Priority support'],
