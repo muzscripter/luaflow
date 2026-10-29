@@ -1,11 +1,16 @@
 'use client';
 
-import type { AuthResponse, LoginResponse } from '@luaflow/contracts';
+import {
+  MFA_CHALLENGE_TTL_MS,
+  MFA_SIGN_IN_EXPIRED,
+  type AuthResponse,
+  type LoginResponse,
+} from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { oauthErrorMessage, SocialSignIn } from '@/components/auth/social-sign-in';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
@@ -22,7 +27,7 @@ export function LoginForm() {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(() => oauthErrorMessage(params.get('error')));
-  const [challenge, setChallenge] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<PendingChallenge | null>(null);
   const me = useMe();
   const [switching, setSwitching] = useState(false);
 
@@ -31,7 +36,8 @@ export function LoginForm() {
   useEffect(() => {
     const match = /^#mfa=([\w-]{20,200})$/.exec(window.location.hash);
     if (!match?.[1]) return;
-    setChallenge(match[1]);
+    // The API made this challenge just before redirecting; it holds it for the same 10 minutes.
+    setChallenge({ token: match[1], expiresAt: Date.now() + MFA_CHALLENGE_TTL_MS });
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   }, []);
 
@@ -56,7 +62,12 @@ export function LoginForm() {
         body: { email: formText(form, 'email'), password: formText(form, 'password') },
       });
       if ('mfaRequired' in result) {
-        setChallenge(result.challengeToken);
+        // Timed from this browser's clock, not the API's `expiresAt`, so a skewed clock cannot
+        // end the step early. The API enforces the real limit either way.
+        setChallenge({
+          token: result.challengeToken,
+          expiresAt: Date.now() + MFA_CHALLENGE_TTL_MS,
+        });
         setPending(false);
         return;
       }
@@ -66,15 +77,18 @@ export function LoginForm() {
     }
   }
 
+  const restart = useCallback((message?: string) => {
+    setChallenge(null);
+    setError(message ?? null);
+  }, []);
+
   if (challenge) {
     return (
       <SecondFactorStep
-        challengeToken={challenge}
+        challengeToken={challenge.token}
+        expiresAt={challenge.expiresAt}
         onDone={finish}
-        onRestart={(message) => {
-          setChallenge(null);
-          setError(message ?? null);
-        }}
+        onRestart={restart}
       />
     );
   }
@@ -163,18 +177,36 @@ export function LoginForm() {
   );
 }
 
+interface PendingChallenge {
+  token: string;
+  /** Epoch ms after which the API refuses the code. */
+  expiresAt: number;
+}
+
 function SecondFactorStep({
   challengeToken,
+  expiresAt,
   onDone,
   onRestart,
 }: {
   challengeToken: string;
+  expiresAt: number;
   onDone: (auth: AuthResponse) => void;
   onRestart: (message?: string) => void;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [useRecovery, setUseRecovery] = useState(false);
+
+  // When the 10 minutes run out, go back to the form and say so, instead of letting someone
+  // type a code the API will refuse anyway. The API enforces the same limit.
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => onRestart(MFA_SIGN_IN_EXPIRED),
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, onRestart]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -1,6 +1,8 @@
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
+  MFA_CHALLENGE_TTL_MS,
+  MFA_SIGN_IN_EXPIRED,
   type LoginRequest,
   type SessionSummary,
   type SignupRequest,
@@ -33,6 +35,7 @@ export interface IdentityServiceOptions {
   lockoutMinutes?: number;
   /** When set, accounts with a confirmed factor get a challenge instead of a session. */
   secondFactor?: SecondFactor;
+  /** How long a pending two-step sign-in waits for its code. Defaults to 10 minutes. */
   mfaChallengeTtlMs?: number;
   /** Decides whether a new account may be created (invite-only sign-up, referrals). */
   signupGate?: SignupGate;
@@ -76,7 +79,7 @@ const LAST_SEEN_WRITE_INTERVAL_MS = 60_000;
 const MAX_ACTIVE_SESSIONS_PER_USER = 50;
 const INVALID_CREDENTIALS = 'Email or password is incorrect.';
 const MAX_MFA_ATTEMPTS = 5;
-const MFA_EXPIRED = 'This sign-in attempt expired. Enter your email and password again.';
+const MFA_EXPIRED = MFA_SIGN_IN_EXPIRED;
 
 export class IdentityService {
   private readonly clock: Clock;
@@ -241,7 +244,9 @@ export class IdentityService {
   private async issueMfaChallenge(user: User, request: RequestMeta): Promise<PendingMfa> {
     const now = this.clock();
     const token = generateToken(32);
-    const expiresAt = new Date(now.getTime() + (this.options.mfaChallengeTtlMs ?? 5 * 60_000));
+    const expiresAt = new Date(
+      now.getTime() + (this.options.mfaChallengeTtlMs ?? MFA_CHALLENGE_TTL_MS),
+    );
     await this.db.$transaction(async (tx) => {
       // The password was right, so the failure counter resets here as for a full login.
       await tx.user.update({

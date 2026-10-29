@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { AuditLogService } from '@luaflow/audit-log';
-import { AppError } from '@luaflow/contracts';
+import { AppError, MFA_CHALLENGE_TTL_MS, MFA_SIGN_IN_EXPIRED } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import {
   base32Decode,
@@ -162,10 +162,48 @@ describe('two-step sign-in', () => {
     if (!('mfaRequired' in late)) {
       throw new Error('expected a challenge');
     }
-    now = new Date(now.getTime() + 6 * 60_000);
+    now = new Date(now.getTime() + 11 * 60_000);
     await expectAppError(
       identity.completeMfaLogin(late.challengeToken, totpCode(secret, totpStep(now)), request),
       'unauthenticated',
+    );
+  });
+
+  it('keeps a pending two-step sign-in for 10 minutes, then says it expired', async () => {
+    const { address, secret } = await enrolledUser();
+    const pending = await identity.login({ email: address, password }, request);
+    if (!('mfaRequired' in pending)) {
+      throw new Error('expected a challenge');
+    }
+    expect(pending.expiresAt.getTime() - now.getTime()).toBe(MFA_CHALLENGE_TTL_MS);
+    expect(MFA_CHALLENGE_TTL_MS).toBe(10 * 60_000);
+
+    // Still fine just before the limit.
+    now = new Date(now.getTime() + MFA_CHALLENGE_TTL_MS - 30_000);
+    const early = await identity.login({ email: address, password }, request);
+    if (!('mfaRequired' in early)) {
+      throw new Error('expected a challenge');
+    }
+    now = new Date(now.getTime() + 9 * 60_000);
+    const ok = await identity.completeMfaLogin(
+      early.challengeToken,
+      totpCode(secret, totpStep(now)),
+      request,
+    );
+    expect(ok.sessionId).toBeTruthy();
+
+    const late = await identity.login({ email: address, password }, request);
+    if (!('mfaRequired' in late)) {
+      throw new Error('expected a challenge');
+    }
+    now = new Date(now.getTime() + MFA_CHALLENGE_TTL_MS + 1_000);
+    await expect(
+      identity.completeMfaLogin(late.challengeToken, totpCode(secret, totpStep(now)), request),
+    ).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof AppError &&
+        error.code === 'unauthenticated' &&
+        error.message === MFA_SIGN_IN_EXPIRED,
     );
   });
 

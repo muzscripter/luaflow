@@ -90,6 +90,32 @@ describe('two-step sign-in API', () => {
     expect(String(ok.headers['set-cookie'])).toContain('lf_session=');
   });
 
+  it('expires a pending two-step sign-in after 10 minutes with a plain message', async () => {
+    const client = await signup(t);
+    const { codes } = await enroll(client);
+    const before = Date.now();
+    const login = await post('/v1/auth/login', { email: client.email, password: PASSWORD });
+    const challenge = login.json<{ challengeToken: string; expiresAt: string }>();
+    const ttl = Date.parse(challenge.expiresAt) - before;
+    expect(ttl).toBeGreaterThan(10 * 60_000 - 5_000);
+    expect(ttl).toBeLessThanOrEqual(10 * 60_000 + 1_000);
+
+    // Pretend the 10 minutes have passed.
+    await t.db.mfaChallenge.updateMany({
+      where: { userId: client.userId, consumedAt: null },
+      data: { expiresAt: new Date(Date.now() - 1_000) },
+    });
+    const late = await post('/v1/auth/mfa/login', {
+      challengeToken: challenge.challengeToken,
+      code: codes[0],
+    });
+    expect(late.statusCode).toBe(401);
+    expect(late.json()).toMatchObject({
+      error: { code: 'unauthenticated', message: 'This sign-in expired. Start again.' },
+    });
+    expect(late.headers['set-cookie']).toBeUndefined();
+  });
+
   it('turns off with password and code, and needs a session for management', async () => {
     const client = await signup(t);
     const { key } = await enroll(client);

@@ -117,6 +117,11 @@ export const MfaChallengeResponseSchema = z.object({
 export type MfaChallengeResponse = z.infer<typeof MfaChallengeResponseSchema>;
 export type LoginResponse = AuthResponse | MfaChallengeResponse;
 
+/** A pending two-step sign-in (password accepted, code not entered) lasts this long. */
+export const MFA_CHALLENGE_TTL_MS = 10 * 60_000;
+/** Shown when that time ran out (or the attempt was used up); the login form follows it. */
+export const MFA_SIGN_IN_EXPIRED = 'This sign-in expired. Start again.';
+
 /** A 6-digit authenticator code, or a recovery code like `abcde-fghjk`. */
 const SecondFactorCodeSchema = z.string().trim().min(6).max(16);
 
