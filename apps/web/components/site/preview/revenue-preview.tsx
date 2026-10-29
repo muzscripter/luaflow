@@ -1,4 +1,4 @@
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { CountUp } from '@/components/site/fx/count-up';
 import { cn } from '@/lib/cn';
 

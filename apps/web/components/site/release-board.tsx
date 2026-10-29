@@ -1,4 +1,4 @@
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { cn } from '@/lib/cn';
 
 /* A sample release board: one update, its tasks by status, owners, due dates and blockers. */

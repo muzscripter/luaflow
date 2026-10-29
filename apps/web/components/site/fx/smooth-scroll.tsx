@@ -1,6 +1,5 @@
 'use client';
 
-import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
@@ -23,13 +22,22 @@ export function SmoothScroll() {
       isBrave()
     )
       return;
-    const lenis = new Lenis({
-      autoRaf: true,
-      anchors: { offset: -64 },
-      lerp: 0.12,
-      allowNestedScroll: true,
+    // Loaded only where it runs, so phones and Brave never download or parse it.
+    let lenis: { destroy(): void } | null = null;
+    let cancelled = false;
+    void import('lenis').then(({ default: Lenis }) => {
+      if (cancelled) return;
+      lenis = new Lenis({
+        autoRaf: true,
+        anchors: { offset: -64 },
+        lerp: 0.12,
+        allowNestedScroll: true,
+      });
     });
-    return () => lenis.destroy();
+    return () => {
+      cancelled = true;
+      lenis?.destroy();
+    };
   }, [pathname]);
   return null;
 }

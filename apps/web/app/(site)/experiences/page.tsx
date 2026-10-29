@@ -13,6 +13,20 @@ export default async function ExperiencesPage() {
 
   return (
     <>
+      {/* Touch devices may get the flat game strip: start its first icons with the HTML. */}
+      {examples
+        .slice(0, 2)
+        .map((game) =>
+          game.iconSmallUrl ? (
+            <link
+              key={game.universeId}
+              rel="preload"
+              as="image"
+              href={game.iconSmallUrl}
+              media="(pointer: coarse)"
+            />
+          ) : null,
+        )}
       {examples.length > 0 ? (
         <ExperienceStage games={examples} />
       ) : (
