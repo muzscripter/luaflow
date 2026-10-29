@@ -1,3 +1,8 @@
+import {
+  cliInstallCommands,
+  pluginInstallCommands,
+  WINDOWS_INSTALL_NOTE,
+} from '@luaflow/contracts';
 import { z } from 'zod';
 import type { Tool } from './tools.js';
 
@@ -26,8 +31,9 @@ export function pluginInstall(appUrl: string) {
   const download = `${appUrl}/studio/ShipLua.rbxmx`;
   return {
     download,
-    windows: `irm ${appUrl}/studio/install.ps1 | iex`,
-    mac: `curl -fsSL ${appUrl}/studio/install.sh | sh`,
+    windows: pluginInstallCommands(appUrl).windows.both,
+    mac: pluginInstallCommands(appUrl).mac,
+    windowsNote: WINDOWS_INSTALL_NOTE,
     folders: PLUGIN_FOLDERS,
     /** A prompt a member can give their own coding agent (Claude Code, Codex, Cursor). */
     agentPrompt: `Install the shipLua Roblox Studio plugin for me: download ${download} and save it as ShipLua.rbxmx in Roblox Studio's local Plugins folder (${PLUGIN_FOLDERS.windows} on Windows, ${PLUGIN_FOLDERS.mac} on macOS; create the folder if it is missing). Do not open the file in Studio. Then tell me to restart Roblox Studio and press Connect in the shipLua panel.`,
@@ -104,9 +110,10 @@ export function setupHelpTool(appUrl: string): Tool {
           title: 'Install the shipLua CLI',
           docs: `${appUrl}/docs/ai-setup`,
           commands: {
-            windows: `irm ${appUrl}/cli/install.ps1 | iex`,
-            mac: `curl -fsSL ${appUrl}/cli/install.sh | sh`,
+            windows: cliInstallCommands(appUrl).windows.both,
+            mac: cliInstallCommands(appUrl).mac,
           },
+          windowsNote: `${WINDOWS_INSTALL_NOTE} Never suggest "irm … | iex": Windows Security blocks it.`,
           steps: [
             'Install it (Node.js 20 or newer), then add shiplua-mcp to the AI tool, e.g. "claude mcp add shiplua-studio -- shiplua-mcp" or "codex mcp add shiplua-studio -- shiplua-mcp".',
             'In Studio: shipLua panel › Agent › Connect AI tools, and enter the code the CLI shows. Every change waits for approval in the panel unless the member picks another mode.',

@@ -37,6 +37,7 @@ export const DOCS_NAV = [
     items: [
       { href: '/docs/ai-tools', label: 'AI, MCP and editors' },
       { href: '/docs/ai-setup', label: 'Use your own AI tool' },
+      { href: '/docs/install-help', label: 'Install help' },
     ],
   },
   {

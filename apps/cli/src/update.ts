@@ -171,7 +171,7 @@ export async function updateCli(
     return {
       component: 'cli',
       status: 'manual',
-      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? `irm ${config.site}/cli/install.ps1 | iex` : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
+      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? windowsReinstall(config.site) : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
     };
   }
   const file = await remote.download(versions.cli.url);
@@ -191,6 +191,12 @@ export async function updateCli(
     status: 'updated',
     message: `shiplua ${CLI_VERSION} → ${versions.cli.version}. Restart your AI tool (or "shiplua bridge") to use it.`,
   };
+}
+
+/** Two steps on Windows (download, then run), never `irm | iex`, which Windows Security blocks. */
+export function windowsReinstall(site: string): string {
+  const file = '$env:TEMP\\shiplua-install.ps1';
+  return `irm ${site}/cli/install.ps1 -OutFile ${file}, then: powershell -ExecutionPolicy Bypass -File ${file}`;
 }
 
 export function pluginLine(versions: Versions, installed: string | null): UpdateLine {

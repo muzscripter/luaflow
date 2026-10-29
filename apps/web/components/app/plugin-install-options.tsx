@@ -1,5 +1,6 @@
 'use client';
 
+import { WINDOWS_INSTALL_NOTE } from '@luaflow/contracts';
 import { Bot, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -41,8 +42,13 @@ export function PluginInstallOptions() {
         </p>
       </div>
       <div className="space-y-2">
-        <p className="text-xs font-medium text-fg-2">Or run one command</p>
-        <p className="text-xs text-fg-3">Windows (PowerShell)</p>
+        <p className="text-xs font-medium text-fg-2">Or install from a terminal</p>
+        <p className="text-xs text-fg-3">
+          Windows (PowerShell). {WINDOWS_INSTALL_NOTE}{' '}
+          <a href="/docs/install-help" className="underline">
+            Install help
+          </a>
+        </p>
         <CopyBlock value={commands.windows} label="Windows install command" />
         <p className="text-xs text-fg-3">Mac (Terminal)</p>
         <CopyBlock value={commands.mac} label="Mac install command" />

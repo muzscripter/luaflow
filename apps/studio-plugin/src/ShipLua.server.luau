@@ -194,8 +194,10 @@ local function renderUpdate()
 	Ui.text(card, "Install it from this link, or run the command, then restart Studio (close every Studio window and open it again):", { size = 12, dim = true })
 	Ui.copyable(card, string.gsub(Config.siteBase, "/+$", "") .. "/studio/ShipLua.rbxmx", true)
 	if current.windows then
-		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
-		Ui.copyable(card, current.windows, true)
+		Ui.text(card, "Windows (PowerShell). " .. Config.windowsInstallNote, { size = 11, dim = true })
+		local windows = Ui.copyable(card, current.windows, true)
+		windows.MultiLine = true
+		windows.AutomaticSize = Enum.AutomaticSize.Y
 	end
 	if current.mac then
 		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })

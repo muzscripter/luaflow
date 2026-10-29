@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cliInstallCommands, WINDOWS_INSTALL_NOTE } from '@luaflow/contracts';
 import { CodeBlock } from '@/components/site/code-block';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
 export const metadata: Metadata = { title: 'Use your own AI tool' };
 
-const INSTALL = `# macOS or Linux
-curl -fsSL https://shiplua.com/cli/install.sh | sh
+const MAC_INSTALL = `curl -fsSL https://shiplua.com/cli/install.sh | sh`;
 
-# Windows (PowerShell)
-irm https://shiplua.com/cli/install.ps1 | iex`;
+const WINDOWS_INSTALL = cliInstallCommands('https://shiplua.com').windows.both;
 
 const CLAUDE = `claude mcp add shiplua-studio -- shiplua-mcp`;
 
@@ -72,8 +71,16 @@ export default function AiSetup() {
         </ul>
 
         <h2>1. Install the CLI</h2>
-        <p>It needs Node.js 20 or newer.</p>
-        <CodeBlock label="Install" code={INSTALL} />
+        <p>
+          It needs Node.js 20 or newer (<code>node -v</code> shows yours; get it from{' '}
+          <a href="https://nodejs.org">nodejs.org</a>).
+        </p>
+        <CodeBlock label="macOS or Linux (Terminal)" code={MAC_INSTALL} />
+        <CodeBlock label="Windows (PowerShell)" code={WINDOWS_INSTALL} />
+        <p>
+          {WINDOWS_INSTALL_NOTE} Something not working? See{' '}
+          <Link href="/docs/install-help">Install help</Link>.
+        </p>
 
         <h2>2. Add it to your AI tool</h2>
         <CodeBlock label="Claude Code" code={CLAUDE} />

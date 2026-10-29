@@ -5,6 +5,7 @@
 local AssetService = game:GetService("AssetService")
 
 local Changes = require(script.Parent.Changes)
+local Config = require(script.Parent.Config)
 local Sdk = require(script.Parent.Sdk)
 local Snapshot = require(script.Parent.Snapshot)
 local Ui = require(script.Parent.Ui)
@@ -297,7 +298,10 @@ function Funnels:renderFiles(body: Instance)
 	Ui.text(body, "Run this in your project folder (where default.project.json is). It shows each change and asks before writing:", { size = 12, dim = true })
 	Ui.copyable(body, "shiplua setup funnel", true)
 	Ui.text(body, "No shipLua CLI yet? Install it:", { size = 12, dim = true })
-	Ui.copyable(body, "irm " .. site .. "/cli/install.ps1 | iex", true)
+	Ui.text(body, "Windows (PowerShell). " .. Config.windowsInstallNote, { size = 11, dim = true })
+	local windows = Ui.copyable(body, Config.windowsCliInstall(site), true)
+	windows.MultiLine = true
+	windows.AutomaticSize = Enum.AutomaticSize.Y
 	Ui.copyable(body, "curl -fsSL " .. site .. "/cli/install.sh | sh", true)
 	Ui.text(body, "Or ask your AI tool (Claude Code, Codex, Cursor) connected to shipLua MCP: \"Set up funnels with shipLua.\" It runs the same steps and asks you to approve the code. Guide: " .. site .. "/docs/ai-setup", { size = 12, dim = true })
 	Ui.text(body, "Using Wally? Add shiplua = \"shiplua/shiplua@latest\" to wally.toml; \"shiplua update\" keeps it current.", { size = 12, dim = true })
