@@ -127,6 +127,19 @@ export class RobloxHttpAdapter implements RobloxPort {
     );
   }
 
+  async ownerUniverses(owner: { kind: 'user' | 'group'; id: string }): Promise<string[]> {
+    if (!/^\d{1,19}$/.test(owner.id)) return [];
+    const path = owner.kind === 'group' ? 'groups' : 'users';
+    const response = await this.fetchImpl(
+      `https://games.roblox.com/v2/${path}/${owner.id}/games?accessFilter=Public&limit=50&sortOrder=Desc`,
+      { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10_000) },
+    );
+    if (!response.ok) {
+      throw new RobloxApiError(response.status, 'owner_games_failed', 'Roblox did not list games.');
+    }
+    return parseOwnerUniverses(await response.json().catch(() => null));
+  }
+
   async introspectApiKey(apiKey: string): Promise<ApiKeyInfo> {
     const response = await this.request('/api-keys/v1/introspect', {
       method: 'POST',
@@ -485,4 +498,14 @@ export function parseOwner(value: unknown, kind: 'user' | 'group') {
   if (typeof value !== 'string') return null;
   const match = /^(?:users|groups)\/(\d{1,19})$/.exec(value);
   return match?.[1] ? { kind, id: match[1] } : null;
+}
+
+/** Universe ids from games.roblox.com/v2/{users|groups}/{id}/games. */
+export function parseOwnerUniverses(body: unknown): string[] {
+  const data = (body as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((game) => {
+    const id = (game as { id?: unknown }).id;
+    return typeof id === 'number' && Number.isInteger(id) && id > 0 ? [String(id)] : [];
+  });
 }

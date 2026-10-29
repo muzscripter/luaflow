@@ -10,7 +10,7 @@ export const revalidate = 3600;
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative isolate flex min-h-dvh flex-col">
+    <div className="site-root relative isolate flex min-h-dvh flex-col">
       <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[900px] overflow-hidden">
         <div className="site-aurora" />
         <div className="site-grain" />

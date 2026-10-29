@@ -124,5 +124,17 @@ export const AddableExperienceSchema = z.object({
   playing: z.number().int().nullable(),
   /** The Roblox account that gives access, e.g. "@builder". */
   via: z.string(),
+  /** Set when the game is already in the studio but archived: offer Restore, not Add. */
+  archivedProjectId: z.string().nullable().optional(),
 });
 export type AddableExperienceDto = z.infer<typeof AddableExperienceSchema>;
+
+/** Whether the studio's plan allows another game; the server checks again on every add. */
+export const GameAllowanceSchema = z.object({
+  planName: z.string(),
+  /** Null when the plan has no game limit. */
+  limit: z.number().int().nullable(),
+  used: z.number().int(),
+  canAdd: z.boolean(),
+});
+export type GameAllowanceDto = z.infer<typeof GameAllowanceSchema>;

@@ -50,11 +50,11 @@ import { AppError } from '@luaflow/contracts';
 import {
   AccountEmailService,
   AccountErasureService,
-  GoogleSignIn,
   IdentityService,
   MfaService,
   RobloxSignIn,
   SocialSignInService,
+  PasskeyService,
   type IdentityProviderPort,
 } from '@luaflow/identity';
 import { JOBS, JobRunsService, type JobTransport } from '@luaflow/jobs';
@@ -120,7 +120,11 @@ import {
 import { EnvelopeEncryptor, uuidv7, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
+import {
+  MailAccountNotifier,
+  MailInvitationNotifier,
+  MailLoginAlertNotifier,
+} from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
 import { LiveEvents } from './common/live-events.js';
@@ -178,6 +182,7 @@ import {
   DATABASE,
   IDENTITY,
   SOCIAL,
+  PASSKEYS,
   LOGGER,
   MFA,
   GAME_TEAMS,
@@ -251,7 +256,7 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
   if (deps.signInProviders) {
     return deps.signInProviders;
   }
-  const { roblox, google } = deps.config.signIn;
+  const { roblox } = deps.config.signIn;
   return [
     ...(roblox
       ? [
@@ -259,16 +264,6 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
             ...roblox,
             allowedRedirectUris: deps.config.webOrigins.map(
               (origin) => `${origin}/v1/auth/oauth/roblox/callback`,
-            ),
-          }),
-        ]
-      : []),
-    ...(google
-      ? [
-          new GoogleSignIn({
-            ...google,
-            allowedRedirectUris: deps.config.webOrigins.map(
-              (origin) => `${origin}/v1/auth/oauth/google/callback`,
             ),
           }),
         ]
@@ -495,6 +490,16 @@ class CoreModule {
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
               signupGate: access,
+              loginAlerts: new MailLoginAlertNotifier(deps.mailer, deps.config.appUrl),
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: PASSKEYS,
+          inject: [AUDIT_LOG, IDENTITY],
+          useFactory: (audit: AuditLogService, identity: IdentityService) =>
+            new PasskeyService(deps.db, audit, identity, {
+              origin: deps.config.appUrl,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -579,6 +584,7 @@ class CoreModule {
               roblox,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
+              logger: deps.logger,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -791,7 +797,11 @@ class CoreModule {
         },
         {
           provide: MARKET,
-          useFactory: () => new MarketService(deps.db, marketSource(deps)),
+          useFactory: () =>
+            new MarketService(deps.db, marketSource(deps), {
+              megaTop: deps.config.site.marketMegaTop,
+              megaAvg: deps.config.site.marketMegaAvg,
+            }),
         },
         {
           provide: MARKET_DISCOVERY,
@@ -1280,6 +1290,7 @@ class CoreModule {
         IDENTITY,
         MFA,
         SOCIAL,
+        PASSKEYS,
         ACCOUNT_EMAIL,
         ORGS,
         GAME_TEAMS,
