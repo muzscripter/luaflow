@@ -4,6 +4,7 @@ import type { BillingCatalogDto, WaitlistPlan } from '@luaflow/contracts';
 import { Check, Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { Toaster, useToast } from '@/components/ui/toaster';
 import { formText } from '@/lib/form';
 
 const PLANS: { id: WaitlistPlan; label: string }[] = [
@@ -19,6 +20,15 @@ function planFromHash(hash: string): WaitlistPlan | null {
 
 /** Email capture for paid plans. Nothing here starts a charge. */
 export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null }) {
+  return (
+    <Toaster>
+      <WaitlistFormBody catalog={catalog} />
+    </Toaster>
+  );
+}
+
+function WaitlistFormBody({ catalog }: { catalog: BillingCatalogDto | null }) {
+  const toast = useToast();
   const plans = PLANS.map((plan) => {
     const current = catalog?.plans.find((item) => item.id === plan.id);
     return current ? { id: plan.id, label: `${current.name} · $${current.priceUsdMonthly}` } : plan;
@@ -38,6 +48,12 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
     return () => window.removeEventListener('hashchange', apply);
   }, []);
 
+  /** Inline message for screen readers and the form, plus a toast. */
+  function fail(message: string) {
+    setError(message);
+    toast.error('Couldn’t join the waitlist', message);
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -49,7 +65,7 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
       modules = await Promise.all([import('@luaflow/contracts'), import('@/lib/api')]);
     } catch {
       setPending(false);
-      setError('The form could not load. Check your connection and try again.');
+      fail('The form could not load. Check your connection and try again.');
       return;
     }
     const [{ WaitlistRequestSchema }, { ApiError, apiFetch }] = modules;
@@ -60,14 +76,15 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
     });
     if (!parsed.success) {
       setPending(false);
-      setError(parsed.error.issues[0]?.message ?? 'Enter a valid email.');
+      fail(parsed.error.issues[0]?.message ?? 'Enter a valid email.');
       return;
     }
     try {
       await apiFetch('/public/waitlist', { method: 'POST', body: parsed.data });
       setSentTo(parsed.data.email);
+      toast.success('You’re on the list', `We’ll email ${parsed.data.email} when this plan opens.`);
     } catch (caught) {
-      setError(
+      fail(
         caught instanceof ApiError && caught.status === 429
           ? 'Too many signups from this network. Try again in an hour.'
           : caught instanceof ApiError

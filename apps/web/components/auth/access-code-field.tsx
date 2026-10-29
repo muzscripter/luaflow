@@ -3,7 +3,7 @@
 import type { SignupMode } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Field, Input } from '@/components/ui/field';
 import { apiFetch } from '@/lib/api';
 import { pendingBetaCode } from './beta-code-field';
@@ -32,6 +32,43 @@ export function forgetInviteCode() {
   } catch {
     // Nothing stored.
   }
+}
+
+/** "What's a code?": a small tooltip that opens on hover, focus or tap and closes on Escape. */
+function CodeHelp() {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <span
+      className="relative inline-block"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-describedby={id}
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setOpen(false);
+        }}
+        className="inline-flex min-h-11 items-center text-fg-2 underline underline-offset-4 hover:text-fg sm:min-h-0"
+      >
+        What’s a code?
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        hidden={!open}
+        className="absolute bottom-full left-0 z-10 mb-1 w-64 rounded-lg bg-surface-2 p-3 text-xs leading-5 text-fg-2 shadow-lg hairline"
+      >
+        An invite code (INV-…) comes from someone already on shipLua, and a referral code (REF-…)
+        from a friend. A beta code (SL-…) adds studio credits once your studio exists.
+      </span>
+    </span>
+  );
 }
 
 /**
@@ -69,9 +106,12 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
       label="Invite or beta code"
       htmlFor="accessCode"
       hint={
-        inviteOnly
-          ? 'shipLua is invite-only for now. Use a valid, unused code from your invite. A beta code (SL-…) adds credits once your studio exists.'
-          : 'Optional. An invite or a friend’s referral code, or a beta code (SL-…) for studio credits.'
+        <>
+          {inviteOnly
+            ? 'shipLua is invite-only for now. Enter the code from your invite.'
+            : 'Optional. Enter an invite, referral or beta code.'}{' '}
+          <CodeHelp />
+        </>
       }
       error={error}
     >
