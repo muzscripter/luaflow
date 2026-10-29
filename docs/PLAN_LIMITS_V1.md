@@ -65,8 +65,8 @@ history boundaries, CSV injection protection and warnings, plus an API integrati
 tests for persistent automation controls, concurrent last-slot creation and
 cross-tenant rejection. Desktop/mobile quota browser tests cover server counts,
 locked cards and upgrade links. Billing and analytics database integration suites
-have passed locally. The final full API rerun is pending access to the local
-PostgreSQL test container; CI remains required before merge.
+have passed locally, along with all 214 API end-to-end tests. CI remains required
+before merge.
 
 ## Studio and game slots
 
