@@ -812,7 +812,7 @@ agent = Agent.new({
 	end,
 	report = reportActivity,
 	handlers = agentHandlers,
-	-- A change is waiting: bring the panel up on the Agent tab.
+	-- A change is waiting: bring the panel up on the Brain tab.
 	onWaiting = function()
 		tab = "agent"
 		widget.Enabled = true
@@ -873,7 +873,7 @@ local assistantTools: { [string]: any } = {
 		run = call("logs"),
 	},
 	lint_place = {
-		description = "shipLua's Guardian check of the place's scripts; findings most serious first.",
+		description = "shipLua's code review of the place's scripts; findings most serious first.",
 		schema = objectSchema(),
 		run = call("lint"),
 	},
@@ -1333,7 +1333,7 @@ local function renderHome()
 		{ id = "ask", label = "Ask" },
 		{ id = "fix", label = "Fix" },
 		{ id = "grow", label = "Grow" },
-		{ id = "agent", label = if waiting > 0 then "Agent " .. waiting else "Agent" },
+		{ id = "agent", label = if waiting > 0 then "Brain " .. waiting else "Brain" },
 	}, tab, function(id)
 		tab = id
 		errorText = nil
@@ -1415,7 +1415,7 @@ local function renderHome()
 		if answer then
 			renderAnswer(body)
 		end
-		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update planner for this game on the shipLua website.", { size = 11, dim = true })
+		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Coordinator for this game on the shipLua website.", { size = 11, dim = true })
 	end
 
 	local footer = Ui.list(body, 4)

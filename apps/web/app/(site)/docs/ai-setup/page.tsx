@@ -41,7 +41,7 @@ export default function AiSetup() {
       <Prose className="mt-10">
         <h2>Or use the built-in assistant</h2>
         <p>
-          In Studio, the shipLua panel&rsquo;s <strong>Agent</strong> tab has an assistant that runs
+          In Studio, the shipLua panel&rsquo;s <strong>Brain</strong> tab has an assistant that runs
           on your own Anthropic API key or Claude token. Paste it in Settings and pick a model
           (Claude Opus 5.5, Sonnet 5.5 or Haiku 5.5). The key stays in Studio&rsquo;s plugin
           settings on your computer and is sent only to Anthropic, never to shipLua. The assistant
@@ -94,7 +94,7 @@ export default function AiSetup() {
             <code>BKFW-QPTM</code>.
           </li>
           <li>
-            In Studio, open the shipLua panel, go to <strong>Agent</strong>, press{' '}
+            In Studio, open the shipLua panel, go to <strong>Brain</strong>, press{' '}
             <strong>Connect AI tools</strong> and enter the code. Allow HTTP requests to localhost
             when Studio asks.
           </li>

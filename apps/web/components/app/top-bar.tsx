@@ -127,11 +127,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
               <Sparkles aria-hidden className="size-4 text-brand" />
               <span className="sr-only">Ask shipLua</span>
             </Link>
-            <Hint
-              label={aiOpen ? 'Close the agent' : 'Ask shipLua'}
-              shortcut={`${mod}J`}
-              side="bottom"
-            >
+            <Hint label={aiOpen ? 'Close Brain' : 'Ask shipLua'} shortcut={`${mod}J`} side="bottom">
               <button
                 type="button"
                 onClick={toggleAi}

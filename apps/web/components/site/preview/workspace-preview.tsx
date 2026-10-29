@@ -44,7 +44,7 @@ const STUDIO_NAV: { label: string; icon: Icon; count?: number }[] = [
   { label: 'Home', icon: LayoutGrid },
   { label: 'Inbox', icon: Inbox, count: 2 },
   { label: 'My tasks', icon: CircleUser },
-  { label: 'Agent', icon: Send },
+  { label: 'Brain', icon: Send },
 ];
 
 const WORKSPACE_NAV: { label: string; icon: Icon }[] = [

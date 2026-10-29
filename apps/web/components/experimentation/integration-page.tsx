@@ -188,9 +188,7 @@ function AgentSetup() {
   return (
     <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:px-5">
       <div className="min-w-0 flex-1 text-sm">
-        <p className="font-medium text-fg">
-          Prefer a guide? Let shipLua’s agent walk you through it
-        </p>
+        <p className="font-medium text-fg">Prefer a guide? Let Brain walk you through it</p>
         <p className="mt-0.5 text-fg-3">
           It explains each step and checks whether events arrive. Store the ingest key in Roblox
           Secrets yourself; don’t paste it into the chat or any AI tool.
@@ -206,7 +204,7 @@ function AgentSetup() {
         }
       >
         <Sparkles aria-hidden />
-        Set up with the agent
+        Set up with Brain
       </Button>
     </div>
   );

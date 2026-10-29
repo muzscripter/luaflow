@@ -54,12 +54,12 @@ const DESCRIBE: Record<string, string> = {
   'liveops_event.updated': 'updated a LiveOps event',
   'liveops_event.deleted': 'deleted a LiveOps event',
   'liveops_event.reminded': 'sent a LiveOps reminder',
-  'agent.created': 'created an agent',
-  'agent.updated': 'updated an agent',
-  'agent.deleted': 'deleted an agent',
-  'agent_run.requested': 'started an agent run',
-  'agent_run.finished': 'finished an agent run',
-  'agent_tool.denied': 'was stopped from using an agent tool',
+  'agent.created': 'created a scheduled Brain',
+  'agent.updated': 'updated a scheduled Brain',
+  'agent.deleted': 'deleted a scheduled Brain',
+  'agent_run.requested': 'started a Brain run',
+  'agent_run.finished': 'finished a Brain run',
+  'agent_tool.denied': 'was stopped from using a Brain tool',
   'agent_token.created': 'created an AI tool token',
   'agent_token.revoked': 'revoked an AI tool token',
   'task_draft.created': 'proposed a task',
@@ -119,7 +119,7 @@ const TAB_LABELS: { value: Tab; label: string }[] = [
   { value: 'games', label: 'Games' },
   { value: 'team', label: 'Team' },
   { value: 'connections', label: 'Roblox and Studio' },
-  { value: 'ai', label: 'Agents' },
+  { value: 'ai', label: 'Brain' },
   { value: 'problems', label: 'Failed or denied' },
 ];
 
@@ -227,7 +227,7 @@ export default function ActivityPage() {
                       className="w-48 [&_.field-select]:h-8 [&_.field-select]:text-[13px]"
                     >
                       <option value="everyone">Everyone</option>
-                      <option value="agents">Agents and shipLua</option>
+                      <option value="agents">Brain and shipLua</option>
                       {(members.data ?? []).map((m) => (
                         <option key={m.userId} value={m.userId}>
                           {m.displayName}
@@ -279,7 +279,7 @@ function actorName(entry: AuditLogEntry, names: Map<string, string>) {
     return 'shipLua';
   }
   if (entry.actorType === 'AGENT') {
-    return 'Agent';
+    return 'Brain';
   }
   return (entry.actorUserId && names.get(entry.actorUserId)) ?? 'A former member';
 }

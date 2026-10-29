@@ -27,17 +27,17 @@ export const BRAIN_STEPS = [
     label: 'Possible causes',
     title: 'Start with what changed.',
     body: 'The release timing makes v1.8 a useful starting point, but does not prove it caused the crashes. Check the new shop scripts and device-level performance. A different player mix could also explain the change.',
-    detail: 'Investigate: release notes → Guardian findings → performance',
+    detail: 'Investigate: release notes → code review findings → performance',
     metric: 'v1.8',
     caption: 'A clue to investigate · not a confirmed cause',
   },
   {
     label: 'Recommended actions',
     title: 'Turn a question into the next task.',
-    body: 'Review the v1.8 changes, run a Guardian audit, and assign a stability investigation before expanding the campaign. Compare the next readings after a fix. Your team decides what to change.',
-    detail: 'Next: audit → assigned task → release → measure again',
+    body: 'Review the v1.8 changes, run a code review, and assign a stability investigation before expanding the campaign. Compare the next readings after a fix. Your team decides what to change.',
+    detail: 'Next: code review → assigned task → release → measure again',
     metric: '3 steps',
-    caption: 'Review changes · audit scripts · compare readings',
+    caption: 'Review changes · review scripts · compare readings',
   },
 ] as const;
 
@@ -56,8 +56,8 @@ export function BrainDemo() {
           From what happened to what’s next.
         </h2>
         <p className="t-lead mt-4">
-          Brain brings the signals together. Your analytics, audits, campaigns and release plans
-          still have their own place.
+          Brain brings the signals together. Your analytics, code reviews, campaigns and release
+          plans still have their own place.
         </p>
       </div>
       <div className="site-bezel overflow-hidden">

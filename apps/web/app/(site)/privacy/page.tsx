@@ -29,8 +29,8 @@ export default function PrivacyPage() {
             at rest and used only for the read access you granted.
           </li>
           <li>
-            <strong>Your studio&rsquo;s work:</strong> experiences, tasks, releases, audit results
-            and findings, agent runs and approvals.
+            <strong>Your studio&rsquo;s work:</strong> experiences, tasks, releases, code review
+            results and findings, Brain runs and approvals.
           </li>
           <li>
             <strong>Uploaded place files:</strong> scanned in memory and not kept. Only the audit

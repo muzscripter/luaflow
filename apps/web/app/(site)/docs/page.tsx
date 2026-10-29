@@ -40,7 +40,7 @@ export default function DocsHome() {
             version.
           </li>
           <li>
-            <Link href="/docs/update-planner">Plan your next update</Link>: what to put in it, a
+            <Link href="/docs/update-planner">Use the Coordinator</Link>: what to put in it, a
             lead-up event, and when your players are on to ship it.
           </li>
         </ol>
@@ -55,16 +55,16 @@ export default function DocsHome() {
         </p>
 
         <Callout title="Let the assistant walk you through it">
-          Inside shipLua, open <Link href="/docs/agents">Agent</Link> and ask “Help me set up the
+          Inside shipLua, open <Link href="/docs/agents">Brain</Link> and ask “Help me set up the
           shipLua SDK for this experience”. It checks what is connected, tells you the next step and
           drafts tasks for anything left. It never changes your game or publishes anything on its
           own.
         </Callout>
 
-        <h2>Already using Guardian?</h2>
+        <h2>Already running code reviews?</h2>
         <p>
-          Script audits work as before. Start with{' '}
-          <Link href="/docs/first-audit">Your first audit</Link>.
+          Code reviews work as before. Start with{' '}
+          <Link href="/docs/first-audit">Your first code review</Link>.
         </p>
       </Prose>
     </>

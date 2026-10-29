@@ -81,7 +81,7 @@ export default function ConnectRoblox() {
             Roblox keeps 28 days of some health metrics, and the latest day can be marked projected
             until Roblox finalizes it.
           </li>
-          <li>Roblox has no API for place files, so Guardian audits use exports you upload.</li>
+          <li>Roblox has no API for place files, so code reviews use exports you upload.</li>
         </ul>
       </Prose>
     </>

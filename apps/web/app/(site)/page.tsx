@@ -35,7 +35,7 @@ const PRINCIPLES = [
   {
     icon: UserCheck,
     title: 'People approve every change',
-    body: 'Agents read and propose. Owners and admins decide; roles cover the rest of the team.',
+    body: 'Brain reads and proposes. Owners and admins decide; roles cover the rest of the team.',
   },
   {
     icon: Lock,
@@ -52,8 +52,8 @@ const FAQ = [
       <>
         Passwords use Argon2id; sessions are random HttpOnly tokens with only a hash stored; CSRF
         checks run on every change; workspace owners and admins need two-factor when the key service
-        is available. Agents only read and draft — a person must approve anything that changes work.
-        More on the{' '}
+        is available. Brain only reads and drafts — a person must approve anything that changes
+        work. More on the{' '}
         <Link className="text-fg underline underline-offset-4" href="/security">
           security model
         </Link>
@@ -157,7 +157,7 @@ export default async function HomePage() {
       label: 'Operate',
       status: 'Available',
       title: 'Ship updates and events on time.',
-      body: 'Tasks, owners and blockers for each update, a LiveOps calendar for events, and agents that draft the busywork. Nothing moves until a person approves it.',
+      body: 'Tasks, owners and blockers for each update, a LiveOps calendar for events, and Brain to draft the busywork. Nothing moves until a person approves it.',
       panel: <ReleaseBoard />,
     },
   ];
@@ -282,7 +282,7 @@ export default async function HomePage() {
       <section id="permissions" className="scroll-mt-14">
         <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-28">
           <div className="site-reveal mb-10 flex flex-wrap items-end justify-between gap-4">
-            <h2 className="t-hero-2 max-w-[16ch]">People decide. Agents propose.</h2>
+            <h2 className="t-hero-2 max-w-[16ch]">People decide. Brain proposes.</h2>
             <Link
               href="/security"
               className="inline-flex items-center gap-1 text-sm text-fg-2 transition-colors hover:text-fg"

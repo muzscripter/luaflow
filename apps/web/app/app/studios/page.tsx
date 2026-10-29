@@ -54,7 +54,7 @@ export default function StudiosPage() {
           Your studios
         </h1>
         <p className="mt-2 max-w-xl text-sm text-fg-2">
-          Open a studio to reach Home — tasks, Market, Agent and live game numbers. Each studio has
+          Open a studio to reach Home — tasks, Market, Brain and live game numbers. Each studio has
           its own games, team and billing.
         </p>
         <div className="mt-8">

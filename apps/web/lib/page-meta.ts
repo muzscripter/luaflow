@@ -70,7 +70,7 @@ export const PREVIEW_PAGES = {
     kicker: 'Features',
     title: 'Features',
     description:
-      'Roblox analytics, A/B tests, remote configs, live ops and AI agents that ask before they act.',
+      'Roblox analytics, A/B tests, remote configs, live ops and Brain, which asks before it acts.',
     path: '/features',
   },
   security: {

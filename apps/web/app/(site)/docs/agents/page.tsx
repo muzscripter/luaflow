@@ -2,28 +2,28 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
-export const metadata: Metadata = { title: 'Agents' };
+export const metadata: Metadata = { title: 'Brain' };
 
 export default function AgentsDocs() {
   return (
     <>
       <PageHeader
         eyebrow="Run the studio"
-        title="Agents"
-        lead="Ask shipLua about your studio, or let a named agent check on a schedule. Both read as you, and both wait for a person."
+        title="Brain"
+        lead="Ask shipLua about your studio, or let a scheduled Brain check on a schedule. Both read as you, and both wait for a person."
       />
       <Prose className="mt-10">
-        <h2>The Agent</h2>
+        <h2>Brain</h2>
         <p>
-          <strong>Agent</strong> in the sidebar is a conversation. It reads your tasks, updates,
+          <strong>Brain</strong> in the sidebar is a conversation. It reads your tasks, updates,
           events and game metrics with your role, cites what it read, and drafts plans for you to
           accept. It never changes the game by itself. Only you can see your conversations.
         </p>
 
-        <h2>Agents and approvals</h2>
+        <h2>Brain and approvals</h2>
         <p>
-          <strong>Agents and approvals</strong> is where named agents live.{' '}
-          <strong>New agent</strong> starts from a template:
+          <strong>Brain and approvals</strong> is where scheduled Brain runs live.{' '}
+          <strong>New Brain</strong> starts from a template:
         </p>
         <ul>
           <li>
@@ -35,8 +35,8 @@ export default function AgentsDocs() {
             whether it can ship.
           </li>
           <li>
-            <strong>Audit reviewer</strong> explains serious findings after a code review, and which
-            have no task yet.
+            <strong>Code review reader</strong> explains serious findings after a code review, and
+            which have no task yet.
           </li>
           <li>
             <strong>Your own</strong> uses instructions you write, with the same limits.
@@ -47,14 +47,14 @@ export default function AgentsDocs() {
           hour, every day, every week, or only when someone runs it. It can stay read-only, or be
           allowed to propose tasks. Proposals wait on <strong>Approvals</strong> until a person
           accepts them. <strong>Runs</strong> lists what each run read and what it concluded. An
-          agent acts with your role and never more.
+          scheduled Brain acts with your role and never more.
         </p>
         <p>
-          The <strong>Scheduled</strong> tab in <strong>Agents and approvals</strong> lists agents
-          that check on their own, with the next run, and says how soon a due one starts.
+          The <strong>Scheduled</strong> tab in <strong>Brain and approvals</strong> lists scheduled
+          Brain runs that check on their own, with the next run, and says how soon a due one starts.
         </p>
         <Callout title="A person still says yes">
-          Agents can propose tasks, plans and events. Nothing is created, and nothing is published,
+          Brain can propose tasks, plans and events. Nothing is created, and nothing is published,
           until someone approves it.
         </Callout>
         <p>

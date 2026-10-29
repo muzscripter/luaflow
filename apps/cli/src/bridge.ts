@@ -127,7 +127,7 @@ export class Bridge {
       return Promise.reject(
         new BridgeError(
           'not_connected',
-          'The shipLua plugin is not connected. In Roblox Studio open the shipLua panel, go to the Agent tab, press "Connect AI tools" and enter the bridge code that "shiplua bridge" shows.',
+          'The shipLua plugin is not connected. In Roblox Studio open the shipLua panel, go to the Brain tab, press "Connect AI tools" and enter the bridge code that "shiplua bridge" shows.',
         ),
       );
     }

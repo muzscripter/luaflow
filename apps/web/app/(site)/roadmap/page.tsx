@@ -12,7 +12,7 @@ const PHASES = [
     id: 'early-access',
     status: 'Available in early access',
     title: 'The studio foundations',
-    body: 'Code reviews, studio workspaces, release planning and supervised AI agents. Explore the product today and help shape what ships next.',
+    body: 'Code reviews, studio workspaces, release planning and supervised Brain. Explore the product today and help shape what ships next.',
     href: '/features',
     link: 'Explore features',
   },

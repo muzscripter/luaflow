@@ -64,8 +64,13 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
       { slug: '', label: 'Game home', icon: House },
       ...analytics('Overview'),
       { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
-      { slug: 'updates', label: 'Update planner', icon: CalendarClock },
-      { slug: 'funding', label: 'Funding', icon: Wallet },
+    ],
+  },
+  {
+    label: 'Grow',
+    items: [
+      { slug: 'updates', label: 'Coordinator', icon: CalendarClock },
+      { slug: 'funding', label: 'Campaigns', icon: Wallet },
     ],
   },
   { label: 'Analytics', items: analytics('Analytics') },
@@ -97,6 +102,8 @@ export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   health: ['crash', 'memory', 'fps'],
   anomalies: ['alert', 'spike'],
   integration: ['sdk', 'ingest', 'connect'],
+  funding: ['funding', 'budget', 'spend', 'campaign'],
+  updates: ['update planner', 'planner', 'release'],
 };
 
 /** The label of the section a path is on, for the breadcrumb. */

@@ -173,7 +173,7 @@ function Frame({ children }: { children: ReactNode }) {
             className="relative hidden shrink-0 border-l border-line lg:block"
           >
             <ResizeHandle
-              label="Agent panel width"
+              label="Brain panel width"
               side="left"
               width={aiWidth}
               min={AI_MIN}

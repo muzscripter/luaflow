@@ -67,7 +67,7 @@ const CONTROLS: {
       },
       {
         title: 'Activity log',
-        body: 'Sign-ins, membership changes, audits and triage decisions are written to a log the application cannot edit or delete.',
+        body: 'Sign-ins, membership changes, code reviews and triage decisions are written to a log the application cannot edit or delete.',
         state: 'live',
       },
     ],
@@ -198,10 +198,10 @@ export default async function SecurityPage() {
         </Callout>
         <h2>Changes to live games</h2>
         <p>
-          Today shipLua is read-only: it audits exports you upload. Future features that can change
+          Today shipLua is read-only: it reviews exports you upload. Future features that can change
           a game will require explicit approval from a person in your workspace for every change,
-          and automated agents will never be able to approve their own work or raise their own
-          permissions. Prices will never be changed automatically.
+          and Brain will never be able to approve their own work or raise their own permissions.
+          Prices will never be changed automatically.
         </p>
         <h2>Reporting a vulnerability</h2>
         <p>

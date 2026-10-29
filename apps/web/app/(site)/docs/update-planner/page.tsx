@@ -2,14 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
-export const metadata: Metadata = { title: 'Update planner' };
+export const metadata: Metadata = { title: 'Coordinator' };
 
 export default function UpdatePlanner() {
   return (
     <>
       <PageHeader
         eyebrow="Optimize"
-        title="Update planner"
+        title="Coordinator"
         lead="shipLua tells you what to put in your next update and when to ship it, from your own game’s numbers and players. You say yes or no."
       />
       <Prose className="mt-10">
@@ -38,7 +38,7 @@ export default function UpdatePlanner() {
         <h2>Example</h2>
         <p>
           Your day 1 retention slipped, players keep asking for a sprint toggle, and most of your
-          players are in the United States and play on Saturday evenings. The planner proposes
+          players are in the United States and play on Saturday evenings. The Coordinator proposes
           “Update 4”: fix the crash in the shop, add a sprint toggle in settings, a new map that
           fits your progression, a <code>MAP4</code> code, and a two-day countdown event. It
           suggests going live Saturday 2 PM New York time, two hours before your busiest hour. You
@@ -79,13 +79,13 @@ export default function UpdatePlanner() {
         </p>
         <p>
           No agent? The shipLua Studio plugin’s “Check this place” tells shipLua what the place
-          contains, and the planner uses that instead.
+          contains, and the Coordinator uses that instead.
         </p>
 
         <h2>Steps</h2>
         <ol>
           <li>
-            Open your game, then <strong>Update planner</strong>.
+            Open your game, then <strong>Coordinator</strong>.
           </li>
           <li>
             Press <strong>Plan the next update</strong>. The AI reads your numbers and proposes a
@@ -93,7 +93,7 @@ export default function UpdatePlanner() {
           </li>
           <li>Review it on the same page or in Approvals. Untick steps you don’t want, accept.</li>
           <li>
-            Want it every week? Make a scheduled agent on <strong>Agents and approvals</strong> that
+            Want it every week? Make a scheduled Brain on <strong>Brain and approvals</strong> that
             can read “Update timing” and propose plans.
           </li>
         </ol>

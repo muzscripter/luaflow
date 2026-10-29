@@ -120,7 +120,7 @@ export function FunnelPreview() {
             <div className="mt-4 rounded-lg bg-white/[0.03] p-2.5 text-2xs leading-4 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07)]">
               <p className="flex items-center gap-1.5 text-accent">
                 <Sparkles className="size-3" aria-hidden />
-                Agent
+                Brain
               </p>
               <p className="mt-1.5 text-fg-2">
                 Players who never open the trading board leave here. Mobile players find it two

@@ -47,7 +47,7 @@ const EVERY_PLAN: ReactNode[] = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: 'What is a credit?',
-    a: 'One credit is about one US cent of AI use. Each answer, plan, review or agent run holds a few credits while it works, then you pay only what it used and the rest comes back. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
+    a: 'One credit is about one US cent of AI use. Each answer, plan, review or Brain run holds a few credits while it works, then you pay only what it used and the rest comes back. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
   },
   {
     q: 'How does the 7-day trial work?',

@@ -142,7 +142,7 @@ async function main(argv: string[]): Promise<number> {
     case 'bridge': {
       const { bridge, code, listening } = await startBridge(config, remote, latest);
       if (!listening) return 1;
-      say(`In Roblox Studio: shipLua panel › Agent › Connect AI tools, then enter ${code}`);
+      say(`In Roblox Studio: shipLua panel › Brain › Connect AI tools, then enter ${code}`);
       say(
         'Leave this running. Your AI tool connects with "shiplua mcp" instead; one of the two is enough.',
       );
@@ -171,7 +171,7 @@ async function main(argv: string[]): Promise<number> {
             tools: async () => {
               started = await startBridge(config, remote, latest);
               if (started.listening) {
-                say(`Studio: shipLua panel › Agent › Connect AI tools, code ${started.code}`);
+                say(`Studio: shipLua panel › Brain › Connect AI tools, code ${started.code}`);
               }
               const { bridge, cliUpdate } = started;
               return [

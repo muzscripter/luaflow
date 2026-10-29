@@ -244,7 +244,7 @@ function StudioChatButton({ studio, active }: { studio: StudioTokenDto; active: 
   return (
     <Button size="sm" variant="secondary" disabled={pending} onClick={() => open(studio, active)}>
       <Sparkles aria-hidden />
-      Next steps with the Agent
+      Next steps with Brain
     </Button>
   );
 }
@@ -306,7 +306,7 @@ function useStudioArrival({
     known.current = ids;
     if (!fresh) return;
     onArrived();
-    toast.success(`Studio connected: ${fresh.project.name}`, 'Opening the Agent with next steps…');
+    toast.success(`Studio connected: ${fresh.project.name}`, 'Opening Brain with next steps…');
     if (readOpened() === fresh.id) return;
     try {
       sessionStorage.setItem(OPENED_KEY, fresh.id);

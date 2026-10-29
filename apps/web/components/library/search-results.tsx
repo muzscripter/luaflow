@@ -41,7 +41,7 @@ export function SearchResults({ q }: { q: string }) {
     return (
       <EmptyState title={`Nothing matches “${q.trim()}”`}>
         Search looks at conversation titles and messages, experiences, tasks, updates, LiveOps
-        events and agents.
+        events and scheduled Brain runs.
       </EmptyState>
     );
   }

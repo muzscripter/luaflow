@@ -25,8 +25,8 @@ export default function TermsPage() {
         <p>
           Your studio owns its data and its game content. shipLua uses them only to run the service
           for you, as described in the <Link href="/privacy">privacy policy</Link>. shipLua never
-          asks for your Roblox password or cookie, and its AI agents only read and propose: changes
-          need a person in your studio to approve them.
+          asks for your Roblox password or cookie, and Brain only reads and proposes: changes need a
+          person in your studio to approve them.
         </p>
 
         <h2>Acceptable use</h2>

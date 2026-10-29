@@ -47,7 +47,7 @@ export function SiteFooter() {
         <div className="space-y-4">
           <Wordmark />
           <p className="max-w-xs text-sm leading-6 text-fg-3">
-            Analytics, live ops and AI agents for Roblox games. Not affiliated with or endorsed by
+            Analytics, live ops and Brain for Roblox games. Not affiliated with or endorsed by
             Roblox Corporation.
           </p>
         </div>

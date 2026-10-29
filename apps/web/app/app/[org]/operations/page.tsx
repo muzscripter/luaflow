@@ -22,7 +22,7 @@ import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { useAgentRuns, useAgents } from '@/lib/agents';
 
 const TABS = [
-  { value: 'agents', label: 'Agents' },
+  { value: 'agents', label: 'Brain' },
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'runs', label: 'Runs' },
   { value: 'approvals', label: 'Approvals' },
@@ -62,16 +62,16 @@ function OperationsView() {
   return (
     <>
       <PageHeader
-        title="Agents and approvals"
+        title="Brain and approvals"
         description={
           <>
-            Agents and an assistant that read your studio and say what needs a person. They can
-            propose tasks and plans; nothing happens until someone approves it.
+            Scheduled Brain runs and an assistant that read your studio and say what needs a person.
+            They can propose tasks and plans; nothing happens until someone approves it.
           </>
         }
         help={{
-          title: 'Agents and approvals',
-          body: 'Agents read what you allow and propose changes. A person approves every task or plan before it exists. Scheduled runs live on the Scheduled tab.',
+          title: 'Brain and approvals',
+          body: 'Brain reads what you allow and propose changes. A person approves every task or plan before it exists. Scheduled runs live on the Scheduled tab.',
           href: '/docs/agents',
         }}
         actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
@@ -91,9 +91,9 @@ function OperationsView() {
           <QueryState query={agents} loading={<Skeleton className="h-48 w-full" />}>
             {({ items }) =>
               items.length === 0 ? (
-                <EmptyState icon={Bot} title="No agents yet">
-                  An agent reads what you allow, on the schedule you pick, acting with your role and
-                  never more. Start with a studio watcher or an update guard.
+                <EmptyState icon={Bot} title="No scheduled Brain yet">
+                  A scheduled Brain reads what you allow, on the schedule you pick, acting with your
+                  role and never more. Start with a studio watcher or an update guard.
                 </EmptyState>
               ) : (
                 <AgentCards
@@ -116,7 +116,7 @@ function OperationsView() {
               {(items) =>
                 items.length === 0 ? (
                   <EmptyState icon={Sparkles} title="No runs yet">
-                    Run an agent, or ask your studio a question. Every run lists what it read and
+                    Run a Brain, or ask your studio a question. Every run lists what it read and
                     what it concluded.
                   </EmptyState>
                 ) : (
@@ -130,7 +130,7 @@ function OperationsView() {
         {tab === 'approvals' ? (
           pending.length === 0 ? (
             <EmptyState icon={ListChecks} title="Nothing waiting for you">
-              Tasks an agent or an AI tool proposes land here until someone who can create tasks
+              Tasks Brain or an AI tool proposes land here until someone who can create tasks
               accepts or dismisses them.
             </EmptyState>
           ) : (

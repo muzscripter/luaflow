@@ -61,8 +61,8 @@ const STANDOUT: (Feature & { code?: string })[] = [
   },
   {
     icon: Bot,
-    title: 'AI agents that ask first',
-    body: 'Ask the built-in agent, or Claude Code, Codex and Cursor through the shipLua MCP server, to read your numbers and draft the event, tasks or plan. Drafts wait in Approvals; nothing is created or changed until you say yes.',
+    title: 'Brain asks first',
+    body: 'Ask Brain, or Claude Code, Codex and Cursor through the shipLua MCP server, to read your numbers and draft the event, tasks or plan. Drafts wait in Approvals; nothing is created or changed until you say yes.',
   },
 ];
 
@@ -155,7 +155,7 @@ export default function FeaturesPage() {
         wide
         eyebrow="Features"
         title="Know what works. Ship more of it."
-        lead="Roblox analytics, experiments and live ops in one workspace, with AI agents that do the busywork and wait for your OK."
+        lead="Roblox analytics, experiments and live ops in one workspace, with Brain doing the busywork and wait for your OK."
       />
 
       <section aria-labelledby="standout" className="mt-16">

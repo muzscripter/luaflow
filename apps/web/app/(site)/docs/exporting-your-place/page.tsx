@@ -9,7 +9,7 @@ export default function ExportingPage() {
       <PageHeader
         eyebrow="Guides"
         title="Exporting your place"
-        lead="Roblox does not offer an API that returns a place’s scripts, so audits run on an export you choose to share."
+        lead="Roblox does not offer an API that returns a place’s scripts, so code reviews run on an export you choose to share."
       />
       <Prose className="mt-10">
         <h2>From Roblox Studio</h2>

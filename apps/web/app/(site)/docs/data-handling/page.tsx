@@ -16,7 +16,7 @@ const STORED: [string, string, string][] = [
     'While the connection exists',
   ],
   [
-    'Audit runs',
+    'Code review runs',
     'File name, SHA-256 hash, size, script and instance counts, duration',
     'With the experience',
   ],
@@ -64,9 +64,9 @@ export default function DataHandlingPage() {
       <Prose className="mt-10">
         <h2>Uploads</h2>
         <p>
-          The file you upload is held in memory while Guardian parses it and is not written to disk
-          or object storage. Only the facts listed above are saved. Uploading the same file twice
-          produces the same hash, which is how the report can tell you nothing changed.
+          The file you upload is held in memory while the code review parses it and is not written
+          to disk or object storage. Only the facts listed above are saved. Uploading the same file
+          twice produces the same hash, which is how the report can tell you nothing changed.
         </p>
         <h2>Excerpts</h2>
         <p>
@@ -91,23 +91,24 @@ export default function DataHandlingPage() {
         </p>
         <h2>AI processing</h2>
         <p>
-          Guardian audits use deterministic rules and do not send your code to an AI model. AI
-          review is a separate, opt-in step: you tick it for an upload, or turn it on in the Studio
-          plugin. Owners, admins and developers can ask for it; analysts and viewers cannot.
+          Code reviews use deterministic rules and do not send your code to an AI model. AI review
+          is a separate, opt-in step: you tick it for an upload, or turn it on in the Studio plugin.
+          Owners, admins and developers can ask for it; analysts and viewers cannot.
         </p>
         <p>
           When you ask for one, shipLua picks the server scripts most likely to matter (ones that
-          handle remotes, data stores, purchases or per-frame work, plus any Guardian flagged),
-          masks credentials, and seals them with the workspace’s envelope key. The worker sends them
-          to Anthropic’s API, and the sealed copy is erased as soon as the review ends, whether it
-          succeeds or fails. If it never runs, it is erased after 24 hours. Scripts with none of
-          those signals, such as plain UI code, are not sent.
+          handle remotes, data stores, purchases or per-frame work, plus any the code review
+          flagged), masks credentials, and seals them with the workspace’s envelope key. The worker
+          sends them to Anthropic’s API, and the sealed copy is erased as soon as the review ends,
+          whether it succeeds or fails. If it never runs, it is erased after 24 hours. Scripts with
+          none of those signals, such as plain UI code, are not sent.
         </p>
         <p>
           The AI can only answer; it has no tools and cannot change anything. Each of its findings
           must name a check from a fixed list and a line that exists in the code sent, or it is
           dropped. The excerpt you see is copied from your code by shipLua, not written by the
-          model. AI findings are shown apart from Guardian’s and are suggestions to verify.
+          model. AI findings are shown apart from the rule-based findings and are suggestions to
+          verify.
         </p>
       </Prose>
     </>

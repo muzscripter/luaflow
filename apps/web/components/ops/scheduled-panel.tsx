@@ -36,13 +36,13 @@ export function ScheduledPanel() {
     <div className="space-y-4">
       {scheduled.data ? (
         <p className="text-xs text-fg-3">
-          Due agents start within {scheduled.data.checkEveryMinutes} minutes. Each run reads, then
+          Due runs start within {scheduled.data.checkEveryMinutes} minutes. Each run reads, then
           proposes. Nothing changes until a person approves it. <LearnMore href="/docs/agents" />
         </p>
       ) : null}
       {agents.data?.provider === 'off' ? (
         <ErrorState title="Scheduled runs are off on this server">
-          An administrator needs to add an Anthropic API key before agents can run.
+          An administrator needs to add an Anthropic API key before Brain can run.
         </ErrorState>
       ) : null}
       <QueryState query={scheduled} loading={<Skeleton className="h-64 w-full" />}>
@@ -50,7 +50,7 @@ export function ScheduledPanel() {
           if (items.length === 0) {
             return (
               <EmptyState title="Nothing is scheduled" icon={CalendarClock}>
-                Give an agent a schedule, such as a daily update check or a weekly game health
+                Give a Brain a schedule, such as a daily update check or a weekly game health
                 review, and it shows up here with its next run.
               </EmptyState>
             );

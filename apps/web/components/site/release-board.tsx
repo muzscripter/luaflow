@@ -145,8 +145,8 @@ export function ReleaseBoard() {
         </div>
       </div>
       <p className="border-t border-line px-4 py-2.5 text-xs text-fg-2">
-        Critical path: animations, then the shop UI, then mobile testing. The agent drafted the
-        event to start with the update; it waits for your approval.
+        Critical path: animations, then the shop UI, then mobile testing. Brain drafted the event to
+        start with the update; it waits for your approval.
       </p>
     </figure>
   );

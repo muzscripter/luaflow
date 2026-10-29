@@ -74,7 +74,7 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
         )
       }
       title="New experience"
-      description="An experience holds the audits and findings for one Roblox game."
+      description="An experience holds the code reviews and findings for one Roblox game."
     >
       <form onSubmit={(event) => void onSubmit(event)} className="mt-5 space-y-4">
         <FormError message={error} />

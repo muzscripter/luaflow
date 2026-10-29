@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Callout, PageHeader, Prose } from '@/components/site/prose';
+import { PageHeader, Prose } from '@/components/site/prose';
 import { UseCaseGrid } from '@/components/site/use-cases';
 
 export const metadata: Metadata = { title: 'What shipLua does' };
@@ -84,11 +84,11 @@ export default function WhatshipLuaDoes() {
           drafts the plan. You decide what ships.
         </p>
 
-        <h2>AI update planner</h2>
-        <Callout title="Coming soon">
-          This part is being built now. The details below may change before it ships.
-        </Callout>
-        <p>Tell shipLua when you want to update, and it plans the update with you:</p>
+        <h2>Coordinator</h2>
+        <p>
+          Tell shipLua when you want to update, and the{' '}
+          <Link href="/docs/update-planner">Coordinator</Link> plans the update with you:
+        </p>
         <ul>
           <li>
             What to add, from your numbers and player feedback: new content, new features, or

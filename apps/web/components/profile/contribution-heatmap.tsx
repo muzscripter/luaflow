@@ -13,7 +13,7 @@ const KIND_LABEL: Record<ContributionKind, string> = {
   release_shipped: 'Updates shipped',
   event_planned: 'LiveOps events',
   doc_written: 'Docs written',
-  agent_message: 'Messages to the agent',
+  agent_message: 'Messages to Brain',
 };
 
 /** Five steps from empty to the brand blue, scaled to this person's own busiest days. */
