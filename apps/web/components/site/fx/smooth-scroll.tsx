@@ -18,7 +18,9 @@ export function SmoothScroll() {
     // The sticky interactive sphere needs native scrolling; touch keeps browser pan gestures.
     if (
       pathname === '/experiences' ||
-      window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches ||
+      window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse), (hover: none)')
+        .matches ||
+      navigator.maxTouchPoints > 0 ||
       isBrave()
     )
       return;

@@ -36,7 +36,10 @@ export function MarketTrendCard() {
       {query.isPending ? (
         <p className="mt-3 text-sm text-fg-3">Loading observations…</p>
       ) : query.isError ? (
-        <button className="mt-3 text-sm text-accent" onClick={() => void query.refetch()}>
+        <button
+          className="mt-3 text-sm text-accent underline-offset-4 hover:underline"
+          onClick={() => void query.refetch()}
+        >
           Retry loading insights
         </button>
       ) : (

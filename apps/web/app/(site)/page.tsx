@@ -4,7 +4,7 @@ import { LiquidLink } from '@/components/glossy/liquid-button';
 import { BenchmarkSection } from '@/components/site/benchmark-section';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { Faq } from '@/components/site/faq';
-import { BrainDemo } from '@/components/site/brain-demo';
+import { LazyBrainDemo } from '@/components/site/lazy-brain-demo';
 import { FeatureCategories } from '@/components/site/feature-categories';
 import { LogoCloud } from '@/components/site/logo-cloud';
 import { LaunchCountdown } from '@/components/site/launch-countdown';
@@ -204,7 +204,7 @@ export default async function HomePage() {
       </section>
 
       <FeatureCategories />
-      <BrainDemo />
+      <LazyBrainDemo />
       <LogoCloud />
 
       <UseCases />

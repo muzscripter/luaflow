@@ -11,6 +11,11 @@ function internalApi(): string | null {
   return internalApiOrigin();
 }
 
+/** Signed-in app pages, whose root layout sets the theme on the server. */
+function isAppShell(pathname: string): boolean {
+  return pathname === '/app' || pathname.startsWith('/app/');
+}
+
 /**
  * Per-request Content Security Policy with a fresh nonce. HTML that runs scripts is rendered
  * per request (root layout reads `x-nonce`) so the nonce in the policy matches the tags Next
@@ -53,6 +58,10 @@ export function proxy(request: NextRequest) {
   response.headers.set('Content-Security-Policy', csp);
   // HTML is per-request (nonce). Must not be served from a CDN cache with a stale CSP.
   response.headers.set('Cache-Control', 'private, no-store');
+  if (isAppShell(pathname)) {
+    // Lets a "system" theme be resolved on the server on later requests (Chromium sends it).
+    response.headers.set('Accept-CH', 'Sec-CH-Prefers-Color-Scheme');
+  }
   return response;
 }
 

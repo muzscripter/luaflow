@@ -3,7 +3,7 @@
 import type { InsightSignalDto } from '@luaflow/contracts';
 import { BarChart3 } from 'lucide-react';
 import { DialogShell } from '@/components/ui/dialog';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Sparkline } from '@/components/ui/sparkline';
 import { insightWeekStats, insightWeeks } from '@/lib/insight-weeks';
 import { chartValue, formatChange, formatMetric, useInsights } from '@/lib/insights';
+import { DeltaBadge } from '@/components/dash/delta-badge';
 
 /**
  * "Stats" on an insight: the metric's stored daily numbers for a week the member picks, with
@@ -81,6 +82,11 @@ function StatsBody({ signal }: { signal: InsightSignalDto }) {
         <Stat
           label="Vs week before"
           value={stats.change === null ? 'No data' : formatChange(stats.change)}
+          badge={
+            stats.change === null ? null : (
+              <DeltaBadge value={stats.change} better={metric.better} period="previous 7 days" />
+            )
+          }
         />
       </dl>
       <Sparkline
@@ -114,11 +120,13 @@ function StatsBody({ signal }: { signal: InsightSignalDto }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, badge }: { label: string; value: string; badge?: ReactNode }) {
   return (
     <div className="rounded-md bg-bg-subtle px-3 py-2 hairline">
       <dt className="text-2xs text-fg-3">{label}</dt>
-      <dd className="mt-0.5 text-sm font-medium tabular-nums text-fg">{value}</dd>
+      <dd className="mt-0.5 flex items-center gap-1.5 text-sm font-medium tabular-nums text-fg">
+        {badge ?? value}
+      </dd>
     </div>
   );
 }
