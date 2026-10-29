@@ -483,7 +483,7 @@ function Proposals() {
     <Section
       title="Waiting for you"
       action={
-        <SectionLink href={href('/operations?tab=approvals')}>
+        <SectionLink href={href('/inbox')}>
           {pending.length > PROPOSALS_SHOWN ? `All ${pending.length} proposals` : 'All proposals'}
         </SectionLink>
       }

@@ -39,8 +39,7 @@ import { Suspense, useState, type ReactNode } from 'react';
 import { LogoMark } from '@/components/brand';
 import { ProfilePlanCard, ProfilePlanLine } from '@/components/billing/profile-plan-card';
 import { SidebarLibrary } from '@/components/library/sidebar-library';
-import { InboxBadge } from '@/components/trust/inbox-badge';
-import { useInboxUnread } from '@/lib/inbox';
+import { InboxBadge, useInboxCount } from '@/components/trust/inbox-badge';
 import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openTour } from './onboarding-tour';
@@ -497,11 +496,11 @@ function TopNav({ onNavigate, rail }: { onNavigate?: (() => void) | undefined; r
 }
 
 function InboxDot() {
-  const unread = useInboxUnread().data ?? 0;
-  if (unread === 0) return null;
+  const count = useInboxCount();
+  if (count === 0) return null;
   return (
     <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent">
-      <span className="sr-only">, {unread} unread</span>
+      <span className="sr-only">, {count} need you</span>
     </span>
   );
 }
