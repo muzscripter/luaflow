@@ -4,12 +4,16 @@ import { ONBOARDING_TOUR, ONBOARDING_TOUR_VERSION } from '@luaflow/contracts';
 import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState } from 'react';
+import { LiveConnectStep } from '@/components/onboarding/live-connect-step';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useMe } from '@/lib/queries';
+import { useOrg } from './org-context';
 import { shouldAutoOpen } from '@/lib/tour';
 
 const OPEN_EVENT = 'shiplua:tour';
+/** The tour slide the dashboard replaces with the live connect step. */
+const CONNECT_SLIDE = 'Connect your game';
 const SEEN_KEY = `shiplua.tour.v${ONBOARDING_TOUR_VERSION}`;
 
 /** Opens the tour from anywhere in the dashboard (Help menu). */
@@ -36,6 +40,7 @@ function markSeen() {
 /** The short first-run tour. Mounted once in the dashboard shell. */
 export function OnboardingTour() {
   const me = useMe();
+  const { can } = useOrg();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const createdAt = me.data?.user.createdAt;
@@ -61,6 +66,8 @@ export function OnboardingTour() {
     setOpen(next);
   };
   const slide = ONBOARDING_TOUR[index] ?? ONBOARDING_TOUR[0];
+  // On the dashboard the connect slide is the real thing: get the plugin, then wait for Studio.
+  const live = slide.title === CONNECT_SLIDE && can('project.create');
   const last = index === ONBOARDING_TOUR.length - 1;
 
   return (
@@ -84,8 +91,13 @@ export function OnboardingTour() {
             </Dialog.Close>
           </div>
           <Dialog.Description className="px-5 pt-2 pb-5 text-sm leading-6 text-fg-2">
-            {slide.body}
+            {live ? 'Connect a game now, or skip and add one later.' : slide.body}
           </Dialog.Description>
+          {live ? (
+            <div className="max-h-[50vh] overflow-y-auto px-5 pb-5">
+              <LiveConnectStep />
+            </div>
+          ) : null}
           <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
             <div className="flex gap-1.5" aria-hidden>
               {ONBOARDING_TOUR.map((item, dot) => (
