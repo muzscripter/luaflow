@@ -34,6 +34,8 @@ const HELP = `shiplua ${CLI_VERSION}: shipLua from your terminal
 
 Settings (environment): SHIPLUA_TOKEN (personal token from shipLua › Settings › Studio › AI tools),
 SHIPLUA_PROJECT_ID, SHIPLUA_URL (default https://shiplua.com), SHIPLUA_BRIDGE_PORT (default 47615).
+Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.
+
 Own AI mode: ANTHROPIC_API_KEY (sent only to Anthropic) or SHIPLUA_AI_CLI (e.g. claude); SHIPLUA_MODEL.`;
 
 async function startBridge(

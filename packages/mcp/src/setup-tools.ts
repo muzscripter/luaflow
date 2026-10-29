@@ -29,7 +29,9 @@ const VersionSchema = z
 /** The CLI's install commands and the file it updates itself from, on this deployment. */
 export function cliInstall(appUrl: string) {
   return {
-    windows: `irm ${appUrl}/cli/install.ps1 | iex`,
+    windowsTroubleshooting:
+      'Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.',
+    windows: `irm ${appUrl}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
     mac: `curl -fsSL ${appUrl}/cli/install.sh | sh`,
     file: `${appUrl}/cli/shiplua.mjs`,
   };
