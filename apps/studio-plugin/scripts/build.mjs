@@ -1,4 +1,4 @@
-// Packs src/*.luau into one Roblox model file (ShipLua.rbxmx) that Studio loads as a plugin,
+// Packs src/*.luau into one Roblox model file (ShipLua.rbxmx, a plugin named shipLua) that Studio loads as a plugin,
 // and writes it as a template for the website, which fills in the API address on download.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -8,7 +8,19 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, '..', 'src');
 const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
 
-const MODULES = ['Config', 'Api', 'Snapshot', 'Ui'];
+const MODULES = [
+  'Config',
+  'Api',
+  'Snapshot',
+  'Ui',
+  'Changes',
+  'Bridge',
+  'Sdk',
+  'PlaceTools',
+  'Agent',
+  'Funnels',
+  'Tests',
+];
 
 function item(className, name, source, referent, children = '') {
   if (source.includes(']]>')) {
@@ -21,11 +33,11 @@ export function buildTemplate() {
   const read = (file) =>
     readFileSync(join(src, file), 'utf8')
       .replaceAll('\r\n', '\n')
-      .replaceAll('__LUAFLOW_VERSION__', pkg.version);
+      .replaceAll('__SHIPLUA_VERSION__', pkg.version);
   const children = MODULES.map((name, index) =>
     item('ModuleScript', name, read(`${name}.luau`), index + 1),
   ).join('');
-  const main = item('Script', 'ShipLua', read('ShipLua.server.luau'), 0, children);
+  const main = item('Script', 'shipLua', read('ShipLua.server.luau'), 0, children);
   return `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">${main}</roblox>\n`;
 }
 

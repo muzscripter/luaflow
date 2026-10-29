@@ -11,7 +11,7 @@ import { join } from 'node:path';
  */
 
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
-const POLL_WAIT_MS = 15_000;
+const POLL_WAIT_MS = 10_000;
 const CONNECTED_WITHIN_MS = 30_000;
 const MAX_BODY = 16 * 1024 * 1024;
 const MAX_PER_POLL = 5;
