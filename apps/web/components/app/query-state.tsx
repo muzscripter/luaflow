@@ -7,7 +7,6 @@ import { useSetupGate } from '@/components/app/setup-gate';
 import { EmptyState, ErrorState } from '@/components/states';
 import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/api-errors';
 import { cn } from '@/lib/cn';
 import { isApiError } from '@/lib/queries';
@@ -53,11 +52,7 @@ export function QueryState<T>({
           <ErrorState
             title="This page could not be loaded"
             requestId={isApiError(error) ? error.body.requestId : undefined}
-            action={
-              <Button size="sm" onClick={() => void query.refetch()}>
-                Try again
-              </Button>
-            }
+            onRetry={() => void query.refetch()}
           >
             {errorMessage(error)}
           </ErrorState>

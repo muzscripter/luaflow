@@ -9,13 +9,13 @@ export const metadata: Metadata = {
 
 export default function DownloadPage() {
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 md:py-24">
+    <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6 md:py-24">
       <PageHeader
         eyebrow="Download"
         title="Download the Studio plugin"
         lead="Check scripts and ask the assistant from a panel inside Roblox Studio."
       />
-      <div className="mt-12 max-w-2xl">
+      <div className="mt-12">
         <PluginDownload />
       </div>
     </div>

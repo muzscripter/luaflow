@@ -73,7 +73,7 @@ function KpiBody(props: KpiProps) {
     <>
       <span className="block min-w-0 text-2xs font-medium text-fg-3">{label}</span>
       {state === 'loading' ? (
-        <LoadingRegion as="span" label="Loading metric" className="mt-1.5 block">
+        <LoadingRegion as="span" silent label="Loading metric" className="mt-1.5 block">
           <Skeleton className="h-6 w-20" />
         </LoadingRegion>
       ) : state === 'ready' ? (
