@@ -15,7 +15,7 @@ export const badgeVariants = cva(
         outline: 'text-fg-2 shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
         accent:
           'bg-accent/[0.08] text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent)_25%,transparent)]',
-        warn: 'bg-warn/10 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-warn)_35%,transparent)]',
+        warn: 'bg-status-warn/10 text-status-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-status-warn)_35%,transparent)]',
         ok: 'bg-ok/10 text-ok shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-ok)_35%,transparent)]',
       },
     },

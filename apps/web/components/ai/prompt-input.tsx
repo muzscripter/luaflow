@@ -264,7 +264,7 @@ export function PromptInput({
           id={`${id}-hint`}
           className={cn(
             'px-1 text-2xs tabular-nums',
-            over ? 'text-danger' : near ? 'text-warn' : 'text-fg-4',
+            over ? 'text-danger' : near ? 'text-status-warn' : 'text-fg-4',
           )}
         >
           {Math.min(reserve, LIMIT) + text.length} / {LIMIT}

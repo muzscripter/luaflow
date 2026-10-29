@@ -5,6 +5,8 @@ import {
   pluginFile,
   publicOrigin,
   safeOrigin,
+  servedPlugin,
+  sha256Hex,
   windowsInstaller,
 } from './studio-install';
 
@@ -73,5 +75,13 @@ describe('studio install', () => {
       headers: { host: "evil.example'; rm -rf ~" },
     });
     expect(publicOrigin(spoofed)).toBe('http://localhost:3000');
+  });
+
+  it('checksums the exact file that is served', () => {
+    const request = new Request('http://localhost:3000/studio/ShipLua.rbxmx');
+    expect(sha256Hex(servedPlugin(request))).toMatch(/^[0-9a-f]{64}$/);
+    expect(sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
   });
 });

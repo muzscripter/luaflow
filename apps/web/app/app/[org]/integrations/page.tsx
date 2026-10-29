@@ -246,7 +246,7 @@ function ConnectionRow({
               : 'not checked yet'}
           </p>
           {connection.lastError ? (
-            <p className="mt-1 text-xs text-warn">{connection.lastError}</p>
+            <p className="mt-1 text-xs text-status-warn">{connection.lastError}</p>
           ) : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -359,7 +359,7 @@ function GameStatus({
         status === 'connected'
           ? 'text-ok'
           : status === 'missing_analytics'
-            ? 'text-warn'
+            ? 'text-status-warn'
             : 'text-fg-3',
       )}
     >

@@ -38,7 +38,7 @@ export function StatusPill({ status }: { status: FindingStatusDto }) {
     ACKNOWLEDGED: 'text-sev-low',
     RESOLVED: 'text-ok',
     FALSE_POSITIVE: 'text-fg-3',
-    ACCEPTED_RISK: 'text-warn',
+    ACCEPTED_RISK: 'text-status-warn',
   };
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-xs', tone[status])}>

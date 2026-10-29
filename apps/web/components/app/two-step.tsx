@@ -221,7 +221,7 @@ function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: stri
             <p
               className={cn(
                 'mt-0.5 text-xs',
-                status.recoveryCodesRemaining <= 3 ? 'text-warn' : 'text-fg-3',
+                status.recoveryCodesRemaining <= 3 ? 'text-status-warn' : 'text-fg-3',
               )}
             >
               {status.recoveryCodesRemaining} recovery code
