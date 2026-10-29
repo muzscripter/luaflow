@@ -30,7 +30,7 @@ import {
   useEvent,
   useEventMutations,
 } from '@/lib/liveops';
-import { deadlineClause } from '@/lib/event-progress';
+import { formatDay } from '@/lib/work';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const STATUS_LABEL: Record<LiveOpsEventStatusDto, string> = {
@@ -365,7 +365,7 @@ function EventView() {
                       {eventWhen(event)}.{' '}
                       {r.total === 0
                         ? 'Add the prep tasks to see how ready it is.'
-                        : `${r.percent}% of prep done${event.nextDeadline ? `, ${deadlineClause(event.nextDeadline, new Date())}` : ''}.`}
+                        : `${r.percent}% of prep done${event.nextDeadline ? `, next task due ${formatDay(event.nextDeadline)}` : ''}.`}
                     </p>
                     {event.owner ? (
                       <p className="mt-1 text-sm text-fg-3">Owner: {event.owner.displayName}</p>
