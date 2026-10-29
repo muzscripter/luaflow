@@ -16,7 +16,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { timeAgo } from '@/lib/format';
 
-/** Settings panel: connect or disconnect Roblox and Google sign-in for this account. */
+/** Settings panel: connect or disconnect Roblox sign-in for this account. */
 export function SignInMethodsPanel() {
   const { csrfToken } = useOrg();
   const pathname = usePathname();

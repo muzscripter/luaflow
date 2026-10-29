@@ -20,6 +20,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { StudioIcon } from '@/components/app/studio-icon';
 import { SignInMethodsPanel } from '@/components/app/sign-in-methods';
+import { PasskeysPanel } from '@/components/app/passkeys';
 import { TwoStepSignIn } from '@/components/app/two-step';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,7 @@ function SettingsView() {
             <>
               <ProfileSettings />
               <SignInMethodsPanel />
+              <PasskeysPanel />
               <TwoStepSignIn />
               <Sessions />
               <DeleteAccount />

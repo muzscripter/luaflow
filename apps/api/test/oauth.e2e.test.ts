@@ -19,10 +19,9 @@ class FakeProvider implements IdentityProviderPort {
 }
 
 const roblox = new FakeProvider('roblox');
-const google = new FakeProvider('google');
 let t: TestApp;
 beforeAll(async () => {
-  t = await startTestApp({}, { signInProviders: [roblox, google] });
+  t = await startTestApp({}, { signInProviders: [roblox] });
 });
 afterAll(async () => {
   await t.close();
@@ -50,7 +49,12 @@ async function startFlow(next = '/app/tasks') {
 describe('sign in with Roblox', () => {
   it('lists only configured providers', async () => {
     const response = await t.http.inject({ method: 'GET', url: '/v1/auth/providers' });
-    expect(response.json()).toEqual({ providers: ['roblox', 'google'] });
+    expect(response.json()).toEqual({ providers: ['roblox'] });
+  });
+
+  it('no longer has a Google sign-in route', async () => {
+    const response = await t.http.inject({ method: 'GET', url: '/v1/auth/oauth/google/start' });
+    expect(response.statusCode).toBe(400);
   });
 
   it('asks a new Roblox user for an email, then signs them in', async () => {
@@ -119,7 +123,7 @@ describe('sign in with Roblox', () => {
 });
 
 describe('invite-only social signup', () => {
-  it.each([roblox, google])(
+  it.each([roblox])(
     'enforces the invite gate for $id and permits returning users',
     async (provider) => {
       await t.db.featureFlag.update({ where: { key: 'invite_only' }, data: { enabled: true } });
@@ -127,8 +131,8 @@ describe('invite-only social signup', () => {
         const email = `invite-${randomUUID()}@example.com`;
         const profile = {
           subject: randomUUID(),
-          email: provider.id === 'google' ? email : null,
-          emailVerified: provider.id === 'google',
+          email: null,
+          emailVerified: false,
           name: 'Tester',
           label: 'tester',
         };
