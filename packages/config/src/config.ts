@@ -67,6 +67,17 @@ const EnvSchema = z.object({
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
   /** BullMQ jobs each worker process runs at once, across every queue. Keep low on Starter. */
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
+  // Error reporting (Sentry). Off when unset. Only errors are sent, stripped of request data.
+  SENTRY_DSN: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined)
+    .pipe(z.url().optional()),
+  // Set by Render on every deploy; tags Sentry events with the commit.
+  RENDER_GIT_COMMIT: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Base URL of the web app, used in emailed links. Defaults to the first WEB_ORIGINS entry.
   APP_URL: z.url().optional(),
@@ -261,6 +272,8 @@ export interface AppConfig {
   /** Max concurrent BullMQ jobs per worker process (each queue shares this cap). */
   workerConcurrency: number;
   logLevel: Env['LOG_LEVEL'];
+  /** Sentry error reporting; dsn undefined means off. */
+  sentry: { dsn: string | undefined; release: string | undefined };
   appUrl: string;
   /** Public MCP endpoint that Claude Code, Codex and Cursor connect to. */
   mcpUrl: string;
@@ -517,6 +530,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     },
     workerConcurrency: env.WORKER_CONCURRENCY,
     logLevel: env.LOG_LEVEL,
+    sentry: { dsn: env.SENTRY_DSN, release: env.RENDER_GIT_COMMIT },
     appUrl,
     mcpUrl: `${apiPublicUrl}/v1/mcp`,
     webhookBaseUrl: `${apiPublicUrl}/v1/webhooks`,

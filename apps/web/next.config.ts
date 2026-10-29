@@ -7,6 +7,8 @@ const config: NextConfig = {
   transpilePackages: ['@luaflow/billing', '@luaflow/contracts', '@luaflow/policy'],
   // Place uploads (up to 50 MB) pass through proxy.ts on their way to the API.
   experimental: { proxyClientMaxBodySize: '51mb' },
+  // Server-only error reporting (instrumentation-node.ts); load from node_modules, not bundled.
+  serverExternalPackages: ['@sentry/node', 'pino'],
   // Releases were renamed Updates; old links and bookmarks keep working.
   async redirects() {
     return [
