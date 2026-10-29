@@ -1,12 +1,17 @@
 'use client';
 
-import type { ConnectionDto, ProjectDto } from '@luaflow/contracts';
+import {
+  apiKeyPasteProblem,
+  type CheckApiKeyResponse,
+  type ConnectionDto,
+  type ProjectDto,
+} from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Loader2, LogIn, Plus, X } from 'lucide-react';
+import { CheckCircle2, CircleAlert, KeyRound, Loader2, LogIn, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { StudioConnectPanel } from '@/components/app/add-from-studio';
 import { AddableExperiences } from '@/components/app/addable-experiences';
 import { FormError } from '@/components/app/form-error';
@@ -81,34 +86,41 @@ function WizardBody({ onDone }: { onDone: () => void }) {
   const { org, can } = useOrg();
   const projects = useProjects(org.id);
   const [method, setMethod] = useState<Method>('roblox');
-  const methods: { id: Method; label: string; hint: string; show: boolean }[] = [
+  // Two main ways to add a game; Studio and a bare universe ID stay available as other ways.
+  const methods: { id: Method; label: string; hint: string; show: boolean; main: boolean }[] = [
     {
       id: 'roblox',
-      label: 'Pick it on Roblox',
-      hint: 'Recommended. You tick the games on Roblox’s own screen.',
+      label: 'Pick on Roblox',
+      hint: 'Recommended. Sign in to Roblox and tick the games shipLua may read.',
       show: can('connection.create') || can('connection.read'),
+      main: true,
+    },
+    {
+      id: 'key',
+      label: 'Open Cloud key',
+      hint: 'Paste a read-only key from Creator Hub. It is checked as you paste.',
+      show: can('connection.create'),
+      main: true,
     },
     {
       id: 'studio',
       label: 'From Roblox Studio',
       hint: 'Open the place and press Connect in the shipLua plugin.',
       show: true,
+      main: false,
     },
     {
       id: 'id',
       label: 'Universe ID',
       hint: 'When you already have the id from Creator Hub.',
       show: true,
-    },
-    {
-      id: 'key',
-      label: 'Open Cloud key',
-      hint: 'A read-only key, for teams that manage keys on the Creator Hub.',
-      show: can('connection.create'),
+      main: false,
     },
   ];
   const visible = methods.filter((item) => item.show);
   const current = visible.some((item) => item.id === method) ? method : (visible[0]?.id ?? 'id');
+  const main = visible.filter((item) => item.main);
+  const other = visible.filter((item) => !item.main);
 
   return (
     <div className="mt-5 space-y-4">
@@ -117,7 +129,7 @@ function WizardBody({ onDone }: { onDone: () => void }) {
         aria-label="How to add this game"
         className="grid gap-2 sm:grid-cols-2"
       >
-        {visible.map((item) => (
+        {main.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -134,6 +146,28 @@ function WizardBody({ onDone }: { onDone: () => void }) {
           </button>
         ))}
       </div>
+      {other.length > 0 ? (
+        <p className="text-xs text-fg-3">
+          Other ways:{' '}
+          {other.map((item, index) => (
+            <span key={item.id}>
+              {index > 0 ? ' · ' : null}
+              <button
+                type="button"
+                title={item.hint}
+                aria-pressed={current === item.id}
+                onClick={() => setMethod(item.id)}
+                className={cn(
+                  'underline-offset-4 hover:text-fg hover:underline',
+                  current === item.id ? 'text-fg underline' : 'text-fg-2',
+                )}
+              >
+                {item.label}
+              </button>
+            </span>
+          ))}
+        </p>
+      ) : null}
       {current === 'roblox' ? <RobloxStep projects={projects.data ?? []} onDone={onDone} /> : null}
       {current === 'studio' ? <StudioConnectPanel onDone={onDone} /> : null}
       {current === 'id' ? <UniverseStep onDone={onDone} /> : null}
@@ -277,6 +311,24 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
   const { org, csrfToken } = useOrg();
   const queryClient = useQueryClient();
   const [added, setAdded] = useState<string | null>(null);
+  const [key, setKey] = useState('');
+  const local = key ? apiKeyPasteProblem(key) : null;
+  const check = useMutation({
+    mutationFn: (apiKey: string) =>
+      apiFetch<CheckApiKeyResponse>(`/orgs/${org.id}/connections/api-keys/check`, {
+        method: 'POST',
+        body: { apiKey },
+        csrfToken,
+      }),
+  });
+  const { mutate: runCheck, reset: resetCheck } = check;
+  // Check with Roblox as soon as the pasted text looks like a key; typing waits a moment.
+  useEffect(() => {
+    resetCheck();
+    if (!key || apiKeyPasteProblem(key)) return;
+    const timer = setTimeout(() => runCheck(key.trim()), 400);
+    return () => clearTimeout(timer);
+  }, [key, runCheck, resetCheck]);
   const add = useMutation({
     mutationFn: (body: { label: string; apiKey: string; projectId?: string }) =>
       apiFetch<{ connection: ConnectionDto }>(`/orgs/${org.id}/connections/api-keys`, {
@@ -286,11 +338,20 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
       }),
     onSuccess: async ({ connection }) => {
       setAdded(connection.label);
+      setKey('');
       await queryClient.invalidateQueries({ queryKey: keys.connections(org.id) });
     },
   });
   const error = add.error instanceof ApiError ? add.error.body : null;
   const fieldErrors = Object.fromEntries((error?.details ?? []).map((d) => [d.path, d.message]));
+  const checkError =
+    check.error instanceof ApiError
+      ? (check.error.body.details?.find((d) => d.path === 'apiKey')?.message ??
+        check.error.body.message)
+      : check.error
+        ? 'Could not check the key. Try again.'
+        : null;
+  const keyError = local ?? checkError ?? fieldErrors.apiKey;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -298,11 +359,10 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
     const form = new FormData(event.currentTarget);
     const projectId = formText(form, 'projectId');
     add.mutate({
-      label: formText(form, 'label'),
-      apiKey: formText(form, 'apiKey'),
+      label: formText(form, 'label') || check.data?.name || 'Open Cloud key',
+      apiKey: key.trim(),
       ...(projectId ? { projectId } : {}),
     });
-    event.currentTarget.reset();
   }
 
   return (
@@ -311,16 +371,7 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
         The key only reads game data. It is encrypted before it is stored and never shown again.
         Leave every write permission off.
       </p>
-      <Field label="Name" htmlFor="wizard-key-label" error={fieldErrors.label}>
-        <Input
-          id="wizard-key-label"
-          name="label"
-          required
-          maxLength={100}
-          placeholder="Studio key"
-        />
-      </Field>
-      <Field label="API key" htmlFor="wizard-key" error={fieldErrors.apiKey}>
+      <Field label="API key" htmlFor="wizard-key" error={keyError ?? undefined}>
         <Input
           id="wizard-key"
           name="apiKey"
@@ -329,6 +380,24 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
           autoComplete="off"
           spellCheck={false}
           placeholder="Paste a read-only key"
+          value={key}
+          onChange={(event) => setKey(event.target.value)}
+          aria-invalid={keyError ? true : undefined}
+        />
+      </Field>
+      {check.isPending ? (
+        <p role="status" className="flex items-center gap-1.5 text-xs text-fg-2">
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          Checking the key with Roblox…
+        </p>
+      ) : null}
+      {check.data ? <KeyCheckResult result={check.data} /> : null}
+      <Field label="Name" htmlFor="wizard-key-label" error={fieldErrors.label}>
+        <Input
+          id="wizard-key-label"
+          name="label"
+          maxLength={100}
+          placeholder={check.data?.name || 'Studio key'}
         />
       </Field>
       <Field label="Link to experience" htmlFor="wizard-key-project">
@@ -349,7 +418,7 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
           {added} added. shipLua is checking what it can read.
         </p>
       ) : null}
-      <Button type="submit" disabled={add.isPending}>
+      <Button type="submit" disabled={add.isPending || !check.isSuccess}>
         {add.isPending ? (
           <Loader2 className="animate-spin" aria-hidden />
         ) : (
@@ -358,5 +427,51 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
         Add key
       </Button>
     </form>
+  );
+}
+
+const SCOPE_LABEL: Record<string, string> = {
+  'universe.analytics:read': 'analytics',
+  'developer-product:read': 'developer products',
+  'game-pass:read': 'game passes',
+  'universe.place.instance:read': 'place instances',
+};
+
+function KeyCheckResult({ result }: { result: CheckApiKeyResponse }) {
+  return (
+    <div role="status" className="space-y-1.5 rounded-md bg-bg-subtle p-3 text-xs hairline">
+      <p className="flex items-center gap-1.5 text-ok">
+        <CheckCircle2 className="size-3.5" aria-hidden />
+        Roblox accepted “{result.name}”
+        {result.expiresAt ? `, valid until ${new Date(result.expiresAt).toLocaleDateString()}` : ''}
+        .
+      </p>
+      {result.universeIds.length > 0 ? (
+        <p className="text-fg-2">
+          Limited to {result.universeIds.length === 1 ? 'experience' : 'experiences'}{' '}
+          <span className="font-mono">{result.universeIds.join(', ')}</span>.
+        </p>
+      ) : null}
+      {result.missingScopes.length > 0 ? (
+        <p className="flex items-start gap-1.5 text-warn">
+          <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            It can’t read{' '}
+            {result.missingScopes.map((scope) => SCOPE_LABEL[scope] ?? scope).join(', ')}. You can
+            add it now and add those read permissions on Creator Hub later.
+          </span>
+        </p>
+      ) : null}
+      {result.writeScopes.length > 0 ? (
+        <p className="flex items-start gap-1.5 text-danger">
+          <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            This key can change your game (
+            <span className="font-mono">{result.writeScopes.join(', ')}</span>). shipLua never uses
+            that. Remove those permissions on Creator Hub, or make a read-only key.
+          </span>
+        </p>
+      ) : null}
+    </div>
   );
 }

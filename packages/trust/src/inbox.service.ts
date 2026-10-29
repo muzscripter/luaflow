@@ -1,13 +1,16 @@
 import { loadGameScope, optionalGameWhere } from '@luaflow/orgs';
 import {
   CHANGELOG,
+  discoveryText,
+  discoveryUrl,
   type InboxItemDto,
   type InboxMarkRequest,
   type InboxResponse,
+  type ProjectDiscoveryDto,
   type WhatsNewResponse,
 } from '@luaflow/contracts';
 import { uuidv7 } from '@luaflow/security';
-import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
+import { withTenant, type DatabaseClient, type Project, type TransactionClient } from '@luaflow/db';
 
 /** An unusual game number, already grouped and worded (built in @luaflow/analytics). */
 export interface InboxAlert {
@@ -212,6 +215,19 @@ export class InboxService {
           createdAt: task.createdAt.toISOString(),
         })),
       );
+      const found = await withTenant(this.db, org.id, (tx) =>
+        tx.project.findMany({
+          where: {
+            orgId: org.id,
+            deletedAt: null,
+            ...(games === null ? {} : { id: { in: [...games] } }),
+            discoveredAt: { gte: since },
+          },
+          orderBy: { discoveredAt: 'desc' },
+          take: 20,
+        }),
+      );
+      drafts.push(...found.flatMap((project) => discoveredDraft(project, org)));
       const alerts = this.alerts ? await this.alerts.forStudio(org.id, games) : [];
       drafts.push(
         ...alerts.map((alert): Draft => ({
@@ -462,4 +478,36 @@ export async function postInboxNotice(
       },
     });
   }
+}
+
+/** "Found via Codex: Harbor Tycoon", with when, and links to the game and its Creator Hub page. */
+function discoveredDraft(project: Project, org: { name: string; slug: string }): Draft[] {
+  if (!project.discoveredVia || !project.discoveredAt) return [];
+  const discovery = {
+    via: project.discoveredVia.toLowerCase() as ProjectDiscoveryDto['via'],
+    label: project.discoveredLabel,
+    at: project.discoveredAt.toISOString(),
+  };
+  const universeId = project.robloxUniverseId?.toString() ?? null;
+  const url = discoveryUrl(universeId);
+  return [
+    {
+      key: `game:${project.id}`,
+      kind: 'GAME',
+      title: `${discoveryText(discovery)}: ${project.name}`,
+      preview: `Added to ${org.name}`,
+      body: [
+        `${project.name} was added to ${org.name} after shipLua found it${
+          discovery.via === 'connection' && discovery.label ? ` through ${discovery.label}` : ''
+        }.`,
+      ],
+      bullets: [],
+      actions: [],
+      link: url ? { url, label: 'Open on Creator Hub' } : null,
+      level: null,
+      from: org.name,
+      path: `/app/${org.slug}/experiences/${project.id}`,
+      createdAt: discovery.at,
+    },
+  ];
 }

@@ -29,6 +29,7 @@ import { COMPARE_MAX, useCompareSet } from '@/lib/market-compare';
 import { useMarketWatch, useSavedGames } from '@/lib/market';
 import { GameImage, Growth, MomentumChip, formatDay, num } from './bits';
 import { MarketShell } from './shell';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 type Tab = 'games' | 'lists' | 'alerts';
 type Sort = 'saved' | 'since' | 'playing' | 'week';
@@ -353,6 +354,7 @@ function SavedRow({ s, lists }: { s: MarketSavedGameDto; lists: MarketSavedRespo
 }
 
 function Lists({ data }: { data: MarketSavedResponse }) {
+  const confirm = useConfirm();
   const { org, csrfToken, href } = useOrg();
   const watch = useMarketWatch(org.id, csrfToken);
   const toast = useToast();
@@ -447,11 +449,14 @@ function Lists({ data }: { data: MarketSavedResponse }) {
                     variant="ghost"
                     aria-label={`Delete ${l.name}`}
                     onClick={() => {
-                      if (
-                        globalThis.confirm(`Delete the list “${l.name}”? Its games stay saved.`)
-                      ) {
-                        watch.mutate({ kind: 'delete-list', listId: l.id });
-                      }
+                      void confirm({
+                        title: `Delete the list “${l.name}”?`,
+                        description: 'Its games stay saved.',
+                        confirmLabel: 'Delete',
+                        tone: 'danger',
+                      }).then((ok) => {
+                        if (ok) watch.mutate({ kind: 'delete-list', listId: l.id });
+                      });
                     }}
                   >
                     <Trash2 aria-hidden />

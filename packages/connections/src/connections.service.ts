@@ -4,6 +4,7 @@ import {
   AppError,
   type AddApiKeyRequest,
   type CapabilityStatusDto,
+  type CheckApiKeyResponse,
   type ConnectionDto,
   type ConnectionOptionsDto,
   type StartOAuthRequest,
@@ -30,7 +31,13 @@ import {
 } from '@luaflow/security';
 import { AccessCredential } from './access-credential.js';
 import { evaluateCapabilities, OAUTH_SCOPES, parseScopeString } from './capabilities.js';
-import { RobloxApiError, type GrantedScope, type RobloxPort } from './roblox-port.js';
+import {
+  RobloxApiError,
+  type ApiKeyInfo,
+  type GrantedScope,
+  type RobloxPort,
+} from './roblox-port.js';
+import { summarizeApiKey } from './api-key-check.js';
 import { destroySecrets, readSecret, storeSecret } from './secrets.js';
 
 export interface ConnectionsAuthorizer {
@@ -424,6 +431,17 @@ export class ConnectionsService {
 
   // ───────────── API keys ─────────────
 
+  /** Checks a pasted key with Roblox before it is saved. Nothing is stored. */
+  async checkApiKey(
+    ctx: MembershipContext,
+    apiKey: string,
+    request: RequestMeta,
+  ): Promise<CheckApiKeyResponse> {
+    await this.authorizer.assertAllowed(ctx, 'connection.create', {}, request);
+    const { roblox } = this.requireConnecting();
+    return summarizeApiKey(await introspect(roblox, apiKey));
+  }
+
   async addApiKey(
     ctx: MembershipContext,
     input: AddApiKeyRequest,
@@ -434,24 +452,7 @@ export class ConnectionsService {
     if (input.projectId) {
       await this.assertProject(ctx.org.id, input.projectId);
     }
-    let info;
-    try {
-      info = await roblox.introspectApiKey(input.apiKey);
-    } catch (error) {
-      if (error instanceof RobloxApiError && error.status < 500) {
-        throw new AppError('validation_failed', 'Roblox did not accept this API key.', [
-          { path: 'apiKey', message: 'Roblox did not accept this API key.' },
-        ]);
-      }
-      throw new AppError('provider_unavailable', 'Roblox could not check the key. Try again.');
-    }
-    if (!info.enabled || info.expired) {
-      throw new AppError(
-        'validation_failed',
-        info.expired ? 'This API key has expired.' : 'This API key is disabled.',
-        [{ path: 'apiKey', message: 'Enable or renew the key in Creator Hub.' }],
-      );
-    }
+    const info = await introspect(roblox, input.apiKey);
     const orgId = ctx.org.id;
     const now = this.clock();
     const row = await withTenant(this.db, orgId, async (tx) => {
@@ -1021,4 +1022,30 @@ export class ConnectionsService {
       );
     });
   }
+}
+
+async function introspect(roblox: RobloxPort, apiKey: string): Promise<ApiKeyInfo> {
+  let info;
+  try {
+    info = await roblox.introspectApiKey(apiKey);
+  } catch (error) {
+    if (error instanceof RobloxApiError && error.status < 500) {
+      throw new AppError('validation_failed', 'Roblox did not accept this API key.', [
+        {
+          path: 'apiKey',
+          message:
+            'Roblox did not accept this key. Check you copied all of it, or create a new one.',
+        },
+      ]);
+    }
+    throw new AppError('provider_unavailable', 'Roblox could not check the key. Try again.');
+  }
+  if (!info.enabled || info.expired) {
+    throw new AppError(
+      'validation_failed',
+      info.expired ? 'This API key has expired.' : 'This API key is disabled.',
+      [{ path: 'apiKey', message: 'Enable or renew the key in Creator Hub.' }],
+    );
+  }
+  return info;
 }

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Field, Input, Select } from '@/components/ui/field';
 import { PLAN_NAMES } from '@/lib/billing';
+import { Alert } from '@/components/ui/alert';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
@@ -38,6 +39,8 @@ type Overview = {
     failedAgentRunsToday: number;
   };
   payments: { eventsNeedingAttention: number };
+  /** People who authorized the Roblox OAuth app; a private app allows 10 until Roblox reviews it. */
+  robloxOAuth: { users: number; limit: number; warnAt: number; level: 'ok' | 'warn' | 'full' };
 };
 type StudioRow = {
   id: string;
@@ -286,9 +289,25 @@ function OverviewTab() {
     queryFn: () => apiFetch<Overview>('/admin/overview'),
   });
   if (!overview.data) return <p className="text-sm text-fg-3">Loading…</p>;
-  const { users, studios, ai, payments } = overview.data;
+  const { users, studios, ai, payments, robloxOAuth } = overview.data;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {robloxOAuth.level !== 'ok' ? (
+        <Alert
+          variant="warning"
+          className="lg:col-span-2"
+          title={
+            robloxOAuth.level === 'full'
+              ? 'Roblox OAuth user limit reached'
+              : 'Roblox OAuth user limit is close'
+          }
+        >
+          {robloxOAuth.users} of {robloxOAuth.limit} people have authorized shipLua’s Roblox app.
+          Until Roblox reviews the app, new people can’t sign in with Roblox or link a Roblox
+          account{robloxOAuth.level === 'full' ? '' : ' once it is full'}. Submit the app for review
+          on Creator Hub, or point new studios to Open Cloud keys.
+        </Alert>
+      ) : null}
       <Panel title="People and studios">
         <dl className="grid grid-cols-2 gap-4">
           <Stat label="Accounts" value={formatNumber(users.total)} />
@@ -297,6 +316,10 @@ function OverviewTab() {
           <Stat label="Suspended" value={formatNumber(users.disabled)} />
           <Stat label="Studios" value={formatNumber(studios.total)} />
           <Stat label="AI on hold" value={formatNumber(studios.frozen)} />
+          <Stat
+            label="Roblox OAuth users"
+            value={`${formatNumber(robloxOAuth.users)} of ${robloxOAuth.limit}`}
+          />
         </dl>
         <ul className="mt-4 space-y-1 text-sm text-fg-2">
           {studios.byPlan.map((row) => (
