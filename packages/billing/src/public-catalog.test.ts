@@ -58,4 +58,36 @@ describe('buildPublicCatalog', () => {
       }
     }
   });
+
+  it('words key limits the same way on every plan, from the limits', () => {
+    const rows = Object.fromEntries(
+      buildPublicCatalog().plans.map((plan) => [plan.id, plan.keyLimits]),
+    );
+    expect(rows).toEqual({
+      FREE: ['1 game, 1 studio', '200 AI credits a month', 'Top 3 Market opportunities'],
+      CREATOR: [
+        '5 games across up to 3 studios',
+        '1,000 AI credits a month',
+        'Top 25 Market opportunities',
+      ],
+      STUDIO: [
+        'Unlimited games and studios',
+        '3,000 AI credits a month',
+        'Every Market opportunity',
+      ],
+      STUDIO_PRO: [
+        'Unlimited games and studios',
+        '8,000 AI credits a month',
+        'Every Market opportunity',
+      ],
+    });
+    // Highlights never repeat a key limit.
+    for (const plan of PLANS) {
+      expect(
+        plan.highlights.some((line) =>
+          /AI credits|market opportunit|games? across|unlimited games/i.test(line),
+        ),
+      ).toBe(false);
+    }
+  });
 });

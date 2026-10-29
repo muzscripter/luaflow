@@ -92,10 +92,13 @@ export default async function PricingPage() {
         <div className="mt-16 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
           {catalog.plans.map((plan) => {
             const paid = plan.priceUsdMonthly > 0;
-            const market =
+            // Older APIs send no keyLimits; fall back to the two limits every catalog has.
+            const keyLimits = plan.keyLimits ?? [
+              `${plan.monthlyCredits.toLocaleString('en-US')} AI credits a month`,
               plan.limits.marketOpportunities === null
                 ? 'Every Market opportunity'
-                : `Top ${plan.limits.marketOpportunities} Market opportunities`;
+                : `Top ${plan.limits.marketOpportunities} Market opportunities`,
+            ];
             return (
               <PricingTier
                 key={plan.id}
@@ -114,21 +117,17 @@ export default async function PricingPage() {
                 note={paid ? 'No charge until billing is live.' : 'No card needed.'}
                 missing={plan.notIncluded ?? []}
                 features={[
-                  <Feature
-                    key="credits"
-                    title={`${plan.monthlyCredits.toLocaleString('en-US')} AI credits a month`}
-                  />,
-                  <Feature key="market" title={market} />,
-                  // Credits, Market opportunities and "Everything in …" have their own rows.
-                  ...plan.highlights
-                    .filter((h) => !/credit|market opportunit|^everything in/i.test(h))
-                    .slice(0, 2)
-                    .map((h) => <Feature key={h} title={h} />),
-                  paid ? (
-                    <Feature key="all" title="Everything in Individual" />
-                  ) : (
-                    <Feature key="all" title="Every core feature" detail="See the list below" />
-                  ),
+                  ...keyLimits.map((line) => <Feature key={line} title={line} />),
+                  ...plan.highlights.map((line) => <Feature key={line} title={line} />),
+                  ...(paid
+                    ? []
+                    : [
+                        <Feature
+                          key="all"
+                          title="Every core feature"
+                          detail="See the list below"
+                        />,
+                      ]),
                 ]}
               />
             );

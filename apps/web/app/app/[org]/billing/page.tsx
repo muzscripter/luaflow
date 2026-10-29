@@ -253,7 +253,7 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
               </div>
               <p className="mt-1 text-xs text-fg-3">{plan.summary}</p>
               <ul className="mt-3 flex-1 space-y-1.5">
-                {plan.highlights.map((line) => (
+                {[...(plan.keyLimits ?? []), ...plan.highlights].map((line) => (
                   <li key={line} className="flex gap-1.5 text-sm text-fg-2">
                     <Check className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
                     {line}

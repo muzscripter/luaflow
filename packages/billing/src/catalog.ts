@@ -12,7 +12,11 @@ export interface PlanDefinition {
   monthlyCredits: number;
   /** Seats are shown for guidance only; they are not enforced yet. */
   summary: string;
-  /** What the plan unlocks, in the words shown on the plan cards. */
+  /**
+   * What the plan is for, benefit first, in the words shown on the plan cards. Limits (games,
+   * credits, Market opportunities) are not repeated here; `planKeyLimits` words them the same
+   * way for every plan.
+   */
   highlights: readonly string[];
   limits: PlanLimits;
   /** Plan features the cards compare that no server limit covers (yet). */
@@ -69,12 +73,7 @@ export const PLANS: readonly PlanDefinition[] = [
     priceUsdMonthly: 0,
     monthlyCredits: 200,
     summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
-    highlights: [
-      '200 AI credits a month',
-      'Top 3 Market opportunities',
-      '2 free AI code reviews',
-      'Studio plugin and MCP',
-    ],
+    highlights: ['2 free AI code reviews', 'Studio plugin with your own AI key'],
     limits: {
       maxGames: 1,
       maxStudios: 1,
@@ -94,9 +93,8 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 1_000,
     summary: 'For a solo developer who uses the assistant most days.',
     highlights: [
-      '1,000 AI credits a month',
-      'Top 25 Market opportunities',
-      'Advanced Market filters',
+      'shipLua CLI and shiplua chat, on your own AI key or shipLua credits',
+      'Advanced Market filters to find rising games first',
       'Everything in Individual',
     ],
     limits: {
@@ -118,10 +116,9 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 3_000,
     summary: 'For a small team with scheduled agents.',
     highlights: [
-      '3,000 AI credits a month',
-      'Every Market opportunity',
-      'Full Market intelligence',
-      'Scheduled agents for the team',
+      'Scheduled agents that keep working for your team',
+      'Full Market intelligence: hourly data, similar games and charts',
+      'Everything in Pro',
     ],
     limits: {
       maxGames: null,
@@ -142,10 +139,10 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 8_000,
     summary: 'For studios that run agents across several experiences.',
     highlights: [
-      '8,000 AI credits a month',
-      'Every Market opportunity',
+      'Scheduled agents across all your experiences',
       'Full Market intelligence',
-      'Priority support from the team',
+      'Priority support from the shipLua team',
+      'Everything in Pro Plus',
     ],
     limits: {
       maxGames: null,
@@ -160,6 +157,25 @@ export const PLANS: readonly PlanDefinition[] = [
     extras: { scheduledAgents: true, cli: true, prioritySupport: true },
   },
 ];
+
+/** The limits every plan card lists, worded the same way and in the same order on every plan. */
+export function planKeyLimits(id: BillingPlan): string[] {
+  const { limits, monthlyCredits } = planById(id);
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  const scope =
+    limits.maxGames === null && limits.maxStudios === null
+      ? 'Unlimited games and studios'
+      : limits.maxStudios === 1
+        ? `${plural(limits.maxGames ?? 0, 'game')}, 1 studio`
+        : `${plural(limits.maxGames ?? 0, 'game')} across up to ${plural(limits.maxStudios ?? 0, 'studio')}`;
+  return [
+    scope,
+    `${monthlyCredits.toLocaleString('en-US')} AI credits a month`,
+    limits.marketOpportunities === null
+      ? 'Every Market opportunity'
+      : `Top ${limits.marketOpportunities} Market opportunities`,
+  ];
+}
 
 /** Rows the plan cards compare. A plan lists the ones it lacks but a bigger plan has. */
 const COMPARED_FEATURES: readonly { label: string; has: (plan: PlanDefinition) => boolean }[] = [
