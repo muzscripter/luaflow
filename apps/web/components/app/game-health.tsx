@@ -22,7 +22,7 @@ const STALE_MS = 12 * 3_600_000;
 
 const SEVERITY = {
   high: { icon: AlertOctagon, label: 'High', className: 'text-danger' },
-  medium: { icon: AlertTriangle, label: 'Medium', className: 'text-warn' },
+  medium: { icon: AlertTriangle, label: 'Medium', className: 'text-status-warn' },
   low: { icon: Info, label: 'Low', className: 'text-fg-2' },
 } as const;
 
@@ -138,7 +138,7 @@ export function GameHealth({ project }: { project: ProjectDto }) {
                 message={refresh.error instanceof ApiError ? refresh.error.body.message : null}
               />
               {availability.state !== 'ready' ? (
-                <div className="border-b border-line px-4 py-2 text-xs text-warn">
+                <div className="border-b border-line px-4 py-2 text-xs text-status-warn">
                   <p>{availability.detail}</p>
                   {availability.state === 'needs_scope' ? (
                     <div className="mt-2">

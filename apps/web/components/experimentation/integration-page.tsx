@@ -353,7 +353,7 @@ function StatusCard({
     [
       'SDK version',
       status.sdkVersion ? (
-        <span className={outdated ? 'text-warn' : undefined}>
+        <span className={outdated ? 'text-status-warn' : undefined}>
           {status.sdkVersion}
           {outdated ? ` (update to ${status.latestSdkVersion})` : ''}
         </span>
@@ -377,7 +377,7 @@ function StatusCard({
             className="mt-1 size-3.5 shrink-0 animate-spin rounded-full border-2 border-line-strong border-t-fg"
           />
         ) : status.stage === 'stale' ? (
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-warn" aria-hidden />
         ) : status.stage === 'receiving_events' ? (
           <Check className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
         ) : null}
@@ -678,9 +678,9 @@ function CreateKeyDialog({
         <div className="mt-5 space-y-4">
           <p
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-warn/30 bg-warn/[0.06] px-3 py-2 text-sm text-fg"
+            className="flex items-start gap-2 rounded-md border border-status-warn/30 bg-status-warn/[0.06] px-3 py-2 text-sm text-fg"
           >
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-status-warn" aria-hidden />
             This is the only time shipLua shows this key. Copy it now; if you lose it, revoke it and
             create a new one.
           </p>

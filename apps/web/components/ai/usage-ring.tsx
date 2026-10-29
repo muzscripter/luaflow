@@ -21,7 +21,7 @@ export function UsageRing({
   const share = limit > 0 ? Math.min(used / limit, 1) : 0;
   const radius = 7;
   const circumference = 2 * Math.PI * radius;
-  const tone = share >= 1 ? 'text-danger' : share >= 0.8 ? 'text-warn' : 'text-fg-2';
+  const tone = share >= 1 ? 'text-danger' : share >= 0.8 ? 'text-status-warn' : 'text-fg-2';
   return (
     <span
       className={cn('inline-flex items-center gap-1.5 text-2xs text-fg-3 tabular-nums', className)}

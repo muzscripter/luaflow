@@ -40,7 +40,7 @@ function StatusIcon({ status }: { status: SpecialistStatus }) {
     );
   }
   if (status === 'error') return <TriangleAlert aria-hidden className="size-3.5 text-danger" />;
-  if (status === 'denied') return <ShieldX aria-hidden className="size-3.5 text-warn" />;
+  if (status === 'denied') return <ShieldX aria-hidden className="size-3.5 text-status-warn" />;
   return <Circle aria-hidden className="size-3.5 text-fg-4" />;
 }
 
