@@ -1,7 +1,7 @@
 name: Discord release note
 
-# Posts a short note to Discord when a pull request is merged into ops-combined (the branch
-# Render deploys). The webhook URL lives only in the DISCORD_WEBHOOK_URL secret; without it the
+# Posts a short note to the private beta updates channel on Discord when a pull request is merged
+# into ops-combined (the branch Render deploys). The webhook URL lives only in the DISCORD_WEBHOOK_URL secret; without it the
 # job does nothing and still succeeds. PR text is passed through env and built into JSON by jq,
 # never interpolated into the script, so a PR title or body cannot inject shell.
 

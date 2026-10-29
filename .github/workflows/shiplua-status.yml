@@ -1,7 +1,8 @@
 name: shipLua status
 
-# Posts a public status update to Discord. Run it from the Actions tab (people with write access
-# only). The webhook URL lives only in the DISCORD_WEBHOOK_URL secret; without it nothing is sent.
+# Posts a public status update to the Discord status channel. Run it from the Actions tab (people
+# with write access only). The webhook URL lives only in the DISCORD_STATUS_WEBHOOK_URL secret;
+# without it nothing is sent.
 on:
   workflow_dispatch:
     inputs:
@@ -24,13 +25,13 @@ jobs:
     steps:
       - name: Post to Discord
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_STATUS_WEBHOOK_URL }}
           STATUS: ${{ inputs.status }}
           MESSAGE: ${{ inputs.message }}
         run: |
           set -euo pipefail
           if [ -z "${DISCORD_WEBHOOK_URL}" ]; then
-            echo "DISCORD_WEBHOOK_URL is not set; skipping."
+            echo "DISCORD_STATUS_WEBHOOK_URL is not set; skipping."
             exit 0
           fi
           payload="$(jq -n '
