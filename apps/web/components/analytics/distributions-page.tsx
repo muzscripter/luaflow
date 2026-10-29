@@ -204,7 +204,7 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
           data.population === 0 ? (
             <AnalyticsEmpty reason="no_events" projectId={projectId} variant="page" />
           ) : (
-            <DistributionView data={data} previous={before.data ?? null} />
+            <DistributionView data={data} previous={before.data ?? null} scope={scope} />
           )
         }
       </QueryState>
@@ -215,9 +215,12 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
 function DistributionView({
   data,
   previous,
+  scope,
 }: {
   data: DistributionResultDto;
   previous: DistributionResultDto | null;
+  /** Lifetime totals are not period-bound, so only per-day values get a change badge. */
+  scope: DistributionQuery['scope'];
 }) {
   const meta = METRIC[data.metric];
   const chart: ChartData = {
@@ -239,12 +242,12 @@ function DistributionView({
     <div className="space-y-4">
       <KpiRow className="lg:grid-cols-6">
         <KpiCard
-          label="Median (p50)"
+          label="Median"
           value={fmt(pct.p50)}
           source="sdk"
           delta={
             <DeltaBadge
-              value={computeDelta(pct.p50, previous?.percentiles.p50)}
+              value={scope === 'per_day' ? computeDelta(pct.p50, previous?.percentiles.p50) : null}
               better={meta.better}
               period="previous period"
             />
