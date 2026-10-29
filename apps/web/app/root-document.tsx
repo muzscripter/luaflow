@@ -46,10 +46,13 @@ export const rootViewport: Viewport = {
 export async function RootDocument({
   children,
   theme,
+  palette,
 }: {
   children: ReactNode;
   /** The dashboard's theme, known on the server; marketing pages have none and stay dark. */
   theme?: 'light' | 'dark' | undefined;
+  /** "classic" for the Classic blue light theme. */
+  palette?: 'classic' | undefined;
 }) {
   // Reading the per-request nonce opts every page into dynamic rendering so Next can stamp the
   // same nonce on its script tags. That lets CSP drop script 'unsafe-inline' site-wide.
@@ -57,7 +60,7 @@ export async function RootDocument({
   await headers();
   return (
     // The dashboard's pre-paint script may still adjust data-theme (the "system" choice).
-    <html lang="en" data-theme={theme} suppressHydrationWarning>
+    <html lang="en" data-theme={theme} data-palette={palette} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
         <ScrollReset />
         {children}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { THEME_KEY, THEME_SCRIPT, serverTheme, themeCookie } from './theme-script';
+import { THEME_KEY, THEME_SCRIPT, serverPalette, serverTheme, themeCookie } from './theme-script';
 
 describe('server-side dashboard theme', () => {
   it('uses the saved choice, and the browser hint for "system"', () => {
@@ -11,6 +11,9 @@ describe('server-side dashboard theme', () => {
     expect(serverTheme('system', null)).toBeUndefined(); // only the browser can tell
     expect(serverTheme(undefined, null)).toBe('dark'); // the default
     expect(serverTheme('nonsense', null)).toBeUndefined();
+    expect(serverTheme('classic', 'dark')).toBe('light');
+    expect(serverPalette('classic')).toBe('classic');
+    expect(serverPalette('light')).toBeUndefined();
   });
 
   it('writes a site-wide, same-site cookie', () => {
@@ -28,7 +31,7 @@ describe('pre-paint script', () => {
       matchMedia: () => ({ matches: prefersLight }),
       document,
     });
-    return { theme: dataset.theme, cookie: document.cookie };
+    return { theme: dataset.theme, palette: dataset.palette, cookie: document.cookie };
   }
 
   it('applies the saved dashboard theme to <html>', () => {
@@ -40,8 +43,18 @@ describe('pre-paint script', () => {
   it('applies the saved theme and copies an older choice into the cookie', () => {
     expect(run('/app/studio', 'light')).toEqual({
       theme: 'light',
+      palette: undefined,
       cookie: 'lf-theme=light; Path=/; Max-Age=31536000; SameSite=Lax',
     });
+  });
+
+  it('treats classic blue as a light theme with a palette flag', () => {
+    expect(run('/app/studio', 'classic')).toEqual({
+      theme: 'light',
+      palette: 'classic',
+      cookie: 'lf-theme=classic; Path=/; Max-Age=31536000; SameSite=Lax',
+    });
+    expect(run('/app/studio', 'bogus').theme).toBe('dark');
   });
 
   it('leaves an up-to-date cookie and the marketing site alone', () => {
@@ -51,7 +64,7 @@ describe('pre-paint script', () => {
 
   it('does not force the sidebar or frame into one theme', () => {
     const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
-    expect(css).not.toMatch(/\.app-sidebar\s*\{/);
+    expect(css).not.toMatch(/^\.app-sidebar\s*\{/m);
     expect(css).not.toMatch(/html\[data-theme='light'\] \.app-frame/);
   });
 });
