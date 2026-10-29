@@ -42,7 +42,9 @@ describe('studio install', () => {
       'https://ok.example',
     );
     expect(safeOrigin('http://localhost:3000/', 'x')).toBe('http://localhost:3000');
-    expect(pluginFile('javascript:alert(1)')).toContain('apiBase = filled("http://localhost:4000", DEFAULT_SITE)');
+    expect(pluginFile('javascript:alert(1)')).toContain(
+      'apiBase = filled("http://localhost:4000", DEFAULT_SITE)',
+    );
   });
 
   it('writes installers that only download the plugin into the Plugins folder', () => {
