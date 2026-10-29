@@ -29,16 +29,18 @@
   --color-fg-3: #71717a;
   --color-fg-4: #52525b;
   --color-accent: #93a4f4;
+  /* Ring on a picked card: neutral, so it never reads as brand or warning. */
+  --color-selected-ring: #e4e4ec;
   /* The homepage's cobalt. Only for the primary AI action, the composer focus and its one glow. */
   --color-brand: #2f5bff;
   --color-brand-hover: #4a70ff;
   --color-ok: #4cb782;
-  --color-warn: #d9a441;
+  --color-warn: #eb9f86;
   --color-danger: #e5625e;
 
   --color-sev-critical: #e5625e;
   --color-sev-high: #dc8a5a;
-  --color-sev-medium: #cfa64e;
+  --color-sev-medium: #e8b4a0;
   --color-sev-low: #8394bd;
   --color-sev-info: #71717a;
 
@@ -350,14 +352,15 @@ html[data-theme='light'] {
   --color-fg-3: #3e4b6e;
   --color-fg-4: #5c6888;
   --color-accent: #2f5bff;
+  --color-selected-ring: #0b1437;
   --color-brand: #2f5bff;
   --color-brand-hover: #2148e6;
   --color-ok: #17905a;
-  --color-warn: #a86d10;
+  --color-warn: #9a5806;
   --color-danger: #d23d38;
   --color-sev-critical: #d23d38;
   --color-sev-high: #c4622c;
-  --color-sev-medium: #a87b14;
+  --color-sev-medium: #8f3f6b;
   --color-sev-low: #4d63a8;
   --color-sev-info: #697085;
   --color-chart-1: #3d5be3;
@@ -433,8 +436,8 @@ html[data-theme='light'] select optgroup {
     background: var(--aura, none);
     z-index: -1;
   }
-  /* Fade the light out by masking, not by painting the page colour over it, so the page's
-     grain carries straight through and there is no seam where the light ends. */
+  /* Fade the light out by masking, not by painting the page colour over it, so
+     there is no seam where the light ends. */
   .app-aura {
     mask-image: linear-gradient(180deg, black 35%, transparent);
   }
@@ -857,6 +860,37 @@ html[data-theme='dark'] select {
     animation: pop-out 120ms ease-in forwards;
   }
 }
+/* Dialogs: the centred card pops in and out (its position uses the translate property, so
+   transform is free) and the overlay fades. Popover dialogs already pop through their wrapper;
+   sheets (data-sheet) keep their own edge placement. */
+@media (prefers-reduced-motion: no-preference) {
+  [role='dialog'][data-state='open']:not([data-radix-popper-content-wrapper] > *, [data-sheet]),
+  [role='alertdialog'][data-state='open'] {
+    transform-origin: top center;
+    animation: pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [role='dialog'][data-state='closed']:not([data-radix-popper-content-wrapper] > *, [data-sheet]),
+  [role='alertdialog'][data-state='closed'] {
+    transform-origin: top center;
+    animation: pop-out 120ms ease-in forwards;
+  }
+  [data-dialog-overlay][data-state='open'] {
+    animation: overlay-in 160ms ease-out;
+  }
+  [data-dialog-overlay][data-state='closed'] {
+    animation: overlay-out 120ms ease-in forwards;
+  }
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes pop-in {
   from {
     opacity: 0;
@@ -935,24 +969,16 @@ html[data-browser='brave'] .site-root .site-grain {
 }
 
 /*
- * The inbox look, everywhere in the dashboard: one grainy page with the blue light at the top,
+ * The inbox look, everywhere in the dashboard: one flat page with the blue light at the top,
  * and panels that are a faint translucent tint over it instead of solid slabs, like the
  * Experiments and Remote configs previews. The page panel and the frame (behind the sidebar)
- * carry the grain; inside the panel, surfaces become see-through. Menus and dialogs are portaled
+ * are flat; inside the panel, surfaces become see-through. Menus and dialogs are portaled
  * out of the panel, so they keep their solid colours.
  */
-.app-noise {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-html[data-theme='light'] .app-noise {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.15 0 0 0 0 0.4 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
 /* Classic blue: the light theme with the original blue frame and a white-on-blue sidebar. */
 html[data-palette='classic'] .app-frame {
   background-image: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
 }
-html[data-palette='classic'] .app-noise:not(.app-frame) {
-  background-image: none;
 }
 html[data-palette='classic'] .app-sidebar {
   --color-fg: #ffffff;

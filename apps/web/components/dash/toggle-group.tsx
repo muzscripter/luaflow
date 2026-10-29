@@ -49,7 +49,7 @@ export function ToggleGroup<T extends string>({
       aria-label={label}
       loop
       className={cn(
-        'inline-flex shrink-0 items-center gap-px rounded-md bg-bg-subtle p-0.5 hairline',
+        'inline-flex max-w-full shrink-0 items-center gap-px overflow-x-auto rounded-md bg-bg-subtle p-0.5 hairline',
         className,
       )}
     >

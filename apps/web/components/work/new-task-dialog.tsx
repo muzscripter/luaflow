@@ -1,8 +1,8 @@
 'use client';
 
 import type { CreateTaskRequest, TaskPriorityDto, TaskStatusDto } from '@luaflow/contracts';
-import { Loader2, Plus, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { Plus } from 'lucide-react';
+import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -113,7 +113,7 @@ export function NewTaskDialog({
   }
 
   return (
-    <Dialog.Root
+    <DialogShell
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -122,153 +122,120 @@ export function NewTaskDialog({
           setFieldErrors({});
         }
       }}
-    >
-      <Dialog.Trigger asChild>
-        {trigger ?? (
+      trigger={
+        trigger ?? (
           <Button variant="primary">
             <Plus aria-hidden />
             New task
             <Kbd>C</Kbd>
           </Button>
-        )}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[8vh] left-1/2 z-50 max-h-[86dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-pop hairline">
-          <form onSubmit={(event) => void onSubmit(event)} noValidate>
-            <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-              <div>
-                <Dialog.Title className="text-base font-semibold tracking-tight">
-                  New task
-                </Dialog.Title>
-                <Dialog.Description className="mt-0.5 text-sm text-fg-3">
-                  Everyone in {org.name} can see it.
-                </Dialog.Description>
-              </div>
-              <Dialog.Close asChild>
-                <Button variant="ghost" size="icon" aria-label="Close">
-                  <X aria-hidden />
-                </Button>
-              </Dialog.Close>
-            </div>
-            <div className="space-y-4 px-5 py-5">
-              <Field label="Title" htmlFor="task-title" error={fieldErrors.title}>
-                <Input
-                  id="task-title"
-                  name="title"
-                  required
-                  maxLength={200}
-                  autoFocus
-                  placeholder="Optimize combat effects"
-                  aria-invalid={Boolean(fieldErrors.title)}
-                />
-              </Field>
-              <Field label="Description" htmlFor="task-description" hint="Optional">
-                <Textarea
-                  id="task-description"
-                  name="description"
-                  maxLength={10_000}
-                  className="font-sans text-sm leading-6"
-                  placeholder="What done looks like, links, repro steps"
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Status" htmlFor="task-status">
-                  <Select id="task-status" name="status" defaultValue={defaults.status ?? 'TODO'}>
-                    {STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {STATUS_LABEL[status]}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Priority" htmlFor="task-priority">
-                  <Select id="task-priority" name="priority" defaultValue="NONE">
-                    {PRIORITY_ORDER.map((priority) => (
-                      <option key={priority} value={priority}>
-                        {PRIORITY_LABEL[priority]}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Assignee" htmlFor="task-assignee" error={fieldErrors.assigneeId}>
-                  <Select id="task-assignee" name="assigneeId" defaultValue="">
-                    <option value="">No one</option>
-                    {lookups.members.map((member) => (
-                      <option key={member.userId} value={member.userId}>
-                        {member.displayName}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Due date" htmlFor="task-due" error={fieldErrors.dueDate}>
-                  <Input id="task-due" name="dueDate" type="date" />
-                </Field>
-                <Field label="Update" htmlFor="task-release" error={fieldErrors.releaseId}>
-                  <Select
-                    id="task-release"
-                    name="releaseId"
-                    defaultValue={defaults.releaseId ?? ''}
-                  >
-                    <option value="">None</option>
-                    {lookups.releases
-                      .filter((r) => r.status === 'PLANNED' || r.status === 'IN_PROGRESS')
-                      .map((release) => (
-                        <option key={release.id} value={release.id}>
-                          {release.name}
-                        </option>
-                      ))}
-                  </Select>
-                </Field>
-                <Field label="LiveOps event" htmlFor="task-event" error={fieldErrors.eventId}>
-                  <Select id="task-event" name="eventId" defaultValue={defaults.eventId ?? ''}>
-                    <option value="">None</option>
-                    {lookups.events
-                      .filter((event) => event.status === 'PLANNED')
-                      .map((event) => (
-                        <option key={event.id} value={event.id}>
-                          {event.name}
-                        </option>
-                      ))}
-                  </Select>
-                </Field>
-                <Field label="Experience" htmlFor="task-project" error={fieldErrors.projectId}>
-                  <Select
-                    id="task-project"
-                    name="projectId"
-                    defaultValue={defaults.projectId ?? ''}
-                  >
-                    <option value="">Whole studio</option>
-                    {lookups.projects.map((project) => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-              <Field
-                label="Labels"
-                htmlFor="task-labels"
-                hint="Separate with commas, up to 8"
-                error={fieldErrors.labels}
-              >
-                <Input id="task-labels" name="labels" placeholder="combat, vfx" />
-              </Field>
-              <FormError message={error} />
-            </div>
-            <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
-              <Dialog.Close asChild>
-                <Button variant="ghost">Cancel</Button>
-              </Dialog.Close>
-              <Button type="submit" variant="primary" disabled={createTask.isPending}>
-                {createTask.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                Create task
-              </Button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        )
+      }
+      size="md"
+      title="New task"
+      description={`Everyone in ${org.name} can see it.`}
+    >
+      <form onSubmit={(event) => void onSubmit(event)} noValidate>
+        <div className="mt-5 space-y-4">
+          <Field label="Title" htmlFor="task-title" error={fieldErrors.title}>
+            <Input
+              id="task-title"
+              name="title"
+              required
+              maxLength={200}
+              autoFocus
+              placeholder="Optimize combat effects"
+              aria-invalid={Boolean(fieldErrors.title)}
+            />
+          </Field>
+          <Field label="Description" htmlFor="task-description" hint="Optional">
+            <Textarea
+              id="task-description"
+              name="description"
+              maxLength={10_000}
+              className="font-sans text-sm leading-6"
+              placeholder="What done looks like, links, repro steps"
+            />
+          </Field>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Status" htmlFor="task-status">
+              <Select id="task-status" name="status" defaultValue={defaults.status ?? 'TODO'}>
+                {STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {STATUS_LABEL[status]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Priority" htmlFor="task-priority">
+              <Select id="task-priority" name="priority" defaultValue="NONE">
+                {PRIORITY_ORDER.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {PRIORITY_LABEL[priority]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Assignee" htmlFor="task-assignee" error={fieldErrors.assigneeId}>
+              <Select id="task-assignee" name="assigneeId" defaultValue="">
+                <option value="">No one</option>
+                {lookups.members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.displayName}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Due date" htmlFor="task-due" error={fieldErrors.dueDate}>
+              <Input id="task-due" name="dueDate" type="date" />
+            </Field>
+            <Field label="Update" htmlFor="task-release" error={fieldErrors.releaseId}>
+              <Select id="task-release" name="releaseId" defaultValue={defaults.releaseId ?? ''}>
+                <option value="">None</option>
+                {lookups.releases
+                  .filter((r) => r.status === 'PLANNED' || r.status === 'IN_PROGRESS')
+                  .map((release) => (
+                    <option key={release.id} value={release.id}>
+                      {release.name}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+            <Field label="LiveOps event" htmlFor="task-event" error={fieldErrors.eventId}>
+              <Select id="task-event" name="eventId" defaultValue={defaults.eventId ?? ''}>
+                <option value="">None</option>
+                {lookups.events
+                  .filter((event) => event.status === 'PLANNED')
+                  .map((event) => (
+                    <option key={event.id} value={event.id}>
+                      {event.name}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+            <Field label="Experience" htmlFor="task-project" error={fieldErrors.projectId}>
+              <Select id="task-project" name="projectId" defaultValue={defaults.projectId ?? ''}>
+                <option value="">Whole studio</option>
+                {lookups.projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <Field
+            label="Labels"
+            htmlFor="task-labels"
+            hint="Separate with commas, up to 8"
+            error={fieldErrors.labels}
+          >
+            <Input id="task-labels" name="labels" placeholder="combat, vfx" />
+          </Field>
+          <FormError message={error} />
+        </div>
+        <DialogFooter pending={createTask.isPending} submitLabel="Create task" />
+      </form>
+    </DialogShell>
   );
 }

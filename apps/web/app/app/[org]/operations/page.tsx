@@ -18,9 +18,9 @@ import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Skeleton } from '@/components/ui/misc';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { useAgentRuns, useAgents } from '@/lib/agents';
-import { cn } from '@/lib/cn';
 
 const TABS = [
   { value: 'agents', label: 'Agents' },
@@ -80,36 +80,14 @@ function OperationsView() {
       />
       <PageBody className="space-y-4">
         {provider === 'off' ? <AiUnavailable reason="server" /> : null}
-        <div
-          role="tablist"
-          aria-label="Section"
-          className="inline-flex h-9 rounded-md bg-bg-subtle p-0.5 hairline"
-        >
-          {TABS.map((option) => {
-            const count =
-              option.value === 'approvals' && pending.length > 0 ? pending.length : null;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="tab"
-                aria-selected={tab === option.value}
-                onClick={() => go({ tab: option.value, run: null, c: null })}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-[5px] px-3 text-sm text-fg-3 hover:text-fg',
-                  tab === option.value && 'bg-surface-3 text-fg',
-                )}
-              >
-                {option.label}
-                {count ? (
-                  <span className="rounded-sm bg-accent/[0.15] px-1 font-mono text-2xs text-fg tabular-nums">
-                    {count}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          tabs={TABS.map((option) => ({
+            ...option,
+            count: option.value === 'approvals' ? pending.length : null,
+          }))}
+          value={tab}
+          onChange={(next) => go({ tab: next, run: null, c: null })}
+        />
 
         {tab === 'agents' ? (
           <QueryState query={agents} loading={<Skeleton className="h-48 w-full" />}>

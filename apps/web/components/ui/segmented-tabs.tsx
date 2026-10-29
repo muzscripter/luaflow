@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 export interface SegmentedTab<T extends string> {
@@ -30,12 +30,30 @@ export function SegmentedTabs<T extends string>({
   className?: string;
 }) {
   const pill = useId();
+  const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  // Fade the right edge while more tabs are hidden past it.
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return undefined;
+    const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [tabs.length]);
   return (
     <div
+      ref={row}
       role="tablist"
       aria-label={label}
       className={cn(
         'isolate inline-flex h-9 max-w-full overflow-x-auto rounded-md bg-bg-subtle p-0.5 hairline',
+        more && '[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]',
         className,
       )}
     >

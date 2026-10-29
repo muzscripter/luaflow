@@ -138,9 +138,31 @@ describe('Studio plugin API', () => {
     const answer = await plugin('GET', `/v1/studio/assistant/runs/${runId}`, token);
     expect(answer.statusCode).toBe(200);
 
+    const unreported = await call(t, owner, 'GET', `/v1/orgs/${orgId}/studio/tokens`);
+    expect(unreported.json<{ items: { pluginVersion: string | null }[] }>().items[0]).toMatchObject(
+      { pluginVersion: null },
+    );
+    // A malformed version is ignored; a well-formed one is stored and listed with the latest.
+    await plugin('GET', '/v1/studio/me', token, undefined, { 'x-shiplua-plugin': '<script>' });
+    await plugin('GET', '/v1/studio/me', token, undefined, { 'x-shiplua-plugin': '0.8.3' });
     const listed = await call(t, owner, 'GET', `/v1/orgs/${orgId}/studio/tokens`);
-    const tokens = listed.json<{ items: { id: string; label: string }[] }>().items;
+    const tokens = listed.json<{
+      items: {
+        id: string;
+        label: string;
+        pluginVersion: string | null;
+        latestPluginVersion: string;
+      }[];
+    }>().items;
     expect(tokens.map((x) => x.label)).toEqual(['Tycoon']);
+    expect(tokens[0]?.pluginVersion).toBe('0.8.3');
+    expect(tokens[0]?.latestPluginVersion).toMatch(/^\d+\.\d+\.\d+$/);
+    // Another workspace's owner cannot see this workspace's Studios.
+    const outsider = await signup(t);
+    await createOrg(t, outsider);
+    expect((await call(t, outsider, 'GET', `/v1/orgs/${orgId}/studio/tokens`)).statusCode).toBe(
+      404,
+    );
     // The listing never contains the secret.
     expect(listed.body).not.toContain(token);
 
