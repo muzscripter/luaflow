@@ -116,6 +116,9 @@ describe('SocialSignInService', () => {
     const methods = await social.methods(user.user.id);
     expect(methods.identities.map((i) => i.provider)).toEqual(['roblox']);
     expect(methods.available).toEqual(['roblox']);
+    // With no password, the old Google row is not another way in: Roblox must stay.
+    const last = await rejection(social.unlink(user.user.id, 'roblox', request));
+    expect((last as AppError).code).toBe('conflict');
   });
 
   it('asks a first Roblox sign-in for an email, then creates the account', async () => {
