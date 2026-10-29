@@ -1,5 +1,7 @@
 import { AlertTriangle, Inbox, Lock, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { ErrorReference } from './error-reference';
 import { InlineEmpty } from '@/components/dash/empty';
 import { cn } from '@/lib/cn';
 
@@ -78,31 +80,42 @@ export function EmptyState({
   );
 }
 
+export const ERROR_DEFAULT_TITLE = 'Couldn’t load this. Try again';
+
+/**
+ * Something failed. Centered, neutral surface in every theme (only the icon is danger). With
+ * `onRetry` it shows a Retry button; `action` replaces it.
+ */
 export function ErrorState({
-  title = 'Something went wrong',
+  title = ERROR_DEFAULT_TITLE,
   children,
   requestId,
   action,
+  onRetry,
 }: {
   title?: string;
   children?: ReactNode;
   requestId?: string | undefined;
   action?: ReactNode;
+  onRetry?: () => void;
 }) {
+  const actions =
+    action ??
+    (onRetry ? (
+      <Button size="sm" variant="secondary" onClick={onRetry}>
+        Retry
+      </Button>
+    ) : null);
   return (
     <div
       role="alert"
-      className="flex gap-3 rounded-lg border border-danger/30 bg-danger/[0.06] p-5"
+      className="mx-auto flex max-w-md flex-col items-center px-6 py-12 text-center"
     >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-      <div className="min-w-0">
-        <h2 className="text-sm font-medium text-fg">{title}</h2>
-        {children ? <div className="mt-1 text-sm text-fg-2">{children}</div> : null}
-        {requestId ? (
-          <p className="mt-2 font-mono text-2xs text-fg-3">Reference {requestId}</p>
-        ) : null}
-        {action ? <div className="mt-3">{action}</div> : null}
-      </div>
+      <AlertTriangle className="mb-3 size-5 text-danger" aria-hidden />
+      <h2 className="text-sm font-medium text-fg">{title}</h2>
+      {children ? <div className="mt-1.5 text-sm leading-6 text-fg-2">{children}</div> : null}
+      {requestId ? <ErrorReference requestId={requestId} /> : null}
+      {actions ? <div className="mt-5">{actions}</div> : null}
     </div>
   );
 }
