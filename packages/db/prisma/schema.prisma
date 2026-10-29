@@ -396,6 +396,12 @@ model AuditLog {
 // Tenant tables below have row-level security: every query must run inside a transaction that
 // has set app.org_id (see src/tenant.ts `withTenant`).
 
+enum ProjectDiscoverySource {
+  STUDIO
+  MCP
+  CONNECTION
+}
+
 enum ProjectStatus {
   ACTIVE
   ARCHIVED
@@ -414,6 +420,12 @@ model Project {
   /// Studio notes for this experience: requirements, priorities, conventions. Read by AI tools.
   notes            String?       @db.VarChar(10000)
   status           ProjectStatus @default(ACTIVE)
+  /// How shipLua first found the game: Studio plugin, an AI tool (MCP) or a Roblox connection.
+  /// Null for games added by hand. Set by the server only.
+  discoveredVia    ProjectDiscoverySource? @map("discovered_via")
+  /// The Studio connection, AI tool token or Roblox account that found it, e.g. "Codex".
+  discoveredLabel  String?       @map("discovered_label") @db.VarChar(100)
+  discoveredAt     DateTime?     @map("discovered_at") @db.Timestamptz(3)
   createdById      String        @map("created_by_id") @db.Uuid
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)

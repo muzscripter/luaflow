@@ -117,9 +117,23 @@ describe('platform admin API', () => {
     const orgId = await createOrg(t, owner);
     const org = await t.db.organization.findUniqueOrThrow({ where: { id: orgId } });
 
+    await t.db.externalIdentity.create({
+      data: {
+        id: randomUUID(),
+        userId: owner.userId,
+        provider: 'ROBLOX',
+        subject: String(Math.floor(Math.random() * 1e12)),
+      },
+    });
     const overview = await call(t, rootClient, 'GET', '/v1/admin/overview');
     expect(overview.statusCode, overview.body).toBe(200);
-    expect(overview.json()).toMatchObject({ ai: { hostedAiEnabled: true } });
+    expect(overview.json()).toMatchObject({
+      ai: { hostedAiEnabled: true },
+      robloxOAuth: { limit: 10, warnAt: 8, users: expect.any(Number) },
+    });
+    expect(overview.json<{ robloxOAuth: { users: number } }>().robloxOAuth.users).toBeGreaterThan(
+      0,
+    );
 
     const wrongConfirm = await call(t, rootClient, 'POST', `/v1/admin/studios/${orgId}/credits`, {
       amount: 500,

@@ -14,6 +14,7 @@ import { hashBetaCode } from './billing.service.js';
 import { addMonths, type CreditsService } from './credits.js';
 import type { NoticePoster } from './notices.js';
 import type { StripePort } from './stripe.js';
+import { robloxOAuthUsage } from './roblox-oauth-users.js';
 
 const DAY_MS = 86_400_000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
@@ -123,6 +124,20 @@ export class PlatformAdminService {
       ]);
       return { week, day, failedRuns };
     });
+    const robloxOAuth = await withPlatformAdmin(this.db, async (tx) => {
+      const [identities, connections] = await Promise.all([
+        tx.externalIdentity.findMany({ where: { provider: 'ROBLOX' }, select: { subject: true } }),
+        tx.connection.findMany({
+          where: { method: 'ROBLOX_OAUTH', revokedAt: null, isMock: false },
+          select: { robloxOwnerUserId: true },
+          distinct: ['robloxOwnerUserId'],
+        }),
+      ]);
+      return robloxOAuthUsage(
+        identities.map((row) => row.subject),
+        connections.map((row) => row.robloxOwnerUserId),
+      );
+    });
     const flag = await this.db.featureFlag.findUnique({ where: { key: 'hosted_ai' } });
     return {
       users: { total: users, verified, disabled, newThisWeek: newUsers },
@@ -146,6 +161,7 @@ export class PlatformAdminService {
         uncoveredCreditsThisWeek: ai.week._sum.shortfall ?? 0,
         failedAgentRunsToday: ai.failedRuns,
       },
+      robloxOAuth,
       payments: {
         eventsNeedingAttention: events.reduce((sum, row) => sum + row._count._all, 0),
       },

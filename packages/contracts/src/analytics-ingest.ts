@@ -196,6 +196,15 @@ export const SdkStageSchema = z.enum([
   'stale',
 ]);
 
+/** Games in the studio whose servers last reported an older SDK than the latest release. */
+export const SdkUpdatesSchema = z.object({
+  latestSdkVersion: z.string(),
+  items: z.array(
+    z.object({ projectId: z.string(), projectName: z.string(), sdkVersion: z.string() }),
+  ),
+});
+export type SdkUpdatesDto = z.infer<typeof SdkUpdatesSchema>;
+
 export const SdkStatusSchema = z.object({
   stage: SdkStageSchema,
   sdkVersion: z.string().nullable(),

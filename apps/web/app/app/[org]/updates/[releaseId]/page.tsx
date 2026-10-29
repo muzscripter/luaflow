@@ -28,6 +28,7 @@ import {
   useRelease,
   useWorkMutations,
 } from '@/lib/work';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 /** Plain checks a lead would run before shipping; each names its count so it can be verified. */
 function readinessChecks(release: ReleaseDetailDto) {
@@ -194,6 +195,7 @@ function Settings({ release }: { release: ReleaseDetailDto }) {
 }
 
 function ReleaseView() {
+  const confirm = useConfirm();
   const { org, href, can, csrfToken } = useOrg();
   const { releaseId } = useParams<{ releaseId: string }>();
   const router = useRouter();
@@ -236,14 +238,16 @@ function ReleaseView() {
                     <Button
                       onClick={() => {
                         const open = release.readiness.open;
-                        if (
-                          open === 0 ||
-                          window.confirm(
-                            `${open} ${open === 1 ? 'task is' : 'tasks are'} still open. Mark this update as released anyway?`,
-                          )
-                        ) {
+                        const release_ = () =>
                           updateRelease.mutate({ id: release.id, body: { status: 'RELEASED' } });
-                        }
+                        if (open === 0) return release_();
+                        void confirm({
+                          title: 'Mark this update as released anyway?',
+                          description: `${open} ${open === 1 ? 'task is' : 'tasks are'} still open.`,
+                          confirmLabel: 'Mark released',
+                        }).then((ok) => {
+                          if (ok) release_();
+                        });
                       }}
                     >
                       Mark as released

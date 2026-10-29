@@ -208,6 +208,11 @@ describe('Experience auto-setup', () => {
     const project = accepted.json<{ project: { name: string; robloxUniverseId: string } }>()
       .project;
     expect(project).toMatchObject({ name: 'Jungle Tycoon', robloxUniverseId: '9001' });
+    expect(accepted.json<{ project: { discovery: unknown } }>().project.discovery).toMatchObject({
+      via: 'studio',
+    });
+    const inbox = await call(t, owner, 'GET', '/v1/inbox');
+    expect(inbox.body).toContain('Found in Roblox Studio: Jungle Tycoon');
 
     // Now it's another experience of the studio, not a new suggestion. Auto-connect is on by
     // default, so the plugin moves to it; with it off, the plugin stays and says whose place it is.

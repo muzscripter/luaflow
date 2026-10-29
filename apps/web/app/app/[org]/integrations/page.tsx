@@ -26,6 +26,7 @@ import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { keys, useConnections, useProjects } from '@/lib/queries';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const CONNECTION_ERRORS: Record<string, string> = {
   access_denied: 'You cancelled on Roblox, so nothing was connected.',
@@ -179,6 +180,7 @@ function ConnectionRow({
   connection: ConnectionDto;
   projects: ProjectDto[];
 }) {
+  const confirm = useConfirm();
   const { org, csrfToken, can, href } = useOrg();
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['orgs', org.id] });
@@ -289,13 +291,15 @@ function ConnectionRow({
               size="sm"
               disabled={revoke.isPending}
               onClick={() => {
-                if (
-                  window.confirm(
-                    `Disconnect ${connection.label}? shipLua deletes its stored tokens and stops reading from Roblox through it.`,
-                  )
-                ) {
-                  revoke.mutate();
-                }
+                void confirm({
+                  title: `Disconnect ${connection.label}?`,
+                  description:
+                    'shipLua deletes its stored tokens and stops reading from Roblox through it.',
+                  confirmLabel: 'Disconnect',
+                  tone: 'danger',
+                }).then((ok) => {
+                  if (ok) revoke.mutate();
+                });
               }}
             >
               Disconnect

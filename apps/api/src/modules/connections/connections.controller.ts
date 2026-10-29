@@ -4,6 +4,7 @@ import type { ConnectionsService } from '@luaflow/connections';
 import {
   type IntegrationStatusDto,
   AddApiKeyRequestSchema,
+  CheckApiKeyRequestSchema,
   ConnectionParamsSchema,
   ConnectionProjectParamsSchema,
   OAuthCallbackQuerySchema,
@@ -11,6 +12,8 @@ import {
   ProjectParamsSchema,
   StartOAuthRequestSchema,
   type AddApiKeyRequest,
+  type CheckApiKeyRequest,
+  type CheckApiKeyResponse,
   type CapabilityStatusDto,
   type ConnectionDto,
   type ConnectionOptionsDto,
@@ -122,6 +125,19 @@ export class ConnectionsController {
   ): Promise<{ connection: ConnectionDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { connection: await this.connections.addApiKey(ctx, body, meta) };
+  }
+
+  @Post('orgs/:orgId/connections/api-keys/check')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async checkApiKey(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+    @Body(new ZodValidationPipe(CheckApiKeyRequestSchema)) body: CheckApiKeyRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<CheckApiKeyResponse> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.connections.checkApiKey(ctx, body.apiKey, meta);
   }
 
   @Post('orgs/:orgId/connections/:connectionId/discover')

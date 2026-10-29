@@ -239,6 +239,7 @@ export class ExperienceCandidatesService {
           ctx,
           { name: row.name, robloxUniverseId: universeId },
           request,
+          { via: row.source, label: row.sourceLabel },
         );
       } catch (error) {
         // Someone added it in the meantime.

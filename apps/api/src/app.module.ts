@@ -809,6 +809,7 @@ class CoreModule {
                     ctx,
                     { name: input.name, robloxUniverseId: input.universeId },
                     request,
+                    { via: 'STUDIO', label: null },
                   ),
               },
               ...(deps.clock ? { clock: deps.clock } : {}),

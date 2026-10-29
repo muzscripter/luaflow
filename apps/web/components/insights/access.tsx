@@ -11,24 +11,23 @@ import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
+import { DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useAnalyticsAccess } from '@/lib/insights';
 import { useLeavingForRedirect } from '@/lib/oauth-redirect';
 import { robloxOAuthStartBody } from '@/lib/roblox-oauth';
 
-const STATE: Record<
-  AnalyticsAccessState,
-  { label: string; tone: string; icon: typeof CheckCircle2 }
-> = {
-  connected: { label: 'Connected', tone: 'text-ok', icon: CheckCircle2 },
-  missing_permission: { label: 'Missing permission', tone: 'text-warn', icon: CircleAlert },
-  not_connected: { label: 'Not connected', tone: 'text-fg-2', icon: Link2Off },
-  needs_universe: { label: 'Needs universe ID', tone: 'text-fg-2', icon: CircleDashed },
-  not_checked: { label: 'Not checked yet', tone: 'text-fg-2', icon: CircleDashed },
-  error: { label: 'Check failed', tone: 'text-danger', icon: CircleAlert },
+const STATE: Record<AnalyticsAccessState, { tone: string; icon: typeof CheckCircle2 }> = {
+  connected: { tone: 'text-ok', icon: CheckCircle2 },
+  missing_permission: { tone: 'text-warn', icon: CircleAlert },
+  not_connected: { tone: 'text-fg-2', icon: Link2Off },
+  needs_universe: { tone: 'text-fg-2', icon: CircleDashed },
+  not_checked: { tone: 'text-fg-2', icon: CircleDashed },
+  error: { tone: 'text-danger', icon: CircleAlert },
 };
 
 export function AccessBadge({ state }: { state: AnalyticsAccessState }) {
-  const { label, tone, icon: Icon } = STATE[state];
+  const { tone, icon: Icon } = STATE[state];
+  const label = DATA_ACCESS_LABEL[state];
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium', tone)}>
       <Icon aria-hidden className="size-3.5" />
