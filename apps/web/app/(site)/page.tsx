@@ -17,7 +17,7 @@ import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game'
 import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { ProductTour, type TourTab } from '@/components/site/product-tour';
 import { ReleaseBoard } from '@/components/site/release-board';
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { Button } from '@/components/ui/button';
 import { formatNumber } from '@/lib/format';
 import { getExampleGames } from '@/lib/example-games';

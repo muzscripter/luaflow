@@ -26,7 +26,7 @@ import {
   Sparkles,
   Activity,
 } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { CountUp, type CountFormat } from '@/components/site/fx/count-up';
 import { cn } from '@/lib/cn';
 import { GameIcon, type PreviewGame } from './game';
