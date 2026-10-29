@@ -52,7 +52,7 @@ export function OrchestratorStrip({
   steps = [],
   live = false,
   title = 'Brain orchestrator',
-  description = 'One run, deterministic specialist toolkits. Nothing writes without approval.',
+  description = 'Six specialists. Nothing changes without your approval.',
   onPickSpecialist,
   selectedId,
   className,

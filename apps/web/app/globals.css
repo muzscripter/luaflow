@@ -1039,6 +1039,11 @@ html[data-theme='dark'] .app-panel {
   --color-surface: rgb(255 255 255 / 0.028);
   --glass-sheen: none;
 }
+/* Darker hairlines on the plain light theme so tile borders show; Classic keeps its own. */
+html[data-theme='light']:not([data-palette='classic']) {
+  --color-line: #d3dbf0;
+  --color-line-strong: #b9c5e8;
+}
 html[data-theme='light'] .app-panel {
   --color-bg-subtle: rgb(240 244 255 / 0.6);
   --color-surface: rgb(255 255 255 / 0.72);
