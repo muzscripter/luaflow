@@ -112,7 +112,7 @@ function StudioCard({ org, role }: OrgWithRole) {
     <div className="h-full overflow-hidden rounded-xl bg-surface shadow-panel hairline transition-transform duration-300 ease-out hover:-translate-y-0.5">
       <Link
         href={`/app/${org.slug}`}
-        className="relative z-20 flex h-full min-h-48 flex-col p-5 focus-visible:outline-none"
+        className="relative z-20 flex h-full min-h-48 flex-col p-5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
       >
         <div className="flex items-start gap-3">
           <StudioIcon org={org} className="size-11 rounded-xl text-sm" />
