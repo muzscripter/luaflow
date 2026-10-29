@@ -19,7 +19,14 @@ export {
   growthScore,
   momentumOf,
   opportunityScore,
+  growthStart,
+  megaThreshold,
   risingBand,
+  risingBandDaily,
   tierFor,
+  trendStage,
 } from './scoring.js';
 export { comparePeers, MAX_PEERS, type PeerRow } from './peers.js';
+export * from './themes.js';
+export * from './trends.js';
+export * from './trend-brief.js';

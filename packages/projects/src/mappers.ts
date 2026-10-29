@@ -30,6 +30,14 @@ export function toProjectDto(
           findingsTotal: lastAudit.findingsTotal,
         }
       : null,
+    discovery:
+      project.discoveredVia && project.discoveredAt
+        ? {
+            via: project.discoveredVia.toLowerCase() as 'studio' | 'mcp' | 'connection',
+            label: project.discoveredLabel,
+            at: project.discoveredAt.toISOString(),
+          }
+        : null,
   };
 }
 

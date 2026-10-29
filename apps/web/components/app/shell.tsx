@@ -1,5 +1,6 @@
 'use client';
 
+import { PendingBetaNotice } from '@/components/billing/pending-beta-notice';
 import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Dialog, Tooltip } from 'radix-ui';
@@ -7,6 +8,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
 import { ReportProblemDialog } from '@/components/trust/report-problem';
+import { OnboardingTour } from './onboarding-tour';
 import { NewTaskDialog } from '@/components/work/new-task-dialog';
 import { cn } from '@/lib/cn';
 import { CommandPalette } from './command-palette';
@@ -99,7 +101,7 @@ function Frame({ children }: { children: ReactNode }) {
         <aside
           aria-label="Sidebar"
           style={{ width: sidebarWidth }}
-          className="app-sidebar relative hidden h-dvh shrink-0 flex-col transition-[width] duration-150 ease-out lg:flex"
+          className="app-sidebar relative z-10 hidden h-dvh min-h-0 shrink-0 flex-col transition-[width] duration-150 ease-out lg:flex"
         >
           <SidebarContents rail={layout.collapsed} />
           {layout.collapsed ? null : (
@@ -152,6 +154,7 @@ function Frame({ children }: { children: ReactNode }) {
           <TopBar onOpenMenu={() => setMobileOpen(true)} />
           {layout.focus ? null : (
             <>
+              <PendingBetaNotice />
               <VerifyEmailBanner />
               <MfaRequiredBanner />
               <AnnouncementBanner />
@@ -185,6 +188,7 @@ function Frame({ children }: { children: ReactNode }) {
       {/* Opened by the palette's "New task", so it works with the sidebar hidden too. */}
       <NewTaskDialog hotkey={false} openEvent trigger={<span hidden />} />
       <ReportProblemDialog />
+      <OnboardingTour />
       <StudioSignInPrompt />
     </div>
   );

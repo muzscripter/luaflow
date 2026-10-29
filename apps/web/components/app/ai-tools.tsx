@@ -38,6 +38,7 @@ import {
   type Shell,
   type Step,
 } from '@/lib/mcp-setup';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const tokensKey = (orgId: string) => ['orgs', orgId, 'agent-tokens'] as const;
 
@@ -333,6 +334,7 @@ function ClientPanel({
   mcpUrl: string;
   onClose: () => void;
 }) {
+  const confirm = useConfirm();
   const { org, csrfToken } = useOrg();
   const queryClient = useQueryClient();
   const state = connectionOf(client, tokens);
@@ -416,13 +418,14 @@ function ClientPanel({
               size="sm"
               disabled={disconnect.isPending}
               onClick={() => {
-                if (
-                  window.confirm(
-                    `Disconnect ${client.name}? Its ${active.length === 1 ? 'token stops' : `${active.length} tokens stop`} working at once.`,
-                  )
-                ) {
-                  disconnect.mutate(active.map((token) => token.id));
-                }
+                void confirm({
+                  title: `Disconnect ${client.name}?`,
+                  description: `Its ${active.length === 1 ? 'token stops' : `${active.length} tokens stop`} working at once.`,
+                  confirmLabel: 'Disconnect',
+                  tone: 'danger',
+                }).then((ok) => {
+                  if (ok) disconnect.mutate(active.map((token) => token.id));
+                });
               }}
             >
               {disconnect.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
@@ -497,6 +500,7 @@ function tokenNote(token: AgentTokenDto): string {
  * Tools read this studio as the member; proposals wait for a person.
  */
 export function AiToolsPanel() {
+  const confirm = useConfirm();
   const { org, csrfToken } = useOrg();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<ClientId | null>(null);
@@ -620,13 +624,15 @@ export function AiToolsPanel() {
                             size="sm"
                             disabled={revoke.isPending && revoke.variables === token.id}
                             onClick={() => {
-                              if (
-                                window.confirm(
-                                  `Revoke “${token.label}”? The tool using it stops working at once. Remove shipLua from that tool too.`,
-                                )
-                              ) {
-                                revoke.mutate(token.id);
-                              }
+                              void confirm({
+                                title: `Revoke “${token.label}”?`,
+                                description:
+                                  'The tool using it stops working at once. Remove shipLua from that tool too.',
+                                confirmLabel: 'Revoke',
+                                tone: 'danger',
+                              }).then((ok) => {
+                                if (ok) revoke.mutate(token.id);
+                              });
                             }}
                           >
                             Revoke

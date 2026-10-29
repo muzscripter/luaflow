@@ -104,6 +104,7 @@ export class RobloxApiError extends Error {
 }
 
 export interface AuthorizationRequest {
+  redirectUri?: string | undefined;
   state: string;
   nonce: string;
   codeChallenge: string;
@@ -121,7 +122,7 @@ export interface RobloxPort {
   readonly label: string;
   readonly isMock: boolean;
   authorizationUrl(request: AuthorizationRequest): string;
-  exchangeCode(code: string, codeVerifier: string): Promise<OAuthTokens>;
+  exchangeCode(code: string, codeVerifier: string, redirectUri?: string): Promise<OAuthTokens>;
   refresh(refreshToken: string): Promise<OAuthTokens>;
   revoke(refreshToken: string): Promise<void>;
   /** Validates signature, issuer, audience and expiry. The caller checks the nonce. */
@@ -129,6 +130,11 @@ export interface RobloxPort {
   /** Universes the OAuth grant covers (POST /oauth/v1/token/resources). */
   grantedUniverses(accessToken: string): Promise<string[] | 'all'>;
   introspectApiKey(apiKey: string): Promise<ApiKeyInfo>;
+  /**
+   * Public experiences a Roblox user or group owns (Roblox's public games list, no token). Used
+   * when an OAuth grant covers "all" experiences, so Found on Roblox can still list them.
+   */
+  ownerUniverses?(owner: { kind: 'user' | 'group'; id: string }): Promise<string[]>;
   getUniverse(credential: RobloxCredential, universeId: string): Promise<UniverseInfo>;
   /** Analytics Query API (beta, scope universe.analytics:read). Performance data is kept 28 days. */
   queryMetric(

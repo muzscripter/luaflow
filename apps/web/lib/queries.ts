@@ -49,6 +49,7 @@ export const keys = {
   sessions: ['sessions'] as const,
   authProviders: ['auth', 'providers'] as const,
   signInMethods: ['auth', 'methods'] as const,
+  passkeys: ['auth', 'passkeys'] as const,
   profile: (orgId: string, projectId: string) =>
     ['orgs', orgId, 'projects', projectId, 'profile'] as const,
   feedback: (orgId: string, projectId: string) =>

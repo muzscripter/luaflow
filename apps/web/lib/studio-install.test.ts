@@ -11,15 +11,18 @@ import {
 describe('studio install', () => {
   it('fills the API address into the plugin', () => {
     const file = pluginFile('https://api.luaflow.example');
-    expect(file).toContain('apiBase = "https://api.luaflow.example"');
-    expect(file).not.toContain('__LUAFLOW_API_BASE__');
+    expect(file).toContain('apiBase = filled("https://api.luaflow.example", DEFAULT_SITE)');
+    expect(file).not.toContain('__SHIPLUA_API_BASE__');
   });
 
   it('fills the site address the plugin checks for updates', () => {
     expect(pluginFile('https://api.example', 'https://app.example')).toContain(
-      'siteBase = "https://app.example"',
+      'siteBase = filled("https://app.example", DEFAULT_SITE)',
     );
-    expect(pluginFile('https://api.example', "https://x.example'; rm")).toContain('siteBase = ""');
+    // An unsafe origin is left out, and the plugin falls back to https://shiplua.com.
+    expect(pluginFile('https://api.example', "https://x.example'; rm")).toContain(
+      'siteBase = filled("", DEFAULT_SITE)',
+    );
   });
 
   it('removes old and duplicate plugin copies before installing', () => {
@@ -39,7 +42,9 @@ describe('studio install', () => {
       'https://ok.example',
     );
     expect(safeOrigin('http://localhost:3000/', 'x')).toBe('http://localhost:3000');
-    expect(pluginFile('javascript:alert(1)')).toContain('apiBase = "http://localhost:4000"');
+    expect(pluginFile('javascript:alert(1)')).toContain(
+      'apiBase = filled("http://localhost:4000", DEFAULT_SITE)',
+    );
   });
 
   it('writes installers that only download the plugin into the Plugins folder', () => {
@@ -56,7 +61,7 @@ describe('studio install', () => {
     const behindProxy = new Request('https://localhost:3000/studio/install.ps1', {
       headers: { host: 'luaflow-web.onrender.com', 'x-forwarded-proto': 'https' },
     });
-    expect(publicOrigin(behindProxy)).toBe('https://luaflow-web.onrender.com');
+    expect(publicOrigin(behindProxy)).toBe('https://shiplua.com');
     const forwarded = new Request('http://localhost:3000/x', {
       headers: {
         'x-forwarded-host': 'app.example, proxy.internal',

@@ -44,11 +44,13 @@ model User {
   mfaChallenges     MfaChallenge[]
   studioTokens      StudioToken[]
   identities        ExternalIdentity[]
+  passkeys          Passkey[]
   agentTokens       AgentToken[]
   workSessions      WorkSession[]
   workLogSettings   WorkLogSetting[]
   conversations     Conversation[]
   answerFeedback    AgentAnswerFeedback[]
+  insightFeedback   InsightFeedback[]
   referralCode      ReferralCode?
   productReports    ProductReport[]
   affectedIssues    KnownIssueAffected[]
@@ -213,6 +215,42 @@ model MfaChallenge {
   @@map("mfa_challenges")
 }
 
+/// A WebAuthn credential (passkey). Only the public key is stored; the private key never leaves
+/// the person's device or password manager.
+model Passkey {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  /// Base64url credential id chosen by the authenticator.
+  credentialId String    @map("credential_id") @db.VarChar(1024)
+  publicKey    Bytes     @map("public_key")
+  counter      BigInt    @default(0)
+  transports   String[]  @db.VarChar(32)
+  name         String    @db.VarChar(100)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([credentialId])
+  @@index([userId])
+  @@map("passkeys")
+}
+
+/// A WebAuthn challenge, single use and short-lived. `userId` is set when adding a passkey and
+/// null for sign-in, where the browser picks the account.
+model PasskeyChallenge {
+  id         String    @id @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  challenge  String    @db.VarChar(128)
+  purpose    String    @db.VarChar(16)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("passkey_challenges")
+}
+
 enum OrgRole {
   OWNER
   ADMIN
@@ -268,6 +306,7 @@ model Organization {
   agents               Agent[]
   agentRuns            AgentRun[]
   answerFeedback       AgentAnswerFeedback[]
+  insightFeedback      InsightFeedback[]
   productReports       ProductReport[]
 
   billingAccount     BillingAccount?
@@ -394,6 +433,12 @@ model AuditLog {
 // Tenant tables below have row-level security: every query must run inside a transaction that
 // has set app.org_id (see src/tenant.ts `withTenant`).
 
+enum ProjectDiscoverySource {
+  STUDIO
+  MCP
+  CONNECTION
+}
+
 enum ProjectStatus {
   ACTIVE
   ARCHIVED
@@ -412,6 +457,12 @@ model Project {
   /// Studio notes for this experience: requirements, priorities, conventions. Read by AI tools.
   notes            String?       @db.VarChar(10000)
   status           ProjectStatus @default(ACTIVE)
+  /// How shipLua first found the game: Studio plugin, an AI tool (MCP) or a Roblox connection.
+  /// Null for games added by hand. Set by the server only.
+  discoveredVia    ProjectDiscoverySource? @map("discovered_via")
+  /// The Studio connection, AI tool token or Roblox account that found it, e.g. "Codex".
+  discoveredLabel  String?       @map("discovered_label") @db.VarChar(100)
+  discoveredAt     DateTime?     @map("discovered_at") @db.Timestamptz(3)
   createdById      String        @map("created_by_id") @db.Uuid
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -466,6 +517,7 @@ model Project {
   playbookAnswers     PlaybookAnswer[]
   playbookSuggestions PlaybookSuggestion[]
   memories            GameMemory[]
+  insightFeedback     InsightFeedback[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -797,6 +849,7 @@ model EncryptedSecret {
 // Short-lived OAuth authorization request, bound to the user and session that started it.
 // Looked up by state before the workspace is known, so it sits outside row-level security.
 model OAuthFlow {
+  callbackUri String? @map("callback_uri") @db.VarChar(512)
   id            String    @id @db.Uuid
   stateHash     Bytes     @map("state_hash")
   nonceHash     Bytes     @map("nonce_hash")
@@ -1616,6 +1669,30 @@ model AgentAnswerFeedback {
   @@map("agent_answer_feedback")
 }
 
+/**
+ * A member's "Was this helpful?" on one insight (a signal keyed "{releaseId}:{metric}"). The
+ * shipLua team reads the totals to tune which checks the Brain shows. Holds no game numbers.
+ */
+model InsightFeedback {
+  id         String   @id @db.Uuid
+  orgId      String   @map("org_id") @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  insightKey String   @map("insight_key") @db.VarChar(200)
+  metric     String   @db.VarChar(64)
+  helpful    Boolean
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, insightKey, userId])
+  @@index([metric, helpful])
+  @@map("insight_feedback")
+}
+
 /// One model turn, tool call or proposal inside a run. Summaries only: no prompt or answer text.
 model AgentRunStep {
   id            String        @id @db.Uuid
@@ -2211,6 +2288,9 @@ model FeatureFlag {
 /// An invite from the ShipLua team that lets someone create an account while sign-up is
 /// invite-only. Only a hash of the code is stored.
 model AccessInvite {
+  credits Int @default(0)
+  orgId String? @map("org_id") @db.Uuid
+  role OrgRole @default(DEVELOPER)
   id          String    @id @db.Uuid
   codeHash    String    @map("code_hash") @db.VarChar(64)
   prefix      String    @db.VarChar(8)
@@ -2231,6 +2311,9 @@ model AccessInvite {
 }
 
 model AccessInviteUse {
+  credits Int @default(0)
+  targetOrgId String? @map("target_org_id") @db.Uuid
+  creditsOrgId String? @map("credits_org_id") @db.Uuid
   id        String   @id @db.Uuid
   inviteId  String   @map("invite_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
@@ -3357,6 +3440,10 @@ model MarketUniverse {
   passMedianPrice Int?       @map("pass_median_price")
   passMaxPrice    Int?       @map("pass_max_price")
   profiledAt      DateTime?  @map("profiled_at") @db.Timestamptz(3)
+  /// The public description, clipped; read for social links and theme tags, never shown.
+  description     String?    @db.VarChar(1000)
+  /// Up to 3 theme tags from the name and description (themes.ts), recomputed nightly.
+  tags            String[]   @default([])
 
   samples MarketSample[]
   charts  MarketChartObservation[]
@@ -3376,7 +3463,23 @@ model MarketUniverse {
   @@index([isDemo, hiddenAt, visitsGain1])
   @@index([isDemo, hiddenAt, visitsGain7])
   @@index([isDemo, hiddenAt, robloxCreatedAt])
+  @@index([tags], type: Gin)
   @@map("market_universes")
+}
+
+/// The daily AI trend cards: one capped model call writes the words and picks a layout from a
+/// fixed set; every number, stage and date in `cards` was computed in code. Global public data.
+model MarketTrendBrief {
+  id           String   @id @db.Uuid
+  day          DateTime @unique @db.Date
+  model        String   @db.VarChar(64)
+  inputTokens  Int      @map("input_tokens")
+  outputTokens Int      @map("output_tokens")
+  /// MarketTrendCard[] (contracts), validated on write and on read.
+  cards        Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("market_trend_briefs")
 }
 
 /// One reading of an experience's public counts (CCU, visits, favorites, likes).

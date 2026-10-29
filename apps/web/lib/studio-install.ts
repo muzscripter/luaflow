@@ -5,6 +5,7 @@ const SAFE_ORIGIN = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
 /** Only plain origins go into downloaded files and scripts. */
 export function safeOrigin(value: string | undefined, fallback: string): string {
   const trimmed = (value ?? '').replace(/\/+$/, '');
+  if (trimmed === 'https://luaflow-web.onrender.com') return 'https://shiplua.com';
   return SAFE_ORIGIN.test(trimmed) ? trimmed : fallback;
 }
 
@@ -24,9 +25,9 @@ export function publicOrigin(request: Request, fallback = 'http://localhost:3000
 /** The plugin pointed at an API, and at the site it checks for a newer version of itself. */
 export function pluginFile(apiBase: string, siteBase = ''): string {
   return STUDIO_PLUGIN_TEMPLATE.replace(
-    '__LUAFLOW_API_BASE__',
+    '__SHIPLUA_API_BASE__',
     safeOrigin(apiBase, 'http://localhost:4000'),
-  ).replace('__LUAFLOW_SITE_BASE__', safeOrigin(siteBase, ''));
+  ).replace('__SHIPLUA_SITE_BASE__', safeOrigin(siteBase, ''));
 }
 
 // Older builds were called LuaFlow, and browsers save repeat downloads as "shipLua (1)".

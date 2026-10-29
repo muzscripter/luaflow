@@ -32,7 +32,7 @@ const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
 const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 /** Game servers running the shipLua SDK: bearer ingest key only, and Roblox sends no Origin. */
 const INGEST_ROUTE = /^\/v1\/ingest\//;
-const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes)(\?|$)/;
+const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes|funnel-setup\/plan)(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
 const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
@@ -80,10 +80,14 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     }
     void parseJson(request, text, done);
   });
+  // Leave the raw stream on the request. Handlers call readUploadStream after auth so we do
+  // not buffer up to MAX_UPLOAD_BYTES before knowing the caller is allowed.
   fastify.addContentTypeParser(
     'application/octet-stream',
-    { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES },
-    (_request, body, done) => done(null, body),
+    { bodyLimit: MAX_UPLOAD_BYTES },
+    (_request, payload, done) => {
+      done(null, payload);
+    },
   );
   // Studio icons are the only image bodies; they are refused on every other route below.
   fastify.addContentTypeParser(

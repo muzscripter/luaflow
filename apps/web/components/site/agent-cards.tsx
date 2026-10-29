@@ -42,7 +42,7 @@ function AgentCard({
       >
         <span className="flex items-center gap-2.5">
           {/* Brand marks from svgl; decorative next to the written name. */}
-          <img src={logo} alt="" className="size-6" />
+          <img loading="lazy" decoding="async" src={logo} alt="" className="size-6" />
           <span className="text-lg font-semibold tracking-[-0.02em]">{name}</span>
         </span>
         <span

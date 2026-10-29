@@ -32,6 +32,7 @@ import {
   useSaveDashboard,
   type DateRangeState,
 } from '@/lib/analytics';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 /** Built-in and studio dashboards; each one a grid of Explore queries. */
 export function DashboardsPage({ projectId }: { orgSlug: string; projectId: string }) {
@@ -220,6 +221,7 @@ function DashboardView({
   projectId: string;
   base: string;
 }) {
+  const confirm = useConfirm();
   const { org, csrfToken, can } = useOrg();
   const params = useSearchParams();
   const router = useRouter();
@@ -257,8 +259,14 @@ function DashboardView({
     );
   }
 
-  function deleteDashboard() {
-    if (!window.confirm(`Delete “${dashboard.name}”? This can’t be undone.`)) return;
+  async function deleteDashboard() {
+    const ok = await confirm({
+      title: `Delete “${dashboard.name}”?`,
+      description: 'This can’t be undone.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
     remove.mutate(dashboard.id, {
       onSuccess: () => router.push(base),
       onError: (error) => toast.fromError(error, 'The dashboard was not deleted'),
@@ -302,7 +310,7 @@ function DashboardView({
                 size="sm"
                 variant="ghost"
                 disabled={remove.isPending}
-                onClick={deleteDashboard}
+                onClick={() => void deleteDashboard()}
               >
                 <Trash2 aria-hidden />
                 Delete

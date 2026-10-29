@@ -31,6 +31,7 @@ import {
   useEventMutations,
 } from '@/lib/liveops';
 import { formatDay } from '@/lib/work';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const STATUS_LABEL: Record<LiveOpsEventStatusDto, string> = {
   PLANNED: 'Planned',
@@ -75,6 +76,7 @@ function readinessChecks(event: LiveOpsEventDetailDto) {
 }
 
 function Settings({ event }: { event: LiveOpsEventDetailDto }) {
+  const confirm = useConfirm();
   const { org, csrfToken, can, href } = useOrg();
   const router = useRouter();
   const lookups = useWorkLookups();
@@ -228,13 +230,14 @@ function Settings({ event }: { event: LiveOpsEventDetailDto }) {
           className="text-danger"
           disabled={remove.isPending}
           onClick={() => {
-            if (
-              window.confirm(
-                `Delete ${event.name}? Its ${event.tasks.length} ${event.tasks.length === 1 ? 'task stays' : 'tasks stay'} on the board.`,
-              )
-            ) {
-              remove.mutate(event.id, { onSuccess: () => router.push(href('/liveops')) });
-            }
+            void confirm({
+              title: `Delete ${event.name}?`,
+              description: `Its ${event.tasks.length} ${event.tasks.length === 1 ? 'task stays' : 'tasks stay'} on the board.`,
+              confirmLabel: 'Delete',
+              tone: 'danger',
+            }).then((ok) => {
+              if (ok) remove.mutate(event.id, { onSuccess: () => router.push(href('/liveops')) });
+            });
           }}
         >
           Delete event
@@ -284,6 +287,7 @@ function Writeup({
 }
 
 function EventView() {
+  const confirm = useConfirm();
   const { org, href, can, csrfToken } = useOrg();
   const { eventId } = useParams<{ eventId: string }>();
   const router = useRouter();
@@ -331,13 +335,13 @@ function EventView() {
                     <Button
                       disabled={shift.isPending}
                       onClick={() => {
-                        if (
-                          window.confirm(
-                            'Move this event a week later? Due dates of its unfinished tasks move with it.',
-                          )
-                        ) {
-                          shift.mutate({ id: event.id, days: 7 });
-                        }
+                        void confirm({
+                          title: 'Move this event a week later?',
+                          description: 'Due dates of its unfinished tasks move with it.',
+                          confirmLabel: 'Move',
+                        }).then((ok) => {
+                          if (ok) shift.mutate({ id: event.id, days: 7 });
+                        });
                       }}
                     >
                       Push back a week

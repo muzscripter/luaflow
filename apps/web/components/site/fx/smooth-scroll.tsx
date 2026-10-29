@@ -3,6 +3,7 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { isBrave } from './browser';
 
 /**
@@ -11,10 +12,17 @@ import { isBrave } from './browser';
  * and scrollable panels inside the page (consoles, code) keep their own scrolling.
  */
 export function SmoothScroll() {
+  const pathname = usePathname();
   useEffect(() => {
     // Brave: mark the page so CSS can drop costly blurs, and keep native scrolling there.
     if (isBrave()) document.documentElement.dataset.browser = 'brave';
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || isBrave()) return;
+    // The sticky interactive sphere needs native scrolling; touch keeps browser pan gestures.
+    if (
+      pathname === '/experiences' ||
+      window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches ||
+      isBrave()
+    )
+      return;
     const lenis = new Lenis({
       autoRaf: true,
       anchors: { offset: -64 },
@@ -22,6 +30,6 @@ export function SmoothScroll() {
       allowNestedScroll: true,
     });
     return () => lenis.destroy();
-  }, []);
+  }, [pathname]);
   return null;
 }
