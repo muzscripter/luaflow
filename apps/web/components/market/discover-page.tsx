@@ -389,7 +389,9 @@ function Themes() {
 function ThemeCard({ theme }: { theme: MarketThemeDto }) {
   const { href } = useOrg();
   const q = new URLSearchParams({ sort: 'trending' });
-  if (theme.kind === 'word') q.set('q', theme.theme);
+  // Stored tags filter on the tag; name words search names; subgenres filter on Roblox's tag.
+  if (theme.kind === 'tag') q.set('tag', theme.theme);
+  else if (theme.kind === 'word') q.set('q', theme.theme);
   else q.set('subgenre', theme.theme);
   return (
     <Link
@@ -398,7 +400,7 @@ function ThemeCard({ theme }: { theme: MarketThemeDto }) {
     >
       <div className="flex items-start justify-between gap-2">
         <p className="truncate text-sm font-medium capitalize">
-          {theme.kind === 'word' ? `${theme.theme} games` : theme.theme}
+          {theme.kind === 'subgenre' ? theme.theme : `${theme.theme} games`}
         </p>
         <Growth value={theme.change7} className="shrink-0 text-xs" />
       </div>

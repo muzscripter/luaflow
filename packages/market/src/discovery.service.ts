@@ -151,6 +151,7 @@ export class MarketDiscoveryService {
     if (q.q) c.push(Prisma.sql`(name ILIKE ${like(q.q)} OR creator_name ILIKE ${like(q.q)})`);
     if (q.genre) c.push(Prisma.sql`genre = ${q.genre}`);
     if (q.subgenre) c.push(Prisma.sql`subgenre = ${q.subgenre}`);
+    if (q.tag) c.push(Prisma.sql`${q.tag} = ANY(tags)`);
     if (q.creator) c.push(Prisma.sql`creator_name ILIKE ${like(q.creator)}`);
     if (q.momentum?.length) c.push(Prisma.sql`momentum IN (${Prisma.join(q.momentum)})`);
     if (q.minPlaying !== undefined) c.push(Prisma.sql`playing >= ${q.minPlaying}`);
@@ -388,15 +389,17 @@ export class MarketDiscoveryService {
     for (const sortId of ['top-trending', 'up-and-coming']) {
       for (const r of await this.chartGames(sortId, undefined, 100)) onCharts.add(r.universeId);
     }
-    const groups = new Map<string, { kind: 'word' | 'subgenre'; rows: typeof rows }>();
-    const add = (key: string, kind: 'word' | 'subgenre', r: (typeof rows)[number]) => {
+    type Kind = 'tag' | 'word' | 'subgenre';
+    const groups = new Map<string, { kind: Kind; rows: typeof rows }>();
+    const add = (key: string, kind: Kind, r: (typeof rows)[number]) => {
       const g = groups.get(`${kind}:${key}`) ?? { kind, rows: [] };
       g.rows.push(r);
       groups.set(`${kind}:${key}`, g);
     };
     for (const r of rows) {
       // Stored theme tags (themes.ts) once the nightly job has run; name words until then.
-      for (const w of r.tags.length > 0 ? r.tags : themeWords(r.name)) add(w, 'word', r);
+      if (r.tags.length > 0) for (const t of r.tags) add(t, 'tag', r);
+      else for (const w of themeWords(r.name)) add(w, 'word', r);
       if (r.subgenre) add(r.subgenre, 'subgenre', r);
     }
     const themes: (MarketThemeDto & { rank: number })[] = [];
