@@ -72,7 +72,9 @@ for (const src of scripts) {
     throw new Error(`Unexpected login script: ${src}`);
   }
   compressedBytes += gzipSync(
-    readFileSync(fileURLToPath(new URL(src.slice('/_next/'.length), new URL('../.next/', import.meta.url)))),
+    readFileSync(
+      fileURLToPath(new URL(src.slice('/_next/'.length), new URL('../.next/', import.meta.url))),
+    ),
   ).length;
 }
 // The pre-audit page shipped ~364 KB gzip. Keep unused dashboard animation providers out of auth.
