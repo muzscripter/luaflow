@@ -979,7 +979,6 @@ html[data-browser='brave'] .site-root .site-grain {
 html[data-palette='classic'] .app-frame {
   background-image: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
 }
-}
 html[data-palette='classic'] .app-sidebar {
   --color-fg: #ffffff;
   --color-fg-2: #ffffff;
