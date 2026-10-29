@@ -30,6 +30,8 @@ export function PromptInput({
   placeholder,
   autoFocus,
   header,
+  chip,
+  allowEmpty = false,
   footer,
   id = 'conversation-message',
   rows = 2,
@@ -49,6 +51,10 @@ export function PromptInput({
   autoFocus?: boolean;
   /** What the message is about, shown above the text (studio, experience, release). */
   header?: ReactNode;
+  /** A removable chip above the text, such as a picked topic that is sent with the message. */
+  chip?: ReactNode;
+  /** Let Send work with no typed text (a chip carries the question). */
+  allowEmpty?: boolean;
   /** Controls shown left of Send, such as the model picker. */
   footer?: ReactNode;
   id?: string;
@@ -125,7 +131,7 @@ export function PromptInput({
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = text.trim();
-    if (value.length < 2 || disabled || busy) return;
+    if ((value.length < 2 && !allowEmpty) || disabled || busy) return;
     onSend(
       value,
       docs.map((doc) => doc.id),
@@ -176,6 +182,7 @@ export function PromptInput({
           {header}
         </div>
       ) : null}
+      {chip ? <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">{chip}</div> : null}
       {docs.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 px-3 pt-2.5" aria-label="Attached docs">
           {docs.map((doc) => (
@@ -259,7 +266,7 @@ export function PromptInput({
           size="sm"
           variant="brand"
           aria-label="Send"
-          disabled={busy || disabled || text.trim().length < 2}
+          disabled={busy || disabled || (text.trim().length < 2 && !allowEmpty)}
         >
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowUp aria-hidden />}
           Send

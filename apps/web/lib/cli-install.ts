@@ -7,7 +7,7 @@ import { SHIPLUA_CLI_SHA256, SHIPLUA_CLI_VERSION } from './generated/shiplua-cli
 
 export function cliCommands(origin: string) {
   return {
-    windows: `irm ${origin}/cli/install.ps1 | iex`,
+    windows: `irm ${origin}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
     mac: `curl -fsSL ${origin}/cli/install.sh | sh`,
     file: `${origin}/cli/shiplua.mjs`,
   };

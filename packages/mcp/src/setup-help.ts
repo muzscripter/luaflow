@@ -26,7 +26,9 @@ export function pluginInstall(appUrl: string) {
   const download = `${appUrl}/studio/ShipLua.rbxmx`;
   return {
     download,
-    windows: `irm ${appUrl}/studio/install.ps1 | iex`,
+    windowsTroubleshooting:
+      'Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.',
+    windows: `irm ${appUrl}/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1`,
     mac: `curl -fsSL ${appUrl}/studio/install.sh | sh`,
     folders: PLUGIN_FOLDERS,
     /** A prompt a member can give their own coding agent (Claude Code, Codex, Cursor). */
@@ -43,7 +45,7 @@ export function setupHelpTool(appUrl: string): Tool {
   return {
     name: 'get_setup_help',
     title: 'Setup help',
-    description: `Real links, download files and steps for setting things up, so you never invent a URL: the shipLua Studio plugin (download file, one-line installers, a prompt the member's own agent can run to install it), scanning a place so shipLua can read its scripts, Roblox's official Studio MCP, connecting a member's own agent to shipLua MCP, the shipLua CLI (shiplua-mcp lets their agent work in the open Studio place with approval; shiplua update), the shipLua analytics SDK, and connecting Roblox analytics. Topics: ${SETUP_TOPICS.join(', ')}. Pass projectId for links into that game.`,
+    description: `Real links, download files and steps for setting things up, so you never invent a URL: the shipLua Studio plugin (download file, installers, a prompt the member's own agent can run to install it), scanning a place so shipLua can read its scripts, Roblox's official Studio MCP, connecting a member's own agent to shipLua MCP, the shipLua CLI (shiplua-mcp lets their agent work in the open Studio place with approval; shiplua update), the shipLua analytics SDK, and connecting Roblox analytics. Topics: ${SETUP_TOPICS.join(', ')}. Pass projectId for links into that game.`,
     input: z
       .object({
         topic: z.enum(SETUP_TOPICS),
@@ -61,10 +63,11 @@ export function setupHelpTool(appUrl: string): Tool {
           title: 'Install the shipLua Studio plugin',
           download: plugin.download,
           commands: { windows: plugin.windows, mac: plugin.mac },
+          windowsTroubleshooting: plugin.windowsTroubleshooting,
           pluginsFolder: plugin.folders,
           letYourAgentInstallIt: plugin.agentPrompt,
           steps: [
-            'Download the file into the Plugins folder, or run one installer command. Do not open the file in Studio or drag it into a place: that adds it as a model.',
+            'Download the file into the Plugins folder, or run the installer steps. Do not open the file in Studio or drag it into a place: that adds it as a model.',
             'Close every Studio window and open Studio again.',
             'Open the place, press Connect in the shipLua panel (Plugins tab), allow HTTP requests, and approve the code in the browser.',
           ],
@@ -104,7 +107,9 @@ export function setupHelpTool(appUrl: string): Tool {
           title: 'Install the shipLua CLI',
           docs: `${appUrl}/docs/ai-setup`,
           commands: {
-            windows: `irm ${appUrl}/cli/install.ps1 | iex`,
+            windowsTroubleshooting:
+              'Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.',
+            windows: `irm ${appUrl}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
             mac: `curl -fsSL ${appUrl}/cli/install.sh | sh`,
           },
           steps: [

@@ -24,6 +24,7 @@ import type {
 } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiFetch } from './api';
+import { hasSessionHint, setSessionHint } from './session-hint';
 
 /** Query keys in one place so mutations can invalidate precisely. */
 export const keys = {
@@ -68,14 +69,23 @@ export const keys = {
 export const isApiError = (error: unknown, status?: number): error is ApiError =>
   error instanceof ApiError && (status === undefined || error.status === status);
 
-export function useMe() {
+/**
+ * The signed-in member, or null. `publicPage` (sign-in, invite and join pages) skips the call when
+ * this browser has no sign-in on record, so signed-out visitors don't log a 401; it uses its own
+ * cache entry, so the app never sees that guess.
+ */
+export function useMe({ publicPage = false }: { publicPage?: boolean } = {}) {
   return useQuery({
-    queryKey: keys.me,
+    queryKey: publicPage ? [...keys.me, 'public'] : keys.me,
     queryFn: async () => {
+      if (publicPage && !hasSessionHint()) return null;
       try {
-        return await apiFetch<AuthResponse>('/auth/me');
+        const auth = await apiFetch<AuthResponse>('/auth/me');
+        setSessionHint(true);
+        return auth;
       } catch (error) {
         if (isApiError(error, 401)) {
+          setSessionHint(false);
           return null;
         }
         throw error;

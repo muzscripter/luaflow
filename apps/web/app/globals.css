@@ -120,6 +120,9 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
+    /* Decorative backgrounds (auth, pricing, home) must never widen the page on phones. clip,
+       unlike hidden, keeps position: sticky working. */
+    overflow-x: clip;
     background-color: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
@@ -135,6 +138,28 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+  /*
+   * One hover language for everything interactive. These sit in the base layer, so a component's
+   * own hover or transition classes (utilities) always win; the link rules out-rank preflight's
+   * `a { text-decoration: inherit }`.
+   *  - Colour changes ease instead of snapping.
+   *  - Underlined text links: a soft underline that turns solid, with full-strength text, on hover.
+   *  - Disclosure rows (<summary>): brighten on hover like the rest of the UI.
+   */
+  :where(a, button, summary, [role='button'], [role='tab']) {
+    transition-property: color, background-color, border-color, text-decoration-color, box-shadow;
+    transition-duration: 150ms;
+  }
+  a.underline {
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  }
+  a.underline:hover {
+    color: var(--color-fg);
+    text-decoration-color: currentColor;
+  }
+  summary:hover {
+    color: var(--color-fg);
   }
   code,
   kbd,
@@ -789,6 +814,11 @@ html[data-theme='light'] select optgroup {
     animation-play-state: paused;
   }
 }
+/* Set by OffscreenPause: decorations scrolled out of view stop animating. */
+[data-offscreen],
+[data-offscreen] * {
+  animation-play-state: paused !important;
+}
 @keyframes site-marquee {
   from {
     transform: translate3d(0, 0, 0);
@@ -924,6 +954,25 @@ html[data-browser='brave'] .site-root .site-grain {
 }
 html[data-theme='light'] .app-noise {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.15 0 0 0 0 0.4 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* Classic blue: the light theme with the original blue frame and a white-on-blue sidebar. */
+html[data-palette='classic'] .app-frame.app-noise {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+}
+html[data-palette='classic'] .app-sidebar {
+  --color-fg: #ffffff;
+  --color-fg-2: rgb(255 255 255 / 0.86);
+  --color-fg-3: rgb(255 255 255 / 0.72);
+  --color-fg-4: rgb(255 255 255 / 0.55);
+  --color-accent: #ffffff;
+  --color-bg-subtle: rgb(255 255 255 / 0.1);
+  --color-surface: rgb(255 255 255 / 0.12);
+  --color-surface-2: rgb(255 255 255 / 0.16);
+  --color-surface-3: rgb(255 255 255 / 0.22);
+  --color-line: rgb(255 255 255 / 0.2);
+  --color-line-strong: rgb(255 255 255 / 0.3);
 }
 html[data-theme='dark'] .app-panel {
   --color-bg-subtle: rgb(255 255 255 / 0.018);

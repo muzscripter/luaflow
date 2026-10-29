@@ -80,9 +80,7 @@ export function Panel({
   );
 }
 
-export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn('animate-pulse rounded-md bg-surface-3', className)} />;
-}
+export { Skeleton } from './skeleton';
 
 export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
   return <p className={cn('text-xs font-medium text-fg-3', className)}>{children}</p>;

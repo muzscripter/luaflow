@@ -14,6 +14,7 @@ import {
   CircleHelp,
   Compass,
   CreditCard,
+  Download,
   FileText,
   Gift,
   Activity,
@@ -58,6 +59,7 @@ import { useShellLayout } from './shell-layout';
 import { useFolded } from '@/lib/use-folded';
 import { StudioIcon } from './studio-icon';
 import { ThemeMenuItems } from './theme-switch';
+import { setSessionHint } from '@/lib/session-hint';
 
 export const menuItem =
   'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-[13px] text-fg-2 outline-none data-[highlighted]:bg-surface-3 data-[highlighted]:text-fg';
@@ -635,9 +637,9 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings?tab=studio')}>
+            <Link href={href('/download')}>
               <MonitorSmartphone className="size-3.5" aria-hidden />
-              Roblox Studio plugin
+              Download Studio plugin
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
@@ -715,6 +717,12 @@ function HelpMenu({ rail }: { rail: boolean }) {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/download')}>
+              <Download className="size-3.5" aria-hidden />
+              Download Studio plugin
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
             <Link href={href('/learn')}>
               <BookOpen className="size-3.5" aria-hidden />
               Learn
@@ -760,6 +768,7 @@ export function useLogout() {
   return async () => {
     try {
       await apiFetch('/auth/logout', { method: 'POST', csrfToken });
+      setSessionHint(false);
     } finally {
       queryClient.clear();
       clearPendingBetaCode();

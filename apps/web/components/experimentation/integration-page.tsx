@@ -77,7 +77,7 @@ function SdkSetupBody() {
           shipLua event SDK
         </h2>
         <p className="mt-1 text-sm text-fg-3">
-          Your own events for funnels and distributions, plus A/B tests and remote configs in game.
+          Your own events for funnels and player spread, plus A/B tests and remote configs in game.
         </p>
       </div>
       <SegmentedTabs

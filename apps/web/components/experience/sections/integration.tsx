@@ -119,7 +119,7 @@ function DataSources() {
             : 'Sends your scripts for code reviews and keeps this game in sync, without exporting files.'}
         </SourceRow>
         <SourceRow title="shipLua event SDK" status={<SdkStage />}>
-          Your own events, such as level complete or shop opened, for funnels and distributions. Set
+          Your own events, such as level complete or shop opened, for funnels and player spread. Set
           it up below.
         </SourceRow>
       </ul>

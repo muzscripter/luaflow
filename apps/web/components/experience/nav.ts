@@ -92,7 +92,7 @@ export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   explore: ['query', 'metric', 'chart'],
   realtime: ['live', 'events', 'debugger'],
   engagement: ['retention', 'session'],
-  distributions: ['percentile', 'histogram'],
+  distributions: ['distribution', 'distributions', 'percentile', 'histogram'],
   monetization: ['revenue', 'robux', 'purchase'],
   health: ['crash', 'memory', 'fps'],
   anomalies: ['alert', 'spike'],
