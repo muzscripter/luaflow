@@ -1,0 +1,63 @@
+name: Discord release note
+
+# Posts a short note to Discord when a pull request is merged into ops-combined (the branch
+# Render deploys). The webhook URL lives only in the DISCORD_WEBHOOK_URL secret; without it the
+# job does nothing and still succeeds. PR text is passed through env and built into JSON by jq,
+# never interpolated into the script, so a PR title or body cannot inject shell.
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [ops-combined]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Post to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_URL: ${{ github.event.pull_request.user.html_url }}
+          PR_AUTHOR_AVATAR: ${{ github.event.pull_request.user.avatar_url }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL}" ]; then
+            echo "DISCORD_WEBHOOK_URL is not set; skipping."
+            exit 0
+          fi
+          payload="$(jq -n '
+            def trimmed($max):
+              if length > $max then .[0:$max] + "…" else . end;
+            {
+              username: "shipLua",
+              allowed_mentions: { parse: [] },
+              embeds: [{
+                title: ("shipLua update: " + env.PR_TITLE + " (#" + env.PR_NUMBER + ")" | trimmed(250)),
+                url: env.PR_URL,
+                description: ((env.PR_BODY // "") | if . == "" then "No description." else trimmed(1800) end),
+                color: 5793266,
+                author: { name: env.PR_AUTHOR, url: env.PR_AUTHOR_URL, icon_url: env.PR_AUTHOR_AVATAR },
+                fields: [{ name: "Merge commit", value: ("`" + (env.MERGE_SHA // "")[0:7] + "`"), inline: true }],
+                timestamp: (now | todate)
+              }]
+            }')"
+          # Discord problems must never fail the merge pipeline; report and move on.
+          status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
+            -H 'Content-Type: application/json' \
+            --data "${payload}" \
+            "${DISCORD_WEBHOOK_URL}")" || status="000"
+          if [ "${status}" -lt 200 ] || [ "${status}" -ge 300 ]; then
+            echo "::warning::Discord webhook responded ${status}; release note not posted."
+          else
+            echo "Posted release note to Discord (${status})."
+          fi
