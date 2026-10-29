@@ -2,6 +2,8 @@
 -- shipLua proposes (join → core action → first reward → first purchase → day-1 return), a diff
 -- of every line it would add, and only after Approve: the code goes in as one undo step and the
 -- funnel is saved on the dashboard, which shows it before the first event arrives.
+local AssetService = game:GetService("AssetService")
+
 local Changes = require(script.Parent.Changes)
 local Sdk = require(script.Parent.Sdk)
 local Snapshot = require(script.Parent.Snapshot)
@@ -33,7 +35,37 @@ function Funnels.new(ctx: Context)
 	self.busy = false
 	self.sdkFiles = nil :: any
 	self.serial = 0
+	self.placeCount = 1
 	return self
+end
+
+-- How many places the published game has. Funnel code goes into the open place only.
+local function countPlaces(): number
+	if game.GameId <= 0 then
+		return 1
+	end
+	local ok, pages = pcall(function()
+		return AssetService:GetGamePlacesAsync()
+	end)
+	if not ok then
+		return 1
+	end
+	local total = 0
+	while true do
+		for _ in pages:GetCurrentPage() do
+			total += 1
+		end
+		if pages.IsFinished or total > 50 then
+			break
+		end
+		local advanced = pcall(function()
+			pages:AdvanceToNextPageAsync()
+		end)
+		if not advanced then
+			break
+		end
+	end
+	return math.max(total, 1)
 end
 
 function Funnels:say(kind: string, text: string)
@@ -71,6 +103,7 @@ function Funnels:loadPlan()
 		return
 	end
 	self.plan = plan
+	self.placeCount = countPlaces()
 	self.choices = {}
 	for _, step in plan.steps do
 		self.choices[step.key] = { enabled = true, label = nil, placement = 1 }
@@ -275,6 +308,9 @@ function Funnels:renderFiles(body: Instance)
 end
 
 function Funnels:renderWarnings(body: Instance)
+	if self.placeCount > 1 then
+		Ui.notice(body, "info", "This game has " .. self.placeCount .. " places. The code goes into the place that is open; open the others and set up funnels there too. The dashboard funnel counts all of them.")
+	end
 	for _, warning in self.plan.warnings do
 		if warning.code ~= "sdk_missing" and warning.code ~= "sdk_outdated" then
 			Ui.notice(body, if warning.code == "unpublished" or warning.code == "sdk_not_started" then "warning" else "info", warning.message)

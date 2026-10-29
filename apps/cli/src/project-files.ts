@@ -144,8 +144,8 @@ export interface FileScript {
   source: string;
 }
 
-/** Server scripts only (no LocalScripts), what funnel setup plans from. */
-export function serverScripts(project: Project, maxBytes = 1_800_000): FileScript[] {
+/** Server scripts only (no LocalScripts), what funnel setup plans from; fits shipLua's 1 MB request limit. */
+export function serverScripts(project: Project, maxBytes = 650_000): FileScript[] {
   const out: FileScript[] = [];
   let total = 0;
   for (const script of project.scripts) {
