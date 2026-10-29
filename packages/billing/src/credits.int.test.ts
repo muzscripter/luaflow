@@ -270,6 +270,27 @@ describe('CreditsService', () => {
     expect(grants).toBe(1);
   });
 
+  it('never charges past the hard cap when a job costs more than its hold', async () => {
+    const capped = new CreditsService(db, {
+      clock: () => now,
+      maxConcurrentJobs: 10,
+      aiTerms: { FREE: { hardSpendCap: 60 } },
+    });
+    const orgId = await studio();
+    await withTenant(db, orgId, (tx) =>
+      capped.reserve(tx, orgId, { purpose: 'cli_chat', refId: 'big' }),
+    );
+    // $0.80 of Opus input ×1.5 = 120 credits, against a 30-credit hold and a 60-credit cap.
+    const settled = await withTenant(db, orgId, (tx) =>
+      capped.settle(tx, orgId, { purpose: 'cli_chat', refId: 'big', usage: opus(200_000, 0) }),
+    );
+    expect(settled.credits).toBe(60);
+    const usage = await withTenant(db, orgId, (tx) =>
+      tx.aiUsageEvent.findFirstOrThrow({ where: { orgId, refId: 'big' } }),
+    );
+    expect(usage).toMatchObject({ credits: 60, shortfall: 60 });
+  });
+
   it('keeps the ledger append-only for the application role', async () => {
     const orgId = await studio();
     await balance(orgId);

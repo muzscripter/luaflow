@@ -35,8 +35,15 @@ export async function aiCommand(remote: Remote, sub?: string, arg?: string): Pro
   return 0;
 }
 
+/** What chat needs from the Studio bridge: its tools, and to let go of the port. */
+export interface ChatBridge {
+  tools(): Promise<LocalTool[]>;
+  release(): Promise<void>;
+}
+
 /** Hands the terminal to the member's own AI CLI, with shipLua tools offered over MCP. */
-async function runOwnCli(cli: string): Promise<number> {
+async function runOwnCli(cli: string, bridge: ChatBridge): Promise<number> {
+  await bridge.release();
   say(`[own AI CLI · ${cli} · tokens counted by ${cli} · no credits used]`);
   say(`Add shipLua's tools there once: ${cli} mcp add shiplua -- shiplua mcp`);
   return new Promise((resolve) => {
@@ -57,7 +64,7 @@ async function runOwnCli(cli: string): Promise<number> {
 export async function chatCommand(
   config: CliConfig,
   remote: Remote,
-  localTools: LocalTool[],
+  bridge: ChatBridge,
   question: string | undefined,
   interactive = process.stdin.isTTY === true,
 ): Promise<number> {
@@ -69,12 +76,13 @@ export async function chatCommand(
   const pick = (mode: AiModeDto) =>
     mode === 'credits' ? { backend: creditsBackend(remote) } : ownBackend(config);
   const first = pick(status.mode);
-  if ('cli' in first) return runOwnCli(first.cli);
+  if ('cli' in first) return runOwnCli(first.cli, bridge);
   if ('error' in first) {
     warn(first.error);
     return 1;
   }
   let backend: Backend = first.backend;
+  const localTools = await bridge.tools();
   const tools = [...localTools];
   try {
     tools.push(...remoteTools(remote, await remote.listTools(), localTools));
@@ -92,6 +100,9 @@ export async function chatCommand(
       if (!next) continue;
     }
     if (next === '/exit' || next === '/quit') break;
+    // Where this run started: a failed run rolls back to here, so a half-finished tool
+    // exchange (tool_use without its results) never reaches the next turn.
+    const boundary = messages.length;
     messages.push({ role: 'user', content: [{ type: 'text', text: next }] });
     next = undefined;
     try {
@@ -111,7 +122,7 @@ export async function chatCommand(
         }),
       );
     } catch (error) {
-      messages.pop();
+      messages.length = boundary;
       const outOfCredits =
         error instanceof RemoteError &&
         error.code === 'plan_limit_reached' &&
@@ -133,7 +144,7 @@ export async function chatCommand(
       const own = pick('own');
       if (!('backend' in own)) {
         rl?.close();
-        if ('cli' in own) return runOwnCli(own.cli);
+        if ('cli' in own) return runOwnCli(own.cli, bridge);
         warn(own.error);
         return 1;
       }

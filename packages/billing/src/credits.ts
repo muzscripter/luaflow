@@ -617,7 +617,7 @@ export class CreditsService implements AiMeter {
     orgId: string,
     input: SettleInput,
   ): Promise<{ credits: number }> {
-    await this.lock(tx, orgId);
+    const account = await this.lock(tx, orgId);
     const reservation = await tx.creditReservation.findUnique({
       where: { orgId_purpose_refId: { orgId, purpose: input.purpose, refId: input.refId } },
     });
@@ -668,12 +668,25 @@ export class CreditsService implements AiMeter {
         });
       }
     }
-    // A job that cost more than its hold takes the difference if the studio has it; anything
-    // beyond that is recorded as shortfall and never charged.
+    // A job that cost more than its hold takes the difference if the studio has it and the
+    // owner's limit and the plan's hard cap leave room; anything beyond is recorded as shortfall
+    // and never charged.
     let shortfall = 0;
     if (extra > 0) {
       const balance = await this.available(tx, orgId);
-      const taken = Math.min(extra, balance);
+      const terms = aiTermsFor(effectivePlan(account, this.clock()), this.aiTerms);
+      const limits = [account.monthlySpendLimit, terms.hardSpendCap].filter(
+        (limit): limit is number => limit !== null,
+      );
+      let room = Infinity;
+      if (limits.length > 0) {
+        const committed =
+          (await this.spentThisPeriod(tx, orgId, account.periodStart)) +
+          (await this.heldCredits(tx, orgId)) +
+          fromHold;
+        room = Math.max(0, Math.min(...limits) - committed);
+      }
+      const taken = Math.min(extra, balance, room);
       if (taken > 0) {
         await this.take(tx, orgId, taken);
         await this.entry(tx, orgId, {
