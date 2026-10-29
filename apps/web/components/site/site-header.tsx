@@ -165,7 +165,11 @@ export function SiteHeader() {
               <Button asChild variant="ghost" size="md">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="md">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="md"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </>
@@ -210,7 +214,12 @@ export function SiteHeader() {
               <Button asChild variant="secondary" size="lg" className="min-h-11">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="lg" className="min-h-11">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="lg"
+                className="min-h-11"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </div>

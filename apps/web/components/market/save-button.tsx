@@ -1,6 +1,13 @@
 'use client';
 
-import { Bookmark, BookmarkCheck, Check, GitCompareArrows, ListPlus } from 'lucide-react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  Check,
+  GitCompareArrows,
+  ListPlus,
+  MoreHorizontal,
+} from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useOrg } from '@/components/app/org-context';
 import { useToast } from '@/components/ui/toaster';
@@ -58,32 +65,41 @@ export function SaveButton({
     );
   }
   return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          toggle();
-        }}
-        disabled={watch.isPending}
-        aria-pressed={saved}
-        aria-label={saved ? `Unsave ${name}` : `Save ${name}`}
-        title={saved ? 'Saved' : 'Save'}
-        className={cn(
-          'inline-flex size-7 items-center justify-center rounded-full backdrop-blur transition-colors disabled:opacity-60',
-          saved ? 'bg-brand text-white' : 'bg-black/55 text-white hover:bg-black/75',
-        )}
-      >
-        <Icon className="size-3.5" aria-hidden />
-      </button>
-      <CompareToggle universeId={universeId} name={name} />
+    <>
+      <div className="flex items-center gap-1 [@media(hover:none)]:hidden">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggle();
+          }}
+          disabled={watch.isPending}
+          aria-pressed={saved}
+          aria-label={saved ? `Unsave ${name}` : `Save ${name}`}
+          title={saved ? 'Saved' : 'Save'}
+          className={cn(
+            'inline-flex size-7 items-center justify-center rounded-full backdrop-blur transition-colors disabled:opacity-60',
+            saved ? 'bg-brand text-white' : 'bg-black/55 text-white hover:bg-black/75',
+          )}
+        >
+          <Icon className="size-3.5" aria-hidden />
+        </button>
+        <CompareToggle universeId={universeId} name={name} />
+        <GameMenu
+          universeId={universeId}
+          name={name}
+          className="size-7 justify-center rounded-full bg-black/55 px-0 text-white backdrop-blur hover:bg-black/75"
+        />
+      </div>
       <GameMenu
         universeId={universeId}
         name={name}
-        className="size-7 justify-center rounded-full bg-black/55 px-0 text-white backdrop-blur hover:bg-black/75"
+        icon={MoreHorizontal}
+        saveItem={{ saved, pending: watch.isPending, toggle }}
+        className="size-8 justify-center rounded-full bg-black/55 px-0 text-white backdrop-blur hover:bg-black/75 [@media(hover:hover)]:hidden"
       />
-    </div>
+    </>
   );
 }
 
@@ -121,10 +137,15 @@ function GameMenu({
   universeId,
   name,
   className,
+  icon: TriggerIcon = ListPlus,
+  saveItem,
 }: {
   universeId: string;
   name: string;
   className?: string;
+  icon?: typeof ListPlus;
+  /** Touch cards fold Save into the menu, since the hover buttons are not shown. */
+  saveItem?: { saved: boolean; pending: boolean; toggle: () => void };
 }) {
   const { org, csrfToken } = useOrg();
   const saved = useSavedGames(org.id);
@@ -146,7 +167,7 @@ function GameMenu({
           className,
         )}
       >
-        <ListPlus className="size-3.5" aria-hidden />
+        <TriggerIcon className="size-3.5" aria-hidden />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -155,6 +176,20 @@ function GameMenu({
           onClick={(e) => e.stopPropagation()}
           className="z-50 w-60 rounded-md bg-surface-2 p-1 text-sm shadow-pop hairline"
         >
+          {saveItem ? (
+            <DropdownMenu.Item
+              disabled={saveItem.pending}
+              onSelect={saveItem.toggle}
+              className="flex cursor-default items-center gap-2 rounded px-2 py-1.5 outline-none data-[highlighted]:bg-surface-3"
+            >
+              {saveItem.saved ? (
+                <BookmarkCheck className="size-3.5 text-brand" aria-hidden />
+              ) : (
+                <Bookmark className="size-3.5 text-fg-3" aria-hidden />
+              )}
+              {saveItem.saved ? 'Unsave' : 'Save'}
+            </DropdownMenu.Item>
+          ) : null}
           <DropdownMenu.Item
             onSelect={() => {
               if (!inCompare && compare.ids.length >= COMPARE_MAX) {

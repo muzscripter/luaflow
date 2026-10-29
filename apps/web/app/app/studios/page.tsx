@@ -25,7 +25,7 @@ const whole = new Intl.NumberFormat('en');
 export default function StudiosPage() {
   const orgs = useOrgs();
   return (
-    <div className="app-noise relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
       <AppWaves className="h-[560px]" />
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
         <Link
@@ -36,7 +36,10 @@ export default function StudiosPage() {
           <LogoMark className="size-6" />
         </Link>
         <div className="flex items-center gap-1">
-          <ThemeToggleButton className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg" />
+          <ThemeToggleButton
+            title="Theme"
+            className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg"
+          />
           <Button asChild size="sm" variant="secondary">
             <Link href="/app/new">
               <Plus aria-hidden />

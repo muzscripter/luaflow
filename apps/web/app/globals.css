@@ -29,16 +29,26 @@
   --color-fg-3: #71717a;
   --color-fg-4: #52525b;
   --color-accent: #93a4f4;
+  /* Ring on a picked card: neutral, so it never reads as brand or warning. */
+  --color-selected-ring: #e4e4ec;
   /* The homepage's cobalt. Only for the primary AI action, the composer focus and its one glow. */
   --color-brand: #2f5bff;
   --color-brand-hover: #4a70ff;
   --color-ok: #4cb782;
-  --color-warn: #d9a441;
+  --color-warn: #eb9f86;
   --color-danger: #e5625e;
+
+  /* Status colours for progress, deadlines and callouts. They alias palette tokens, so each theme's
+     override of ok/accent/danger/sev-high/warn carries through. No yellow. */
+  --color-status-done: var(--color-ok);
+  --color-status-active: var(--color-accent);
+  --color-status-blocked: var(--color-sev-high);
+  --color-status-overdue: var(--color-danger);
+  --color-status-warn: var(--color-warn);
 
   --color-sev-critical: #e5625e;
   --color-sev-high: #dc8a5a;
-  --color-sev-medium: #cfa64e;
+  --color-sev-medium: #e8b4a0;
   --color-sev-low: #8394bd;
   --color-sev-info: #71717a;
 
@@ -298,7 +308,7 @@
 :root {
   --code-keyword: rgb(196 181 253 / 0.8);
   --code-string: #a5c8a0;
-  --code-number: #d8b98a;
+  --code-number: #e3a98f;
 }
 
 html[data-theme='dark'] {
@@ -341,7 +351,7 @@ html[data-theme='light'] {
   --color-tip: #111421;
   --code-keyword: #6d4fd8;
   --code-string: #3c7a35;
-  --code-number: #9a6412;
+  --code-number: #b4532a;
   --color-tip-fg: #ffffff;
   --color-line: #e1e7f7;
   --color-line-strong: #c7d1ef;
@@ -350,14 +360,15 @@ html[data-theme='light'] {
   --color-fg-3: #3e4b6e;
   --color-fg-4: #5c6888;
   --color-accent: #2f5bff;
+  --color-selected-ring: #0b1437;
   --color-brand: #2f5bff;
   --color-brand-hover: #2148e6;
   --color-ok: #17905a;
-  --color-warn: #a86d10;
+  --color-warn: #9a5806;
   --color-danger: #d23d38;
   --color-sev-critical: #d23d38;
   --color-sev-high: #c4622c;
-  --color-sev-medium: #a87b14;
+  --color-sev-medium: #8f3f6b;
   --color-sev-low: #4d63a8;
   --color-sev-info: #697085;
   --color-chart-1: #3d5be3;
@@ -433,8 +444,8 @@ html[data-theme='light'] select optgroup {
     background: var(--aura, none);
     z-index: -1;
   }
-  /* Fade the light out by masking, not by painting the page colour over it, so the page's
-     grain carries straight through and there is no seam where the light ends. */
+  /* Fade the light out by masking, not by painting the page colour over it, so
+     there is no seam where the light ends. */
   .app-aura {
     mask-image: linear-gradient(180deg, black 35%, transparent);
   }
@@ -857,6 +868,37 @@ html[data-theme='dark'] select {
     animation: pop-out 120ms ease-in forwards;
   }
 }
+/* Dialogs: the centred card pops in and out (its position uses the translate property, so
+   transform is free) and the overlay fades. Popover dialogs already pop through their wrapper;
+   sheets (data-sheet) keep their own edge placement. */
+@media (prefers-reduced-motion: no-preference) {
+  [role='dialog'][data-state='open']:not([data-radix-popper-content-wrapper] > *, [data-sheet]),
+  [role='alertdialog'][data-state='open'] {
+    transform-origin: top center;
+    animation: pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [role='dialog'][data-state='closed']:not([data-radix-popper-content-wrapper] > *, [data-sheet]),
+  [role='alertdialog'][data-state='closed'] {
+    transform-origin: top center;
+    animation: pop-out 120ms ease-in forwards;
+  }
+  [data-dialog-overlay][data-state='open'] {
+    animation: overlay-in 160ms ease-out;
+  }
+  [data-dialog-overlay][data-state='closed'] {
+    animation: overlay-out 120ms ease-in forwards;
+  }
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes pop-in {
   from {
     opacity: 0;
@@ -935,28 +977,20 @@ html[data-browser='brave'] .site-root .site-grain {
 }
 
 /*
- * The inbox look, everywhere in the dashboard: one grainy page with the blue light at the top,
+ * The inbox look, everywhere in the dashboard: one flat page with the blue light at the top,
  * and panels that are a faint translucent tint over it instead of solid slabs, like the
  * Experiments and Remote configs previews. The page panel and the frame (behind the sidebar)
- * carry the grain; inside the panel, surfaces become see-through. Menus and dialogs are portaled
+ * are flat; inside the panel, surfaces become see-through. Menus and dialogs are portaled
  * out of the panel, so they keep their solid colours.
  */
-.app-noise {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-html[data-theme='light'] .app-noise {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.15 0 0 0 0 0.4 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
 /* Classic blue: the light theme with the original blue frame and a white-on-blue sidebar. */
-html[data-palette='classic'] .app-frame.app-noise {
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+html[data-palette='classic'] .app-frame {
+  background-image: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
 }
 html[data-palette='classic'] .app-sidebar {
   --color-fg: #ffffff;
-  --color-fg-2: rgb(255 255 255 / 0.86);
-  --color-fg-3: rgb(255 255 255 / 0.72);
+  --color-fg-2: #ffffff;
+  --color-fg-3: rgb(255 255 255 / 0.9);
   --color-fg-4: rgb(255 255 255 / 0.55);
   --color-accent: #ffffff;
   --color-bg-subtle: rgb(255 255 255 / 0.1);
@@ -966,10 +1000,49 @@ html[data-palette='classic'] .app-sidebar {
   --color-line: rgb(255 255 255 / 0.2);
   --color-line-strong: rgb(255 255 255 / 0.3);
 }
+/* Active item: a stronger tint and a 2px white bar, so it reads on the cobalt. */
+html[data-palette='classic'] .app-sidebar a[aria-current='page'] {
+  background-color: rgb(255 255 255 / 0.24);
+  box-shadow: inset 2px 0 0 #ffffff;
+}
+/* Phones: the top bar carries the same gradient with white text. */
+@media (max-width: 1023.98px) {
+  html[data-palette='classic'] .app-topbar {
+    --color-fg: #ffffff;
+    --color-fg-2: #ffffff;
+    --color-fg-3: rgb(255 255 255 / 0.9);
+    --color-fg-4: rgb(255 255 255 / 0.7);
+    --color-accent: #ffffff;
+    --color-brand: #ffffff;
+    --color-surface-2: rgb(255 255 255 / 0.18);
+    --color-line: rgb(255 255 255 / 0.2);
+    background-image: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+  }
+}
+/* Classic: lighter-weight lines and the main action in dark ink (brand stays on the AI action). */
+html[data-palette='classic'] {
+  --color-line: #dfe3ee;
+  --color-line-strong: #c9cfdd;
+}
+html[data-palette='classic'] .btn-primary {
+  background-color: var(--color-fg);
+  color: #fff;
+}
+html[data-palette='classic'] .btn-primary:hover {
+  background-color: #1d2750;
+}
+html[data-palette='classic'] .tab-pill {
+  background-color: var(--color-surface-2);
+}
 html[data-theme='dark'] .app-panel {
   --color-bg-subtle: rgb(255 255 255 / 0.018);
   --color-surface: rgb(255 255 255 / 0.028);
   --glass-sheen: none;
+}
+/* Darker hairlines on the plain light theme so tile borders show; Classic keeps its own. */
+html[data-theme='light']:not([data-palette='classic']) {
+  --color-line: #d3dbf0;
+  --color-line-strong: #b9c5e8;
 }
 html[data-theme='light'] .app-panel {
   --color-bg-subtle: rgb(240 244 255 / 0.6);

@@ -33,6 +33,7 @@ export function PromptInput({
   header,
   chip,
   allowEmpty = false,
+  sendLabel,
   footer,
   id = 'conversation-message',
   rows = 2,
@@ -57,6 +58,8 @@ export function PromptInput({
   chip?: ReactNode;
   /** Let Send work with no typed text (a chip carries the question). */
   allowEmpty?: boolean;
+  /** Send button text; defaults to Send. */
+  sendLabel?: string;
   /** Controls shown left of Send, such as the model picker. */
   footer?: ReactNode;
   id?: string;
@@ -261,7 +264,7 @@ export function PromptInput({
           id={`${id}-hint`}
           className={cn(
             'px-1 text-2xs tabular-nums',
-            over ? 'text-danger' : near ? 'text-warn' : 'text-fg-4',
+            over ? 'text-danger' : near ? 'text-status-warn' : 'text-fg-4',
           )}
         >
           {Math.min(reserve, LIMIT) + text.length} / {LIMIT}
@@ -273,11 +276,11 @@ export function PromptInput({
           type="submit"
           size="sm"
           variant="brand"
-          aria-label="Send"
+          aria-label={sendLabel ?? 'Send'}
           disabled={busy || disabled || over || (text.trim().length < 2 && !allowEmpty)}
         >
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowUp aria-hidden />}
-          Send
+          {sendLabel ?? 'Send'}
         </Button>
       </div>
       {over ? (

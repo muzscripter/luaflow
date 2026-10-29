@@ -275,7 +275,7 @@ function ReleaseView() {
                           ) : (
                             <CircleAlert
                               aria-label="Needs attention"
-                              className="mt-0.5 size-4 shrink-0 text-warn"
+                              className="mt-0.5 size-4 shrink-0 text-status-warn"
                             />
                           )}
                           <span className={cn(check.ok ? 'text-fg-2' : 'text-fg')}>

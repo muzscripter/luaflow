@@ -1,5 +1,6 @@
 'use client';
 
+import { WINDOWS_SECURITY_HELP_TEXT } from '@luaflow/contracts';
 import { Bot, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -44,11 +45,7 @@ export function PluginInstallOptions() {
         <p className="text-xs font-medium text-fg-2">Or run the installer steps</p>
         <p className="text-xs text-fg-3">Windows (PowerShell): download, then run</p>
         <CopyBlock value={commands.windows} label="Windows install command" />
-        <p className="text-xs leading-5 text-fg-3">
-          Windows Security blocked the install? This can be a false positive. Keep Windows Security
-          enabled. Check Protection history, update security definitions and retry the official
-          download. If it stays blocked, contact shipLua support with the detection name.
-        </p>
+        <p className="text-xs leading-5 text-fg-3">{WINDOWS_SECURITY_HELP_TEXT}</p>
         <p className="text-xs text-fg-3">Mac (Terminal)</p>
         <CopyBlock value={commands.mac} label="Mac install command" />
       </div>

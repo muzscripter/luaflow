@@ -12,6 +12,7 @@ export function KpiCard({
   change,
   changeTone = 'neutral',
   spark,
+  delta,
   hint,
   className,
 }: {
@@ -21,6 +22,8 @@ export function KpiCard({
   change?: string | null | undefined;
   changeTone?: 'good' | 'bad' | 'neutral';
   spark?: number[] | undefined;
+  /** A change badge shown under the value, such as a DeltaBadge. */
+  delta?: ReactNode;
   hint?: ReactNode;
   className?: string;
 }) {
@@ -46,6 +49,7 @@ export function KpiCard({
           {change}
         </span>
       ) : null}
+      {delta}
       {hint ? <span className="text-2xs text-fg-3">{hint}</span> : null}
     </div>
   );

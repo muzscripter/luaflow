@@ -128,7 +128,7 @@ const RELEASES = [
 
 const HEALTH = [
   { title: 'Client crashes down since version 41.2', dot: 'bg-ok' },
-  { title: 'Server memory climbs on servers over 6 hours', dot: 'bg-warn' },
+  { title: 'Server memory climbs on servers over 6 hours', dot: 'bg-status-warn' },
   { title: 'Server frame rate 59.6 average', dot: 'bg-ok' },
 ];
 

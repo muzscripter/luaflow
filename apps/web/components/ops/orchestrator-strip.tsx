@@ -40,7 +40,7 @@ function StatusIcon({ status }: { status: SpecialistStatus }) {
     );
   }
   if (status === 'error') return <TriangleAlert aria-hidden className="size-3.5 text-danger" />;
-  if (status === 'denied') return <ShieldX aria-hidden className="size-3.5 text-warn" />;
+  if (status === 'denied') return <ShieldX aria-hidden className="size-3.5 text-status-warn" />;
   return <Circle aria-hidden className="size-3.5 text-fg-4" />;
 }
 
@@ -52,7 +52,7 @@ export function OrchestratorStrip({
   steps = [],
   live = false,
   title = 'Brain orchestrator',
-  description = 'One run, deterministic specialist toolkits. Nothing writes without approval.',
+  description = 'Six specialists. Nothing changes without your approval.',
   onPickSpecialist,
   selectedId,
   className,
@@ -137,13 +137,10 @@ function SpecialistTile({
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-medium text-fg">{toolkit.label}</span>
-            {selected ? (
-              <Check aria-hidden className="size-3.5 shrink-0 text-fg" />
-            ) : (
-              <StatusIcon status={progress.status} />
-            )}
+            <StatusIcon status={progress.status} />
           </span>
           <span className="mt-0.5 line-clamp-2 block text-2xs text-fg-3">{toolkit.pitch}</span>
+          {selected ? <span className="sr-only">Selected</span> : null}
           {progress.toolsUsed.length > 0 ? (
             <span className="mt-1 block truncate text-2xs text-fg-3 tabular-nums">
               {progress.toolsUsed.join(' · ')}
@@ -162,12 +159,20 @@ function SpecialistTile({
         onClick={onPick}
         className={cn(
           'w-full rounded-md px-2.5 py-2 text-left ring-1 ring-inset transition-colors',
-          'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
+          'relative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
           selected
-            ? 'bg-surface-3 ring-fg-2'
+            ? 'bg-surface-3 ring-2 ring-selected-ring'
             : 'bg-bg-subtle ring-line hover:bg-surface-2 hover:ring-line-strong',
         )}
       >
+        {selected ? (
+          <span
+            aria-hidden
+            className="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-selected-ring text-bg"
+          >
+            <Check className="size-2.5" strokeWidth={3} />
+          </span>
+        ) : null}
         {body}
       </button>
     );

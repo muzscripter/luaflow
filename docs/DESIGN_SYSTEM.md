@@ -68,3 +68,19 @@ Import all of these from `@/components/states`.
 
 Contrast meets WCAG AA in both themes, charts have a table alternative, every control is
 keyboard reachable with visible focus, color is never the only signal (arrows and labels).
+
+## Variant: Classic blue (dashboard only)
+
+Classic blue is the light theme plus `data-palette="classic"` on `<html>` (chosen in the theme
+menu). It keeps the **full cobalt sidebar** and frame (gradient `#2f5bff` to `#2346dc`) on purpose;
+the public site stays dark only. Differences from light:
+
+| Part                  | Classic blue                                               |
+| --------------------- | ---------------------------------------------------------- |
+| Sidebar text          | `fg` and `fg-2` white, `fg-3` white at 0.9                 |
+| Active nav item       | white at 0.24 plus a 2px white left bar                    |
+| Lines                 | `line` `#dfe3ee`, `line-strong` `#c9cfdd`                  |
+| Top bar and nav sheet | below `lg`, the same gradient with white text              |
+| Primary button        | dark ink (`fg`); brand blue is kept for the AI action only |
+| Settings tab pill     | `surface-2`                                                |
+| Noise layer           | none                                                       |

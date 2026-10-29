@@ -27,7 +27,7 @@ import { InsightSection } from './metrics';
 const verdictText: Record<AdVerdict, { title: string; tone: string }> = {
   lower_ad_spend: { title: 'Lower ad spend', tone: 'text-ok' },
   keep_ad_spend: { title: 'Keep the budget as it is', tone: 'text-fg' },
-  ads_carry_growth: { title: 'Ads carry growth for now', tone: 'text-warn' },
+  ads_carry_growth: { title: 'Ads carry growth for now', tone: 'text-status-warn' },
   try_small_test: { title: 'Try a small ad test', tone: 'text-accent' },
   skip_ads: { title: 'No need to pay for players yet', tone: 'text-ok' },
   collect_more_data: { title: 'Not enough players yet', tone: 'text-fg-2' },
