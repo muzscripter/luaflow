@@ -52,6 +52,18 @@ Every experience analytics page has the same four bands:
 - Numbers: thousands separators, Robux with the R$ sign, percentages with one decimal.
 - Time: UTC for daily data (say so), local time for realtime and live events.
 
+## Loading, empty, error
+
+Import all of these from `@/components/states`.
+
+- Loading: use a `Skeleton` (inside a `LoadingRegion`) for areas with a known shape, so the layout
+  does not move when data arrives. Use `LoadingState` (a spinner) only for full-page loads. The
+  region is `aria-busy` and announces loading once; skeletons carry no role.
+- Empty: `EmptyState` is `page` (no box, one sentence, one secondary button) for a view with
+  nothing in it, and `inline` inside a chart or list. `AnalyticsEmpty` is inline by default.
+- Unavailable (`UnavailableState`) is neutral: the source cannot answer. Errors use `ErrorState`.
+- Every state shows a text label; colour is never the only signal.
+
 ## Accessibility
 
 Contrast meets WCAG AA in both themes, charts have a table alternative, every control is

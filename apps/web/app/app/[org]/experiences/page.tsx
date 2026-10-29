@@ -67,7 +67,6 @@ function ExperiencesView() {
                     {active.length === 0 ? (
                       <div className="space-y-4">
                         <EmptyState
-                          brand
                           title="Add your first game"
                           action={<AddGameButton label="Add your first game" />}
                         >

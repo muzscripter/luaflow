@@ -155,7 +155,7 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
       >
         {(data) =>
           data.population === 0 ? (
-            <AnalyticsEmpty reason="no_events" projectId={projectId} />
+            <AnalyticsEmpty reason="no_events" projectId={projectId} variant="page" />
           ) : (
             <DistributionView data={data} />
           )

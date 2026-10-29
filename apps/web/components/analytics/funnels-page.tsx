@@ -568,7 +568,7 @@ function FunnelResult({
   if (empty) {
     if (sdkPending) return <ChartSkeleton height={220} />;
     if (sdk && (sdk.stage === 'no_key' || sdk.stage === 'waiting_for_first_event')) {
-      return <AnalyticsEmpty reason="no_sdk" projectId={projectId} />;
+      return <AnalyticsEmpty reason="no_sdk" projectId={projectId} variant="page" />;
     }
     if (sdk?.stage === 'receiving_test_events') {
       return (

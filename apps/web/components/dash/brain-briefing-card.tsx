@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { DashCard } from './card';
 import { InlineEmpty } from './empty';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 import type { DashState } from './state';
 import { StatusLivePill, type StatusLiveTone } from './status-live-pill';
@@ -69,14 +70,14 @@ export function BrainBriefingCard({
       bodyClassName="space-y-4"
     >
       {state === 'loading' ? (
-        <div role="status" aria-label="Loading briefing" className="space-y-3">
+        <LoadingRegion label="Loading briefing" className="space-y-3">
           <Skeleton className="h-6 w-3/4" />
           <Skeleton lines={3} />
           <div className="flex gap-2">
             <Skeleton className="h-8 w-24" />
             <Skeleton className="h-8 w-24" />
           </div>
-        </div>
+        </LoadingRegion>
       ) : state !== 'ready' ? (
         <InlineEmpty
           title={stateTitle}

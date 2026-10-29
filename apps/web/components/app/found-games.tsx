@@ -13,7 +13,6 @@ import { InfoTip } from '@/components/dash/hint';
 import { ConnectPreview } from '@/components/experience/previews';
 import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { StatusDot } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys, useConnections } from '@/lib/queries';
@@ -155,10 +154,7 @@ function FoundCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay: Math.min(index, 10) * 0.05, ease: [0.16, 1, 0.3, 1] }}
     >
-      <CardSpotlight
-        radius={260}
-        className="h-full overflow-hidden rounded-xl border-0 p-0 shadow-panel"
-      >
+      <div className="h-full overflow-hidden rounded-xl bg-surface shadow-panel hairline">
         <div className="relative z-20 flex h-full flex-col">
           <div className="relative aspect-[16/9] overflow-hidden bg-surface-2">
             {item.iconUrl ? (
@@ -237,7 +233,7 @@ function FoundCard({
             </div>
           </div>
         </div>
-      </CardSpotlight>
+      </div>
     </motion.li>
   );
 }
@@ -246,7 +242,7 @@ function FoundCard({
 function NoAccount() {
   const { can } = useOrg();
   return (
-    <CardSpotlight radius={420} className="overflow-hidden rounded-xl border-0 p-0 shadow-panel">
+    <div className="overflow-hidden rounded-xl bg-surface shadow-panel hairline">
       <div className="relative z-20 grid gap-6 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-center">
         <div>
           <h2 className="text-lg font-semibold tracking-[-0.01em]">
@@ -269,7 +265,7 @@ function NoAccount() {
           <ConnectPreview />
         </div>
       </div>
-    </CardSpotlight>
+    </div>
   );
 }
 
