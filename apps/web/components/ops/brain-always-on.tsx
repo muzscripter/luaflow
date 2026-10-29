@@ -60,7 +60,7 @@ export function BrainAlwaysOn({ className }: { className?: string }) {
     void queryClient.invalidateQueries({ queryKey: libraryKeys.scheduled(org.id) });
   }
 
-  async function turnOn() {
+  function turnOn() {
     if (watcher) {
       updateAgent.mutate(
         {
@@ -111,10 +111,7 @@ export function BrainAlwaysOn({ className }: { className?: string }) {
       aria-labelledby="brain-always-on-title"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Radio
-          aria-hidden
-          className={cn('size-3.5', active ? 'text-ok' : 'text-fg-3')}
-        />
+        <Radio aria-hidden className={cn('size-3.5', active ? 'text-ok' : 'text-fg-3')} />
         <h2 id="brain-always-on-title" className="text-sm font-medium text-fg">
           Always on
         </h2>
@@ -131,7 +128,7 @@ export function BrainAlwaysOn({ className }: { className?: string }) {
               variant={active ? 'ghost' : 'primary'}
               disabled={busy || agents.isPending}
               aria-pressed={active}
-              onClick={() => (active ? pause() : void turnOn())}
+              onClick={() => (active ? pause() : turnOn())}
             >
               {busy ? (
                 <Loader2 className="animate-spin" aria-hidden />
@@ -205,7 +202,10 @@ export function BrainMonitoringHistory({ className }: { className?: string }) {
     <div className={cn('space-y-3', className)}>
       <BrainAlwaysOn />
       <section aria-labelledby="brain-monitor-history" className="space-y-2">
-        <h2 id="brain-monitor-history" className="text-2xs font-medium tracking-wide text-fg-3 uppercase">
+        <h2
+          id="brain-monitor-history"
+          className="text-2xs font-medium tracking-wide text-fg-3 uppercase"
+        >
           Recent always-on runs
         </h2>
         {runs.isPending ? (
