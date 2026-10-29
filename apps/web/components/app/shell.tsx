@@ -4,6 +4,7 @@ import { PendingBetaNotice } from '@/components/billing/pending-beta-notice';
 import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Dialog, Tooltip } from 'radix-ui';
+import { DialogOverlay } from '@/components/ui/dialog';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
@@ -119,8 +120,9 @@ function Frame({ children }: { children: ReactNode }) {
       )}
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 lg:hidden" />
+          <DialogOverlay className="lg:hidden" />
           <Dialog.Content
+            data-sheet=""
             onCloseAutoFocus={returnFocus}
             aria-describedby={undefined}
             className="app-frame app-noise app-sidebar fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-frame lg:hidden"

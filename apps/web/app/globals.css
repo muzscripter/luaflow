@@ -857,6 +857,37 @@ html[data-theme='dark'] select {
     animation: pop-out 120ms ease-in forwards;
   }
 }
+/* Dialogs: the centred card pops in and out (its position uses the translate property, so
+   transform is free) and the overlay fades. Popover dialogs already pop through their wrapper;
+   sheets (data-sheet) keep their own edge placement. */
+@media (prefers-reduced-motion: no-preference) {
+  [role='dialog'][data-state='open']:not([data-radix-popper-content-wrapper] > *, [data-sheet]),
+  [role='alertdialog'][data-state='open'] {
+    transform-origin: top center;
+    animation: pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [role='dialog'][data-state='closed']:not([data-radix-popper-content-wrapper] > *, [data-sheet]),
+  [role='alertdialog'][data-state='closed'] {
+    transform-origin: top center;
+    animation: pop-out 120ms ease-in forwards;
+  }
+  [data-dialog-overlay][data-state='open'] {
+    animation: overlay-in 160ms ease-out;
+  }
+  [data-dialog-overlay][data-state='closed'] {
+    animation: overlay-out 120ms ease-in forwards;
+  }
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes pop-in {
   from {
     opacity: 0;
