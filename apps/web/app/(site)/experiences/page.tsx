@@ -4,11 +4,9 @@ import Link from 'next/link';
 import { ExperienceStage } from '@/components/site/experience-stage';
 import { Button } from '@/components/ui/button';
 import { getExampleGames } from '@/lib/example-games';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Experiences',
-  description: 'Popular Roblox games right now, with live player counts from Roblox.',
-};
+export const metadata: Metadata = pageMetadata('experiences');
 
 export default async function ExperiencesPage() {
   const examples = await getExampleGames();
