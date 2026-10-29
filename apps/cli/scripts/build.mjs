@@ -18,7 +18,7 @@ export async function bundle() {
     bundle: true,
     platform: 'node',
     format: 'esm',
-    target: 'node22',
+    target: 'node20',
     write: false,
     legalComments: 'none',
     banner: { js: '#!/usr/bin/env node' },
