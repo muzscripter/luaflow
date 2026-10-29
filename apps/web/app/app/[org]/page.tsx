@@ -544,7 +544,7 @@ function Attention({ items }: { items: AttentionItemDto[] }) {
                   aria-hidden
                   className={cn(
                     'mt-1.5 size-2 shrink-0 rounded-full',
-                    item.level === 'critical' ? 'bg-danger' : 'bg-warn',
+                    item.level === 'critical' ? 'bg-danger' : 'bg-status-warn',
                   )}
                 />
                 <span className="min-w-0 flex-1">

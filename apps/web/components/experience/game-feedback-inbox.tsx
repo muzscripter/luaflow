@@ -223,7 +223,7 @@ function FeedbackRow({
         <p className="mt-1.5 flex flex-wrap items-center gap-2 text-2xs text-fg-3">
           <Tag>{item.category}</Tag>
           {item.rating !== null ? <Rating value={item.rating} /> : null}
-          {item.environment === 'TEST' ? <Tag className="text-warn">Test</Tag> : null}
+          {item.environment === 'TEST' ? <Tag className="text-status-warn">Test</Tag> : null}
           <span title={`Player ${item.player}`} className="font-mono">
             {item.player}
           </span>

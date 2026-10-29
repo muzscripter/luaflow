@@ -116,7 +116,7 @@ function Callout({ tone, children }: { tone: 'warn' | 'plain'; children: ReactNo
     <div
       className={cn(
         'space-y-3 rounded-md p-3 text-sm hairline',
-        tone === 'warn' ? 'bg-warn/10' : 'bg-bg-subtle',
+        tone === 'warn' ? 'bg-status-warn/10' : 'bg-bg-subtle',
       )}
     >
       {children}
@@ -269,7 +269,7 @@ function CreateToken({
 
   return (
     <>
-      <p className="text-xs text-warn">
+      <p className="text-xs text-status-warn">
         Copy the token now. shipLua keeps only a fingerprint, so it is shown this once.
       </p>
       <Steps steps={installSteps(client.id, shell, created.mcpUrl, created.secret)} />
@@ -558,7 +558,7 @@ export function AiToolsPanel() {
                         className={cn(
                           'flex items-center gap-1.5',
                           state.tone === 'ok' && 'text-fg',
-                          state.tone === 'warn' && 'text-warn',
+                          state.tone === 'warn' && 'text-status-warn',
                           state.tone === 'idle' && 'text-fg-3',
                         )}
                       >
@@ -613,7 +613,7 @@ export function AiToolsPanel() {
                             className={cn(
                               'text-xs',
                               token.status !== 'ACTIVE' && token.lastRejectedAt
-                                ? 'text-warn'
+                                ? 'text-status-warn'
                                 : 'text-fg-3',
                             )}
                           >

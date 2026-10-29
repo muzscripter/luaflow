@@ -130,7 +130,7 @@ function PlanPanel({ data }: { data: BillingOverviewDto }) {
     >
       <PlanSummary data={data} />
       {data.status === 'PAST_DUE' && data.graceEndsAt ? (
-        <p className="mt-3 text-sm text-warn">
+        <p className="mt-3 text-sm text-status-warn">
           The plan stays on until {shortDate(data.graceEndsAt)} while you update your card.
         </p>
       ) : null}

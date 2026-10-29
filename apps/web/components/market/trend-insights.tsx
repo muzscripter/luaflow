@@ -79,7 +79,7 @@ export function TrendInsightsPage() {
 const STAGE_TONE: Record<TrendStage, string> = {
   emerging: 'bg-brand/15 text-brand',
   growing: 'bg-ok/12 text-ok',
-  peaking: 'bg-warn/12 text-warn',
+  peaking: 'bg-status-warn/12 text-status-warn',
   dying: 'bg-danger/10 text-danger',
 };
 

@@ -30,7 +30,7 @@ export function StatusDot({
 }) {
   const color = {
     ok: 'bg-ok',
-    warn: 'bg-warn',
+    warn: 'bg-status-warn',
     danger: 'bg-danger',
     idle: 'bg-fg-3',
     accent: 'bg-accent',

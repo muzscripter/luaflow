@@ -41,7 +41,7 @@ export function ExpHeader({
 
 const TONE_TEXT: Record<Tone, string> = {
   ok: 'text-ok',
-  warn: 'text-warn',
+  warn: 'text-status-warn',
   danger: 'text-danger',
   idle: 'text-fg-2',
   accent: 'text-fg',

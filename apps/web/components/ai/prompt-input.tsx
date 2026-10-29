@@ -248,7 +248,7 @@ export function PromptInput({
           id={`${id}-hint`}
           className={cn(
             'px-1 text-2xs tabular-nums',
-            near ? 'text-warn' : 'text-fg-4',
+            near ? 'text-status-warn' : 'text-fg-4',
             near || hint ? 'hidden sm:inline' : 'sr-only',
           )}
         >

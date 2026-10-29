@@ -48,7 +48,7 @@ function SignalRow({ signal }: { signal: InsightSignalDto }) {
           aria-hidden
           className={cn(
             'mt-1.5 size-2 shrink-0 rounded-full',
-            signal.level === 'warning' ? 'bg-warn' : 'bg-fg-4',
+            signal.level === 'warning' ? 'bg-status-warn' : 'bg-fg-4',
           )}
         />
         <div className="min-w-0 flex-1">

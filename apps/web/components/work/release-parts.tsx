@@ -24,10 +24,10 @@ function segmentOf(task: TaskSummaryDto): Segment {
 }
 
 const SEGMENT_CLASS: Record<Segment, string> = {
-  done: 'bg-fg-2',
-  active: 'bg-accent/70',
+  done: 'bg-status-done',
+  active: 'bg-status-active/70',
   open: 'bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
-  blocked: 'bg-warn/80',
+  blocked: 'bg-status-blocked/80',
 };
 
 const SEGMENT_LABEL: Record<Segment, string> = {
@@ -129,7 +129,11 @@ export function TargetDate({ release }: { release: ReleaseDto }) {
   return (
     <span>
       Target {formatDay(release.targetDate)},{' '}
-      <span className={cn(days < 0 ? 'text-danger' : days <= 3 ? 'text-warn' : undefined)}>
+      <span
+        className={cn(
+          days < 0 ? 'text-status-overdue' : days <= 3 ? 'text-status-warn' : undefined,
+        )}
+      >
         {when}
       </span>
     </span>
