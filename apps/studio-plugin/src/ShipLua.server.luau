@@ -170,12 +170,15 @@ local function isNewer(remote: string, current: string): boolean
 	return false
 end
 
+-- Studio sessions run for days: look again every few hours, not only when the plugin loads.
+local UPDATE_CHECK_SECONDS = 4 * 60 * 60
+
 local function checkForUpdate()
 	local latest = Api.getJson(string.gsub(Config.siteBase, "/+$", "") .. "/studio/version")
 	if type(latest) ~= "table" or type(latest.version) ~= "string" then
 		return
 	end
-	if not isNewer(latest.version, Config.version) then
+	if not isNewer(latest.version, Config.version) or (update and update.version == latest.version) then
 		return
 	end
 	local install = if type(latest.install) == "table" then latest.install else {}
@@ -1452,4 +1455,9 @@ end
 
 render()
 task.spawn(checkSignedIn)
-task.spawn(checkForUpdate)
+task.spawn(function()
+	while true do
+		checkForUpdate()
+		task.wait(UPDATE_CHECK_SECONDS)
+	end
+end)

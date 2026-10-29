@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { THEME_KEY as KEY } from './theme-script';
+import { THEME_KEY as KEY, themeCookie } from './theme-script';
 
 /*
  * The dashboard's light or dark look, chosen per browser. The choice is stored in localStorage
@@ -57,6 +57,8 @@ export function useTheme(): {
     } catch {
       // Storage off: the choice lasts for this page only.
     }
+    // The server reads the cookie to render the next page in this theme from the first paint.
+    document.cookie = themeCookie(next);
     document.documentElement.dataset.theme = resolve(next);
     window.dispatchEvent(new Event(EVENT));
   }, []);

@@ -23,7 +23,7 @@ const PENDING_KEY = 'lf:pending-join';
 export function JoinStudio() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const me = useMe();
+  const me = useMe({ publicPage: true });
   const fragmentToken = useFragmentToken();
   const token = usePendingToken(fragmentToken);
   const [pending, setPending] = useState(false);
