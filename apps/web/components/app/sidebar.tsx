@@ -13,6 +13,7 @@ import {
   ChevronRight,
   CircleHelp,
   Compass,
+  ListChecks,
   CreditCard,
   Download,
   FileText,
@@ -43,6 +44,7 @@ import { useInboxUnread } from '@/lib/inbox';
 import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openTour } from './onboarding-tour';
+import { showSetupSteps } from './setup-checklist';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
@@ -694,7 +696,7 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
 
 /** Linear's "?" menu: help, what's new, status and reporting a problem, in one place. */
 function HelpMenu({ rail }: { rail: boolean }) {
-  const { href } = useOrg();
+  const { org, href } = useOrg();
   return (
     <DropdownMenu.Root>
       <Hint label="Help" side={rail ? 'right' : 'top'}>
@@ -737,6 +739,10 @@ function HelpMenu({ rail }: { rail: boolean }) {
           <DropdownMenu.Item className={menuItem} onSelect={() => openTour()}>
             <Compass className="size-3.5" aria-hidden />
             Take the tour
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => showSetupSteps(org.id)}>
+            <ListChecks className="size-3.5" aria-hidden />
+            Show setup steps
           </DropdownMenu.Item>
           <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
             <Bug className="size-3.5" aria-hidden />
