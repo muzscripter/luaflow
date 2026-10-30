@@ -21,8 +21,8 @@ export const buttonVariants = cva(
       size: {
         sm: 'h-7 px-2.5 text-xs',
         md: 'h-8 px-3 text-sm',
-        lg: 'h-10 px-4 text-[14px]',
-        icon: 'size-8',
+        lg: 'h-10 px-4 text-sm',
+        icon: 'touch-hit size-8',
       },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },

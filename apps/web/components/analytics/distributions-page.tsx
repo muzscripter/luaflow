@@ -257,11 +257,10 @@ function DistributionView({
   const fmt = (v: number | null) => formatMetricValue(meta.unit, v);
   return (
     <div className="space-y-4">
-      <KpiRow className="lg:grid-cols-6">
+      <KpiRow source="sdk" className="lg:grid-cols-6">
         <KpiCard
           label="Median"
           value={fmt(pct.p50)}
-          source="sdk"
           delta={
             <DeltaBadge
               value={scope === 'per_day' ? computeDelta(pct.p50, previous?.percentiles.p50) : null}
