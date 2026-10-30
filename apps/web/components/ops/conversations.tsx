@@ -67,6 +67,7 @@ import {
 } from '@/components/ops/conversation-menu';
 import { runDurationMs, traceStep } from '@/components/ops/run-view';
 import type { SpecialistToolkit } from '@/components/ops/specialist-toolkits';
+import { BrainTaskStarters } from '@/components/ops/brain-task-starters';
 import { OrchestratorStrip } from '@/components/ops/orchestrator-strip';
 import { ThinkingTrace, type TraceStep } from '@/components/ai/thinking-trace';
 import { useActiveProject } from '@/lib/active-project';
@@ -643,6 +644,9 @@ function NewConversation({
                   />
                 ))}
               </div>
+            ) : null}
+            {context.projectId ? (
+              <BrainTaskStarters disabled={start.isPending} onPick={(text) => send(text)} />
             ) : null}
           </div>
         ) : (

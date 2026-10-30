@@ -14,6 +14,7 @@ import {
   Timeline,
   type TimelineItem,
 } from '@/components/dash';
+import { PlaybookTopIdeas } from '@/components/playbook/top-ideas';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { isActiveRun, useAgentRuns, useAgents } from '@/lib/agents';
@@ -153,6 +154,7 @@ function OverviewBriefing({ selected }: { selected: InsightMetricId }) {
       headline={briefing.headline}
       explanation={briefing.explanation}
       actions={briefing.actions}
+      footer={<PlaybookTopIdeas projectId={project.id} playbookHref={gameHref('playbook')} />}
       state={center.isPending || !data ? 'loading' : 'ready'}
       status={
         center.isPending

@@ -32,6 +32,8 @@ export interface BrainBriefingCardProps {
   stateTitle?: string;
   stateDetail?: ReactNode;
   stateAction?: ReactNode;
+  /** Shown under the chart when ready, e.g. the game's top Playbook ideas. */
+  footer?: ReactNode;
   className?: string;
 }
 
@@ -49,6 +51,7 @@ export function BrainBriefingCard({
   stateTitle = 'No briefing yet',
   stateDetail,
   stateAction,
+  footer,
   className,
 }: BrainBriefingCardProps) {
   const shown = actions.slice(0, 3);
@@ -114,6 +117,7 @@ export function BrainBriefingCard({
             </ul>
           ) : null}
           {chart ? <div className="min-w-0 border-t border-line pt-4">{chart}</div> : null}
+          {footer}
         </>
       )}
     </DashCard>

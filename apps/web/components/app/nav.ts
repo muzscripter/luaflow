@@ -1,6 +1,5 @@
 import {
   BookOpen,
-  Bot,
   Cable,
   CreditCard,
   CalendarRange,
@@ -54,7 +53,6 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Studio',
     items: [
-      { path: '/operations', label: 'Agents and approvals', icon: Bot },
       { path: '/team', label: 'Team', icon: Users },
       { path: '/integrations', label: 'Integrations', icon: Cable },
       { path: '/logs', label: 'Logs', icon: ScrollText },

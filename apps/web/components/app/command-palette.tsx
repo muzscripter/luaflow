@@ -2,6 +2,7 @@
 
 import { Command, defaultFilter } from 'cmdk';
 import {
+  Bot,
   Boxes,
   Clock,
   CornerDownLeft,
@@ -251,6 +252,14 @@ export function CommandPalette() {
                   onSelect={() => go(href('/ai?tab=library'))}
                 >
                   Search the library
+                </Item>
+                <Item
+                  value="act:specialists"
+                  keywords={['agents', 'approvals', 'specialists', 'scheduled', 'runs', 'brain']}
+                  icon={icon(Bot)}
+                  onSelect={() => go(href('/ai?tab=specialists'))}
+                >
+                  Brain specialists and runs
                 </Item>
                 <Item
                   value="act:sidebar"

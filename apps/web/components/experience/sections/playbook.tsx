@@ -186,9 +186,12 @@ function FillPanel({
         </li>
         <li className="flex gap-2">
           <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
-          <span>
+          <span className="min-w-0 flex-1">
             <b className="font-medium text-fg">Fill in with AI</b> reads what shipLua knows about
             the game and suggests the rest, then asks you about what it can’t tell.
+            <span className="mt-2 block">
+              <AskAiButton question={FILL} projectId={data.project.id} children="Fill in with AI" />
+            </span>
           </span>
         </li>
         <li className="flex gap-2">
@@ -222,12 +225,7 @@ export function PlaybookPage() {
     <SectionPage
       title="Playbook"
       description="What to work on next, from your Roblox numbers and proven design ideas. Ideas only show when they fit your game."
-      actions={
-        <div className="flex flex-wrap gap-2">
-          <AskAiButton question={FILL} projectId={project.id} children="Fill in with AI" />
-          <AskAiButton question={ASK} projectId={project.id} children="Ask the agent" />
-        </div>
-      }
+      actions={<AskAiButton question={ASK} projectId={project.id} children="Ask Brain" />}
     >
       <QueryState
         query={check}
