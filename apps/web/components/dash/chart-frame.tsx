@@ -2,6 +2,7 @@
 
 import { Maximize2, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
+import { Button } from '@/components/ui/button';
 import { DialogOverlay } from '@/components/ui/dialog';
 import { type ReactNode, useState } from 'react';
 import { cn } from '@/lib/cn';
@@ -112,6 +113,8 @@ function DataTableView({ table }: { table: ChartTable }) {
 const TEXT_BUTTON =
   'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-2xs text-fg-3 hover:bg-surface-2 hover:text-fg aria-pressed:text-fg';
 
+const ICON_BUTTON = 'size-6 rounded-sm text-fg-3';
+
 /**
  * The frame around every chart: header with title, toolbar and toggles; legend; then the chart,
  * its table, or a compact state line. The focus toggle shows the same chart full-viewport.
@@ -165,15 +168,16 @@ export function ChartFrame({
           {toolbar}
           {tableToggle}
           {expandable && ready ? (
-            <button
-              type="button"
-              className={TEXT_BUTTON}
+            <Button
+              variant="ghost"
+              size="icon"
+              className={ICON_BUTTON}
               onClick={() => setExpanded(true)}
               aria-label="Focus chart"
               title="Focus chart"
             >
               <Maximize2 aria-hidden className="size-3" />
-            </button>
+            </Button>
           ) : null}
         </div>
       </figcaption>
@@ -201,8 +205,10 @@ export function ChartFrame({
                 <div className="flex items-center gap-1">
                   {toolbar}
                   {tableToggle}
-                  <Dialog.Close className={TEXT_BUTTON} aria-label="Close">
-                    <X aria-hidden className="size-3.5" />
+                  <Dialog.Close asChild>
+                    <Button variant="ghost" size="icon" className={ICON_BUTTON} aria-label="Close">
+                      <X aria-hidden className="size-3.5" />
+                    </Button>
                   </Dialog.Close>
                 </div>
               </div>
