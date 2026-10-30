@@ -1,7 +1,5 @@
 import {
   Activity,
-  AlertTriangle,
-  BarChart3,
   CalendarClock,
   Cable,
   Compass,
@@ -36,10 +34,8 @@ const ICONS: Record<string, LucideIcon> = {
   explore: Compass,
   funnels: Filter,
   engagement: Repeat,
-  distributions: BarChart3,
   monetization: Coins,
   health: HeartPulse,
-  anomalies: AlertTriangle,
   segments: Users,
   experiments: FlaskConical,
   configs: SlidersHorizontal,
@@ -89,13 +85,20 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
 /** Extra words for command search. The visible label stays the menu name. */
 export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   funnels: ['funnel', 'funnels', 'conversion', 'drop-off', 'drop off'],
-  explore: ['query', 'metric', 'chart'],
+  explore: [
+    'query',
+    'metric',
+    'chart',
+    'distribution',
+    'distributions',
+    'percentile',
+    'histogram',
+    'player spread',
+  ],
   realtime: ['live', 'events', 'debugger'],
   engagement: ['retention', 'session'],
-  distributions: ['distribution', 'distributions', 'percentile', 'histogram'],
   monetization: ['revenue', 'robux', 'purchase'],
-  health: ['crash', 'memory', 'fps'],
-  anomalies: ['alert', 'spike'],
+  health: ['crash', 'memory', 'fps', 'anomalies', 'anomaly', 'alert', 'spike'],
   integration: ['sdk', 'ingest', 'connect'],
 };
 
