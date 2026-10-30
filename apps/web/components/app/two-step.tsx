@@ -224,8 +224,8 @@ function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: stri
               )}
             >
               {status.recoveryCodesRemaining} recovery code
-              {status.recoveryCodesRemaining === 1 ? '' : 's'} left
-              {status.recoveryCodesRemaining <= 3 ? '. Make new ones soon.' : ''}
+              {status.recoveryCodesRemaining === 1 ? '' : 's'} left.
+              {status.recoveryCodesRemaining <= 3 ? ' Make new ones soon.' : ''}
               {privileged ? ' Required while you are an owner or admin.' : ''}
             </p>
           </div>
