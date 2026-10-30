@@ -86,7 +86,7 @@ export function FunnelPlacement({
             <LearnMore href="/docs/ai-setup" />
           </p>
           <Button asChild size="sm" variant="secondary" className="mt-3">
-            <Link href={href('/settings?tab=studio#ai-tools')}>Open Settings › AI tools</Link>
+            <Link href={href('/settings?tab=ai#ai-tools')}>Open Settings › AI tools</Link>
           </Button>
         </div>
       )}
