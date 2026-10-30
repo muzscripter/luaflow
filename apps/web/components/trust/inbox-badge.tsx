@@ -17,7 +17,7 @@ export function InboxBadge() {
   const count = useInboxCount();
   if (count === 0) return null;
   return (
-    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-accent tabular-nums">
+    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-fg tabular-nums">
       <span className="sr-only">Needs you: </span>
       {count > 99 ? '99+' : count}
     </span>

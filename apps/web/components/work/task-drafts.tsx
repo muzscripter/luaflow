@@ -371,18 +371,19 @@ function MinimizeToggle({
   label: string;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon"
       aria-expanded={!collapsed}
       aria-label={collapsed ? `Expand proposal: ${label}` : `Minimize proposal: ${label}`}
       onClick={onToggle}
-      className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-fg-3 hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      className="size-5 rounded-sm text-fg-3 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent"
     >
       <ChevronDown
         aria-hidden
         className={cn('size-3.5 transition-transform duration-200', collapsed && '-rotate-90')}
       />
-    </button>
+    </Button>
   );
 }
 
