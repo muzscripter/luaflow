@@ -71,7 +71,7 @@ function OperationsView() {
         }
         help={{
           title: 'Brain and approvals',
-          body: 'Brain reads what you allow and propose changes. A person approves every task or plan before it exists. Scheduled runs live on the Scheduled tab.',
+          body: 'Brain reads what you allow and proposes changes. A person approves every task or plan before it exists. Scheduled runs live on the Scheduled tab.',
           href: '/docs/agents',
         }}
         actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}

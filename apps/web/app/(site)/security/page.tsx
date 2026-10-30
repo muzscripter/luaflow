@@ -200,8 +200,9 @@ export default async function SecurityPage() {
         <p>
           Today shipLua is read-only: it reviews exports you upload. Future features that can change
           a game will require explicit approval from a person in your workspace for every change,
-          and Brain will never be able to approve their own work or raise their own permissions.
-          Prices will never be changed automatically.
+          and all AI agents (Brain, the MCP, CLI and Studio coding agents, and third-party AI tools)
+          will never be able to approve their own work or raise their own permissions. Prices will
+          never be changed automatically.
         </p>
         <h2>Reporting a vulnerability</h2>
         <p>
