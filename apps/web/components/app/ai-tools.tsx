@@ -39,6 +39,7 @@ import {
   type Shell,
   type Step,
 } from '@/lib/mcp-setup';
+import { AiSetupSteps } from '@/components/app/ai-setup-steps';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const tokensKey = (orgId: string) => ['orgs', orgId, 'agent-tokens'] as const;
@@ -188,7 +189,7 @@ function Trouble({ client, mcpUrl }: { client: Client; mcpUrl: string }) {
   );
 }
 
-function CreateToken({
+export function CreateToken({
   client,
   shell,
   tokens,
@@ -509,7 +510,8 @@ export function AiToolsPanel() {
   const tokens = useQuery({
     queryKey: tokensKey(org.id),
     queryFn: () => apiFetch<AgentTokenListDto>(`/orgs/${org.id}/agent-tokens`),
-    // While a client is open, watch for calls so the card can say it connected.
+    // While a client is open, watch for calls so the card can say it connected. The setup steps
+    // above poll on their own schedule and stop after five minutes.
     refetchInterval: open ? 4000 : false,
   });
   const revoke = useMutation({
@@ -528,138 +530,161 @@ export function AiToolsPanel() {
         description="Let your coding agent read this studio’s tasks, updates, LiveOps events and code review findings while it works on your game. Anything it proposes waits for you."
       >
         <div className="space-y-5">
-          <CliAiMode />
           <div className="flex flex-wrap items-center gap-2 text-xs text-fg-3">
             <span id="ai-tools-shell">Commands for</span>
             <ShellToggle shell={shell} onChange={setShell} />
           </div>
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {CLIENTS.map((c) => {
-              const state = connectionLabel(connectionOf(c, items));
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    aria-expanded={open === c.id}
-                    onClick={() => setOpen(open === c.id ? null : c.id)}
-                    className={cn(
-                      'flex h-full w-full flex-col rounded-lg bg-bg-subtle p-3.5 text-left hairline transition-[box-shadow,background-color] duration-200 hover:bg-surface-2',
-                      'hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_35%,transparent),0_8px_20px_-12px_color-mix(in_srgb,var(--color-accent)_35%,transparent)]',
-                      'focus-visible:shadow-[0_0_0_1px_var(--color-accent)] motion-reduce:transition-none',
-                      open === c.id &&
-                        'bg-surface-2 shadow-[0_0_0_1px_var(--color-accent),0_8px_20px_-12px_color-mix(in_srgb,var(--color-accent)_40%,transparent)]',
-                    )}
-                  >
-                    <span className="text-sm font-medium text-fg">{c.name}</span>
-                    <span className="mt-0.5 text-xs text-fg-3">{c.description}</span>
-                    <span className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-fg-2">{c.method}</span>
-                      <span
+          <AiSetupSteps
+            shell={shell}
+            tokens={items}
+            renderToken={(c) => (
+              <CreateToken
+                key={c.id}
+                client={c}
+                shell={shell}
+                tokens={items}
+                onDone={() => void queryClient.invalidateQueries({ queryKey: tokensKey(org.id) })}
+              />
+            )}
+          />
+          <details className="rounded-lg hairline">
+            <summary className="cursor-pointer px-3.5 py-3 text-sm font-medium text-fg">
+              Advanced: tokens, own key, all tools
+            </summary>
+            <div className="space-y-5 p-3.5 pt-1">
+              <CliAiMode />
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {CLIENTS.map((c) => {
+                  const state = connectionLabel(connectionOf(c, items));
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        aria-expanded={open === c.id}
+                        onClick={() => setOpen(open === c.id ? null : c.id)}
                         className={cn(
-                          'flex items-center gap-1.5',
-                          state.tone === 'ok' && 'text-fg',
-                          state.tone === 'warn' && 'text-status-warn',
-                          state.tone === 'idle' && 'text-fg-3',
+                          'flex h-full w-full flex-col rounded-lg bg-bg-subtle p-3.5 text-left hairline transition-[box-shadow,background-color] duration-200 hover:bg-surface-2',
+                          'hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_35%,transparent),0_8px_20px_-12px_color-mix(in_srgb,var(--color-accent)_35%,transparent)]',
+                          'focus-visible:shadow-[0_0_0_1px_var(--color-accent)] motion-reduce:transition-none',
+                          open === c.id &&
+                            'bg-surface-2 shadow-[0_0_0_1px_var(--color-accent),0_8px_20px_-12px_color-mix(in_srgb,var(--color-accent)_40%,transparent)]',
                         )}
                       >
-                        <StatusDot tone={state.tone} />
-                        {state.text}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {client && tokens.data ? (
-            <ClientPanel
-              key={client.id}
-              client={client}
-              shell={shell}
-              tokens={items}
-              mcpUrl={tokens.data.mcpUrl}
-              onClose={() => setOpen(null)}
-            />
-          ) : null}
-          <QueryState query={tokens} loading={<LoadingState />}>
-            {(data) =>
-              data.items.length === 0 ? (
-                <p className="text-sm text-fg-3">
-                  Tokens are personal: a tool sees what you can see, and stops working if your role
-                  changes or you leave the studio.
-                </p>
-              ) : (
-                <div>
-                  <h3 className="mb-1 text-xs text-fg-3">Your tokens</h3>
-                  <ul className="divide-y divide-line border-t border-line">
-                    {data.items.map((token) => (
-                      <li key={token.id} className="flex items-center gap-3 py-3 last:pb-0">
-                        <div className="min-w-0 flex-1 text-sm">
-                          <p className="flex items-center gap-2 text-fg">
-                            <span
-                              className={cn('truncate', token.status !== 'ACTIVE' && 'text-fg-3')}
-                            >
-                              {token.label}
-                            </span>
-                            <Tag>
-                              {token.status === 'ACTIVE'
-                                ? SCOPE_LABEL[token.scope]
-                                : token.status === 'REVOKED'
-                                  ? 'Revoked'
-                                  : 'Expired'}
-                            </Tag>
-                          </p>
-                          <p
+                        <span className="text-sm font-medium text-fg">{c.name}</span>
+                        <span className="mt-0.5 text-xs text-fg-3">{c.description}</span>
+                        <span className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="text-fg-2">{c.method}</span>
+                          <span
                             className={cn(
-                              'text-xs',
-                              token.status !== 'ACTIVE' && token.lastRejectedAt
-                                ? 'text-status-warn'
-                                : 'text-fg-3',
+                              'flex items-center gap-1.5',
+                              state.tone === 'ok' && 'text-fg',
+                              state.tone === 'warn' && 'text-status-warn',
+                              state.tone === 'idle' && 'text-fg-3',
                             )}
                           >
-                            {tokenNote(token)}
-                          </p>
-                        </div>
-                        {token.status === 'ACTIVE' ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={revoke.isPending && revoke.variables === token.id}
-                            onClick={() => {
-                              void confirm({
-                                title: `Revoke “${token.label}”?`,
-                                description:
-                                  'The tool using it stops working at once. Remove shipLua from that tool too.',
-                                confirmLabel: 'Revoke',
-                                tone: 'danger',
-                              }).then((ok) => {
-                                if (ok) revoke.mutate(token.id);
-                              });
-                            }}
-                          >
-                            Revoke
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            }
-          </QueryState>
-          <div>
-            <h3 className="mb-1 text-xs text-fg-3">Work log</h3>
-            <p className="mb-2 text-sm text-fg-3">
-              With a token that can propose, your agent logs what you ask it to do on the Work log
-              page, so you can resume or archive it later.
-            </p>
-            <AutoTasksSetting />
-          </div>
-          <p className="text-xs text-fg-3">
-            Sign-in with OAuth for MCP is not available yet, so every client uses a token you can
-            revoke here. Revoking stops the token at once; to tidy up, also remove shipLua from the
-            tool (open its card for the steps).
-          </p>
+                            <StatusDot tone={state.tone} />
+                            {state.text}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {client && tokens.data ? (
+                <ClientPanel
+                  key={client.id}
+                  client={client}
+                  shell={shell}
+                  tokens={items}
+                  mcpUrl={tokens.data.mcpUrl}
+                  onClose={() => setOpen(null)}
+                />
+              ) : null}
+              <QueryState query={tokens} loading={<LoadingState />}>
+                {(data) =>
+                  data.items.length === 0 ? (
+                    <p className="text-sm text-fg-3">
+                      Tokens are personal: a tool sees what you can see, and stops working if your
+                      role changes or you leave the studio.
+                    </p>
+                  ) : (
+                    <div>
+                      <h3 className="mb-1 text-xs text-fg-3">Your tokens</h3>
+                      <ul className="divide-y divide-line border-t border-line">
+                        {data.items.map((token) => (
+                          <li key={token.id} className="flex items-center gap-3 py-3 last:pb-0">
+                            <div className="min-w-0 flex-1 text-sm">
+                              <p className="flex items-center gap-2 text-fg">
+                                <span
+                                  className={cn(
+                                    'truncate',
+                                    token.status !== 'ACTIVE' && 'text-fg-3',
+                                  )}
+                                >
+                                  {token.label}
+                                </span>
+                                <Tag>
+                                  {token.status === 'ACTIVE'
+                                    ? SCOPE_LABEL[token.scope]
+                                    : token.status === 'REVOKED'
+                                      ? 'Revoked'
+                                      : 'Expired'}
+                                </Tag>
+                              </p>
+                              <p
+                                className={cn(
+                                  'text-xs',
+                                  token.status !== 'ACTIVE' && token.lastRejectedAt
+                                    ? 'text-status-warn'
+                                    : 'text-fg-3',
+                                )}
+                              >
+                                {tokenNote(token)}
+                              </p>
+                            </div>
+                            {token.status === 'ACTIVE' ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={revoke.isPending && revoke.variables === token.id}
+                                onClick={() => {
+                                  void confirm({
+                                    title: `Revoke “${token.label}”?`,
+                                    description:
+                                      'The tool using it stops working at once. Remove shipLua from that tool too.',
+                                    confirmLabel: 'Revoke',
+                                    tone: 'danger',
+                                  }).then((ok) => {
+                                    if (ok) revoke.mutate(token.id);
+                                  });
+                                }}
+                              >
+                                Revoke
+                              </Button>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )
+                }
+              </QueryState>
+              <div>
+                <h3 className="mb-1 text-xs text-fg-3">Work log</h3>
+                <p className="mb-2 text-sm text-fg-3">
+                  With a token that can propose, your agent logs what you ask it to do on the Work
+                  log page, so you can resume or archive it later.
+                </p>
+                <AutoTasksSetting />
+              </div>
+              <p className="text-xs text-fg-3">
+                Sign-in with OAuth for MCP is not available yet, so every client uses a token you
+                can revoke here. Revoking stops the token at once; to tidy up, also remove shipLua
+                from the tool (open its card for the steps).
+              </p>
+            </div>
+          </details>
         </div>
       </CollapsiblePanel>
     </section>

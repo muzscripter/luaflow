@@ -298,15 +298,16 @@ function ConnectionRow({
             </Link>
             <GameStatus connection={connection} universeId={project.robloxUniverseId} />
             {can('connection.revoke') ? (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
                 aria-label={`Unlink ${project.name}`}
                 disabled={link.isPending}
                 onClick={() => link.mutate({ projectId: project.id, linked: true })}
-                className="px-1.5 text-fg-3 hover:text-fg"
+                className="size-6 text-fg-3"
               >
                 ×
-              </button>
+              </Button>
             ) : (
               <span className="pr-2" />
             )}

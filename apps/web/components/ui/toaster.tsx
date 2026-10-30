@@ -237,6 +237,7 @@ export function Toaster({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <div
+        role="region"
         aria-label="Notifications"
         className="pointer-events-none fixed top-[calc(12px+env(safe-area-inset-top,0px))] right-4 z-50 flex w-[min(356px,calc(100vw-32px))] flex-col items-end sm:top-4 sm:right-6"
       >
