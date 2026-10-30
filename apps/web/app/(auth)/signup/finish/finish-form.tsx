@@ -1,6 +1,6 @@
 'use client';
 
-import { BetaCodeField } from '@/components/auth/beta-code-field';
+import { rememberBetaCode, splitSignupCode } from '@/components/auth/beta-code-field';
 
 import type { AuthResponse, PendingSignup } from '@luaflow/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,13 +39,16 @@ export function FinishSignupForm() {
     setPending(true);
     setError(null);
     setFieldErrors({});
+    // One field takes both: a beta code is kept for Billing, anything else is the invite code.
+    const code = splitSignupCode(formText(form, 'accessCode'));
+    rememberBetaCode(code.betaCode);
     try {
       const auth = await apiFetch<AuthResponse>('/auth/oauth/finish', {
         method: 'POST',
         body: {
           displayName: formText(form, 'displayName'),
           email: formText(form, 'email'),
-          accessCode: formText(form, 'accessCode'),
+          ...(code.accessCode ? { accessCode: code.accessCode } : {}),
         },
       });
       forgetInviteCode();
@@ -116,7 +119,6 @@ export function FinishSignupForm() {
           />
         </Field>
         <AccessCodeField error={fieldErrors.accessCode} />
-        <BetaCodeField />
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Creating account…' : 'Create account'}

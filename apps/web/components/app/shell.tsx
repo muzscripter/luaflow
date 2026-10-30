@@ -4,6 +4,7 @@ import { PendingBetaNotice } from '@/components/billing/pending-beta-notice';
 import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Dialog, Tooltip } from 'radix-ui';
+import { DialogOverlay } from '@/components/ui/dialog';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
@@ -90,7 +91,7 @@ function Frame({ children }: { children: ReactNode }) {
   const aiWidth = Math.min(layout.aiWidth, aiMax);
 
   return (
-    <div className="app-frame app-noise flex min-h-dvh bg-frame lg:h-dvh lg:overflow-hidden">
+    <div className="app-frame flex min-h-dvh bg-frame lg:h-dvh lg:overflow-hidden">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-fg px-3 py-2 text-bg focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -119,11 +120,12 @@ function Frame({ children }: { children: ReactNode }) {
       )}
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 lg:hidden" />
+          <DialogOverlay className="lg:hidden" />
           <Dialog.Content
+            data-sheet=""
             onCloseAutoFocus={returnFocus}
             aria-describedby={undefined}
-            className="app-frame app-noise app-sidebar fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-frame lg:hidden"
+            className="app-frame app-sidebar fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-frame lg:hidden"
           >
             <Dialog.Title className="sr-only">Navigation</Dialog.Title>
             <Dialog.Close className="absolute top-3 right-3 rounded-md p-1.5 text-fg-3 hover:text-fg">
@@ -137,7 +139,7 @@ function Frame({ children }: { children: ReactNode }) {
       {/* The page sits in an inset panel on the darker frame, like Linear. */}
       <div
         className={cn(
-          'app-panel app-noise flex min-w-0 flex-1 bg-bg lg:my-2 lg:mr-2 lg:overflow-hidden lg:rounded-xl lg:shadow-[0_0_0_1px_var(--color-line)]',
+          'app-panel flex min-w-0 flex-1 bg-bg lg:my-2 lg:mr-2 lg:overflow-hidden lg:rounded-xl lg:shadow-[0_0_0_1px_var(--color-line)]',
           layout.focus && 'lg:m-0 lg:rounded-none lg:shadow-none',
         )}
       >

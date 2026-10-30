@@ -14,7 +14,7 @@ import {
 const LEVEL_STYLE: Record<AnnouncementLevelDto, { band: string; icon: string }> = {
   NEW: { band: 'border-accent/20 bg-accent/[0.06]', icon: 'text-accent' },
   INFO: { band: 'border-line bg-surface', icon: 'text-fg-3' },
-  MAINTENANCE: { band: 'border-warn/20 bg-warn/[0.06]', icon: 'text-warn' },
+  MAINTENANCE: { band: 'border-status-warn/20 bg-status-warn/[0.06]', icon: 'text-status-warn' },
   INCIDENT: { band: 'border-danger/20 bg-danger/[0.06]', icon: 'text-danger' },
 };
 

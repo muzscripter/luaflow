@@ -1,7 +1,7 @@
 'use client';
 
 import type { AgentRunStepDto } from '@luaflow/contracts';
-import { Bot, CheckCircle2, Circle, Loader2, ShieldX, TriangleAlert } from 'lucide-react';
+import { Bot, Check, CheckCircle2, Circle, Loader2, ShieldX, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { StatusLivePill, type StatusLiveTone } from '@/components/dash/status-live-pill';
@@ -40,7 +40,7 @@ function StatusIcon({ status }: { status: SpecialistStatus }) {
     );
   }
   if (status === 'error') return <TriangleAlert aria-hidden className="size-3.5 text-danger" />;
-  if (status === 'denied') return <ShieldX aria-hidden className="size-3.5 text-warn" />;
+  if (status === 'denied') return <ShieldX aria-hidden className="size-3.5 text-status-warn" />;
   return <Circle aria-hidden className="size-3.5 text-fg-4" />;
 }
 
@@ -52,16 +52,19 @@ export function OrchestratorStrip({
   steps = [],
   live = false,
   title = 'Brain orchestrator',
-  description = 'One run, deterministic specialist toolkits. Nothing writes without approval.',
+  description = 'Six specialists. Nothing changes without your approval.',
   onPickSpecialist,
+  selectedId,
   className,
 }: {
   steps?: readonly AgentRunStepDto[];
   live?: boolean;
   title?: string;
   description?: string;
-  /** When set, specialist tiles prefill the composer (empty chat); caller must not auto-send. */
+  /** When set, specialist tiles toggle a selection; the caller decides what a selection does. */
   onPickSpecialist?: (toolkit: SpecialistToolkit) => void;
+  /** The selected specialist, if any (single select). */
+  selectedId?: SpecialistToolkit['id'] | null;
   className?: string;
 }) {
   const progress = specialistProgressFromSteps(steps, live);
@@ -101,6 +104,7 @@ export function OrchestratorStrip({
               <SpecialistTile
                 toolkit={toolkit}
                 progress={lane}
+                selected={selectedId === toolkit.id}
                 onPick={onPickSpecialist ? () => onPickSpecialist(toolkit) : undefined}
               />
             </li>
@@ -114,23 +118,29 @@ export function OrchestratorStrip({
 function SpecialistTile({
   toolkit,
   progress,
+  selected,
   onPick,
 }: {
   toolkit: SpecialistToolkit;
   progress: SpecialistProgress;
+  selected: boolean;
   onPick?: () => void;
 }) {
   const Icon = toolkit.icon;
   const body: ReactNode = (
     <>
       <span className="flex items-start gap-2">
-        <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-fg-3" />
+        <Icon
+          aria-hidden
+          className={cn('mt-0.5 size-3.5 shrink-0', selected ? 'text-fg' : 'text-fg-3')}
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-medium text-fg">{toolkit.label}</span>
             <StatusIcon status={progress.status} />
           </span>
           <span className="mt-0.5 line-clamp-2 block text-2xs text-fg-3">{toolkit.pitch}</span>
+          {selected ? <span className="sr-only">Selected</span> : null}
           {progress.toolsUsed.length > 0 ? (
             <span className="mt-1 block truncate text-2xs text-fg-3 tabular-nums">
               {progress.toolsUsed.join(' · ')}
@@ -145,12 +155,24 @@ function SpecialistTile({
     return (
       <button
         type="button"
+        aria-pressed={selected}
         onClick={onPick}
         className={cn(
-          'w-full rounded-md bg-bg-subtle px-2.5 py-2 text-left hairline transition-colors',
-          'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          'w-full rounded-md px-2.5 py-2 text-left ring-1 ring-inset transition-colors',
+          'relative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          selected
+            ? 'bg-surface-3 ring-2 ring-selected-ring'
+            : 'bg-bg-subtle ring-line hover:bg-surface-2 hover:ring-line-strong',
         )}
       >
+        {selected ? (
+          <span
+            aria-hidden
+            className="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-selected-ring text-bg"
+          >
+            <Check className="size-2.5" strokeWidth={3} />
+          </span>
+        ) : null}
         {body}
       </button>
     );

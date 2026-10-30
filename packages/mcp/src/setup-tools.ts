@@ -2,6 +2,7 @@ import {
   FunnelSetupChoiceSchema,
   IdSchema,
   RELEASES,
+  WINDOWS_SECURITY_HELP_TEXT,
   SaveSetupFunnelSchema,
   SetupSignalsSchema,
   funnelSetupStatus,
@@ -29,7 +30,8 @@ const VersionSchema = z
 /** The CLI's install commands and the file it updates itself from, on this deployment. */
 export function cliInstall(appUrl: string) {
   return {
-    windows: `irm ${appUrl}/cli/install.ps1 | iex`,
+    windowsTroubleshooting: WINDOWS_SECURITY_HELP_TEXT,
+    windows: `irm ${appUrl}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
     mac: `curl -fsSL ${appUrl}/cli/install.sh | sh`,
     file: `${appUrl}/cli/shiplua.mjs`,
   };

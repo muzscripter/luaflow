@@ -28,7 +28,11 @@ import {
   type ExperimentResultsDto,
 } from '@luaflow/contracts';
 import type { ProjectsService } from '@luaflow/projects';
-import type { StudioLinkService, StudioPrincipal } from '@luaflow/studio';
+import {
+  PLUGIN_VERSION_HEADER,
+  type StudioLinkService,
+  type StudioPrincipal,
+} from '@luaflow/studio';
 import { z } from 'zod';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
@@ -80,7 +84,8 @@ export class StudioSetupController {
       typeof header === 'string' && header.startsWith('Bearer ')
         ? header.slice(7).trim()
         : undefined;
-    return this.studio.authenticate(token);
+    const reported = request.headers[PLUGIN_VERSION_HEADER];
+    return this.studio.authenticate(token, typeof reported === 'string' ? reported : undefined);
   }
 
   /**

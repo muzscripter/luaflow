@@ -11,7 +11,7 @@ export type TimelineTone = 'ok' | 'warn' | 'danger' | 'idle' | 'accent';
 
 const DOT: Record<TimelineTone, string> = {
   ok: 'bg-ok',
-  warn: 'bg-warn',
+  warn: 'bg-status-warn',
   danger: 'bg-danger',
   idle: 'bg-fg-4',
   accent: 'bg-accent',

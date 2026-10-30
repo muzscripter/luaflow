@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
+import { DialogOverlay } from '@/components/ui/dialog';
 import { useState, type ReactNode } from 'react';
 import { GameIcon } from '@/components/experience/game-icon';
 import { EXPERIENCE_NAV, EXPERIENCE_SEARCH_KEYWORDS } from '@/components/experience/nav';
@@ -114,7 +115,7 @@ export function CommandPalette() {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <DialogOverlay className="z-50" />
         <Dialog.Content
           onCloseAutoFocus={returnFocus}
           aria-describedby={undefined}

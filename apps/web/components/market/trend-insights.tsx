@@ -36,7 +36,10 @@ export function MarketTrendCard() {
       {query.isPending ? (
         <p className="mt-3 text-sm text-fg-3">Loading observations…</p>
       ) : query.isError ? (
-        <button className="mt-3 text-sm text-accent" onClick={() => void query.refetch()}>
+        <button
+          className="mt-3 text-sm text-accent underline-offset-4 hover:underline"
+          onClick={() => void query.refetch()}
+        >
           Retry loading insights
         </button>
       ) : (
@@ -79,7 +82,7 @@ export function TrendInsightsPage() {
 const STAGE_TONE: Record<TrendStage, string> = {
   emerging: 'bg-brand/15 text-brand',
   growing: 'bg-ok/12 text-ok',
-  peaking: 'bg-warn/12 text-warn',
+  peaking: 'bg-status-warn/12 text-status-warn',
   dying: 'bg-danger/10 text-danger',
 };
 

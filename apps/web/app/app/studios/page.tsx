@@ -12,7 +12,6 @@ import { StudioIcon } from '@/components/app/studio-icon';
 import { ThemeToggleButton } from '@/components/app/theme-switch';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { StatusDot } from '@/components/ui/misc';
 import { useOrgs, useProjects } from '@/lib/queries';
 import { roleLabel } from '@/lib/roles';
@@ -26,7 +25,7 @@ const whole = new Intl.NumberFormat('en');
 export default function StudiosPage() {
   const orgs = useOrgs();
   return (
-    <div className="app-noise relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
       <AppWaves className="h-[560px]" />
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
         <Link
@@ -37,7 +36,10 @@ export default function StudiosPage() {
           <LogoMark className="size-6" />
         </Link>
         <div className="flex items-center gap-1">
-          <ThemeToggleButton className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg" />
+          <ThemeToggleButton
+            title="Theme"
+            className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg"
+          />
           <Button asChild size="sm" variant="secondary">
             <Link href="/app/new">
               <Plus aria-hidden />
@@ -107,13 +109,10 @@ function StudioCard({ org, role }: OrgWithRole) {
   const playing = games.reduce((sum, game) => sum + (stats.get(game.id)?.playing ?? 0), 0);
   const known = games.some((game) => typeof stats.get(game.id)?.playing === 'number');
   return (
-    <CardSpotlight
-      radius={300}
-      className="h-full overflow-hidden rounded-xl border-0 p-0 shadow-panel transition-transform duration-300 ease-out hover:-translate-y-0.5"
-    >
+    <div className="h-full overflow-hidden rounded-xl bg-surface shadow-panel hairline transition-transform duration-300 ease-out hover:-translate-y-0.5">
       <Link
         href={`/app/${org.slug}`}
-        className="relative z-20 flex h-full min-h-48 flex-col p-5 focus-visible:outline-none"
+        className="relative z-20 flex h-full min-h-48 flex-col p-5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
       >
         <div className="flex items-start gap-3">
           <StudioIcon org={org} className="size-11 rounded-xl text-sm" />
@@ -187,6 +186,6 @@ function StudioCard({ org, role }: OrgWithRole) {
           <ArrowUpRight aria-hidden className="size-3" />
         </a>
       ) : null}
-    </CardSpotlight>
+    </div>
   );
 }

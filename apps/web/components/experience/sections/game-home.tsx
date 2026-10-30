@@ -142,7 +142,9 @@ function GameHeader({ connected }: { connected: boolean }) {
                 <dt className="text-fg-3">Universe</dt>
                 <dd className="font-mono text-fg-2">{project.robloxUniverseId ?? 'Not linked'}</dd>
               </div>
-              {project.status === 'ARCHIVED' ? <dd className="text-warn">Archived</dd> : null}
+              {project.status === 'ARCHIVED' ? (
+                <dd className="text-status-warn">Archived</dd>
+              ) : null}
             </dl>
           </div>
           <div className="flex shrink-0 items-center gap-1">

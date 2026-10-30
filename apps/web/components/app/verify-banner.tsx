@@ -4,6 +4,7 @@ import type { ResendVerificationResponse } from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { MailWarning, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { errorMessage, useToast } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/queries';
@@ -113,19 +114,20 @@ export function VerifyEmailBanner() {
           type="button"
           onClick={() => resend.mutate()}
           disabled={resend.isPending || secondsLeft > 0}
-          className="shrink-0 text-fg underline underline-offset-4 hover:text-fg-2 disabled:no-underline disabled:opacity-60"
+          className="relative shrink-0 text-fg underline underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] hover:text-fg-2 disabled:no-underline disabled:opacity-60"
         >
           {resend.isPending ? 'Sending…' : secondsLeft > 0 ? `${secondsLeft}s` : 'Resend'}
         </button>
       )}
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={hide}
-        className="shrink-0 rounded-md p-1 text-fg-3 hover:text-fg"
+        className="size-6 text-fg-3"
         aria-label="Dismiss email reminder"
       >
         <X className="size-3.5" aria-hidden />
-      </button>
+      </Button>
     </div>
   );
 }

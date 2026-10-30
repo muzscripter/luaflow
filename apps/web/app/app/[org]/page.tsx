@@ -217,7 +217,6 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         {empty ? (
           active.length === 0 ? null : (
             <EmptyState
-              brand
               title="Nothing on the board yet"
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2">
@@ -544,7 +543,7 @@ function Attention({ items }: { items: AttentionItemDto[] }) {
                   aria-hidden
                   className={cn(
                     'mt-1.5 size-2 shrink-0 rounded-full',
-                    item.level === 'critical' ? 'bg-danger' : 'bg-warn',
+                    item.level === 'critical' ? 'bg-danger' : 'bg-status-warn',
                   )}
                 />
                 <span className="min-w-0 flex-1">

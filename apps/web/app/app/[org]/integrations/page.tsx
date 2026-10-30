@@ -245,7 +245,7 @@ function ConnectionRow({
               : 'not checked yet'}
           </p>
           {connection.lastError ? (
-            <p className="mt-1 text-xs text-warn">{connection.lastError}</p>
+            <p className="mt-1 text-xs text-status-warn">{connection.lastError}</p>
           ) : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -298,15 +298,16 @@ function ConnectionRow({
             </Link>
             <GameStatus connection={connection} universeId={project.robloxUniverseId} />
             {can('connection.revoke') ? (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
                 aria-label={`Unlink ${project.name}`}
                 disabled={link.isPending}
                 onClick={() => link.mutate({ projectId: project.id, linked: true })}
-                className="px-1.5 text-fg-3 hover:text-fg"
+                className="size-6 text-fg-3"
               >
                 ×
-              </button>
+              </Button>
             ) : (
               <span className="pr-2" />
             )}
@@ -358,7 +359,7 @@ function GameStatus({
         status === 'connected'
           ? 'text-ok'
           : status === 'missing_analytics'
-            ? 'text-warn'
+            ? 'text-status-warn'
             : 'text-fg-3',
       )}
     >

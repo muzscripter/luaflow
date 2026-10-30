@@ -107,7 +107,12 @@ export function QueryResultChart({
 }) {
   if (!hasAnyValue(data)) {
     return (
-      <AnalyticsEmpty reason={data.meta.emptyReason} projectId={projectId} className={className} />
+      <AnalyticsEmpty
+        reason={data.meta.emptyReason}
+        projectId={projectId}
+        className={className}
+        height={height}
+      />
     );
   }
   const chart = shapeSeries(data.series, granularity, data.compare);

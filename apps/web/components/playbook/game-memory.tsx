@@ -132,7 +132,7 @@ function MemoryRow({
   return (
     <li className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
       <span className="flex min-w-0 items-start gap-2">
-        <Tag className={cn('shrink-0', item.kind === 'AVOID' && 'text-warn')}>
+        <Tag className={cn('shrink-0', item.kind === 'AVOID' && 'text-status-warn')}>
           {KIND_LABEL[item.kind]}
         </Tag>
         <span className="min-w-0 text-sm text-fg-2">

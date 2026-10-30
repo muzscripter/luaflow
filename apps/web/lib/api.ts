@@ -19,6 +19,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly body: ErrorResponse['error'],
+    /** From Retry-After on 429/503, when the server sent one. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(body.message);
   }
@@ -73,6 +75,11 @@ export async function apiUpload<T>(
   return readResponse<T>(response);
 }
 
+function retryAfter(response: Response): number | undefined {
+  const seconds = Number(response.headers.get('retry-after'));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+}
+
 function deviceHeader(): Record<string, string> {
   const id = browserDeviceId();
   return id ? { 'x-device-id': id } : {};
@@ -97,6 +104,7 @@ async function readResponse<T>(response: Response): Promise<T> {
       parsed.success
         ? parsed.data.error
         : { code: 'internal', message: 'Unexpected response from the server.' },
+      retryAfter(response),
     );
   }
   return json as T;
