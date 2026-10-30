@@ -176,7 +176,7 @@ components:
 
 # shipLua DESIGN.md
 
-Source of truth for tokens: `apps/web/app/globals.css` (Tailwind 4 `@theme`). Do **not** invent a new palette. Extend only by mapping to existing CSS variables. Analytics page grammar also lives in `docs/DESIGN_SYSTEM.md`; historical marketing direction notes live in `design/DESIGN.md`.
+Source of truth for tokens: `apps/web/app/globals.css` (Tailwind 4 `@theme`). Do **not** invent a new palette. Extend only by mapping to existing CSS variables. This file is the one design-system source (tokens, scales, components, states, variants). `docs/DESIGN_SYSTEM.md` only adds the analytics page grammar and points back here. The style is Vercel-like: hairlines over shadows, a tight 4px grid, label/value rows, quiet section headers. Everything below describes what exists in code; if you need something new, add it to `globals.css` first and then document it. Historical marketing direction notes live in `design/DESIGN.md`.
 
 ## 1. Visual Theme & Atmosphere
 
@@ -184,7 +184,7 @@ shipLua is a **dark-first operations workspace** for Roblox studios: Intelligenc
 
 **Mood:** calm, technical, product-led. Colour is semantic. Cobalt brand (`{colors.brand}` `#2f5bff`) marks the single primary AI action and marketing CTAs. Soft accent blue (`{colors.accent}` `#93a4f4`) is for focus, links and the first chart series — never decoration. Green / coral / red mean real states only.
 
-**Density:** App surfaces are compact (8–32px control heights, tight gaps). Marketing is airier (section spacing ~96px) but still uses the same tokens. The app has no grain: panels and frame are flat. Marketing grain (`site-grain`) and soft blue aura (`app-aura`, `site-aurora`) add atmosphere without a second brand colour.
+**Density:** App surfaces are compact (8–32px control heights, tight gaps). Marketing is airier (section spacing ~96px) but still uses the same tokens. No grain anywhere: panels, frame and marketing are flat. The soft blue aura (`app-aura`, `site-aurora`) adds atmosphere without a second brand colour.
 
 **Key characteristics:**
 
@@ -239,6 +239,20 @@ Use only for real status. Never as brand chrome.
 - Severity ladder: `sev-critical` → `sev-info` (muted; finding level ≠ brand)
 - `sev-medium` is a pale peach in dark (`#e8b4a0`) and a plum (`#8f3f6b`) in light, kept apart from `warn`, `sev-high` (saturated orange) and `danger` (red). Warn and sev-medium clear WCAG AA (4.5:1) on `bg`, `surface`, `surface-2` and `surface-3` in both themes. Do not reintroduce mustard or gold for status.
 
+### Status colours
+
+`--color-status-*` alias the palette, so each theme's override carries through. Use them for progress, deadlines and callouts; never hard-code hex.
+
+| Token                    | Aliases    | Use                      |
+| ------------------------ | ---------- | ------------------------ |
+| `--color-status-done`    | `ok`       | Finished, healthy        |
+| `--color-status-active`  | `accent`   | In progress              |
+| `--color-status-blocked` | `sev-high` | Waiting on something     |
+| `--color-status-overdue` | `danger`   | Past due, failed         |
+| `--color-status-warn`    | `warn`     | Needs a look (no yellow) |
+
+`warn` is `#eb9f86` in dark and `#9a5806` in light. Always pair the colour with a word or icon.
+
 ### Charts
 
 Fixed series: `chart-1`…`chart-5`, then `chart-muted` / `chart-grid` / `chart-dash`. Step accent by lightness so series stay apart in greyscale.
@@ -268,6 +282,8 @@ Utility classes: `t-display`, `t-h2`, `t-h3`, `t-lead`, `t-eyebrow`, marketing `
 | `text-2xs` / `{typography.caption}`  | 11px           | 500    | —        | Badges, meta                      |
 | buttons                              | 12–14px        | 500    | -0.005em | Control labels                    |
 
+In-app text also uses Tailwind sizes: `text-sm` (14px) for rows and body copy in cards, `text-xs` (12px) for hints, descriptions and secondary values (`text-fg-3`), `text-2xs` (11px) for badges and meta. Card titles are `text-sm font-medium`. The `t-*` classes are for page and marketing headings; do not use them inside cards.
+
 **Rules:** Headings balance; paragraphs use pretty wrapping. Mono only for code/ids. Do not introduce Inter, Roboto, or a second display face.
 
 ## 4. Component Stylings
@@ -286,7 +302,34 @@ Prefer primitives in `apps/web/components/ui` (shadcn patterns on Radix via `rad
 | `danger`    | Danger tint wash                                         |
 | `link`      | Underline on hover                                       |
 
-Sizes: `sm` h-7 · `md` h-8 · `lg` h-10 · `icon` 32×32. Radius `{rounded.md}`. Marketing primary may use `.site-liquid` (glossy cobalt) on CTAs only.
+Sizes: `sm` h-7 · `md` h-8 · `lg` h-10 · `icon` 32×32 (with `touch-hit`). Radius `{rounded.md}`. Marketing primary may use `.site-liquid` (glossy cobalt) on CTAs only.
+
+**Pending buttons:** a `loading` prop on `Button` is added by #175 (open at the time of writing). Until it merges, show `<Loader2 className="animate-spin" aria-hidden />` before the label and set `disabled`; keep the label, do not swap it for "Saving…". **Spacing:** a button row is `flex items-center gap-3`, with `pt-1` after a form's last field group (fields use `space-y-4`); the inline "Saved" note is `text-xs text-ok` with `role="status"`.
+
+### Label / value rows
+
+`LabelValueList` + `LabelValue` (`components/ui/label-value.tsx`): a `<dl>` with `space-y-3 text-sm`. Each row is `dt` in `fg-3` and `dd` in `fg`; stacked on phones, a 160px label column with baseline alignment from `sm`. A short status (Verified) goes in `note` (`text-xs fg-3`), not in the value. Use it for read-only facts in a card; use `Field` for anything editable.
+
+### Section headers and cards
+
+`Panel` (`components/ui/misc.tsx`) is the card: `rounded-lg bg-surface hairline shadow-panel`, a header row (`min-h-11 px-4 py-2.5`, bottom hairline) with a `text-sm font-medium` title, an optional one-line `text-xs text-fg-3` description and right-aligned `actions`, then a `p-4` body. Keep the description to one line; put longer explanations in the body as `text-xs text-fg-3`. Cards on a page stack with `space-y-6`. Give a card an anchor with `id` and `scroll-mt-16`. No nested cards.
+
+### Tabs
+
+`SegmentedTabs` (`components/ui/segmented-tabs.tsx`): the pill row for sections inside a page (Settings, Agents). The page owns the value, usually in the URL (`?tab=`), and renders the matching panel. Tabs scroll sideways on narrow screens with a fade at the edge; an optional `count` and `icon` per tab.
+
+### Empty, loading and error states
+
+All from `@/components/states`; a data view renders exactly one of them or its content.
+
+- **Skeleton vs spinner:** if the shape is known (cards, rows, charts), use `Skeleton` inside a `LoadingRegion` so the layout does not move. Use `LoadingState` (spinner) only for a full-page or unknown-shape load. Use the button spinner for an action in flight, never a page spinner.
+- `EmptyState` (`page`: no box, an icon, one sentence, one secondary button; `inline`: compact line in a chart or list). `InlineEmpty` is the same inline form.
+- `UnavailableState` is neutral (the source cannot answer). `ErrorState` shows a plain message with retry and a reference; `PermissionDeniedState` names the action.
+- `DemoDataBadge` marks mock data. Every state has a text label; colour is never the only signal.
+
+### Dialogs
+
+Every modal goes through `DialogShell` (`components/ui/dialog.tsx`): centred card `rounded-xl bg-surface p-5 shadow-pop hairline`, sizes `sm` / `md` / `lg` (max-w-md / xl / 2xl), `bg-black/60` overlay, no blur. `role="alertdialog"` for confirmations; `layer={60}` when it opens over another dialog. Put buttons in `DialogFooter`. Use `useConfirm` / `useAlert` for quick questions. Sheets and palettes with their own layout use `DialogOverlay`. Focus returns to the trigger on close.
 
 ### Inputs
 
@@ -309,9 +352,10 @@ Global `:focus-visible` → 2px `{colors.accent}` outline, 2px offset. Do not re
 
 ## 5. Layout Principles
 
-- **Base unit:** 4px. Prefer Tailwind spacing that maps to `{spacing.*}`.
+- **Base unit:** 4px (Tailwind `--spacing`). Prefer Tailwind spacing that maps to `{spacing.*}`.
+- **Spacing scale in use:** `gap-0.5` (2) label to value · `gap-1.5` (6) label to input · `gap-2` (8) inline controls · `gap-3` (12) button rows, list items · `space-y-3` rows in a card · `space-y-4` (16) form fields, card padding `p-4` · `space-y-6` (24) between cards · `py-3` list rows with `divide-y divide-line`.
 - **App:** Linear-like inset panel in a darker frame; sidebar + content; compact control rows.
-- **Marketing:** Max content ~1200px header; full-bleed atmospheric hero (aurora / grain); one job per section.
+- **Marketing:** Max content ~1200px header; full-bleed atmospheric hero (aurora, no grain); one job per section.
 - **Whitespace:** Prefer empty zinc over extra cards. If removing a border/shadow/radius does not hurt interaction, remove it.
 - **No card-for-card’s-sake** on marketing heroes; cards are for interactive containers.
 
@@ -361,7 +405,7 @@ Defined easings: `--ease-out` `cubic-bezier(0.2, 0.8, 0.2, 1)`, `--ease-smooth` 
 
 ## 9. Responsive Behavior
 
-- Mobile-first; touch targets ≥ 44px on coarse pointers where controls are primary
+- Mobile-first; touch targets ≥ 44px on coarse pointers where controls are primary. Add the `touch-hit` class to a small control: it keeps the visible size and adds an invisible 44px hit area on coarse pointers (`Button size="icon"` has it). Neighbouring hit areas must not overlap.
 - Marketing header collapses secondary links into More / sheet below `lg`
 - Verify layouts at ~390px and ~1280–1440px (visual smoke covers desktop + mobile)
 - Inputs ≥ 16px font on mobile to avoid iOS zoom (prefer existing field styles)
@@ -377,3 +421,17 @@ Defined easings: `--ease-out` `cubic-bezier(0.2, 0.8, 0.2, 1)`, `--ease-smooth` 
 - “Build this screen with shipLua tokens only; one `brand` button max; hairline panels; Geist.”
 - “Fix contrast using `fg` / `fg-2` / `fg-3` — no one-off greys.”
 - “Add an empty state with one sentence and one secondary button; no badge row.”
+
+## 11. Variant: Classic blue (dashboard only)
+
+Classic blue is an **approved theme variant** (approved by Thierry): the light theme plus `data-palette="classic"` on `<html>`, chosen in the theme menu. It uses palette tokens only. It keeps the **full cobalt sidebar** and frame (gradient `#2f5bff` to `#2346dc`) on purpose; the public site stays dark only. Differences from light:
+
+| Part                  | Classic blue                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sidebar text          | `fg` and `fg-2` white, `fg-3` white at 0.9                                                                                                       |
+| Active nav item       | white at 0.24 plus a 2px white left bar                                                                                                          |
+| Lines                 | `line` `#dfe3ee`, `line-strong` `#c9cfdd`                                                                                                        |
+| Top bar and nav sheet | below `lg`, the same gradient with white text                                                                                                    |
+| Primary button        | accent blue `#2f5bff`, white text; inside the sidebar and top bar: white fill with `#2346dc` text (open PR #188). Brand blue stays the AI action |
+| Settings tab pill     | `surface-2`                                                                                                                                      |
+| Noise layer           | none                                                                                                                                             |

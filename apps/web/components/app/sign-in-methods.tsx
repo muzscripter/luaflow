@@ -51,10 +51,11 @@ export function SignInMethodsPanel() {
 
   return (
     <section id="sign-in" className="scroll-mt-16">
-      <Panel
-        title="Sign-in methods"
-        description="One shipLua account, more than one way in. Your email and your Roblox account both open this same account, and you can link one Roblox account to it. To switch to another, disconnect this one first."
-      >
+      <Panel title="Sign-in methods" description="One shipLua account, more than one way in.">
+        <p className="mb-4 text-xs text-fg-3">
+          Your email and your Roblox account both open this same account, and you can link one
+          Roblox account to it. To switch to another, disconnect this one first.
+        </p>
         <FormError message={error} />
         {connected && connected in PROVIDER_NAME && !error ? (
           <p role="status" className="mb-3 text-sm text-ok">
@@ -72,8 +73,8 @@ export function SignInMethodsPanel() {
             const ways = data.identities.length + (data.hasPassword ? 1 : 0);
             return (
               <ul className="divide-y divide-line">
-                <li className="flex items-center gap-3 py-3 first:pt-0">
-                  <span className="size-[18px] shrink-0" aria-hidden />
+                <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  {providers.length > 0 ? <span className="size-[18px] shrink-0" aria-hidden /> : null}
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="text-fg">Email and password</p>
                     <p className="text-xs text-fg-3">
