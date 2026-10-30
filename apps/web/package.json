@@ -13,6 +13,7 @@
     "lint": "eslint app components lib",
     "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests",
     "test:visual": "playwright test",
+    "test:routes": "playwright test -c playwright.routes.config.ts",
     "test:visual:install": "playwright install chromium"
   },
   "dependencies": {
