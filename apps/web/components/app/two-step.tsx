@@ -3,7 +3,7 @@
 import type { MfaEnrollment, MfaStatus, RecoveryCodes } from '@luaflow/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download, Loader2, ShieldCheck } from 'lucide-react';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -17,7 +17,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
 import { formText } from '@/lib/form';
-import { useMe } from '@/lib/queries';
+import { keys, useMe } from '@/lib/queries';
 
 const MFA_KEY = ['mfa'] as const;
 
@@ -36,9 +36,15 @@ export function TwoStepSignIn() {
     queryFn: () => apiFetch<MfaStatus>('/auth/mfa'),
   });
   const [codes, setCodes] = useState<string[] | null>(null);
+  const section = useRef<HTMLElement>(null);
+  // Links to #two-step land here after a client-side navigation, when the browser's own jump ran
+  // before this panel existed.
+  useEffect(() => {
+    if (window.location.hash === '#two-step') section.current?.scrollIntoView({ block: 'start' });
+  }, []);
 
   return (
-    <section id="two-step" className="scroll-mt-16">
+    <section ref={section} id="two-step" className="scroll-mt-16">
       <Panel
         title="Two-step sign-in"
         description="Ask for a code from an authenticator app after your password."
@@ -127,7 +133,12 @@ function Setup({
             }
           : current,
       );
-      await queryClient.invalidateQueries({ queryKey: MFA_KEY });
+      // `me` carries the two-step state the studio gate reads; refetch it so the studio unblocks
+      // (or re-blocks) without a reload.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: MFA_KEY }),
+        queryClient.invalidateQueries({ queryKey: keys.me }),
+      ]);
       onCodes(result.recoveryCodes);
     } catch (caught) {
       setError(errorText(caught));
@@ -305,7 +316,12 @@ function ConfirmForm({
           ...(withPassword ? { password: formText(form, 'password') } : {}),
         },
       });
-      await queryClient.invalidateQueries({ queryKey: MFA_KEY });
+      // `me` carries the two-step state the studio gate reads; refetch it so the studio unblocks
+      // (or re-blocks) without a reload.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: MFA_KEY }),
+        queryClient.invalidateQueries({ queryKey: keys.me }),
+      ]);
       onSuccess(result);
     } catch (caught) {
       setError(errorText(caught));
