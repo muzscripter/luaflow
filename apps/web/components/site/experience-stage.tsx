@@ -80,10 +80,10 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
             <h1 className="t-hero relative mt-3 max-w-[16ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
               Popular on Roblox right now
             </h1>
-            <dl className="relative mt-10 grid w-full grid-cols-3 items-end gap-x-3 gap-y-6 sm:w-auto sm:grid-cols-[auto_auto_auto] sm:gap-x-10 lg:gap-x-12 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
-              <div>
+            <dl className="relative mt-10 grid w-full grid-cols-[auto_auto] justify-center items-end gap-x-10 gap-y-6 sm:w-auto sm:grid-cols-[auto_auto_auto] sm:gap-x-10 lg:gap-x-12 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
+              <div className="col-span-2 min-w-0 sm:col-span-1">
                 <dt className="sr-only">Playing right now</dt>
-                <dd className="text-3xl font-bold tracking-[-0.04em] text-fg tabular-nums sm:text-5xl lg:text-7xl">
+                <dd className="text-4xl font-bold tracking-[-0.04em] text-fg tabular-nums min-[430px]:text-5xl sm:text-5xl lg:text-7xl">
                   <CountUp value={playing} format="integer" delay={250} duration={1800} />
                 </dd>
                 <dd className="mt-2 flex items-center justify-center gap-1.5 text-sm text-fg-2">
@@ -95,7 +95,7 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
                 </dd>
               </div>
               {visits > 0 ? (
-                <div>
+                <div className="min-w-0">
                   <dt className="sr-only">Total visits</dt>
                   <dd className="text-3xl font-bold tracking-[-0.03em] text-fg tabular-nums sm:text-5xl">
                     <CountUp value={visits} format="compact" delay={400} duration={1800} />
@@ -103,7 +103,7 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
                   <dd className="mt-2 text-sm text-fg-2">visits</dd>
                 </div>
               ) : null}
-              <div>
+              <div className="min-w-0">
                 <dt className="sr-only">Games</dt>
                 <dd className="text-3xl font-bold tracking-[-0.03em] text-fg tabular-nums sm:text-5xl">
                   {games.length}
