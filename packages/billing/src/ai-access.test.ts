@@ -58,3 +58,16 @@ describe('aiBenefitRows', () => {
     expect(pro).toMatchObject({ monthlyCredits: 1500, priceUsdMonthly: 15 });
   });
 });
+
+describe('bring your own key', () => {
+  it.each(['FREE', 'CREATOR', 'STUDIO', 'STUDIO_PRO'] as const)(
+    'allows own keys on %s without beta access',
+    (plan) => {
+      expect(cliAccess({ plan, staff: false, betaTester: false, ownKey: true })).toEqual({
+        allowed: true,
+        reason: null,
+      });
+      expect(aiBenefitRows().find((row) => row.key === 'own_ai')?.values[plan]).toBe('Included');
+    },
+  );
+});

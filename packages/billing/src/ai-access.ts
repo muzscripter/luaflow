@@ -39,12 +39,17 @@ export interface CliAccess {
   reason: string | null;
 }
 
-/** `shiplua chat` runs for beta testers, staff and plans whose terms include it (Pro and up). */
+/** Own-key chat is available on every plan; hosted chat follows the plan terms and beta access. */
 export function cliAccess(
-  input: { plan: BillingPlan; betaTester: boolean; staff: boolean },
+  input: { plan: BillingPlan; betaTester: boolean; staff: boolean; ownKey?: boolean },
   overrides: AiTermsOverrides = {},
 ): CliAccess {
-  if (input.staff || input.betaTester || aiTermsFor(input.plan, overrides).cliChat) {
+  if (
+    input.ownKey ||
+    input.staff ||
+    input.betaTester ||
+    aiTermsFor(input.plan, overrides).cliChat
+  ) {
     return { allowed: true, reason: null };
   }
   const lowest = PLANS.find((plan) => aiTermsFor(plan.id, overrides).cliChat);
@@ -81,7 +86,7 @@ const ROWS: {
     key: 'own_ai',
     label: 'Your own AI key or AI CLI',
     detail: 'Use your Anthropic key or an AI CLI you already pay for. No shipLua credits used.',
-    value: (t) => (t.cliChat ? 'Included' : 'Plugin and MCP'),
+    value: () => 'Included',
   },
   {
     key: 'hosted_ai',

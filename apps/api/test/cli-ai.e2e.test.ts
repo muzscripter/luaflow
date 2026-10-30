@@ -78,6 +78,9 @@ describe('shiplua chat and the AI mode', () => {
     const secret = await newToken(owner, orgId);
 
     const set = await cli(secret, 'PUT', 'ai', { mode: 'own' });
+    expect(set.json()).toMatchObject({ plan: { id: 'FREE' }, access: { allowed: true } });
+    // Own mode must not provide a way around hosted chat's plan gate.
+    expect((await cli(secret, 'POST', 'chat', question)).statusCode).toBe(400);
     expect(set.statusCode, set.body).toBe(200);
     const dashboard = await call(t, owner, 'GET', `/v1/orgs/${orgId}/ai-mode`);
     expect(dashboard.json()).toMatchObject({ mode: 'own' });

@@ -7,6 +7,7 @@ import {
   MAX_ACTIVE_ANSWERS_PER_MEMBER,
   CitedSourceSchema,
   type AiModelsDto,
+  type BillingPlanId,
   type CreateCheckpointRequest,
   type ConversationDetailDto,
   type ConversationListQuery,
@@ -48,6 +49,7 @@ import { citeStructured, resolveCitations } from './citations.js';
 import { contextWindowFor } from './context-window.js';
 import { CONVERSATION_FINISH_TOOL_SPEC, type AgentModel } from './model-port.js';
 import { ModelRoster } from './model-roster.js';
+import { planAllowsModel } from './model-access.js';
 import { buildConversationPrompt, buildPrompt, type GameMemoryLine } from './prompt.js';
 import { clip, runAgentLoop, type RunnerCaps, type RunnerTool, type StepRecord } from './runner.js';
 import { dueBefore } from './schedules.js';
@@ -83,6 +85,8 @@ export interface AgentsServiceOptions {
   model: AgentModel | null;
   /** Models members may pick per conversation; defaults to just `model`. */
   roster?: ModelRoster;
+  /** Effective paid or gifted plan, resolved again when queued work starts. */
+  planForOrg?: (orgId: string) => Promise<BillingPlanId>;
   /** The shared tool set (same as the MCP server). */
   tools: Tool[];
   scheduler: AgentScheduler;
@@ -177,6 +181,7 @@ export class AgentsService {
   private readonly clock: () => Date;
   private readonly model: AgentModel | null;
   private readonly roster: ModelRoster;
+  private readonly planForOrg: (orgId: string) => Promise<BillingPlanId>;
   private readonly tools: Tool[];
   private readonly scheduler: AgentScheduler;
   private readonly drafts: AgentDrafts;
@@ -192,6 +197,7 @@ export class AgentsService {
     private readonly authorizer: AgentsAuthorizer,
     options: AgentsServiceOptions,
   ) {
+    this.planForOrg = options.planForOrg ?? (() => Promise.resolve('FREE'));
     this.clock = options.clock ?? (() => new Date());
     this.model = options.model;
     this.roster =
@@ -221,16 +227,15 @@ export class AgentsService {
   /** The models a member may pick, as configured on this server. */
   async models(ctx: MembershipContext): Promise<AiModelsDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
-    const serverDefault = this.roster.defaultId;
+    const available = await this.allowedModels(ctx.org.id);
+    const serverDefault = available.find((m) => m.isDefault)?.id ?? available[0]?.id ?? null;
     const picked = await this.memberDefaultModel(ctx);
-    const defaultModel = picked ?? serverDefault;
+    const defaultModel = available.some((m) => m.id === picked) ? picked : serverDefault;
     return {
       provider: this.provider,
       defaultModel,
       serverDefaultModel: serverDefault,
-      models: this.roster
-        .options()
-        .map((option) => ({ ...option, isDefault: option.id === defaultModel })),
+      models: available.map((option) => ({ ...option, isDefault: option.id === defaultModel })),
     };
   }
 
@@ -244,7 +249,7 @@ export class AgentsService {
       }),
     );
     const model = row?.defaultModel ?? null;
-    return model && this.roster.allows(model) ? model : null;
+    return model && (await this.allowedModels(orgId)).some((m) => m.id === model) ? model : null;
   }
 
   // ───────────── Agents ─────────────
@@ -545,6 +550,10 @@ export class AgentsService {
       if (effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'max') {
         thinkingEffort = effort;
       }
+    }
+    const allowed = await this.allowedModels(orgId);
+    if (!allowed.some((m) => m.id === model?.model)) {
+      model = allowed[0] ? this.roster.modelFor(allowed[0].id) : null;
     }
     if (!model) {
       await this.finish(orgId, run, { status: 'FAILED', errorMessage: NOT_SET_UP });
@@ -854,6 +863,7 @@ export class AgentsService {
     const [summary] = await withTenant(this.db, orgId, (tx) =>
       this.conversationSummaries(tx, orgId, [conversation]),
     );
+    const allowedModels = await this.allowedModels(orgId);
     const runById = new Map(runs.map((run) => [run.id, run]));
     const docLink = (doc: (typeof docs)[number]) => ({
       id: doc.id,
@@ -939,7 +949,10 @@ export class AgentsService {
         outputTokens: runs.reduce((sum, run) => sum + (run.outputTokens ?? 0), 0),
         lastPromptTokens: last?.peakInputTokens ?? null,
         contextWindow: contextWindowFor(model),
-        nextModel: this.roster.modelFor(conversation.model)?.model ?? null,
+        nextModel:
+          allowedModels.find((m) => m.id === conversation.model)?.id ??
+          allowedModels[0]?.id ??
+          null,
         runsToday,
         runsPerDay: this.maxRunsPerDay,
       },
@@ -964,7 +977,7 @@ export class AgentsService {
     const model = input.model ?? (await this.memberDefaultModel(ctx));
     const run = await withTenant(this.db, orgId, async (tx) => {
       const links = await this.checkConversationLinks(tx, orgId, input);
-      this.checkModel(input.model);
+      await this.checkModel(ctx, input.model);
       const conversation = await tx.conversation.create({
         data: {
           id: uuidv7(),
@@ -1065,7 +1078,7 @@ export class AgentsService {
     await withTenant(this.db, orgId, async (tx) => {
       const conversation = await this.ownConversation(tx, ctx, conversationId);
       await this.checkConversationLinks(tx, orgId, input);
-      if (input.model) this.checkModel(input.model);
+      if (input.model) await this.checkModel(ctx, input.model);
       await tx.conversation.update({
         where: { id: conversation.id },
         data: {
@@ -1360,11 +1373,22 @@ export class AgentsService {
     return this.getConversation(ctx, conversationId);
   }
 
-  private checkModel(model: string | null | undefined): void {
+  private async allowedModels(orgId: string) {
+    const plan = await this.planForOrg(orgId);
+    return this.roster.options().filter((m) => planAllowsModel(plan, m.id, m.provider === 'mock'));
+  }
+
+  private async checkModel(
+    ctx: MembershipContext,
+    model: string | null | undefined,
+  ): Promise<void> {
     if (model && !this.roster.allows(model)) {
       throw new AppError('validation_failed', 'That model is not available on this server.', [
         { path: 'model', message: 'Unknown model' },
       ]);
+    }
+    if (model && !(await this.allowedModels(ctx.org.id)).some((m) => m.id === model)) {
+      throw new AppError('plan_limit_reached', 'Upgrade your plan to use this hosted model.');
     }
   }
 
