@@ -8,6 +8,7 @@ import {
   nextRun,
   pickVitals,
   queueAnswer,
+  totalPlaying,
   trendCounts,
   whyAnswer,
 } from './home-questions.js';
@@ -39,9 +40,20 @@ describe('home questions', () => {
     expect(howAnswer({ games: 1, linked: 1, playing: 5, worse: 0, better: 2 }).tone).toBe('ok');
     expect(
       howAnswer({ games: 1, linked: 1, playing: null, worse: 0, better: 0, checking: true }).text,
-    ).toBe('1 game linked. Reading this week’s numbers…');
+    ).toBe('1 game linked. Player count not available yet. Reading this week’s numbers…');
     expect(howAnswer({ games: 1, linked: 1, playing: 0, worse: 0, better: 0 }).text).toMatch(
       /No weekly numbers/,
+    );
+  });
+
+  it('never turns unknown player counts into zero', () => {
+    expect(totalPlaying([])).toBeNull();
+    expect(totalPlaying([null, null])).toBeNull();
+    expect(totalPlaying([10, null])).toBeNull();
+    expect(totalPlaying([10, 0, 5])).toBe(15);
+    expect(totalPlaying([0])).toBe(0);
+    expect(howAnswer({ games: 2, linked: 2, playing: null, worse: 0, better: 0 }).text).toBe(
+      '2 games linked. Player count not available yet. No weekly numbers from Roblox yet.',
     );
   });
 

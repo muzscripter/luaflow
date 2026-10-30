@@ -33,6 +33,12 @@ const listNames = (names: string[]): string => {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 };
 
+/** Studio total from per-game counts; null unless every count is known (never a partial sum). */
+export function totalPlaying(counts: (number | null)[]): number | null {
+  if (counts.length === 0 || counts.some((count) => count === null)) return null;
+  return counts.reduce<number>((sum, count) => sum + (count ?? 0), 0);
+}
+
 /** Q1. Players right now, and how many weekly numbers went the wrong way. */
 export function howAnswer(input: {
   games: number;
@@ -52,7 +58,7 @@ export function howAnswer(input: {
   }
   const now =
     input.playing === null
-      ? `${plural(input.linked, 'game')} linked.`
+      ? `${plural(input.linked, 'game')} linked. Player count not available yet.`
       : `${formatNumber(input.playing)} playing across ${plural(input.linked, 'game')} right now.`;
   if (input.worse > 0) {
     return {

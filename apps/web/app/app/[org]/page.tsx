@@ -61,6 +61,7 @@ import {
   howAnswer,
   monitoredAnswer,
   queueAnswer,
+  totalPlaying,
   trendCounts,
   whyAnswer,
   type HomeAnswer,
@@ -127,9 +128,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
   const empty = data.counts.open === 0 && data.releases.length === 0 && data.activity.length === 0;
   const linkedGames = active.filter((p) => p.robloxUniverseId);
   const liveItems = live.data?.items ?? [];
-  const playing = liveItems.some((item) => item.playing !== null)
-    ? liveItems.reduce((sum, item) => sum + (item.playing ?? 0), 0)
-    : null;
+  const playing = totalPlaying(liveItems.map((item) => item.playing));
   const running = activeAgentRuns(runs.data);
   const pending = drafts.data?.filter((draft) => draft.status === 'PENDING');
   const signalBriefs = signals.data?.map((s) => ({ level: s.level, release: s.release.name }));
@@ -204,7 +203,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
     releases: <Releases data={data} tasks={tasks.data ?? []} />,
     workload: <Workload rows={data.workload} />,
     watchers: <Watchers scheduled={scheduledItems ?? []} projects={active} />,
-    reviews: <ReviewsCard runs={reviews.data ?? []} projects={projects} />,
+    reviews: <ReviewsCard query={reviews} projects={projects} />,
     proposals: <Proposals />,
     runs: <ActiveRuns runs={running} />,
     upcoming: <UpcomingRuns scheduled={scheduledItems ?? []} />,

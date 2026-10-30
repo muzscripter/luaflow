@@ -6,7 +6,7 @@ import type {
   InsightsOverviewDto,
   ProjectDto,
 } from '@luaflow/contracts';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -15,11 +15,14 @@ import { MonetizationTable } from '@/components/app/monetization-table';
 import { PortfolioTable } from '@/components/app/portfolio-table';
 import { RecentRuns } from '@/components/app/recent-runs';
 import { DeltaBadge } from '@/components/dash';
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge, ErrorState, PermissionDeniedState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
+import { errorMessage } from '@/lib/api-errors';
 import { pickVitals } from '@/lib/home-questions';
 import { formatMetric, insightKeys } from '@/lib/insights';
+import { isApiError } from '@/lib/queries';
 import { CardNote, Section, SectionLink } from './section';
 
 /** Games on Home have at most this many numbers read; more games link to Insights. */
@@ -198,8 +201,39 @@ export function Changes({ signals }: { signals: InsightSignalDto[] }) {
 const REVIEWS_SHOWN = 6;
 
 /** The studio's latest code reviews (was the studio Code reviews page, 50 most recent). */
-export function ReviewsCard({ runs, projects }: { runs: AuditRunDto[]; projects: ProjectDto[] }) {
+export function ReviewsCard({
+  query,
+  projects,
+}: {
+  query: UseQueryResult<AuditRunDto[]>;
+  projects: ProjectDto[];
+}) {
   const [all, setAll] = useState(false);
+  if (query.isPending) {
+    return (
+      <Section title="Code reviews">
+        <Skeleton className="m-3 h-16" />
+      </Section>
+    );
+  }
+  if (query.isError) {
+    return (
+      <Section title="Code reviews">
+        {isApiError(query.error, 403) ? (
+          <PermissionDeniedState action="see code reviews" />
+        ) : (
+          <ErrorState
+            title="Code reviews could not be loaded"
+            requestId={isApiError(query.error) ? query.error.body.requestId : undefined}
+            onRetry={() => void query.refetch()}
+          >
+            {errorMessage(query.error)}
+          </ErrorState>
+        )}
+      </Section>
+    );
+  }
+  const runs = query.data;
   const shown = all ? runs : runs.slice(0, REVIEWS_SHOWN);
   return (
     <Section title="Code reviews">
