@@ -278,6 +278,52 @@ export default async function HomePage() {
 
       <BenchmarkSection />
 
+      {/* CLI */}
+      <section id="cli" aria-labelledby="cli-title" className="scroll-mt-14">
+        <div className="site-reveal mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 py-24 sm:px-6 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+          <div>
+            <p className="t-eyebrow text-brand">shipLua CLI</p>
+            <h2 id="cli-title" className="t-hero-2 mt-3 max-w-[18ch]">
+              Your game agent, right in your terminal.
+            </h2>
+            <p className="t-lead mt-4 max-w-[46ch]">
+              Ask questions about your game, set up funnels, and work with your open Studio place
+              through the shipLua plugin. Start a conversation with the shipLua CLI.
+            </p>
+            <Button asChild size="lg" className={`mt-8 ${BRAND_BUTTON}`}>
+              <Link href="/download">
+                Download shipLua <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          </div>
+          <div className="site-bezel min-w-0">
+            <div className="site-bezel-inner overflow-hidden">
+              <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3">
+                <span aria-hidden className="size-2 rounded-full bg-brand" />
+                <p className="text-xs text-fg-3">Terminal · macOS / Linux · Node.js 20+</p>
+              </div>
+              <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-7 text-fg-2 sm:p-6">
+                <code>
+                  <span className="text-fg-3"># Install</span>
+                  {'\n'}curl -fsSL https://shiplua.com/cli/install.sh | sh
+                  {'\n'}export PATH="$HOME/.shiplua/bin:$PATH"
+                  {'\n\n'}
+                  <span className="text-fg-3">
+                    # Sign in at shiplua.com, then create a personal token
+                    {'\n'}# Settings → Studio → AI tools
+                  </span>
+                  {'\n'}export SHIPLUA_TOKEN="your-personal-token"
+                  {'\n\n'}
+                  <span className="text-fg-3"># Start a conversation about your game</span>
+                  {'\n'}
+                  <span className="text-brand">shiplua chat</span>
+                </code>
+              </pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Principles */}
       <section id="permissions" className="scroll-mt-14">
         <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-28">
