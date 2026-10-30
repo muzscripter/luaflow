@@ -33,6 +33,8 @@ vi.mock('@/components/ui/misc', () => ({
   Tag: () => null,
 }));
 vi.mock('@/components/app/form-error', () => ({ FormError: () => null }));
+vi.mock('@/components/app/access-state', () => ({ AccessState: () => null }));
+vi.mock('@/components/app/setup-gate', () => ({ useSetupGate: () => ({ blocked: false }) }));
 vi.mock('@/components/app/work-log', () => ({ AutoTasksSetting: () => null }));
 vi.mock('@/components/app/cli-ai-mode', () => ({ CliAiMode: () => null }));
 vi.mock('@/components/app/query-state', () => ({ QueryState: () => null }));
