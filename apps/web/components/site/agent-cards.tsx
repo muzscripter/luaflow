@@ -233,7 +233,7 @@ export function AgentWays() {
       </AgentCard>
       <AgentCard
         compact
-        logo="/logos/openai.svg"
+        logo=""
         name="Your own tools"
         caption="Use Codex, Claude Code or Cursor with the shipLua MCP."
         surface="radial-gradient(100% 80% at 50% 0%, #3a3a40, #0e0e10)"

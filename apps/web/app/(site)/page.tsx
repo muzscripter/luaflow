@@ -294,13 +294,13 @@ export default async function HomePage() {
             <div>
               <h3 className="text-xl font-semibold tracking-tight">Start with the shipLua CLI</h3>
               <p className="t-lead mt-4 max-w-[46ch]">
-                Available on every plan, on Windows, macOS and Linux. Chat uses shipLua credits, or
-                you can bring your own Anthropic API key.
+                The CLI is available on every plan. Chat uses shipLua credits and depends on your
+                plan; or bring your own Anthropic API key.
               </p>
               <p className="mt-4 text-sm leading-6 text-fg-3">
-                To work with your open Studio place, start <code>shiplua chat</code> and enter the
-                code it prints in the shipLua plugin: Agent → Connect AI tools. Chat starts its own
-                bridge.
+                When <code>shiplua chat</code> runs the shipLua agent, it starts a bridge: enter the
+                code it prints in the shipLua plugin under Agent → Connect AI tools. If chat hands
+                off to another AI tool, connect that tool through shipLua MCP instead.
               </p>
               <p className="mt-4 text-sm leading-6 text-fg-3">
                 For a standalone Studio connection, run <code>shiplua bridge</code> and enter its
