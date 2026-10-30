@@ -19,6 +19,7 @@ export function PageHeader({
   crumbs,
   meta,
   tabs,
+  tabsFlush = false,
   filters,
   width = 'default',
   help,
@@ -31,6 +32,8 @@ export function PageHeader({
   meta?: ReactNode;
   /** Secondary navigation under the title, e.g. TabsNav. */
   tabs?: ReactNode;
+  /** Underline tabs (TabsNav) sit on the header border; pill tabs (SegmentedTabs) leave room. */
+  tabsFlush?: boolean;
   /** A FilterBar or other controls that shape the whole page. */
   filters?: ReactNode;
   width?: 'default' | 'wide' | 'narrow';
@@ -42,7 +45,9 @@ export function PageHeader({
   usePageTrail(title, crumbs);
   return (
     <header className="border-b border-line">
-      <div className={cn(pageWidth(width), 'pt-5', filters ? 'pb-3' : tabs ? 'pb-0' : 'pb-4')}>
+      <div
+        className={cn(pageWidth(width), 'pt-5', tabs && tabsFlush && !filters ? 'pb-0' : 'pb-4')}
+      >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             {back ? (
@@ -87,7 +92,7 @@ export function PageHeader({
           ) : null}
         </div>
         {tabs ? <div className="mt-3">{tabs}</div> : null}
-        {filters ? <div className="mt-3">{filters}</div> : null}
+        {filters ? <div className={tabs && !tabsFlush ? 'mt-4' : 'mt-3'}>{filters}</div> : null}
       </div>
     </header>
   );
