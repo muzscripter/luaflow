@@ -49,6 +49,7 @@ export function MarketShell({
         meta={meta}
         crumbs={crumbs}
         filters={filters}
+        tabsFlush
         tabs={
           <TabsNav
             label="Market sections"
