@@ -42,7 +42,7 @@ export const BRAIN_TASK_STARTERS: { label: string; prompt: string; icon: LucideI
   },
 ];
 
-/** A row of game tasks under the starters. Shown only with a game picked, since each is about one. */
+/** A row of game tasks under the starters. Shown only when one game is in context. */
 export function BrainTaskStarters({
   disabled,
   onPick,

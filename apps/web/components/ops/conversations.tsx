@@ -536,6 +536,9 @@ function NewConversation({
     );
   };
   const lookups = useWorkLookups();
+  // Game tasks need one game: the picked one, or the studio's only game.
+  const taskGame =
+    context.projectId || (lookups.projects.length === 1 ? (lookups.projects[0]?.id ?? '') : '');
   const about =
     lookups.projects.find((project) => project.id === context.projectId)?.name ?? org.name;
   return (
@@ -645,8 +648,11 @@ function NewConversation({
                 ))}
               </div>
             ) : null}
-            {context.projectId ? (
-              <BrainTaskStarters disabled={start.isPending} onPick={(text) => send(text)} />
+            {taskGame ? (
+              <BrainTaskStarters
+                disabled={start.isPending}
+                onPick={(text) => send(text, { projectId: taskGame })}
+              />
             ) : null}
           </div>
         ) : (
