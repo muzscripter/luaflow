@@ -9,6 +9,7 @@ import type {
   DistributionResultDto,
   FunnelQuery,
   FunnelResultDto,
+  FunnelStatusDto,
   LiveEventDto,
   LiveEventsQuery,
   MetricDefinitionDto,
@@ -76,6 +77,8 @@ export const analyticsKeys = {
     [...analyticsKeys.all(orgId, projectId), 'products', from, to] as const,
   saved: (orgId: string, projectId: string) =>
     [...analyticsKeys.all(orgId, projectId), 'saved'] as const,
+  funnelStatus: (orgId: string, projectId: string) =>
+    [...analyticsKeys.all(orgId, projectId), 'funnel-status'] as const,
   dashboards: (orgId: string, projectId: string) =>
     [...analyticsKeys.all(orgId, projectId), 'dashboards'] as const,
   dashboard: (orgId: string, projectId: string, dashboardId: string) =>
@@ -252,6 +255,20 @@ export function useSavedAnalyses(orgId: string, projectId: string) {
   return useQuery({
     queryKey: analyticsKeys.saved(orgId, projectId),
     queryFn: () => fetchers.saved(orgId, projectId),
+  });
+}
+
+/** Created / receiving / active per saved funnel, keyed by analysis id. */
+export function useFunnelStatuses(orgId: string, projectId: string) {
+  return useQuery({
+    queryKey: analyticsKeys.funnelStatus(orgId, projectId),
+    queryFn: async () => {
+      const body = await apiFetch<{ items: FunnelStatusDto[] }>(
+        `${base(orgId, projectId)}/funnels/status`,
+      );
+      return new Map(body.items.map((item) => [item.analysisId, item]));
+    },
+    staleTime: 60_000,
   });
 }
 

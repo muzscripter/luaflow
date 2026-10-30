@@ -22,6 +22,7 @@ export const DOCS_NAV = [
   {
     group: 'Optimize',
     items: [
+      { href: '/docs/segments', label: 'Segments' },
       { href: '/docs/ab-testing', label: 'A/B testing' },
       { href: '/docs/remote-configs', label: 'Remote configs' },
       { href: '/docs/update-planner', label: 'Update planner' },

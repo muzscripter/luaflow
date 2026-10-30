@@ -50,37 +50,56 @@ export default function FunnelsDocs() {
           game instead of saying that nobody reached step 1.
         </p>
 
-        <h2>Saved funnels</h2>
+        <h2>Saved funnels and their state</h2>
         <p>
           <strong>Save funnel</strong> stores the steps, the window and whether order matters. It
-          does not store the date range. People you share it with can reopen it from{' '}
-          <strong>Saved funnel</strong> on the same game. “Everyone in the studio” is visible to the
-          studio; “Only me” stays with you.
+          does not store the date range. Saved funnels are listed on <strong>Funnels</strong>, each
+          with a state from the last 7 days of live events:
+        </p>
+        <ul>
+          <li>
+            <strong>Created</strong>: no step has received an event yet. Add the tracking calls.
+          </li>
+          <li>
+            <strong>Receiving events</strong>: events arrive, but step 1 has fewer than 50 or a step
+            has none yet.
+          </li>
+          <li>
+            <strong>Active</strong>: every step receives events and step 1 had at least 50.
+          </li>
+        </ul>
+        <p>
+          Open a funnel for three views: <strong>Conversion</strong> (optionally split by platform,
+          country or build), <strong>Drop-off</strong> (how many players stopped between two steps)
+          and <strong>Cohorts</strong> (conversion for players grouped by the day or week they did
+          step 1). See <Link href="/docs/saved-funnels">Saved funnels</Link> for sharing. Old links
+          with <code>?saved=</code> open the funnel’s page.
         </p>
         <p>
-          See <Link href="/docs/saved-funnels">Saved funnels</Link> for sharing and reopening a
-          definition.
-        </p>
-        <p>
-          The menu shows which funnel is open. After a reload, a funnel you opened stays selected
-          (the address has <code>?saved=</code>). Until you pick one, the steps are the tutorial
-          template, and the page says so. Saving confirms with a toast and selects the funnel you
-          just stored.
+          On Drop-off, <strong>Make a segment from this drop-off</strong> drafts a{' '}
+          <Link href="/docs/segments">segment</Link> of players who did the earlier step but not the
+          next one, over the same number of days. You check it before it is saved.
         </p>
 
         <h2>Funnel assistant</h2>
         <p>
           Describe the funnel in a sentence. shipLua drafts the definition and Luau that calls{' '}
           <code>ShipLua:TrackFunnelStep</code>, which sends category <code>funnel</code> and the
-          name <code>FunnelName:StepName</code>. Use the steps in the builder, copy the Luau, or
-          copy the task prompt into Claude Code, Codex, Cursor, or a CLI.
+          name <code>FunnelName:StepName</code>. Use the steps in the builder.
+        </p>
+        <p>
+          If your AI tool is connected (the Studio plugin, the shipLua CLI, or Claude Code, Codex or
+          Cursor over MCP), the page points you to the funnel setup in that tool: Grow › Funnels in
+          the plugin, <code>shiplua setup funnel</code> in the CLI, or a task prompt for your coding
+          agent. Each edit to the place waits for your approval. Without a connected tool, connect
+          one in Settings › AI tools, or use <strong>Show manual code</strong> to copy the Luau
+          yourself.
         </p>
         <p>
           The same draft is the MCP tool <code>draft_funnel</code> and the prompt{' '}
           <code>instrument_funnel</code>. The draft does not call a model and does not read or edit
-          the place. Your coding agent places the calls. See{' '}
-          <Link href="/docs/ai-tools">AI, MCP and editors</Link> to connect one, and{' '}
-          <Link href="/docs/track-events">Track events</Link> for the other SDK calls.
+          the place. See <Link href="/docs/ai-tools">AI, MCP and editors</Link> to connect a tool,
+          and <Link href="/docs/track-events">Track events</Link> for the other SDK calls.
         </p>
 
         <Callout title="How the count is defined">

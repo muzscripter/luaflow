@@ -23,7 +23,8 @@ import {
 } from '@/components/analytics/date-range-select';
 import { SaveDialog } from '@/components/analytics/dialog';
 import { FeatureIntro } from '@/components/analytics/feature-intro';
-import { AnalyticsPageShell } from '@/components/analytics/page-shell';
+import { FunnelList } from '@/components/analytics/funnel-list';
+import { FunnelShell } from '@/components/analytics/funnel-shell';
 import { Provenance } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
 import { SplitSelect } from '@/components/analytics/split-select';
@@ -70,37 +71,73 @@ const newStep = (category: EventCategory = 'design', name = ''): Step => ({
   label: '',
 });
 
-/** Where players drop out between events, step by step. */
+/**
+ * /funnels: the saved funnels of this game with their state, or the intro when there are none.
+ * The old `?saved=<id>` links open that funnel's page.
+ */
 export function FunnelsPage({ projectId }: { orgSlug: string; projectId: string }) {
-  const { org } = useOrg();
+  const { org, href } = useOrg();
+  const router = useRouter();
+  const savedParam = useSearchParams().get('saved');
   const saved = useSavedAnalyses(org.id, projectId);
-  const [building, setBuilding] = useState(false);
   const savedFunnels = (saved.data ?? []).filter((s) => s.kind === 'FUNNEL');
-  const showIntro = !building && saved.isSuccess && savedFunnels.length === 0;
+  const base = href(`/experiences/${projectId}/funnels`);
+  useEffect(() => {
+    if (savedParam) router.replace(`${base}/${encodeURIComponent(savedParam)}`);
+  }, [savedParam, base, router]);
   return (
-    <AnalyticsPageShell
+    <FunnelShell
       projectId={projectId}
       title="Funnels"
-      info={
-        <>
-          A funnel counts players who send each event in turn within a time window, from shipLua SDK
-          events. Conversion is the share of players from step 1 who reach each step.{' '}
-          <LearnMore href="/docs/funnels" />
-        </>
+      description="Where players drop out between events, step by step."
+      actions={
+        savedFunnels.length > 0 ? (
+          <Button asChild variant="primary">
+            <Link href={`${base}/new`}>
+              <Plus aria-hidden />
+              New funnel
+            </Link>
+          </Button>
+        ) : null
       }
     >
-      {saved.isPending ? (
+      {savedParam ? (
         <ChartSkeleton height={220} />
-      ) : showIntro ? (
-        <FunnelIntro projectId={projectId} onStart={() => setBuilding(true)} />
       ) : (
-        <FunnelBuilder projectId={projectId} />
+        <QueryState
+          query={saved}
+          loading={<ChartSkeleton height={220} />}
+          notFound={NOT_AVAILABLE}
+          permission="read analytics"
+        >
+          {() =>
+            savedFunnels.length === 0 ? (
+              <FunnelIntro projectId={projectId} newHref={`${base}/new`} />
+            ) : (
+              <FunnelList projectId={projectId} funnels={savedFunnels} />
+            )
+          }
+        </QueryState>
       )}
-    </AnalyticsPageShell>
+    </FunnelShell>
   );
 }
 
-function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () => void }) {
+/** /funnels/new: build and run a funnel; `?saved=<id>` starts from a saved one. */
+export function NewFunnelPage({ projectId }: { projectId: string }) {
+  return (
+    <FunnelShell
+      projectId={projectId}
+      nested
+      title="New funnel"
+      description="Pick two to ten events, run the funnel, then save it to track it here."
+    >
+      <FunnelBuilder projectId={projectId} />
+    </FunnelShell>
+  );
+}
+
+function FunnelIntro({ projectId, newHref }: { projectId: string; newHref: string }) {
   const { href } = useOrg();
   const preview = [
     ['Tutorial:Start', 100],
@@ -119,9 +156,11 @@ function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () =>
         </>
       }
       primaryAction={
-        <Button variant="primary" onClick={onStart}>
-          <Filter aria-hidden />
-          Build a funnel
+        <Button asChild variant="primary">
+          <Link href={newHref}>
+            <Filter aria-hidden />
+            Build a funnel
+          </Link>
         </Button>
       }
       secondaryAction={
@@ -484,12 +523,10 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
                 toast.success(
                   'Funnel saved',
                   created.name
-                    ? `“${created.name}” is in Saved funnels. The menu stays on it after a reload.`
-                    : 'It is in Saved funnels. The menu stays on it after a reload.',
+                    ? `“${created.name}” is in your funnels. Its state shows once events arrive.`
+                    : 'It is in your funnels. Its state shows once events arrive.',
                 );
-                setOrigin('saved');
-                appliedSaved.current = created.id;
-                rememberSaved(created.id);
+                router.push(href(`/experiences/${projectId}/funnels/${created.id}`));
                 return created;
               }}
             />
@@ -548,7 +585,7 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
   );
 }
 
-function FunnelResult({
+export function FunnelResult({
   data,
   windowHours,
   projectId,

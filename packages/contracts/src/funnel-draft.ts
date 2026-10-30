@@ -198,6 +198,32 @@ function handoffFor(input: {
   ].join('\n');
 }
 
+/**
+ * Luau that sends a saved funnel's steps with ShipLua:TrackFunnelStep. Only funnel-category
+ * steps are sent that way; a funnel built on other events has no template (null).
+ */
+export function funnelTrackingLuau(title: string, definition: FunnelDefinition): string | null {
+  if (!definition.steps.every((step) => step.category === 'funnel')) return null;
+  return luauFor(title.trim().slice(0, 60) || 'Funnel', definition);
+}
+
+/** The coding-agent prompt for placing a saved funnel's calls; null when there is no template. */
+export function funnelTrackingPrompt(
+  title: string,
+  projectId: string,
+  definition: FunnelDefinition,
+): string | null {
+  const luau = funnelTrackingLuau(title, definition);
+  if (!luau) return null;
+  return handoffFor({
+    description: `Send the events of the saved funnel "${title.slice(0, 100)}".`,
+    projectId,
+    summary: `Steps: ${definition.steps.map((step) => step.name).join(', ')}.`,
+    definition,
+    luau,
+  });
+}
+
 /** Turns a description into a funnel definition, matching Luau, and a prompt for a coding agent. */
 export function draftFunnel(description: string, projectId: string): FunnelDraftDto {
   const text = description.trim().slice(0, 2000);

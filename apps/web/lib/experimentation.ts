@@ -13,6 +13,7 @@ import type {
   SegmentDefinition,
   SegmentDto,
   SegmentEstimateDto,
+  SegmentSizeDto,
 } from '@luaflow/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -77,10 +78,27 @@ export interface SegmentSnapshot {
   takenAt?: string;
 }
 
-export function useSegments(orgId: string, projectId: string) {
+/** Active segments (pickers); `includeArchived` adds archived ones for the segments list. */
+export function useSegments(
+  orgId: string,
+  projectId: string,
+  options: { includeArchived?: boolean } = {},
+) {
+  const archived = options.includeArchived ? '?archived=true' : '';
   return useQuery({
-    queryKey: expKeys.segments(orgId, projectId),
-    queryFn: async () => items<SegmentDto>(await apiFetch(`${base(orgId, projectId)}/segments`)),
+    queryKey: [...expKeys.segments(orgId, projectId), archived ? 'all' : 'active'],
+    queryFn: async () =>
+      items<SegmentDto>(await apiFetch(`${base(orgId, projectId)}/segments${archived}`)),
+  });
+}
+
+/** A saved segment's member count; the server reuses its cached count while it is fresh. */
+export function useSegmentSize(orgId: string, projectId: string, id: string | undefined) {
+  return useQuery({
+    queryKey: [...expKeys.segment(orgId, projectId, id ?? ''), 'size'],
+    queryFn: () => apiFetch<SegmentSizeDto>(`${base(orgId, projectId)}/segments/${id}/size`),
+    enabled: Boolean(id),
+    staleTime: 60_000,
   });
 }
 

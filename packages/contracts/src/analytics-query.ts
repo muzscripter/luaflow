@@ -221,7 +221,10 @@ export const FunnelQuerySchema = z
     definition: FunnelDefinitionSchema,
     from: Day,
     to: Day,
-    split: z.enum(['none', 'platform', 'country', 'build']).default('none'),
+    /** start_day / start_week group players by when they did step 1 (cohorts). */
+    split: z
+      .enum(['none', 'platform', 'country', 'build', 'start_day', 'start_week'])
+      .default('none'),
     segmentId: IdSchema.optional(),
   })
   .strict();
@@ -248,6 +251,36 @@ export const FunnelResultSchema = z.object({
   meta: z.object({ isDemo: z.boolean(), notes: z.array(z.string()) }),
 });
 export type FunnelResultDto = z.infer<typeof FunnelResultSchema>;
+
+/**
+ * Where a saved funnel stands, from its LIVE events over the last week:
+ * created (no step seen), receiving (some events, fewer than the threshold or a step never seen),
+ * active (step 1 reached the threshold and every step has been seen).
+ */
+export const FUNNEL_STATES = ['created', 'receiving', 'active'] as const;
+export const FunnelStateSchema = z.enum(FUNNEL_STATES);
+export type FunnelState = z.infer<typeof FunnelStateSchema>;
+/** Step 1 events in the window that make a funnel active. */
+export const FUNNEL_ACTIVE_THRESHOLD = 50;
+export const FUNNEL_STATUS_DAYS = 7;
+
+export const FunnelStatusSchema = z.object({
+  analysisId: IdSchema,
+  state: FunnelStateSchema,
+  /** Events per step in the window, counted up to FUNNEL_ACTIVE_THRESHOLD. */
+  stepEvents: z.array(z.number().int()),
+  lastEventAt: z.iso.datetime().nullable(),
+});
+export type FunnelStatusDto = z.infer<typeof FunnelStatusSchema>;
+
+/** Pure rule behind FunnelStatusDto.state, shared by the API and tests. */
+export function funnelState(stepEvents: readonly number[]): FunnelState {
+  if (stepEvents.every((n) => n === 0)) return 'created';
+  const first = stepEvents[0] ?? 0;
+  return first >= FUNNEL_ACTIVE_THRESHOLD && stepEvents.every((n) => n > 0)
+    ? 'active'
+    : 'receiving';
+}
 
 // ───────────── Retention and cohorts ─────────────
 
