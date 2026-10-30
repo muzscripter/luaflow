@@ -16,7 +16,6 @@ import {
 } from '@/components/analytics/date-range-select';
 import { AnalyticsEmpty } from '@/components/analytics/empty-reason';
 import { KpiCard, KpiRow } from '@/components/analytics/kpi-card';
-import { AnalyticsPageShell } from '@/components/analytics/page-shell';
 import { PillGroup } from '@/components/analytics/pill-group';
 import { Provenance } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
@@ -105,12 +104,33 @@ const PRESETS: readonly {
   { value: 'level', label: 'Level reached', metric: 'level', scope: 'lifetime' },
 ];
 
-/** How a value spreads across players: presets, a histogram and its percentiles. */
-export function DistributionsPage({ projectId }: { orgSlug: string; projectId: string }) {
+export const DEFAULT_SPREAD_PRESET = 'playtime';
+export const isSpreadPreset = (value: string | null): value is string =>
+  PRESETS.some((p) => p.value === value);
+
+/** What Player spread measures, for the Explore header. */
+export const SPREAD_INFO =
+  'The share of players in each bucket of a value, from shipLua SDK events. All time adds up each player’s whole history in the range; per day counts one value for every day a player played.';
+
+/**
+ * How a value spreads across players: presets, a histogram and its percentiles. It is the Player
+ * spread chart type of Explore; the page keeps the chosen preset in the URL.
+ */
+export function DistributionsPanel({
+  projectId,
+  preset: initialPreset,
+  onPreset,
+}: {
+  projectId: string;
+  /** The preset the page opened with. */
+  preset: string;
+  onPreset: (value: string) => void;
+}) {
   const { org, csrfToken } = useOrg();
   const id = useId();
-  const [metric, setMetric] = useState<DistributionMetric>('playtime_seconds');
-  const [scope, setScope] = useState<DistributionQuery['scope']>('lifetime');
+  const start = PRESETS.find((p) => p.value === initialPreset) ?? PRESETS[0]!;
+  const [metric, setMetric] = useState<DistributionMetric>(start.metric);
+  const [scope, setScope] = useState<DistributionQuery['scope']>(start.scope);
   const [buckets, setBuckets] = useState(DEFAULT_BUCKETS);
   const [range, setRange] = useState<DateRangeState>(() => defaultRange('30d'));
   const [customize, setCustomize] = useState(false);
@@ -127,13 +147,10 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
     if (!next) return;
     setMetric(next.metric);
     setScope(next.scope);
+    onPreset(value);
   };
   return (
-    <AnalyticsPageShell
-      projectId={projectId}
-      title="Player spread"
-      info="The share of players in each bucket of a value, from shipLua SDK events. All time adds up each player’s whole history in the range; per day counts one value for every day a player played."
-    >
+    <>
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium text-fg-2">Show</span>
         <PillGroup label="Presets" options={PRESETS} value={preset} onChange={applyPreset} />
@@ -208,7 +225,7 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
           )
         }
       </QueryState>
-    </AnalyticsPageShell>
+    </>
   );
 }
 
