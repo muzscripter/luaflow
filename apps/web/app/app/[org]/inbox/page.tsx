@@ -21,6 +21,7 @@ import { isActiveRun, useAgentRuns } from '@/lib/agents';
 import { useApprovals } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
 import { useInbox, useInboxMutations, useSdkUpdates } from '@/lib/inbox';
+import { inboxKeysBlocked } from '@/lib/inbox-keys';
 
 type View = 'needs' | 'running' | 'scheduled' | 'done';
 const VIEWS: readonly View[] = ['needs', 'running', 'scheduled', 'done'];
@@ -134,9 +135,8 @@ function InboxView() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
-        return;
-      }
+      const dialogOpen = Boolean(document.querySelector('[role="dialog"], [role="alertdialog"]'));
+      if (inboxKeysBlocked(target, dialogOpen)) return;
       const state = keys.current;
       if (state.view === 'running' || state.view === 'scheduled') return;
       const index = state.visible.findIndex((entry) => entry.key === state.selected?.key);
