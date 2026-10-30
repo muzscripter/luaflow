@@ -4,6 +4,7 @@ import type { ReleaseDetailDto } from '@luaflow/contracts';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { useOrg } from '@/components/app/org-context';
 import { DemoDataBadge } from '@/components/states';
+import { InsightIcon, insightSentiment } from '@/components/dash/insight-icon';
 import { cn } from '@/lib/cn';
 import { formatChange, formatMetric, useReleaseImpact } from '@/lib/insights';
 
@@ -59,7 +60,14 @@ export function AfterRelease({ release }: { release: ReleaseDetailDto }) {
               key={row.metric}
               className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5"
             >
-              <span className="w-40 shrink-0 text-sm text-fg">{row.label}</span>
+              <span className="flex w-44 shrink-0 items-center gap-2 text-sm text-fg">
+                <InsightIcon
+                  sentiment={insightSentiment(
+                    row.verdict === 'not_enough_data' ? null : row.verdict,
+                  )}
+                />
+                {row.label}
+              </span>
               <span className="text-sm text-fg-2 tabular-nums">
                 {row.verdict === 'not_enough_data'
                   ? `${row.daysAfter} of 3 days after so far`

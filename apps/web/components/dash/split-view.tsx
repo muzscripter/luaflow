@@ -3,6 +3,7 @@
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { Group, Panel, Separator, useDefaultLayout, usePanelRef } from 'react-resizable-panels';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { safeStorage } from './storage';
 import { LG_QUERY, useMediaQuery } from './use-media-query';
@@ -147,19 +148,20 @@ export function ResizableSidePanel({
   }
 
   const toggle = showToggle ? (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon"
       onClick={() => onOpenChange?.(!open)}
       aria-label={open ? `Hide ${sideLabel.toLowerCase()}` : `Show ${sideLabel.toLowerCase()}`}
       aria-expanded={open}
-      className="absolute top-2 right-2 z-10 inline-flex size-6 items-center justify-center rounded-sm text-fg-3 hover:bg-surface-2 hover:text-fg"
+      className="absolute top-2 right-2 z-10 size-6 rounded-sm text-fg-3"
     >
       {open ? (
         <PanelRightClose aria-hidden className="size-3.5" />
       ) : (
         <PanelRightOpen aria-hidden className="size-3.5" />
       )}
-    </button>
+    </Button>
   ) : null;
 
   return (
