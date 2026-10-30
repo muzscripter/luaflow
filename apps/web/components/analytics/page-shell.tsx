@@ -2,6 +2,7 @@
 
 import { Info } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 
 /**
@@ -33,16 +34,17 @@ export function AnalyticsPageShell({
         title={
           <span className="inline-flex items-center gap-1.5">
             {title}
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-controls={open ? infoId : undefined}
               aria-label={`About ${title}`}
-              className="rounded-md p-1 text-fg-3 hover:bg-surface-2 hover:text-fg"
+              className="size-6 text-fg-3"
             >
-              <Info aria-hidden className="size-4" />
-            </button>
+              <Info aria-hidden />
+            </Button>
           </span>
         }
         description={

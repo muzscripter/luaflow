@@ -104,6 +104,7 @@ function SettingsView() {
           {tab === 'notifications' && !gated ? <NotificationSettings /> : null}
           {tab === 'ai' && !gated ? (
             <>
+              <AiToolsPanel />
               <AiDefaults />
               <AgentPersona />
               <PlanSettingsPanel />

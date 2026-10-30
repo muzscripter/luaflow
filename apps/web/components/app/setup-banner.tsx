@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { useSetupGate } from '@/components/app/setup-gate';
+import { Button } from '@/components/ui/button';
 import { errorMessage, useToast } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/queries';
@@ -133,14 +134,15 @@ export function SetupBanner() {
         </Link>
       ) : null}
       {needsEmail && !needsMfa ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={hideEmail}
-          className="relative shrink-0 rounded-md p-1 text-fg-3 before:absolute before:-inset-3 before:content-[''] hover:text-fg"
+          className="size-6 text-fg-3"
           aria-label="Dismiss email reminder"
         >
           <X className="size-3.5" aria-hidden />
-        </button>
+        </Button>
       ) : null}
     </div>
   );

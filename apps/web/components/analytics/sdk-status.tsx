@@ -98,13 +98,9 @@ function SdkStatusView({ data, projectId }: { data: SdkStatusDto; projectId: str
           </Link>
         </Button>
       </section>
-      <KpiRow>
-        <KpiCard label="Events today (UTC)" value={formatNumber(data.eventsToday)} source="sdk" />
-        <KpiCard
-          label="Total events sent yesterday"
-          value={formatNumber(data.eventsYesterday)}
-          source="sdk"
-        />
+      <KpiRow source="sdk">
+        <KpiCard label="Events today (UTC)" value={formatNumber(data.eventsToday)} />
+        <KpiCard label="Total events sent yesterday" value={formatNumber(data.eventsYesterday)} />
         <KpiCard
           label="SDK version"
           value={data.sdkVersion ?? '—'}
