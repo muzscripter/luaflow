@@ -22,6 +22,7 @@ import {
   useDashboardFilters,
   type TrendSeries,
 } from '@/components/dash';
+import { metricFamily } from '@/components/dash/metric-meta';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toaster';
@@ -254,6 +255,7 @@ export function MetricKpis({
         const strong = bench?.percentiles.find((p) => p.percentile !== '50');
         const tile = {
           label: <MetricMeaningTip metricId={id} label={label} />,
+          family: metricFamily(id),
           value: formatMetric(m.unit, summary.value),
           tentative: summary.tentative,
           ...(how === 'max' ? { hint: 'Highest day in range' as const } : {}),

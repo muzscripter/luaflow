@@ -6,11 +6,11 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { useOrg } from '@/components/app/org-context';
+import { InsightIcon } from '@/components/dash/insight-icon';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { useSignals } from '@/lib/insights';
 import { useWorkMutations } from '@/lib/work';
 import { InsightFeedback } from './insight-feedback';
@@ -44,13 +44,7 @@ function SignalRow({ signal }: { signal: InsightSignalDto }) {
   return (
     <li className="border-b border-line py-3">
       <div className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className={cn(
-            'mt-1.5 size-2 shrink-0 rounded-full',
-            signal.level === 'warning' ? 'bg-status-warn' : 'bg-fg-4',
-          )}
-        />
+        <InsightIcon sentiment={signal.level === 'warning' ? 'worsening' : 'neutral'} />
         <div className="min-w-0 flex-1">
           <p className="text-sm text-fg">{row.statement}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-fg-3">
