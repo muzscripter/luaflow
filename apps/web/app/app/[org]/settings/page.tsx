@@ -99,6 +99,7 @@ function SettingsView() {
           {tab === 'notifications' ? <NotificationSettings /> : null}
           {tab === 'ai' ? (
             <>
+              <AiToolsPanel />
               <AiDefaults />
               <AgentPersona />
               <PlanSettingsPanel />
