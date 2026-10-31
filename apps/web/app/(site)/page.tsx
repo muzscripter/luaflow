@@ -68,7 +68,7 @@ const FAQ = [
     q: 'Does using shipLua comply with Roblox’s terms?',
     a: (
       <>
-        Yes. shipLua uses only Roblox’s published OAuth and Open Cloud APIs, and our terms forbid
+        shipLua uses only Roblox’s published OAuth and Open Cloud APIs, and our terms forbid
         anything that breaks Roblox’s rules. See{' '}
         <Link className="text-fg underline underline-offset-4" href="/terms">
           terms of service
@@ -417,11 +417,6 @@ export default async function HomePage() {
           <p className="mt-6 text-xs text-fg-3">No card, no Roblox password.</p>
         </div>
       </section>
-
-      <p className="mx-auto max-w-[1200px] px-4 pb-12 text-xs leading-5 text-fg-2 sm:px-6">
-        Early access, free for now. Game icons and player counts are public Roblox data; the games
-        shown are examples, not customers. shipLua is not affiliated with Roblox Corporation.
-      </p>
     </>
   );
 }
