@@ -255,3 +255,44 @@ describe('sessions for /resume', () => {
     }
   });
 });
+
+describe('honest /undo', () => {
+  it('says when the last change can only be undone in Studio, then reaches the one before', async () => {
+    const undo = new UndoStack();
+    const ran: string[] = [];
+    undo.push({ label: 'Undo Coins', run: () => Promise.resolve(ran.push('coins')) });
+    undo.pushStudioOnly('Playtest run');
+    expect(undo.peek()?.studioOnly).toBe(true);
+    await expect(undo.undo()).rejects.toThrow('only be undone with Ctrl+Z in Studio');
+    expect(ran).toEqual([]);
+    expect(await undo.undo()).toMatchObject({ label: 'Undo Coins' });
+    expect(ran).toEqual(['coins']);
+  });
+
+  it('records a Studio-only marker for applied changes without an undo, and asks with the right hint', async () => {
+    const undo = new UndoStack();
+    const gate = vi.fn<Gate>(() => Promise.resolve('apply'));
+    const tool: LocalTool = {
+      ...editTool([]),
+      stage: () =>
+        Promise.resolve({
+          preview: {
+            title: 'Playtest',
+            target: 'run',
+            source: 'Studio',
+            diff: [],
+            raw: [],
+            note: null,
+          },
+          apply: () => Promise.resolve('started'),
+          undo: null,
+        }),
+    };
+    await runAgent(scripted(ask()), [tool], [], () => undefined, undefined, undefined, {
+      gate,
+      undo,
+    });
+    expect(gate.mock.calls[0]![0].undoable).toBe(false);
+    expect(undo.peek()?.studioOnly).toBe(true);
+  });
+});

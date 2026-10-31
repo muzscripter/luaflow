@@ -347,7 +347,7 @@ async function chatLoop(input: {
     for (const line of previewLines(preview, paint)) say(line);
     if (!rl) return 'skip';
     const answer = await rl.question(
-      approvalQuestion(preview.source, paint),
+      approvalQuestion(preview.source, paint, preview.undoable !== false),
       signal ? { signal } : {},
     );
     const decision = readDecision(answer);
@@ -393,7 +393,16 @@ async function chatLoop(input: {
             break;
           }
           const done = await undo.undo();
-          if (done) say(`${paint.ok('✓')} ${done.label}`);
+          if (done) {
+            const failed =
+              typeof done.result === 'string' &&
+              /\b(failed|not found|no match)\b/i.test(done.result);
+            say(
+              failed
+                ? `${paint.danger('✗')} ${done.label}: ${done.result as string}`
+                : `${paint.ok('✓')} ${done.label}`,
+            );
+          }
           break;
         }
         case '/credits': {
@@ -571,7 +580,7 @@ async function chatLoop(input: {
                 used === null || run.creditsLeft === null
                   ? 'no credits used'
                   : `${used.toLocaleString('en-US')} credits used · ${run.creditsLeft.toLocaleString('en-US')} left this month`,
-                undo.size > 0 ? '/undo reverts the last change' : '',
+                undo.peek() && !undo.peek()?.studioOnly ? '/undo reverts the last change' : '',
               ]
                 .filter(Boolean)
                 .join(' · '),

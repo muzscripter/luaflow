@@ -108,6 +108,40 @@ describe('Studio MCP tools', () => {
     client.close();
   });
 
+  it('treats a "no match" text answer as a failed edit', async () => {
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    const child = Object.assign(new EventEmitter(), {
+      stdin,
+      stdout,
+      stderr: new PassThrough(),
+      kill: () => true,
+    }) as unknown as ChildProcessWithoutNullStreams;
+    stdin.on('data', (chunk: Buffer) => {
+      for (const line of chunk.toString().split('\n').filter(Boolean)) {
+        const m = JSON.parse(line) as { id?: number; method: string };
+        if (m.id === undefined) continue;
+        const result =
+          m.method === 'tools/list'
+            ? { tools: [{ name: 'multi_edit' }] }
+            : m.method === 'tools/call'
+              ? { content: [{ type: 'text', text: 'Edit 1: no match for old_string' }] }
+              : {};
+        stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: m.id, result })}\n`);
+      }
+    });
+    const client = new StdioMcpClient('studio', [], () => child);
+    await client.start(2_000);
+    const [tool] = studioMcpTools(client, await client.listTools());
+    const staged = await tool!.stage!({
+      path: 'game.A',
+      edits: [{ old_string: 'a', new_string: 'b' }],
+    });
+    await expect(staged.apply()).rejects.toThrow('did not make the edit');
+    await expect(staged.undo!.run()).rejects.toThrow('did not make the edit');
+    client.close();
+  });
+
   it('reads edit pairs only when it recognises them, and never inverts a new script', () => {
     expect(editPairs({ edits: [{ find: 'a', replace: 'b' }] })?.pairs).toEqual([
       { old: 'a', new: 'b' },

@@ -16,10 +16,14 @@ export interface Preview {
   /** Lines shown as they are when no diff could be made. */
   raw: string[];
   note: string | null;
+  /** Whether /undo can revert it from the terminal; set by the agent loop before asking. */
+  undoable?: boolean;
 }
 
 export interface UndoStep {
   label: string;
+  /** Only Ctrl+Z in Studio undoes it; /undo just says so. */
+  studioOnly?: boolean;
   run(): Promise<unknown>;
 }
 
@@ -45,6 +49,20 @@ export class UndoStack {
   push(step: UndoStep): void {
     this.steps.push(step);
     if (this.steps.length > 50) this.steps.shift();
+  }
+
+  /** A change /undo can't revert: /undo then says so instead of reverting an older change. */
+  pushStudioOnly(label: string): void {
+    this.push({
+      label,
+      studioOnly: true,
+      run: () =>
+        Promise.reject(
+          new NothingToUndo(
+            `${label} can only be undone with Ctrl+Z in Studio. /undo again reaches the change before it.`,
+          ),
+        ),
+    });
   }
 
   get size(): number {

@@ -218,12 +218,16 @@ async function runOne(
   if (!hooks.gate) return NO_TERMINAL;
   const staged = await tool.stage(args);
   stopIfCancelled(signal);
-  const decision = await hooks.gate(staged.preview, signal);
+  const decision = await hooks.gate({ ...staged.preview, undoable: staged.undo !== null }, signal);
   if (decision === 'skip') return SKIPPED;
   const output = await staged.apply();
   const status = (output as { status?: unknown } | null)?.status;
   const landed = typeof status !== 'string' || !/reject|fail|plan/i.test(status);
-  if (staged.undo && landed) hooks.undo?.push(staged.undo);
+  if (landed) {
+    if (staged.undo) hooks.undo?.push(staged.undo);
+    else
+      hooks.undo?.pushStudioOnly(`${staged.preview.title} ${staged.preview.target}`.slice(0, 120));
+  }
   return output;
 }
 

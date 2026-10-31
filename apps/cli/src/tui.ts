@@ -240,10 +240,11 @@ export function previewLines(
   return out;
 }
 
-export function approvalQuestion(source: string, paint: Paint): string {
+export function approvalQuestion(source: string, paint: Paint, undoable = true): string {
   const where =
     source === 'Studio' ? 'Studio' : source === 'Plugin' ? 'Studio (shipLua plugin)' : source;
-  return `  ${paint.strong(`Apply to ${where}?`)} ${paint.accent('[a]')} apply  ${paint.dim('[s] skip · /undo reverts it later')} `;
+  const later = undoable ? '/undo reverts it later' : 'only Ctrl+Z in Studio undoes it';
+  return `  ${paint.strong(`Apply to ${where}?`)} ${paint.accent('[a]')} apply  ${paint.dim(`[s] skip · ${later}`)} `;
 }
 
 /** a / apply / y / yes → apply; anything else (Enter included) skips. */

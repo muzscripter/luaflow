@@ -14,10 +14,14 @@ import type { Staged } from './staging.js';
  * reach the model only through the terminal's apply/skip review, and tools that run code, insert
  * assets or drive input are never offered.
  *
- * Verified (doc 06, create.roblox.com/docs/studio/mcp): the launch command, the tool names, and
- * that every call takes `studio_id`. Unverified: the exact argument names of `multi_edit`, so
- * its diff and undo read the edit pairs from whatever keys look like old/new text, and fall back
- * to showing the raw arguments (and Ctrl+Z in Studio) when they can't be found.
+ * In doc 06 (create.roblox.com/docs/studio/mcp): stdio transport, `mcp.bat` on Windows and
+ * `StudioMCP` on macOS, the tool names, and that every call takes `studio_id`.
+ * Unverified (from the Roblox page, not checked on a real install): the full paths
+ * `%LOCALAPPDATA%\Roblox\mcp.bat` run with `cmd.exe /c` and
+ * `/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP`, and the argument names of
+ * `multi_edit`. So its diff and undo read the edit pairs from whatever keys look like old/new
+ * text, and fall back to the raw arguments (and Ctrl+Z in Studio) when they can't be found, and
+ * a text answer that reads like a failure counts as one.
  */
 
 export interface McpToolInfo {
@@ -236,6 +240,16 @@ export function invertEdit(args: Record<string, unknown>): Record<string, unknow
   return { ...args, [found.key]: reversed };
 }
 
+/** Studio MCP may answer a failed edit with plain text instead of isError. */
+const FAILED = /\b(no match(es)?|not found|did not match|could not find|couldn't find|failed)\b/i;
+
+async function checkedEdit(client: StdioMcpClient, args: Record<string, unknown>): Promise<string> {
+  const text = await client.call('multi_edit', args);
+  if (FAILED.test(text))
+    throw new ToolError(`Studio MCP did not make the edit: ${text.slice(0, 300)}`);
+  return text;
+}
+
 function stageEdit(client: StdioMcpClient, args: Record<string, unknown>): Staged {
   const target = editTarget(args);
   const found = editPairs(args);
@@ -252,9 +266,9 @@ function stageEdit(client: StdioMcpClient, args: Record<string, unknown>): Stage
       raw: found ? [] : diff,
       note: found ? null : 'shipLua could not read this edit as a diff; check the raw arguments.',
     },
-    apply: () => client.call('multi_edit', args),
+    apply: () => checkedEdit(client, args),
     undo: inverse
-      ? { label: `Undo edit of ${target}`, run: () => client.call('multi_edit', inverse) }
+      ? { label: `Undo edit of ${target}`, run: () => checkedEdit(client, inverse) }
       : null,
   };
 }
