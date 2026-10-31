@@ -1,637 +1,74 @@
-<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap');
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      :root {
-        --brand: #2f5bff;
-        --brandh: #4a70ff;
-        --accent: #93a4f4;
-        --canvas: #09090b;
-        --frame: #050506;
-        --subtle: #0d0d10;
-        --s1: #111114;
-        --s2: #18181b;
-        --s3: #1f1f23;
-        --line: #222226;
-        --line2: #2e2e33;
-        --fg: #f4f4f5;
-        --fg2: #c8c8d0;
-        --fg3: #a3a3ad;
-        --fg4: #8b8b96;
-        --ok: #4cb782;
-        --warn: #eb9f86;
-        --danger: #e5625e;
-      }
-      body {
-        width: 1440px;
-        height: 900px;
-        background: var(--frame);
-        color: var(--fg);
-        font:
-          400 15px/1.6 'Geist Variable',
-          Geist,
-          ui-sans-serif,
-          system-ui,
-          sans-serif;
-        display: flex;
-        padding: 8px 8px 8px 0;
-        overflow: hidden;
-      }
-      .mono {
-        font-family: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-        font-size: 12.5px;
-      }
-      aside {
-        width: 224px;
-        padding: 14px 12px;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        flex-shrink: 0;
-      }
-      .logo {
-        font-weight: 600;
-        font-size: 15px;
-        letter-spacing: -0.02em;
-        padding: 6px 8px 16px;
-        display: flex;
-        gap: 8px;
-        align-items: center;
-      }
-      .logo i {
-        width: 18px;
-        height: 18px;
-        border-radius: 4px;
-        background: var(--brand);
-        display: inline-block;
-      }
-      .nav {
-        padding: 6px 8px;
-        border-radius: 6px;
-        color: var(--fg2);
-        font-weight: 500;
-        font-size: 13.5px;
-      }
-      .nav.on {
-        background: var(--s2);
-        color: var(--fg);
-      }
-      .navh {
-        font-size: 11px;
-        color: var(--fg3);
-        padding: 14px 8px 4px;
-        font-weight: 500;
-      }
-      .sub {
-        padding: 5px 8px 5px 20px;
-        color: var(--fg2);
-        font-size: 13px;
-        border-radius: 6px;
-      }
-      .sub.on {
-        color: var(--fg);
-        background: var(--s1);
-      }
-      main {
-        flex: 1;
-        background: var(--canvas);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-      }
-      header {
-        height: 52px;
-        border-bottom: 1px solid var(--line);
-        display: flex;
-        align-items: center;
-        padding: 0 20px;
-        gap: 12px;
-        flex-shrink: 0;
-      }
-      header h1 {
-        font-size: 15px;
-        font-weight: 560;
-        letter-spacing: -0.012em;
-      }
-      .crumb {
-        color: var(--fg3);
-      }
-      .sp {
-        flex: 1;
-      }
-      .btn {
-        height: 32px;
-        padding: 0 12px;
-        border-radius: 6px;
-        font:
-          500 13.5px 'Geist Variable',
-          Geist,
-          ui-sans-serif,
-          sans-serif;
-        letter-spacing: -0.005em;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        border: 1px solid var(--line2);
-        background: var(--s2);
-        color: var(--fg);
-        white-space: nowrap;
-      }
-      .btn.sm {
-        height: 28px;
-        font-size: 12.5px;
-        padding: 0 10px;
-      }
-      .btn.brand {
-        background: var(--brand);
-        border-color: var(--brand);
-        color: #fff;
-      }
-      .btn.primary {
-        background: var(--fg);
-        border-color: var(--fg);
-        color: var(--canvas);
-      }
-      .tip {
-        position: relative;
-      }
-      .tipbox {
-        position: absolute;
-        right: 0;
-        top: 34px;
-        width: 300px;
-        background: #252a3a;
-        color: #f2f4fa;
-        border-radius: 6px;
-        padding: 8px 10px;
-        font-size: 12px;
-        line-height: 1.5;
-        z-index: 5;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      }
-      .toast {
-        position: absolute;
-        bottom: 24px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: #252a3a;
-        color: #f2f4fa;
-        border: 1px solid var(--line2);
-        border-radius: 8px;
-        padding: 10px 14px;
-        display: flex;
-        gap: 14px;
-        align-items: center;
-        box-shadow:
-          0 0 0 1px #2e2e33,
-          0 30px 60px -30px rgba(0, 0, 0, 0.8);
-        font-size: 13.5px;
-        white-space: nowrap;
-      }
-      .toast a {
-        font-weight: 500;
-      }
-      main {
-        position: relative;
-      }
-      .scrim {
-        position: absolute;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.6);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 9;
-      }
-      .dlg {
-        width: 440px;
-        background: var(--s1);
-        border: 1px solid var(--line2);
-        border-radius: 10px;
-        padding: 20px;
-        box-shadow:
-          0 0 0 1px #2e2e33,
-          0 30px 60px -30px rgba(0, 0, 0, 0.8);
-      }
-      .ex {
-        font-size: 11px;
-        color: var(--fg3);
-        font-style: italic;
-      }
-      .btn.ghost {
-        background: transparent;
-        border-color: transparent;
-        color: var(--fg2);
-      }
-      .btn.danger {
-        background: rgba(229, 98, 94, 0.1);
-        border-color: rgba(229, 98, 94, 0.3);
-        color: var(--danger);
-      }
-      .btn.dis {
-        background: var(--s3);
-        border-color: var(--line2);
-        color: var(--fg3);
-        cursor: not-allowed;
-      }
-      .content {
-        flex: 1;
-        padding: 24px 28px;
-        overflow: hidden;
-      }
-      .t-disp {
-        font-size: 28px;
-        font-weight: 600;
-        letter-spacing: -0.035em;
-        line-height: 1.1;
-      }
-      .lead {
-        color: var(--fg2);
-        font-size: 16px;
-        line-height: 1.65;
-        margin-top: 6px;
-      }
-      .panel {
-        background: var(--s1);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .col {
-        display: flex;
-        flex-direction: column;
-      }
-      .muted {
-        color: var(--fg2);
-      }
-      .dim {
-        color: var(--fg3);
-      }
-      .cap {
-        font-size: 11.5px;
-        color: var(--fg3);
-        font-weight: 500;
-      }
-      .badge {
-        font-size: 11px;
-        font-weight: 500;
-        padding: 1px 7px;
-        border-radius: 6px;
-        background: var(--s2);
-        color: var(--fg2);
-        border: 1px solid var(--line);
-      }
-      .av {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 600;
-        font-size: 13px;
-        flex-shrink: 0;
-        background: var(--s3);
-        color: var(--fg);
-        border: 1px solid var(--line2);
-      }
-      .av.b {
-        background: #1a2147;
-        color: #c8d0fa;
-        border-color: #2b3570;
-      }
-      .st {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12.5px;
-        color: var(--fg2);
-      }
-      .st b {
-        width: 7px;
-        height: 7px;
-        border-radius: 2px;
-        display: inline-block;
-      }
-      .ok b {
-        background: var(--ok);
-      }
-      .idle b {
-        background: var(--fg3);
-      }
-      .paused b {
-        background: var(--fg4);
-      }
-      .off b {
-        background: var(--danger);
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      th {
-        font-size: 11.5px;
-        color: var(--fg3);
-        font-weight: 500;
-        text-align: left;
-        padding: 8px 14px;
-        border-bottom: 1px solid var(--line);
-      }
-      td {
-        padding: 11px 14px;
-        border-bottom: 1px solid var(--line);
-        vertical-align: middle;
-      }
-      tr:last-child td {
-        border-bottom: 0;
-      }
-      .sw {
-        width: 30px;
-        height: 18px;
-        border-radius: 9px;
-        background: var(--brand);
-        position: relative;
-        flex-shrink: 0;
-      }
-      .sw:after {
-        content: '';
-        position: absolute;
-        right: 2px;
-        top: 2px;
-        width: 14px;
-        height: 14px;
-        border-radius: 7px;
-        background: #fff;
-      }
-      .sw.offs {
-        background: var(--s3);
-        border: 1px solid var(--line2);
-      }
-      .sw.offs:after {
-        left: 2px;
-        right: auto;
-        top: 1px;
-        background: var(--fg3);
-      }
-      .input {
-        height: 36px;
-        background: var(--subtle);
-        border: 1px solid var(--line2);
-        border-radius: 6px;
-        padding: 0 12px;
-        display: flex;
-        align-items: center;
-        color: var(--fg);
-        width: 100%;
-      }
-      .input.ph {
-        color: var(--fg3);
-      }
-      .input.focus {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 3px rgba(147, 164, 244, 0.15);
-      }
-      label {
-        font-size: 12px;
-        font-weight: 500;
-        color: var(--fg2);
-        display: block;
-        margin-bottom: 6px;
-      }
-      .chk {
-        width: 16px;
-        height: 16px;
-        border-radius: 4px;
-        border: 1px solid var(--line2);
-        background: var(--subtle);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 11px;
-        flex-shrink: 0;
-      }
-      .chk.on {
-        background: var(--brand);
-        border-color: var(--brand);
-        color: #fff;
-      }
-      .diff {
-        font-family: 'Geist Mono', monospace;
-        font-size: 12px;
-        line-height: 1.6;
-        background: var(--subtle);
-        border-top: 1px solid var(--line);
-      }
-      .diff div {
-        padding: 0 12px;
-        white-space: pre;
-      }
-      .diff .a {
-        background: rgba(76, 183, 130, 0.09);
-        color: #a7dcc0;
-      }
-      .diff .d {
-        background: rgba(229, 98, 94, 0.09);
-        color: #f0aaa7;
-      }
-      .diff .c {
-        color: var(--fg3);
-      }
-      .step {
-        display: flex;
-        gap: 12px;
-      }
-      .num {
-        width: 22px;
-        height: 22px;
-        border-radius: 6px;
-        background: var(--s3);
-        border: 1px solid var(--line2);
-        font-size: 11.5px;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        color: var(--fg2);
-      }
-      .num.done {
-        background: rgba(76, 183, 130, 0.14);
-        border-color: rgba(76, 183, 130, 0.35);
-        color: var(--ok);
-      }
-      .num.now {
-        background: var(--brand);
-        border-color: var(--brand);
-        color: #fff;
-      }
-      .bar {
-        height: 6px;
-        border-radius: 3px;
-        background: var(--s3);
-        overflow: hidden;
-      }
-      .bar i {
-        display: block;
-        height: 100%;
-        background: var(--fg2);
-        border-radius: 3px;
-      }
-      .edge {
-        border-top: 1px solid var(--brand);
-      }
-      a {
-        color: var(--accent);
-        text-decoration: none;
-      }
-    </style>
-  </head>
-  <body>
-    <aside>
-      <div class="logo"><i></i>shipLua</div>
-      <div class="nav">Intelligence</div>
-      <div class="nav">Guardian</div>
-      <div class="nav">Economy</div>
-      <div class="nav" style="color: var(--fg)">Agents</div>
-      <div class="sub on">Team</div>
-      <div class="sub">Brain</div>
-      <div class="sub">Threads</div>
-      <div class="sub">Approvals</div>
-      <div class="sub">Spend</div>
-      <div class="sub">Pause and stop</div>
-      <div class="nav" style="margin-top: 8px">Settings</div>
-      <div class="sp"></div>
-      <div class="navh">Workspace</div>
-      <div class="nav">Demo Studio · Obby Test Place</div>
-    </aside>
-    <main>
-      <header>
-        <h1><span class="crumb">Agents /</span> New Agent</h1>
-        <div class="sp"></div>
-        <span class="btn ghost">Cancel</span>
-      </header>
-      <div class="content" style="display: flex; gap: 40px">
-        <div style="width: 220px">
-          <div class="row" style="gap: 10px; padding: 8px 0">
-            <span class="num done">✓</span
-            ><span style="color: var(--fg); font-weight: 500">Name and role</span>
-          </div>
-          <div class="row" style="gap: 10px; padding: 8px 0">
-            <span class="num now">2</span
-            ><span style="color: var(--fg); font-weight: 500">Tools</span>
-          </div>
-          <div class="row" style="gap: 10px; padding: 8px 0">
-            <span class="num">3</span><span style="color: var(--fg3); font-weight: 500">Model</span>
-          </div>
-          <div class="row" style="gap: 10px; padding: 8px 0">
-            <span class="num">4</span
-            ><span style="color: var(--fg3); font-weight: 500">Schedule and limit</span>
-          </div>
-          <div class="row" style="gap: 10px; padding: 8px 0">
-            <span class="num">5</span
-            ><span style="color: var(--fg3); font-weight: 500">Review</span>
-          </div>
-        </div>
-        <div style="flex: 1; max-width: 640px">
-          <div class="t-disp" style="font-size: 22px">What can this Agent use?</div>
-          <div class="lead">Retention Agent · You can change this later.</div>
-          <div class="panel" style="padding: 4px 18px; margin-top: 20px">
-            <div class="row" style="padding: 10px 0; border-bottom: 1px solid var(--line)">
-              <span class="chk on">✓</span>
-              <div class="col">
-                <span style="font-weight: 500">Read the game</span
-                ><span class="dim" style="font-size: 12.5px"
-                  >Scripts, places and data stores (read only)</span
-                >
-              </div>
-            </div>
-            <div class="row" style="padding: 10px 0; border-bottom: 1px solid var(--line)">
-              <span class="chk on">✓</span>
-              <div class="col">
-                <span style="font-weight: 500">Propose code changes</span
-                ><span class="dim" style="font-size: 12.5px"
-                  >Every change shows as a diff you apply or reject</span
-                >
-              </div>
-            </div>
-            <div class="row" style="padding: 10px 0; border-bottom: 1px solid var(--line)">
-              <span class="chk on">✓</span>
-              <div class="col">
-                <span style="font-weight: 500">Run tests</span
-                ><span class="dim" style="font-size: 12.5px"
-                  >In Roblox Studio through the shipLua plugin</span
-                >
-              </div>
-            </div>
-            <div class="row" style="padding: 10px 0; border-bottom: 1px solid var(--line)">
-              <span class="chk on">✓</span>
-              <div class="col">
-                <span style="font-weight: 500">Analytics</span
-                ><span class="dim" style="font-size: 12.5px"
-                  >Funnels, retention and A/B results</span
-                >
-              </div>
-            </div>
-            <div class="row" style="padding: 10px 0; border-bottom: 1px solid var(--line)">
-              <span class="chk"></span>
-              <div class="col">
-                <span style="font-weight: 500">LiveOps</span
-                ><span class="dim" style="font-size: 12.5px"
-                  >Events and offers. Always needs your approval</span
-                >
-              </div>
-            </div>
-            <div class="row" style="padding: 10px 0; border-bottom: 1px solid var(--line)">
-              <span class="chk"></span>
-              <div class="col">
-                <span style="font-weight: 500">Create other Agents</span
-                ><span class="dim" style="font-size: 12.5px"
-                  >Only Brain can do this by default</span
-                >
-              </div>
-            </div>
-          </div>
-          <p class="ex" style="margin-top: 14px">
-            Model names and credit rates come from shipLua billing. Monthly limit is example data.
-          </p>
-          <div class="row" style="margin-top: 16px">
-            <span class="btn">Back</span>
-            <div class="sp"></div>
-            <span class="btn brand">Continue</span>
-          </div>
-        </div>
-        <div style="width: 300px" class="panel">
-          <div style="padding: 16px">
-            <div class="cap">Preview</div>
-            <div class="row" style="margin-top: 10px">
-              <div class="av">R</div>
-              <div class="col">
-                <b style="font-weight: 500">Retention Agent</b
-                ><span class="dim" style="font-size: 12.5px"
-                  >Finds drop-off points and suggests fixes</span
-                >
-              </div>
-            </div>
-            <p class="muted" style="margin-top: 14px; font-size: 13px">Instructions</p>
-            <p class="dim" style="font-size: 13px">
-              Look at the Day-1 funnel each weekday. Propose at most 2 changes. Never touch prices.
-            </p>
-          </div>
-        </div>
-      </div>
-    </main>
-  </body>
-</html>
+<!doctype html><html><head><meta charset=utf-8><style>
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--brand:#2f5bff;--brandh:#4a70ff;--accent:#93a4f4;--canvas:#09090b;--frame:#050506;--subtle:#0d0d10;--s1:#111114;--s2:#18181b;--s3:#1f1f23;--line:#222226;--line2:#2e2e33;--fg:#f4f4f5;--fg2:#c8c8d0;--fg3:#a3a3ad;--fg4:#8b8b96;--ok:#4cb782;--warn:#eb9f86;--danger:#e5625e}
+body{width:1440px;height:900px;background:var(--frame);color:var(--fg);font:400 15px/1.6 'Geist Variable',Geist,ui-sans-serif,system-ui,sans-serif;display:flex;padding:8px 8px 8px 0;overflow:hidden}
+.mono{font-family:'Geist Mono Variable','Geist Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:12.5px}
+aside{width:224px;padding:14px 12px;display:flex;flex-direction:column;gap:2px;flex-shrink:0}
+.logo{font-weight:600;font-size:15px;letter-spacing:-.02em;padding:6px 8px 16px;display:flex;gap:8px;align-items:center}
+.logo i{width:18px;height:18px;border-radius:4px;background:var(--brand);display:inline-block}
+.nav{padding:6px 8px;border-radius:6px;color:var(--fg2);font-weight:500;font-size:13.5px}
+.nav.on{background:var(--s2);color:var(--fg)}
+.navh{font-size:11px;color:var(--fg3);padding:14px 8px 4px;font-weight:500}
+.sub{padding:5px 8px 5px 20px;color:var(--fg2);font-size:13px;border-radius:6px}.sub.on{color:var(--fg);background:var(--s1)}
+main{flex:1;background:var(--canvas);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+header{height:52px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0}
+header h1{font-size:15px;font-weight:560;letter-spacing:-.012em}
+.crumb{color:var(--fg3)}
+.sp{flex:1}
+.btn{height:32px;padding:0 12px;border-radius:6px;font:500 13.5px 'Geist Variable',Geist,ui-sans-serif,sans-serif;letter-spacing:-.005em;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--s2);color:var(--fg);white-space:nowrap}
+.btn.sm{height:28px;font-size:12.5px;padding:0 10px}
+.btn.brand{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary{background:var(--fg);border-color:var(--fg);color:var(--canvas)}
+.tip{position:relative}.tipbox{position:absolute;right:0;top:34px;width:300px;background:#252a3a;color:#f2f4fa;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:#252a3a;color:#f2f4fa;border:1px solid var(--line2);border-radius:8px;padding:10px 14px;display:flex;gap:14px;align-items:center;box-shadow:0 0 0 1px #2e2e33,0 30px 60px -30px rgba(0,0,0,.8);font-size:13.5px;white-space:nowrap}.toast a{font-weight:500}
+main{position:relative}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9}.dlg{width:440px;background:var(--s1);border:1px solid var(--line2);border-radius:10px;padding:20px;box-shadow:0 0 0 1px #2e2e33,0 30px 60px -30px rgba(0,0,0,.8)}
+.ex{font-size:11px;color:var(--fg3);font-style:italic}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--fg2)}
+.btn.danger{background:rgba(229,98,94,.1);border-color:rgba(229,98,94,.3);color:var(--danger)}
+.btn.dis{background:var(--s3);border-color:var(--line2);color:var(--fg3);cursor:not-allowed}
+.content{flex:1;padding:24px 28px;overflow:hidden}
+.t-disp{font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.lead{color:var(--fg2);font-size:16px;line-height:1.65;margin-top:6px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:10px}
+.row{display:flex;align-items:center;gap:12px}
+.col{display:flex;flex-direction:column}
+.muted{color:var(--fg2)}.dim{color:var(--fg3)}
+.cap{font-size:11.5px;color:var(--fg3);font-weight:500}
+.badge{font-size:11px;font-weight:500;padding:1px 7px;border-radius:6px;background:var(--s2);color:var(--fg2);border:1px solid var(--line)}
+.av{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex-shrink:0;background:var(--s3);color:var(--fg);border:1px solid var(--line2)}
+.av.b{background:#1a2147;color:#c8d0fa;border-color:#2b3570}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--fg2)}
+.st b{width:7px;height:7px;border-radius:2px;display:inline-block}
+.ok b{background:var(--ok)}.idle b{background:var(--fg3)}.paused b{background:var(--fg4)}.off b{background:var(--danger)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;color:var(--fg3);font-weight:500;text-align:left;padding:8px 14px;border-bottom:1px solid var(--line)}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.sw{width:30px;height:18px;border-radius:9px;background:var(--brand);position:relative;flex-shrink:0}
+.sw:after{content:'';position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#fff}
+.sw.offs{background:var(--s3);border:1px solid var(--line2)}.sw.offs:after{left:2px;right:auto;top:1px;background:var(--fg3)}
+.input{height:36px;background:var(--subtle);border:1px solid var(--line2);border-radius:6px;padding:0 12px;display:flex;align-items:center;color:var(--fg);width:100%}
+.input.ph{color:var(--fg3)}
+.input.focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(147,164,244,.15)}
+label{font-size:12px;font-weight:500;color:var(--fg2);display:block;margin-bottom:6px}
+.chk{width:16px;height:16px;border-radius:4px;border:1px solid var(--line2);background:var(--subtle);display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.chk.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.diff{font-family:'Geist Mono',monospace;font-size:12px;line-height:1.6;background:var(--subtle);border-top:1px solid var(--line)}
+.diff div{padding:0 12px;white-space:pre}
+.diff .a{background:rgba(76,183,130,.09);color:#a7dcc0}.diff .d{background:rgba(229,98,94,.09);color:#f0aaa7}.diff .c{color:var(--fg3)}
+.step{display:flex;gap:12px}
+.num{width:22px;height:22px;border-radius:6px;background:var(--s3);border:1px solid var(--line2);font-size:11.5px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--fg2)}
+.num.done{background:rgba(76,183,130,.14);border-color:rgba(76,183,130,.35);color:var(--ok)}
+.num.now{background:var(--brand);border-color:var(--brand);color:#fff}
+.bar{height:6px;border-radius:3px;background:var(--s3);overflow:hidden}.bar i{display:block;height:100%;background:var(--fg2);border-radius:3px}
+.edge{border-top:1px solid var(--brand)}
+a{color:var(--accent);text-decoration:none}
+</style></head><body><aside><div class="logo"><i></i>shipLua</div>
+<div class="nav">Intelligence</div><div class="nav">Guardian</div><div class="nav">Economy</div><div class="nav" style="color:var(--fg)">Agents</div>
+<div class="sub on">Team</div><div class="sub">Brain</div><div class="sub">Threads</div><div class="sub">Approvals</div><div class="sub">Spend</div><div class="sub">Pause and stop</div>
+<div class="nav" style="margin-top:8px">Settings</div><div class="sp"></div><div class="navh">Workspace</div><div class="nav">Demo Studio · Obby Test Place</div></aside><main><header><h1><span class=crumb>Agents /</span> New Agent</h1><div class=sp></div><span class="btn ghost">Cancel</span></header><div class=content style="display:flex;gap:40px"><div style="width:220px"><div class=row style="gap:10px;padding:8px 0"><span class="num done">✓</span><span style="color:var(--fg);font-weight:500">Name and role</span></div><div class=row style="gap:10px;padding:8px 0"><span class="num now">2</span><span style="color:var(--fg);font-weight:500">Tools</span></div><div class=row style="gap:10px;padding:8px 0"><span class="num ">3</span><span style="color:var(--fg3);font-weight:500">Model</span></div><div class=row style="gap:10px;padding:8px 0"><span class="num ">4</span><span style="color:var(--fg3);font-weight:500">Schedule and limit</span></div><div class=row style="gap:10px;padding:8px 0"><span class="num ">5</span><span style="color:var(--fg3);font-weight:500">Review</span></div></div>
+<div style="flex:1;max-width:640px"><div class=t-disp style="font-size:22px">What can this Agent use?</div><div class=lead>Retention Agent · You can change this later.</div><div class=panel style="padding:4px 18px;margin-top:20px"><div class=row style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="chk on">✓</span><div class=col><span style="font-weight:500">Read the game</span><span class=dim style="font-size:12.5px">Scripts, places and data stores (read only)</span></div></div><div class=row style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="chk on">✓</span><div class=col><span style="font-weight:500">Propose code changes</span><span class=dim style="font-size:12.5px">Every change shows as a diff you apply or reject</span></div></div><div class=row style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="chk on">✓</span><div class=col><span style="font-weight:500">Run tests</span><span class=dim style="font-size:12.5px">In Roblox Studio through the shipLua plugin</span></div></div><div class=row style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="chk on">✓</span><div class=col><span style="font-weight:500">Analytics</span><span class=dim style="font-size:12.5px">Funnels, retention and A/B results</span></div></div><div class=row style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="chk"></span><div class=col><span style="font-weight:500">LiveOps</span><span class=dim style="font-size:12.5px">Events and offers. Always needs your approval</span></div></div><div class=row style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="chk"></span><div class=col><span style="font-weight:500">Create other Agents</span><span class=dim style="font-size:12.5px">Only Brain can do this by default</span></div></div></div>
+<p class=ex style="margin-top:14px">Model names and credit rates come from shipLua billing. Monthly limit is example data.</p><div class=row style="margin-top:16px"><span class="btn">Back</span><div class=sp></div><span class="btn brand">Continue</span></div></div><div style="width:300px" class="panel"><div style="padding:16px"><div class=cap>Preview</div><div class=row style="margin-top:10px"><div class=av>R</div><div class=col><b style="font-weight:500">Retention Agent</b><span class=dim style="font-size:12.5px">Finds drop-off points and suggests fixes</span></div></div>
+<p class=muted style="margin-top:14px;font-size:13px">Instructions</p><p class=dim style="font-size:13px">Look at the Day-1 funnel each weekday. Propose at most 2 changes. Never touch prices.</p></div></div></div></main></body></html>

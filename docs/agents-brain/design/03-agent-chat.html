@@ -1,668 +1,89 @@
-<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap');
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      :root {
-        --brand: #2f5bff;
-        --brandh: #4a70ff;
-        --accent: #93a4f4;
-        --canvas: #09090b;
-        --frame: #050506;
-        --subtle: #0d0d10;
-        --s1: #111114;
-        --s2: #18181b;
-        --s3: #1f1f23;
-        --line: #222226;
-        --line2: #2e2e33;
-        --fg: #f4f4f5;
-        --fg2: #c8c8d0;
-        --fg3: #a3a3ad;
-        --fg4: #8b8b96;
-        --ok: #4cb782;
-        --warn: #eb9f86;
-        --danger: #e5625e;
-      }
-      body {
-        width: 1440px;
-        height: 900px;
-        background: var(--frame);
-        color: var(--fg);
-        font:
-          400 15px/1.6 'Geist Variable',
-          Geist,
-          ui-sans-serif,
-          system-ui,
-          sans-serif;
-        display: flex;
-        padding: 8px 8px 8px 0;
-        overflow: hidden;
-      }
-      .mono {
-        font-family: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-        font-size: 12.5px;
-      }
-      aside {
-        width: 224px;
-        padding: 14px 12px;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        flex-shrink: 0;
-      }
-      .logo {
-        font-weight: 600;
-        font-size: 15px;
-        letter-spacing: -0.02em;
-        padding: 6px 8px 16px;
-        display: flex;
-        gap: 8px;
-        align-items: center;
-      }
-      .logo i {
-        width: 18px;
-        height: 18px;
-        border-radius: 4px;
-        background: var(--brand);
-        display: inline-block;
-      }
-      .nav {
-        padding: 6px 8px;
-        border-radius: 6px;
-        color: var(--fg2);
-        font-weight: 500;
-        font-size: 13.5px;
-      }
-      .nav.on {
-        background: var(--s2);
-        color: var(--fg);
-      }
-      .navh {
-        font-size: 11px;
-        color: var(--fg3);
-        padding: 14px 8px 4px;
-        font-weight: 500;
-      }
-      .sub {
-        padding: 5px 8px 5px 20px;
-        color: var(--fg2);
-        font-size: 13px;
-        border-radius: 6px;
-      }
-      .sub.on {
-        color: var(--fg);
-        background: var(--s1);
-      }
-      main {
-        flex: 1;
-        background: var(--canvas);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-      }
-      header {
-        height: 52px;
-        border-bottom: 1px solid var(--line);
-        display: flex;
-        align-items: center;
-        padding: 0 20px;
-        gap: 12px;
-        flex-shrink: 0;
-      }
-      header h1 {
-        font-size: 15px;
-        font-weight: 560;
-        letter-spacing: -0.012em;
-      }
-      .crumb {
-        color: var(--fg3);
-      }
-      .sp {
-        flex: 1;
-      }
-      .btn {
-        height: 32px;
-        padding: 0 12px;
-        border-radius: 6px;
-        font:
-          500 13.5px 'Geist Variable',
-          Geist,
-          ui-sans-serif,
-          sans-serif;
-        letter-spacing: -0.005em;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        border: 1px solid var(--line2);
-        background: var(--s2);
-        color: var(--fg);
-        white-space: nowrap;
-      }
-      .btn.sm {
-        height: 28px;
-        font-size: 12.5px;
-        padding: 0 10px;
-      }
-      .btn.brand {
-        background: var(--brand);
-        border-color: var(--brand);
-        color: #fff;
-      }
-      .btn.primary {
-        background: var(--fg);
-        border-color: var(--fg);
-        color: var(--canvas);
-      }
-      .tip {
-        position: relative;
-      }
-      .tipbox {
-        position: absolute;
-        right: 0;
-        top: 34px;
-        width: 300px;
-        background: #252a3a;
-        color: #f2f4fa;
-        border-radius: 6px;
-        padding: 8px 10px;
-        font-size: 12px;
-        line-height: 1.5;
-        z-index: 5;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      }
-      .toast {
-        position: absolute;
-        bottom: 24px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: #252a3a;
-        color: #f2f4fa;
-        border: 1px solid var(--line2);
-        border-radius: 8px;
-        padding: 10px 14px;
-        display: flex;
-        gap: 14px;
-        align-items: center;
-        box-shadow:
-          0 0 0 1px #2e2e33,
-          0 30px 60px -30px rgba(0, 0, 0, 0.8);
-        font-size: 13.5px;
-        white-space: nowrap;
-      }
-      .toast a {
-        font-weight: 500;
-      }
-      main {
-        position: relative;
-      }
-      .scrim {
-        position: absolute;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.6);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 9;
-      }
-      .dlg {
-        width: 440px;
-        background: var(--s1);
-        border: 1px solid var(--line2);
-        border-radius: 10px;
-        padding: 20px;
-        box-shadow:
-          0 0 0 1px #2e2e33,
-          0 30px 60px -30px rgba(0, 0, 0, 0.8);
-      }
-      .ex {
-        font-size: 11px;
-        color: var(--fg3);
-        font-style: italic;
-      }
-      .btn.ghost {
-        background: transparent;
-        border-color: transparent;
-        color: var(--fg2);
-      }
-      .btn.danger {
-        background: rgba(229, 98, 94, 0.1);
-        border-color: rgba(229, 98, 94, 0.3);
-        color: var(--danger);
-      }
-      .btn.dis {
-        background: var(--s3);
-        border-color: var(--line2);
-        color: var(--fg3);
-        cursor: not-allowed;
-      }
-      .content {
-        flex: 1;
-        padding: 24px 28px;
-        overflow: hidden;
-      }
-      .t-disp {
-        font-size: 28px;
-        font-weight: 600;
-        letter-spacing: -0.035em;
-        line-height: 1.1;
-      }
-      .lead {
-        color: var(--fg2);
-        font-size: 16px;
-        line-height: 1.65;
-        margin-top: 6px;
-      }
-      .panel {
-        background: var(--s1);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .col {
-        display: flex;
-        flex-direction: column;
-      }
-      .muted {
-        color: var(--fg2);
-      }
-      .dim {
-        color: var(--fg3);
-      }
-      .cap {
-        font-size: 11.5px;
-        color: var(--fg3);
-        font-weight: 500;
-      }
-      .badge {
-        font-size: 11px;
-        font-weight: 500;
-        padding: 1px 7px;
-        border-radius: 6px;
-        background: var(--s2);
-        color: var(--fg2);
-        border: 1px solid var(--line);
-      }
-      .av {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 600;
-        font-size: 13px;
-        flex-shrink: 0;
-        background: var(--s3);
-        color: var(--fg);
-        border: 1px solid var(--line2);
-      }
-      .av.b {
-        background: #1a2147;
-        color: #c8d0fa;
-        border-color: #2b3570;
-      }
-      .st {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12.5px;
-        color: var(--fg2);
-      }
-      .st b {
-        width: 7px;
-        height: 7px;
-        border-radius: 2px;
-        display: inline-block;
-      }
-      .ok b {
-        background: var(--ok);
-      }
-      .idle b {
-        background: var(--fg3);
-      }
-      .paused b {
-        background: var(--fg4);
-      }
-      .off b {
-        background: var(--danger);
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      th {
-        font-size: 11.5px;
-        color: var(--fg3);
-        font-weight: 500;
-        text-align: left;
-        padding: 8px 14px;
-        border-bottom: 1px solid var(--line);
-      }
-      td {
-        padding: 11px 14px;
-        border-bottom: 1px solid var(--line);
-        vertical-align: middle;
-      }
-      tr:last-child td {
-        border-bottom: 0;
-      }
-      .sw {
-        width: 30px;
-        height: 18px;
-        border-radius: 9px;
-        background: var(--brand);
-        position: relative;
-        flex-shrink: 0;
-      }
-      .sw:after {
-        content: '';
-        position: absolute;
-        right: 2px;
-        top: 2px;
-        width: 14px;
-        height: 14px;
-        border-radius: 7px;
-        background: #fff;
-      }
-      .sw.offs {
-        background: var(--s3);
-        border: 1px solid var(--line2);
-      }
-      .sw.offs:after {
-        left: 2px;
-        right: auto;
-        top: 1px;
-        background: var(--fg3);
-      }
-      .input {
-        height: 36px;
-        background: var(--subtle);
-        border: 1px solid var(--line2);
-        border-radius: 6px;
-        padding: 0 12px;
-        display: flex;
-        align-items: center;
-        color: var(--fg);
-        width: 100%;
-      }
-      .input.ph {
-        color: var(--fg3);
-      }
-      .input.focus {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 3px rgba(147, 164, 244, 0.15);
-      }
-      label {
-        font-size: 12px;
-        font-weight: 500;
-        color: var(--fg2);
-        display: block;
-        margin-bottom: 6px;
-      }
-      .chk {
-        width: 16px;
-        height: 16px;
-        border-radius: 4px;
-        border: 1px solid var(--line2);
-        background: var(--subtle);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 11px;
-        flex-shrink: 0;
-      }
-      .chk.on {
-        background: var(--brand);
-        border-color: var(--brand);
-        color: #fff;
-      }
-      .diff {
-        font-family: 'Geist Mono', monospace;
-        font-size: 12px;
-        line-height: 1.6;
-        background: var(--subtle);
-        border-top: 1px solid var(--line);
-      }
-      .diff div {
-        padding: 0 12px;
-        white-space: pre;
-      }
-      .diff .a {
-        background: rgba(76, 183, 130, 0.09);
-        color: #a7dcc0;
-      }
-      .diff .d {
-        background: rgba(229, 98, 94, 0.09);
-        color: #f0aaa7;
-      }
-      .diff .c {
-        color: var(--fg3);
-      }
-      .step {
-        display: flex;
-        gap: 12px;
-      }
-      .num {
-        width: 22px;
-        height: 22px;
-        border-radius: 6px;
-        background: var(--s3);
-        border: 1px solid var(--line2);
-        font-size: 11.5px;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        color: var(--fg2);
-      }
-      .num.done {
-        background: rgba(76, 183, 130, 0.14);
-        border-color: rgba(76, 183, 130, 0.35);
-        color: var(--ok);
-      }
-      .num.now {
-        background: var(--brand);
-        border-color: var(--brand);
-        color: #fff;
-      }
-      .bar {
-        height: 6px;
-        border-radius: 3px;
-        background: var(--s3);
-        overflow: hidden;
-      }
-      .bar i {
-        display: block;
-        height: 100%;
-        background: var(--fg2);
-        border-radius: 3px;
-      }
-      .edge {
-        border-top: 1px solid var(--brand);
-      }
-      a {
-        color: var(--accent);
-        text-decoration: none;
-      }
-    </style>
-  </head>
-  <body>
-    <aside>
-      <div class="logo"><i></i>shipLua</div>
-      <div class="nav">Intelligence</div>
-      <div class="nav">Guardian</div>
-      <div class="nav">Economy</div>
-      <div class="nav" style="color: var(--fg)">Agents</div>
-      <div class="sub on">Team</div>
-      <div class="sub">Brain</div>
-      <div class="sub">Threads</div>
-      <div class="sub">Approvals</div>
-      <div class="sub">Spend</div>
-      <div class="sub">Pause and stop</div>
-      <div class="nav" style="margin-top: 8px">Settings</div>
-      <div class="sp"></div>
-      <div class="navh">Workspace</div>
-      <div class="nav">Demo Studio · Obby Test Place</div>
-    </aside>
-    <main>
-      <header>
-        <h1><span class="crumb">Agents /</span> Retention Agent</h1>
-        <div class="sp"></div>
-        <span class="st ok"><b></b>Working</span>
-      </header>
-      <div style="display: flex; flex: 1; overflow: hidden">
-        <div style="flex: 1; display: flex; flex-direction: column">
-          <div
-            style="
-              flex: 1;
-              padding: 24px 48px;
-              display: flex;
-              flex-direction: column;
-              gap: 18px;
-              overflow: hidden;
-            "
-          >
-            <div
-              style="
-                align-self: flex-end;
-                max-width: 520px;
-                background: var(--s2);
-                border: 1px solid var(--line);
-                border-radius: 10px;
-                padding: 10px 14px;
-              "
-            >
-              Players are leaving after the tutorial. Can you find out why and fix it?
-            </div>
-            <div class="row" style="align-items: flex-start">
-              <div class="av">R</div>
-              <div class="col" style="gap: 10px; flex: 1; max-width: 820px">
-                <div>
-                  <b style="font-weight: 500">Retention Agent</b>
-                  <span class="dim mono">10:04 PM</span>
-                  <p class="muted" style="margin-top: 2px">
-                    41% of new players leave at checkpoint 3. The jump pad there launches them out
-                    of the map. I changed the jump force and added a respawn point in your Studio
-                    place.
-                  </p>
-                </div>
-                <div class="panel" style="overflow: hidden">
-                  <div class="row" style="padding: 10px 14px">
-                    <span style="font-weight: 500">Studio change: fix jump pad at checkpoint 3</span
-                    ><span class="dim mono">ServerScriptService/JumpPad.lua</span>
-                    <div class="sp"></div>
-                    <span class="dim">+3 −1</span>
-                  </div>
-                  <div class="diff">
-                    <div class="c">@@ -12,7 +12,9 @@ local function onTouch(part)</div>
-                    <div class="c">local root = part.Parent:FindFirstChild("HumanoidRootPart")</div>
-                    <div class="d">- root.AssemblyLinearVelocity = Vector3.new(0, 180, 0)</div>
-                    <div class="a">+ root.AssemblyLinearVelocity = Vector3.new(0, 95, 0)</div>
-                    <div class="a">+ -- keep players inside the map</div>
-                    <div class="a">+ Checkpoints.setRespawn(part.Parent, "CP3")</div>
-                    <div class="c">end</div>
-                  </div>
-                  <div class="row" style="padding: 10px 14px; border-top: 1px solid var(--line)">
-                    <span class="st ok"><b></b>Tests passed (4 of 4)</span>
-                    <div class="sp"></div>
-                    <span class="cap">Applies to your Studio place only · one-step Undo</span
-                    ><span class="btn sm danger">Reject</span
-                    ><span class="btn sm brand">Apply</span>
-                  </div>
-                </div>
-                <div class="panel" style="overflow: hidden">
-                  <div class="row" style="padding: 10px 14px">
-                    <span style="font-weight: 500">Live game change: lower starter pack price</span
-                    ><span class="dim mono">ReplicatedStorage/StoreConfig.lua</span>
-                    <div class="sp"></div>
-                    <span class="dim">+1 −1</span>
-                  </div>
-                  <div class="diff">
-                    <div class="c">@@ -4,3 +4,3 @@ StoreConfig.Products = {</div>
-                    <div class="d">- StarterPack = { price = 199 },</div>
-                    <div class="a">+ StarterPack = { price = 149 },</div>
-                  </div>
-                  <div class="row" style="padding: 10px 14px; border-top: 1px solid var(--line)">
-                    <span class="cap"
-                      >Touches the live game and Robux prices, so you need to approve it first</span
-                    >
-                    <div class="sp"></div>
-                    <span class="btn sm danger">Reject</span
-                    ><span class="btn sm primary">Request approval</span>
-                  </div>
-                </div>
-                <div class="panel" style="padding: 10px 14px; background: var(--s2)">
-                  <div class="row">
-                    <span class="st ok"
-                      ><b></b><span style="color: var(--fg)">Applied to Studio place</span></span
-                    ><span class="dim">· earlier change "Add respawn at CP5"</span>
-                    <div class="sp"></div>
-                    <span class="btn sm">Undo</span>
-                  </div>
-                </div>
-                <div class="panel" style="padding: 10px 14px">
-                  <div class="row">
-                    <span style="font-weight: 500">Ran: Studio test "tutorial_flow"</span>
-                    <div class="sp"></div>
-                    <span class="st ok"><b></b>Passed in 38s</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div style="padding: 16px 48px 20px">
-            <div
-              class="panel"
-              style="padding: 10px 12px; display: flex; align-items: center; gap: 10px"
-            >
-              <span class="dim" style="flex: 1">Message Retention Agent…</span
-              ><span class="btn sm dis">Send</span>
-            </div>
-            <p class="cap" style="margin-top: 6px">
-              Send is turned off until you type. Studio changes apply on your click; live game,
-              money, player messages and deletes go to Approvals.
-            </p>
-          </div>
-        </div>
-        <div style="width: 280px; border-left: 1px solid var(--line); padding: 20px">
-          <div class="cap">Agent</div>
-          <div class="row" style="margin: 10px 0 16px">
-            <div class="av">R</div>
-            <b style="font-weight: 500">Retention Agent</b>
-          </div>
-          <div class="cap">Status</div>
-          <p style="margin: 4px 0 14px">
-            <span class="st ok"><b></b>Working</span>
-          </p>
-          <div class="cap">This month</div>
-          <p class="mono" style="margin: 4px 0 14px">
-            280 of 500 credits <span class="ex">example</span>
-          </p>
-          <div class="bar"><i style="width: 56%"></i></div>
-          <div class="cap" style="margin-top: 18px">Activity</div>
-          <p class="dim" style="font-size: 12.5px; margin-top: 6px; line-height: 1.9">
-            10:04 PM proposed 1 change<br />10:03 PM ran 1 test<br />10:01 PM read funnel data<br />9:58
-            PM asked Brain for context
-          </p>
-          <div class="row" style="margin-top: 18px"><span class="btn sm">Pause Agent</span></div>
-        </div>
-      </div>
-      <div class="toast" style="left: 40%; bottom: 110px">
-        Rejected "Add debug prints" · <span class="dim">5s</span><a>Undo</a>
-      </div>
-    </main>
-  </body>
-</html>
+<!doctype html><html><head><meta charset=utf-8><style>
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--brand:#2f5bff;--brandh:#4a70ff;--accent:#93a4f4;--canvas:#09090b;--frame:#050506;--subtle:#0d0d10;--s1:#111114;--s2:#18181b;--s3:#1f1f23;--line:#222226;--line2:#2e2e33;--fg:#f4f4f5;--fg2:#c8c8d0;--fg3:#a3a3ad;--fg4:#8b8b96;--ok:#4cb782;--warn:#eb9f86;--danger:#e5625e}
+body{width:1440px;height:900px;background:var(--frame);color:var(--fg);font:400 15px/1.6 'Geist Variable',Geist,ui-sans-serif,system-ui,sans-serif;display:flex;padding:8px 8px 8px 0;overflow:hidden}
+.mono{font-family:'Geist Mono Variable','Geist Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:12.5px}
+aside{width:224px;padding:14px 12px;display:flex;flex-direction:column;gap:2px;flex-shrink:0}
+.logo{font-weight:600;font-size:15px;letter-spacing:-.02em;padding:6px 8px 16px;display:flex;gap:8px;align-items:center}
+.logo i{width:18px;height:18px;border-radius:4px;background:var(--brand);display:inline-block}
+.nav{padding:6px 8px;border-radius:6px;color:var(--fg2);font-weight:500;font-size:13.5px}
+.nav.on{background:var(--s2);color:var(--fg)}
+.navh{font-size:11px;color:var(--fg3);padding:14px 8px 4px;font-weight:500}
+.sub{padding:5px 8px 5px 20px;color:var(--fg2);font-size:13px;border-radius:6px}.sub.on{color:var(--fg);background:var(--s1)}
+main{flex:1;background:var(--canvas);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+header{height:52px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0}
+header h1{font-size:15px;font-weight:560;letter-spacing:-.012em}
+.crumb{color:var(--fg3)}
+.sp{flex:1}
+.btn{height:32px;padding:0 12px;border-radius:6px;font:500 13.5px 'Geist Variable',Geist,ui-sans-serif,sans-serif;letter-spacing:-.005em;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--s2);color:var(--fg);white-space:nowrap}
+.btn.sm{height:28px;font-size:12.5px;padding:0 10px}
+.btn.brand{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary{background:var(--fg);border-color:var(--fg);color:var(--canvas)}
+.tip{position:relative}.tipbox{position:absolute;right:0;top:34px;width:300px;background:#252a3a;color:#f2f4fa;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:#252a3a;color:#f2f4fa;border:1px solid var(--line2);border-radius:8px;padding:10px 14px;display:flex;gap:14px;align-items:center;box-shadow:0 0 0 1px #2e2e33,0 30px 60px -30px rgba(0,0,0,.8);font-size:13.5px;white-space:nowrap}.toast a{font-weight:500}
+main{position:relative}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9}.dlg{width:440px;background:var(--s1);border:1px solid var(--line2);border-radius:10px;padding:20px;box-shadow:0 0 0 1px #2e2e33,0 30px 60px -30px rgba(0,0,0,.8)}
+.ex{font-size:11px;color:var(--fg3);font-style:italic}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--fg2)}
+.btn.danger{background:rgba(229,98,94,.1);border-color:rgba(229,98,94,.3);color:var(--danger)}
+.btn.dis{background:var(--s3);border-color:var(--line2);color:var(--fg3);cursor:not-allowed}
+.content{flex:1;padding:24px 28px;overflow:hidden}
+.t-disp{font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.lead{color:var(--fg2);font-size:16px;line-height:1.65;margin-top:6px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:10px}
+.row{display:flex;align-items:center;gap:12px}
+.col{display:flex;flex-direction:column}
+.muted{color:var(--fg2)}.dim{color:var(--fg3)}
+.cap{font-size:11.5px;color:var(--fg3);font-weight:500}
+.badge{font-size:11px;font-weight:500;padding:1px 7px;border-radius:6px;background:var(--s2);color:var(--fg2);border:1px solid var(--line)}
+.av{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex-shrink:0;background:var(--s3);color:var(--fg);border:1px solid var(--line2)}
+.av.b{background:#1a2147;color:#c8d0fa;border-color:#2b3570}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--fg2)}
+.st b{width:7px;height:7px;border-radius:2px;display:inline-block}
+.ok b{background:var(--ok)}.idle b{background:var(--fg3)}.paused b{background:var(--fg4)}.off b{background:var(--danger)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;color:var(--fg3);font-weight:500;text-align:left;padding:8px 14px;border-bottom:1px solid var(--line)}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.sw{width:30px;height:18px;border-radius:9px;background:var(--brand);position:relative;flex-shrink:0}
+.sw:after{content:'';position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#fff}
+.sw.offs{background:var(--s3);border:1px solid var(--line2)}.sw.offs:after{left:2px;right:auto;top:1px;background:var(--fg3)}
+.input{height:36px;background:var(--subtle);border:1px solid var(--line2);border-radius:6px;padding:0 12px;display:flex;align-items:center;color:var(--fg);width:100%}
+.input.ph{color:var(--fg3)}
+.input.focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(147,164,244,.15)}
+label{font-size:12px;font-weight:500;color:var(--fg2);display:block;margin-bottom:6px}
+.chk{width:16px;height:16px;border-radius:4px;border:1px solid var(--line2);background:var(--subtle);display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.chk.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.diff{font-family:'Geist Mono',monospace;font-size:12px;line-height:1.6;background:var(--subtle);border-top:1px solid var(--line)}
+.diff div{padding:0 12px;white-space:pre}
+.diff .a{background:rgba(76,183,130,.09);color:#a7dcc0}.diff .d{background:rgba(229,98,94,.09);color:#f0aaa7}.diff .c{color:var(--fg3)}
+.step{display:flex;gap:12px}
+.num{width:22px;height:22px;border-radius:6px;background:var(--s3);border:1px solid var(--line2);font-size:11.5px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--fg2)}
+.num.done{background:rgba(76,183,130,.14);border-color:rgba(76,183,130,.35);color:var(--ok)}
+.num.now{background:var(--brand);border-color:var(--brand);color:#fff}
+.bar{height:6px;border-radius:3px;background:var(--s3);overflow:hidden}.bar i{display:block;height:100%;background:var(--fg2);border-radius:3px}
+.edge{border-top:1px solid var(--brand)}
+a{color:var(--accent);text-decoration:none}
+</style></head><body><aside><div class="logo"><i></i>shipLua</div>
+<div class="nav">Intelligence</div><div class="nav">Guardian</div><div class="nav">Economy</div><div class="nav" style="color:var(--fg)">Agents</div>
+<div class="sub on">Team</div><div class="sub">Brain</div><div class="sub">Threads</div><div class="sub">Approvals</div><div class="sub">Spend</div><div class="sub">Pause and stop</div>
+<div class="nav" style="margin-top:8px">Settings</div><div class="sp"></div><div class="navh">Workspace</div><div class="nav">Demo Studio · Obby Test Place</div></aside><main><header><h1><span class=crumb>Agents /</span> Retention Agent</h1><div class=sp></div><span class="st ok"><b></b>Working</span></header><div style="display:flex;flex:1;overflow:hidden">
+<div style="flex:1;display:flex;flex-direction:column"><div style="flex:1;padding:24px 48px;display:flex;flex-direction:column;gap:18px;overflow:hidden">
+<div style="align-self:flex-end;max-width:520px;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:10px 14px">Players are leaving after the tutorial. Can you find out why and fix it?</div>
+<div class=row style="align-items:flex-start"><div class=av>R</div><div class=col style="gap:10px;flex:1;max-width:820px">
+<div><b style="font-weight:500">Retention Agent</b> <span class="dim mono">10:04 PM</span><p class=muted style="margin-top:2px">41% of new players leave at checkpoint 3. The jump pad there launches them out of the map. I changed the jump force and added a respawn point in your Studio place.</p></div>
+<div class=panel style="overflow:hidden"><div class=row style="padding:10px 14px"><span style="font-weight:500">Studio change: fix jump pad at checkpoint 3</span><span class="dim mono">ServerScriptService/JumpPad.lua</span><div class=sp></div><span class=dim>+3 −1</span></div>
+<div class=diff><div class=c>@@ -12,7 +12,9 @@ local function onTouch(part)</div><div class=c>   local root = part.Parent:FindFirstChild("HumanoidRootPart")</div><div class=d>-  root.AssemblyLinearVelocity = Vector3.new(0, 180, 0)</div><div class=a>+  root.AssemblyLinearVelocity = Vector3.new(0, 95, 0)</div><div class=a>+  -- keep players inside the map</div><div class=a>+  Checkpoints.setRespawn(part.Parent, "CP3")</div><div class=c>   end</div></div>
+<div class=row style="padding:10px 14px;border-top:1px solid var(--line)"><span class="st ok"><b></b>Tests passed (4 of 4)</span><div class=sp></div><span class=cap>Applies to your Studio place only · one-step Undo</span><span class="btn sm danger">Reject</span><span class="btn sm brand">Apply</span></div></div>
+<div class=panel style="overflow:hidden"><div class=row style="padding:10px 14px"><span style="font-weight:500">Live game change: lower starter pack price</span><span class="dim mono">ReplicatedStorage/StoreConfig.lua</span><div class=sp></div><span class=dim>+1 −1</span></div>
+<div class=diff><div class=c>@@ -4,3 +4,3 @@ StoreConfig.Products = {</div><div class=d>-  StarterPack = { price = 199 },</div><div class=a>+  StarterPack = { price = 149 },</div></div>
+<div class=row style="padding:10px 14px;border-top:1px solid var(--line)"><span class=cap>Touches the live game and Robux prices, so you need to approve it first</span><div class=sp></div><span class="btn sm danger">Reject</span><span class="btn sm primary">Request approval</span></div></div>
+<div class=panel style="padding:10px 14px;background:var(--s2)"><div class=row><span class="st ok"><b></b><span style="color:var(--fg)">Applied to Studio place</span></span><span class=dim>· earlier change "Add respawn at CP5"</span><div class=sp></div><span class="btn sm">Undo</span></div></div>
+<div class=panel style="padding:10px 14px"><div class=row><span style="font-weight:500">Ran: Studio test "tutorial_flow"</span><div class=sp></div><span class="st ok"><b></b>Passed in 38s</span></div></div>
+</div></div></div>
+<div style="padding:16px 48px 20px"><div class=panel style="padding:10px 12px;display:flex;align-items:center;gap:10px"><span class=dim style="flex:1">Message Retention Agent…</span><span class="btn sm dis">Send</span></div><p class=cap style="margin-top:6px">Send is turned off until you type. Studio changes apply on your click; live game, money, player messages and deletes go to Approvals.</p></div></div>
+<div style="width:280px;border-left:1px solid var(--line);padding:20px"><div class=cap>Agent</div><div class=row style="margin:10px 0 16px"><div class=av>R</div><b style="font-weight:500">Retention Agent</b></div>
+<div class=cap>Status</div><p style="margin:4px 0 14px"><span class="st ok"><b></b>Working</span></p><div class=cap>This month</div><p class=mono style="margin:4px 0 14px">280 of 500 credits <span class=ex>example</span></p><div class=bar><i style="width:56%"></i></div>
+<div class=cap style="margin-top:18px">Activity</div><p class=dim style="font-size:12.5px;margin-top:6px;line-height:1.9">10:04 PM proposed 1 change<br>10:03 PM ran 1 test<br>10:01 PM read funnel data<br>9:58 PM asked Brain for context</p>
+<div class=row style="margin-top:18px"><span class="btn sm">Pause Agent</span></div></div></div><div class=toast style="left:40%;bottom:110px">Rejected "Add debug prints" · <span class=dim>5s</span><a>Undo</a></div></main></body></html>
