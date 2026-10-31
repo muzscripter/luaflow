@@ -1,3 +1,4 @@
+import type { AiTermsOverrides } from './ai-access.js';
 import { createHash } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
@@ -41,6 +42,7 @@ import {
   planById,
   type PlanLimits,
 } from './catalog.js';
+import { notIncluded, planKeyLimits } from './plan-cards.js';
 import {
   activeComp,
   addMonths,
@@ -95,6 +97,8 @@ export interface BillingServiceOptions {
   /** Overrides catalog FREE freeAuditCredits (env FREE_AUDIT_ALLOWANCE). */
   freeAuditAllowance?: number;
   /** Limited demo experience is available on this server (separate from Early Access). */
+  /** Per-plan hosted-AI terms (AI_PLAN_TERMS), shown on the pricing page. */
+  aiTerms?: AiTermsOverrides;
   demoEnabled?: boolean;
   /** How long startDemo() lasts when demo is enabled. */
   demoDurationDays?: number;
@@ -197,6 +201,8 @@ export class BillingService {
           monthlyCredits: plan.monthlyCredits,
           summary: plan.summary,
           highlights: [...plan.highlights],
+          keyLimits: planKeyLimits(plan.id, this.options.aiTerms),
+          notIncluded: notIncluded(plan.id, this.options.aiTerms),
           limits: { ...resolved.limits },
           purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
         };
@@ -257,6 +263,7 @@ export class BillingService {
       purchasable,
       freeAuditAllowance: this.options.freeAuditAllowance,
       demoEnabled: this.options.demoEnabled,
+      ...(this.options.aiTerms ? { aiTerms: this.options.aiTerms } : {}),
     });
   }
 
@@ -1163,15 +1170,20 @@ export class BillingService {
     account: BillingAccount,
     email: string,
   ): Promise<string> {
-    if (account.stripeCustomerId) return account.stripeCustomerId;
-    const created = await this.requireStripe().createCustomer({
+    const stripe = this.requireStripe();
+    const stored = account.stripeCustomerId;
+    // A customer deleted on Stripe, or made in the other mode, answers resource_missing: make a
+    // new one (with a fresh idempotency key, or Stripe would hand back the missing one).
+    if (stored && (!stripe.customerExists || (await stripe.customerExists(stored)))) return stored;
+    const created = await stripe.createCustomer({
       orgId: ctx.org.id,
       name: ctx.org.name,
       email,
+      ...(stored ? { attempt: String(this.clock().getTime()) } : {}),
     });
     // Stripe's idempotency key makes a concurrent second call return the same customer.
     await this.db.billingAccount.updateMany({
-      where: { orgId: ctx.org.id, stripeCustomerId: null },
+      where: { orgId: ctx.org.id, stripeCustomerId: stored },
       data: { stripeCustomerId: created.id },
     });
     return created.id;

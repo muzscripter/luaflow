@@ -16,6 +16,7 @@ import { Plan, PlanSteps, planScope } from '@/components/ai/plan';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Tag } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
@@ -56,12 +57,16 @@ export function DraftList({
   items,
   onAccepted,
   onChanged,
+  confirmDecisions = false,
 }: {
   items: TaskDraftDto[];
   onAccepted?: (number: number) => void;
   onChanged?: () => void;
+  /** The Approvals inbox: Approve and Reject, each confirmed first; Reject has no undo. */
+  confirmDecisions?: boolean;
 }) {
   const { org, can, csrfToken, href } = useOrg();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +81,7 @@ export function DraftList({
   const toggleStep = (draftId: string, step: number) =>
     reviews.change(draftId, (review) => ({ skipped: toggled(review.skipped, step) }));
   const canDecide = (draft: TaskDraftDto) =>
+    can('agent.approval.decide.development') &&
     can('task.write') &&
     (draft.kind !== 'RELEASE_PLAN' || can('release.manage')) &&
     (draft.kind !== 'EVENT_PLAN' || can('liveops.manage')) &&
@@ -113,7 +119,45 @@ export function DraftList({
     onError: fail,
     onSettled: refresh,
   });
+  const reject = async (draft: TaskDraftDto) => {
+    const ok = await confirm({
+      title: 'Reject this proposal?',
+      description:
+        'Nothing changes. The proposal closes, and the audit log records that you rejected it.',
+      confirmLabel: 'Reject',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setHidden((ids) => [...ids, draft.id]);
+    apiFetch(`/orgs/${org.id}/task-drafts/${draft.id}/dismiss`, { method: 'POST', csrfToken })
+      .then(
+        () => {
+          setError(null);
+          toast({ title: 'Proposal rejected', description: draft.title });
+        },
+        (caught: unknown) => {
+          setHidden((ids) => ids.filter((id) => id !== draft.id));
+          fail(caught);
+        },
+      )
+      .finally(() => void refresh());
+  };
+  const approve = async (draft: TaskDraftDto, body: AcceptTaskDraftRequest) => {
+    if (confirmDecisions) {
+      const ok = await confirm({
+        title: 'Approve this proposal?',
+        description: `${APPROVE_EFFECT[draft.kind]} It is done as you, and the audit log records that you approved it.`,
+        confirmLabel: 'Approve',
+      });
+      if (!ok) return;
+    }
+    accept.mutate({ id: draft.id, body });
+  };
   const dismiss = (draft: TaskDraftDto) => {
+    if (confirmDecisions) {
+      void reject(draft);
+      return;
+    }
     setHidden((ids) => [...ids, draft.id]);
     toast({
       title: 'Proposal dismissed',
@@ -127,6 +171,7 @@ export function DraftList({
     });
   };
 
+  const yes = confirmDecisions ? 'Approved' : 'Accepted';
   const [minimized, setMinimized] = useState<string[]>([]);
   const visible = items.filter((draft) => !hidden.includes(draft.id));
   const toggleMinimized = (id: string) =>
@@ -156,7 +201,7 @@ export function DraftList({
               {draft.status === 'ACCEPTED' ? (
                 draft.created && createdHref ? (
                   <>
-                    Accepted.{' '}
+                    {yes}.{' '}
                     <Link
                       href={createdHref}
                       className="text-fg-2 underline-offset-2 hover:underline"
@@ -165,10 +210,12 @@ export function DraftList({
                     </Link>
                   </>
                 ) : draft.kind === 'WORK_PLAN' ? (
-                  `Accepted, ${plural(draft.createdTasks.filter(Boolean).length, 'task')} created`
+                  `${yes}, ${plural(draft.createdTasks.filter(Boolean).length, 'task')} created`
                 ) : (
-                  `Accepted${draft.taskNumber ? ` as task #${draft.taskNumber}` : ''}`
+                  `${yes}${draft.taskNumber ? ` as task #${draft.taskNumber}` : ''}`
                 )
+              ) : confirmDecisions ? (
+                'Rejected'
               ) : (
                 'Dismissed'
               )}
@@ -176,20 +223,19 @@ export function DraftList({
           ) : canDecide(draft) ? (
             <>
               <Button
-                variant="secondary"
+                variant={confirmDecisions ? 'primary' : 'secondary'}
                 size="sm"
                 disabled={busy || (plan !== null && plan.length > 0 && chosen.length === 0)}
                 onClick={() =>
-                  accept.mutate({
-                    id: draft.id,
-                    body: plan ? acceptRequest(draft, plan, chosen, review) : {},
-                  })
+                  void approve(draft, plan ? acceptRequest(draft, plan, chosen, review) : {})
                 }
               >
                 {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
                 {plan && chosen.length < plan.length
-                  ? `${ACCEPT_LABEL[draft.kind]} with ${plural(chosen.length, 'step')}`
-                  : ACCEPT_LABEL[draft.kind]}
+                  ? `${confirmDecisions ? 'Approve' : ACCEPT_LABEL[draft.kind]} with ${plural(chosen.length, 'step')}`
+                  : confirmDecisions
+                    ? 'Approve'
+                    : ACCEPT_LABEL[draft.kind]}
               </Button>
               {plan && plan.length > 0 && !collapsed ? (
                 <Button
@@ -204,8 +250,13 @@ export function DraftList({
                   {review.editing ? 'Done editing' : 'Edit'}
                 </Button>
               ) : null}
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => dismiss(draft)}>
-                {plan ? 'Skip' : 'Dismiss'}
+              <Button
+                variant={confirmDecisions ? 'danger' : 'ghost'}
+                size="sm"
+                disabled={busy}
+                onClick={() => dismiss(draft)}
+              >
+                {confirmDecisions ? 'Reject' : plan ? 'Skip' : 'Dismiss'}
               </Button>
             </>
           ) : draft.kind === 'RELEASE_PLAN' || draft.kind === 'EVENT_PLAN' ? (
@@ -320,18 +371,19 @@ function MinimizeToggle({
   label: string;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon"
       aria-expanded={!collapsed}
       aria-label={collapsed ? `Expand proposal: ${label}` : `Minimize proposal: ${label}`}
       onClick={onToggle}
-      className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-fg-3 hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      className="size-5 rounded-sm text-fg-3 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent"
     >
       <ChevronDown
         aria-hidden
         className={cn('size-3.5 transition-transform duration-200', collapsed && '-rotate-90')}
       />
-    </button>
+    </Button>
   );
 }
 
@@ -550,6 +602,15 @@ function UpdateDetails({ update }: { update: UpdateDetailsDto }) {
     </dl>
   );
 }
+
+/** What approving does, for the confirm dialog. */
+const APPROVE_EFFECT: Record<TaskDraftDto['kind'], string> = {
+  TASK: 'This adds the task to the board.',
+  TASK_UPDATE: 'This changes the task as shown.',
+  RELEASE_PLAN: 'This creates the update and its tasks in shipLua.',
+  EVENT_PLAN: 'This creates the LiveOps event and its tasks in shipLua.',
+  WORK_PLAN: 'This creates the ticked tasks.',
+};
 
 const ACCEPT_LABEL: Record<TaskDraftDto['kind'], string> = {
   TASK: 'Accept',

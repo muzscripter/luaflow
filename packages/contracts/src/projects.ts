@@ -62,8 +62,33 @@ export const ProjectDtoSchema = z.object({
       findingsTotal: z.number().int(),
     })
     .nullable(),
+  /** How shipLua found the game; null when someone added it by hand. */
+  discovery: z
+    .object({
+      via: z.enum(['studio', 'mcp', 'connection']),
+      /** The Studio connection, AI tool (e.g. "Codex") or Roblox account that found it. */
+      label: z.string().nullable(),
+      at: z.iso.datetime(),
+    })
+    .nullable()
+    .optional(),
 });
 export type ProjectDto = z.infer<typeof ProjectDtoSchema>;
+export type ProjectDiscoveryDto = NonNullable<ProjectDto['discovery']>;
+
+/** "Found in Roblox Studio", "Found via Codex", "Found from your Roblox connection". */
+export function discoveryText(discovery: ProjectDiscoveryDto): string {
+  if (discovery.via === 'studio') return 'Found in Roblox Studio';
+  if (discovery.via === 'mcp') return `Found via ${discovery.label?.trim() || 'your AI tool'}`;
+  return 'Found from your Roblox connection';
+}
+
+/** Where to look at a discovered game: its Creator Hub page when the universe is known. */
+export function discoveryUrl(universeId: string | null): string | null {
+  return universeId && /^\d+$/.test(universeId)
+    ? `https://create.roblox.com/dashboard/creations/experiences/${universeId}/overview`
+    : null;
+}
 
 /** Public Roblox numbers for one linked experience. Null when Roblox did not answer. */
 export const ProjectLiveStatsSchema = z.object({
@@ -76,6 +101,8 @@ export const ProjectLiveStatsSchema = z.object({
   thumbnailUrl: z.url().nullable(),
   iconUrl: z.url().nullable(),
   url: z.url(),
+  /** Roblox's name for the game, when Roblox answered. */
+  name: z.string().nullable().optional(),
 });
 export type ProjectLiveStats = z.infer<typeof ProjectLiveStatsSchema>;
 
@@ -99,5 +126,37 @@ export const AddableExperienceSchema = z.object({
   playing: z.number().int().nullable(),
   /** The Roblox account that gives access, e.g. "@builder". */
   via: z.string(),
+  /** Set when the game is already in the studio but archived: offer Restore, not Add. */
+  archivedProjectId: z.string().nullable().optional(),
 });
 export type AddableExperienceDto = z.infer<typeof AddableExperienceSchema>;
+
+/** The label shown and saved when Roblox does not say a game's name. */
+export const GAME_NAME_FALLBACK = 'Experience';
+
+/** True for a stand-in name: "Experience", or the older "Universe <id>". */
+export function isPlaceholderGameName(name: string, universeId: string | null): boolean {
+  const trimmed = name.trim();
+  return (
+    trimmed === GAME_NAME_FALLBACK || (universeId !== null && trimmed === `Universe ${universeId}`)
+  );
+}
+
+/** The name to show: Roblox's name instead of a stand-in when known, else "Experience". */
+export function gameDisplayName(
+  project: { name: string; robloxUniverseId: string | null },
+  robloxName?: string | null,
+): string {
+  if (!isPlaceholderGameName(project.name, project.robloxUniverseId)) return project.name;
+  return robloxName?.trim() || GAME_NAME_FALLBACK;
+}
+
+/** Whether the studio's plan allows another game; the server checks again on every add. */
+export const GameAllowanceSchema = z.object({
+  planName: z.string(),
+  /** Null when the plan has no game limit. */
+  limit: z.number().int().nullable(),
+  used: z.number().int(),
+  canAdd: z.boolean(),
+});
+export type GameAllowanceDto = z.infer<typeof GameAllowanceSchema>;

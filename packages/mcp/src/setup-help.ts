@@ -1,3 +1,4 @@
+import { WINDOWS_SECURITY_HELP_TEXT } from '@luaflow/contracts';
 import { z } from 'zod';
 import type { Tool } from './tools.js';
 
@@ -6,6 +7,7 @@ export const SETUP_TOPICS = [
   'place_scan',
   'roblox_studio_mcp',
   'shiplua_mcp',
+  'shiplua_cli',
   'analytics_sdk',
   'roblox_analytics',
 ] as const;
@@ -25,7 +27,8 @@ export function pluginInstall(appUrl: string) {
   const download = `${appUrl}/studio/ShipLua.rbxmx`;
   return {
     download,
-    windows: `irm ${appUrl}/studio/install.ps1 | iex`,
+    windowsTroubleshooting: WINDOWS_SECURITY_HELP_TEXT,
+    windows: `irm ${appUrl}/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1`,
     mac: `curl -fsSL ${appUrl}/studio/install.sh | sh`,
     folders: PLUGIN_FOLDERS,
     /** A prompt a member can give their own coding agent (Claude Code, Codex, Cursor). */
@@ -42,7 +45,7 @@ export function setupHelpTool(appUrl: string): Tool {
   return {
     name: 'get_setup_help',
     title: 'Setup help',
-    description: `Real links, download files and steps for setting things up, so you never invent a URL: the shipLua Studio plugin (download file, one-line installers, a prompt the member's own agent can run to install it), scanning a place so shipLua can read its scripts, Roblox's official Studio MCP, connecting a member's own agent to shipLua MCP, the shipLua analytics SDK, and connecting Roblox analytics. Topics: ${SETUP_TOPICS.join(', ')}. Pass projectId for links into that game.`,
+    description: `Real links, download files and steps for setting things up, so you never invent a URL: the shipLua Studio plugin (download file, installers, a prompt the member's own agent can run to install it), scanning a place so shipLua can read its scripts, Roblox's official Studio MCP, connecting a member's own agent to shipLua MCP, the shipLua CLI (shiplua-mcp lets their agent work in the open Studio place with approval; shiplua update), the shipLua analytics SDK, and connecting Roblox analytics. Topics: ${SETUP_TOPICS.join(', ')}. Pass projectId for links into that game.`,
     input: z
       .object({
         topic: z.enum(SETUP_TOPICS),
@@ -60,10 +63,11 @@ export function setupHelpTool(appUrl: string): Tool {
           title: 'Install the shipLua Studio plugin',
           download: plugin.download,
           commands: { windows: plugin.windows, mac: plugin.mac },
+          windowsTroubleshooting: plugin.windowsTroubleshooting,
           pluginsFolder: plugin.folders,
           letYourAgentInstallIt: plugin.agentPrompt,
           steps: [
-            'Download the file into the Plugins folder, or run one installer command. Do not open the file in Studio or drag it into a place: that adds it as a model.',
+            'Download the file into the Plugins folder, or run the installer steps. Do not open the file in Studio or drag it into a place: that adds it as a model.',
             'Close every Studio window and open Studio again.',
             'Open the place, press Connect in the shipLua panel (Plugins tab), allow HTTP requests, and approve the code in the browser.',
           ],
@@ -97,6 +101,20 @@ export function setupHelpTool(appUrl: string): Tool {
           steps: [
             'Create a personal token on the Operations page and pick your agent (Claude Code, Codex, Cursor or VS Code); copy the one command or config it shows.',
             'Ask the agent to call get_studio to check it works.',
+          ],
+        },
+        shiplua_cli: {
+          title: 'Install the shipLua CLI',
+          docs: `${appUrl}/docs/ai-setup`,
+          commands: {
+            windowsTroubleshooting: WINDOWS_SECURITY_HELP_TEXT,
+            windows: `irm ${appUrl}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
+            mac: `curl -fsSL ${appUrl}/cli/install.sh | sh`,
+          },
+          steps: [
+            'Install it (Node.js 20 or newer), then add shiplua-mcp to the AI tool, e.g. "claude mcp add shiplua-studio -- shiplua-mcp" or "codex mcp add shiplua-studio -- shiplua-mcp".',
+            'In Studio: shipLua panel › Agent › Connect AI tools, and enter the code the CLI shows. Every change waits for approval in the panel unless the member picks another mode.',
+            'In a Rojo or Argon project folder, "shiplua setup funnel" sets up funnel tracking in the files; "shiplua update" updates the SDK and the CLI.',
           ],
         },
         analytics_sdk: {

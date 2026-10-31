@@ -45,16 +45,30 @@ export function CopyBlock({
   value,
   label,
   className,
+  scroll = false,
 }: {
   value: string;
   label: string;
   className?: string;
+  /** Keep lines unbroken and scroll sideways (with a fade on the right) instead of wrapping. */
+  scroll?: boolean;
 }) {
   return (
     <div className={cn('relative', className)}>
-      <pre className="max-h-64 overflow-auto rounded-md bg-bg-subtle p-3 pr-12 font-mono text-xs leading-5 break-all whitespace-pre-wrap text-fg hairline">
+      <pre
+        className={cn(
+          'max-h-64 overflow-auto rounded-md bg-bg-subtle p-3 pr-12 font-mono text-xs leading-5 text-fg hairline',
+          scroll ? 'overflow-x-auto whitespace-pre' : 'break-all whitespace-pre-wrap',
+        )}
+      >
         {value}
       </pre>
+      {scroll ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-px right-px w-12 rounded-r-md bg-gradient-to-l from-bg-subtle to-transparent"
+        />
+      ) : null}
       <CopyButton value={value} label={label} className="absolute top-1.5 right-1.5" />
     </div>
   );

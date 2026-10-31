@@ -9,9 +9,10 @@ import {
   type LiveEventDto,
   type LiveEventsQuery,
   type SdkStatusDto,
+  type SdkUpdatesDto,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
-import type { MembershipContext } from '@luaflow/orgs';
+import { projectWhere, type MembershipContext } from '@luaflow/orgs';
 import type { Action } from '@luaflow/policy';
 import { generateToken, hashToken, uuidv7 } from '@luaflow/security';
 
@@ -66,6 +67,34 @@ export class SdkService {
     options: { clock?: () => Date } = {},
   ) {
     this.clock = options.clock ?? (() => new Date());
+  }
+
+  /** Visible games whose last SDK batch came from an older SDK, for the "Update available" notice. */
+  async updates(ctx: MembershipContext): Promise<SdkUpdatesDto> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    const rows = await withTenant(this.db, orgId, (tx) =>
+      tx.project.findMany({
+        where: {
+          orgId,
+          deletedAt: null,
+          status: 'ACTIVE',
+          ...projectWhere(ctx),
+          analyticsSettings: { sdkVersion: { not: null } },
+        },
+        select: { id: true, name: true, analyticsSettings: { select: { sdkVersion: true } } },
+        orderBy: { name: 'asc' },
+      }),
+    );
+    return {
+      latestSdkVersion: LATEST_SDK_VERSION,
+      items: rows.flatMap((row) => {
+        const version = row.analyticsSettings?.sdkVersion ?? null;
+        return version && olderThan(version, LATEST_SDK_VERSION)
+          ? [{ projectId: row.id, projectName: row.name, sdkVersion: version }]
+          : [];
+      }),
+    };
   }
 
   async status(ctx: MembershipContext, projectId: string): Promise<SdkStatusDto> {
@@ -276,4 +305,17 @@ export class SdkService {
     });
     if (!project) throw new AppError('not_found', PROJECT_NOT_FOUND);
   }
+}
+
+/** True when plain x.y.z `version` is older than `latest`. */
+export function olderThan(version: string, latest: string): boolean {
+  const a = version.split('.').map(Number);
+  const b = latest.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (Number.isNaN(x) || Number.isNaN(y)) return false;
+    if (x !== y) return x < y;
+  }
+  return false;
 }

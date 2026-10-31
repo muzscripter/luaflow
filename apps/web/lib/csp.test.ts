@@ -5,12 +5,16 @@ import { connectSrc, contentSecurityPolicy } from './csp';
 describe('API origin', () => {
   it('stays on the site in production when no public API origin is set', () => {
     expect(browserApiOrigin('production', undefined)).toBeNull();
-    expect(connectSrc('production', undefined)).toBe("'self'");
+    expect(connectSrc('production', undefined)).toBe(
+      "'self' https://shiplua.com https://luaflow-web.onrender.com",
+    );
   });
 
   it('ignores a localhost API origin in production', () => {
     expect(browserApiOrigin('production', 'http://localhost:4000')).toBeNull();
-    expect(connectSrc('production', 'http://localhost:4000')).toBe("'self'");
+    expect(connectSrc('production', 'http://localhost:4000')).toBe(
+      "'self' https://shiplua.com https://luaflow-web.onrender.com",
+    );
   });
 
   it.each([
@@ -26,15 +30,19 @@ describe('API origin', () => {
     'not a URL',
   ])('ignores unsafe production API configuration: %s', (value) => {
     expect(browserApiOrigin('production', value)).toBeNull();
-    expect(connectSrc('production', value)).toBe("'self'");
+    expect(connectSrc('production', value)).toBe(
+      "'self' https://shiplua.com https://luaflow-web.onrender.com",
+    );
   });
 
-  it('keeps a real public API origin', () => {
-    expect(browserApiOrigin('production', 'https://luaflow-web.onrender.com/')).toBe(
-      'https://luaflow-web.onrender.com',
+  it('keeps product API calls on the current host and permits an independent API origin', () => {
+    expect(browserApiOrigin('production', 'https://luaflow-web.onrender.com/')).toBeNull();
+    expect(browserApiOrigin('production', 'https://shiplua.com')).toBeNull();
+    expect(browserApiOrigin('production', 'https://api.example.com')).toBe(
+      'https://api.example.com',
     );
     expect(connectSrc('production', 'https://luaflow-web.onrender.com')).toBe(
-      "'self' https://luaflow-web.onrender.com",
+      "'self' https://shiplua.com https://luaflow-web.onrender.com",
     );
   });
 
@@ -45,26 +53,22 @@ describe('API origin', () => {
 });
 
 describe('content security policy', () => {
-  it('does not advertise localhost on cached public pages', () => {
+  it('uses a nonce for every page and never allows script unsafe-inline', () => {
     const csp = contentSecurityPolicy({
       nonce: 'abc',
       nodeEnv: 'production',
       apiOrigin: undefined,
-      variant: 'public',
     });
     expect(csp).toContain("connect-src 'self'");
     expect(csp).not.toContain('localhost');
-    expect(csp).toContain("script-src 'self' 'unsafe-inline'");
-    expect(csp).not.toContain('nonce-');
+    expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
   });
 
-  it('uses a nonce for the signed-in app', () => {
-    const csp = contentSecurityPolicy({
-      nonce: 'abc',
-      nodeEnv: 'production',
-      variant: 'nonce',
-    });
-    expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
-    expect(csp).not.toContain('localhost');
+  it('allows eval only in development', () => {
+    const prod = contentSecurityPolicy({ nonce: 'n', nodeEnv: 'production' });
+    const dev = contentSecurityPolicy({ nonce: 'n', nodeEnv: 'development' });
+    expect(prod).not.toContain('unsafe-eval');
+    expect(dev).toContain('unsafe-eval');
   });
 });

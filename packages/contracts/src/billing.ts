@@ -21,6 +21,7 @@ export const METER_PURPOSES = [
   'assistant_run',
   'ai_review',
   'ai_fix',
+  'cli_chat',
 ] as const;
 export type MeterPurposeDto = (typeof METER_PURPOSES)[number];
 
@@ -34,6 +35,10 @@ export interface PlanDto {
   monthlyCredits: number;
   summary: string;
   highlights: string[];
+  /** Games/studios, AI credits and Market opportunities, worded alike on every plan. Absent from older APIs. */
+  keyLimits?: string[];
+  /** Card rows this plan lacks but a higher plan has. Absent from older APIs. */
+  notIncluded?: string[];
   limits: PlanLimitsDto;
   /** False when the server has no Stripe price for it, so it cannot be bought here yet. */
   purchasable: boolean;
@@ -65,11 +70,28 @@ export interface BillingCatalogDto {
     trialCredits: number;
   };
   holdEstimates: Record<MeterPurposeDto, number>;
+  /** The AI table on the pricing page, one row per benefit; built from server config. */
+  aiBenefits: AiBenefitRowDto[];
+  /** The pricing page's compare table, grouped; built from the plan config. Absent from older APIs. */
+  comparison?: PlanComparisonSectionDto[];
   /** Server default for free AI-review runs on Individual; may override plan.limits. */
   freeAuditAllowance: number;
   /** Limited demo is available as a separate experience from Early Access. */
   demoEnabled: boolean;
   earlyAccess: true;
+}
+
+/** One group of the compare table. A value is text, or true / false for included / not included. */
+export interface PlanComparisonSectionDto {
+  title: string;
+  rows: { key: string; label: string; values: Record<BillingPlanId, string | boolean> }[];
+}
+
+export interface AiBenefitRowDto {
+  key: string;
+  label: string;
+  detail: string;
+  values: Record<BillingPlanId, string>;
 }
 
 export interface CreditPackDto {

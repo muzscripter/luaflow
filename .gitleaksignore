@@ -1,2 +1,6 @@
 # Fake test values that gitleaks flags; each line is a finding fingerprint.
 86be494bdd9a0f24e218814aaf519734aed717ae:apps/api/src/modules/connections/service-status.test.ts:stripe-access-token:28
+39eda91f14939f42521082c9ba163dcdab672e0e:packages/review/src/review.test.ts:generic-api-key:15
+2949cedac3c362b5fbb1ec9aa73b2107265c77b4:packages/security/src/totp.test.ts:generic-api-key:42
+da9b0c9c6bebe5f2cbb1e143df6d09c4bd1b911d:packages/security/src/redaction.test.ts:jwt:34
+cdbb9412270851a08a266c0e849359a7ec7d5dee:packages/security/src/redaction.test.ts:jwt:29

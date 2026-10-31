@@ -166,7 +166,7 @@ export function PlanSteps({
               ) : null}
               {step.size ? <span>{SIZE_LABEL[step.size]}</span> : null}
               {waitsOn.length > 0 ? (
-                <span className={cn(missing && 'text-warn')}>
+                <span className={cn(missing && 'text-status-warn')}>
                   After step {waitsOn.join(', ')}
                   {missing ? ', which is left out' : ''}
                 </span>

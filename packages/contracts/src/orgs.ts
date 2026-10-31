@@ -11,6 +11,7 @@ const RESERVED_SLUGS = new Set([
   'docs',
   'help',
   'login',
+  'market',
   'logout',
   'new',
   'settings',
@@ -21,6 +22,7 @@ const RESERVED_SLUGS = new Set([
   'shiplua',
   'status',
   'studio',
+  'cli',
   'invitations',
 ]);
 

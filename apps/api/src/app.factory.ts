@@ -24,16 +24,20 @@ const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:
  * cross-site request has nothing to ride on; Studio sends no Origin header.
  */
 const STUDIO_ROUTE = /^\/v1\/studio\//;
-/** Bearer-only like the plugin; a browser Origin, if one is sent, must still be ours. */
-const MCP_ROUTE = /^\/v1\/mcp(\?|$)/;
+/** Bearer-only like the plugin (MCP and `shiplua` CLI); a browser Origin must still be ours. */
+const MCP_ROUTE = /^\/v1\/(mcp(\?|$)|cli\/)/;
 /** Roblox signs the exact body bytes, so this route keeps them; it sends no Origin header. */
 const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
 /** Stripe also signs the exact bytes; it sends no Origin header either. */
 const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 /** Game servers running the shipLua SDK: bearer ingest key only, and Roblox sends no Origin. */
 const INGEST_ROUTE = /^\/v1\/ingest\//;
-const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes)(\?|$)/;
+const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes|funnel-setup\/plan)(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
+/** Every dashboard page reads these two; they get their own, larger per-IP bucket. */
+const SESSION_READ_ROUTE = /^\/v1\/(auth\/me|orgs)(\?|$)/;
+/** How many times the global per-IP budget the session reads get. */
+const SESSION_READ_MULTIPLIER = 4;
 const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
@@ -80,10 +84,14 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     }
     void parseJson(request, text, done);
   });
+  // Leave the raw stream on the request. Handlers call readUploadStream after auth so we do
+  // not buffer up to MAX_UPLOAD_BYTES before knowing the caller is allowed.
   fastify.addContentTypeParser(
     'application/octet-stream',
-    { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES },
-    (_request, body, done) => done(null, body),
+    { bodyLimit: MAX_UPLOAD_BYTES },
+    (_request, payload, done) => {
+      done(null, payload);
+    },
   );
   // Studio icons are the only image bodies; they are refused on every other route below.
   fastify.addContentTypeParser(
@@ -117,7 +125,7 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
     allowedHeaders: ['content-type', 'x-csrf-token', 'idempotency-key', 'x-device-id'],
-    exposedHeaders: ['x-request-id'],
+    exposedHeaders: ['x-request-id', 'retry-after'],
     maxAge: 600,
   });
 
@@ -153,11 +161,19 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   const limitIp = fastify.createRateLimit({
     keyGenerator: (request: FastifyRequest) => `edge-ip:${request.ip}`,
   });
+  // GET /auth/me and /orgs are cheap and read on every dashboard load. Counting them in the main
+  // budget turned busy reloads into 429s that the app showed as errors. Still keyed by IP, so
+  // rotating cookies or bearer strings cannot evade it.
+  const limitSessionRead = fastify.createRateLimit({
+    max: config.rateLimits.globalPerMinute * SESSION_READ_MULTIPLIER,
+    keyGenerator: (request: FastifyRequest) => `edge-session-read:${request.ip}`,
+  });
 
   fastify.addHook('onRequest', async (request, reply) => {
     void reply.header('x-request-id', request.id);
     void reply.header('cache-control', 'no-store');
-    const ipBudget = await limitIp(request);
+    const sessionRead = request.method === 'GET' && SESSION_READ_ROUTE.test(request.url);
+    const ipBudget = await (sessionRead ? limitSessionRead : limitIp)(request);
     if (!ipBudget.isAllowed && ipBudget.isExceeded) {
       void reply.header('retry-after', ipBudget.ttlInSeconds);
       return sendError(

@@ -117,7 +117,8 @@ void main() {
 
 const ROOT =
   'relative h-full w-full overflow-hidden outline-none @container text-[var(--infinite-menu-text)] [-webkit-tap-highlight-color:transparent] focus-visible:shadow-[inset_0_0_0_2px_var(--infinite-menu-text)]';
-const CANVAS = 'absolute inset-0 block h-full w-full cursor-grab touch-none active:cursor-grabbing';
+const CANVAS =
+  'absolute inset-0 block h-full w-full cursor-grab touch-pan-y active:cursor-grabbing';
 const LAYER = 'group pointer-events-none absolute inset-0';
 const CUSTOM = 'pointer-events-none absolute inset-0';
 const MOTION =

@@ -1,9 +1,11 @@
+import type { Logger } from '@luaflow/observability';
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import type { ConnectionsService } from '@luaflow/connections';
 import {
   type IntegrationStatusDto,
   AddApiKeyRequestSchema,
+  CheckApiKeyRequestSchema,
   ConnectionParamsSchema,
   ConnectionProjectParamsSchema,
   OAuthCallbackQuerySchema,
@@ -11,6 +13,8 @@ import {
   ProjectParamsSchema,
   StartOAuthRequestSchema,
   type AddApiKeyRequest,
+  type CheckApiKeyRequest,
+  type CheckApiKeyResponse,
   type CapabilityStatusDto,
   type ConnectionDto,
   type ConnectionOptionsDto,
@@ -36,7 +40,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { CONFIG, CONNECTIONS, ORGS } from '../../common/tokens.js';
+import { CONFIG, CONNECTIONS, LOGGER, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { authRateLimit } from '../auth/auth-rate-limit.js';
 import { serviceStatus } from './service-status.js';
@@ -49,6 +53,7 @@ export class ConnectionsController {
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(CONNECTIONS) private readonly connections: ConnectionsService,
     @Inject(CONFIG) private readonly config: AppConfig,
+    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
   @Get('orgs/:orgId/connections')
@@ -79,10 +84,27 @@ export class ConnectionsController {
     @Auth() auth: RequestAuth,
     @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
     @Body(new ZodValidationPipe(StartOAuthRequestSchema)) body: StartOAuthRequest,
+    @Req() request: FastifyRequest,
     @Meta() meta: RequestMeta,
   ): Promise<StartOAuthResponse> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    return this.connections.startOAuth(ctx, auth.sessionId, body, meta);
+    return this.connections.startOAuth(
+      ctx,
+      auth.sessionId,
+      body,
+      meta,
+      `${this.callbackOrigin(request)}/v1/connections/roblox/oauth/callback`,
+    );
+  }
+
+  private callbackOrigin(request: FastifyRequest): string {
+    return this.allowedOrigin(request) ?? new URL(this.config.roblox.redirectUri).origin;
+  }
+
+  /** The allow-listed site host the request came through, if the web proxy named one. */
+  private allowedOrigin(request: FastifyRequest): string | null {
+    const origin = request.headers['x-shiplua-origin'];
+    return typeof origin === 'string' && this.config.webOrigins.includes(origin) ? origin : null;
   }
 
   /**
@@ -102,13 +124,33 @@ export class ConnectionsController {
     let target = '/login?next=%2Fapp';
     if (auth) {
       try {
-        target = (await this.connections.completeOAuth(auth.user.id, auth.sessionId, query, meta))
-          .redirectTo;
-      } catch {
-        target = '/app?connection_error=failed';
+        const result = await this.connections.completeOAuth(
+          auth.user.id,
+          auth.sessionId,
+          query,
+          meta,
+        );
+        target = result.redirectTo;
+        // Code and flow id only: never the query string, which carries the code and state.
+        if (result.error) {
+          this.logger.warn(
+            { code: result.error.code, flowId: result.error.flowId },
+            'Roblox connection did not complete',
+          );
+        }
+      } catch (error) {
+        this.logger.warn(
+          { code: 'exchange_failed', err: error instanceof Error ? error.name : 'unknown' },
+          'Roblox connection failed',
+        );
+        target = '/app?connection_error=exchange_failed';
       }
     }
-    await reply.redirect(new URL(target, this.config.appUrl).toString(), 303);
+    // Back to the host the flow started on; otherwise the app, never the API host.
+    await reply.redirect(
+      new URL(target, this.allowedOrigin(request) ?? this.config.appUrl).toString(),
+      303,
+    );
   }
 
   @Post('orgs/:orgId/connections/api-keys')
@@ -122,6 +164,19 @@ export class ConnectionsController {
   ): Promise<{ connection: ConnectionDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { connection: await this.connections.addApiKey(ctx, body, meta) };
+  }
+
+  @Post('orgs/:orgId/connections/api-keys/check')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async checkApiKey(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+    @Body(new ZodValidationPipe(CheckApiKeyRequestSchema)) body: CheckApiKeyRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<CheckApiKeyResponse> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.connections.checkApiKey(ctx, body.apiKey, meta);
   }
 
   @Post('orgs/:orgId/connections/:connectionId/discover')

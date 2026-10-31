@@ -5,6 +5,7 @@ export {
   type AgentPrincipal,
   type AgentTokenOptions,
 } from './agent-tokens.service.js';
+export { CLI_TOKEN_LABEL, CliLoginService, type CliLoginOptions } from './cli-login.service.js';
 export {
   MCP_PROTOCOL_VERSIONS,
   McpServer,
@@ -38,6 +39,7 @@ export {
   type ToolOptions,
 } from './tools.js';
 export { MCP_PROMPTS, type McpPrompt } from './prompts.js';
+export { cliInstall, type SaveSetupFunnelPort, type SetupGuidePort } from './setup-tools.js';
 export { type McpDocs } from './doc-tools.js';
 export { UpdatePlanSchema } from './update-tools.js';
 export {

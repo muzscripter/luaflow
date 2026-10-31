@@ -1,5 +1,37 @@
 import { z } from 'zod';
 
+const LimitEntrySchema = z
+  .object({
+    games: z.number().int().min(0).max(100_000).nullable().optional(),
+    studios: z.number().int().min(0).max(1_000).nullable().optional(),
+  })
+  .strict();
+const PlanLimitsOverrideSchema = z
+  .object({
+    FREE: LimitEntrySchema.optional(),
+    CREATOR: LimitEntrySchema.optional(),
+    STUDIO: LimitEntrySchema.optional(),
+    STUDIO_PRO: LimitEntrySchema.optional(),
+  })
+  .strict();
+
+const AiTermsEntrySchema = z
+  .object({
+    monthlyCredits: z.number().int().min(0).max(1_000_000).optional(),
+    cliChat: z.boolean().optional(),
+    setupCredits: z.number().int().min(0).max(100_000).optional(),
+    hardSpendCap: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  })
+  .strict();
+const AiPlanTermsSchema = z
+  .object({
+    FREE: AiTermsEntrySchema.optional(),
+    CREATOR: AiTermsEntrySchema.optional(),
+    STUDIO: AiTermsEntrySchema.optional(),
+    STUDIO_PRO: AiTermsEntrySchema.optional(),
+  })
+  .strict();
+
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const commaList = z.string().transform((value) =>
@@ -16,7 +48,11 @@ const EnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   // Exact origins allowed to call the API with credentials (the web app).
-  WEB_ORIGINS: commaList.pipe(z.array(z.url()).min(1)),
+  WEB_ORIGINS: z
+    .string()
+    .default('https://shiplua.com,https://luaflow-web.onrender.com')
+    .pipe(commaList)
+    .pipe(z.array(z.url()).min(1)),
   // Number of trusted reverse proxies in front of the API (for client IP resolution).
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   SESSION_COOKIE_SECURE: booleanString.default(true),
@@ -27,11 +63,28 @@ const EnvSchema = z.object({
     .min(1)
     .max(24 * 30)
     .default(24 * 7),
+  // Optional pepper mixed into SHA-256 of client IPs on policy-acceptance proof rows.
+  POLICY_IP_HASH_PEPPER: z.string().max(128).optional(),
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
+  /** BullMQ jobs each worker process runs at once, across every queue. Keep low on Starter. */
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
+  // Error reporting (Sentry). Off when unset. Only errors are sent, stripped of request data.
+  SENTRY_DSN: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined)
+    .pipe(z.url().optional()),
+  // Set by Render on every deploy; tags Sentry events with the commit.
+  RENDER_GIT_COMMIT: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Base URL of the web app, used in emailed links. Defaults to the first WEB_ORIGINS entry.
   APP_URL: z.url().optional(),
+  // Compatibility name for deployments that use WEB_URL for public links.
+  WEB_URL: z.url().optional(),
   // Outbound email. Without SMTP_URL, production cannot send mail and development writes
   // messages to DEV_MAIL_DIR instead of delivering them.
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
@@ -72,20 +125,12 @@ const EnvSchema = z.object({
   // Drives the /security marketing badge (Pending Roblox approval → Live). Does not change
   // encryption or connection behavior.
   ROBLOX_OAUTH_REVIEWED: booleanString.default(false),
-  // "Sign in with …". Roblox reuses the OAuth client above; each is on when its client is set.
-  // Redirect URLs to register: <API_PUBLIC_URL>/v1/auth/oauth/<roblox|google>/callback
+  // "Sign in with Roblox" reuses the OAuth client above and is on when that client is set.
+  // Redirect URL to register: <API_PUBLIC_URL>/v1/auth/oauth/roblox/callback
   ROBLOX_SIGN_IN: booleanString.default(true),
   // When true, workspace OWNER/ADMIN must have two-step on before org actions. Defaults on in
   // production; set explicitly in tests that cover the gate.
   MFA_REQUIRE_PRIVILEGED: booleanString.optional(),
-  GOOGLE_OAUTH_CLIENT_ID: z
-    .string()
-    .optional()
-    .transform((value) => value || undefined),
-  GOOGLE_OAUTH_CLIENT_SECRET: z
-    .string()
-    .optional()
-    .transform((value) => value || undefined),
   // Studio assistant. "anthropic" calls Claude; "mock" returns labelled demo answers for
   // development; "off" hides it. Defaults to anthropic with a key, else mock outside production.
   ASSISTANT_PROVIDER: z.enum(['anthropic', 'mock', 'off']).optional(),
@@ -126,6 +171,17 @@ const EnvSchema = z.object({
   // Market: where public numbers for tracked Roblox games come from. Off until turned on, because
   // the worker then polls Roblox's public endpoints (docs/research/MARKET_DATA_SOURCES.md).
   MARKET_SOURCE: z.enum(['roblox', 'demo', 'off']).default('off'),
+  // Trend insights leave out mega games: the top N by weekly average, or any at this average.
+  MARKET_MEGA_TOP: z.coerce.number().int().min(1).max(10_000).default(100),
+  MARKET_MEGA_AVG: z.coerce.number().min(1).default(20_000),
+  // Daily AI trend cards: one model call a day on the server's ANTHROPIC_API_KEY. The daily
+  // token cap is hard (0 turns the cards off); the output cap bounds the one answer.
+  MARKET_BRIEF_DAILY_TOKENS: z.coerce.number().int().min(0).max(1_000_000).default(20_000),
+  MARKET_BRIEF_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(200).max(8_000).default(1_500),
+  MARKET_BRIEF_MODEL: z
+    .string()
+    .regex(/^[a-z0-9.-]{3,64}$/)
+    .default('claude-haiku-5-5'),
 
   // Credits. With metering on, every hosted AI job holds studio credits before it starts and
   // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
@@ -142,6 +198,42 @@ const EnvSchema = z.object({
   // Limited demo experience (separate from Early Access invite-only). Off until enabled.
   DEMO_ENABLED: booleanString.default(false),
   DEMO_AI_JOB_CAP: z.coerce.number().int().min(1).max(100).default(5),
+  /**
+   * Overrides the per-plan game and studio limits, as JSON, e.g.
+   * {"FREE":{"games":1,"studios":1},"CREATOR":{"games":5,"studios":3}}; null means no limit.
+   */
+  PLAN_LIMITS_OVERRIDE: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      try {
+        return PlanLimitsOverrideSchema.parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'PLAN_LIMITS_OVERRIDE must be JSON like {"FREE":{"games":1,"studios":1}}',
+        });
+        return z.NEVER;
+      }
+    }),
+  // Hosted-AI terms per plan, replacing the defaults in packages/billing/src/ai-access.ts:
+  // {"FREE":{"setupCredits":50,"hardSpendCap":500},"CREATOR":{"monthlyCredits":1000,"cliChat":true}}
+  AI_PLAN_TERMS: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      try {
+        return AiPlanTermsSchema.parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'AI_PLAN_TERMS must be JSON like {"FREE":{"setupCredits":50,"cliChat":false}}',
+        });
+        return z.NEVER;
+      }
+    }),
   DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
@@ -178,8 +270,14 @@ export interface AppConfig {
   redisUrl: string | undefined;
   webOrigins: readonly string[];
   session: { cookieSecure: boolean; ttlDays: number; idleTimeoutHours: number };
+  /** Pepper for hashing client IPs on policy-acceptance rows (never log this). */
+  policyIpHashPepper: string | undefined;
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
+  /** Max concurrent BullMQ jobs per worker process (each queue shares this cap). */
+  workerConcurrency: number;
   logLevel: Env['LOG_LEVEL'];
+  /** Sentry error reporting; dsn undefined means off. */
+  sentry: { dsn: string | undefined; release: string | undefined };
   appUrl: string;
   /** Public MCP endpoint that Claude Code, Codex and Cursor connect to. */
   mcpUrl: string;
@@ -192,6 +290,7 @@ export interface AppConfig {
     clientId: string | undefined;
     clientSecret: string | undefined;
     redirectUri: string;
+    allowedRedirectUris: readonly string[];
     apiBaseUrl: string;
     /** True once the owner confirms Roblox finished OAuth app review. */
     oauthReviewed: boolean;
@@ -201,7 +300,6 @@ export interface AppConfig {
   /** OAuth clients for "Sign in with …"; null when not configured. */
   signIn: {
     roblox: { clientId: string; clientSecret: string; redirectUri: string; baseUrl: string } | null;
-    google: { clientId: string; clientSecret: string; redirectUri: string } | null;
   };
   assistant: {
     provider: 'anthropic' | 'mock' | 'off';
@@ -214,8 +312,20 @@ export interface AppConfig {
     contactInbox: string | undefined;
     showcaseSource: 'roblox' | 'demo' | 'off';
     marketSource: 'roblox' | 'demo' | 'off';
+    marketMegaTop: number;
+    marketMegaAvg: number;
+    marketBrief: { dailyTokens: number; maxOutputTokens: number; model: string };
   };
   billing: {
+    /** Per-plan game and studio limits that replace the plan catalog's. */
+    planLimitsOverride: Partial<
+      Record<
+        'FREE' | 'CREATOR' | 'STUDIO' | 'STUDIO_PRO',
+        { games?: number | null; studios?: number | null }
+      >
+    >;
+    /** Per-plan hosted-AI terms: allowance, CLI chat, setup credit, hard spend cap. */
+    aiTerms: z.infer<typeof AiPlanTermsSchema>;
     metering: boolean;
     emails: boolean;
     creditMarkup: number;
@@ -283,7 +393,16 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (env.SMTP_URL && !env.MAIL_FROM) {
     problems.push('MAIL_FROM: required when SMTP_URL is set');
   }
-  const appUrl = new URL(env.APP_URL ?? env.WEB_ORIGINS[0] ?? 'http://localhost:3000').origin;
+  const configuredAppUrl = new URL(
+    env.APP_URL ??
+      env.WEB_URL ??
+      (isProduction ? 'https://shiplua.com' : env.WEB_ORIGINS[0]) ??
+      'http://localhost:3000',
+  ).origin;
+  const appUrl =
+    isProduction && configuredAppUrl === 'https://luaflow-web.onrender.com'
+      ? 'https://shiplua.com'
+      : configuredAppUrl;
   if (isProduction && !appUrl.startsWith('https://')) {
     problems.push('APP_URL: must use https in production');
   }
@@ -320,7 +439,14 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       'ROBLOX_OAUTH_CLIENT_ID / ROBLOX_OAUTH_CLIENT_SECRET: required for ROBLOX_ADAPTER=http',
     );
   }
-  const apiPublicUrl = new URL(env.API_PUBLIC_URL ?? `http://localhost:${env.API_PORT}`).origin;
+  const configuredApiPublicUrl = new URL(
+    env.API_PUBLIC_URL ??
+      (isProduction ? 'https://shiplua.com' : `http://localhost:${env.API_PORT}`),
+  ).origin;
+  const apiPublicUrl =
+    isProduction && configuredApiPublicUrl === 'https://luaflow-web.onrender.com'
+      ? 'https://shiplua.com'
+      : configuredApiPublicUrl;
   const assistantProvider =
     env.ASSISTANT_PROVIDER ?? (env.ANTHROPIC_API_KEY ? 'anthropic' : isProduction ? 'off' : 'mock');
   if (assistantProvider === 'mock' && isProduction) {
@@ -344,19 +470,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
           baseUrl: env.ROBLOX_API_BASE_URL,
         }
       : null;
-  if (Boolean(env.GOOGLE_OAUTH_CLIENT_ID) !== Boolean(env.GOOGLE_OAUTH_CLIENT_SECRET)) {
-    problems.push('GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET: set both or neither');
-  }
-  const googleSignIn =
-    env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET
-      ? {
-          clientId: env.GOOGLE_OAUTH_CLIENT_ID,
-          clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
-          redirectUri: signInRedirect('google'),
-        }
-      : null;
-  if (isProduction && (robloxSignIn || googleSignIn) && !apiPublicUrl.startsWith('https://')) {
-    problems.push('API_PUBLIC_URL: sign-in with Roblox or Google needs https in production');
+  if (isProduction && robloxSignIn && !apiPublicUrl.startsWith('https://')) {
+    problems.push('API_PUBLIC_URL: sign-in with Roblox needs https in production');
   }
   if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
     problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
@@ -402,17 +517,25 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     api: { host: env.API_HOST, port: env.API_PORT, trustProxyHops: env.TRUST_PROXY_HOPS },
     databaseUrl: env.DATABASE_URL,
     redisUrl: env.REDIS_URL,
-    webOrigins: Object.freeze(env.WEB_ORIGINS.map((origin) => new URL(origin).origin)),
+    webOrigins: Object.freeze([
+      ...new Set([
+        ...env.WEB_ORIGINS.map((origin) => new URL(origin).origin),
+        ...(isProduction ? ['https://shiplua.com', 'https://luaflow-web.onrender.com'] : []),
+      ]),
+    ]),
     session: {
       cookieSecure: env.SESSION_COOKIE_SECURE,
       ttlDays: env.SESSION_TTL_DAYS,
       idleTimeoutHours: env.SESSION_IDLE_TIMEOUT_HOURS,
     },
+    policyIpHashPepper: env.POLICY_IP_HASH_PEPPER,
     rateLimits: {
       loginPerMinute: env.LOGIN_RATE_LIMIT_PER_MINUTE,
       globalPerMinute: env.GLOBAL_RATE_LIMIT_PER_MINUTE,
     },
+    workerConcurrency: env.WORKER_CONCURRENCY,
     logLevel: env.LOG_LEVEL,
+    sentry: { dsn: env.SENTRY_DSN, release: env.RENDER_GIT_COMMIT },
     appUrl,
     mcpUrl: `${apiPublicUrl}/v1/mcp`,
     webhookBaseUrl: `${apiPublicUrl}/v1/webhooks`,
@@ -423,11 +546,17 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       clientId: env.ROBLOX_OAUTH_CLIENT_ID,
       clientSecret: env.ROBLOX_OAUTH_CLIENT_SECRET,
       redirectUri,
+      allowedRedirectUris: [
+        ...new Set([
+          ...env.WEB_ORIGINS.map((origin) => new URL(origin).origin),
+          ...(isProduction ? ['https://shiplua.com', 'https://luaflow-web.onrender.com'] : []),
+        ]),
+      ].map((origin) => `${origin}/v1/connections/roblox/oauth/callback`),
       apiBaseUrl: env.ROBLOX_API_BASE_URL,
       oauthReviewed: env.ROBLOX_OAUTH_REVIEWED,
     },
     mfaRequirePrivileged: env.MFA_REQUIRE_PRIVILEGED ?? isProduction,
-    signIn: { roblox: robloxSignIn, google: googleSignIn },
+    signIn: { roblox: robloxSignIn },
     assistant: {
       provider: assistantProvider,
       apiKey: env.ANTHROPIC_API_KEY,
@@ -438,8 +567,17 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       contactInbox: env.CONTACT_INBOX,
       showcaseSource: env.SHOWCASE_SOURCE,
       marketSource: env.MARKET_SOURCE,
+      marketMegaTop: env.MARKET_MEGA_TOP,
+      marketMegaAvg: env.MARKET_MEGA_AVG,
+      marketBrief: {
+        dailyTokens: env.MARKET_BRIEF_DAILY_TOKENS,
+        maxOutputTokens: env.MARKET_BRIEF_MAX_OUTPUT_TOKENS,
+        model: env.MARKET_BRIEF_MODEL,
+      },
     },
     billing: {
+      planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
+      aiTerms: env.AI_PLAN_TERMS,
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,

@@ -3,8 +3,8 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { EmptyState, ErrorState, PermissionDeniedState } from '@/components/states';
-import { Skeleton } from '@/components/ui/misc';
-import { Button } from '@/components/ui/button';
+import { LoadingRegion } from '@/components/states/loading-region';
+import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/lib/api-errors';
 import { cn } from '@/lib/cn';
 import { isApiError } from '@/lib/queries';
@@ -38,11 +38,7 @@ export function QueryState<T>({
           <ErrorState
             title="This page could not be loaded"
             requestId={isApiError(error) ? error.body.requestId : undefined}
-            action={
-              <Button size="sm" onClick={() => void query.refetch()}>
-                Try again
-              </Button>
-            }
+            onRetry={() => void query.refetch()}
           >
             {errorMessage(error)}
           </ErrorState>
@@ -55,7 +51,7 @@ export function QueryState<T>({
 
 export function PageSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading">
+    <LoadingRegion>
       <div className="border-b border-line">
         <div className="mx-auto max-w-6xl space-y-3 px-4 pt-8 pb-5 sm:px-6 lg:px-8">
           <Skeleton className="h-3 w-32" />
@@ -67,18 +63,14 @@ export function PageSkeleton() {
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
-    </div>
+    </LoadingRegion>
   );
 }
 
 /** KPI row + two-column cards — matches Studio Home / dense overview loading. */
 export function HomeSkeleton() {
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading"
-      className="mx-auto max-w-[1600px] space-y-6 px-4 py-8 sm:px-6 lg:px-8"
-    >
+    <LoadingRegion className="mx-auto max-w-[1600px] space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className="h-20 w-full rounded-lg" />
@@ -94,32 +86,28 @@ export function HomeSkeleton() {
           <Skeleton className="h-48 w-full rounded-lg" />
         </div>
       </div>
-    </div>
+    </LoadingRegion>
   );
 }
 
 /** A grid of card-shaped placeholders (Market sections, LiveOps, etc.). */
 export function CardGridSkeleton({ cards = 4, className }: { cards?: number; className?: string }) {
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading"
-      className={cn('grid gap-4 sm:grid-cols-2', className)}
-    >
+    <LoadingRegion className={cn('grid gap-4 sm:grid-cols-2', className)}>
       {Array.from({ length: cards }, (_, i) => (
         <Skeleton key={i} className="h-36 w-full rounded-lg" />
       ))}
-    </div>
+    </LoadingRegion>
   );
 }
 
 /** Rows for tables and feeds (Tasks, Logs, activity). */
 export function ListSkeleton({ rows = 6, className }: { rows?: number; className?: string }) {
   return (
-    <div aria-busy="true" aria-label="Loading" className={cn('space-y-2', className)}>
+    <LoadingRegion className={cn('space-y-2', className)}>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-10 w-full rounded-md" />
       ))}
-    </div>
+    </LoadingRegion>
   );
 }

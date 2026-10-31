@@ -18,15 +18,27 @@ import { uuidv7 } from '@luaflow/security';
 import type { Authorizer } from './authorizer.js';
 import { emptySeverityCounts, toProjectDto } from './mappers.js';
 
+/** Room for another game on the studio owner's account and plan (billing AccountLimits). */
+export interface GameAllowance {
+  planName: string;
+  limit: number | null;
+  used: number;
+  canAdd: boolean;
+}
+
 export interface ProjectsServiceOptions {
-  maxProjectsPerOrg?: number;
+  /** A hard per-studio cap, apart from plan limits; null or absent means none. */
+  maxProjectsPerOrg?: number | null;
+  /** The account's plan limit on games; absent means no plan limit (tests, the worker). */
+  gameAllowance?: (orgId: string) => Promise<GameAllowance>;
 }
 
 const NOT_FOUND = 'Project not found.';
 const ACTIVE_FINDING_STATUSES = ['OPEN', 'ACKNOWLEDGED'] as const;
 
 export class ProjectsService {
-  private readonly maxProjects: number;
+  private readonly maxProjects: number | null;
+  private readonly allowance: ((orgId: string) => Promise<GameAllowance>) | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -34,32 +46,64 @@ export class ProjectsService {
     private readonly authorizer: Authorizer,
     options: ProjectsServiceOptions = {},
   ) {
-    this.maxProjects = options.maxProjectsPerOrg ?? 50;
+    this.maxProjects = options.maxProjectsPerOrg ?? null;
+    this.allowance = options.gameAllowance ?? null;
   }
 
+  /** Whether the studio's account may add another game; read-only, for setup guides. */
+  async gameAllowance(ctx: MembershipContext): Promise<GameAllowance> {
+    if (this.allowance) return this.allowance(ctx.org.id);
+    const orgId = ctx.org.id;
+    const used = await withTenant(this.db, orgId, (tx) =>
+      tx.project.count({ where: { orgId, deletedAt: null } }),
+    );
+    return { planName: '', limit: null, used, canAdd: true };
+  }
+
+  /**
+   * `discovery` is passed by the server for Studio and AI-tool finds. Otherwise a universe one of
+   * the studio's Roblox connections grants counts as found from that connection.
+   */
   async create(
     ctx: MembershipContext,
     input: CreateProjectRequest,
     request: RequestMeta,
+    discovery?: { via: 'STUDIO' | 'MCP'; label: string | null },
   ): Promise<ProjectDto> {
     await this.authorizer.assertAllowed(ctx, 'project.create', {}, request);
     const orgId = ctx.org.id;
+    const allowance = this.allowance ? await this.allowance(orgId) : null;
+    if (allowance && !allowance.canAdd) {
+      throw new AppError(
+        'plan_limit_reached',
+        `Upgrade to add more games. Your ${allowance.planName} plan includes ${allowance.limit ?? 0} ${allowance.limit === 1 ? 'game' : 'games'}.`,
+      );
+    }
     try {
       return await withTenant(this.db, orgId, async (tx) => {
         const count = await tx.project.count({ where: { orgId, deletedAt: null } });
-        if (count >= this.maxProjects) {
+        if (this.maxProjects !== null && count >= this.maxProjects) {
           throw new AppError(
             'plan_limit_reached',
-            `Your plan allows up to ${this.maxProjects} experiences.`,
+            `Your plan allows up to ${this.maxProjects} games.`,
           );
         }
+        const universeId = input.robloxUniverseId ? BigInt(input.robloxUniverseId) : null;
+        const found = discovery ?? (await connectionFind(tx, orgId, universeId));
         const project = await tx.project.create({
           data: {
             id: uuidv7(),
             orgId,
             name: input.name,
-            robloxUniverseId: input.robloxUniverseId ? BigInt(input.robloxUniverseId) : null,
+            robloxUniverseId: universeId,
             createdById: ctx.membership.userId,
+            ...(found
+              ? {
+                  discoveredVia: found.via,
+                  discoveredLabel: found.label?.slice(0, 100) ?? null,
+                  discoveredAt: new Date(),
+                }
+              : {}),
           },
         });
         await this.audit.record(
@@ -202,4 +246,24 @@ export class ProjectsService {
     }
     return toProjectDto(project, counts, lastAudit);
   }
+}
+
+/** The studio's live Roblox connection that grants this universe, if any. */
+async function connectionFind(
+  tx: TransactionClient,
+  orgId: string,
+  universeId: bigint | null,
+): Promise<{ via: 'CONNECTION'; label: string | null } | null> {
+  if (universeId === null) return null;
+  const scope = await tx.connectionScope.findFirst({
+    where: {
+      orgId,
+      robloxUniverseId: universeId,
+      connection: { status: { in: ['ACTIVE', 'DEGRADED'] }, revokedAt: null },
+    },
+    select: { connection: { select: { robloxOwnerName: true, label: true } } },
+  });
+  if (!scope) return null;
+  const owner = scope.connection.robloxOwnerName;
+  return { via: 'CONNECTION', label: owner ? `@${owner}` : scope.connection.label };
 }

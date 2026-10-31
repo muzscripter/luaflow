@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { DemoDataBadge } from '@/components/states';
-import { Kpi, KpiRow } from '@/components/dash';
+import { Kpi, KpiRow } from '@/components/dash/kpi';
 import { useOrg } from './org-context';
 import type { FeatureHelpInfo } from './feature-help';
 
@@ -52,13 +52,33 @@ export function SampleKpis() {
     <KpiRow label="Sample, last 7 days" minTileWidth="9rem">
       <Kpi
         label="Playing now"
+        family="players"
+        delta={{ value: 0.12, period: 'sample' }}
         value={SAMPLE_GAME.playing}
         spark={SAMPLE_GAME.spark}
         hint="Sample"
       />
-      <Kpi label="Day-1 retention" value={SAMPLE_GAME.retention} hint="Sample" />
-      <Kpi label="Crash rate" value={SAMPLE_GAME.crash} hint="Sample" />
-      <Kpi label="Robux, 7 days" value={SAMPLE_GAME.revenue} hint="Sample" />
+      <Kpi
+        label="Day-1 retention"
+        family="retention"
+        value={SAMPLE_GAME.retention}
+        delta={{ value: 0.04, period: 'sample' }}
+        hint="Sample"
+      />
+      <Kpi
+        label="Crash rate"
+        family="stability"
+        value={SAMPLE_GAME.crash}
+        delta={{ value: -0.08, better: 'lower', period: 'sample' }}
+        hint="Sample"
+      />
+      <Kpi
+        label="Robux, 7 days"
+        family="revenue"
+        value={SAMPLE_GAME.revenue}
+        delta={{ value: 0.09, period: 'sample' }}
+        hint="Sample"
+      />
     </KpiRow>
   );
 }

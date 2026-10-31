@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { hashBetaCode } from '@luaflow/billing';
-import type { IdentityProviderId } from '@luaflow/contracts';
+import { SEEDED_POLICY_VERSIONS, type IdentityProviderId } from '@luaflow/contracts';
 import type { ExternalProfile, IdentityProviderPort } from '@luaflow/identity';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestApp, WEB_ORIGIN, type TestApp } from './helpers.js';
+
+const policyAcceptance = {
+  termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+  dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+};
 
 /** The "code" is the profile to return, so each test picks who signs in. */
 class FakeProvider implements IdentityProviderPort {
@@ -19,10 +24,9 @@ class FakeProvider implements IdentityProviderPort {
 }
 
 const roblox = new FakeProvider('roblox');
-const google = new FakeProvider('google');
 let t: TestApp;
 beforeAll(async () => {
-  t = await startTestApp({}, { signInProviders: [roblox, google] });
+  t = await startTestApp({}, { signInProviders: [roblox] });
 });
 afterAll(async () => {
   await t.close();
@@ -50,7 +54,12 @@ async function startFlow(next = '/app/tasks') {
 describe('sign in with Roblox', () => {
   it('lists only configured providers', async () => {
     const response = await t.http.inject({ method: 'GET', url: '/v1/auth/providers' });
-    expect(response.json()).toEqual({ providers: ['roblox', 'google'] });
+    expect(response.json()).toEqual({ providers: ['roblox'] });
+  });
+
+  it('no longer has a Google sign-in route', async () => {
+    const response = await t.http.inject({ method: 'GET', url: '/v1/auth/oauth/google/start' });
+    expect(response.statusCode).toBe(400);
   });
 
   it('asks a new Roblox user for an email, then signs them in', async () => {
@@ -83,7 +92,11 @@ describe('sign in with Roblox', () => {
       method: 'POST',
       url: '/v1/auth/oauth/finish',
       headers: { origin: WEB_ORIGIN, 'content-type': 'application/json', cookie: ticket },
-      payload: { email: `r-${randomUUID()}@example.com`, displayName: 'Builder' },
+      payload: {
+        email: `r-${randomUUID()}@example.com`,
+        displayName: 'Builder',
+        ...policyAcceptance,
+      },
     });
     expect(finish.statusCode).toBe(201);
     expect(cookieValue(finish.headers['set-cookie'], '__Host-lf_session')).toBeDefined();
@@ -119,7 +132,7 @@ describe('sign in with Roblox', () => {
 });
 
 describe('invite-only social signup', () => {
-  it.each([roblox, google])(
+  it.each([roblox])(
     'enforces the invite gate for $id and permits returning users',
     async (provider) => {
       await t.db.featureFlag.update({ where: { key: 'invite_only' }, data: { enabled: true } });
@@ -127,8 +140,8 @@ describe('invite-only social signup', () => {
         const email = `invite-${randomUUID()}@example.com`;
         const profile = {
           subject: randomUUID(),
-          email: provider.id === 'google' ? email : null,
-          emailVerified: provider.id === 'google',
+          email: null,
+          emailVerified: false,
           name: 'Tester',
           label: 'tester',
         };
@@ -158,7 +171,12 @@ describe('invite-only social signup', () => {
             method: 'POST',
             url: '/v1/auth/oauth/finish',
             headers: { origin: WEB_ORIGIN, 'content-type': 'application/json', cookie: ticket },
-            payload: { email, displayName: 'Tester', ...(accessCode ? { accessCode } : {}) },
+            payload: {
+              email,
+              displayName: 'Tester',
+              ...policyAcceptance,
+              ...(accessCode ? { accessCode } : {}),
+            },
           });
         expect((await finish()).statusCode).toBe(403);
         expect((await finish('INV-INVALID')).statusCode).toBe(400);
@@ -184,6 +202,50 @@ describe('invite-only social signup', () => {
         expect(cookieValue(returning.headers['set-cookie'], '__Host-lf_session')).toBeDefined();
       } finally {
         await t.db.featureFlag.update({ where: { key: 'invite_only' }, data: { enabled: false } });
+      }
+    },
+  );
+});
+
+describe('custom and legacy web hosts', () => {
+  it.each(['https://shiplua.com', 'https://luaflow-web.onrender.com'])(
+    'keeps OAuth cookie and redirects on %s',
+    async (origin) => {
+      const app = await startTestApp(
+        {
+          WEB_ORIGINS: 'https://shiplua.com,https://luaflow-web.onrender.com',
+          APP_URL: 'https://shiplua.com',
+          API_PUBLIC_URL: 'https://shiplua.com',
+        },
+        { signInProviders: [roblox] },
+      );
+      try {
+        const start = await app.http.inject({
+          method: 'GET',
+          url: '/v1/auth/oauth/roblox/start',
+          headers: { 'x-shiplua-origin': origin },
+        });
+        const flow = cookieValue(start.headers['set-cookie'], '__Secure-lf_oauth') ?? '';
+        expect(String(start.headers['set-cookie'])).not.toContain('Domain=');
+        const location = new URL(String(start.headers.location));
+        const decoded = JSON.parse(
+          Buffer.from(decodeURIComponent(flow.split('=')[1] ?? ''), 'base64url').toString(),
+        ) as { r: string };
+        expect(decoded.r).toBe(`${origin}/v1/auth/oauth/roblox/callback`);
+        const callback = await app.http.inject({
+          method: 'GET',
+          url: `/v1/auth/oauth/roblox/callback?state=${location.searchParams.get('state')}&error=access_denied`,
+          headers: { cookie: flow, 'x-shiplua-origin': origin },
+        });
+        expect(callback.headers.location).toBe(`${origin}/login?error=oauth_cancelled`);
+        const cors = await app.http.inject({
+          method: 'OPTIONS',
+          url: '/v1/auth/signup',
+          headers: { origin, 'access-control-request-method': 'POST' },
+        });
+        expect(cors.headers['access-control-allow-origin']).toBe(origin);
+      } finally {
+        await app.close();
       }
     },
   );

@@ -49,7 +49,11 @@ import {
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ExperienceCandidatesService } from '@luaflow/projects';
-import type { StudioLinkService, StudioPrincipal } from '@luaflow/studio';
+import {
+  PLUGIN_VERSION_HEADER,
+  type StudioLinkService,
+  type StudioPrincipal,
+} from '@luaflow/studio';
 import {
   Body,
   Controller,
@@ -67,7 +71,9 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { aiRateLimit, perBearerKey } from '../../common/rate-limits.js';
 import type { FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
+import type { LiveEvents } from '../../common/live-events.js';
 import type { RequestAuth } from '../../common/request-context.js';
+import { readUploadStream } from '../../common/read-upload.js';
 import {
   ASSISTANT,
   AUDITS,
@@ -75,6 +81,7 @@ import {
   FIXES,
   HEALTH,
   INSIGHTS,
+  LIVE_EVENTS,
   ORGS,
   REVIEWS,
   STUDIO,
@@ -101,6 +108,7 @@ export class StudioController {
     @Inject(FIXES) private readonly fixes: FixService,
     @Inject(HEALTH) private readonly health: HealthService,
     @Inject(INSIGHTS) private readonly insights: InsightsService,
+    @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
   ) {}
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
@@ -109,7 +117,8 @@ export class StudioController {
       typeof header === 'string' && header.startsWith('Bearer ')
         ? header.slice(7).trim()
         : undefined;
-    return this.studio.authenticate(token);
+    const reported = request.headers[PLUGIN_VERSION_HEADER];
+    return this.studio.authenticate(token, typeof reported === 'string' ? reported : undefined);
   }
 
   // ───────────── Plugin: sign-in ─────────────
@@ -202,13 +211,18 @@ export class StudioController {
     @Meta() meta: RequestMeta,
   ): Promise<AuditReportDto> {
     const { ctx, project } = await this.principal(request);
-    const body = snapshotBody(request);
-    return this.audits.runUpload(
+    const body = await snapshotBody(request);
+    const report = await this.audits.runUpload(
       ctx,
       project.id,
       { format: 'studio', fileName: 'Roblox Studio', body, aiReview: query.aiReview },
       meta,
     );
+    this.live.publish(ctx.org.id, project.id, {
+      kind: 'check',
+      detail: 'Check finished in Studio',
+    });
+    return report;
   }
 
   @Public()
@@ -286,7 +300,7 @@ export class StudioController {
     if (!signal) {
       throw new AppError('not_found', 'That problem is no longer listed. Refresh and pick again.');
     }
-    const scripts = readScripts(snapshotBody(request));
+    const scripts = readScripts(await snapshotBody(request));
     return { fix: await this.fixes.request(ctx, { projectId: project.id, signal, scripts }, meta) };
   }
 
@@ -412,11 +426,8 @@ export class StudioController {
 }
 
 /** The plugin's snapshot body as bytes, unzipped when it was sent gzip-encoded. */
-function snapshotBody(request: FastifyRequest): Buffer {
-  const raw = request.body;
-  if (!Buffer.isBuffer(raw) || raw.length === 0) {
-    throw new AppError('validation_failed', 'Send the place snapshot as the request body.');
-  }
+export async function snapshotBody(request: FastifyRequest): Promise<Buffer> {
+  const raw = await readUploadStream(request.body, MAX_UPLOAD_BYTES);
   if (request.headers['content-encoding'] !== 'gzip') {
     return raw;
   }

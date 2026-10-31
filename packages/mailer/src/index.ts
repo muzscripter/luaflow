@@ -16,6 +16,7 @@ export {
   subscriptionEndedEmail,
   trialEndingEmail,
   invitationEmail,
+  newSignInEmail,
   passwordResetEmail,
   verificationEmail,
 } from './templates.js';

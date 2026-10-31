@@ -6,12 +6,9 @@ import { PageHeader } from '@/components/site/prose';
 import { IssueStatus } from '@/components/trust/issue-parts';
 import { ANNOUNCEMENT_LEVEL_LABEL, ISSUE_AREA_LABEL } from '@/lib/trust-labels';
 import { getPublicStatus } from '@/lib/status';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Status and known issues',
-  description:
-    'Problems the shipLua team has confirmed, what we are doing about them, and workarounds.',
-};
+export const metadata: Metadata = pageMetadata('status');
 
 export const revalidate = 30;
 
@@ -53,7 +50,7 @@ export default async function StatusPage() {
               </h2>
               {status.announcements.map((item) => (
                 <article key={item.id} className="rounded-xl bg-surface p-5 hairline">
-                  <p className="text-xs font-medium text-fg-3">
+                  <p className="text-xs font-medium text-fg-2">
                     {ANNOUNCEMENT_LEVEL_LABEL[item.level]}
                   </p>
                   <h3 className="mt-1 text-[15px] font-medium text-fg">{item.title}</h3>
@@ -129,7 +126,7 @@ export default async function StatusPage() {
               </Link>
             </div>
           </section>
-          <p className="text-xs text-fg-4">Updated {formatUtc(status.updatedAt)}</p>
+          <p className="text-xs text-fg-2">Updated {formatUtc(status.updatedAt)}</p>
         </div>
       )}
     </div>
@@ -142,7 +139,7 @@ function IssueCard({ issue }: { issue: KnownIssueDto }) {
     <li className="rounded-xl bg-surface p-5 hairline">
       <div className="flex flex-wrap items-center gap-2">
         <IssueStatus status={issue.status} />
-        <span className="text-xs text-fg-3">{ISSUE_AREA_LABEL[issue.area]}</span>
+        <span className="text-xs text-fg-2">{ISSUE_AREA_LABEL[issue.area]}</span>
       </div>
       <h3 className="mt-2 text-[15px] font-medium text-fg">{issue.title}</h3>
       <p className="mt-1 text-sm leading-6 text-fg-2">{issue.summary}</p>
@@ -152,7 +149,7 @@ function IssueCard({ issue }: { issue: KnownIssueDto }) {
           {issue.workaround}
         </p>
       ) : null}
-      <p className="mt-3 text-xs text-fg-3">
+      <p className="mt-3 text-xs text-fg-2">
         {resolved && issue.resolvedAt
           ? `Fixed ${formatUtc(issue.resolvedAt)}`
           : `Updated ${formatUtc(issue.updatedAt)}`}

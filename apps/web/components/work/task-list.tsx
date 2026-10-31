@@ -77,7 +77,7 @@ export function TaskRow({
       <span className="hidden items-center gap-1.5 md:flex">
         {task.openBlockers > 0 ? (
           <span
-            className="inline-flex items-center gap-1 text-xs text-warn"
+            className="inline-flex items-center gap-1 text-xs text-status-warn"
             title="Waiting on other tasks"
           >
             <GitPullRequestArrow aria-hidden className="size-3.5" />

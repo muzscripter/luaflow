@@ -1,0 +1,21 @@
+{
+  "name": "@luaflow/cli",
+  "version": "0.3.0",
+  "private": true,
+  "description": "shipLua CLI: a terminal agent for your game (shiplua chat), a local bridge so your AI tool can work in the open Studio place (shiplua-mcp), funnel setup for file-based projects, and shiplua update",
+  "type": "module",
+  "bin": {
+    "shiplua": "dist/shiplua.mjs",
+    "shiplua-mcp": "dist/shiplua.mjs"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests"
+  },
+  "devDependencies": {
+    "@luaflow/contracts": "workspace:*",
+    "esbuild": "0.28.2"
+  }
+}

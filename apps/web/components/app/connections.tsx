@@ -8,6 +8,7 @@ import type {
 } from '@luaflow/contracts';
 import { StatusDot } from '@/components/ui/misc';
 import { timeAgo } from '@/lib/format';
+import { LINK_LABEL } from '@/lib/connection-wording';
 
 export const CAPABILITIES: { capability: CapabilityDto; label: string; description: string }[] = [
   { capability: 'UNIVERSE_READ', label: 'Experience details', description: 'Name and settings.' },
@@ -40,19 +41,17 @@ const STATE: Record<
   UNKNOWN: { label: 'Not checked yet', tone: 'idle' },
 };
 
-const STATUS: Record<
-  ConnectionDto['status'],
-  { label: string; tone: 'ok' | 'warn' | 'danger' | 'idle' }
-> = {
-  ACTIVE: { label: 'Connected', tone: 'ok' },
-  DEGRADED: { label: 'Partly working', tone: 'warn' },
-  EXPIRED: { label: 'Needs reconnecting', tone: 'danger' },
-  REVOKED: { label: 'Disconnected', tone: 'idle' },
-  ERROR: { label: 'Error', tone: 'danger' },
+const STATUS: Record<ConnectionDto['status'], 'ok' | 'warn' | 'danger' | 'idle'> = {
+  ACTIVE: 'ok',
+  DEGRADED: 'warn',
+  EXPIRED: 'danger',
+  REVOKED: 'idle',
+  ERROR: 'danger',
 };
 
 export function ConnectionStatus({ status }: { status: ConnectionDto['status'] }) {
-  const { label, tone } = STATUS[status];
+  const tone = STATUS[status];
+  const label = LINK_LABEL[status];
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-fg-2">
       <StatusDot tone={tone} />

@@ -41,6 +41,10 @@ export const MCP_TOOL_GROUPS = [
     tools: ['draft_event_plan', 'draft_task', 'propose_experiment', 'plan_experiment'],
   },
   {
+    title: 'Set up tracking',
+    tools: ['plan_funnel_setup', 'save_setup_funnel', 'get_funnel_setup_status', 'check_update'],
+  },
+  {
     title: 'Know your studio',
     tools: ['get_briefing', 'list_tasks', 'list_releases', 'get_project_context'],
   },
@@ -71,7 +75,7 @@ export function McpGuide() {
             </li>
           ))}
         </ol>
-        <p className="mt-8 text-2xs font-medium text-fg-3">Try asking</p>
+        <p className="mt-8 text-2xs font-medium text-fg-2">Try asking</p>
         <ul className="mt-3 space-y-2">
           {MCP_ASKS.map((ask) => (
             <li
@@ -102,7 +106,7 @@ export function McpGuide() {
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-xs leading-5 text-fg-3">
+        <p className="mt-4 text-xs leading-5 text-fg-2">
           Tools that draft work need a drafting token and a developer role. Drafts wait in shipLua
           until a person accepts them. The full list is in the{' '}
           <a href="/docs/ai-tools" className="text-fg-2 underline underline-offset-4">

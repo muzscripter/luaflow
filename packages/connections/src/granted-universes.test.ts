@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseGrantedUniverses } from './roblox-http.js';
+import { parseGrantedUniverses, parseOwnerUniverses } from './roblox-http.js';
 
 describe('OAuth granted universes', () => {
   it('reads string and numeric universe ids', () => {
@@ -39,5 +39,14 @@ describe('OAuth granted universes', () => {
   it('returns nothing when the body has no resource list', () => {
     expect(parseGrantedUniverses({})).toEqual([]);
     expect(parseGrantedUniverses(null)).toEqual([]);
+  });
+});
+
+describe('owner universes (for an "all" grant)', () => {
+  it('reads universe ids from Roblox’s public games list and skips anything else', () => {
+    expect(
+      parseOwnerUniverses({ data: [{ id: 12 }, { id: '13' }, { id: -1 }, { id: 14 }] }),
+    ).toEqual(['12', '14']);
+    expect(parseOwnerUniverses(null)).toEqual([]);
   });
 });

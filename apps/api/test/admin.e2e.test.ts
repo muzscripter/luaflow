@@ -40,6 +40,17 @@ async function passTwoStep(client: Client) {
   });
 }
 
+async function currentPolicyVersions() {
+  const current = await call(t, null, 'GET', '/v1/auth/policies/current');
+  const docs = current.json<{ documents: { kind: string; version: string }[] }>().documents;
+  const termsVersion = docs.find((d) => d.kind === 'TERMS')?.version;
+  const dataUseVersion = docs.find((d) => d.kind === 'DATA_USE')?.version;
+  if (!termsVersion || !dataUseVersion) {
+    throw new Error('signup test: current policies missing');
+  }
+  return { termsVersion, dataUseVersion };
+}
+
 describe('platform admin API', () => {
   it('requires an invite by default and rolls back refused accounts', async () => {
     await t.db.featureFlag.deleteMany({ where: { key: 'invite_only' } });
@@ -52,6 +63,7 @@ describe('platform admin API', () => {
         email,
         password: PASSWORD,
         displayName: 'Blocked',
+        ...(await currentPolicyVersions()),
       });
       expect(response.statusCode).toBe(403);
       expect(response.cookies).toHaveLength(0);
@@ -117,9 +129,23 @@ describe('platform admin API', () => {
     const orgId = await createOrg(t, owner);
     const org = await t.db.organization.findUniqueOrThrow({ where: { id: orgId } });
 
+    await t.db.externalIdentity.create({
+      data: {
+        id: randomUUID(),
+        userId: owner.userId,
+        provider: 'ROBLOX',
+        subject: String(Math.floor(Math.random() * 1e12)),
+      },
+    });
     const overview = await call(t, rootClient, 'GET', '/v1/admin/overview');
     expect(overview.statusCode, overview.body).toBe(200);
-    expect(overview.json()).toMatchObject({ ai: { hostedAiEnabled: true } });
+    expect(overview.json()).toMatchObject({
+      ai: { hostedAiEnabled: true },
+      robloxOAuth: { limit: 10, warnAt: 8, users: expect.any(Number) },
+    });
+    expect(overview.json<{ robloxOAuth: { users: number } }>().robloxOAuth.users).toBeGreaterThan(
+      0,
+    );
 
     const wrongConfirm = await call(t, rootClient, 'POST', `/v1/admin/studios/${orgId}/credits`, {
       amount: 500,
@@ -225,12 +251,13 @@ describe('platform admin API', () => {
 
   it('runs invite-only sign-up, admin invites and member referral codes', async () => {
     const admin = adminClient;
-    const signupWith = (email: string, accessCode?: string) =>
+    const signupWith = async (email: string, accessCode?: string) =>
       call(t, null, 'POST', '/v1/auth/signup', {
         email,
         password: PASSWORD,
         displayName: 'Invited',
         ...(accessCode !== undefined ? { accessCode } : {}),
+        ...(await currentPolicyVersions()),
       });
 
     expect((await call(t, null, 'GET', '/v1/auth/signup-mode')).json()).toEqual({
@@ -269,7 +296,7 @@ describe('platform admin API', () => {
       404,
     );
     expect(
-      (await call(t, admin, 'POST', '/v1/admin/access/invites', { ...inviteBody, maxUses: 2 }))
+      (await call(t, admin, 'POST', '/v1/admin/access/invites', { ...inviteBody, maxUses: 0 }))
         .statusCode,
     ).toBe(400);
 
@@ -299,7 +326,8 @@ describe('platform admin API', () => {
     const referral = await call(t, member, 'POST', '/v1/auth/referral');
     expect(referral.statusCode, referral.body).toBe(201);
     const mine = referral.json<{ code: string; link: string }>();
-    expect(mine.link).toContain(`/signup?invite=${mine.code}`);
+    expect(mine.link).toContain(`/signup#invite=${mine.code}`);
+    expect(mine.link).not.toContain('?invite=');
     expect((await signupWith(uniqueEmail(), mine.code)).statusCode).toBe(400);
     const access = await call(t, admin, 'GET', '/v1/admin/access');
     expect(access.json()).toMatchObject({ inviteOnly: true });
@@ -325,7 +353,12 @@ describe('platform admin API', () => {
         'x-device-id': device,
       },
       remoteAddress: ip,
-      payload: { email, password: PASSWORD, displayName: 'Ban Target' },
+      payload: {
+        email,
+        password: PASSWORD,
+        displayName: 'Ban Target',
+        ...(await currentPolicyVersions()),
+      },
     });
     expect(signed.statusCode, signed.body).toBe(201);
     const created = signed.json<{ user: { id: string }; csrfToken: string }>();

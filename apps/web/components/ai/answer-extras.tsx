@@ -116,7 +116,10 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
   if (topics.size === 0) return null;
   const game = (projectId: string | null, path = '') =>
     href(projectId ? `/experiences/${projectId}${path}` : '/experiences');
-  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const origin =
+    typeof window === 'undefined' || window.location.hostname === 'luaflow-web.onrender.com'
+      ? 'https://shiplua.com'
+      : window.location.origin;
   return (
     <div className="my-3 space-y-2">
       {[...topics].map(([topic, projectId]) => {
@@ -133,7 +136,7 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
                     </a>
                   </Button>
                   <Button asChild size="sm" variant="ghost">
-                    <Link href={href('/settings?tab=studio')}>All install options</Link>
+                    <Link href={href('/download#download')}>All install options</Link>
                   </Button>
                 </div>
                 <details className="mt-2 text-xs text-fg-3">

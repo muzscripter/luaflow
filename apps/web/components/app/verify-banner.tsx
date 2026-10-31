@@ -4,6 +4,7 @@ import type { ResendVerificationResponse } from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { MailWarning, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { errorMessage, useToast } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/queries';
@@ -86,11 +87,12 @@ export function VerifyEmailBanner() {
   return (
     <div className="flex items-center gap-2 border-b border-accent/20 bg-accent/[0.06] px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-8">
       <MailWarning className="size-3.5 shrink-0 text-accent" aria-hidden />
-      <p className="min-w-0 flex-1 truncate text-fg-2">
+      <p className="min-w-0 flex-1 text-fg-2">
         {deliveryOff ? (
           <>
             <span className="sm:hidden">
-              <span className="text-fg">{user.email}</span> isn’t confirmed. Email is off.
+              <span className="block truncate text-fg">{user.email}</span>
+              isn’t confirmed. Email is off.
             </span>
             <span className="hidden sm:inline">
               <span className="text-fg">{user.email}</span> isn’t confirmed, and shipLua can’t send
@@ -100,7 +102,8 @@ export function VerifyEmailBanner() {
         ) : (
           <>
             <span className="sm:hidden">
-              Confirm <span className="text-fg">{user.email}</span>
+              Confirm your email
+              <span className="block truncate text-fg">{user.email}</span>
             </span>
             <span className="hidden sm:inline">
               Confirm your email. We sent a link to <span className="text-fg">{user.email}</span>.
@@ -113,19 +116,20 @@ export function VerifyEmailBanner() {
           type="button"
           onClick={() => resend.mutate()}
           disabled={resend.isPending || secondsLeft > 0}
-          className="shrink-0 text-fg underline underline-offset-4 hover:text-fg-2 disabled:no-underline disabled:opacity-60"
+          className="relative shrink-0 text-fg underline underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] hover:text-fg-2 disabled:no-underline disabled:opacity-60"
         >
           {resend.isPending ? 'Sending…' : secondsLeft > 0 ? `${secondsLeft}s` : 'Resend'}
         </button>
       )}
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={hide}
-        className="shrink-0 rounded-md p-1 text-fg-3 hover:text-fg"
+        className="size-6 text-fg-3"
         aria-label="Dismiss email reminder"
       >
         <X className="size-3.5" aria-hidden />
-      </button>
+      </Button>
     </div>
   );
 }

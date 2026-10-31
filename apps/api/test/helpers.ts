@@ -53,6 +53,9 @@ export async function startTestApp(
     GLOBAL_RATE_LIMIT_PER_MINUTE: '10000',
     LOG_LEVEL: 'info',
     SHOWCASE_SOURCE: 'off',
+    // Suites create many studios and games; plan-limits.e2e.test.ts turns the real limits on.
+    PLAN_LIMITS_OVERRIDE:
+      '{"FREE":{"games":null,"studios":null},"CREATOR":{"games":null,"studios":null}}',
     ...env,
   });
   const logs: string[] = [];
@@ -111,11 +114,26 @@ export function sessionCookieFrom(response: LightMyRequestResponse): string {
 }
 
 export async function signup(t: TestApp, email = uniqueEmail()): Promise<Client> {
+  const policies = await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' });
+  const docs = policies.json<{
+    documents: { kind: string; version: string }[];
+  }>().documents;
+  const termsVersion = docs.find((d) => d.kind === 'TERMS')?.version;
+  const dataUseVersion = docs.find((d) => d.kind === 'DATA_USE')?.version;
+  if (!termsVersion || !dataUseVersion) {
+    throw new Error('signup helper: current policies missing');
+  }
   const response = await t.http.inject({
     method: 'POST',
     url: '/v1/auth/signup',
     headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
-    payload: { email, password: PASSWORD, displayName: 'E2E User' },
+    payload: {
+      email,
+      password: PASSWORD,
+      displayName: 'E2E User',
+      termsVersion,
+      dataUseVersion,
+    },
   });
   if (response.statusCode !== 201) {
     throw new Error(`signup failed: ${response.statusCode} ${response.body}`);

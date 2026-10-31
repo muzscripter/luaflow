@@ -3,6 +3,7 @@
 import { Check } from 'lucide-react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { ModelPlanNotice } from '@/components/ai/model-plan-notice';
 import { DemoDataBadge, LoadingState } from '@/components/states';
 import { Panel } from '@/components/ui/misc';
 import { ApiError } from '@/lib/api';
@@ -39,6 +40,7 @@ export function AiDefaults() {
         </p>
       ) : (
         <div className="space-y-3">
+          <ModelPlanNotice orgId={org.id} />
           <div role="radiogroup" aria-label="Default model" className="grid gap-2 sm:grid-cols-2">
             <ModelChoice
               label="Server default"

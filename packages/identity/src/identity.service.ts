@@ -1,6 +1,7 @@
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
+  MFA_CHALLENGE_TTL_MS,
   type LoginRequest,
   type SessionSummary,
   type SignupRequest,
@@ -8,6 +9,7 @@ import {
 import {
   isUniqueViolation,
   type DatabaseClient,
+  type Prisma,
   type TransactionClient,
   type User,
 } from '@luaflow/db';
@@ -24,6 +26,7 @@ import { banSubjects, deviceKeyFromId, findActiveBan, type BanKind } from './acc
 import { systemClock, type Clock } from './clock.js';
 import { toSessionSummary } from './mappers.js';
 import type { SecondFactor } from './mfa.service.js';
+import type { PolicyService } from './policy.service.js';
 
 export interface IdentityServiceOptions {
   sessionTtlDays: number;
@@ -36,7 +39,21 @@ export interface IdentityServiceOptions {
   mfaChallengeTtlMs?: number;
   /** Decides whether a new account may be created (invite-only sign-up, referrals). */
   signupGate?: SignupGate;
+  /** Records versioned ToS + Data Use acceptance at sign-up. */
+  policies: PolicyService;
+  /** Told after a sign-in from a browser and network this account has not used before. */
+  loginAlerts?: LoginAlertNotifier;
   clock?: Clock;
+}
+
+export interface NewSignIn {
+  at: Date;
+  ipAddress: string | null;
+  userAgent: string | null;
+}
+
+export interface LoginAlertNotifier {
+  newDevice(user: User, signIn: NewSignIn): Promise<void>;
 }
 
 /**
@@ -121,6 +138,12 @@ export class IdentityService {
           email: user.email,
           code: input.accessCode ?? null,
         });
+        await this.options.policies.recordAcceptances(
+          tx,
+          user.id,
+          { termsVersion: input.termsVersion, dataUseVersion: input.dataUseVersion },
+          request,
+        );
         const issued = await this.createSession(tx, user, request);
         await this.audit.record(
           {
@@ -136,8 +159,10 @@ export class IdentityService {
       });
     } catch (error) {
       if (isUniqueViolation(error, 'email')) {
-        // Phase 2: respond identically and email the existing owner instead (anti-enumeration).
-        throw new AppError('conflict', 'An account with this email already exists.');
+        // Same status and wording whether the email is taken or not discoverable: do not confirm
+        // that an account exists. (Once mail is on, send the owner a "you already have an account"
+        // note instead of changing this response.)
+        throw await this.duplicateEmailError(input.email, input.accessCode ?? null);
       }
       throw error;
     }
@@ -241,7 +266,9 @@ export class IdentityService {
   private async issueMfaChallenge(user: User, request: RequestMeta): Promise<PendingMfa> {
     const now = this.clock();
     const token = generateToken(32);
-    const expiresAt = new Date(now.getTime() + (this.options.mfaChallengeTtlMs ?? 5 * 60_000));
+    const expiresAt = new Date(
+      now.getTime() + (this.options.mfaChallengeTtlMs ?? MFA_CHALLENGE_TTL_MS),
+    );
     await this.db.$transaction(async (tx) => {
       // The password was right, so the failure counter resets here as for a full login.
       await tx.user.update({
@@ -276,7 +303,7 @@ export class IdentityService {
     mfaMethod: string | null,
   ): Promise<IssuedSession> {
     await this.assertNetworkAllowed(request);
-    return this.db.$transaction(async (tx) => {
+    const issued = await this.db.$transaction(async (tx) => {
       const fresh = await tx.user.update({
         where: { id: userId },
         data: { failedLoginCount: 0, lockedUntil: null },
@@ -287,6 +314,7 @@ export class IdentityService {
       if (await findActiveBan(tx, this.clock(), [{ kind: 'ACCOUNT', subject: userId }])) {
         throw new AppError('unauthenticated', INVALID_CREDENTIALS);
       }
+      const newDevice = await this.isNewDevice(tx, userId, request);
       const issued = await this.createSession(tx, fresh, request, mfaMethod !== null);
       await this.audit.record(
         {
@@ -299,12 +327,43 @@ export class IdentityService {
         },
         tx,
       );
-      return issued;
+      return { issued, newDevice };
     });
+    if (issued.newDevice && this.options.loginAlerts) {
+      // Best effort: a mail outage must not block sign-in.
+      this.options.loginAlerts
+        .newDevice(issued.issued.user, {
+          at: this.clock(),
+          ipAddress: request.ipAddress ?? null,
+          userAgent: request.userAgent?.slice(0, 200) ?? null,
+        })
+        .catch(() => undefined);
+    }
+    return issued.issued;
   }
 
   /**
-   * Signs in a user who proved who they are with Roblox or Google. Accounts with a second factor
+   * True when the account has signed in before, but never from this browser nor this network.
+   * The very first sign-in is not "new": there is nothing to compare it with.
+   */
+  private async isNewDevice(
+    tx: TransactionClient,
+    userId: string,
+    request: RequestMeta,
+  ): Promise<boolean> {
+    const previous = await tx.session.count({ where: { userId } });
+    if (previous === 0) return false;
+    const deviceKey = deviceKeyFromId(request.deviceId);
+    const known: Prisma.SessionWhereInput[] = [];
+    if (deviceKey) known.push({ deviceKey });
+    if (request.ipAddress) known.push({ ipAddress: request.ipAddress });
+    if (known.length === 0) return false;
+    const seen = await tx.session.count({ where: { userId, OR: known } });
+    return seen === 0;
+  }
+
+  /**
+   * Signs in a user who proved who they are with Roblox. Accounts with a second factor
    * still get a challenge first, exactly as after a password.
    */
   async signInVerifiedUser(
@@ -324,16 +383,27 @@ export class IdentityService {
   }
 
   /**
-   * Creates an account without a password, linked to a Roblox or Google identity, and signs it
-   * in. A duplicate email is a conflict; a duplicate identity is "identity_in_use".
+   * Signs in a user who proved who they are with a passkey. The passkey checked user
+   * verification (PIN or biometrics) on the device, so it counts as a second factor too.
+   */
+  async signInWithPasskey(userId: string, request: RequestMeta): Promise<IssuedSession> {
+    return this.completeLogin(userId, request, 'passkey');
+  }
+
+  /**
+   * Creates an account without a password, linked to a Roblox identity, and signs it in. A
+   * duplicate email is a generic validation failure (no enumeration); a duplicate identity is
+   * "identity_in_use".
    */
   async createLinkedAccount(
     input: {
       email: string;
       displayName: string;
       emailVerified: boolean;
-      identity: { provider: 'ROBLOX' | 'GOOGLE'; subject: string; label: string | null };
+      identity: { provider: 'ROBLOX'; subject: string; label: string | null };
       accessCode?: string | null;
+      termsVersion: string;
+      dataUseVersion: string;
     },
     request: RequestMeta,
   ): Promise<IssuedSession> {
@@ -364,6 +434,12 @@ export class IdentityService {
           email: user.email,
           code: input.accessCode ?? null,
         });
+        await this.options.policies.recordAcceptances(
+          tx,
+          user.id,
+          { termsVersion: input.termsVersion, dataUseVersion: input.dataUseVersion },
+          request,
+        );
         const issued = await this.createSession(tx, user, request);
         await this.audit.record(
           {
@@ -380,7 +456,7 @@ export class IdentityService {
       });
     } catch (error) {
       if (isUniqueViolation(error, 'email')) {
-        throw new AppError('conflict', 'An account with this email already exists.');
+        throw await this.duplicateEmailError(input.email, input.accessCode ?? null);
       }
       if (isUniqueViolation(error, 'subject')) {
         throw new AppError('conflict', 'That account is already connected to a shipLua user.', [
@@ -555,6 +631,37 @@ export class IdentityService {
     if (kind === 'DEVICE') {
       throw new AppError('forbidden', 'Sign-in from this browser is not allowed.');
     }
+  }
+
+  /**
+   * The error for an email that already has an account. The signup gate (invite-only) would run
+   * after the user row exists, so a taken email would otherwise fail before the gate and differ
+   * from a new email ("invite-only" vs "couldn't create"). Run the gate against a throwaway row in
+   * a transaction that always rolls back, and answer with its error when it refuses; nothing
+   * (invite use, membership) is kept.
+   */
+  private async duplicateEmailError(email: string, code: string | null): Promise<unknown> {
+    const generic = new AppError(
+      'validation_failed',
+      'We couldn’t create that account. If you already have one, sign in instead.',
+    );
+    const gate = this.options.signupGate;
+    if (!gate) return generic;
+    const rollback = new Error('signup check rollback');
+    try {
+      await this.db.$transaction(async (tx) => {
+        const id = uuidv7();
+        await tx.user.create({
+          data: { id, email: `${id}@signup-check.invalid`, displayName: 'signup check' },
+        });
+        await gate.admit(tx, { userId: id, email, code });
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback && error instanceof AppError) return error;
+      if (error !== rollback) throw error;
+    }
+    return generic;
   }
 
   private async assertSignupAllowed(email: string, request: RequestMeta): Promise<void> {

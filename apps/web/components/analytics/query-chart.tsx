@@ -7,6 +7,7 @@ import { AnalyticsEmpty } from '@/components/analytics/empty-reason';
 import { Provenance } from '@/components/analytics/provenance';
 import { ChartTable, TimeChart, type ChartKind } from '@/components/analytics/time-chart';
 import { useOrg } from '@/components/app/org-context';
+import { ChartMeaningTip } from '@/components/learn/metric-meaning';
 import { QueryState } from '@/components/app/query-state';
 import {
   formatDelta,
@@ -107,7 +108,12 @@ export function QueryResultChart({
 }) {
   if (!hasAnyValue(data)) {
     return (
-      <AnalyticsEmpty reason={data.meta.emptyReason} projectId={projectId} className={className} />
+      <AnalyticsEmpty
+        reason={data.meta.emptyReason}
+        projectId={projectId}
+        className={className}
+        height={height}
+      />
     );
   }
   const chart = shapeSeries(data.series, granularity, data.compare);
@@ -116,7 +122,12 @@ export function QueryResultChart({
   const delta = data.compare ? formatDelta(total, previous) : null;
   return (
     <ChartCard
-      title={title}
+      title={
+        <span className="inline-flex items-center gap-1.5">
+          {title}
+          <ChartMeaningTip metricId={data.metric.id} />
+        </span>
+      }
       totalLabel={totalLabel ?? data.metric.label}
       total={formatMetricValue(data.metric.unit, total)}
       actions={

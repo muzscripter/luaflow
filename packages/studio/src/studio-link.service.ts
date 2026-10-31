@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
+  RELEASES,
   STUDIO_CODE_ALPHABET,
   type ApproveStudioPairing,
   type StartStudioPairing,
@@ -73,6 +74,9 @@ export interface StudioPrincipal {
 }
 
 export const STUDIO_TOKEN_PREFIX = 'lfs_';
+/** Header the plugin sends with its own version; anything else is ignored. */
+export const PLUGIN_VERSION_HEADER = 'x-shiplua-plugin';
+const PLUGIN_VERSION_PATTERN = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 const POLL_INTERVAL_SECONDS = 3;
 const LAST_USED_WRITE_INTERVAL_MS = 5 * 60_000;
 /** How recent a sign-in must be to be offered as "Is this you?". */
@@ -202,7 +206,10 @@ export class StudioLinkService {
   }
 
   /** Resolves `Authorization: Bearer lfs_...`. Throws `unauthenticated` for anything wrong. */
-  async authenticate(token: string | undefined): Promise<StudioPrincipal> {
+  async authenticate(
+    token: string | undefined,
+    reportedVersion?: string,
+  ): Promise<StudioPrincipal> {
     if (!token?.startsWith(STUDIO_TOKEN_PREFIX) || token.length > 100) {
       throw new AppError('unauthenticated', SIGNED_OUT);
     }
@@ -237,8 +244,19 @@ export class StudioLinkService {
     if (!project || !canSeeGame(ctx, project.id)) {
       throw new AppError('unauthenticated', SIGNED_OUT);
     }
-    if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS) {
-      await this.db.studioToken.update({ where: { id: row.id }, data: { lastUsedAt: now } });
+    const version = PLUGIN_VERSION_PATTERN.test(reportedVersion ?? '')
+      ? reportedVersion
+      : undefined;
+    const versionChanged = version !== undefined && version !== row.pluginVersion;
+    if (
+      versionChanged ||
+      !row.lastUsedAt ||
+      now.getTime() - row.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS
+    ) {
+      await this.db.studioToken.update({
+        where: { id: row.id },
+        data: { lastUsedAt: now, ...(versionChanged ? { pluginVersion: version } : {}) },
+      });
     }
     return {
       tokenId: row.id,
@@ -557,6 +575,8 @@ export class StudioLinkService {
       lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
       expiresAt: row.expiresAt.toISOString(),
       isMine: row.userId === ctx.membership.userId,
+      pluginVersion: row.pluginVersion,
+      latestPluginVersion: RELEASES.studioPlugin,
     };
   }
 }

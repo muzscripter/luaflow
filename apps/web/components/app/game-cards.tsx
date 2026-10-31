@@ -1,6 +1,13 @@
 'use client';
 
-import type { ProjectDto, ProjectLiveStats, ProjectsLiveResponse } from '@luaflow/contracts';
+import {
+  discoveryText,
+  gameDisplayName,
+  discoveryUrl,
+  type ProjectDto,
+  type ProjectLiveStats,
+  type ProjectsLiveResponse,
+} from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
@@ -74,56 +81,56 @@ function GameCard({
   const { href } = useOrg();
   const worst = SEVERITIES.find((s) => project.openFindings[s] > 0);
   const linked = Boolean(project.robloxUniverseId);
+  const name = gameDisplayName(project, stats?.name);
+  const discoveryLink = project.discovery ? discoveryUrl(project.robloxUniverseId) : null;
   return (
-    <Link
-      href={href(`/experiences/${project.id}`)}
-      className="group relative flex w-full flex-col overflow-hidden rounded-lg bg-surface hairline outline-none focus-visible:ring-2 focus-visible:ring-accent"
-    >
-      <div className="relative aspect-[16/9] overflow-hidden bg-surface-2">
-        {stats?.thumbnailUrl ? (
-          // Roblox CDN pictures; next/image would proxy them through the web server for nothing.
-          <img
-            src={stats.thumbnailUrl}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-          />
-        ) : (
+    <div className="group relative flex w-full flex-col overflow-hidden rounded-lg bg-surface hairline">
+      <Link
+        href={href(`/experiences/${project.id}`)}
+        className="flex flex-1 flex-col outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+      >
+        <div className="relative aspect-[16/9] overflow-hidden bg-surface-2">
+          {stats?.thumbnailUrl ? (
+            // Roblox CDN pictures; next/image would proxy them through the web server for nothing.
+            <img
+              src={stats.thumbnailUrl}
+              alt=""
+              loading="lazy"
+              className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="flex size-full items-center justify-center text-5xl font-semibold tracking-tight text-fg-4"
+            >
+              {name.slice(0, 1).toUpperCase()}
+            </span>
+          )}
           <span
             aria-hidden
-            className="flex size-full items-center justify-center text-5xl font-semibold tracking-tight text-fg-4"
-          >
-            {project.name.slice(0, 1).toUpperCase()}
-          </span>
-        )}
-        <span
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/50 to-transparent"
-        />
-        <div className="absolute top-2.5 left-2.5 flex gap-1.5">
-          {worst ? (
-            <SeverityBadge severity={worst} className="bg-black/70" />
-          ) : project.lastAudit ? (
-            <Pill>All clear</Pill>
-          ) : (
-            <Pill>Not reviewed</Pill>
-          )}
-          {demo && stats ? <Pill>Sample numbers</Pill> : null}
+            className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/50 to-transparent"
+          />
+          <div className="absolute top-2.5 left-2.5 flex gap-1.5">
+            {worst ? (
+              <SeverityBadge severity={worst} className="bg-black/70" />
+            ) : project.lastAudit ? (
+              <Pill>All clear</Pill>
+            ) : (
+              <Pill>Not reviewed</Pill>
+            )}
+            {demo && stats ? <Pill>Sample numbers</Pill> : null}
+          </div>
+          <div className="absolute inset-x-3 bottom-3">
+            <p className="truncate text-base font-semibold tracking-tight text-white">{name}</p>
+            <p className="truncate text-xs text-white/60">
+              {project.lastAudit?.finishedAt
+                ? `Reviewed ${timeAgo(project.lastAudit.finishedAt)}`
+                : 'No code review yet'}
+            </p>
+          </div>
         </div>
-        <div className="absolute inset-x-3 bottom-3">
-          <p className="truncate text-base font-semibold tracking-tight text-white">
-            {project.name}
-          </p>
-          <p className="truncate text-xs text-white/60">
-            {project.lastAudit?.finishedAt
-              ? `Reviewed ${timeAgo(project.lastAudit.finishedAt)}`
-              : 'No code review yet'}
-          </p>
-        </div>
-      </div>
-      <dl className="grid flex-1 grid-cols-2 divide-x divide-line border-t border-line">
         {linked ? (
-          <>
+          <dl className="grid flex-1 grid-cols-2 divide-x divide-line border-t border-line">
             <Stat
               label="Playing now"
               value={stats?.playing}
@@ -131,14 +138,31 @@ function GameCard({
               live={(stats?.playing ?? 0) > 0}
             />
             <Stat label="Total visits" value={stats?.visits} loading={loading} compactValue />
-          </>
+          </dl>
         ) : (
-          <div className="col-span-2 flex min-h-[65px] items-center px-3 text-xs text-fg-3">
+          <p className="flex min-h-[65px] flex-1 items-center border-t border-line px-3 text-xs text-fg-3">
             Add the universe ID to see live players.
-          </div>
+          </p>
         )}
-      </dl>
-    </Link>
+      </Link>
+      {project.discovery ? (
+        <p className="flex items-center gap-1.5 border-t border-line px-3 py-2 text-2xs text-fg-3">
+          <span className="truncate">
+            {discoveryText(project.discovery)} · {timeAgo(project.discovery.at)}
+          </span>
+          {discoveryLink ? (
+            <a
+              href={discoveryLink}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-auto shrink-0 text-fg-2 underline-offset-4 hover:underline"
+            >
+              Creator Hub
+            </a>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

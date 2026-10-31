@@ -20,11 +20,12 @@ async function org() {
 }
 
 // Org-scoped tables that are deliberately outside RLS: they are read before a tenant is known
-// (membership resolution, invitation and invite-link acceptance, OAuth callbacks, Studio plugin and MCP
+// (membership resolution, invitation, invite-link and admin access-invite acceptance at signup, OAuth callbacks, Studio plugin and MCP
 // bearer tokens, and the plugin's sign-in codes), are served by the org service alongside memberships
 // (studio icons), are looked up by Stripe webhooks or beta codes before the studio is known
 // (billing accounts, Stripe events, beta redemptions), or hold system-wide events (audit log). Each query on them filters by org_id in code.
 const RLS_EXEMPT = new Set([
+  'access_invites',
   'agent_tokens',
   'analytics_ingest_keys',
   'market_chart_observations',
@@ -39,6 +40,7 @@ const RLS_EXEMPT = new Set([
   'oauth_flows',
   'org_icons',
   'studio_pairings',
+  'cli_pairings',
   'stripe_events',
   'studio_tokens',
 ]);

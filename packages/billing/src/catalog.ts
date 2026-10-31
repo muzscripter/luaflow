@@ -12,13 +12,32 @@ export interface PlanDefinition {
   monthlyCredits: number;
   /** Seats are shown for guidance only; they are not enforced yet. */
   summary: string;
-  /** What the plan unlocks, in the words shown on the plan cards. */
+  /**
+   * What the plan is for, benefit first, in the words shown on the plan cards. Limits (games,
+   * credits, Market opportunities) are not repeated here; `planKeyLimits` (plan-cards.ts) words them the same
+   * way for every plan. Each paid plan lists only what it adds to the plan below it; the cards
+   * say "Everything in <plan below>, plus".
+   */
   highlights: readonly string[];
   limits: PlanLimits;
+  /**
+   * Plan features the cards compare that no server limit covers (yet). The CLI row reads
+   * `cliChat` from the hosted-AI terms instead (ai-access.ts).
+   */
+  extras: PlanExtras;
+}
+
+export interface PlanExtras {
+  scheduledAgents: boolean;
+  prioritySupport: boolean;
 }
 
 /** Limits the server enforces per plan. null means no limit. */
 export interface PlanLimits {
+  /** Games across all studios the account owns (archived ones count until deleted). */
+  maxGames: number | null;
+  /** Studios the account may own. */
+  maxStudios: number | null;
   /** How many Market opportunities (ranked best first) a member can see in full. */
   marketOpportunities: number | null;
   /** Full intel (hourly, similar, charts, profile). Summary intel stays on every plan. */
@@ -58,12 +77,12 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 200,
     summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
     highlights: [
-      '200 AI credits a month',
-      'Top 3 Market opportunities',
       '2 free AI code reviews',
-      'Studio plugin and MCP',
+      'Studio plugin, shipLua CLI and shiplua chat with your own AI key',
     ],
     limits: {
+      maxGames: 1,
+      maxStudios: 1,
       marketOpportunities: 3,
       marketIntelFull: false,
       marketCompareSlots: 2,
@@ -71,6 +90,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 2,
       demoAiJobCap: null,
     },
+    extras: { scheduledAgents: false, prioritySupport: false },
   },
   {
     id: 'CREATOR',
@@ -79,12 +99,12 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 1_000,
     summary: 'For a solo developer who uses the assistant most days.',
     highlights: [
-      '1,000 AI credits a month',
-      'Top 25 Market opportunities',
-      'Advanced Market filters',
-      'Everything in Individual',
+      'Haiku and Sonnet on shipLua credits',
+      'Advanced Market filters to find rising games first',
     ],
     limits: {
+      maxGames: 5,
+      maxStudios: 3,
       marketOpportunities: 25,
       marketIntelFull: false,
       marketCompareSlots: 4,
@@ -92,6 +112,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
+    extras: { scheduledAgents: false, prioritySupport: false },
   },
   {
     id: 'STUDIO',
@@ -100,12 +121,13 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 3_000,
     summary: 'For a small team with scheduled agents.',
     highlights: [
-      '3,000 AI credits a month',
-      'Every Market opportunity',
-      'Full Market intelligence',
-      'Scheduled agents for the team',
+      'Scheduled agents that keep working for your team',
+      'Full Market intelligence: hourly data, similar games and charts',
+      'Every hosted model on shipLua credits',
     ],
     limits: {
+      maxGames: null,
+      maxStudios: null,
       marketOpportunities: null,
       marketIntelFull: true,
       marketCompareSlots: null,
@@ -113,6 +135,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
+    extras: { scheduledAgents: true, prioritySupport: false },
   },
   {
     id: 'STUDIO_PRO',
@@ -120,13 +143,10 @@ export const PLANS: readonly PlanDefinition[] = [
     priceUsdMonthly: 99,
     monthlyCredits: 8_000,
     summary: 'For studios that run agents across several experiences.',
-    highlights: [
-      '8,000 AI credits a month',
-      'Every Market opportunity',
-      'Full Market intelligence',
-      'Priority support from the team',
-    ],
+    highlights: ['Priority support from the shipLua team'],
     limits: {
+      maxGames: null,
+      maxStudios: null,
       marketOpportunities: null,
       marketIntelFull: true,
       marketCompareSlots: null,
@@ -134,6 +154,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
+    extras: { scheduledAgents: true, prioritySupport: true },
   },
 ];
 

@@ -13,7 +13,7 @@ import { useSessionName } from './use-session-name';
 /** Primary links shown in the centred bar (~5). */
 const PRIMARY = [
   { href: '/features', label: 'Features' },
-  { href: '/#market', label: 'Market' },
+  { href: '/market', label: 'Market' },
   { href: '/experiences', label: 'Experiences' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
@@ -36,8 +36,28 @@ function linkActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(href + '/');
 }
 
+/** One box for every desktop nav item, link or the More trigger, so labels share a baseline. */
+const NAV_ITEM =
+  'group relative inline-flex min-h-11 items-center rounded-md px-2.5 text-[13px] leading-none text-fg-2 transition-colors hover:text-fg';
+
+/** The hover/active underline under a nav label. */
+function NavUnderline({ active }: { active: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'pointer-events-none absolute inset-x-2.5 bottom-1 h-px origin-left bg-fg transition-transform duration-200',
+        active
+          ? 'scale-x-100'
+          : 'scale-x-0 group-hover:scale-x-100 group-data-[state=open]:scale-x-100',
+      )}
+    />
+  );
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
+  const moreActive = MORE.some((item) => linkActive(pathname, item.href));
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const session = useSessionName();
@@ -63,7 +83,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-4">
       <div
         className={cn(
-          'mx-auto grid h-12 max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-full px-3 transition-[background-color,box-shadow,backdrop-filter] duration-200 sm:h-14 sm:gap-3 sm:px-4',
+          'site-header-glass mx-auto grid h-12 max-w-[1200px] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-full px-3 transition-[background-color,box-shadow,backdrop-filter] duration-200 sm:h-14 sm:gap-3 sm:px-4',
           // Floating gloss pill: translucent glass, no full-width scroll border.
           scrolled || open
             ? 'bg-bg/70 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_8px_32px_-12px_rgb(0_0_0/0.55)] backdrop-blur-xl backdrop-saturate-150'
@@ -86,21 +106,9 @@ export function SiteHeader() {
               return (
                 <NavigationMenu.Item key={item.href}>
                   <NavigationMenu.Link asChild>
-                    <Link
-                      href={item.href}
-                      className={cn(
-                        'group relative rounded-md px-2.5 py-1.5 text-[13px] text-fg-2 transition-colors hover:text-fg',
-                        active && 'text-fg',
-                      )}
-                    >
+                    <Link href={item.href} className={cn(NAV_ITEM, active && 'text-fg')}>
                       {item.label}
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'pointer-events-none absolute inset-x-2.5 -bottom-0.5 h-px origin-left bg-fg transition-transform duration-200',
-                          active ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100',
-                        )}
-                      />
+                      <NavUnderline active={active} />
                     </Link>
                   </NavigationMenu.Link>
                 </NavigationMenu.Item>
@@ -108,16 +116,14 @@ export function SiteHeader() {
             })}
             <NavigationMenu.Item className="relative">
               <NavigationMenu.Trigger
-                className={cn(
-                  'group inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[13px] text-fg-2 transition-colors hover:text-fg',
-                  'data-[state=open]:text-fg',
-                )}
+                className={cn(NAV_ITEM, 'gap-1 data-[state=open]:text-fg', moreActive && 'text-fg')}
               >
                 More
                 <ChevronDown
                   className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
                   aria-hidden
                 />
+                <NavUnderline active={moreActive} />
               </NavigationMenu.Trigger>
               <NavigationMenu.Content className="absolute top-full left-1/2 z-50 mt-2 min-w-[220px] -translate-x-1/2">
                 <ul className="overflow-hidden rounded-xl bg-bg/95 p-1.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl">
@@ -127,7 +133,7 @@ export function SiteHeader() {
                         <Link
                           href={item.href}
                           className={cn(
-                            'block rounded-lg px-3 py-2 text-[13px] text-fg-2 transition-colors hover:bg-white/[0.05] hover:text-fg',
+                            'flex min-h-11 items-center rounded-lg px-3 text-[13px] text-fg-2 transition-colors hover:bg-white/[0.05] hover:text-fg',
                             linkActive(pathname, item.href) && 'bg-white/[0.04] text-fg',
                           )}
                         >
@@ -159,7 +165,11 @@ export function SiteHeader() {
               <Button asChild variant="ghost" size="md">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="md">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="md"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </>
@@ -169,7 +179,7 @@ export function SiteHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="justify-self-end lg:hidden"
+          className="col-start-3 size-11 justify-self-end lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -190,21 +200,26 @@ export function SiteHeader() {
               key={item.href}
               href={item.href}
               onClick={() => setOpen(false)}
-              className="block rounded-md px-2 py-2.5 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
+              className="flex min-h-11 items-center rounded-md px-2 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
             >
               {item.label}
             </Link>
           ))}
           {signedIn ? (
-            <Button asChild variant="primary" size="lg" className="mt-3 w-full">
+            <Button asChild variant="primary" size="lg" className="mt-3 min-h-11 w-full">
               <Link href="/app">Continue to dashboard</Link>
             </Button>
           ) : (
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button asChild variant="secondary" size="lg">
+              <Button asChild variant="secondary" size="lg" className="min-h-11">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="lg">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="lg"
+                className="min-h-11"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </div>

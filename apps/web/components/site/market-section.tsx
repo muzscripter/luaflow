@@ -1,20 +1,8 @@
 import { ArrowRight, Search, TrendingUp, Users } from 'lucide-react';
 import Link from 'next/link';
-import { DemoDataBadge } from '@/components/states';
+import { getPublicMarketInsights } from '@/lib/public-market-insights';
+import { formatNumber } from '@/lib/format';
 import { CountUp } from '@/components/site/fx/count-up';
-
-/*
- * Homepage: the Market, shipLua's game discovery. The preview is laid out like Market's "Rising
- * now" list; games and numbers are fictional and labelled. Claims stay inside what Market reads:
- * public player counts over time, visits, likes and genres, never other studios' revenue.
- */
-
-const RISING = [
-  { name: 'Bike Obby Rush', genre: 'Obby', players: 48_200, growth: '+412%', hue: 222 },
-  { name: 'Garden Tycoon 2', genre: 'Tycoon', players: 131_000, growth: '+188%', hue: 152 },
-  { name: 'Haunted Hotel', genre: 'Horror', players: 22_900, growth: '+164%', hue: 266 },
-  { name: 'Pet Racing', genre: 'Simulator', players: 61_400, growth: '+97%', hue: 34 },
-];
 
 const POINTS = [
   {
@@ -34,68 +22,53 @@ const POINTS = [
   },
 ];
 
-function Spark({ hue, seed }: { hue: number; seed: number }) {
-  const values = Array.from({ length: 16 }, (_, i) => 4 + i * i * 0.06 + Math.sin(i + seed) * 1.2);
-  const max = Math.max(...values);
-  const points = values
-    .map((v, i) => `${((i / 15) * 100).toFixed(1)},${(22 - (v / max) * 20).toFixed(1)}`)
-    .join(' ');
-  return (
-    <svg viewBox="0 0 100 24" className="h-6 w-24" preserveAspectRatio="none" aria-hidden>
-      <polyline
-        points={points}
-        fill="none"
-        stroke={`hsl(${hue} 80% 70%)`}
-        strokeWidth="1.5"
-        vectorEffect="non-scaling-stroke"
-        pathLength={1}
-        className="site-chart-line"
-      />
-    </svg>
-  );
-}
-
-export function MarketSection() {
+export async function MarketSection() {
+  const insights = await getPublicMarketInsights();
   return (
     <section id="market" className="scroll-mt-14">
       <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 py-24 sm:px-6 md:py-28 lg:grid-cols-2 lg:gap-14">
         <div className="site-reveal order-2 lg:order-1">
           <figure
-            aria-label="Example Market list of rising games"
+            aria-label="Market observations from Roblox"
             className="overflow-hidden rounded-xl bg-surface text-left hairline"
           >
-            <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
-              <span className="text-[13px] font-medium text-fg">Market</span>
-              <span className="text-2xs text-fg-3">Rising now · last 7 days</span>
-              <span className="ml-auto">
-                <DemoDataBadge />
-              </span>
-            </div>
-            <ul className="site-stagger divide-y divide-line">
-              {RISING.map((game, index) => (
-                <li key={game.name} className="flex items-center gap-3 px-4 py-3">
-                  <span className="w-4 font-mono text-2xs text-fg-4">{index + 1}</span>
-                  <span
-                    aria-hidden
-                    className="size-10 shrink-0 rounded-lg"
-                    style={{
-                      background: `linear-gradient(135deg, hsl(${game.hue} 70% 55%), hsl(${game.hue + 30} 60% 30%))`,
-                    }}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-fg">{game.name}</span>
-                    <span className="block text-2xs text-fg-4">{game.genre}</span>
-                  </span>
-                  <Spark hue={game.hue} seed={index} />
-                  <span className="w-20 text-right">
-                    <span className="block text-sm text-fg tabular-nums">
-                      <CountUp value={game.players} format="compact" delay={index * 90} />
+            <figcaption className="border-b border-line px-4 py-3 text-sm font-medium text-fg">
+              Market · Top observed players
+            </figcaption>
+            {insights?.top.length ? (
+              <ul className="divide-y divide-line">
+                {insights.top.slice(0, 4).map((game, index) => (
+                  <li key={game.universeId} className="flex items-center gap-3 px-4 py-4">
+                    <span className="font-mono text-xs text-fg-2">{index + 1}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {game.name}
+                      <span className="block text-xs text-fg-2">
+                        {game.genre ?? 'Genre unavailable'}
+                      </span>
                     </span>
-                    <span className="block text-2xs text-ok">{game.growth}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+                    <span className="text-right text-sm text-fg-2 tabular-nums">
+                      <CountUp value={game.playing ?? 0} format="compact" /> playing
+                      <span className="block text-xs text-fg-2">
+                        {game.visits === null
+                          ? 'Visits unavailable'
+                          : `${formatNumber(game.visits)} lifetime visits`}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-10 text-sm leading-6 text-fg-2">
+                Fresh Roblox observations are unavailable right now. Open Market for collected
+                history; we never substitute sample numbers here.
+              </p>
+            )}
+            <p className="border-t border-line px-4 py-3 text-xs text-fg-2">
+              Tracked experiences only · player readings within the past hour
+              {insights?.observedAt
+                ? ` · Latest collection ${new Date(insights.observedAt).toISOString().replace('T', ' ').slice(0, 16)} UTC`
+                : ''}
+            </p>
           </figure>
         </div>
         <div className="site-reveal order-1 lg:order-2">
@@ -105,16 +78,17 @@ export function MarketSection() {
             find your next idea.
           </p>
           <div className="mt-6 border-l-2 border-accent pl-4">
-            <h3 className="text-sm font-medium text-fg">Market trend insights · Coming soon</h3>
+            <h3 className="text-sm font-medium text-fg">Market trend insights</h3>
             <p className="mt-2 text-[15px] leading-6 text-fg-2">
-              Go beyond discovery with upcoming insights into rising games, genre momentum and
-              shifts in player interest across Roblox.
+              Read top tracked experiences, observed players and lifetime visits, rising weekly
+              averages and genre trends from stored Roblox data. Comparisons appear only when enough
+              history exists.
             </p>
             <Link
-              href="/roadmap#market-insights"
+              href="/app"
               className="mt-3 inline-flex items-center gap-1.5 text-sm text-accent hover:text-fg"
             >
-              Follow the roadmap <ArrowRight className="size-3.5" aria-hidden />
+              Explore Market in your workspace <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           </div>
           <ul className="site-stagger mt-8 space-y-5">
@@ -141,7 +115,7 @@ export function MarketSection() {
               Sign in
             </Link>
           </div>
-          <p className="mt-4 text-xs leading-5 text-fg-4">
+          <p className="mt-4 text-xs leading-5 text-fg-2">
             Search, trending and compare are free with any account. Public numbers only: no revenue
             or retention for other studios&rsquo; games.
           </p>

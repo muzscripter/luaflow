@@ -3,7 +3,8 @@
 import type { BillingOverviewDto, GiftCodeDto, MeterPurposeDto } from '@luaflow/contracts';
 import { Check, Gift } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { pendingBetaCode, clearPendingBetaCode } from '@/components/auth/beta-code-field';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -35,6 +36,7 @@ const HOLD_LABELS: Record<MeterPurposeDto, string> = {
   assistant_run: 'An experience assistant run',
   ai_review: 'An AI script review',
   ai_fix: 'AI fix suggestions in Studio',
+  cli_chat: 'A shiplua chat turn',
 };
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.body.message : null);
@@ -128,7 +130,7 @@ function PlanPanel({ data }: { data: BillingOverviewDto }) {
     >
       <PlanSummary data={data} />
       {data.status === 'PAST_DUE' && data.graceEndsAt ? (
-        <p className="mt-3 text-sm text-warn">
+        <p className="mt-3 text-sm text-status-warn">
           The plan stays on until {shortDate(data.graceEndsAt)} while you update your card.
         </p>
       ) : null}
@@ -234,8 +236,10 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
       }
     >
       <ul className="grid gap-4 md:grid-cols-2">
-        {data.plans.map((plan) => {
+        {data.plans.map((plan, index) => {
           const current = plan.id === data.effectivePlan;
+          // Highlights list only what a plan adds to the one below it.
+          const below = index > 0 ? data.plans[index - 1] : undefined;
           return (
             <li
               key={plan.id}
@@ -252,7 +256,11 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
               </div>
               <p className="mt-1 text-xs text-fg-3">{plan.summary}</p>
               <ul className="mt-3 flex-1 space-y-1.5">
-                {plan.highlights.map((line) => (
+                {[
+                  ...(plan.keyLimits ?? []),
+                  ...plan.highlights,
+                  ...(below ? [`Everything in ${below.name}`] : []),
+                ].map((line) => (
                   <li key={line} className="flex gap-1.5 text-sm text-fg-2">
                     <Check className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
                     {line}
@@ -376,23 +384,46 @@ function SpendLimitPanel({ data }: { data: BillingOverviewDto }) {
 function RedeemPanel() {
   const { org, csrfToken } = useOrg();
   const { redeem } = useBillingMutations(org.id, csrfToken);
+  const [savedCode, setSavedCode] = useState('');
+  useEffect(() => {
+    setSavedCode(pendingBetaCode());
+    if (window.location.hash === '#redeem') document.getElementById('redeem')?.scrollIntoView();
+  }, []);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const code = formText(new FormData(form), 'code');
-    redeem.mutate(code, { onSuccess: () => form.reset() });
+    redeem.mutate(code, {
+      onSuccess: () => {
+        form.reset();
+        setSavedCode('');
+        clearPendingBetaCode();
+      },
+    });
   }
 
   const result = redeem.data;
   return (
     <Panel
-      title="Redeem a code"
+      title={
+        <span id="redeem" className="scroll-mt-24">
+          Redeem a code
+        </span>
+      }
       description="Gift codes (GIFT-…) add a plan or credits. Voucher and beta codes from the shipLua team add promotional credits, one per studio."
     >
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
         <Field label="Code" htmlFor="redeem-code">
-          <Input id="redeem-code" name="code" autoComplete="off" required className="w-56" />
+          <Input
+            key={savedCode}
+            defaultValue={savedCode}
+            id="redeem-code"
+            name="code"
+            autoComplete="off"
+            required
+            className="w-56"
+          />
         </Field>
         <Button type="submit" disabled={redeem.isPending}>
           Redeem

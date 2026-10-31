@@ -20,6 +20,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { StudioIcon } from '@/components/app/studio-icon';
 import { SignInMethodsPanel } from '@/components/app/sign-in-methods';
+import { PasskeysPanel } from '@/components/app/passkeys';
 import { TwoStepSignIn } from '@/components/app/two-step';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,7 @@ import { Panel } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { AgentPersona } from '@/components/settings/agent-persona';
 import { AiDefaults } from '@/components/settings/ai-defaults';
+import { AiImprovementSettings } from '@/components/settings/ai-improvement';
 import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
 import { DeleteAccount } from '@/components/settings/delete-account';
@@ -50,9 +52,9 @@ function SettingsView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const billingRedirect = params.get('tab') === 'usage';
+  const billingRedirect = ['usage', 'billing'].includes(params.get('tab') ?? '');
   useEffect(() => {
-    if (billingRedirect) router.replace(`/app/${org.slug}/billing`);
+    if (billingRedirect) router.replace(`/app/${org.slug}/billing${window.location.hash}`);
   }, [billingRedirect, org.slug, router]);
   const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'account';
   if (billingRedirect) return null;
@@ -80,6 +82,7 @@ function SettingsView() {
             <>
               <ProfileSettings />
               <SignInMethodsPanel />
+              <PasskeysPanel />
               <TwoStepSignIn />
               <Sessions />
               <DeleteAccount />
@@ -96,6 +99,8 @@ function SettingsView() {
           {tab === 'notifications' ? <NotificationSettings /> : null}
           {tab === 'ai' ? (
             <>
+              <AiToolsPanel />
+              <AiImprovementSettings />
               <AiDefaults />
               <AgentPersona />
               <PlanSettingsPanel />
@@ -323,8 +328,11 @@ function StudioIconField() {
   );
 }
 
+const SESSIONS_SHOWN = 5;
+
 function Sessions() {
   const { csrfToken } = useOrg();
+  const [all, setAll] = useState(false);
   const sessions = useSessions();
   const queryClient = useQueryClient();
   const revoke = useMutation({
@@ -340,16 +348,25 @@ function Sessions() {
       >
         <QueryState query={sessions} loading={<LoadingState />}>
           {(items) => (
-            <ul className="divide-y divide-line">
-              {items.map((session) => (
-                <SessionRow
-                  key={session.id}
-                  session={session}
-                  pending={revoke.isPending && revoke.variables === session.id}
-                  onRevoke={() => revoke.mutate(session.id)}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-line">
+                {(all ? items : items.slice(0, SESSIONS_SHOWN)).map((session) => (
+                  <SessionRow
+                    key={session.id}
+                    session={session}
+                    pending={revoke.isPending && revoke.variables === session.id}
+                    onRevoke={() => revoke.mutate(session.id)}
+                  />
+                ))}
+              </ul>
+              {items.length > SESSIONS_SHOWN ? (
+                <div className="border-t border-line px-4 py-2">
+                  <Button variant="ghost" size="sm" onClick={() => setAll((v) => !v)}>
+                    {all ? 'Show fewer' : `Show all (${items.length})`}
+                  </Button>
+                </div>
+              ) : null}
+            </>
           )}
         </QueryState>
       </Panel>

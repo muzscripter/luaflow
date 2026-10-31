@@ -1,37 +1,33 @@
 'use client';
 
-import {
-  ROBLOX_RECONNECT_PROMPT,
-  type AnalyticsAccessRowDto,
-  type AnalyticsAccessState,
-} from '@luaflow/contracts';
-import { useMutation } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, CircleDashed, Link2Off, Loader2 } from 'lucide-react';
+import type { AnalyticsAccessRowDto, AnalyticsAccessState } from '@luaflow/contracts';
+
+import { CheckCircle2, CircleAlert, CircleDashed, Link2Off } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { apiFetch } from '@/lib/api';
+
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
+import { DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useAnalyticsAccess } from '@/lib/insights';
-import { useLeavingForRedirect } from '@/lib/oauth-redirect';
 
-const STATE: Record<
-  AnalyticsAccessState,
-  { label: string; tone: string; icon: typeof CheckCircle2 }
-> = {
-  connected: { label: 'Connected', tone: 'text-ok', icon: CheckCircle2 },
-  missing_permission: { label: 'Missing permission', tone: 'text-warn', icon: CircleAlert },
-  not_connected: { label: 'Not connected', tone: 'text-fg-2', icon: Link2Off },
-  needs_universe: { label: 'Needs universe ID', tone: 'text-fg-2', icon: CircleDashed },
-  not_checked: { label: 'Not checked yet', tone: 'text-fg-2', icon: CircleDashed },
-  error: { label: 'Check failed', tone: 'text-danger', icon: CircleAlert },
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
+
+const STATE: Record<AnalyticsAccessState, { tone: string; icon: typeof CheckCircle2 }> = {
+  connected: { tone: 'text-ok', icon: CheckCircle2 },
+  missing_permission: { tone: 'text-status-warn', icon: CircleAlert },
+  not_connected: { tone: 'text-fg-2', icon: Link2Off },
+  needs_universe: { tone: 'text-fg-2', icon: CircleDashed },
+  not_checked: { tone: 'text-fg-2', icon: CircleDashed },
+  error: { tone: 'text-danger', icon: CircleAlert },
 };
 
 export function AccessBadge({ state }: { state: AnalyticsAccessState }) {
-  const { label, tone, icon: Icon } = STATE[state];
+  const { tone, icon: Icon } = STATE[state];
+  const label = DATA_ACCESS_LABEL[state];
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium', tone)}>
       <Icon aria-hidden className="size-3.5" />
@@ -88,28 +84,8 @@ export function AccessDetail({
 
 /** Starts OAuth again with the analytics scopes and Roblox’s permission screen. */
 function ReconnectAnalytics({ row }: { row: AnalyticsAccessRowDto }) {
-  const { org, csrfToken, href, can } = useOrg();
-  const { leaving, go } = useLeavingForRedirect();
-  const signIn = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: {
-          projectId: row.project.id,
-          returnTo: href(`/experiences/${row.project.id}/integration`),
-          prompt: ROBLOX_RECONNECT_PROMPT,
-        },
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => go(authorizationUrl),
-  });
-  if (!can('connection.create')) return null;
-  const busy = signIn.isPending || leaving;
   return (
-    <Button size="sm" variant="primary" disabled={busy} onClick={() => signIn.mutate()}>
-      {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-      Reconnect Roblox
-    </Button>
+    <RobloxConnectButton projectId={row.project.id} label="Reconnect Roblox" hideWhenNotAllowed />
   );
 }
 

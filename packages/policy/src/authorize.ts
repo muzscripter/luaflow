@@ -1,4 +1,5 @@
 import { isAction, rolesFor, type Action } from './actions.js';
+import { needsHumanApproval } from './risk.js';
 import { isRole, outranksOrEquals, type OrgRole } from './roles.js';
 
 export type Actor =
@@ -43,25 +44,6 @@ export type Decision = { allow: true } | { allow: false; reason: DenyReason };
 const deny = (reason: DenyReason): Decision => ({ allow: false, reason });
 const ALLOW: Decision = { allow: true };
 
-const HUMAN_ONLY_ACTIONS: ReadonlySet<Action> = new Set<Action>([
-  'agent.approval.decide.development',
-  'agent.approval.decide.production',
-  'member.invite',
-  'member.remove',
-  'member.change_role',
-  'member.games',
-  'org.delete',
-  'org.transfer_ownership',
-  'connection.create',
-  'connection.revoke',
-  'billing.manage',
-  'funding.manage',
-  'analytics.webhook.manage',
-  'analytics.sdk.manage',
-  'experiment.launch',
-  'remote_config.publish',
-]);
-
 /**
  * Deterministic, side-effect-free authorization. Same input, same output.
  * Callers log denials; this function never throws for a well-typed request.
@@ -75,7 +57,8 @@ export function authorize(request: AuthorizationRequest): Decision {
   if (role === null || !isRole(role)) {
     return deny('not_member');
   }
-  if (actor.type !== 'user' && HUMAN_ONLY_ACTIONS.has(action)) {
+  // Live games, money, player data, publishing, people and access: a person only.
+  if (actor.type !== 'user' && needsHumanApproval(action)) {
     return deny('actor_not_human');
   }
   if (!rolesFor(action).includes(role)) {

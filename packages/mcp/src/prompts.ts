@@ -24,6 +24,41 @@ const game = (args: Record<string, string>) =>
 
 export const MCP_PROMPTS: McpPrompt[] = [
   {
+    name: 'set_up_game',
+    title: 'Set up shipLua in my game',
+    description:
+      'Walks through connecting the game, the plan, the SDK, funnels and a first A/B test, saying what it does at each step and changing nothing until you approve.',
+    arguments: [
+      { name: 'projectId', description: 'shipLua experience id (optional)', required: false },
+    ],
+    text: (args) =>
+      [
+        `Set up shipLua in my Roblox game. ${game(args)}`,
+        'Call get_setup_guide (with projectId, or the universeId of the open place when it may not be in shipLua yet). Before each step, tell me in one sentence what you are about to do (use the step\'s "say"), then do only the "current" step with the tool it names, and call get_setup_guide again.',
+        'Order: connect the game (propose_experience if it is not in shipLua), check the plan has room, install or update the SDK, set up funnels (plan_funnel_setup, show me every edit, apply only after I approve, save_setup_funnel), then draft one A/B test (plan_experiment, propose_experiment). One question at a time, recommended option first. Stop when a step is blocked and tell me what unblocks it.',
+        HONEST,
+      ].join('\n\n'),
+  },
+  {
+    name: 'set_up_funnels',
+    title: 'Set up funnels',
+    description:
+      'Proposes the starter funnel for your game, adds the tracking code only after you approve a preview of every change, and saves the funnel on your dashboard.',
+    arguments: [
+      { name: 'projectId', description: 'shipLua experience id (optional)', required: false },
+    ],
+    text: (args) =>
+      [
+        `Set up funnels for my Roblox game. ${game(args)}`,
+        'Work out how my code is edited, best first: project files with default.project.json (Rojo) or another file sync (edit the files, never Studio, or the next sync overwrites it); the shipLua plugin in Studio through shiplua-mcp (studio_status says if it is connected); otherwise give me copy-paste steps. If wally.toml exists, install or update the SDK there. Tell me which route you picked and why in one sentence.',
+        'Read the server scripts (not LocalScripts, not packages) and call plan_funnel_setup. Show me the steps it proposes (join, core action, first reward, first purchase, day-1 return) as a short numbered list and ask me to approve or edit them. One question at a time; put the recommended option first.',
+        'If the SDK is missing or out of date, offer to install or update it first. If the plan warns about existing funnel or analytics code, do not add a second copy of the same moment.',
+        'Then ask: "Want me to add the tracking code? You will approve it first." Show every edit as a diff. Apply nothing until I say yes; through shiplua-mcp the shipLua panel in Studio asks me too. If an edit fails, undo the edits of that change and tell me which one failed.',
+        'After the code is in, call save_setup_funnel with the steps I approved, give me the dashboard link, and call get_funnel_setup_status: until events arrive, say "waiting for first events" and what to do (publish, join once).',
+        HONEST,
+      ].join('\n\n'),
+  },
+  {
     name: 'instrument_funnel',
     title: 'Instrument a funnel',
     description:

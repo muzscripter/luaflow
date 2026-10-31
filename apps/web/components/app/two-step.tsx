@@ -18,12 +18,13 @@ import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
 import { formText } from '@/lib/form';
 import { useMe } from '@/lib/queries';
+import { errorMessage } from '@/lib/api-errors';
 
 const MFA_KEY = ['mfa'] as const;
 
 function errorText(caught: unknown) {
   if (!(caught instanceof ApiError)) {
-    return 'Something went wrong. Try again.';
+    return errorMessage(caught);
   }
   const detail = caught.body.details?.[0]?.message;
   return detail && detail !== caught.body.message ? detail : caught.body.message;
@@ -220,12 +221,12 @@ function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: stri
             <p
               className={cn(
                 'mt-0.5 text-xs',
-                status.recoveryCodesRemaining <= 3 ? 'text-warn' : 'text-fg-3',
+                status.recoveryCodesRemaining <= 3 ? 'text-status-warn' : 'text-fg-3',
               )}
             >
               {status.recoveryCodesRemaining} recovery code
-              {status.recoveryCodesRemaining === 1 ? '' : 's'} left
-              {status.recoveryCodesRemaining <= 3 ? '. Make new ones soon.' : ''}
+              {status.recoveryCodesRemaining === 1 ? '' : 's'} left.
+              {status.recoveryCodesRemaining <= 3 ? ' Make new ones soon.' : ''}
               {privileged ? ' Required while you are an owner or admin.' : ''}
             </p>
           </div>

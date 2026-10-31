@@ -13,8 +13,10 @@ import { keys } from '@/lib/queries';
 import { FormError } from './form-error';
 import { useOrg } from './org-context';
 import { formText } from '@/lib/form';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 export function ExperienceSettings({ project }: { project: ProjectDto }) {
+  const confirm = useConfirm();
   const { org, csrfToken, can } = useOrg();
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState(false);
@@ -107,10 +109,19 @@ export function ExperienceSettings({ project }: { project: ProjectDto }) {
             variant={archived ? 'secondary' : 'danger'}
             disabled={mutation.isPending}
             onClick={() => {
-              if (archived || window.confirm(`Archive ${project.name}?`)) {
+              const run = () => {
                 setSaved(false);
                 mutation.mutate({ status: archived ? 'ACTIVE' : 'ARCHIVED' });
-              }
+              };
+              if (archived) return run();
+              void confirm({
+                title: `Archive ${project.name}?`,
+                description: 'It leaves your lists. History is kept and you can restore it.',
+                confirmLabel: 'Archive',
+                tone: 'danger',
+              }).then((ok) => {
+                if (ok) run();
+              });
             }}
           >
             {archived ? 'Restore' : 'Archive'}
