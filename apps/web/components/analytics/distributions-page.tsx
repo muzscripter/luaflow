@@ -15,12 +15,12 @@ import {
   DateRangeSelect,
 } from '@/components/analytics/date-range-select';
 import { AnalyticsEmpty } from '@/components/analytics/empty-reason';
-import { KpiCard, KpiRow } from '@/components/analytics/kpi-card';
+import { Kpi, KpiRow } from '@/components/dash/kpi';
 import { PillGroup } from '@/components/analytics/pill-group';
-import { Provenance } from '@/components/analytics/provenance';
+import { Provenance, SourceBadge } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
 import { ChartTable, TimeChart } from '@/components/analytics/time-chart';
-import { DeltaBadge, computeDelta, type Better } from '@/components/dash';
+import { computeDelta, type Better } from '@/components/dash';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { Select } from '@/components/ui/field';
@@ -257,23 +257,29 @@ function DistributionView({
   const fmt = (v: number | null) => formatMetricValue(meta.unit, v);
   return (
     <div className="space-y-4">
-      <KpiRow source="sdk" className="lg:grid-cols-6">
-        <KpiCard
+      <KpiRow
+        label="Distribution"
+        minTileWidth="7rem"
+        footer={
+          <>
+            Source <SourceBadge source="sdk" />
+          </>
+        }
+      >
+        <Kpi
           label="Median"
           value={fmt(pct.p50)}
-          delta={
-            <DeltaBadge
-              value={scope === 'per_day' ? computeDelta(pct.p50, previous?.percentiles.p50) : null}
-              better={meta.better}
-              period="previous period"
-            />
-          }
+          delta={{
+            value: scope === 'per_day' ? computeDelta(pct.p50, previous?.percentiles.p50) : null,
+            better: meta.better,
+            period: 'previous period',
+          }}
         />
-        <KpiCard label="Mean" value={fmt(data.mean)} />
-        <KpiCard label="p25" value={fmt(pct.p25)} />
-        <KpiCard label="p75" value={fmt(pct.p75)} />
-        <KpiCard label="p90" value={fmt(pct.p90)} />
-        <KpiCard label="p99" value={fmt(pct.p99)} />
+        <Kpi label="Mean" value={fmt(data.mean)} />
+        <Kpi label="p25" value={fmt(pct.p25)} />
+        <Kpi label="p75" value={fmt(pct.p75)} />
+        <Kpi label="p90" value={fmt(pct.p90)} />
+        <Kpi label="p99" value={fmt(pct.p99)} />
       </KpiRow>
       <ChartCard
         title={`${meta.label} per player`}

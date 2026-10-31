@@ -53,6 +53,8 @@ export const AiModelsSchema = z.object({
   /** The server's own default, shown next to the member's choice in settings. */
   serverDefaultModel: z.string().nullable(),
   models: z.array(AiModelOptionSchema),
+  /** Shown once when the plan moves a saved model, conversation or scheduled agent to another. */
+  planNotice: z.string().nullable(),
 });
 export type AiModelsDto = z.infer<typeof AiModelsSchema>;
 

@@ -17,6 +17,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 /** New social users provide their account details and invite code here. */
 export function FinishSignupForm() {
@@ -62,7 +63,7 @@ export function FinishSignupForm() {
         setFieldErrors(details);
         setError(Object.keys(details).length > 0 ? null : caught.body.message);
       } else {
-        setError('Something went wrong. Try again.');
+        setError(errorMessage(caught));
       }
       setPending(false);
     }
