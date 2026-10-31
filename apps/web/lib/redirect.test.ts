@@ -13,6 +13,12 @@ describe('safeNext', () => {
     expect(safeNext('/app/tasks?q=hello%20world')).toBe('/app/tasks?q=hello%20world');
   });
 
+  it('returns a passkey or password sign-in to the CLI device-code approval page', () => {
+    // The CLI prints /app/cli?code=…; the auth gate sends a signed-out visitor to
+    // /login?next=<that path>, and every sign-in method (passkey included) lands back on it.
+    expect(safeNext('/app/cli?code=ABCD-2345')).toBe('/app/cli?code=ABCD-2345');
+  });
+
   it('falls back for off-site and lookalike paths', () => {
     for (const value of [
       null,

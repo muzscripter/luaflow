@@ -43,11 +43,13 @@ import { formText } from '@/lib/form';
 
 const TABS = [
   { value: 'account', label: 'Account' },
+  { value: 'security', label: 'Security' },
   { value: 'studio', label: 'Studio' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
+const SECURITY_ANCHORS = ['#sign-in', '#passkeys', '#two-step', '#sessions'];
 
 function SettingsView() {
   const { can, org } = useOrg();
@@ -58,7 +60,17 @@ function SettingsView() {
   useEffect(() => {
     if (billingRedirect) router.replace(`/app/${org.slug}/billing${window.location.hash}`);
   }, [billingRedirect, org.slug, router]);
-  const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'account';
+  // Sign-in methods, passkeys, two-step and sessions moved from Account to Security; old links
+  // (?tab=account#two-step, #sessions) still land on them.
+  const [hash, setHash] = useState('');
+  useEffect(() => setHash(window.location.hash), []);
+  const requested = TABS.find((t) => t.value === params.get('tab'))?.value;
+  const tab: Tab =
+    requested && requested !== 'account'
+      ? requested
+      : SECURITY_ANCHORS.includes(hash)
+        ? 'security'
+        : (requested ?? 'account');
   // Notifications and AI are studio settings; the two-step gate holds those calls back.
   const gated = useSetupGate().blocked && (tab === 'notifications' || tab === 'ai');
   if (billingRedirect) return null;
@@ -85,11 +97,15 @@ function SettingsView() {
           {tab === 'account' ? (
             <>
               <ProfileSettings />
+              <DeleteAccount />
+            </>
+          ) : null}
+          {tab === 'security' ? (
+            <>
               <SignInMethodsPanel />
               <PasskeysPanel />
               <TwoStepSignIn />
               <Sessions />
-              <DeleteAccount />
             </>
           ) : null}
           {tab === 'studio' ? (
