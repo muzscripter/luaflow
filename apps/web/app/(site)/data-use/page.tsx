@@ -4,8 +4,7 @@ import { LegalDocumentPage } from '@/components/site/legal-document';
 
 export const metadata: Metadata = {
   title: 'Data Use Policy',
-  description:
-    'Draft for lawyer review: how shipLua uses your studio data, your players’ data and AI.',
+  description: 'How shipLua uses your studio data, your players’ data and AI.',
 };
 
 export default function DataUsePage() {

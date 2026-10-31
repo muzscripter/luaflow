@@ -5,17 +5,18 @@ export const PolicyKindSchema = z.enum(['TERMS', 'DATA_USE']);
 export type PolicyKind = z.infer<typeof PolicyKindSchema>;
 
 /**
- * Seeded draft versions. The database is the source of truth at runtime; clients may send these
+ * Seeded versions. The database is the source of truth at runtime; clients may send these
  * at sign-up after reading GET /auth/policies/current.
  */
 export const SEEDED_POLICY_VERSIONS = {
-  TERMS: '2026-10-31.draft.2',
-  DATA_USE: '2026-10-31.draft.2',
+  TERMS: '2026-11-01.1',
+  DATA_USE: '2026-11-01.1',
 } as const;
 
 /** Purpose/version tag stored with AI-improvement opt-in. */
 export const AI_IMPROVEMENT_CONSENT_VERSION = '2026-10-28.1';
 
+/** Shown with the policies only while a current version is still marked as a draft. */
 export const DRAFT_POLICY_BANNER =
   'DRAFT for lawyer review. Not final legal terms; a lawyer must review them before launch.';
 
@@ -34,6 +35,7 @@ export type PolicyDocumentDto = z.infer<typeof PolicyDocumentSchema>;
 
 export const CurrentPoliciesSchema = z.object({
   documents: z.array(PolicyDocumentSchema),
+  /** Empty when no current version is a draft. */
   banner: z.string(),
 });
 export type CurrentPoliciesDto = z.infer<typeof CurrentPoliciesSchema>;

@@ -52,7 +52,7 @@ export class PolicyService {
     const documents = await this.currentDocuments();
     return {
       documents: documents.map((doc) => this.toDocumentDto(doc)),
-      banner: DRAFT_POLICY_BANNER,
+      banner: documents.some((doc) => doc.body.startsWith('DRAFT')) ? DRAFT_POLICY_BANNER : '',
     };
   }
 
