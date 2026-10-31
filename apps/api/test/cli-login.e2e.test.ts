@@ -91,6 +91,10 @@ describe('shiplua sign-in with a link', () => {
       token: string;
     }>();
     expect((await cli('me', undefined, body.token)).statusCode).toBe(401);
+    const revokedRow = await t.db.auditLog.findFirst({
+      where: { orgId, action: 'agent_token.revoked', targetId: row?.id ?? '' },
+    });
+    expect(revokedRow).not.toBeNull();
     expect((await cli('me', undefined, second.token)).statusCode).toBe(200);
 
     expect((await cli('logout', undefined, second.token)).statusCode).toBe(204);

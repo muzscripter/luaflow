@@ -108,7 +108,7 @@ export class CliLoginService {
   }
 
   /** Polled by the CLI. Hands out the token once, the first time it sees the approval. */
-  async claim(deviceCode: string): Promise<CliLoginClaim> {
+  async claim(deviceCode: string, request?: RequestMeta): Promise<CliLoginClaim> {
     const now = this.clock();
     const pairing = await this.db.cliPairing.findUnique({
       where: { deviceCodeHash: hashToken(deviceCode) },
@@ -137,10 +137,16 @@ export class CliLoginService {
       });
       if (count !== 1) return false;
       // Signing in again on the same computer replaces its old token instead of piling up.
-      await tx.agentToken.updateMany({
+      const replaced = await tx.agentToken.findMany({
         where: { orgId, userId: approvedById, label, revokedAt: null },
-        data: { revokedAt: now },
+        select: { id: true },
       });
+      if (replaced.length > 0) {
+        await tx.agentToken.updateMany({
+          where: { id: { in: replaced.map((row) => row.id) } },
+          data: { revokedAt: now },
+        });
+      }
       await tx.agentToken.create({
         data: {
           id: tokenId,
@@ -152,17 +158,36 @@ export class CliLoginService {
           expiresAt: new Date(now.getTime() + this.tokenTtlMs),
         },
       });
+      const actor = { type: 'USER' as const, userId: approvedById };
+      for (const row of replaced) {
+        await this.audit.record(
+          {
+            orgId,
+            actor,
+            action: 'agent_token.revoked',
+            targetType: 'agent_token',
+            targetId: row.id,
+            metadata: { via: 'cli_login' },
+            ...(request ? { request } : {}),
+          },
+          tx,
+        );
+      }
+      await this.audit.record(
+        {
+          orgId,
+          actor,
+          action: 'agent_token.created',
+          targetType: 'agent_token',
+          targetId: tokenId,
+          metadata: { scope, via: 'cli_login' },
+          ...(request ? { request } : {}),
+        },
+        tx,
+      );
       return true;
     });
     if (!claimed) return { status: 'expired' };
-    await this.audit.record({
-      orgId,
-      actor: { type: 'USER', userId: approvedById },
-      action: 'agent_token.created',
-      targetType: 'agent_token',
-      targetId: tokenId,
-      metadata: { scope, via: 'cli_login' },
-    });
     return {
       status: 'approved',
       token,
@@ -235,33 +260,43 @@ export class CliLoginService {
         `You already have ${this.maxTokens} AI tool tokens here. Revoke one in Settings › AI tools first.`,
       );
     }
-    const { count } = await this.db.cliPairing.updateMany({
-      where: { id: pairing.id, status: 'PENDING', expiresAt: { gt: now } },
-      data: { status: 'APPROVED', orgId, approvedById: userId, approvedAt: now },
-    });
-    if (count !== 1) throw new AppError('not_found', EXPIRED_CODE);
-    await this.audit.record({
-      orgId,
-      actor: { type: 'USER', userId },
-      action: 'cli.login_approved',
-      metadata: { userCode, deviceName: pairing.deviceName },
-      request,
+    await this.db.$transaction(async (tx) => {
+      const { count } = await tx.cliPairing.updateMany({
+        where: { id: pairing.id, status: 'PENDING', expiresAt: { gt: now } },
+        data: { status: 'APPROVED', orgId, approvedById: userId, approvedAt: now },
+      });
+      if (count !== 1) throw new AppError('not_found', EXPIRED_CODE);
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId },
+          action: 'cli.login_approved',
+          metadata: { userCode, deviceName: pairing.deviceName },
+          request,
+        },
+        tx,
+      );
     });
   }
 
   async deny(ctx: MembershipContext, userCode: string, request: RequestMeta): Promise<void> {
     await this.orgs.assertAllowed(ctx, 'task.read', {}, request);
-    const { count } = await this.db.cliPairing.updateMany({
-      where: { userCode, status: 'PENDING', expiresAt: { gt: this.clock() } },
-      data: { status: 'DENIED' },
-    });
-    if (count !== 1) throw new AppError('not_found', EXPIRED_CODE);
-    await this.audit.record({
-      orgId: ctx.org.id,
-      actor: { type: 'USER', userId: ctx.membership.userId },
-      action: 'cli.login_denied',
-      metadata: { userCode },
-      request,
+    await this.db.$transaction(async (tx) => {
+      const { count } = await tx.cliPairing.updateMany({
+        where: { userCode, status: 'PENDING', expiresAt: { gt: this.clock() } },
+        data: { status: 'DENIED' },
+      });
+      if (count !== 1) throw new AppError('not_found', EXPIRED_CODE);
+      await this.audit.record(
+        {
+          orgId: ctx.org.id,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'cli.login_denied',
+          metadata: { userCode },
+          request,
+        },
+        tx,
+      );
     });
   }
 }

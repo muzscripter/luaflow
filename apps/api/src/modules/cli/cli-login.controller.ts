@@ -59,8 +59,9 @@ export class CliLoginController {
   @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute' } })
   claim(
     @Body(new ZodValidationPipe(ClaimCliLoginSchema)) body: { deviceCode: string },
+    @Meta() meta: RequestMeta,
   ): Promise<CliLoginClaim> {
-    return this.login.claim(body.deviceCode);
+    return this.login.claim(body.deviceCode, meta);
   }
 
   @Public()
