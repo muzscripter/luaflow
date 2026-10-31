@@ -129,23 +129,21 @@ function GameCard({
             </p>
           </div>
         </div>
-        <dl className="grid flex-1 grid-cols-2 divide-x divide-line border-t border-line">
-          {linked ? (
-            <>
-              <Stat
-                label="Playing now"
-                value={stats?.playing}
-                loading={loading}
-                live={(stats?.playing ?? 0) > 0}
-              />
-              <Stat label="Total visits" value={stats?.visits} loading={loading} compactValue />
-            </>
-          ) : (
-            <div className="col-span-2 flex min-h-[65px] items-center px-3 text-xs text-fg-3">
-              Add the universe ID to see live players.
-            </div>
-          )}
-        </dl>
+        {linked ? (
+          <dl className="grid flex-1 grid-cols-2 divide-x divide-line border-t border-line">
+            <Stat
+              label="Playing now"
+              value={stats?.playing}
+              loading={loading}
+              live={(stats?.playing ?? 0) > 0}
+            />
+            <Stat label="Total visits" value={stats?.visits} loading={loading} compactValue />
+          </dl>
+        ) : (
+          <p className="flex min-h-[65px] flex-1 items-center border-t border-line px-3 text-xs text-fg-3">
+            Add the universe ID to see live players.
+          </p>
+        )}
       </Link>
       {project.discovery ? (
         <p className="flex items-center gap-1.5 border-t border-line px-3 py-2 text-2xs text-fg-3">

@@ -70,10 +70,10 @@ export function CliAiMode() {
           : ''}
       </p>
       {!data.access.allowed && data.access.reason ? (
-        <p className="mt-1.5 text-xs text-warn">{data.access.reason}</p>
+        <p className="mt-1.5 text-xs text-status-warn">{data.access.reason}</p>
       ) : null}
       {out ? (
-        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-warn">
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-status-warn">
           Out of credits until {data.credits.periodEnd.slice(0, 10)}.
           <Button size="sm" variant="ghost" onClick={() => save.mutate('own')}>
             Switch to your own key

@@ -13,7 +13,9 @@ import {
   ChevronRight,
   CircleHelp,
   Compass,
+  ListChecks,
   CreditCard,
+  Download,
   FileText,
   Gift,
   Activity,
@@ -42,6 +44,7 @@ import { useInboxUnread } from '@/lib/inbox';
 import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openTour } from './onboarding-tour';
+import { showSetupSteps } from './setup-checklist';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
@@ -507,7 +510,7 @@ function WhatsNewBadge() {
   const unread = useWhatsNew().data?.unread ?? 0;
   if (unread === 0) return null;
   return (
-    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-accent tabular-nums">
+    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-fg tabular-nums">
       <span className="sr-only">Unread release notes: </span>
       {unread > 99 ? '99+' : unread}
     </span>
@@ -636,9 +639,9 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings?tab=studio')}>
+            <Link href={href('/download')}>
               <MonitorSmartphone className="size-3.5" aria-hidden />
-              Roblox Studio plugin
+              Download Studio plugin
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
@@ -693,7 +696,7 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
 
 /** Linear's "?" menu: help, what's new, status and reporting a problem, in one place. */
 function HelpMenu({ rail }: { rail: boolean }) {
-  const { href } = useOrg();
+  const { org, href } = useOrg();
   return (
     <DropdownMenu.Root>
       <Hint label="Help" side={rail ? 'right' : 'top'}>
@@ -716,6 +719,12 @@ function HelpMenu({ rail }: { rail: boolean }) {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/download')}>
+              <Download className="size-3.5" aria-hidden />
+              Download Studio plugin
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
             <Link href={href('/learn')}>
               <BookOpen className="size-3.5" aria-hidden />
               Learn
@@ -730,6 +739,10 @@ function HelpMenu({ rail }: { rail: boolean }) {
           <DropdownMenu.Item className={menuItem} onSelect={() => openTour()}>
             <Compass className="size-3.5" aria-hidden />
             Take the tour
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => showSetupSteps(org.id)}>
+            <ListChecks className="size-3.5" aria-hidden />
+            Show setup steps
           </DropdownMenu.Item>
           <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
             <Bug className="size-3.5" aria-hidden />

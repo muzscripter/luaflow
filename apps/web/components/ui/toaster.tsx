@@ -12,6 +12,8 @@ import {
   type ReactNode,
 } from 'react';
 import { errorMessage as mapErrorMessage, friendlyError } from '@/lib/api-errors';
+import { resolveHref } from '@/lib/resolve-href';
+import { RequestId } from './request-id';
 import { SwipeToast } from './swipe-toast';
 
 /*
@@ -84,7 +86,7 @@ const ICONS: Record<ToastTone, ReactNode> = {
   default: null,
   success: <CheckCircle2 className="text-ok" />,
   error: <XCircle className="text-danger" />,
-  warning: <AlertTriangle className="text-warn" />,
+  warning: <AlertTriangle className="text-status-warn" />,
   info: <Info className="text-accent" />,
   loading: <Loader2 className="animate-spin text-fg-3" />,
 };
@@ -93,7 +95,7 @@ const FUSE: Record<ToastTone, string> = {
   default: 'var(--color-accent)',
   success: 'var(--color-ok)',
   error: 'var(--color-danger)',
-  warning: 'var(--color-warn)',
+  warning: 'var(--color-status-warn)',
   info: 'var(--color-accent)',
   loading: 'var(--color-accent)',
 };
@@ -119,29 +121,19 @@ function cleanNode(value: ReactNode): ReactNode | undefined {
 }
 
 /** The text of an error worth showing: the API's safe message, never a stack. */
-export function errorMessage(error: unknown, fallback = 'Something went wrong.'): string {
+export function errorMessage(error: unknown, fallback?: string): string {
   return mapErrorMessage(error, fallback);
 }
 
-/** Prefix an in-app path with the current org slug when we are under `/app/:slug`. */
-function resolveHref(href: string | undefined): string | undefined {
-  if (!href) return undefined;
-  if (/^https?:\/\//i.test(href)) return href;
-  if (
-    href.startsWith('/docs') ||
-    href.startsWith('/login') ||
-    href.startsWith('/signup') ||
-    href.startsWith('/app/') ||
-    href.startsWith('/status') ||
-    href.startsWith('/changelog')
-  ) {
-    return href;
-  }
-  if (typeof window !== 'undefined' && href.startsWith('/')) {
-    const match = window.location.pathname.match(/^\/app\/([^/]+)/);
-    if (match?.[1]) return `/app/${match[1]}${href}`;
-  }
-  return href;
+/** Error text plus the request ID (with a copy button) when the API sent one. */
+function withRequestId(description: string, requestId: string | undefined): ReactNode {
+  if (!requestId) return description;
+  return (
+    <span className="flex flex-col gap-1">
+      <span>{description}</span>
+      <RequestId id={requestId} className="text-tip-fg/80 [&_button]:text-tip-fg" />
+    </span>
+  );
 }
 
 export function Toaster({ children }: { children: ReactNode }) {
@@ -190,7 +182,7 @@ export function Toaster({ children }: { children: ReactNode }) {
       const mapped = friendlyError(error);
       return show({
         title: title ?? mapped.title,
-        description: mapped.description,
+        description: withRequestId(mapped.description, mapped.requestId),
         tone: 'error',
         ...(mapped.action
           ? { action: { label: mapped.action.label, href: mapped.action.href } }
@@ -221,7 +213,7 @@ export function Toaster({ children }: { children: ReactNode }) {
             typeof messages.error === 'function'
               ? messages.error(error)
               : (messages.error ?? mapped.title),
-          description: mapped.description,
+          description: withRequestId(mapped.description, mapped.requestId),
           duration: 7000,
           ...(mapped.action
             ? { action: { label: mapped.action.label, href: mapped.action.href } }
@@ -237,6 +229,7 @@ export function Toaster({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <div
+        role="region"
         aria-label="Notifications"
         className="pointer-events-none fixed top-[calc(12px+env(safe-area-inset-top,0px))] right-4 z-50 flex w-[min(356px,calc(100vw-32px))] flex-col items-end sm:top-4 sm:right-6"
       >

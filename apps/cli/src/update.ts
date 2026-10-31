@@ -171,7 +171,7 @@ export async function updateCli(
     return {
       component: 'cli',
       status: 'manual',
-      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? `irm ${config.site}/cli/install.ps1 | iex` : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
+      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? `irm ${config.site}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1` : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
     };
   }
   const file = await remote.download(versions.cli.url);

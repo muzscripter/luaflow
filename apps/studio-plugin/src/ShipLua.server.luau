@@ -173,12 +173,18 @@ end
 -- Studio sessions run for days: look again every few hours, not only when the plugin loads.
 local UPDATE_CHECK_SECONDS = 4 * 60 * 60
 
+local SETTING_UPDATE_DISMISSED = "ShipLuaUpdateDismissed"
+
 local function checkForUpdate()
 	local latest = Api.getJson(string.gsub(Config.siteBase, "/+$", "") .. "/studio/version")
 	if type(latest) ~= "table" or type(latest.version) ~= "string" then
 		return
 	end
 	if not isNewer(latest.version, Config.version) or (update and update.version == latest.version) then
+		return
+	end
+	-- A dismissed version stays dismissed, also after Studio restarts.
+	if plugin:GetSetting(SETTING_UPDATE_DISMISSED) == latest.version then
 		return
 	end
 	local install = if type(latest.install) == "table" then latest.install else {}
@@ -193,17 +199,25 @@ end
 local function renderUpdate()
 	local current = update :: Update
 	local card = Ui.card(body, Ui.C.brand)
-	Ui.text(card, "shipLua plugin v" .. current.version .. " is out", { bold = true })
-	Ui.text(card, "Install it from this link, or run the command, then restart Studio (close every Studio window and open it again):", { size = 12, dim = true })
-	Ui.copyable(card, string.gsub(Config.siteBase, "/+$", "") .. "/studio/ShipLua.rbxmx", true)
+	Ui.text(card, "Update available: shipLua " .. current.version, { bold = true })
+	-- Plugins cannot open a browser, so the download page is a link to copy.
+	Ui.text(card, "You have " .. Config.version .. ". Copy this link to download the new plugin:", { size = 12, dim = true })
+	Ui.copyable(card, string.gsub(Config.siteBase, "/+$", "") .. "/download#download", true)
+	Ui.text(card, "Studio updates by itself only plugins installed from the Creator Store. If you installed from a file, replace ShipLua.rbxmx in your Plugins folder (or run the command below), then restart Studio: close every Studio window and open it again.", { size = 11, dim = true })
 	if current.windows then
 		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
 		Ui.copyable(card, current.windows, true)
+		Ui.text(card, "Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.", { size = 12, dim = true })
 	end
 	if current.mac then
 		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })
 		Ui.copyable(card, current.mac, true)
 	end
+	Ui.button(card, "Dismiss", function()
+		plugin:SetSetting(SETTING_UPDATE_DISMISSED, current.version)
+		update = nil
+		render()
+	end)
 end
 
 -- ───────────── Open place ─────────────

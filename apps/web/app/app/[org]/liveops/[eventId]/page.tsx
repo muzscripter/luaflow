@@ -30,7 +30,7 @@ import {
   useEvent,
   useEventMutations,
 } from '@/lib/liveops';
-import { formatDay } from '@/lib/work';
+import { deadlineClause } from '@/lib/event-progress';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const STATUS_LABEL: Record<LiveOpsEventStatusDto, string> = {
@@ -315,7 +315,7 @@ function EventView() {
                 <>
                   <span>{event.project?.name ?? 'Whole studio'}</span>
                   <span>{eventWindow(event)}</span>
-                  <span className={cn(event.phase === 'ended' && 'text-warn')}>
+                  <span className={cn(event.phase === 'ended' && 'text-status-warn')}>
                     {PHASE_LABEL[event.phase]}
                   </span>
                 </>
@@ -365,7 +365,7 @@ function EventView() {
                       {eventWhen(event)}.{' '}
                       {r.total === 0
                         ? 'Add the prep tasks to see how ready it is.'
-                        : `${r.percent}% of prep done${event.nextDeadline ? `, next task due ${formatDay(event.nextDeadline)}` : ''}.`}
+                        : `${r.percent}% of prep done${event.nextDeadline ? `, ${deadlineClause(event.nextDeadline, new Date())}` : ''}.`}
                     </p>
                     {event.owner ? (
                       <p className="mt-1 text-sm text-fg-3">Owner: {event.owner.displayName}</p>
@@ -382,7 +382,7 @@ function EventView() {
                           ) : (
                             <CircleAlert
                               aria-label="Needs attention"
-                              className="mt-0.5 size-4 shrink-0 text-warn"
+                              className="mt-0.5 size-4 shrink-0 text-status-warn"
                             />
                           )}
                           <span className={cn(check.ok ? 'text-fg-2' : 'text-fg')}>

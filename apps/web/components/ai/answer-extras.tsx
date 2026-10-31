@@ -136,7 +136,7 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
                     </a>
                   </Button>
                   <Button asChild size="sm" variant="ghost">
-                    <Link href={href('/settings?tab=studio')}>All install options</Link>
+                    <Link href={href('/download#download')}>All install options</Link>
                   </Button>
                 </div>
                 <details className="mt-2 text-xs text-fg-3">

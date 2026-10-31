@@ -3,6 +3,7 @@
 import { Check, ChevronLeft, ChevronRight, Columns3, Rows2, Rows3, Search } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useId } from 'react';
+import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import type { Density } from './data-table-prefs';
@@ -159,24 +160,26 @@ export function TablePagination({
         <span className="tabular-nums">
           Page {pageCount === 0 ? 0 : pageIndex + 1} of {pageCount}
         </span>
-        <button
-          type="button"
-          className={cn(CONTROL, 'h-6 px-1')}
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(CONTROL, 'h-6 w-auto px-1')}
           onClick={onPrevious}
           disabled={!canPrevious}
           aria-label="Previous page"
         >
           <ChevronLeft aria-hidden className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          className={cn(CONTROL, 'h-6 px-1')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(CONTROL, 'h-6 w-auto px-1')}
           onClick={onNext}
           disabled={!canNext}
           aria-label="Next page"
         >
           <ChevronRight aria-hidden className="size-3.5" />
-        </button>
+        </Button>
       </div>
     </div>
   );

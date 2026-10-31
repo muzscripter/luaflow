@@ -1,11 +1,11 @@
 # shipLua design system (analytics pages)
 
-The visual language stays the one in `apps/web/app/globals.css` (Tailwind 4 tokens) and
-`docs/architecture/` design notes. This document sets the page grammar the analytics,
+**The design system lives in `/DESIGN.md`** (tokens, type and spacing scales, components, states,
+dialogs, Classic blue variant). This document only sets the page grammar the analytics,
 experimentation and setup pages share, modelled on the calm structure of GameAnalytics without
 copying its look.
 
-## Tokens (existing, reuse only)
+## Tokens (summary; see DESIGN.md)
 
 | Role                       | Token                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------- |
@@ -51,6 +51,18 @@ Every experience analytics page has the same four bands:
 - Never write "significant", "winner" or "predicted" unless the server said so.
 - Numbers: thousands separators, Robux with the R$ sign, percentages with one decimal.
 - Time: UTC for daily data (say so), local time for realtime and live events.
+
+## Loading, empty, error
+
+Import all of these from `@/components/states`.
+
+- Loading: use a `Skeleton` (inside a `LoadingRegion`) for areas with a known shape, so the layout
+  does not move when data arrives. Use `LoadingState` (a spinner) only for full-page loads. The
+  region is `aria-busy` and announces loading once; skeletons carry no role.
+- Empty: `EmptyState` is `page` (no box, one sentence, one secondary button) for a view with
+  nothing in it, and `inline` inside a chart or list. `AnalyticsEmpty` is inline by default.
+- Unavailable (`UnavailableState`) is neutral: the source cannot answer. Errors use `ErrorState`.
+- Every state shows a text label; colour is never the only signal.
 
 ## Accessibility
 

@@ -3,6 +3,7 @@
 import type { FindingDto, SeverityDto } from '@luaflow/contracts';
 import { Search, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
+import { DialogOverlay } from '@/components/ui/dialog';
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/states';
 import { Select } from '@/components/ui/field';
@@ -192,8 +193,11 @@ export function FindingsExplorer({
       {!desktop ? (
         <Dialog.Root open={sheetOpen && Boolean(selected)} onOpenChange={setSheetOpen}>
           <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-            <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto rounded-t-xl border-t border-line bg-surface p-5 pb-10">
+            <DialogOverlay />
+            <Dialog.Content
+              data-sheet=""
+              className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto rounded-t-xl border-t border-line bg-surface p-5 pb-10"
+            >
               <Dialog.Title className="sr-only">{selected?.title ?? 'Finding'}</Dialog.Title>
               <Dialog.Description className="sr-only">
                 Finding details and proposed fix

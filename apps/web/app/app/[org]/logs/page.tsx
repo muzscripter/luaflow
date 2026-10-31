@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, Info, RefreshCw, ScrollText, XCircle } fro
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
+import { TeamActivity } from '@/components/app/team-activity';
 import { WorkLog } from '@/components/app/work-log';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
@@ -35,7 +36,7 @@ const CATEGORIES: { value: 'all' | SystemLogCategory; label: string }[] = [
 
 const LEVEL_STYLE: Record<SystemLogLevel, { icon: typeof Info; className: string }> = {
   error: { icon: XCircle, className: 'text-danger' },
-  warning: { icon: AlertTriangle, className: 'text-warn' },
+  warning: { icon: AlertTriangle, className: 'text-status-warn' },
   success: { icon: CheckCircle2, className: 'text-ok' },
   info: { icon: Info, className: 'text-fg-3' },
 };
@@ -48,13 +49,18 @@ export default function LogsPage() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const section = params.get('tab') === 'work' ? 'work' : 'system';
+  const tab = params.get('tab');
+  const section = tab === 'work' ? 'work' : tab === 'team' ? 'team' : 'system';
   const level = LEVELS.find((l) => l.value === params.get('level'))?.value ?? 'all';
   const category = CATEGORIES.find((c) => c.value === params.get('category'))?.value ?? 'all';
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
     if (value === 'all') next.delete(key);
     else next.set(key, value);
+    if (key === 'tab') {
+      next.delete('kind');
+      next.delete('person');
+    }
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
@@ -82,13 +88,15 @@ export default function LogsPage() {
         title="Logs"
         help={{
           title: 'Logs',
-          body: 'System is what shipLua did for the studio. Work log is what your coding agent did for you, and only you see it.',
+          body: 'System is what shipLua did for the studio. Team is the record of what people changed. Work log is what your coding agent did for you, and only you see it.',
           href: '/docs/data-handling',
         }}
         description={
           section === 'work'
             ? 'What your coding agent did for you, and what’s left. Only you see your log.'
-            : 'What shipLua did in the background for this studio and what went wrong. Messages never contain keys or tokens.'
+            : section === 'team'
+              ? 'Everything that changed in this studio, newest first. Entries can’t be edited or deleted.'
+              : 'What shipLua did in the background for this studio and what went wrong. Messages never contain keys or tokens.'
         }
         actions={
           section === 'system' ? (
@@ -108,6 +116,7 @@ export default function LogsPage() {
             label="Logs"
             tabs={[
               { value: 'system', label: 'System' },
+              { value: 'team', label: 'Team' },
               { value: 'work', label: 'Work log' },
             ]}
             value={section}
@@ -118,6 +127,8 @@ export default function LogsPage() {
       <PageBody className="space-y-4">
         {section === 'work' ? (
           <WorkLog />
+        ) : section === 'team' ? (
+          <TeamActivity />
         ) : !allowed ? (
           <PermissionDeniedState action="view logs" />
         ) : (

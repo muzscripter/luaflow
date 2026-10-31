@@ -165,7 +165,11 @@ export function SiteHeader() {
               <Button asChild variant="ghost" size="md">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="md">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="md"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </>
@@ -175,7 +179,7 @@ export function SiteHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="justify-self-end lg:hidden"
+          className="size-11 justify-self-end lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -210,7 +214,11 @@ export function SiteHeader() {
               <Button asChild variant="secondary" size="lg">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="lg">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="lg"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </div>

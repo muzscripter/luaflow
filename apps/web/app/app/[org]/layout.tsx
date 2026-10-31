@@ -9,6 +9,7 @@ import { AppShell } from '@/components/app/shell';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useMe, useOrgs } from '@/lib/queries';
+import { isTransient } from '@/lib/retry-policy';
 
 export default function OrgLayout({ children }: { children: ReactNode }) {
   const { org: slug } = useParams<{ org: string }>();
@@ -26,15 +27,33 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
     }
   }, [membership]);
 
-  if (orgs.isError) {
+  const failed = orgs.error ?? me.error;
+  if (failed) {
     return (
       <div className="mx-auto max-w-md p-8">
-        <ErrorState title="Your workspaces could not be loaded">{orgs.error.message}</ErrorState>
+        <ErrorState
+          title="Your workspaces could not be loaded"
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                void orgs.refetch();
+                void me.refetch();
+              }}
+            >
+              Try again
+            </Button>
+          }
+        >
+          {failed.message}
+        </ErrorState>
       </div>
     );
   }
   if (!orgs.data || !me.data) {
-    return <FullPageLoading />;
+    // Retries of a 429/503 keep the query pending; say so rather than spin silently.
+    const busy = isTransient(orgs.failureReason) || isTransient(me.failureReason);
+    return <FullPageLoading {...(busy ? { label: 'Busy right now, retrying…' } : {})} />;
   }
   if (!membership) {
     // Same answer whether the workspace does not exist or you are not a member.

@@ -85,14 +85,15 @@ export function StudioSignInPrompt() {
             {pairing.placeName ? `Place: ${pairing.placeName}` : 'An unnamed place'}
           </p>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={hide}
-          className="-m-1 rounded-md p-1 text-fg-3 hover:text-fg"
+          className="-m-1 size-6 text-fg-3"
           aria-label="Hide"
         >
-          <X aria-hidden className="size-4" />
-        </button>
+          <X aria-hidden />
+        </Button>
       </div>
       <p className="mt-3 text-xs text-fg-3">Studio should show this code:</p>
       <p className="mt-1 font-mono text-lg tracking-[0.2em] text-fg">{pairing.userCode}</p>
