@@ -2,7 +2,6 @@ import { ArrowRight, ArrowUpRight, Eye, Lock, Play, UserCheck } from 'lucide-rea
 import Link from 'next/link';
 import { AgentWays } from '@/components/site/agent-cards';
 import { LiquidLink } from '@/components/glossy/liquid-button';
-import { BenchmarkSection } from '@/components/site/benchmark-section';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { CliPreviewVideo } from '@/components/site/cli-preview-video';
 import { Faq } from '@/components/site/faq';
@@ -10,7 +9,7 @@ import { LazyBrainDemo } from '@/components/site/lazy-brain-demo';
 import { FeatureCategories } from '@/components/site/feature-categories';
 import { LogoCloud } from '@/components/site/logo-cloud';
 import { LaunchCountdown } from '@/components/site/launch-countdown';
-import { MarketSection } from '@/components/site/market-section';
+import { RecentAdditions } from '@/components/site/recent-additions';
 import { UseCases } from '@/components/site/use-cases';
 import { RevenuePreview } from '@/components/site/preview/revenue-preview';
 import { ExperimentPreview } from '@/components/site/preview/experiment-preview';
@@ -200,83 +199,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <FeatureCategories />
-      <LazyBrainDemo />
-      <LogoCloud />
-
-      <UseCases />
-
-      {/* Live sentence */}
-      {monitored.length > 0 ? (
-        <section className="site-reveal mx-auto max-w-[1200px] px-4 pt-24 sm:px-6 md:pt-28">
-          <p className="t-hero-2 max-w-[24ch]">
-            Currently playing:{' '}
-            <span className="underline decoration-brand decoration-2 underline-offset-8">
-              {formatNumber(monitoredPlayers)}
-            </span>{' '}
-            players across {monitored.length} example games.{' '}
-            <span className="text-fg-3">
-              Public Roblox counts, not customer or connected-game totals.
-            </span>
-          </p>
-        </section>
-      ) : null}
-
-      {/* Understand, optimize, operate */}
-      <section id="what" className="scroll-mt-14">
-        <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-28">
-          <div className="site-reveal mx-auto mb-10 max-w-3xl text-center">
-            <h2 className="t-hero-2">One loop for every update</h2>
-            <p className="t-lead mx-auto mt-3 max-w-[52ch]">
-              Read what players did, try a better version, ship it on time. Then read again.
-            </p>
-          </div>
-          <div className="site-reveal">
-            <ProductTour tabs={tabs} />
-            <DemoCaption />
-          </div>
-        </div>
-      </section>
-
-      {/* Robux */}
-      <section id="revenue" className="scroll-mt-14">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 py-24 sm:px-6 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
-          <div className="site-reveal">
-            <h2 className="t-hero-2 max-w-[14ch]">Earn more Robux from the players you have.</h2>
-            <p className="t-lead mt-4 max-w-[46ch]">
-              See Robux per day and who pays, straight from Roblox, with every update on the chart.
-            </p>
-            <ul className="site-stagger mt-8 space-y-4 text-[15px] leading-6 text-fg-2">
-              <li>
-                <span className="font-medium text-fg">Know what moved revenue.</span> Each update is
-                marked, so a jump after the trading board or a dip after a price change is plain to
-                see.
-              </li>
-              <li>
-                <span className="font-medium text-fg">Test prices before everyone sees them.</span>{' '}
-                Split players between two bundles or game pass prices and keep the one that earns
-                more without hurting retention.
-              </li>
-              <li>
-                <span className="font-medium text-fg">Catch broken purchases.</span> Code reviews
-                flag purchase handlers that can lose a player&rsquo;s Robux before you ship.
-              </li>
-            </ul>
-          </div>
-          <div className="site-reveal">
-            <RevenuePreview />
-            <DemoCaption />
-          </div>
-        </div>
-      </section>
-
-      <MarketSection />
-
-      <BenchmarkSection />
-
       {/* CLI */}
       <section id="cli" aria-labelledby="cli-title" className="scroll-mt-14">
-        <div className="site-reveal mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-28">
+        <div className="site-reveal mx-auto max-w-[1200px] px-4 pt-20 pb-16 sm:px-6 md:pt-24">
           <p className="t-eyebrow text-brand">shipLua agent</p>
           <h2 id="cli-title" className="t-hero-2 mt-3 max-w-[24ch]">
             Your game agent, right in your terminal
@@ -357,6 +282,78 @@ export default async function HomePage() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <RecentAdditions />
+
+      <FeatureCategories />
+      <LazyBrainDemo />
+      <LogoCloud />
+
+      <UseCases />
+
+      {/* Live sentence */}
+      {monitored.length > 0 ? (
+        <section className="site-reveal mx-auto max-w-[1200px] px-4 pt-24 sm:px-6 md:pt-28">
+          <p className="t-hero-2 max-w-[24ch]">
+            Currently playing:{' '}
+            <span className="underline decoration-brand decoration-2 underline-offset-8">
+              {formatNumber(monitoredPlayers)}
+            </span>{' '}
+            players across {monitored.length} example games.{' '}
+            <span className="text-fg-3">
+              Public Roblox counts, not customer or connected-game totals.
+            </span>
+          </p>
+        </section>
+      ) : null}
+
+      {/* Understand, optimize, operate */}
+      <section id="what" className="scroll-mt-14">
+        <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-28">
+          <div className="site-reveal mx-auto mb-10 max-w-3xl text-center">
+            <h2 className="t-hero-2">One loop for every update</h2>
+            <p className="t-lead mx-auto mt-3 max-w-[52ch]">
+              Read what players did, try a better version, ship it on time. Then read again.
+            </p>
+          </div>
+          <div className="site-reveal">
+            <ProductTour tabs={tabs} />
+            <DemoCaption />
+          </div>
+        </div>
+      </section>
+
+      {/* Robux */}
+      <section id="revenue" className="scroll-mt-14">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 py-24 sm:px-6 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+          <div className="site-reveal">
+            <h2 className="t-hero-2 max-w-[14ch]">Earn more Robux from the players you have.</h2>
+            <p className="t-lead mt-4 max-w-[46ch]">
+              See Robux per day and who pays, straight from Roblox, with every update on the chart.
+            </p>
+            <ul className="site-stagger mt-8 space-y-4 text-[15px] leading-6 text-fg-2">
+              <li>
+                <span className="font-medium text-fg">Know what moved revenue.</span> Each update is
+                marked, so a jump after the trading board or a dip after a price change is plain to
+                see.
+              </li>
+              <li>
+                <span className="font-medium text-fg">Test prices before everyone sees them.</span>{' '}
+                Split players between two bundles or game pass prices and keep the one that earns
+                more without hurting retention.
+              </li>
+              <li>
+                <span className="font-medium text-fg">Catch broken purchases.</span> Code reviews
+                flag purchase handlers that can lose a player&rsquo;s Robux before you ship.
+              </li>
+            </ul>
+          </div>
+          <div className="site-reveal">
+            <RevenuePreview />
+            <DemoCaption />
           </div>
         </div>
       </section>
