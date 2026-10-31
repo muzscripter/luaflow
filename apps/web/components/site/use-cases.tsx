@@ -69,7 +69,7 @@ export function UseCaseGrid() {
           <p className="mt-2 flex-1 text-[15px] leading-6 text-fg-2">{item.body}</p>
           {'soon' in item ? (
             <p className="mt-auto pt-4">
-              <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-2xs text-fg-3 hairline">
+              <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-2xs text-fg-2 hairline">
                 {item.soon}
               </span>
             </p>

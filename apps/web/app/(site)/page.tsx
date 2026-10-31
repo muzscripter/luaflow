@@ -19,7 +19,7 @@ import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game'
 import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { ProductTour, type TourTab } from '@/components/site/product-tour';
 import { ReleaseBoard } from '@/components/site/release-board';
-import { DemoDataBadge } from '@/components/states/demo-data-badge';
+import { DemoCaption } from '@/components/site/demo-caption';
 import { Button } from '@/components/ui/button';
 import { formatNumber } from '@/lib/format';
 import { getExampleGames } from '@/lib/example-games';
@@ -183,7 +183,7 @@ export default async function HomePage() {
                 <ArrowRight />
               </Link>
             </Button>
-            <LiquidLink href="/#what" className="h-10 rounded-lg px-4 text-[14px]">
+            <LiquidLink href="/#what" className="h-11 rounded-lg px-4 text-[14px]">
               <Play className="size-4" aria-hidden />
               See how it works
             </LiquidLink>
@@ -196,12 +196,11 @@ export default async function HomePage() {
               <WorkspacePreview game={heroGame} />
             </div>
           </div>
-          <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-center text-xs text-fg-3">
-            <DemoDataBadge />
+          <DemoCaption>
             {heroSource
               ? `${heroGame.name} public counts are live from Roblox; analytics in the frame are illustrative.`
               : 'The studio, game and numbers in the frame are fictional.'}
-          </p>
+          </DemoCaption>
         </div>
       </section>
 
@@ -238,6 +237,7 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal">
             <ProductTour tabs={tabs} />
+            <DemoCaption />
           </div>
         </div>
       </section>
@@ -269,9 +269,7 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal">
             <RevenuePreview />
-            <p className="mt-3 flex justify-center">
-              <DemoDataBadge />
-            </p>
+            <DemoCaption />
           </div>
         </div>
       </section>
@@ -416,11 +414,11 @@ export default async function HomePage() {
                 Create a workspace <ArrowRight />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="ghost">
+            <Button asChild size="lg" variant="ghost" className="min-h-11">
               <Link href="/contact">Talk to us</Link>
             </Button>
           </div>
-          <p className="mt-6 text-xs text-fg-3">No card, no Roblox password.</p>
+          <p className="mt-6 text-xs text-fg-2">No card, no Roblox password.</p>
         </div>
       </section>
     </>

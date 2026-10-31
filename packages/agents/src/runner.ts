@@ -72,8 +72,13 @@ export interface RunnerInput {
   thinkingEffort?: ThinkingEffort;
   caps?: Partial<RunnerCaps>;
   onStep(step: StepRecord): Promise<void>;
+  /** Checked before every model step; true ends the run ("Stop all Agents"). */
+  stopped?: () => Promise<boolean>;
   clock?: () => number;
 }
+
+/** Why a run ended when a member stopped every Agent in the studio. */
+export const STOPPED_MESSAGE = 'Stopped by you. Agents are turned off in this studio.';
 
 export interface RunnerUsage {
   model: string | null;
@@ -145,6 +150,9 @@ export async function runAgentLoop(input: RunnerInput): Promise<RunnerResult> {
   };
 
   for (let step = 0; step < caps.maxModelSteps; step++) {
+    if (input.stopped && (await input.stopped())) {
+      return { outcome: 'failed', message: STOPPED_MESSAGE, ...usage };
+    }
     const started = now();
     const result = await input.model.step({
       ...(input.sharedSystem ? { sharedSystem: input.sharedSystem } : {}),

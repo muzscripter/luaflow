@@ -355,6 +355,7 @@ model Organization {
   workSessions         WorkSession[]
   workLogSettings      WorkLogSetting[]
   agents               Agent[]
+  agentStop            AgentStop?
   agentRuns            AgentRun[]
   answerFeedback       AgentAnswerFeedback[]
   insightFeedback      InsightFeedback[]
@@ -1632,6 +1633,12 @@ enum AgentTrigger {
   QUESTION
 }
 
+/// A specialist does the work; a coordinator plans it and messages other Agents.
+enum AgentKind {
+  SPECIALIST
+  COORDINATOR
+}
+
 enum AgentStepKind {
   MODEL
   TOOL
@@ -1656,18 +1663,35 @@ model Agent {
   canPropose   Boolean       @default(false) @map("can_propose")
   schedule     AgentSchedule @default(NONE)
   enabled      Boolean       @default(true)
+  kind         AgentKind     @default(SPECIALIST)
+  /// One line on what this Agent does, shown under its name.
+  role         String?       @db.VarChar(200)
+  /// The studio's main coordinator (Brain by default), starred at the top of the list.
+  isPrimary    Boolean       @default(false) @map("is_primary")
   createdById  String        @map("created_by_id") @db.Uuid
   lastRunAt    DateTime?     @map("last_run_at") @db.Timestamptz(3)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  project Project?     @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
-  runs    AgentRun[]
+  project       Project?       @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  runs          AgentRun[]
+  conversations Conversation[]
 
   @@unique([orgId, id])
   @@index([orgId, enabled, schedule])
   @@map("agents")
+}
+
+/// "Stop all Agents" for a studio. A row means stopped; turning Agents back on deletes it.
+model AgentStop {
+  orgId       String   @id @map("org_id") @db.Uuid
+  stoppedById String   @map("stopped_by_id") @db.Uuid
+  stoppedAt   DateTime @default(now()) @map("stopped_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("agent_stops")
 }
 
 model AgentRun {
@@ -1872,6 +1896,8 @@ model Conversation {
   thinkingEffort String?                 @map("thinking_effort") @db.VarChar(16)
   /// Set when the member archived it: it leaves the main list but keeps every message.
   archivedAt     DateTime?               @map("archived_at") @db.Timestamptz(3)
+  /// The Agent this chat is with, on the Agents page. Null for the general chat.
+  agentId        String?                 @map("agent_id") @db.Uuid
   lastMessageAt  DateTime                @default(now()) @map("last_message_at") @db.Timestamptz(3)
   createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -1881,6 +1907,7 @@ model Conversation {
   project     Project?                 @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: NoAction)
   release     Release?                 @relation(fields: [orgId, releaseId], references: [orgId, id], onDelete: NoAction)
   event       LiveOpsEvent?            @relation(fields: [orgId, eventId], references: [orgId, id], onDelete: NoAction)
+  agent       Agent?                   @relation(fields: [orgId, agentId], references: [orgId, id], onDelete: Cascade)
   messages    ConversationMessage[]
   runs        AgentRun[]
   checkpoints ConversationCheckpoint[]
@@ -1889,6 +1916,7 @@ model Conversation {
 
   @@unique([orgId, id])
   @@index([orgId, userId, pinned, lastMessageAt(sort: Desc)])
+  @@index([orgId, agentId, userId])
   @@map("conversations")
 }
 
@@ -1904,6 +1932,12 @@ model ConversationMessage {
   rewoundAt      DateTime?        @map("rewound_at") @db.Timestamptz(3)
   /// Library docs the member attached to this message; the assistant reads them with get_doc.
   docIds         String[]         @default([]) @map("doc_ids") @db.Uuid
+  /// Set when another Agent sent this message: "Message sent from <name>". Written by shipLua
+  /// from the sending run, never from model text.
+  senderAgentId  String?          @map("sender_agent_id") @db.Uuid
+  senderName     String?          @map("sender_name") @db.VarChar(100)
+  /// How many Agent-to-Agent hops led here since a member last wrote; caps ping-pong.
+  hops           Int              @default(0) @db.SmallInt
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
