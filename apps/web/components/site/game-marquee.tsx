@@ -29,13 +29,13 @@ function Tile({
         className="group block rounded-2xl p-2 transition-colors hover:bg-white/[0.04]"
       >
         <span className="block overflow-hidden rounded-xl bg-surface shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]">
-          {game.iconUrl ? (
+          {(game.iconSmallUrl ?? game.iconUrl) ? (
             // Roblox serves icons from its CDN; next/image would proxy them for no gain.
             <img
-              src={game.iconUrl}
+              src={game.iconSmallUrl ?? game.iconUrl ?? undefined}
               alt=""
-              width={512}
-              height={512}
+              width={256}
+              height={256}
               loading={eager ? 'eager' : 'lazy'}
               decoding="async"
               className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
@@ -45,7 +45,7 @@ function Tile({
           )}
         </span>
         <span className="mt-3 block truncate text-sm font-medium text-fg">{game.name}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-3">
+        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-2">
           <span aria-hidden className="size-1.5 rounded-full bg-ok" />
           {formatCompact(game.playing)} playing now
         </span>

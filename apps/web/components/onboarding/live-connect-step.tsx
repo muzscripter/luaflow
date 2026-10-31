@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useStudioTokens } from '@/components/app/add-from-studio';
 import { useOrg } from '@/components/app/org-context';
-import { PLUGIN_DOWNLOAD } from '@/components/app/update-notice';
+import { PLUGIN_DOWNLOAD } from '@/lib/system-status';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { apiFetch } from '@/lib/api';
@@ -95,7 +95,13 @@ export function LiveConnectStep({ onConnected }: { onConnected?: (projectId: str
           </a>
         </Button>
         <p className="mt-1.5 text-xs text-fg-3">
-          Put it in your Studio Plugins folder, then restart Studio.
+          Put it in your Studio Plugins folder, then restart Studio.{' '}
+          <Link
+            href={href('/download#download')}
+            className="text-fg-2 underline underline-offset-4"
+          >
+            Install steps
+          </Link>
         </p>
       </div>
       <div>

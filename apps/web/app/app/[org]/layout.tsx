@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
@@ -8,13 +9,32 @@ import { OrgProvider } from '@/components/app/org-context';
 import { AppShell } from '@/components/app/shell';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { GatedQueryClient } from '@/lib/gated-query-client';
 import { useMe, useOrgs } from '@/lib/queries';
+import { isTransient } from '@/lib/retry-policy';
+import { setupGateFor } from '@/lib/setup-gate';
 
 export default function OrgLayout({ children }: { children: ReactNode }) {
   const { org: slug } = useParams<{ org: string }>();
   const me = useMe();
   const orgs = useOrgs();
   const membership = orgs.data?.find((item) => item.org.slug === slug);
+  const queryClient = useQueryClient();
+  // Set during render so the shell's and page's first queries already see it.
+  const gated = queryClient instanceof GatedQueryClient ? queryClient : null;
+  const pausedOrg =
+    me.data && membership
+      ? setupGateFor(me.data, membership.role).blocked
+        ? membership.org.id
+        : null
+      : undefined;
+  if (gated && pausedOrg !== undefined) gated.setPausedOrg(pausedOrg);
+  // Re-applied after mount (React may run effect cleanups in development) and released when you
+  // leave the studio, so pages outside it (such as the CLI sign-in) still load and show the gate.
+  useEffect(() => {
+    if (gated && pausedOrg !== undefined) gated.setPausedOrg(pausedOrg);
+  }, [gated, pausedOrg]);
+  useEffect(() => () => gated?.setPausedOrg(null), [gated]);
 
   useEffect(() => {
     if (membership) {
@@ -26,15 +46,33 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
     }
   }, [membership]);
 
-  if (orgs.isError) {
+  const failed = orgs.error ?? me.error;
+  if (failed) {
     return (
       <div className="mx-auto max-w-md p-8">
-        <ErrorState title="Your workspaces could not be loaded">{orgs.error.message}</ErrorState>
+        <ErrorState
+          title="Your workspaces could not be loaded"
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                void orgs.refetch();
+                void me.refetch();
+              }}
+            >
+              Try again
+            </Button>
+          }
+        >
+          {failed.message}
+        </ErrorState>
       </div>
     );
   }
   if (!orgs.data || !me.data) {
-    return <FullPageLoading />;
+    // Retries of a 429/503 keep the query pending; say so rather than spin silently.
+    const busy = isTransient(orgs.failureReason) || isTransient(me.failureReason);
+    return <FullPageLoading {...(busy ? { label: 'Busy right now, retrying…' } : {})} />;
   }
   if (!membership) {
     // Same answer whether the workspace does not exist or you are not a member.

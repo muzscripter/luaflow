@@ -36,6 +36,7 @@ const HOLD_LABELS: Record<MeterPurposeDto, string> = {
   assistant_run: 'An experience assistant run',
   ai_review: 'An AI script review',
   ai_fix: 'AI fix suggestions in Studio',
+  cli_chat: 'A shiplua chat turn',
 };
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.body.message : null);
@@ -129,7 +130,7 @@ function PlanPanel({ data }: { data: BillingOverviewDto }) {
     >
       <PlanSummary data={data} />
       {data.status === 'PAST_DUE' && data.graceEndsAt ? (
-        <p className="mt-3 text-sm text-warn">
+        <p className="mt-3 text-sm text-status-warn">
           The plan stays on until {shortDate(data.graceEndsAt)} while you update your card.
         </p>
       ) : null}
@@ -235,8 +236,10 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
       }
     >
       <ul className="grid gap-4 md:grid-cols-2">
-        {data.plans.map((plan) => {
+        {data.plans.map((plan, index) => {
           const current = plan.id === data.effectivePlan;
+          // Highlights list only what a plan adds to the one below it.
+          const below = index > 0 ? data.plans[index - 1] : undefined;
           return (
             <li
               key={plan.id}
@@ -253,7 +256,11 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
               </div>
               <p className="mt-1 text-xs text-fg-3">{plan.summary}</p>
               <ul className="mt-3 flex-1 space-y-1.5">
-                {plan.highlights.map((line) => (
+                {[
+                  ...(plan.keyLimits ?? []),
+                  ...plan.highlights,
+                  ...(below ? [`Everything in ${below.name}`] : []),
+                ].map((line) => (
                   <li key={line} className="flex gap-1.5 text-sm text-fg-2">
                     <Check className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
                     {line}

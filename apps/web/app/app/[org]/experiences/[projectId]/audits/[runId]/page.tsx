@@ -147,9 +147,9 @@ function Report({ report, href }: { report: AuditReportDto; href: (path?: string
             </section>
 
             {report.warnings.length > 0 || report.ruleErrors.length > 0 ? (
-              <div className="rounded-lg border border-warn/25 bg-warn/[0.05] p-4">
+              <div className="rounded-lg border border-status-warn/25 bg-status-warn/[0.05] p-4">
                 <p className="flex items-center gap-2 text-sm font-medium text-fg">
-                  <AlertTriangle className="size-4 text-warn" aria-hidden />
+                  <AlertTriangle className="size-4 text-status-warn" aria-hidden />
                   Notes on this review
                 </p>
                 <ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-fg-2 marker:text-fg-3">

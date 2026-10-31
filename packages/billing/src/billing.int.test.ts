@@ -115,6 +115,32 @@ describe('Stripe webhook signatures', () => {
 });
 
 describe('BillingService', () => {
+  it('recreates a Stripe customer that Stripe no longer has', async () => {
+    const ctx = await studio();
+    const orgId = ctx.org.id;
+    const made: string[] = [];
+    const recreating = new BillingService(db, new AuditLogService(db), allowAll, credits, {
+      stripe: {
+        ...fakeStripe,
+        createCustomer: ({ attempt }) => {
+          made.push(attempt ?? 'first');
+          return Promise.resolve({ id: `cus_${made.length}_${orgId.slice(-8)}` });
+        },
+        customerExists: (customer) => Promise.resolve(!customer.startsWith('cus_1_')),
+      },
+      webhookSecret: SECRET,
+      prices,
+      appUrl: 'http://localhost:3000',
+      metering: true,
+      clock: () => now,
+    });
+    await recreating.checkout(ctx, { kind: 'credits', pack: 'credits_1000' }, 'o@example.com');
+    await recreating.checkout(ctx, { kind: 'credits', pack: 'credits_1000' }, 'o@example.com');
+    expect(made).toEqual(['first', String(now.getTime())]);
+    const account = await db.billingAccount.findUniqueOrThrow({ where: { orgId } });
+    expect(account.stripeCustomerId).toBe(`cus_2_${orgId.slice(-8)}`);
+  });
+
   it('grants purchased credits once, only from the verified webhook, and revokes on refund', async () => {
     const ctx = await studio();
     const orgId = ctx.org.id;

@@ -1,29 +1,26 @@
 'use client';
 
 import type { SystemLogCategory, SystemLogEntry, SystemLogLevel } from '@luaflow/contracts';
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  LogIn,
-  RefreshCw,
-  ScrollText,
-  XCircle,
-} from 'lucide-react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2, Info, RefreshCw, ScrollText, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
+import { AccessState } from '@/components/app/access-state';
+import { useSetupGate } from '@/components/app/setup-gate';
+import { TeamActivity } from '@/components/app/team-activity';
 import { WorkLog } from '@/components/app/work-log';
 import { PageBody, PageHeader } from '@/components/app/page-header';
-import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Select } from '@/components/ui/field';
-import { errorMessage, useToast } from '@/components/ui/toaster';
+import { errorMessage } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
+import { isSetupGateError } from '@/lib/setup-gate';
 import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
 const LEVELS: { value: 'all' | SystemLogLevel; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -42,7 +39,7 @@ const CATEGORIES: { value: 'all' | SystemLogCategory; label: string }[] = [
 
 const LEVEL_STYLE: Record<SystemLogLevel, { icon: typeof Info; className: string }> = {
   error: { icon: XCircle, className: 'text-danger' },
-  warning: { icon: AlertTriangle, className: 'text-warn' },
+  warning: { icon: AlertTriangle, className: 'text-status-warn' },
   success: { icon: CheckCircle2, className: 'text-ok' },
   info: { icon: Info, className: 'text-fg-3' },
 };
@@ -52,16 +49,22 @@ const PAGE = 50;
 export default function LogsPage() {
   const { org, can } = useOrg();
   const allowed = can('logs.read');
+  const gate = useSetupGate();
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const section = params.get('tab') === 'work' ? 'work' : 'system';
+  const tab = params.get('tab');
+  const section = tab === 'work' ? 'work' : tab === 'team' ? 'team' : 'system';
   const level = LEVELS.find((l) => l.value === params.get('level'))?.value ?? 'all';
   const category = CATEGORIES.find((c) => c.value === params.get('category'))?.value ?? 'all';
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
     if (value === 'all') next.delete(key);
     else next.set(key, value);
+    if (key === 'tab') {
+      next.delete('kind');
+      next.delete('person');
+    }
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
@@ -89,13 +92,15 @@ export default function LogsPage() {
         title="Logs"
         help={{
           title: 'Logs',
-          body: 'System is what shipLua did for the studio. Work log is what your coding agent did for you, and only you see it.',
+          body: 'System is what shipLua did for the studio. Team is the record of what people changed. Work log is what your coding agent did for you, and only you see it.',
           href: '/docs/data-handling',
         }}
         description={
           section === 'work'
             ? 'What your coding agent did for you, and what’s left. Only you see your log.'
-            : 'What shipLua did in the background for this studio and what went wrong. Messages never contain keys or tokens.'
+            : section === 'team'
+              ? 'Everything that changed in this studio, newest first. Entries can’t be edited or deleted.'
+              : 'What shipLua did in the background for this studio and what went wrong. Messages never contain keys or tokens.'
         }
         actions={
           section === 'system' ? (
@@ -115,6 +120,7 @@ export default function LogsPage() {
             label="Logs"
             tabs={[
               { value: 'system', label: 'System' },
+              { value: 'team', label: 'Team' },
               { value: 'work', label: 'Work log' },
             ]}
             value={section}
@@ -125,8 +131,10 @@ export default function LogsPage() {
       <PageBody className="space-y-4">
         {section === 'work' ? (
           <WorkLog />
+        ) : section === 'team' ? (
+          <TeamActivity />
         ) : !allowed ? (
-          <PermissionDeniedState action="view logs" />
+          <AccessState reason="role" action="view logs" />
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -152,7 +160,9 @@ export default function LogsPage() {
                 ))}
               </Select>
             </div>
-            {logs.isPending ? (
+            {gate.blocked || isSetupGateError(logs.error) ? (
+              <AccessState reason="mfa_required" />
+            ) : logs.isPending ? (
               <LoadingState />
             ) : logs.isError ? (
               <ErrorState title="Couldn’t load logs">{errorMessage(logs.error)}</ErrorState>
@@ -212,31 +222,9 @@ function LogRow({ entry }: { entry: SystemLogEntry }) {
 }
 
 function FixAction({ fix }: { fix: NonNullable<SystemLogEntry['fix']> }) {
-  const { org, csrfToken, href, can } = useOrg();
-  const toast = useToast();
-  const reconnect = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: { returnTo: href('/integrations') },
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
-    onError: (error) => toast.error('Couldn’t start reconnecting', errorMessage(error)),
-  });
+  const { href, can } = useOrg();
   if (fix === 'reconnect_roblox' && can('connection.create')) {
-    return (
-      <Button
-        size="sm"
-        variant="primary"
-        className="shrink-0 self-start"
-        disabled={reconnect.isPending || reconnect.isSuccess}
-        onClick={() => reconnect.mutate()}
-      >
-        <LogIn aria-hidden />
-        Reconnect
-      </Button>
-    );
+    return <RobloxConnectButton label="Reconnect" />;
   }
   return (
     <Button asChild size="sm" variant="ghost" className="shrink-0 self-start">

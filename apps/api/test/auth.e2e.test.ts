@@ -26,7 +26,17 @@ describe('signup and login', () => {
       method: 'POST',
       url: '/v1/auth/signup',
       headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
-      payload: { email: uniqueEmail(), password: PASSWORD, displayName: 'New User' },
+      payload: {
+        email: uniqueEmail(),
+        password: PASSWORD,
+        displayName: 'New User',
+        termsVersion: (await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' }))
+          .json<{ documents: { kind: string; version: string }[] }>()
+          .documents.find((d) => d.kind === 'TERMS')?.version,
+        dataUseVersion: (await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' }))
+          .json<{ documents: { kind: string; version: string }[] }>()
+          .documents.find((d) => d.kind === 'DATA_USE')?.version,
+      },
     });
     expect(response.statusCode).toBe(201);
     const setCookie = String(response.headers['set-cookie']);

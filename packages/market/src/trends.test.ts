@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { growthStart, megaThreshold, risingBandDaily, trendStage } from './scoring.js';
+import { lastSeriesDay } from './market.service.js';
 import { groupThemes, trendRising, type TrendRow } from './trends.js';
 
 const NOW = new Date('2026-10-30T00:00:00Z');
@@ -63,6 +64,27 @@ describe('groupThemes', () => {
     expect(themes).toHaveLength(1);
     expect(themes[0]).toMatchObject({ theme: 'biking', games: 5, players: 1000, change: 1 });
     expect(themes[0]?.rows).toHaveLength(5);
+    expect(themes[0]?.members).toHaveLength(5);
+  });
+});
+
+describe('theme membership', () => {
+  it('keeps every member for totals while showing at most five', () => {
+    const rising = [1, 2, 3, 4, 5, 6, 7].map((i) =>
+      row({ universeId: `t${i}`, avg7: 200, prior7: 100, tags: ['tycoon'] }),
+    );
+    const [theme] = groupThemes(rising, '7d');
+    expect(theme?.rows).toHaveLength(5);
+    expect(theme?.members).toHaveLength(7);
+    expect(theme?.players).toBe(1400);
+  });
+});
+
+describe('lastSeriesDay', () => {
+  it('ends completed series yesterday (UTC)', () => {
+    const at = new Date('2026-10-30T00:30:00Z');
+    expect(new Date(lastSeriesDay(at, false)).toISOString()).toBe('2026-10-30T00:00:00.000Z');
+    expect(new Date(lastSeriesDay(at, true)).toISOString()).toBe('2026-10-29T00:00:00.000Z');
   });
 });
 

@@ -83,7 +83,10 @@ export interface ThemeGroup<T> {
   change: number | null;
   games: number;
   players: number;
+  /** The best CARDS_PER_THEME, for display. */
   rows: T[];
+  /** Every rising game with the tag, for totals and series. */
+  members: T[];
 }
 
 /**
@@ -109,6 +112,7 @@ export function groupThemes<T extends TrendRow>(
         games: rows.length,
         players: Math.round(now),
         rows: rows.slice(0, CARDS_PER_THEME),
+        members: rows,
         score: growthScore(now, prior),
       };
     })
@@ -120,5 +124,6 @@ export function groupThemes<T extends TrendRow>(
       games: g.games,
       players: g.players,
       rows: g.rows,
+      members: g.members,
     }));
 }

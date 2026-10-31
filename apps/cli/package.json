@@ -1,8 +1,8 @@
 {
   "name": "@luaflow/cli",
-  "version": "0.1.0",
+  "version": "0.3.1",
   "private": true,
-  "description": "shipLua CLI: a local bridge so your AI tool can work in the open Studio place (shiplua-mcp), funnel setup for file-based projects, and shiplua update",
+  "description": "shipLua CLI: a terminal agent for your game (shiplua chat), a local bridge so your AI tool can work in the open Studio place (shiplua-mcp), funnel setup for file-based projects, and shiplua update",
   "type": "module",
   "bin": {
     "shiplua": "dist/shiplua.mjs",

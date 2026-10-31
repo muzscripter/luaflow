@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/queries';
+import { isTransient } from '@/lib/retry-policy';
 
 /** Renders children only for a signed-in user; otherwise sends them to log in. */
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -16,6 +17,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (me.data === null) {
       // Keep the query too, so links such as /app/studio?code=… survive signing in.
       router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
+      return;
+    }
+    if (me.data?.needsPolicyAcceptance) {
+      // Come back here afterwards (for example /app/cli?code=… while approving a CLI sign-in).
+      router.replace(
+        `/accept-policies?next=${encodeURIComponent(pathname + window.location.search)}`,
+      );
     }
   }, [me.data, pathname, router]);
 
@@ -35,8 +43,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (!me.data) {
-    return <FullPageLoading />;
+  if (!me.data || me.data.needsPolicyAcceptance) {
+    return isTransient(me.failureReason) ? (
+      <FullPageLoading label="Busy right now, retrying…" />
+    ) : (
+      <FullPageLoading />
+    );
   }
   return children;
 }

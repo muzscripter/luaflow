@@ -1,5 +1,4 @@
 import { FlaskConical } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states';
 import { cn } from '@/lib/cn';
 
 /*
@@ -50,16 +49,13 @@ export function ExperimentPreview() {
           <span aria-hidden className="size-1.5 rounded-full bg-ok" />
           Variant better
         </span>
-        <span className="text-2xs text-fg-3">50 / 50 · Day 1 retention · sample ratio OK</span>
-        <span className="ml-auto">
-          <DemoDataBadge />
-        </span>
+        <span className="text-2xs text-fg-2">50 / 50 · Day 1 retention · sample ratio OK</span>
       </div>
 
       <div className="scrollbar-thin overflow-x-auto">
         <table className="w-full min-w-[640px] text-[12.5px]">
           <thead>
-            <tr className="border-b border-line text-left text-2xs text-fg-4">
+            <tr className="border-b border-line text-left text-2xs text-fg-2">
               <th className="px-4 py-2 font-normal">Variant</th>
               <th className="px-2 py-2 font-normal">Players</th>
               <th className="px-2 py-2 font-normal">Day 1 retention (95%)</th>
@@ -85,7 +81,7 @@ export function ExperimentPreview() {
                   {variant.lift}
                 </td>
                 <td className="px-2 py-2.5 font-mono text-fg-2 tabular-nums">{variant.p}</td>
-                <td className="px-4 py-2.5 text-2xs text-fg-3">
+                <td className="px-4 py-2.5 text-2xs text-fg-2">
                   Payer conversion, error rate: {variant.guardrail === 'ok' ? 'no harm' : 'harmed'}
                 </td>
               </tr>
@@ -95,7 +91,7 @@ export function ExperimentPreview() {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2.5 text-xs text-fg-2">
-        <code className="font-mono text-2xs text-fg-3">
+        <code className="font-mono text-2xs text-fg-2">
           ShipLua:GetVariant(player, &quot;Tutorial&quot;, &quot;Control&quot;)
         </code>
         <span>

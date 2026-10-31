@@ -33,6 +33,7 @@ export {
 } from './redaction.js';
 export { verifyRobloxWebhookSignature, type WebhookVerificationResult } from './roblox-webhook.js';
 export { uuidv7 } from './uuid.js';
+export { hashIpAddress } from './ip-hash.js';
 export {
   TOTP_DIGITS,
   TOTP_PERIOD_SECONDS,

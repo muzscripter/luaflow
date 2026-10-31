@@ -1,6 +1,8 @@
 -- Talks to the shipLua API with HttpService. Studio asks you to allow the domain the first time.
 local HttpService = game:GetService("HttpService")
 
+local Config = require(script.Parent.Config)
+
 local Api = {}
 Api.__index = Api
 
@@ -37,6 +39,8 @@ function Api:request(method: string, path: string, body: any?, raw: boolean?): R
 	local token = self.getToken()
 	if token then
 		headers.Authorization = "Bearer " .. token
+		-- Lets the dashboard show which plugin version each Studio runs.
+		headers["x-shiplua-plugin"] = Config.version
 	end
 	local options: { [string]: any } = {
 		Url = self.baseUrl .. "/v1" .. path,

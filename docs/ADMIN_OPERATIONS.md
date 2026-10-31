@@ -58,7 +58,7 @@ allowed (`STRIPE_ALLOW_LIVE`), which needs the owner's approval.
 
 When invite-only is on, a new account (email or Roblox) needs one of:
 
-1. an invite from this page (`INV-XXXX-XXXX`, link `/signup?invite=…`),
+1. an invite from this page (`INV-XXXX-XXXX`, link `/signup#invite=…`; code is posted in the body),
 2. a member's referral code (`REF-XXXXXX`), or
 3. a pending studio invitation sent to that email, so studios can still bring in their team.
 

@@ -11,11 +11,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Monitor } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { AccessState } from '@/components/app/access-state';
 import { AiToolsPanel } from '@/components/app/ai-tools';
 import { AssistantSettingsPanel } from '@/components/app/assistant-settings';
 import { StudioInstallPanel, StudioSessionsPanel } from '@/components/app/studio-plugin';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { useSetupGate } from '@/components/app/setup-gate';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { StudioIcon } from '@/components/app/studio-icon';
@@ -29,6 +31,7 @@ import { Panel } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { AgentPersona } from '@/components/settings/agent-persona';
 import { AiDefaults } from '@/components/settings/ai-defaults';
+import { AiImprovementSettings } from '@/components/settings/ai-improvement';
 import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
 import { DeleteAccount } from '@/components/settings/delete-account';
@@ -41,7 +44,6 @@ import { formText } from '@/lib/form';
 const TABS = [
   { value: 'account', label: 'Account' },
   { value: 'studio', label: 'Studio' },
-  { value: 'billing', label: 'Billing' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
 ] as const;
@@ -57,6 +59,8 @@ function SettingsView() {
     if (billingRedirect) router.replace(`/app/${org.slug}/billing${window.location.hash}`);
   }, [billingRedirect, org.slug, router]);
   const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'account';
+  // Notifications and AI are studio settings; the two-step gate holds those calls back.
+  const gated = useSetupGate().blocked && (tab === 'notifications' || tab === 'ai');
   if (billingRedirect) return null;
   return (
     <>
@@ -96,9 +100,12 @@ function SettingsView() {
               <AiToolsPanel />
             </>
           ) : null}
-          {tab === 'notifications' ? <NotificationSettings /> : null}
-          {tab === 'ai' ? (
+          {gated ? <AccessState reason="mfa_required" /> : null}
+          {tab === 'notifications' && !gated ? <NotificationSettings /> : null}
+          {tab === 'ai' && !gated ? (
             <>
+              <AiToolsPanel />
+              <AiImprovementSettings />
               <AiDefaults />
               <AgentPersona />
               <PlanSettingsPanel />
@@ -326,8 +333,11 @@ function StudioIconField() {
   );
 }
 
+const SESSIONS_SHOWN = 5;
+
 function Sessions() {
   const { csrfToken } = useOrg();
+  const [all, setAll] = useState(false);
   const sessions = useSessions();
   const queryClient = useQueryClient();
   const revoke = useMutation({
@@ -343,16 +353,25 @@ function Sessions() {
       >
         <QueryState query={sessions} loading={<LoadingState />}>
           {(items) => (
-            <ul className="divide-y divide-line">
-              {items.map((session) => (
-                <SessionRow
-                  key={session.id}
-                  session={session}
-                  pending={revoke.isPending && revoke.variables === session.id}
-                  onRevoke={() => revoke.mutate(session.id)}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-line">
+                {(all ? items : items.slice(0, SESSIONS_SHOWN)).map((session) => (
+                  <SessionRow
+                    key={session.id}
+                    session={session}
+                    pending={revoke.isPending && revoke.variables === session.id}
+                    onRevoke={() => revoke.mutate(session.id)}
+                  />
+                ))}
+              </ul>
+              {items.length > SESSIONS_SHOWN ? (
+                <div className="border-t border-line px-4 py-2">
+                  <Button variant="ghost" size="sm" onClick={() => setAll((v) => !v)}>
+                    {all ? 'Show fewer' : `Show all (${items.length})`}
+                  </Button>
+                </div>
+              ) : null}
+            </>
           )}
         </QueryState>
       </Panel>

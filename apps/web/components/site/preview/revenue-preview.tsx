@@ -1,6 +1,7 @@
-import { DemoDataBadge } from '@/components/states';
+import { Coins, TrendingUp, Users } from 'lucide-react';
 import { CountUp } from '@/components/site/fx/count-up';
 import { cn } from '@/lib/cn';
+import { Delta, Kpi } from './delta';
 
 /*
  * "Robux": the Monetization page as the app lays it out. Revenue numbers on top, then Robux per
@@ -20,15 +21,24 @@ const TILES = [
     value: 47_300_000,
     format: 'compact',
     prefix: 'R$ ',
-    delta: '+22%',
+    delta: '22%',
+    icon: Coins,
   },
-  { label: 'Payer conversion', value: 2.6, format: 'percent', prefix: '', delta: '+0.4' },
+  {
+    label: 'Payer conversion',
+    value: 2.6,
+    format: 'percent',
+    prefix: '',
+    delta: '0.4',
+    icon: Users,
+  },
   {
     label: 'Revenue per daily player',
     value: 0.79,
     format: 'decimal',
     prefix: 'R$ ',
-    delta: '+11%',
+    delta: '11%',
+    icon: TrendingUp,
   },
 ] as const;
 
@@ -94,19 +104,21 @@ export function RevenuePreview() {
     >
       <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
         <span className="text-[13px] font-medium text-fg">Monetization</span>
-        <span className="text-2xs text-fg-3">Robux earned and the share of players who pay</span>
-        <span className="ml-auto">
-          <DemoDataBadge />
+        <span className="hidden text-2xs text-fg-2 sm:inline">
+          Robux earned and the share of players who pay
         </span>
       </div>
-      <div className="grid grid-cols-1 border-b border-line sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 border-b border-line sm:grid-cols-3 sm:gap-0">
         {TILES.map((tile, index) => (
           <div
             key={tile.label}
             className="border-line px-4 py-3 [&:not(:first-child)]:border-t sm:[&:not(:first-child)]:border-t-0 sm:[&:not(:first-child)]:border-l"
           >
-            <p className="text-2xs text-fg-3">{tile.label}</p>
-            <p className="mt-1 flex items-baseline gap-1.5">
+            <Kpi
+              icon={tile.icon}
+              label={tile.label}
+              delta={<Delta value={tile.delta} direction="up" />}
+            >
               <span className="text-xl font-semibold tracking-[-0.02em] text-fg tabular-nums">
                 {tile.prefix}
                 <CountUp
@@ -117,13 +129,12 @@ export function RevenuePreview() {
                   duration={1800}
                 />
               </span>
-              <span className="text-xs text-ok">{tile.delta}</span>
-            </p>
+            </Kpi>
           </div>
         ))}
       </div>
       <div className="px-4 pt-3 pb-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-fg-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-fg-2">
           <span className="text-[12.5px] text-fg-2">Revenue and payer conversion</span>
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="size-2 rounded-sm bg-[#2f5bff]" />

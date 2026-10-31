@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessState } from '@/components/app/access-state';
 import {
   EXPERIMENT_METRICS,
   type ExperimentDto,
@@ -12,7 +13,7 @@ import { useState, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody } from '@/components/app/page-header';
-import { PermissionDeniedState } from '@/components/states';
+
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { Panel, Tag } from '@/components/ui/misc';
@@ -225,7 +226,7 @@ export function ExperimentWizard({
   if (!can('experiment.manage')) {
     return (
       <PageBody width="wide">
-        <PermissionDeniedState action="create or edit experiments" />
+        <AccessState reason="role" action="create or edit experiments" />
       </PageBody>
     );
   }
@@ -596,7 +597,7 @@ function Variants({ draft, set, issues }: StepProps) {
         </Field>
         <div className="flex items-center gap-2">
           <span
-            className={cn('text-xs tabular-nums', total === 100 ? 'text-fg-3' : 'text-warn')}
+            className={cn('text-xs tabular-nums', total === 100 ? 'text-fg-3' : 'text-status-warn')}
             aria-live="polite"
           >
             Total {total}%

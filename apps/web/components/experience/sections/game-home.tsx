@@ -8,7 +8,6 @@ import { useOrg } from '@/components/app/org-context';
 import { PageBody } from '@/components/app/page-header';
 import type { InsightMetricId } from '@luaflow/contracts';
 import { pageWidth } from '@/components/app/page-header';
-import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
 import { AnomalyList } from '@/components/analytics/anomalies-page';
 import { AdReadiness } from '@/components/insights/ads';
@@ -19,6 +18,7 @@ import { PinButton } from '@/components/library/pin-button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { CardSpotlight } from '@/components/ui/card-spotlight';
+import { SoftGlow } from '@/components/ui/soft-glow';
 import { SegmentedTabs, type SegmentedTab } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
 import { useExperience } from '../experience-context';
@@ -142,7 +142,9 @@ function GameHeader({ connected }: { connected: boolean }) {
                 <dt className="text-fg-3">Universe</dt>
                 <dd className="font-mono text-fg-2">{project.robloxUniverseId ?? 'Not linked'}</dd>
               </div>
-              {project.status === 'ARCHIVED' ? <dd className="text-warn">Archived</dd> : null}
+              {project.status === 'ARCHIVED' ? (
+                <dd className="text-status-warn">Archived</dd>
+              ) : null}
             </dl>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -310,7 +312,7 @@ function ConnectGame() {
         aria-labelledby="connect-game-title"
         className="isolate overflow-hidden rounded-xl border-0 p-6 shadow-panel sm:p-8 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-20"
       >
-        <AppWaves className="h-56 opacity-70" />
+        <SoftGlow className="h-56" strength={14} />
         <h2 id="connect-game-title" className="text-lg font-semibold tracking-[-0.01em]">
           Let’s get your game connected
         </h2>

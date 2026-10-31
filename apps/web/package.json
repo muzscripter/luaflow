@@ -21,6 +21,7 @@
     "@luaflow/billing": "workspace:*",
     "@luaflow/contracts": "workspace:*",
     "@luaflow/guardian": "workspace:*",
+    "@luaflow/observability": "workspace:*",
     "@luaflow/playbook": "workspace:*",
     "@luaflow/policy": "workspace:*",
     "@react-three/fiber": "9.8.2",

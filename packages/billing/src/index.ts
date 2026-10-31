@@ -14,4 +14,7 @@ export * from './free-audit.js';
 export * from './notices.js';
 export * from './account-limits.js';
 export * from './roblox-oauth-users.js';
+export * from './ai-access.js';
+export * from './plan-cards.js';
+export * from './cli-ai.js';
 export * from './exposed-invites.js';

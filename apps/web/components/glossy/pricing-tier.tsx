@@ -5,7 +5,8 @@ import { cn } from '@/lib/cn';
 
 /*
  * Pricing card in the style muz liked (Vetra / 21st): big price, one-line pitch, a full-width
- * button, then "Includes". The featured card gets a brand-blue rim, a blue light in its corner and
+ * button, the plan's key limits, then what it adds to the plan below ("Everything in Pro, plus").
+ * What a plan lacks is shown once, in the compare table under the cards. The featured card gets a brand-blue rim, a blue light in its corner and
  * the blue button; the others get a white button. Pass `price={null}` for a plan that isn't priced.
  */
 export function PricingTier({
@@ -16,7 +17,9 @@ export function PricingTier({
   cta,
   note,
   status,
-  features,
+  keyLimits,
+  addsLabel,
+  adds,
   featured = false,
   className,
 }: {
@@ -28,7 +31,11 @@ export function PricingTier({
   note?: string;
   /** A real state such as "Available now" or "Planned". */
   status?: string;
-  features: ReactNode[];
+  /** Games, AI credits and Market opportunities, worded alike on every card. */
+  keyLimits: string[];
+  /** "Includes" on the first plan, "Everything in <plan below>, plus" on the others. */
+  addsLabel: string;
+  adds: ReactNode[];
   featured?: boolean;
   className?: string;
 }) {
@@ -81,7 +88,7 @@ export function PricingTier({
           </>
         )}
       </p>
-      <p className="mt-4 min-h-12 text-sm leading-6 text-fg-2">{pitch}</p>
+      <p className="mt-4 min-h-18 text-sm leading-6 text-fg-2">{pitch}</p>
       <Link
         href={cta.href}
         className={cn(
@@ -94,15 +101,29 @@ export function PricingTier({
         {cta.label}
       </Link>
       {note ? <p className="mt-3 text-center text-xs text-fg-2">{note}</p> : null}
-      <p className="mt-8 text-sm font-medium text-fg">Includes:</p>
-      <ul className="mt-4 space-y-3">
-        {features.map((feature, index) => (
-          <li key={index} className="flex items-start gap-3 text-sm leading-6 text-fg-2">
-            <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-fg" />
-            <span>{feature}</span>
+      <ul className="mt-8 space-y-2 border-t border-white/[0.06] pt-6">
+        {keyLimits.map((line) => (
+          <li key={line} className="text-sm font-medium leading-6 text-fg tabular-nums">
+            {line}
           </li>
         ))}
       </ul>
+      {adds.length > 0 ? (
+        <>
+          <p className="mt-6 text-xs text-fg-3">{addsLabel}</p>
+          <ul className="mt-3 space-y-2.5">
+            {adds.map((item, index) => (
+              <li key={index} className="flex items-start gap-3 text-sm leading-6 text-fg-2">
+                <Check
+                  aria-hidden
+                  className="mt-1 size-3.5 shrink-0 text-[var(--color-brand,#2f5bff)]"
+                />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </article>
   );
 }

@@ -79,6 +79,8 @@ export interface BridgeOptions {
   pollWaitMs?: number;
   /** Extra fields for the plugin on every poll (CLI version, an update that is ready). */
   info?: () => Record<string, unknown>;
+  /** Called on every poll with the plugin version it reported. */
+  onPluginVersion?: (version: string | null) => void;
 }
 
 export class Bridge {
@@ -207,6 +209,7 @@ export class Bridge {
       project: typeof body.project === 'string' ? body.project.slice(0, 100) : null,
       lastSeen: this.clock(),
     };
+    this.options.onPluginVersion?.(this.plugin.version);
     if (this.waiting) {
       // A newer poll replaces an older one (Studio restarted the loop).
       clearTimeout(this.waiting.timer);

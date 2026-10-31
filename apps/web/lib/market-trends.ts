@@ -28,6 +28,14 @@ export function gameGrowth(
   return basisNote('24h', weeklyInDays);
 }
 
+/**
+ * "Early" on a trend card: the rise began within the last week (stage emerging), or there is no
+ * comparable week yet and the growth is day over day. Both come from computed stats, not the AI.
+ */
+export function isEarlyTrend(card: { stage: TrendStage; basis: Basis }): boolean {
+  return card.stage === 'emerging' || card.basis === '24h';
+}
+
 export const STAGE_LABEL: Record<TrendStage, string> = {
   emerging: 'Emerging',
   growing: 'Growing',

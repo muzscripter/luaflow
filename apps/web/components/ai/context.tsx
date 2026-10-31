@@ -85,7 +85,7 @@ export function ContextUsage({
                     <div
                       className={cn(
                         'h-full rounded-full',
-                        share >= 0.9 ? 'bg-danger' : share >= 0.7 ? 'bg-warn' : 'bg-brand',
+                        share >= 0.9 ? 'bg-danger' : share >= 0.7 ? 'bg-status-warn' : 'bg-brand',
                       )}
                       style={{ width: `${Math.max(share * 100, 1)}%` }}
                     />

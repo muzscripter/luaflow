@@ -1,5 +1,6 @@
 import {
   AgentsService,
+  CliChatService,
   createAgentModel,
   createModelRoster,
   type AgentModel,
@@ -26,6 +27,7 @@ import {
   AccessService,
   AccountLimits,
   BillingService,
+  CliAiService,
   CreditsService,
   FreeAuditService,
   StaffAccess,
@@ -50,6 +52,7 @@ import {
   AccountErasureService,
   IdentityService,
   MfaService,
+  PolicyService,
   RobloxSignIn,
   SocialSignInService,
   PasskeyService,
@@ -91,7 +94,7 @@ import {
   ProjectsService,
   type GameLookup,
 } from '@luaflow/projects';
-import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
+import { AgentTokenService, CliLoginService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
 import { InboxService, TrustService, postInboxNotice } from '@luaflow/trust';
@@ -125,6 +128,7 @@ import {
 } from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
+import { PolicyGuard } from './common/policy.guard.js';
 import { LiveEvents } from './common/live-events.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
@@ -148,6 +152,8 @@ import {
   MARKET_WATCH,
   LIVE_STATS,
   AGENT_TOKENS,
+  CLI_LOGIN,
+  CLI_CHAT,
   AGENTS,
   CREDITS,
   BILLING,
@@ -178,6 +184,7 @@ import {
   CONNECTIONS,
   DATABASE,
   IDENTITY,
+  POLICIES,
   SOCIAL,
   PASSKEYS,
   LOGGER,
@@ -194,6 +201,7 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
+import { CliModule } from './modules/cli/cli.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { LiveModule } from './modules/live/live.module.js';
@@ -329,6 +337,8 @@ class CoreModule {
               markup: deps.config.billing.creditMarkup,
               maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
               freeAuditAllowance: deps.config.billing.freeAuditAllowance,
+              aiTerms: deps.config.billing.aiTerms,
+              setupCredits: true,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -338,7 +348,7 @@ class CoreModule {
           useFactory: (): StripePort | null => {
             const stripeConfig = deps.config.billing.stripe;
             if (deps.stripe !== undefined) return deps.stripe;
-            return stripeConfig ? new StripeHttp(stripeConfig.secretKey) : null;
+            return stripeConfig ? new StripeHttp(stripeConfig.secretKey, fetch, deps.logger) : null;
           },
         },
         {
@@ -425,6 +435,7 @@ class CoreModule {
               freeAuditAllowance: deps.config.billing.freeAuditAllowance,
               demoEnabled: deps.config.billing.demoEnabled,
               demoDurationDays: deps.config.billing.demoDurationDays,
+              aiTerms: deps.config.billing.aiTerms,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
               notices: postInboxNotice,
@@ -439,6 +450,38 @@ class CoreModule {
           },
         },
         {
+          provide: CLI_CHAT,
+          inject: [ORGS, CREDITS],
+          useFactory: (orgs: OrgsService, credits: CreditsService) => {
+            const model =
+              deps.agentModel !== undefined
+                ? deps.agentModel
+                : createAgentModel(
+                    { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                    deps.config.nodeEnv,
+                  );
+            const access = new CliAiService(deps.db, credits, orgs, {
+              aiTerms: deps.config.billing.aiTerms,
+              hostedModel: model?.model ?? null,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            const chat = new CliChatService(deps.db, {
+              authorizer: orgs,
+              access,
+              meter: credits,
+              model,
+              roster: createModelRoster(
+                { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                deps.config.nodeEnv,
+                model,
+              ),
+              modelAccessForOrg: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
+            });
+            return { access, chat };
+          },
+        },
+        {
           provide: MFA,
           inject: [AUDIT_LOG],
           useFactory: (audit: AuditLogService) =>
@@ -450,14 +493,31 @@ class CoreModule {
             ),
         },
         {
+          provide: POLICIES,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new PolicyService(deps.db, audit, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              ...(deps.config.policyIpHashPepper
+                ? { ipHashPepper: deps.config.policyIpHashPepper }
+                : {}),
+            }),
+        },
+        {
           provide: IDENTITY,
-          inject: [AUDIT_LOG, MFA, ACCESS],
-          useFactory: (audit: AuditLogService, mfa: MfaService, access: AccessService) =>
+          inject: [AUDIT_LOG, MFA, ACCESS, POLICIES],
+          useFactory: (
+            audit: AuditLogService,
+            mfa: MfaService,
+            access: AccessService,
+            policies: PolicyService,
+          ) =>
             new IdentityService(deps.db, audit, {
               sessionTtlDays: deps.config.session.ttlDays,
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
               signupGate: access,
+              policies,
               loginAlerts: new MailLoginAlertNotifier(deps.mailer, deps.config.appUrl),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -877,6 +937,15 @@ class CoreModule {
             }),
         },
         {
+          provide: CLI_LOGIN,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new CliLoginService(deps.db, audit, orgs, {
+              webBaseUrl: deps.config.appUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
           provide: MCP,
           inject: [
             WORK,
@@ -1164,6 +1233,8 @@ class CoreModule {
             service = new AgentsService(deps.db, audit, orgs, {
               model,
               roster: createModelRoster(settings, deps.config.nodeEnv, model),
+              modelAccessForOrg: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               tools: buildTools(
                 {
                   work,
@@ -1256,6 +1327,7 @@ class CoreModule {
         AUDIT_LOG,
         SYSTEM_LOG,
         IDENTITY,
+        POLICIES,
         MFA,
         SOCIAL,
         PASSKEYS,
@@ -1289,9 +1361,11 @@ class CoreModule {
         MARKET_LOOKUP,
         LIVE_STATS,
         AGENT_TOKENS,
+        CLI_LOGIN,
         AGENTS,
         CREDITS,
         BILLING,
+        CLI_CHAT,
         PLATFORM_ADMIN,
         ACCOUNT_ERASURE,
         ACCESS,
@@ -1330,6 +1404,7 @@ export class AppModule {
         StudioModule,
         LiveModule,
         McpModule,
+        CliModule,
         AgentsModule,
         BillingModule,
         AdminModule,
@@ -1347,6 +1422,7 @@ export class AppModule {
       ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_GUARD, useClass: PolicyGuard },
         { provide: APP_GUARD, useClass: GameAccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

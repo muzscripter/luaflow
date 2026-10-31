@@ -186,7 +186,11 @@ export function propose(bridge: Bridge, options: ProposeOptions): Promise<unknow
   );
 }
 
-export function studioTools(bridge: Bridge): LocalTool[] {
+/** `cliUpdate` returns a sentence when a newer shiplua is out, for the AI to pass on. */
+export function studioTools(
+  bridge: Bridge,
+  cliUpdate: () => string | null = () => null,
+): LocalTool[] {
   const read = (tool: string, args: Record<string, unknown> = {}) =>
     bridge.call(tool, args, READ_TIMEOUT);
   return [
@@ -194,7 +198,7 @@ export function studioTools(bridge: Bridge): LocalTool[] {
       name: 'studio_status',
       title: 'Studio status',
       description:
-        'Whether the shipLua plugin in Roblox Studio is connected to this bridge, the open place, the plugin version, whether it is signed in to shipLua, and the approval mode the person chose (manual, accept_edits, plan, auto). Call it first.',
+        'Whether the shipLua plugin in Roblox Studio is connected to this bridge, the open place, the plugin version, whether it is signed in to shipLua, the approval mode the person chose (manual, accept_edits, plan, auto), and cliUpdate when a newer shiplua is out (tell the person once). Call it first.',
       inputSchema: objectSchema({}),
       readOnly: true,
       run: () => {
@@ -206,6 +210,7 @@ export function studioTools(bridge: Bridge): LocalTool[] {
           signedInToShipLua: state.signedIn,
           experience: state.project,
           approvalMode: state.mode,
+          cliUpdate: cliUpdate(),
           note: state.connected
             ? 'Changes go through propose_changes; the person approves them in the shipLua panel unless their mode says otherwise.'
             : 'Not connected: in Studio open the shipLua panel › Agent › Connect AI tools and enter the code "shiplua bridge" shows.',
@@ -283,7 +288,7 @@ export function studioTools(bridge: Bridge): LocalTool[] {
       name: 'lint_place',
       title: 'Check the place',
       description:
-        "Runs shipLua's Guardian check on the open place's scripts (data loss, purchase handling, remote abuse, leaks) and returns the findings, most serious first. Needs the plugin to be signed in to shipLua.",
+        "Runs shipLua's code review on the open place's scripts (data loss, purchase handling, remote abuse, leaks) and returns the findings, most serious first. Needs the plugin to be signed in to shipLua.",
       inputSchema: objectSchema({}),
       readOnly: true,
       run: () => bridge.call('lint', {}, 90_000),

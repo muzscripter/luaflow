@@ -1,3 +1,4 @@
+import type { Logger } from '@luaflow/observability';
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import type { ConnectionsService } from '@luaflow/connections';
@@ -39,7 +40,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { CONFIG, CONNECTIONS, ORGS } from '../../common/tokens.js';
+import { CONFIG, CONNECTIONS, LOGGER, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { authRateLimit } from '../auth/auth-rate-limit.js';
 import { serviceStatus } from './service-status.js';
@@ -52,6 +53,7 @@ export class ConnectionsController {
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(CONNECTIONS) private readonly connections: ConnectionsService,
     @Inject(CONFIG) private readonly config: AppConfig,
+    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
   @Get('orgs/:orgId/connections')
@@ -122,10 +124,26 @@ export class ConnectionsController {
     let target = '/login?next=%2Fapp';
     if (auth) {
       try {
-        target = (await this.connections.completeOAuth(auth.user.id, auth.sessionId, query, meta))
-          .redirectTo;
-      } catch {
-        target = '/app?connection_error=failed';
+        const result = await this.connections.completeOAuth(
+          auth.user.id,
+          auth.sessionId,
+          query,
+          meta,
+        );
+        target = result.redirectTo;
+        // Code and flow id only: never the query string, which carries the code and state.
+        if (result.error) {
+          this.logger.warn(
+            { code: result.error.code, flowId: result.error.flowId },
+            'Roblox connection did not complete',
+          );
+        }
+      } catch (error) {
+        this.logger.warn(
+          { code: 'exchange_failed', err: error instanceof Error ? error.name : 'unknown' },
+          'Roblox connection failed',
+        );
+        target = '/app?connection_error=exchange_failed';
       }
     }
     // Back to the host the flow started on; otherwise the app, never the API host.
