@@ -1,5 +1,5 @@
 import type { BillingPlan } from '@luaflow/db';
-import { aiTermsFor, type AiTermsOverrides } from './ai-access.js';
+import { aiBenefitRows, aiTermsFor, type AiTermsOverrides } from './ai-access.js';
 import { PLAN_RANK, PLANS, planById, type PlanDefinition } from './catalog.js';
 
 /**
@@ -47,4 +47,99 @@ export function notIncluded(id: BillingPlan, aiTerms: AiTermsOverrides = {}): st
   return COMPARED_FEATURES.filter(
     (feature) => !feature.has(plan, aiTerms) && higher.some((other) => feature.has(other, aiTerms)),
   ).map((feature) => feature.label);
+}
+
+type Value = string | boolean;
+type Row = { key: string; label: string; values: Record<BillingPlan, Value> };
+
+const perPlan = (value: (plan: PlanDefinition) => Value): Record<BillingPlan, Value> =>
+  Object.fromEntries(PLANS.map((plan) => [plan.id, value(plan)])) as Record<BillingPlan, Value>;
+
+/**
+ * The pricing page's compare table: every plan on every row, so what a plan lacks shows as a
+ * dash in one place instead of a list on each card. Built from the same limits, extras and
+ * hosted-AI terms the server enforces, so AI_PLAN_TERMS changes it too.
+ */
+export function planComparison(aiTerms: AiTermsOverrides = {}): { title: string; rows: Row[] }[] {
+  const ai = Object.fromEntries(aiBenefitRows(aiTerms).map((row) => [row.key, row]));
+  const fromAi = (key: string, label?: string): Row[] => {
+    const row = ai[key];
+    if (!row) return [];
+    // "Included" / "—" read better as a check or a dash in a table.
+    const values = perPlan((plan) => {
+      const text = row.values[plan.id];
+      return text === 'Included' ? true : text === '—' ? false : text;
+    });
+    return [{ key, label: label ?? row.label, values }];
+  };
+  const scope = (plan: PlanDefinition) => planKeyLimits(plan.id, aiTerms)[0] ?? '';
+  return [
+    {
+      title: 'Usage',
+      rows: [
+        { key: 'scope', label: 'Games and studios', values: perPlan(scope) },
+        {
+          key: 'credits',
+          label: 'AI credits a month',
+          values: perPlan((plan) =>
+            aiTermsFor(plan.id, aiTerms).monthlyCredits.toLocaleString('en-US'),
+          ),
+        },
+        ...fromAi('setup_credit'),
+        ...fromAi('spend_cap'),
+      ],
+    },
+    {
+      title: 'Market',
+      rows: [
+        {
+          key: 'market_opportunities',
+          label: 'Market opportunities',
+          values: perPlan(({ limits }) =>
+            limits.marketOpportunities === null ? 'All' : `Top ${limits.marketOpportunities}`,
+          ),
+        },
+        {
+          key: 'market_filters',
+          label: 'Advanced Market filters',
+          values: perPlan(({ limits }) => limits.marketFinderAdvanced),
+        },
+        {
+          key: 'market_intel',
+          label: 'Full Market intelligence',
+          values: perPlan(({ limits }) => limits.marketIntelFull),
+        },
+      ],
+    },
+    {
+      title: 'AI and agents',
+      rows: [
+        ...fromAi('hosted_models'),
+        ...fromAi('cli_chat', 'shiplua chat in your terminal'),
+        ...fromAi('own_ai'),
+        {
+          key: 'scheduled_agents',
+          label: 'Scheduled agents',
+          values: perPlan((plan) => plan.extras.scheduledAgents),
+        },
+        {
+          key: 'free_reviews',
+          label: 'Free AI code reviews',
+          values: perPlan(({ limits }) =>
+            limits.freeAuditCredits > 0 ? String(limits.freeAuditCredits) : false,
+          ),
+        },
+      ],
+    },
+    {
+      title: 'Support',
+      rows: [
+        {
+          key: 'priority_support',
+          label: 'Priority support',
+          values: perPlan((plan) => plan.extras.prioritySupport),
+        },
+      ],
+    },
+  ];
 }

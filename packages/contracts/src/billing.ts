@@ -72,11 +72,19 @@ export interface BillingCatalogDto {
   holdEstimates: Record<MeterPurposeDto, number>;
   /** The AI table on the pricing page, one row per benefit; built from server config. */
   aiBenefits: AiBenefitRowDto[];
+  /** The pricing page's compare table, grouped; built from the plan config. Absent from older APIs. */
+  comparison?: PlanComparisonSectionDto[];
   /** Server default for free AI-review runs on Individual; may override plan.limits. */
   freeAuditAllowance: number;
   /** Limited demo is available as a separate experience from Early Access. */
   demoEnabled: boolean;
   earlyAccess: true;
+}
+
+/** One group of the compare table. A value is text, or true / false for included / not included. */
+export interface PlanComparisonSectionDto {
+  title: string;
+  rows: { key: string; label: string; values: Record<BillingPlanId, string | boolean> }[];
 }
 
 export interface AiBenefitRowDto {

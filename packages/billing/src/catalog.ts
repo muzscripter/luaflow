@@ -15,7 +15,8 @@ export interface PlanDefinition {
   /**
    * What the plan is for, benefit first, in the words shown on the plan cards. Limits (games,
    * credits, Market opportunities) are not repeated here; `planKeyLimits` (plan-cards.ts) words them the same
-   * way for every plan.
+   * way for every plan. Each paid plan lists only what it adds to the plan below it; the cards
+   * say "Everything in <plan below>, plus".
    */
   highlights: readonly string[];
   limits: PlanLimits;
@@ -95,9 +96,8 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 1_000,
     summary: 'For a solo developer who uses the assistant most days.',
     highlights: [
-      'shipLua CLI and shiplua chat, on your own AI key or shipLua credits',
+      'Sonnet on shipLua credits, as well as Haiku',
       'Advanced Market filters to find rising games first',
-      'Everything in Individual',
     ],
     limits: {
       maxGames: 5,
@@ -120,7 +120,7 @@ export const PLANS: readonly PlanDefinition[] = [
     highlights: [
       'Scheduled agents that keep working for your team',
       'Full Market intelligence: hourly data, similar games and charts',
-      'Everything in Pro',
+      'Every hosted model on shipLua credits',
     ],
     limits: {
       maxGames: null,
@@ -140,12 +140,7 @@ export const PLANS: readonly PlanDefinition[] = [
     priceUsdMonthly: 99,
     monthlyCredits: 8_000,
     summary: 'For studios that run agents across several experiences.',
-    highlights: [
-      'Scheduled agents across all your experiences',
-      'Full Market intelligence',
-      'Priority support from the shipLua team',
-      'Everything in Pro Plus',
-    ],
+    highlights: ['Priority support from the shipLua team'],
     limits: {
       maxGames: null,
       maxStudios: null,

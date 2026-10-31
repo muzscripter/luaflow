@@ -42,7 +42,6 @@ describe('buildPublicCatalog', () => {
         'Advanced Market filters',
         'Full Market intelligence',
         'Scheduled agents',
-        'shipLua CLI and shiplua chat',
         'Priority support',
       ],
       CREATOR: ['Full Market intelligence', 'Scheduled agents', 'Priority support'],
@@ -93,10 +92,66 @@ describe('buildPublicCatalog', () => {
   });
 
   it('follows AI_PLAN_TERMS for the credits and CLI rows', () => {
-    const free = buildPublicCatalog({
-      aiTerms: { FREE: { cliChat: true, monthlyCredits: 250 } },
-    }).plans.find((plan) => plan.id === 'FREE');
+    const catalog = buildPublicCatalog({
+      aiTerms: { FREE: { cliChat: false, monthlyCredits: 250 } },
+    });
+    const free = catalog.plans.find((plan) => plan.id === 'FREE');
     expect(free?.keyLimits).toContain('250 AI credits a month');
-    expect(free?.notIncluded).not.toContain('shipLua CLI and shiplua chat');
+    expect(free?.notIncluded).toContain('shipLua CLI and shiplua chat');
+    const rows = catalog.comparison?.flatMap((section) => section.rows) ?? [];
+    expect(rows.find((row) => row.key === 'credits')?.values.FREE).toBe('250');
+    expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe('With your own key');
+  });
+
+  it('builds a compare table with every plan on every row, from the plan config', () => {
+    const sections = buildPublicCatalog().comparison ?? [];
+    expect(sections.map((section) => section.title)).toEqual([
+      'Usage',
+      'Market',
+      'AI and agents',
+      'Support',
+    ]);
+    const rows = Object.fromEntries(
+      sections.flatMap((section) => section.rows).map((row) => [row.key, row.values]),
+    );
+    for (const values of Object.values(rows)) {
+      expect(Object.keys(values)).toEqual(PLANS.map((plan) => plan.id));
+    }
+    expect(rows.scope).toEqual({
+      FREE: '1 game, 1 studio',
+      CREATOR: '5 games across up to 3 studios',
+      STUDIO: 'Unlimited games and studios',
+      STUDIO_PRO: 'Unlimited games and studios',
+    });
+    expect(rows.market_filters).toEqual({
+      FREE: false,
+      CREATOR: true,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
+    expect(rows.market_intel).toEqual({
+      FREE: false,
+      CREATOR: false,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
+    expect(rows.scheduled_agents).toEqual({
+      FREE: false,
+      CREATOR: false,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
+    expect(rows.priority_support).toEqual({
+      FREE: false,
+      CREATOR: false,
+      STUDIO: false,
+      STUDIO_PRO: true,
+    });
+    expect(rows.cli_chat).toEqual({ FREE: true, CREATOR: true, STUDIO: true, STUDIO_PRO: true });
+    expect(rows.setup_credit?.CREATOR).toBe(false);
+    // Each paid plan's highlights are only what it adds, never "Everything in …".
+    for (const plan of PLANS) {
+      expect(plan.highlights.some((line) => /^Everything in/.test(line))).toBe(false);
+    }
   });
 });

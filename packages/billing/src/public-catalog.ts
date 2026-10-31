@@ -10,7 +10,7 @@ import {
   TRIAL_DAYS,
 } from './catalog.js';
 import { aiBenefitRows, aiTermsFor, type AiTermsOverrides } from './ai-access.js';
-import { notIncluded, planKeyLimits } from './plan-cards.js';
+import { notIncluded, planComparison, planKeyLimits } from './plan-cards.js';
 import { entitlementsForPlan } from './entitlements.js';
 import { HOLD_CREDITS } from './pricing.js';
 
@@ -70,6 +70,7 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
     },
     holdEstimates: { ...HOLD_CREDITS },
     aiBenefits: aiBenefitRows(options.aiTerms),
+    comparison: planComparison(options.aiTerms),
     freeAuditAllowance,
     demoEnabled: options.demoEnabled === true,
     earlyAccess: true,
