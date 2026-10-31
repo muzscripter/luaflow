@@ -68,8 +68,14 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { path: '/team', label: 'Team', icon: Users },
       { path: '/integrations', label: 'Integrations', icon: Cable },
       { path: '/logs', label: 'Logs', icon: ScrollText },
-      { path: '/billing', label: 'Plan and billing', icon: CreditCard },
+    ],
+  },
+  {
+    // The one Billing entry. /billing is unchanged; only where it sits in the menu moved.
+    label: 'Settings',
+    items: [
       { path: '/settings', label: 'Settings', icon: Settings },
+      { path: '/billing', label: 'Plan and billing', icon: CreditCard },
     ],
   },
 ];
