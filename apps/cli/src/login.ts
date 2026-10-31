@@ -136,8 +136,9 @@ export async function logout(config: CliConfig, fetcher: Fetch = fetch): Promise
     );
     return 0;
   }
+  let revoked: boolean;
   try {
-    await fetcher(`${config.site}/v1/cli/logout`, {
+    const response = await fetcher(`${config.site}/v1/cli/logout`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${saved.token}`,
@@ -145,9 +146,14 @@ export async function logout(config: CliConfig, fetcher: Fetch = fetch): Promise
       },
       signal: AbortSignal.timeout(20_000),
     });
+    // 401: the token was already revoked or expired, so there is nothing left to revoke.
+    revoked = response.ok || response.status === 401;
   } catch {
+    revoked = false;
+  }
+  if (!revoked) {
     warn(
-      'Could not reach shipLua to revoke the token; it is removed here. Revoke it in Settings › AI tools.',
+      'shipLua could not revoke the token; it is removed here. Revoke it in Settings › AI tools.',
     );
   }
   forgetLogin(config.home);

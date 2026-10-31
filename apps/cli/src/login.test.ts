@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readConfig } from './config.js';
 import { credentialsPath, readLogin, saveLogin } from './credentials.js';
-import { deviceLogin } from './login.js';
+import { deviceLogin, logout } from './login.js';
 
 const SITE = 'https://shiplua.test';
 
@@ -101,6 +101,28 @@ describe('deviceLogin', () => {
       )) as typeof fetch;
     expect(await deviceLogin(config, { fetcher, sleep: () => Promise.resolve() })).toBe(false);
     expect(config.token).toBeNull();
+    expect(readLogin(dir, SITE)).toBeNull();
+  });
+});
+
+describe('logout', () => {
+  it('warns when shipLua could not revoke the token', async () => {
+    const dir = home();
+    saveLogin(dir, { site: SITE, token: 'shiplua_saved', org: '', user: '' });
+    const config = readConfig({ SHIPLUA_HOME: dir, SHIPLUA_URL: SITE });
+    const warned: string[] = [];
+    const write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((text: string) => {
+      warned.push(text);
+      return true;
+    });
+    try {
+      const fetcher = (() => Promise.resolve(json({}, 500))) as unknown as typeof fetch;
+      expect(await logout(config, fetcher)).toBe(0);
+    } finally {
+      process.stderr.write = write;
+    }
+    expect(warned.join('')).toMatch(/could not revoke/);
     expect(readLogin(dir, SITE)).toBeNull();
   });
 });
