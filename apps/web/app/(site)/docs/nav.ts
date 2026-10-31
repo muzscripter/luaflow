@@ -25,7 +25,7 @@ export const DOCS_NAV = [
       { href: '/docs/segments', label: 'Segments' },
       { href: '/docs/ab-testing', label: 'A/B testing' },
       { href: '/docs/remote-configs', label: 'Remote configs' },
-      { href: '/docs/update-planner', label: 'Update planner' },
+      { href: '/docs/update-planner', label: 'Update plans' },
       { href: '/docs/liveops', label: 'LiveOps' },
     ],
   },
@@ -42,9 +42,9 @@ export const DOCS_NAV = [
     ],
   },
   {
-    group: 'Guardian',
+    group: 'Code reviews',
     items: [
-      { href: '/docs/first-audit', label: 'Your first audit' },
+      { href: '/docs/first-audit', label: 'Your first code review' },
       { href: '/docs/exporting-your-place', label: 'Exporting your place' },
       { href: '/docs/rules', label: 'Rule reference' },
     ],

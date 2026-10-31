@@ -78,6 +78,11 @@ export const AuthResponseSchema = z.object({
    */
   privilegedMfaRequired: z.boolean().optional(),
   /**
+   * On /auth/me only: this server blocks studio data for owners and admins until two-step is on
+   * (their requests fail with `mfa_required`), so the web app can skip those calls.
+   */
+  privilegedMfaEnforced: z.boolean().optional(),
+  /**
    * On /auth/me only: true when Terms or Data Use Policy version changed since last acceptance.
    * The app should send the member to re-accept before normal use.
    */
