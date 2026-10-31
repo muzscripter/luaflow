@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.js';
+import {
+  PASSWORD,
+  WEB_ORIGIN,
+  call,
+  createOrg,
+  signup,
+  startTestApp,
+  uniqueEmail,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 
@@ -36,6 +45,37 @@ describe('policy acceptance and AI improvement opt-in', () => {
     const rows = await t.db.policyAcceptance.findMany({ where: { userId: client.userId } });
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.ipHash === null || row.ipHash.length === 64)).toBe(true);
+    const audits = await t.db.auditLog.findMany({
+      where: { actorUserId: client.userId, action: 'auth.policy.accepted' },
+    });
+    expect(audits).toHaveLength(2);
+    expect(audits.every((row) => (row.metadata as { ageConfirmed?: unknown }).ageConfirmed)).toBe(
+      true,
+    );
+  });
+
+  it('refuses sign-up without the 13+ confirmation', async () => {
+    const docs = (await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' })).json<{
+      documents: { kind: string; version: string }[];
+    }>().documents;
+    const payload = {
+      email: uniqueEmail(),
+      password: PASSWORD,
+      displayName: 'No Age',
+      termsVersion: docs.find((d) => d.kind === 'TERMS')?.version,
+      dataUseVersion: docs.find((d) => d.kind === 'DATA_USE')?.version,
+    };
+    for (const extra of [{}, { ageConfirmed: false }]) {
+      const response = await t.http.inject({
+        method: 'POST',
+        url: '/v1/auth/signup',
+        headers: { origin: WEB_ORIGIN, 'content-type': 'application/json' },
+        payload: { ...payload, ...extra },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(JSON.stringify(response.json())).toContain('ageConfirmed');
+    }
+    expect(await t.db.user.findUnique({ where: { email: payload.email } })).toBeNull();
   });
 
   it('defaults AI improvement off and toggles with an audit trail', async () => {
@@ -84,9 +124,17 @@ describe('policy acceptance and AI improvement opt-in', () => {
     const versions = (
       await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' })
     ).json<{ documents: { kind: string; version: string }[] }>().documents;
-    const accepted = await call(t, client, 'POST', '/v1/auth/policies/accept', {
+    const body = {
       termsVersion: versions.find((d) => d.kind === 'TERMS')?.version,
       dataUseVersion: versions.find((d) => d.kind === 'DATA_USE')?.version,
+    };
+    // Without the 13+ confirmation the server refuses, whatever the web form did.
+    const noAge = await call(t, client, 'POST', '/v1/auth/policies/accept', body);
+    expect(noAge.statusCode).toBe(400);
+    expect(JSON.stringify(noAge.json())).toContain('ageConfirmed');
+    const accepted = await call(t, client, 'POST', '/v1/auth/policies/accept', {
+      ...body,
+      ageConfirmed: true,
     });
     expect(accepted.statusCode).toBe(200);
     expect(accepted.json<{ needsAcceptance: boolean }>().needsAcceptance).toBe(false);

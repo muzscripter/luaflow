@@ -62,6 +62,8 @@ export const AcceptPoliciesRequestSchema = z
   .object({
     termsVersion: z.string().trim().min(1).max(32),
     dataUseVersion: z.string().trim().min(1).max(32),
+    /** The member confirms they are 13 or older (with a guardian's permission if under 18). */
+    ageConfirmed: z.literal(true, { error: 'Confirm you are 13 or older to continue.' }),
   })
   .strict();
 export type AcceptPoliciesRequest = z.infer<typeof AcceptPoliciesRequestSchema>;
@@ -71,6 +73,8 @@ export const PolicyAcceptanceInputSchema = z
   .object({
     termsVersion: z.string().trim().min(1).max(32),
     dataUseVersion: z.string().trim().min(1).max(32),
+    /** The member confirms they are 13 or older (with a guardian's permission if under 18). */
+    ageConfirmed: z.literal(true, { error: 'Confirm you are 13 or older to continue.' }),
   })
   .strict();
 export type PolicyAcceptanceInput = z.infer<typeof PolicyAcceptanceInputSchema>;
