@@ -91,7 +91,11 @@ function SettingsView() {
           tabs={TABS}
           value={tab}
           label="Settings section"
-          onChange={(next) => router.replace(`${pathname}?tab=${next}`, { scroll: false })}
+          onChange={(next) => {
+            // An explicit choice wins over the legacy anchor the page was opened with.
+            setHash('');
+            router.replace(`${pathname}?tab=${next}`, { scroll: false });
+          }}
         />
         <div className="space-y-6">
           {tab === 'account' ? (
