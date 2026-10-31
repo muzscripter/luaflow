@@ -1,6 +1,7 @@
+import { ONBOARDING_TOUR_VERSION } from '@luaflow/contracts';
 import { request, type APIRequestContext, type FullConfig } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /** What the spec needs to fill in dynamic route segments. */
@@ -45,12 +46,29 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   const api = await request.newContext({ baseURL });
   const id = randomUUID().slice(0, 12);
 
+  // Sign-up accepts the current Terms and Data Use Policy, as the sign-up form does.
+  const policies = await api.get('/v1/auth/policies/current');
+  if (!policies.ok()) throw new Error(`policies -> ${policies.status()}`);
+  const { documents } = (await policies.json()) as {
+    documents: { kind: 'TERMS' | 'DATA_USE'; version: string }[];
+  };
+  const version = (kind: 'TERMS' | 'DATA_USE') => {
+    const found = documents.find((d) => d.kind === kind)?.version;
+    if (!found) throw new Error(`no current ${kind} policy`);
+    return found;
+  };
   const signup = await post<{ user: { id: string }; csrfToken: string }>(
     api,
     origin,
     null,
     '/v1/auth/signup',
-    { email: `route-smoke-${id}@example.com`, password: PASSWORD, displayName: 'Route Smoke' },
+    {
+      email: `route-smoke-${id}@example.com`,
+      password: PASSWORD,
+      displayName: 'Route Smoke',
+      termsVersion: version('TERMS'),
+      dataUseVersion: version('DATA_USE'),
+    },
   );
   if (!signup) throw new Error('signup failed (is the API up and invite_only off?)');
   const csrf = signup.csrfToken;
@@ -101,4 +119,15 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   await writeFile(SEED_FILE, JSON.stringify(seed));
   await api.storageState({ path: STATE_FILE });
   await api.dispose();
+  // A new account opens the onboarding tour on every page; mark it seen so the checks see the
+  // dashboard underneath (the key matches components/app/onboarding-tour.tsx).
+  const state = JSON.parse(await readFile(STATE_FILE, 'utf8')) as {
+    cookies: unknown[];
+    origins: { origin: string; localStorage: { name: string; value: string }[] }[];
+  };
+  state.origins = [
+    ...state.origins.filter((o) => o.origin !== origin),
+    { origin, localStorage: [{ name: `shiplua.tour.v${ONBOARDING_TOUR_VERSION}`, value: '1' }] },
+  ];
+  await writeFile(STATE_FILE, JSON.stringify(state));
 }
