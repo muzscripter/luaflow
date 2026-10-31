@@ -30,7 +30,7 @@ export function LaunchCountdown() {
           <time dateTime={LAUNCH_DATE} className="font-medium text-fg">
             {LAUNCH_LABEL}
           </time>
-          <span className="ml-1 text-xs text-fg-3">00:00 UTC</span>
+          <span className="ml-1 text-xs text-fg-2">00:00 UTC</span>
         </p>
         <Link href="/roadmap" className="inline-flex items-center gap-1 text-accent hover:text-fg">
           Roadmap <ArrowUpRight className="size-3.5" aria-hidden />
@@ -45,7 +45,7 @@ export function LaunchCountdown() {
           <dl className="grid grid-cols-4 gap-3">
             {(['days', 'hours', 'minutes', 'seconds'] as const).map((unit) => (
               <div key={unit} className="min-w-0">
-                <dt className="text-xs text-fg-3 capitalize">{unit}</dt>
+                <dt className="text-xs text-fg-2 capitalize">{unit}</dt>
                 <dd className="mt-1 font-mono text-2xl text-fg tabular-nums">
                   {remaining ? String(remaining[unit]).padStart(2, '0') : '--'}
                 </dd>
