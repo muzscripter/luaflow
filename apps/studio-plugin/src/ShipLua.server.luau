@@ -1496,7 +1496,13 @@ local function submit(raw: string)
 	if text == "" then
 		return
 	end
+	if string.sub(text, 1, 1) ~= "/" and (if assistant.key ~= "" then assistant.busy else busy) then
+		-- Still answering the last message: keep what they typed so they can send it after.
+		setError("Still working on your last message. Send this one when it finishes.")
+		return
+	end
 	inputBox.Text = ""
+	errorText = nil
 	if string.sub(text, 1, 1) == "/" then
 		local name = string.lower(string.match(text, "^(/%S+)") or text)
 		for _, command in COMMANDS do
