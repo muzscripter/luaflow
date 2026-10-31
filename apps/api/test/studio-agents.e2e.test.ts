@@ -1,0 +1,168 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
+
+let t: TestApp;
+beforeAll(async () => {
+  t = await startTestApp({}, { jobs: null });
+});
+afterAll(async () => {
+  await t.close();
+});
+
+interface Team {
+  agents: { id: string; name: string; enabled: boolean; working: boolean }[];
+  stopped: { byYou: boolean } | null;
+  canManage: boolean;
+}
+
+const plugin = (
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  url: string,
+  token: string | null,
+  payload?: Record<string, unknown>,
+) =>
+  t.http.inject({
+    method,
+    url,
+    headers: {
+      'user-agent': 'RobloxStudio/WinInet',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(payload ? { 'content-type': 'application/json' } : {}),
+    },
+    ...(payload ? { payload } : {}),
+  });
+
+/** A studio with one game and a signed-in plugin. */
+async function studio(): Promise<{ owner: Client; orgId: string; token: string }> {
+  const owner = await signup(t);
+  const orgId = await createOrg(t, owner);
+  const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Obby' });
+  const projectId = created.json<{ project: { id: string } }>().project.id;
+  const started = await t.http.inject({
+    method: 'POST',
+    url: '/v1/studio/pairings',
+    headers: { 'content-type': 'application/json' },
+    payload: { placeName: 'Obby' },
+  });
+  const { deviceCode, userCode } = started.json<{ deviceCode: string; userCode: string }>();
+  await call(t, owner, 'POST', `/v1/orgs/${orgId}/studio/pairings/approve`, {
+    userCode,
+    projectId,
+  });
+  const claim = await t.http.inject({
+    method: 'POST',
+    url: '/v1/studio/pairings/claim',
+    headers: { 'content-type': 'application/json' },
+    payload: { deviceCode },
+  });
+  return { owner, orgId, token: claim.json<{ token: string }>().token };
+}
+
+async function addAgent(owner: Client, orgId: string, name: string): Promise<string> {
+  const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/agent-team/agents`, {
+    name,
+    kind: 'SPECIALIST',
+    instructions: '',
+    reads: ['list_tasks'],
+  });
+  expect(created.statusCode, created.body).toBe(201);
+  return created.json<{ id: string }>().id;
+}
+
+describe('Agents list in the Studio plugin', () => {
+  it('lists the Agents, turns one off, stops and resumes all, and removes one', async () => {
+    const { owner, orgId, token } = await studio();
+    const builderId = await addAgent(owner, orgId, 'Builder');
+
+    const listed = await plugin('GET', '/v1/studio/agent-team', token);
+    expect(listed.statusCode, listed.body).toBe(200);
+    const team = listed.json<Team>();
+    expect(team.canManage).toBe(true);
+    expect(team.agents.map((a) => a.name)).toEqual(expect.arrayContaining(['Brain', 'Builder']));
+
+    const off = await plugin('PATCH', `/v1/studio/agent-team/agents/${builderId}`, token, {
+      enabled: false,
+    });
+    expect(off.statusCode, off.body).toBe(204);
+    // Only on/off from the plugin: renames stay on the web.
+    const rename = await plugin('PATCH', `/v1/studio/agent-team/agents/${builderId}`, token, {
+      name: 'X',
+    });
+    expect(rename.statusCode).toBe(400);
+    const web = (await call(t, owner, 'GET', `/v1/orgs/${orgId}/agent-team`)).json<Team>();
+    expect(web.agents.find((a) => a.id === builderId)?.enabled).toBe(false);
+
+    expect((await plugin('POST', '/v1/studio/agent-team/stop', token)).statusCode).toBe(204);
+    const stopped = (await plugin('GET', '/v1/studio/agent-team', token)).json<Team>();
+    expect(stopped.stopped?.byYou).toBe(true);
+    expect((await plugin('POST', '/v1/studio/agent-team/resume', token)).statusCode).toBe(204);
+    expect((await plugin('GET', '/v1/studio/agent-team', token)).json<Team>().stopped).toBeNull();
+
+    const removed = await plugin('DELETE', `/v1/studio/agent-team/agents/${builderId}`, token);
+    expect(removed.statusCode, removed.body).toBe(204);
+    const after = (await plugin('GET', '/v1/studio/agent-team', token)).json<Team>();
+    expect(after.agents.some((a) => a.id === builderId)).toBe(false);
+    const audit = await t.db.auditLog.findFirst({
+      where: { orgId, action: 'agent.deleted', targetId: builderId },
+    });
+    expect(audit).not.toBeNull();
+  });
+
+  it("shows the member's chat with an Agent, with who sent each line", async () => {
+    const { owner, orgId, token } = await studio();
+    const team = (await plugin('GET', '/v1/studio/agent-team', token)).json<Team>();
+    const brain = team.agents.find((a) => a.name === 'Brain')!;
+    const empty = await plugin('GET', `/v1/studio/agent-team/agents/${brain.id}/messages`, token);
+    expect(empty.json<{ messages: unknown[] }>().messages).toEqual([]);
+
+    const opened = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/agent-team/agents/${brain.id}/chat`,
+    );
+    const chatId = opened.json<{ conversationId: string }>().conversationId;
+    await call(t, owner, 'POST', `/v1/orgs/${orgId}/conversations/${chatId}/messages`, {
+      text: 'What should we fix first?',
+    });
+    const listed = await plugin('GET', `/v1/studio/agent-team/agents/${brain.id}/messages`, token);
+    expect(listed.statusCode, listed.body).toBe(200);
+    const first = listed.json<{ messages: { from: string; fromYou: boolean; text: string }[] }>()
+      .messages[0];
+    expect(first).toMatchObject({ from: 'you', fromYou: true, text: 'What should we fix first?' });
+  });
+
+  it("cannot see or change another studio's Agents", async () => {
+    const mine = await studio();
+    const theirs = await studio();
+    const theirAgent = await addAgent(theirs.owner, theirs.orgId, 'Secret');
+
+    const listed = (await plugin('GET', '/v1/studio/agent-team', mine.token)).json<Team>();
+    expect(listed.agents.some((a) => a.id === theirAgent)).toBe(false);
+    const off = await plugin('PATCH', `/v1/studio/agent-team/agents/${theirAgent}`, mine.token, {
+      enabled: false,
+    });
+    expect(off.statusCode).toBe(404);
+    const read = await plugin(
+      'GET',
+      `/v1/studio/agent-team/agents/${theirAgent}/messages`,
+      mine.token,
+    );
+    expect(read.statusCode).toBe(404);
+    const removed = await plugin(
+      'DELETE',
+      `/v1/studio/agent-team/agents/${theirAgent}`,
+      mine.token,
+    );
+    expect(removed.statusCode).toBe(404);
+    const still = (
+      await call(t, theirs.owner, 'GET', `/v1/orgs/${theirs.orgId}/agent-team`)
+    ).json<Team>();
+    expect(still.agents.find((a) => a.id === theirAgent)?.enabled).toBe(true);
+  });
+
+  it('needs a signed-in plugin', async () => {
+    expect((await plugin('GET', '/v1/studio/agent-team', null)).statusCode).toBe(401);
+    expect((await plugin('POST', '/v1/studio/agent-team/stop', 'lfs_nope')).statusCode).toBe(401);
+  });
+});
