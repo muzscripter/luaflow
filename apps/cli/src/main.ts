@@ -11,6 +11,7 @@ import { Remote, RemoteError } from './remote.js';
 import { setupFunnel } from './setup-funnel.js';
 import { setupTools } from './setup-tools.js';
 import { studioTools } from './studio-tools.js';
+import { colourWanted } from './tui.js';
 import { isNewer, pluginLine, updateCli, updateSdk } from './update.js';
 import { CLI_VERSION } from './version.js';
 
@@ -64,6 +65,8 @@ async function startBridge(
   config: CliConfig,
   remote: Remote,
   knownLatest?: string,
+  /** Off in the agent: there the person answers the update prompt instead. */
+  autoUpdate = true,
 ): Promise<{
   bridge: Bridge;
   code: string;
@@ -111,8 +114,10 @@ async function startBridge(
       // Offline or the site is down: try again later.
     }
   };
-  setTimeout(() => void check(), 30_000).unref();
-  setInterval(() => void check(), UPDATE_CHECK_MS).unref();
+  if (autoUpdate) {
+    setTimeout(() => void check(), 30_000).unref();
+    setInterval(() => void check(), UPDATE_CHECK_MS).unref();
+  }
   const close = () =>
     new Promise<void>((resolve) => {
       if (!server) return resolve();
@@ -142,7 +147,9 @@ async function main(argv: string[]): Promise<number> {
     helpOnly || ['update', '--version', '-v', 'version', 'login', 'logout'].includes(command ?? '');
   const latest = quiet ? undefined : await latestCli(config.home, remote);
   const notice = updateNotice(latest);
-  if (notice) warn(notice);
+  // In a terminal the agent asks about the update itself (with Yes / No / Skip).
+  const agentAsks = command === 'chat' && interactive();
+  if (notice && !agentAsks) warn(notice);
   switch (command) {
     case 'mcp': {
       useStderrForPeople();
@@ -196,7 +203,7 @@ async function main(argv: string[]): Promise<number> {
           {
             // Started only when chat runs its own agent loop, not before handing off to an AI CLI.
             tools: async () => {
-              started = await startBridge(config, remote, latest);
+              started = await startBridge(config, remote, latest, false);
               if (started.listening) {
                 say(`Studio: shipLua panel › Agent › Connect AI tools, code ${started.code}`);
               }
@@ -213,6 +220,14 @@ async function main(argv: string[]): Promise<number> {
             },
           },
           question,
+          process.stdin.isTTY === true,
+          {
+            fancy: agentAsks,
+            colour: colourWanted(process.stdout),
+            width: () => Math.min(process.stdout.columns || 80, 120),
+            self: argv[1] ?? '',
+            ...(latest ? { latest } : {}),
+          },
         );
       try {
         for (;;) {
