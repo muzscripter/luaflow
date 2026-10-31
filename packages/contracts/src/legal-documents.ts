@@ -103,7 +103,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           'shipLua’s AI features (the assistant and chat, agent runs, AI script review, Studio fix suggestions, update planning, alerts and feedback themes) use Anthropic’s Claude models through Anthropic’s API. When you use one, we send Anthropic your request and the studio data needed to answer it, such as metrics, tasks, notes, feedback or selected scripts.',
         ),
         ul(
-          'We never send passwords, Roblox tokens, API keys, raw Roblox user IDs or your payment details.',
+          'shipLua never adds your password, your Roblox connection tokens, the API keys you give us or your payment details to prompts. What you send yourself, such as a question you type or a script you choose, goes as written. Scripts are checked for common credential formats first, but that cannot catch every secret, so keep keys and other private values out of code you send.',
           'Under Anthropic’s commercial terms, data sent through its API is not used to train its models by default. Anthropic keeps it for a limited time under its own policies.',
           'Scripts sent for AI review or fix suggestions are encrypted until the job runs and erased when it ends. An AI review that never runs is erased after 24 hours.',
           'We do not use your studio’s data to train AI models.',
@@ -410,7 +410,7 @@ export const DATA_USE_POLICY: LegalDocument = {
       blocks: [
         ul(
           'AI features send only the request and the studio data needed to answer it to Anthropic, which processes it for us. Under Anthropic’s commercial terms, API data is not used to train its models by default.',
-          'Passwords, tokens, API keys, raw Roblox IDs and payment details are never put in prompts.',
+          'shipLua never adds your password, your Roblox connection tokens, the API keys you give us or payment details to prompts. Questions you type and scripts you send go as written, after common credential formats are masked in scripts, so keep secrets out of what you send.',
           'We do not train AI models on your data.',
           'With your own Anthropic key in Studio, the key and the conversation go straight to Anthropic and never reach shipLua.',
           'AI proposes; people approve. AI never changes your game or your Roblox settings without the approval mode you chose.',

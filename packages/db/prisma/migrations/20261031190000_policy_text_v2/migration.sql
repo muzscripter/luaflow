@@ -109,7 +109,7 @@ $$,
   '0196a8c0-4000-7000-8000-00000000a002',
   'DATA_USE',
   '2026-10-31.draft.2',
-  '8086647eb328df1afc838fa835e75e6c654fdcf1258b948919cd1951ff0d3dd8',
+  '890b75fbc1991f9da1f5a02226c2365d4c258ec2c62b1cc74169e4547882294f',
   'Data Use Policy (DRAFT)',
   $$DRAFT for lawyer review. This is a plain-language draft that describes what shipLua does today. It has not been reviewed by a lawyer and may change before launch.
 
@@ -147,7 +147,7 @@ Uploaded place files and scripts sent from the Studio plugin are read in memory 
 ## AI
 
 - AI features send only the request and the studio data needed to answer it to Anthropic, which processes it for us. Under Anthropic’s commercial terms, API data is not used to train its models by default.
-- Passwords, tokens, API keys, raw Roblox IDs and payment details are never put in prompts.
+- shipLua never adds your password, your Roblox connection tokens, the API keys you give us or payment details to prompts. Questions you type and scripts you send go as written, after common credential formats are masked in scripts, so keep secrets out of what you send.
 - We do not train AI models on your data.
 - With your own Anthropic key in Studio, the key and the conversation go straight to Anthropic and never reach shipLua.
 - AI proposes; people approve. AI never changes your game or your Roblox settings without the approval mode you chose.
