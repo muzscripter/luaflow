@@ -8,6 +8,7 @@ import { startTestApp, WEB_ORIGIN, type TestApp } from './helpers.js';
 const policyAcceptance = {
   termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
   dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+  ageConfirmed: true as const,
 };
 
 /** The "code" is the profile to return, so each test picks who signs in. */

@@ -123,7 +123,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           '**Render** (United States): hosts the website, API, database and job queue.',
           '**Roblox:** the official APIs you connect, and Roblox sign-in.',
           '**Anthropic:** AI features, as described above.',
-          '**Brevo:** sends our emails, so it receives your email address and the email’s content.',
+          '**Namecheap (Private Email):** hosts our mailboxes and sends our emails, so it receives your email address and the content of emails we send you or you send us.',
           '**Stripe:** payments, if you buy a plan or credits.',
           '**Sentry:** error reports, only when error reporting is turned on.',
         ),
@@ -136,7 +136,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Cookies and browser storage',
       blocks: [
         p(
-          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure). Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips. There are no advertising or tracking cookies and no third-party analytics scripts.',
+          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure). Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips, and a random browser id that the app sends with requests so a ban on this browser can be enforced (we keep only a hash of it with your sessions). There are no advertising or tracking cookies and no third-party analytics scripts. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request. The [cookie policy](/cookies) lists each cookie.',
         ),
       ],
     },
@@ -189,6 +189,123 @@ export const PRIVACY_POLICY: LegalDocument = {
       blocks: [
         p(
           'We post every new version on this page with a new date. If a change affects how we use your data, we tell you in the app or by email before it takes effect.',
+        ),
+      ],
+    },
+  ],
+};
+
+// ─────────────────────────────── Cookie policy ───────────────────────────────
+
+export const COOKIE_POLICY: LegalDocument = {
+  title: 'Cookie policy',
+  updated: UPDATED,
+  summary: 'Every cookie and browser storage item shipLua uses, and why there is no cookie banner.',
+  sections: [
+    {
+      heading: 'Cookies',
+      blocks: [
+        ul(
+          '**`__Host-lf_session`** (strictly necessary): keeps you signed in. HttpOnly, Secure, first-party. Lasts until you sign out or the session expires.',
+          '**`__Host-lf_oauth`** and **`__Host-lf_signup`** (strictly necessary): carry a Roblox sign-in or sign-up that is in progress, so the reply from Roblox can be checked. HttpOnly, Secure, first-party. Deleted after 15 minutes or less.',
+          '**`lf-theme`** (preference): remembers your theme setting (dark unless you change it) so the dashboard opens in it without a flash. First-party, kept for a year, set only when you use the dashboard.',
+        ),
+      ],
+    },
+    {
+      heading: 'Browser storage',
+      blocks: [
+        p(
+          'Your browser’s local storage keeps small settings on your device, such as your theme, the last studio you opened and choices you made on screens like AI review. These settings never leave your browser and you can clear them in your browser settings.',
+        ),
+        p(
+          'One item is sent to us: a random browser id (`shiplua.device`) that is not tied to your hardware. The app sends it with each request so we can block a banned person from signing in again from the same browser, and we keep a hashed copy with your sign-in sessions. Clearing site data, a private window or another browser makes a new one.',
+        ),
+      ],
+    },
+    {
+      heading: 'What we do not use',
+      blocks: [
+        p(
+          'No advertising cookies, no tracking pixels, no third-party analytics and no cross-site tracking. Fonts are served by shipLua itself. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request but do not get a shipLua cookie.',
+        ),
+      ],
+    },
+    {
+      heading: 'Why there is no cookie banner',
+      blocks: [
+        p(
+          'Every cookie above is either needed to sign you in or keeps a setting you chose, so privacy laws such as the EU and UK rules do not require asking first. If we ever add a cookie that is not needed, we will ask before setting it and update this page.',
+        ),
+      ],
+    },
+    {
+      heading: 'Contact',
+      blocks: [
+        p(
+          'Questions: email [support@shiplua.com](mailto:support@shiplua.com). See also the [privacy policy](/privacy).',
+        ),
+      ],
+    },
+  ],
+};
+
+// ─────────────────────────────── Refund policy ───────────────────────────────
+
+export const REFUND_POLICY: LegalDocument = {
+  title: 'Refund and cancellation policy',
+  updated: UPDATED,
+  summary: 'How paid plans, trials and credits are charged, cancelled and refunded.',
+  sections: [
+    {
+      heading: 'What you pay',
+      blocks: [
+        ul(
+          'The Individual plan is free. Paid plans are billed monthly in US dollars through Stripe. The price you see before checkout is the price you pay, plus any sales tax the law requires; there are no setup or hidden fees.',
+          'Paid plans renew every month until you cancel. Credit packs are one-time purchases and never renew.',
+          'Paid plans may not be on sale to everyone yet during the beta.',
+        ),
+      ],
+    },
+    {
+      heading: 'Free trial',
+      blocks: [
+        p(
+          'Each studio can try one paid plan free for 7 days, once. A card is needed to start it. If you cancel before the trial ends, nothing is charged. If you do not, the plan’s monthly price is charged when the trial ends and every month after until you cancel. **Plan and billing** shows the day the trial ends and what will be charged.',
+        ),
+      ],
+    },
+    {
+      heading: 'Cancelling',
+      blocks: [
+        p(
+          'Owners can cancel at any time in **Plan and billing › Manage payment**, without contacting us. The plan stays active until the end of the month you paid for, then the studio moves to the free plan. Your data stays; nothing is deleted because you cancel.',
+        ),
+      ],
+    },
+    {
+      heading: 'Refunds',
+      blocks: [
+        ul(
+          'Refunds are not automatic. Email [billing@shiplua.com](mailto:billing@shiplua.com) or [support@shiplua.com](mailto:support@shiplua.com) and we review each request, taking into account how much of the plan and its credits you have already used.',
+          'A refund removes the credits left from that purchase.',
+          'Included credits reset each month and do not roll over. Purchased packs last 365 days, and promotional credits 90 days. Credits have no cash value.',
+        ),
+      ],
+    },
+    {
+      heading: 'Failed payments',
+      blocks: [
+        p(
+          'If a renewal fails, you keep the plan for 7 days while you update your card, then the studio moves to the free plan. Nothing is deleted because of a payment problem.',
+        ),
+      ],
+    },
+    {
+      heading: 'Contact',
+      blocks: [
+        p(
+          'Billing questions: email [billing@shiplua.com](mailto:billing@shiplua.com). The full rules are in the [terms of service](/terms).',
         ),
       ],
     },

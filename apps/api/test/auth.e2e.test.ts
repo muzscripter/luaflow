@@ -36,6 +36,7 @@ describe('signup and login', () => {
         dataUseVersion: (await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' }))
           .json<{ documents: { kind: string; version: string }[] }>()
           .documents.find((d) => d.kind === 'DATA_USE')?.version,
+        ageConfirmed: true,
       },
     });
     expect(response.statusCode).toBe(201);

@@ -48,7 +48,7 @@ async function currentPolicyVersions() {
   if (!termsVersion || !dataUseVersion) {
     throw new Error('signup test: current policies missing');
   }
-  return { termsVersion, dataUseVersion };
+  return { termsVersion, dataUseVersion, ageConfirmed: true as const };
 }
 
 describe('platform admin API', () => {
