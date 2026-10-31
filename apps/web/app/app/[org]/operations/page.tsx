@@ -26,7 +26,7 @@ const TABS = [
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'runs', label: 'Runs' },
   { value: 'approvals', label: 'Approvals' },
-  { value: 'chat', label: 'Assistant' },
+  { value: 'chat', label: 'Chat' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
@@ -62,7 +62,7 @@ function OperationsView() {
   return (
     <>
       <PageHeader
-        title="Agents and approvals"
+        title="Approvals and runs"
         description={
           <>
             Agents and an assistant that read your studio and say what needs a person. They can
@@ -70,7 +70,7 @@ function OperationsView() {
           </>
         }
         help={{
-          title: 'Agents and approvals',
+          title: 'Approvals and runs',
           body: 'Agents read what you allow and propose changes. A person approves every task or plan before it exists. Scheduled runs live on the Scheduled tab.',
           href: '/docs/agents',
         }}

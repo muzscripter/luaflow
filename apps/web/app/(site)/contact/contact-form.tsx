@@ -127,8 +127,8 @@ export function ContactForm() {
       </div>
       <FormError message={formError} />
       <div className="flex flex-col-reverse items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-fg-3">We only use your email to reply.</p>
-        <Button type="submit" variant="primary" size="lg" disabled={pending}>
+        <p className="text-xs text-fg-2">We only use your email to reply.</p>
+        <Button type="submit" variant="primary" size="lg" className="min-h-11" disabled={pending}>
           {pending ? 'Sending…' : 'Send message'}
           <ArrowRight aria-hidden />
         </Button>

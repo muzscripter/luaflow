@@ -174,7 +174,10 @@ export default async function PricingPage() {
         ) : null}
 
         {sections.length > 0 ? (
-          <section aria-labelledby="compare-plans" className="mx-auto mt-20 max-w-5xl">
+          <section
+            aria-labelledby="compare-plans"
+            className="mx-auto mt-20 max-w-5xl overflow-hidden"
+          >
             <h2
               id="compare-plans"
               className="text-center font-display text-2xl font-semibold tracking-tight"
@@ -184,7 +187,7 @@ export default async function PricingPage() {
             <div className="mt-8 overflow-x-auto rounded-2xl ring-1 ring-white/[0.06]">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-white/[0.06] text-xs text-fg-3">
+                  <tr className="border-b border-white/[0.06] text-xs text-fg-2">
                     <th scope="col" className="px-5 py-3 font-medium">
                       <span className="sr-only">Feature</span>
                     </th>
