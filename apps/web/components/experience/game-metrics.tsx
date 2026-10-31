@@ -7,6 +7,7 @@ import { useOrg } from '@/components/app/org-context';
 import {
   ChartFrame,
   DashCard,
+  CompareToggle,
   DashboardFiltersProvider,
   DataTable,
   dataTableColumns,
@@ -14,7 +15,6 @@ import {
   FilterBar,
   Kpi,
   KpiRow,
-  MetricCard,
   PercentileBar,
   Skeleton,
   TrendChart,
@@ -74,10 +74,14 @@ export function useReleaseMarkers(): { x: string; label: string }[] {
     .map((r) => ({ x: r.releasedAt!.slice(0, 10), label: r.name }));
 }
 
-/** The range a page can honestly compare, and the delta text that goes with it. */
-export function useMetricWindow(): { range: Range; compare: boolean } {
+/**
+ * The range, whether KPI changes can honestly compare with the previous period (always, when a
+ * full prior window is stored), and whether the chart overlay of that period is on.
+ */
+export function useMetricWindow(): { range: Range; compare: boolean; overlay: boolean } {
   const { range, compare } = useDashboardFilters();
-  return { range, compare: compare && canCompare(range) };
+  const comparable = canCompare(range);
+  return { range, compare: comparable, overlay: compare && comparable };
 }
 
 export function metricFormat(metric: Pick<InsightMetricDto, 'unit'>) {
@@ -276,7 +280,7 @@ export function MetricKpis({
         };
         if (bench && median !== undefined) {
           return (
-            <MetricCard
+            <Kpi
               key={id}
               {...tile}
               own={summary.value}
@@ -393,7 +397,7 @@ export function MetricTrend({
   height?: number;
 }) {
   const { metric } = useGameInsights();
-  const { range, compare } = useMetricWindow();
+  const { range, compare: comparable, overlay } = useMetricWindow();
   const markers = useReleaseMarkers();
   const shown = metrics.map(metric).filter((m): m is InsightMetricDto => Boolean(m));
   const first = shown[0];
@@ -406,7 +410,7 @@ export function MetricTrend({
   }));
   const single = shown.length === 1;
   const prior =
-    compare && single
+    overlay && single
       ? {
           id: 'prior',
           label: `Prior ${rangeDays(range)} days`,
@@ -423,7 +427,16 @@ export function MetricTrend({
     <ChartFrame
       title={title ?? first.label}
       subtitle={subtitle ?? (single ? first.description : undefined)}
-      toolbar={toolbar}
+      toolbar={
+        comparable && single ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {toolbar}
+            <CompareToggle />
+          </div>
+        ) : (
+          toolbar
+        )
+      }
       legend={[
         ...series.map((s) => ({ label: s.label })),
         ...(prior ? [{ label: prior.label, dashed: true }] : []),
@@ -451,13 +464,9 @@ export function MetricTrend({
   );
 }
 
-/**
- * Range and compare for a game page, inside the page's filter provider. Compare is offered only
- * when shipLua stores a full window before the range.
- */
+/** The date range row for a game page, inside the page's filter provider. */
 export function GameFilterBar({ right }: { right?: ReactNode }) {
-  const { range } = useDashboardFilters();
-  return <FilterBar compare={canCompare(range)} right={right} />;
+  return <FilterBar right={right} />;
 }
 
 /** Filters in the URL for a game page; Suspense because they read the search params. */
