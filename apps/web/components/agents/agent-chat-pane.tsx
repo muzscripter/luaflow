@@ -44,6 +44,14 @@ export function AgentChatPane({
   const messages = chat.data?.messages ?? [];
   const known = new Set(team.agents.map((item) => item.id));
 
+  // Another Agent can write into this chat while it sits idle: refetch when the team list says
+  // the chat changed (it started working, or a newer line arrived).
+  const refetch = chat.refetch;
+  const changedAt = agent.preview?.at;
+  useEffect(() => {
+    if (conversationId) void refetch();
+  }, [conversationId, agent.working, changedAt, refetch]);
+
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [messages.length, chat.data?.answering]);

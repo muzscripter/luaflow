@@ -233,7 +233,15 @@ function AgentsPage() {
       <NewAgentDialog
         open={creating}
         onOpenChange={setCreating}
-        onCreated={(id) => show(withPane(panes, id, false))}
+        onCreated={(id) => {
+          // Make its chat now so the pane opens ready to type in.
+          mutations.openChat.mutate(id, {
+            onSuccess: ({ conversationId }) => {
+              setOpened((current) => ({ ...current, [id]: conversationId }));
+              show(withPane(panes, id, false));
+            },
+          });
+        }}
       />
     </div>
   );

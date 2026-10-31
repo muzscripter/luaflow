@@ -652,7 +652,7 @@ export class AgentsService {
     const actions = new Map<string, Action>(offered.map((tool) => [tool.name, tool.action]));
     // On the Agents page an Agent can message its teammates, which starts their answer as the
     // same member. Capped per answer and per chain so two Agents can't ping-pong forever.
-    const team = turn && agent ? await this.teammates(orgId, agent.id) : [];
+    const team = turn && agent ? await this.teammates(ctx, agent.id) : [];
     if (turn && agent && team.length > 0 && turn.hops < MAX_AGENT_HOPS) {
       let sent = 0;
       tools.push({
@@ -1702,10 +1702,11 @@ export class AgentsService {
   }
 
   /** The other Agents a run may message: on, and visible to the member it acts for. */
-  private async teammates(orgId: string, selfId: string) {
+  private async teammates(ctx: MembershipContext, selfId: string) {
+    const orgId = ctx.org.id;
     const rows = await withTenant(this.db, orgId, (tx) =>
       tx.agent.findMany({
-        where: { orgId, enabled: true, id: { not: selfId } },
+        where: { orgId, enabled: true, id: { not: selfId }, ...optionalGameWhere(ctx) },
         orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
         take: MAX_TEAMMATES_IN_PROMPT,
         select: { id: true, name: true, kind: true, role: true },
@@ -2111,6 +2112,10 @@ export class AgentsService {
 
   private async runDueSchedulesFor(orgId: string, now: Date): Promise<number> {
     if (!this.model) {
+      return 0;
+    }
+    // "Stop all Agents" also pauses schedules; skip quietly so other studios still run.
+    if (await this.isStopped(orgId)) {
       return 0;
     }
     const started: AgentRun[] = [];
