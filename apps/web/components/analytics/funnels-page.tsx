@@ -49,6 +49,7 @@ import {
   useSaveAnalysis,
   useSavedAnalyses,
   useSdkStatus,
+  useUpdateAnalysis,
   type DateRangeState,
 } from '@/lib/analytics';
 
@@ -209,6 +210,7 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
   const savedParam = params.get('saved') ?? '';
   const saved = useSavedAnalyses(org.id, projectId);
   const save = useSaveAnalysis(org.id, projectId, csrfToken);
+  const updateSaved = useUpdateAnalysis(org.id, projectId, csrfToken);
   const sdk = useSdkStatus(org.id, projectId);
   const [steps, setSteps] = useState<Step[]>(templateSteps);
   const [windowHours, setWindowHours] = useState(24);
@@ -323,6 +325,8 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
   }, [saved.isSuccess, saved.data, savedParam]);
 
   const openSaved = savedFunnels.find((s) => s.id === savedParam);
+  // Opened from a saved funnel ("Edit steps" or the menu): saving updates it in place.
+  const editing = origin === 'saved' ? openSaved : undefined;
   const stepStatus =
     origin === 'draft'
       ? 'Draft from the assistant. Save the funnel to keep it in this menu.'
@@ -503,25 +507,30 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
         <div className="flex gap-2">
           {can('analytics.save') ? (
             <SaveDialog
-              title="Save funnel"
-              description="Choose everyone in the studio, or only you."
+              key={editing?.id ?? 'new'}
+              title={editing ? 'Save changes' : 'Save funnel'}
+              description={
+                editing
+                  ? `Updates “${editing.name}”. Choose everyone in the studio, or only you.`
+                  : 'Choose everyone in the studio, or only you.'
+              }
+              defaultName={editing?.name ?? ''}
+              defaultVisibility={editing?.visibility ?? 'STUDIO'}
               trigger={
                 <Button variant="secondary">
                   <Bookmark aria-hidden />
-                  Save funnel
+                  {editing ? 'Save changes' : 'Save funnel'}
                 </Button>
               }
               onSave={async ({ name, visibility }) => {
                 const def = definition();
                 if (!def) throw new Error('Fix the steps first');
-                const created = await save.mutateAsync({
-                  kind: 'FUNNEL',
-                  name,
-                  visibility,
-                  definition: def,
-                });
+                const body = { kind: 'FUNNEL' as const, name, visibility, definition: def };
+                const created = editing
+                  ? await updateSaved.mutateAsync({ id: editing.id, body })
+                  : await save.mutateAsync(body);
                 toast.success(
-                  'Funnel saved',
+                  editing ? 'Funnel updated' : 'Funnel saved',
                   created.name
                     ? `“${created.name}” is in your funnels. Its state shows once events arrive.`
                     : 'It is in your funnels. Its state shows once events arrive.',

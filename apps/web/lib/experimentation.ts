@@ -102,6 +102,17 @@ export function useSegmentSize(orgId: string, projectId: string, id: string | un
   });
 }
 
+/** "Count again": asks the server to recount now instead of reusing its cached count. */
+export function useRecountSegmentSize(orgId: string, projectId: string, id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<SegmentSizeDto>(`${base(orgId, projectId)}/segments/${id}/size?refresh=1`),
+    onSuccess: (size) =>
+      queryClient.setQueryData([...expKeys.segment(orgId, projectId, id), 'size'], size),
+  });
+}
+
 export function useSegment(orgId: string, projectId: string, id: string | undefined) {
   return useQuery({
     queryKey: expKeys.segment(orgId, projectId, id ?? ''),

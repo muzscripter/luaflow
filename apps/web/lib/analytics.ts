@@ -292,6 +292,26 @@ export function useSaveAnalysis(orgId: string, projectId: string, csrfToken: str
   });
 }
 
+/** Saves changes to an existing analysis in place (the "Edit steps" flow). */
+export function useUpdateAnalysis(orgId: string, projectId: string, csrfToken: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: SaveAnalysisRequest }) =>
+      entity<SavedAnalysisDto>(`${base(orgId, projectId)}/saved/${id}`, 'analysis', {
+        method: 'PATCH',
+        body,
+        csrfToken,
+      }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<SavedAnalysisDto[]>(
+        analyticsKeys.saved(orgId, projectId),
+        (current) => current?.map((item) => (item.id === saved.id ? saved : item)),
+      );
+      void queryClient.invalidateQueries({ queryKey: analyticsKeys.saved(orgId, projectId) });
+    },
+  });
+}
+
 export function useDeleteAnalysis(orgId: string, projectId: string, csrfToken: string) {
   const queryClient = useQueryClient();
   return useMutation({

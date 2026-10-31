@@ -19,6 +19,7 @@ import {
   formatEstimate,
   useDebounced,
   useExperimentationMutations,
+  useRecountSegmentSize,
   useSegment,
   useSegmentEstimate,
   useSegments,
@@ -433,6 +434,8 @@ function Snapshots({ projectId, segment }: { projectId: string; segment: Segment
 function SegmentSummary({ projectId, segment }: { projectId: string; segment: SegmentDto }) {
   const { org } = useOrg();
   const size = useSegmentSize(org.id, projectId, segment.id);
+  const recount = useRecountSegmentSize(org.id, projectId, segment.id);
+  const counting = size.isFetching || recount.isPending;
   return (
     <Panel
       title="Members"
@@ -442,10 +445,10 @@ function SegmentSummary({ projectId, segment }: { projectId: string; segment: Se
           size="sm"
           variant="ghost"
           aria-label="Count again"
-          disabled={size.isFetching}
-          onClick={() => void size.refetch()}
+          disabled={counting}
+          onClick={() => recount.mutate()}
         >
-          <RefreshCw aria-hidden className={size.isFetching ? 'animate-spin' : undefined} />
+          <RefreshCw aria-hidden className={counting ? 'animate-spin' : undefined} />
         </Button>
       }
     >
@@ -465,6 +468,14 @@ function SegmentSummary({ projectId, segment }: { projectId: string; segment: Se
               Out of {formatNumber(size.data.activePlayers)} players seen in the last 30 days.
               Counted {timeAgo(size.data.estimatedAt)}.
             </p>
+            {recount.isError ? (
+              <p role="alert" className="mt-1 text-xs text-warn">
+                {
+                  readApiError(recount.error, 'Counting again did not work. Try in a minute.')
+                    .message
+                }
+              </p>
+            ) : null}
           </>
         )}
       </div>

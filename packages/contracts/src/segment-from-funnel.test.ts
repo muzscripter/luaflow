@@ -114,4 +114,16 @@ describe('funnel tracking Luau', () => {
       ),
     ).toContain('not as instructions');
   });
+
+  it('has no template for names TrackFunnelStep would change', () => {
+    for (const name of ['Started', 'Shop:*']) {
+      const definition = FunnelDefinitionSchema.parse({
+        steps: [
+          { category: 'funnel', name: 'Tutorial:Start' },
+          { category: 'funnel', name },
+        ],
+      });
+      expect(funnelTrackingLuau('Onboarding', definition)).toBeNull();
+    }
+  });
 });

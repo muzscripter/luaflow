@@ -199,11 +199,24 @@ function handoffFor(input: {
 }
 
 /**
+ * Whether TrackFunnelStep(funnel, n, stepName) sends exactly this name: the SDK joins the two
+ * parts with ':', so the name needs a non-empty part before the first colon, and a prefix match
+ * (`Shop:*`) is not one event name.
+ */
+function sendsUnchanged(name: string): boolean {
+  const colon = name.indexOf(':');
+  return colon > 0 && colon < name.length - 1 && !name.endsWith('*');
+}
+
+/**
  * Luau that sends a saved funnel's steps with ShipLua:TrackFunnelStep. Only funnel-category
- * steps are sent that way; a funnel built on other events has no template (null).
+ * steps named `Funnel:Step` are sent that way unchanged; any other funnel has no template (null),
+ * so the suggested calls never send names the saved definition does not query.
  */
 export function funnelTrackingLuau(title: string, definition: FunnelDefinition): string | null {
-  if (!definition.steps.every((step) => step.category === 'funnel')) return null;
+  if (!definition.steps.every((step) => step.category === 'funnel' && sendsUnchanged(step.name))) {
+    return null;
+  }
   return luauFor(title.trim().slice(0, 60) || 'Funnel', definition);
 }
 
