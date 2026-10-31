@@ -40,7 +40,10 @@ export class CliAiService {
       return {
         mode: pref?.aiMode === 'OWN' ? 'own' : 'credits',
         plan: { id: plan, name: planById(plan).name },
-        access: cliAccess({ plan, betaTester, staff }, this.options.aiTerms),
+        access: cliAccess(
+          { plan, betaTester, staff, ownKey: pref?.aiMode === 'OWN' },
+          this.options.aiTerms,
+        ),
         credits: {
           available: await this.credits.available(tx, orgId),
           spentThisPeriod: await this.credits.spentThisPeriod(tx, orgId, account.periodStart),

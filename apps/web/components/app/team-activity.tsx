@@ -61,6 +61,8 @@ const DESCRIBE: Record<string, string> = {
   'agent_tool.denied': 'was stopped from using an agent tool',
   'agent_token.created': 'created an AI tool token',
   'agent_token.revoked': 'revoked an AI tool token',
+  'cli.login_approved': 'signed in the shipLua CLI',
+  'cli.login_denied': 'turned down a shipLua CLI sign-in',
   'task_draft.created': 'proposed a task',
   'task_draft.accepted': 'accepted a proposed task',
   'task_draft.dismissed': 'dismissed a proposed task',
@@ -103,7 +105,7 @@ const TAB_PREFIXES: Record<Exclude<Tab, 'all' | 'problems'>, string[]> = {
   ],
   team: ['org.'],
   connections: ['connection.', 'studio.'],
-  ai: ['agent.', 'agent_run.', 'agent_tool.', 'agent_token.', 'billing.'],
+  ai: ['agent.', 'agent_run.', 'agent_tool.', 'agent_token.', 'cli.', 'billing.'],
 };
 
 function inTab(entry: AuditLogEntry, tab: Tab): boolean {
