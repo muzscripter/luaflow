@@ -3,7 +3,7 @@
  * these for check_update; a test in apps/cli keeps them equal to each app's package.json.
  */
 export const RELEASES = {
-  studioPlugin: '0.8.5',
+  studioPlugin: '0.9.0',
   sdk: '0.2.0',
   cli: '0.4.0',
 } as const;

@@ -32,6 +32,8 @@ const COLUMNS = [
       { href: '/privacy', label: 'Privacy policy' },
       { href: '/data-use', label: 'Data use' },
       { href: '/terms', label: 'Terms of service' },
+      { href: '/refunds', label: 'Refunds' },
+      { href: '/cookies', label: 'Cookies' },
       { href: '/status', label: 'Status' },
       { href: '/changelog', label: 'Changelog' },
       { href: '/contact', label: 'Contact' },
