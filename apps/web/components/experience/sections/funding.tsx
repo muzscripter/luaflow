@@ -35,7 +35,7 @@ const robux = (value: number) =>
 
 const alertTone: Record<FundingBudgetDto['alert']['level'], string> = {
   ok: 'text-ok',
-  warning: 'text-warn',
+  warning: 'text-status-warn',
   over: 'text-danger',
 };
 
@@ -217,7 +217,7 @@ function Stat({
         className={cn(
           'mt-1 text-lg font-semibold tabular-nums tracking-tight',
           tone === 'danger' && 'text-danger',
-          tone === 'warn' && 'text-warn',
+          tone === 'warn' && 'text-status-warn',
         )}
       >
         {value}

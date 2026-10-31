@@ -79,7 +79,7 @@ export function ResizeHandle({
     >
       <span
         aria-hidden
-        className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-all group-hover:bg-line-strong group-focus-visible:w-[3px] group-focus-visible:rounded-full group-focus-visible:bg-accent group-active:bg-accent"
+        className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-[width,background-color,border-radius] group-hover:bg-line-strong group-focus-visible:w-[3px] group-focus-visible:rounded-full group-focus-visible:bg-accent group-active:bg-accent"
       />
     </div>
   );

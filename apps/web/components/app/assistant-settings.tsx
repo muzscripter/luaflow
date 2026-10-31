@@ -107,7 +107,7 @@ function SettingsForm({ settings }: { settings: AssistantSettingsDto }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {settings.provider === 'off' ? (
-        <p className="text-sm text-warn">
+        <p className="text-sm text-status-warn">
           No AI provider is configured on this server, so the assistant cannot answer yet.
         </p>
       ) : null}

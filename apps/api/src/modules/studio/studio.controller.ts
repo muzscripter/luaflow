@@ -49,7 +49,11 @@ import {
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ExperienceCandidatesService } from '@luaflow/projects';
-import type { StudioLinkService, StudioPrincipal } from '@luaflow/studio';
+import {
+  PLUGIN_VERSION_HEADER,
+  type StudioLinkService,
+  type StudioPrincipal,
+} from '@luaflow/studio';
 import {
   Body,
   Controller,
@@ -113,7 +117,8 @@ export class StudioController {
       typeof header === 'string' && header.startsWith('Bearer ')
         ? header.slice(7).trim()
         : undefined;
-    return this.studio.authenticate(token);
+    const reported = request.headers[PLUGIN_VERSION_HEADER];
+    return this.studio.authenticate(token, typeof reported === 'string' ? reported : undefined);
   }
 
   // ───────────── Plugin: sign-in ─────────────

@@ -55,7 +55,7 @@ export default function TrackEvents() {
         <h2>What each page uses</h2>
         <ul>
           <li>
-            <strong>Realtime, Engagement, Distributions</strong>: sessions (automatic).
+            <strong>Realtime, Engagement, Player spread</strong>: sessions (automatic).
           </li>
           <li>
             <strong>Monetization</strong>: game passes (automatic) and developer products.

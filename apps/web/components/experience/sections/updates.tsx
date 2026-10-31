@@ -131,7 +131,7 @@ function HowItsGoing() {
         </ul>
       )}
       {data?.isMock ? (
-        <p className="mt-3 text-xs text-warn">
+        <p className="mt-3 text-xs text-status-warn">
           Demo data: this game uses the demo Roblox connection.
         </p>
       ) : null}
@@ -161,7 +161,7 @@ function MetricLine({ metric }: { metric: InsightMetricDto }) {
             className={cn(
               'inline-flex items-center gap-0.5 text-xs',
               metric.trend === 'better' && 'text-ok',
-              metric.trend === 'worse' && 'text-warn',
+              metric.trend === 'worse' && 'text-status-warn',
               metric.trend !== 'better' && metric.trend !== 'worse' && 'text-fg-3',
             )}
           >
@@ -194,7 +194,7 @@ function BestTime({ orgId, projectId }: { orgId: string; projectId: string }) {
                   <span className="text-sm font-medium text-fg">
                     {utcSlot(data.recommended.weekday, data.recommended.hourUtc)}
                   </span>
-                  <Tag className={cn(data.confidence !== 'measured' && 'text-warn')}>
+                  <Tag className={cn(data.confidence !== 'measured' && 'text-status-warn')}>
                     {CONFIDENCE_LABEL[data.confidence]}
                   </Tag>
                 </div>

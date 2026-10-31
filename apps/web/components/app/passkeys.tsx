@@ -12,9 +12,10 @@ import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { keys } from '@/lib/queries';
+import { errorMessage } from '@/lib/api-errors';
 
 /** Settings panel: add passkeys for this account, or remove them. */
 export function PasskeysPanel() {
@@ -120,5 +121,5 @@ export function PasskeysPanel() {
 }
 
 function message(caught: unknown) {
-  return caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.';
+  return errorMessage(caught);
 }

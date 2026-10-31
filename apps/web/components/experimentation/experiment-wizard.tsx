@@ -596,7 +596,7 @@ function Variants({ draft, set, issues }: StepProps) {
         </Field>
         <div className="flex items-center gap-2">
           <span
-            className={cn('text-xs tabular-nums', total === 100 ? 'text-fg-3' : 'text-warn')}
+            className={cn('text-xs tabular-nums', total === 100 ? 'text-fg-3' : 'text-status-warn')}
             aria-live="polite"
           >
             Total {total}%

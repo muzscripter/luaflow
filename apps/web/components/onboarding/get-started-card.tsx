@@ -1,7 +1,7 @@
 'use client';
 
-import { Plus, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { Plus } from 'lucide-react';
+import { DialogShell } from '@/components/ui/dialog';
 import { useState, useSyncExternalStore } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
@@ -53,39 +53,39 @@ export function GetStartedCard() {
         <Button size="sm" variant="ghost" onClick={hide}>
           Don’t show again
         </Button>
-        <ConnectGameDialog />
+        <ConnectGameDialog variant="secondary" />
       </div>
     </section>
   );
 }
 
 /** Only the connect step, in a dialog: used for the first game and for every game after it. */
-export function ConnectGameDialog({ label = 'Add your first game' }: { label?: string }) {
+export function ConnectGameDialog({
+  label = 'Add your first game',
+  variant = 'primary',
+}: {
+  label?: string;
+  variant?: 'primary' | 'secondary';
+}) {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        <Button size="sm" variant="primary">
+    <DialogShell
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button size="sm" variant={variant}>
           <Plus aria-hidden />
           {label}
         </Button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[10vh] left-1/2 z-50 max-h-[80vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 overflow-y-auto rounded-lg bg-surface p-5 shadow-pop hairline">
-          <Dialog.Title className="text-base font-semibold tracking-tight">
-            Connect your game
-          </Dialog.Title>
-          <Dialog.Description className="mt-1 mb-4 text-sm text-fg-2">
-            Get the plugin, then press Connect in Studio.
-          </Dialog.Description>
-          <Dialog.Close className="absolute top-4 right-4 rounded-md p-1 text-fg-3 hover:text-fg">
-            <X className="size-4" aria-hidden />
-            <span className="sr-only">Close</span>
-          </Dialog.Close>
-          {open ? <LiveConnectStep /> : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      }
+      title="Connect your game"
+      description="Get the plugin, then press Connect in Studio."
+    >
+      {open ? (
+        <div className="mt-4">
+          <LiveConnectStep />
+        </div>
+      ) : null}
+    </DialogShell>
   );
 }

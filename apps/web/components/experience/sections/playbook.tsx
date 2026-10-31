@@ -353,11 +353,11 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
                     </span>
                   ) : null}
                   {signal.band ? (
-                    <Tag className={cn(signal.band === 'below' && 'text-warn')}>
+                    <Tag className={cn(signal.band === 'below' && 'text-status-warn')}>
                       {BAND_LABEL[signal.band]}
                     </Tag>
                   ) : signal.weak !== null ? (
-                    <Tag className={cn(signal.weak && 'text-warn')}>
+                    <Tag className={cn(signal.weak && 'text-status-warn')}>
                       {signal.weak ? 'Below the bar' : 'At or above the bar'}
                     </Tag>
                   ) : null}
@@ -403,7 +403,9 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
                           ))}
                         </ul>
                         {entry.verify ? (
-                          <p className="mt-2 text-xs text-warn">Check first: {entry.verify}</p>
+                          <p className="mt-2 text-xs text-status-warn">
+                            Check first: {entry.verify}
+                          </p>
                         ) : null}
                       </div>
                     ) : null}

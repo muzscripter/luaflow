@@ -1,0 +1,102 @@
+import { z } from 'zod';
+import { BILLING_PLANS } from './billing.js';
+
+// ───────────── shiplua chat and the AI mode (CLI and dashboard) ─────────────
+
+/** credits: the shipLua server runs the model with its own keys. own: the member's key or AI CLI. */
+export const AI_MODES = ['credits', 'own'] as const;
+export const AiModeSchema = z.enum(AI_MODES);
+export type AiModeDto = z.infer<typeof AiModeSchema>;
+
+export const SetAiModeRequestSchema = z.object({ mode: AiModeSchema }).strict();
+export type SetAiModeRequest = z.infer<typeof SetAiModeRequestSchema>;
+
+export const CliAiStatusSchema = z.object({
+  mode: AiModeSchema,
+  plan: z.object({ id: z.enum(BILLING_PLANS), name: z.string() }),
+  /** Whether `shiplua chat` may run for this studio (beta testers, Pro and up). */
+  access: z.object({ allowed: z.boolean(), reason: z.string().nullable() }),
+  credits: z.object({
+    available: z.number().int(),
+    spentThisPeriod: z.number().int(),
+    /** The plan's hard monthly cap; null means none. */
+    hardCap: z.number().int().nullable(),
+    periodEnd: z.iso.datetime(),
+  }),
+  /** The model credits mode runs on; null when this server has no hosted AI. */
+  hostedModel: z.string().nullable(),
+});
+export type CliAiStatusDto = z.infer<typeof CliAiStatusSchema>;
+
+const TextBlock = z.object({ type: z.literal('text'), text: z.string().max(100_000) }).strict();
+const ToolUseBlock = z
+  .object({
+    type: z.literal('tool_use'),
+    id: z.string().max(100),
+    name: z.string().max(64),
+    input: z.unknown(),
+  })
+  .strict();
+const ToolResultBlock = z
+  .object({
+    type: z.literal('tool_result'),
+    tool_use_id: z.string().max(100),
+    content: z.string().max(100_000),
+    is_error: z.boolean().optional(),
+  })
+  .strict();
+/** Thinking blocks the server returned, sent back unchanged as the provider requires. */
+const OpaqueBlock = z
+  .object({
+    type: z.literal('opaque'),
+    value: z.object({ type: z.enum(['thinking', 'redacted_thinking']) }).loose(),
+  })
+  .strict();
+
+export const CliChatBlockSchema = z.discriminatedUnion('type', [
+  TextBlock,
+  ToolUseBlock,
+  ToolResultBlock,
+  OpaqueBlock,
+]);
+export type CliChatBlock = z.infer<typeof CliChatBlockSchema>;
+
+/**
+ * One model turn of `shiplua chat` in credits mode. The client sends the conversation and the
+ * tools it runs locally; the server adds its own system prompt and holds the provider keys.
+ */
+export const CliChatRequestSchema = z
+  .object({
+    messages: z
+      .array(
+        z
+          .object({
+            role: z.enum(['user', 'assistant']),
+            content: z.array(CliChatBlockSchema).min(1).max(100),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+    tools: z
+      .array(
+        z
+          .object({
+            name: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+            description: z.string().max(4_000),
+            input_schema: z.record(z.string(), z.unknown()),
+          })
+          .strict(),
+      )
+      .max(100),
+  })
+  .strict();
+export type CliChatRequest = z.infer<typeof CliChatRequestSchema>;
+
+export interface CliChatResponseDto {
+  content: CliChatBlock[];
+  stopReason: string | null;
+  model: string;
+  usage: { inputTokens: number; outputTokens: number };
+  credits: { used: number; available: number };
+}

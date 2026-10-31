@@ -3,6 +3,7 @@ import {
   AuditRunParamsSchema,
   AuditUploadQuerySchema,
   CreateProjectRequestSchema,
+  isPlaceholderGameName,
   FindingListQuerySchema,
   FindingParamsSchema,
   FindingTransitionRequestSchema,
@@ -174,6 +175,7 @@ export class ProjectsController {
           likeRatio: game?.likeRatio ?? null,
           thumbnailUrl: game?.thumbnailUrl ?? null,
           iconUrl: game?.iconUrl ?? null,
+          name: game?.name ?? null,
           url: game
             ? `https://www.roblox.com/games/${game.rootPlaceId}`
             : `https://www.roblox.com/games/start?universeId=${universeId}`,
@@ -199,6 +201,12 @@ export class ProjectsController {
     @Meta() meta: RequestMeta,
   ): Promise<{ project: ProjectDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    // "Universe <id>" is what the site sends when Roblox did not say the name; ask again.
+    const universeId = body.robloxUniverseId ?? null;
+    if (universeId && this.liveStats && isPlaceholderGameName(body.name, universeId)) {
+      const game = (await this.liveStats.lookup([universeId])).get(universeId);
+      if (game?.name.trim()) body = { ...body, name: game.name.trim().slice(0, 100) };
+    }
     return { project: await this.projects.create(ctx, body, meta) };
   }
 
@@ -220,6 +228,20 @@ export class ProjectsController {
   ): Promise<{ project: ProjectDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { project: await this.projects.update(ctx, params.projectId, body, meta) };
+  }
+
+  /** Brings an archived game back to the studio's lists. Same permission as archiving. */
+  @Post('projects/:projectId/restore')
+  @HttpCode(200)
+  async restore(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<{ project: ProjectDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      project: await this.projects.update(ctx, params.projectId, { status: 'ACTIVE' }, meta),
+    };
   }
 
   /**

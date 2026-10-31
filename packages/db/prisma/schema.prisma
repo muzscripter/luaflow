@@ -1071,6 +1071,8 @@ model StudioToken {
   tokenHash  Bytes     @map("token_hash")
   label      String    @db.VarChar(100)
   placeId    BigInt?   @map("place_id")
+  /// Plugin version this Studio last reported in x-shiplua-plugin; null if it never did.
+  pluginVersion String? @map("plugin_version") @db.VarChar(20)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
@@ -2513,6 +2515,11 @@ enum PlanAssignMode {
   NONE
 }
 
+enum AiMode {
+  CREDITS
+  OWN
+}
+
 model MemberPreference {
   orgId              String         @map("org_id") @db.Uuid
   userId             String         @map("user_id") @db.Uuid
@@ -2536,6 +2543,8 @@ model MemberPreference {
   /// "Always allow": plans the AI drafts in this member's own conversations are accepted at once,
   /// as this member and with their role. Off by default; changes are audited.
   planAutoAccept     Boolean        @default(false) @map("plan_auto_accept")
+  /// Where AI in the CLI runs: shipLua credits through the server, or the member's own key/CLI.
+  aiMode             AiMode         @default(CREDITS) @map("ai_mode")
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)

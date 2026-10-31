@@ -218,7 +218,7 @@ function SegmentBuilder({
             >
               <ConditionEditor root={tree} onChange={setTree} disabled={!editable} />
               {issues.length ? (
-                <ul className="mt-4 space-y-1 text-xs text-warn">
+                <ul className="mt-4 space-y-1 text-xs text-status-warn">
                   {issues.map((issue) => (
                     <li key={issue}>{issue}</li>
                   ))}

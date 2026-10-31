@@ -6,10 +6,19 @@ const config: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@luaflow/billing', '@luaflow/contracts', '@luaflow/policy'],
   // Place uploads (up to 50 MB) pass through proxy.ts on their way to the API.
-  experimental: { proxyClientMaxBodySize: '51mb' },
+  experimental: {
+    proxyClientMaxBodySize: '51mb',
+    // One root layout per section (marketing, sign-in, dashboard): unknown URLs need this page.
+    globalNotFound: true,
+  },
+  // Server-only error reporting (instrumentation-node.ts); load from node_modules, not bundled.
+  serverExternalPackages: ['@sentry/node', 'pino'],
   // Releases were renamed Updates; old links and bookmarks keep working.
   async redirects() {
     return [
+      // Short links people type: the dashboard, and the Market page of their studio.
+      { source: '/dashboard', destination: '/app', permanent: false },
+      { source: '/market', destination: '/app/market', permanent: false },
       { source: '/app/:org/releases', destination: '/app/:org/updates', permanent: true },
       {
         source: '/app/:org/releases/:releaseId',

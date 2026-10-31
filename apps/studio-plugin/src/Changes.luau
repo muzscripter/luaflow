@@ -183,14 +183,45 @@ function Changes.isScriptEdit(change: Change): boolean
 	return change.op == "edit_script" or change.op == "set_source" or change.op == "insert_after" or change.op == "prepend"
 end
 
--- Code that touches purchases always waits for the person, in every approval mode.
+local function hasRobuxWord(text: any): boolean
+	if type(text) ~= "string" then
+		return false
+	end
+	for _, word in ROBUX_WORDS do
+		if string.find(text, word, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Code that touches purchases always waits for the person, in every approval mode. That
+-- includes what a change replaces or removes: rewriting or deleting a receipt handler counts,
+-- even when the new text never mentions purchases.
 function Changes.touchesRobux(change: Change): boolean
 	for _, text in { change.find, change.replace, change.source, change.text } do
-		if type(text) == "string" then
-			for _, word in ROBUX_WORDS do
-				if string.find(text, word, 1, true) then
-					return true
-				end
+		if hasRobuxWord(text) then
+			return true
+		end
+	end
+	local removes = change.op == "delete_instance"
+	if not (removes or Changes.isScriptEdit(change)) then
+		return false
+	end
+	local target = Changes.resolve(change.path)
+	if not target then
+		return false
+	end
+	local function purchaseScript(node: Instance): boolean
+		return SCRIPT_CLASSES[node.ClassName] ~= nil and hasRobuxWord(Changes.readSource(node))
+	end
+	if purchaseScript(target) then
+		return true
+	end
+	if removes then
+		for _, node in target:GetDescendants() do
+			if purchaseScript(node) then
+				return true
 			end
 		end
 	end

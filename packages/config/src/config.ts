@@ -15,6 +15,23 @@ const PlanLimitsOverrideSchema = z
   })
   .strict();
 
+const AiTermsEntrySchema = z
+  .object({
+    monthlyCredits: z.number().int().min(0).max(1_000_000).optional(),
+    cliChat: z.boolean().optional(),
+    setupCredits: z.number().int().min(0).max(100_000).optional(),
+    hardSpendCap: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  })
+  .strict();
+const AiPlanTermsSchema = z
+  .object({
+    FREE: AiTermsEntrySchema.optional(),
+    CREATOR: AiTermsEntrySchema.optional(),
+    STUDIO: AiTermsEntrySchema.optional(),
+    STUDIO_PRO: AiTermsEntrySchema.optional(),
+  })
+  .strict();
+
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const commaList = z.string().transform((value) =>
@@ -50,6 +67,17 @@ const EnvSchema = z.object({
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
   /** BullMQ jobs each worker process runs at once, across every queue. Keep low on Starter. */
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
+  // Error reporting (Sentry). Off when unset. Only errors are sent, stripped of request data.
+  SENTRY_DSN: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined)
+    .pipe(z.url().optional()),
+  // Set by Render on every deploy; tags Sentry events with the commit.
+  RENDER_GIT_COMMIT: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Base URL of the web app, used in emailed links. Defaults to the first WEB_ORIGINS entry.
   APP_URL: z.url().optional(),
@@ -187,6 +215,23 @@ const EnvSchema = z.object({
         return z.NEVER;
       }
     }),
+  // Hosted-AI terms per plan, replacing the defaults in packages/billing/src/ai-access.ts:
+  // {"FREE":{"setupCredits":50,"hardSpendCap":500},"CREATOR":{"monthlyCredits":1000,"cliChat":true}}
+  AI_PLAN_TERMS: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      try {
+        return AiPlanTermsSchema.parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'AI_PLAN_TERMS must be JSON like {"FREE":{"setupCredits":50,"cliChat":false}}',
+        });
+        return z.NEVER;
+      }
+    }),
   DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
@@ -227,6 +272,8 @@ export interface AppConfig {
   /** Max concurrent BullMQ jobs per worker process (each queue shares this cap). */
   workerConcurrency: number;
   logLevel: Env['LOG_LEVEL'];
+  /** Sentry error reporting; dsn undefined means off. */
+  sentry: { dsn: string | undefined; release: string | undefined };
   appUrl: string;
   /** Public MCP endpoint that Claude Code, Codex and Cursor connect to. */
   mcpUrl: string;
@@ -273,6 +320,8 @@ export interface AppConfig {
         { games?: number | null; studios?: number | null }
       >
     >;
+    /** Per-plan hosted-AI terms: allowance, CLI chat, setup credit, hard spend cap. */
+    aiTerms: z.infer<typeof AiPlanTermsSchema>;
     metering: boolean;
     emails: boolean;
     creditMarkup: number;
@@ -481,6 +530,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     },
     workerConcurrency: env.WORKER_CONCURRENCY,
     logLevel: env.LOG_LEVEL,
+    sentry: { dsn: env.SENTRY_DSN, release: env.RENDER_GIT_COMMIT },
     appUrl,
     mcpUrl: `${apiPublicUrl}/v1/mcp`,
     webhookBaseUrl: `${apiPublicUrl}/v1/webhooks`,
@@ -522,6 +572,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     },
     billing: {
       planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
+      aiTerms: env.AI_PLAN_TERMS,
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,

@@ -84,6 +84,31 @@ describe('signup', () => {
     expect(error.message.toLowerCase()).not.toMatch(/already exists|taken|registered/);
     expect(error.message).toMatch(/sign in/i);
   });
+
+  it('gives a taken email the same invite-only refusal as a new one', async () => {
+    const gated = new IdentityService(db, audit, {
+      sessionTtlDays: 30,
+      sessionIdleTimeoutHours: 24,
+      clock,
+      signupGate: {
+        admit: async (tx, input) => {
+          await tx.auditLog.count({ where: { targetId: input.userId } });
+          if (input.code !== 'GOOD') throw new AppError('forbidden', 'Invite-only.');
+        },
+      },
+    });
+    const taken = email();
+    await signup(taken);
+    const attempt = (address: string, accessCode?: string) =>
+      gated.signup({ email: address, password, displayName: 'X', accessCode }, request);
+    const fresh = await expectAppError(attempt(email()), 'forbidden');
+    const existing = await expectAppError(attempt(taken), 'forbidden');
+    expect(existing.message).toBe(fresh.message);
+    await expectAppError(attempt(taken, 'GOOD'), 'validation_failed');
+    expect(await db.user.count({ where: { email: { endsWith: '@signup-check.invalid' } } })).toBe(
+      0,
+    );
+  });
 });
 
 describe('login', () => {

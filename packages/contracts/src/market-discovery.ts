@@ -53,6 +53,8 @@ export const MarketFinderQuerySchema = z
     q: z.string().trim().max(80).optional(),
     genre: z.string().trim().min(1).max(60).optional(),
     subgenre: z.string().trim().min(1).max(60).optional(),
+    /** A stored theme tag (themes.ts), e.g. "biking". */
+    tag: z.string().trim().min(1).max(60).optional(),
     creator: z.string().trim().min(1).max(100).optional(),
     momentum: z
       .string()
@@ -370,7 +372,8 @@ export type MarketProfileDto = z.infer<typeof MarketProfileSchema>;
 export const MarketThemeSchema = z.object({
   /** Lower-case word from game names ("bike") or a Roblox subgenre ("Obby"). */
   theme: z.string(),
-  kind: z.enum(['word', 'subgenre']),
+  /** tag: a stored theme tag; word: a word from names (before tags exist); subgenre: Roblox's. */
+  kind: z.enum(['tag', 'word', 'subgenre']),
   games: z.number().int().positive(),
   /** Games with a comparable week of readings, and their combined change. */
   scored: z.number().int().nonnegative(),

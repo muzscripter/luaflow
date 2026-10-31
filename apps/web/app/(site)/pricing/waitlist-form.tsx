@@ -1,10 +1,11 @@
 'use client';
 
 import type { BillingCatalogDto, WaitlistPlan } from '@luaflow/contracts';
-import { Check } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 const PLANS: { id: WaitlistPlan; label: string }[] = [
   { id: 'CREATOR', label: 'Pro' },
@@ -41,22 +42,28 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    setError(null);
+    setPending(true);
     // The schemas and API client load on submit, so the pricing page does not ship them up front.
-    const [{ WaitlistRequestSchema }, { ApiError, apiFetch }] = await Promise.all([
-      import('@luaflow/contracts'),
-      import('@/lib/api'),
-    ]);
+    let modules;
+    try {
+      modules = await Promise.all([import('@luaflow/contracts'), import('@/lib/api')]);
+    } catch {
+      setPending(false);
+      setError('The form could not load. Check your connection and try again.');
+      return;
+    }
+    const [{ WaitlistRequestSchema }, { ApiError, apiFetch }] = modules;
     const parsed = WaitlistRequestSchema.safeParse({
       email: formText(form, 'email'),
       plan,
       website: formText(form, 'website'),
     });
     if (!parsed.success) {
+      setPending(false);
       setError(parsed.error.issues[0]?.message ?? 'Enter a valid email.');
       return;
     }
-    setError(null);
-    setPending(true);
     try {
       await apiFetch('/public/waitlist', { method: 'POST', body: parsed.data });
       setSentTo(parsed.data.email);
@@ -64,9 +71,7 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
       setError(
         caught instanceof ApiError && caught.status === 429
           ? 'Too many signups from this network. Try again in an hour.'
-          : caught instanceof ApiError
-            ? caught.message
-            : 'Something went wrong. Try again.',
+          : errorMessage(caught),
       );
     } finally {
       setPending(false);
@@ -150,6 +155,7 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
             </p>
           ) : null}
           <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
+            {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
             {pending ? 'Joining…' : 'Join the waitlist'}
           </Button>
         </form>

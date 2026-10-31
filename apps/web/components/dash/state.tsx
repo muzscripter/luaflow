@@ -1,6 +1,7 @@
 import { AlertTriangle, Inbox } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { InlineEmpty, Unavailable } from './empty';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 
 /**
@@ -43,9 +44,9 @@ export function DataState({
   }
   if (state === 'loading') {
     return (
-      <div role="status" aria-label="Loading" style={{ height }} className="flex">
+      <LoadingRegion style={{ height }} className="flex">
         <Skeleton className="h-full min-h-8 w-full" />
-      </div>
+      </LoadingRegion>
     );
   }
   const title = stateTitle ?? TITLES[state];

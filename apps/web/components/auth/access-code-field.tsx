@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Field, Input } from '@/components/ui/field';
 import { apiFetch } from '@/lib/api';
+import { pendingBetaCode } from './beta-code-field';
 
 const STORED_CODE = 'shiplua.inviteCode';
 
@@ -52,12 +53,16 @@ export function forgetInviteCode() {
 }
 
 /**
- * The optional "Invite code" field. Shown open when sign-up is invite-only or the link carried
- * a code; otherwise it stays behind a small link so it doesn't look required. The value is sent
+ * The one code field on sign-up: an invite or referral code, or a beta code (credits, carried to
+ * Billing; see splitSignupCode). Shown open when sign-up is invite-only or a code came with the
+ * link; otherwise it stays behind a small link so it doesn't look required. The value is sent
  * only in the signup POST body — never left in a query string.
  */
 export function AccessCodeField({ error }: { error?: string | undefined }) {
-  const code = useInviteCode();
+  const invite = useInviteCode();
+  const [beta, setBeta] = useState('');
+  useEffect(() => setBeta(pendingBetaCode()), []);
+  const code = invite || beta;
   const [open, setOpen] = useState(false);
   const mode = useQuery({
     queryKey: ['auth', 'signup-mode'],
@@ -74,18 +79,18 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
         onClick={() => setOpen(true)}
         className="text-xs text-fg-3 underline-offset-4 hover:text-fg hover:underline"
       >
-        Have an invite code?
+        Have an invite or beta code?
       </button>
     );
   }
   return (
     <Field
-      label="Invite code"
+      label="Invite or beta code"
       htmlFor="accessCode"
       hint={
         inviteOnly
-          ? 'shipLua is invite-only for now. Use a valid, unused code from your invite.'
-          : 'Optional. A friend’s referral code or an invite from the shipLua team.'
+          ? 'shipLua is invite-only for now. Use a valid, unused code from your invite. A beta code (SL-…) adds credits once your studio exists.'
+          : 'Optional. An invite or a friend’s referral code, or a beta code (SL-…) for studio credits.'
       }
       error={error}
     >
@@ -97,7 +102,7 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
         autoComplete="off"
         spellCheck={false}
         defaultValue={code}
-        placeholder="INV-XXXX-XXXX or REF-XXXXXX"
+        placeholder="INV-…, REF-… or SL-…"
         maxLength={40}
         required={inviteOnly}
         aria-invalid={Boolean(error)}
