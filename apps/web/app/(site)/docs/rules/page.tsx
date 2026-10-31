@@ -20,7 +20,7 @@ export default function RulesPage() {
       <PageHeader
         eyebrow="Reference"
         title="Rule reference"
-        lead={`Guardian currently runs ${rules.length} rules. Each rule is versioned: when a rule changes, its version changes, so you can tell whether a new finding comes from your code or from the rule.`}
+        lead={`Code reviews currently run ${rules.length} rules. Each rule is versioned: when a rule changes, its version changes, so you can tell whether a new finding comes from your code or from the rule.`}
       />
       <div className="mt-12 space-y-12">
         {CATEGORY_ORDER.map((category) => {
@@ -30,7 +30,7 @@ export default function RulesPage() {
           }
           return (
             <section key={category} aria-labelledby={`cat-${category}`}>
-              <h2 id={`cat-${category}`} className="text-2xs font-medium text-fg-3">
+              <h2 id={`cat-${category}`} className="text-2xs font-medium text-fg-2">
                 {CATEGORY_LABEL[category] ?? category} · {inCategory.length}
               </h2>
               <ul className="mt-4 divide-y divide-line border-y border-line">
@@ -38,7 +38,7 @@ export default function RulesPage() {
                   <li key={rule.id} id={rule.id} className="scroll-mt-20 py-5">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <h3 className="text-sm font-medium text-fg">{rule.title}</h3>
-                      <code className="font-mono text-2xs text-fg-3">
+                      <code className="font-mono text-2xs text-fg-2">
                         {rule.id}@{rule.version}
                       </code>
                     </div>

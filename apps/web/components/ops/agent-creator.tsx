@@ -6,11 +6,13 @@ import {
   type AgentScheduleDto,
   type AgentTemplateDto,
 } from '@luaflow/contracts';
-import { ArrowLeft, ArrowRight, Check, Loader2, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react';
 import { DialogShell } from '@/components/ui/dialog';
 import { useState, type ReactNode } from 'react';
+import { LockedAction } from '@/components/app/access-state';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { useSetupGate } from '@/components/app/setup-gate';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { ApiError } from '@/lib/api';
@@ -60,6 +62,7 @@ export function AgentCreator({
   onCreated?: (id: string) => void;
 }) {
   const { org, csrfToken, can } = useOrg();
+  const gate = useSetupGate();
   const projects = useProjects(org.id);
   const { createAgent } = useAgentMutations(org.id, csrfToken);
   const [open, setOpen] = useState(false);
@@ -67,6 +70,11 @@ export function AgentCreator({
   const [draft, setDraft] = useState<Draft>(start);
   const [error, setError] = useState<string | null>(null);
   if (!can('agent.manage')) return null;
+  if (gate.blocked) {
+    return (
+      <LockedAction label="New agent" why="Turn on two-factor authentication in Settings first." />
+    );
+  }
   const mayPropose = can('task.write');
   const template = templateOf(draft.template);
   const last = step === STEPS.length - 1;
@@ -367,12 +375,8 @@ export function AgentCreator({
           <ArrowLeft aria-hidden />
           Back
         </Button>
-        <Button variant="primary" disabled={createAgent.isPending} onClick={() => void next()}>
-          {createAgent.isPending ? (
-            <Loader2 className="animate-spin" aria-hidden />
-          ) : last ? (
-            <Check aria-hidden />
-          ) : null}
+        <Button variant="primary" loading={createAgent.isPending} onClick={() => void next()}>
+          {last && !createAgent.isPending ? <Check aria-hidden /> : null}
           {last ? 'Create agent' : 'Next'}
           {last ? null : <ArrowRight aria-hidden />}
         </Button>

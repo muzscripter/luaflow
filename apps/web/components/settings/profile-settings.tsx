@@ -4,11 +4,13 @@ import type { MembershipProfileDto, UserDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { ResendButton } from '@/components/app/access-state';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
+import { LabelValue, LabelValueList } from '@/components/ui/label-value';
 import { Panel } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -61,14 +63,17 @@ export function ProfileSettings() {
   const fieldErrors = Object.fromEntries((error?.details ?? []).map((d) => [d.path, d.message]));
   const user = me.data?.user;
 
-  if (!user || !membership.data) {
+  // The studio title comes from a studio call, which the two-step gate can hold back or refuse.
+  // Name, username and email are account data and must not wait on it.
+  if (!user || membership.isLoading) {
     return (
       <Panel title="Profile">
         <LoadingState />
       </Panel>
     );
   }
-  const title = membership.data.title;
+  const title = membership.data?.title ?? null;
+  const titleEditable = membership.data !== undefined;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,82 +89,93 @@ export function ProfileSettings() {
     };
     save.mutate({
       profile: Object.keys(profile).length > 0 ? profile : null,
-      title: nextTitle !== (title ?? '') ? nextTitle || null : undefined,
+      title: titleEditable && nextTitle !== (title ?? '') ? nextTitle || null : undefined,
     });
   }
 
   return (
-    <Panel title="Profile" description="Your teammates see these on the Team page and in tasks.">
-      <form onSubmit={onSubmit} className="space-y-4">
-        <FormError
-          message={error && Object.keys(fieldErrors).length === 0 ? error.message : null}
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Full name" htmlFor="profile-name" error={fieldErrors.displayName}>
-            <Input
-              id="profile-name"
-              name="displayName"
-              defaultValue={user.displayName}
-              required
-              maxLength={100}
-              autoComplete="name"
-            />
-          </Field>
-          <Field
-            label="Username"
-            htmlFor="profile-username"
-            hint="Optional. Lowercase letters, digits, dots, dashes or underscores."
-            error={fieldErrors.username}
-          >
-            <Input
-              id="profile-username"
-              name="username"
-              defaultValue={user.username ?? ''}
-              maxLength={32}
-              autoComplete="username"
-              spellCheck={false}
-              className="font-mono text-xs"
-            />
-          </Field>
-        </div>
-        <Field
-          label={`Title in ${org.name}`}
-          htmlFor="profile-title"
-          hint="What you do here, such as Director, Scripter or Builder. Only this studio sees it."
-          error={fieldErrors.title}
-        >
-          <Input
-            id="profile-title"
-            name="title"
-            defaultValue={title ?? ''}
-            maxLength={60}
-            autoComplete="organization-title"
-            className="sm:w-80"
+    <section id="profile" className="scroll-mt-16">
+      <Panel title="Profile" description="Your teammates see these on the Team page and in tasks.">
+        <form onSubmit={onSubmit} className="space-y-4">
+          <FormError
+            message={error && Object.keys(fieldErrors).length === 0 ? error.message : null}
           />
-        </Field>
-        <dl className="grid gap-2 text-sm sm:grid-cols-[160px_1fr]">
-          <dt className="text-fg-3">Email</dt>
-          <dd className="text-fg">
-            {user.email}{' '}
-            <span className="text-xs text-fg-3">
-              {user.emailVerified ? '· verified' : '· not verified yet'}
-            </span>
-          </dd>
-          <dt className="text-fg-3">Member since</dt>
-          <dd className="text-fg">{formatDateTime(user.createdAt)}</dd>
-        </dl>
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" disabled={save.isPending}>
-            {save.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-            Save
-          </Button>
-          {saved ? (
-            <span role="status" className="text-xs text-ok">
-              Saved
-            </span>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Full name" htmlFor="profile-name" error={fieldErrors.displayName}>
+              <Input
+                id="profile-name"
+                name="displayName"
+                defaultValue={user.displayName}
+                required
+                maxLength={100}
+                autoComplete="name"
+              />
+            </Field>
+            <Field
+              label="Username"
+              htmlFor="profile-username"
+              hint="Optional. Lowercase letters, digits, dots, dashes or underscores."
+              error={fieldErrors.username}
+            >
+              <Input
+                id="profile-username"
+                name="username"
+                defaultValue={user.username ?? ''}
+                maxLength={32}
+                autoComplete="username"
+                spellCheck={false}
+                className="font-mono text-xs"
+              />
+            </Field>
+          </div>
+          {titleEditable ? (
+            <Field
+              label={`Title in ${org.name}`}
+              htmlFor="profile-title"
+              hint="What you do here, such as Director, Scripter or Builder. Only this studio sees it."
+              error={fieldErrors.title}
+            >
+              <Input
+                id="profile-title"
+                name="title"
+                defaultValue={title ?? ''}
+                maxLength={60}
+                autoComplete="organization-title"
+                className="sm:w-80"
+              />
+            </Field>
           ) : null}
-        </div>
-      </form>
-    </Panel>
+          <LabelValueList>
+            <LabelValue
+              label="Email"
+              note={
+                user.emailVerified ? (
+                  'Verified'
+                ) : (
+                  <>
+                    Not verified yet
+                    <ResendButton className="ml-2" />
+                  </>
+                )
+              }
+            >
+              {user.email}
+            </LabelValue>
+            <LabelValue label="Member since">{formatDateTime(user.createdAt)}</LabelValue>
+          </LabelValueList>
+          <div className="flex items-center gap-3 pt-1">
+            <Button type="submit" variant="primary" disabled={save.isPending}>
+              {save.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+              Save
+            </Button>
+            {saved ? (
+              <span role="status" className="text-xs text-ok">
+                Saved
+              </span>
+            ) : null}
+          </div>
+        </form>
+      </Panel>
+    </section>
   );
 }

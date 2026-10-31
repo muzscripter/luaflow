@@ -31,7 +31,7 @@ const CONFIDENCE_LABEL: Record<UpdateTimingDto['confidence'], string> = {
 };
 
 /**
- * One game's update planner: how it is doing, when its players are on, what the AI proposed and
+ * One game's update plans: how it is doing, when its players are on, what the AI proposed and
  * what is already scheduled. Every plan here is a proposal until a person accepts it.
  */
 export function UpdatesPage() {
@@ -39,7 +39,7 @@ export function UpdatesPage() {
   const { project } = useExperience();
   return (
     <SectionPage
-      title="Update planner"
+      title="Update plans"
       description="What to put in the next update and when to ship it, from this game’s own numbers and players. The AI proposes; you decide."
       actions={
         <AskAiButton question={PLAN} projectId={project.id} variant="brand" size="md">
@@ -72,7 +72,7 @@ export function UpdatesPage() {
         </ol>
         <CopyBlock className="mt-3" value={agentUpdatePrompt(project.id)} label="Copy prompt" />
         <p className="mt-3 text-xs leading-5 text-fg-3">
-          No agent? Press “Check this place” in the shipLua Studio plugin, so the planner knows what
+          No agent? Press “Check this place” in the shipLua Studio plugin, so Update plans know what
           the place contains. The agent reads the place but does not change it unless you ask.
         </p>
       </Panel>

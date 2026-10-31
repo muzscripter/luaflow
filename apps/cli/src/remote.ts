@@ -83,7 +83,7 @@ export class Remote {
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (!this.config.token) {
       throw new ToolError(
-        'This step needs your personal shipLua token. Create one in shipLua: Settings › Studio › AI tools, then set SHIPLUA_TOKEN.',
+        'This step needs you signed in. Run shiplua login (or set SHIPLUA_TOKEN).',
       );
     }
     const response = await this.fetcher(`${this.config.site}/v1/mcp`, {
@@ -104,7 +104,9 @@ export class Remote {
     });
     if (response.status === 401) {
       throw new ToolError(
-        'shipLua did not accept SHIPLUA_TOKEN. It may be revoked; create a new one.',
+        this.config.tokenSource === 'env'
+          ? 'shipLua did not accept SHIPLUA_TOKEN. It may be revoked; create a new one.'
+          : 'Your shipLua sign-in has ended. Run shiplua login.',
       );
     }
     if (!response.ok) throw new ToolError(`shipLua answered ${response.status}.`);
@@ -125,15 +127,18 @@ export class Remote {
 
   private requireToken(): string {
     if (!this.config.token) {
-      throw new ToolError(
-        'This needs your personal shipLua token. Create one in shipLua: Settings › Studio › AI tools, then set SHIPLUA_TOKEN.',
-      );
+      throw new ToolError('This needs you signed in. Run shiplua login (or set SHIPLUA_TOKEN).');
     }
     return this.config.token;
   }
 
   /** The `/v1/cli/*` routes: bearer token, JSON, the API's error code kept for the caller. */
-  private async cli<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
+  private async cli<T>(
+    method: 'GET' | 'PUT' | 'POST',
+    path: string,
+    body?: unknown,
+    cancel?: AbortSignal,
+  ): Promise<T> {
     const response = await this.fetcher(`${this.config.site}/v1/cli/${path}`, {
       method,
       headers: {
@@ -143,7 +148,9 @@ export class Remote {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(120_000),
+      signal: cancel
+        ? AbortSignal.any([AbortSignal.timeout(120_000), cancel])
+        : AbortSignal.timeout(120_000),
     });
     const json = (await response.json().catch(() => ({}))) as {
       error?: { code?: string; message?: string };
@@ -170,8 +177,9 @@ export class Remote {
   chatTurn(
     messages: { role: 'user' | 'assistant'; content: CliChatBlock[] }[],
     tools: CliChatRequest['tools'],
+    signal?: AbortSignal,
   ): Promise<CliChatResponseDto> {
-    return this.cli('POST', 'chat', { messages, tools });
+    return this.cli('POST', 'chat', { messages, tools }, signal);
   }
 
   /** The tools on the member's shipLua MCP server (studio data, funnels, experiments). */

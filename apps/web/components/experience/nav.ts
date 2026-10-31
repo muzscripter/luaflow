@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   MessageSquareText,
   Repeat,
-  Coins,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -19,6 +18,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { RobuxIcon } from '@/components/app/robux-icon';
 import { ANALYTICS_ROUTES } from '@/lib/analytics-routes';
 
 export interface ExperienceNavItem {
@@ -34,7 +34,7 @@ const ICONS: Record<string, LucideIcon> = {
   explore: Compass,
   funnels: Filter,
   engagement: Repeat,
-  monetization: Coins,
+  monetization: RobuxIcon,
   health: HeartPulse,
   segments: Users,
   experiments: FlaskConical,
@@ -60,8 +60,13 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
       { slug: '', label: 'Game home', icon: House },
       ...analytics('Overview'),
       { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
-      { slug: 'updates', label: 'Update planner', icon: CalendarClock },
-      { slug: 'funding', label: 'Funding', icon: Wallet },
+    ],
+  },
+  {
+    label: 'Grow',
+    items: [
+      { slug: 'updates', label: 'Update plans', icon: CalendarClock },
+      { slug: 'funding', label: 'Campaigns', icon: Wallet },
     ],
   },
   { label: 'Analytics', items: analytics('Analytics') },
@@ -100,6 +105,8 @@ export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   monetization: ['revenue', 'robux', 'purchase'],
   health: ['crash', 'memory', 'fps', 'anomalies', 'anomaly', 'alert', 'spike'],
   integration: ['sdk', 'ingest', 'connect'],
+  funding: ['funding', 'budget', 'spend', 'campaign'],
+  updates: ['update planner', 'planner', 'release'],
 };
 
 /** The label of the section a path is on, for the breadcrumb. */

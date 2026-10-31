@@ -6,8 +6,9 @@ import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 export function ForgotForm() {
   const [pending, setPending] = useState(false);
@@ -23,7 +24,7 @@ export function ForgotForm() {
       await apiFetch('/auth/password/forgot', { method: 'POST', body: { email } });
       setSentTo(email);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.body.message : 'Something went wrong.');
+      setError(errorMessage(caught));
     } finally {
       setPending(false);
     }

@@ -1,4 +1,3 @@
-import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { cn } from '@/lib/cn';
 
 /* A sample release board: one update, its tasks by status, owners, due dates and blockers. */
@@ -96,14 +95,14 @@ function TaskCard({ card, done }: { card: Card; done: boolean }) {
       {card.blockedBy ? (
         <p className="mt-1 text-2xs leading-4 text-status-warn">Blocked by {card.blockedBy}</p>
       ) : null}
-      <div className="mt-2 flex items-center gap-2 text-2xs text-fg-3">
+      <div className="mt-2 flex items-center gap-2 text-2xs text-fg-2">
         <span aria-hidden className={cn('size-1.5 rounded-full', PRIORITY[card.priority])} />
         <span className="sr-only">{card.priority} priority</span>
         <span className="truncate">{card.label}</span>
         <span className="ml-auto font-mono">{card.due}</span>
         <span
           aria-label={`Assigned to ${card.who}`}
-          className="flex size-5 items-center justify-center rounded-full bg-surface-3 text-[10px] font-medium text-fg-2"
+          className="flex size-5 items-center justify-center rounded-full bg-surface-3 text-[11px] font-medium text-fg-2"
         >
           {card.who}
         </span>
@@ -121,11 +120,8 @@ export function ReleaseBoard() {
     >
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3">
         <span className="text-[13px] text-fg">Update 42 · Halloween</span>
-        <span className="text-2xs text-fg-3">Update Fri 30 Oct</span>
-        <span className="text-2xs text-fg-3">{total} of 14 tasks shown</span>
-        <span className="ml-auto">
-          <DemoDataBadge />
-        </span>
+        <span className="text-2xs text-fg-2">Update Fri 30 Oct</span>
+        <span className="text-2xs text-fg-2">{total} of 14 tasks shown</span>
       </figcaption>
       <div className="scrollbar-thin relative overflow-x-auto">
         <div className="grid min-w-[760px] grid-cols-4 gap-3 p-3">
@@ -133,7 +129,7 @@ export function ReleaseBoard() {
             <section key={column.name} className="min-w-0">
               <h4 className="flex items-center justify-between px-1 pb-2 text-xs text-fg-2">
                 {column.name}
-                <span className="font-mono text-2xs text-fg-4">{column.cards.length}</span>
+                <span className="font-mono text-2xs text-fg-2">{column.cards.length}</span>
               </h4>
               <ul className="space-y-2">
                 {column.cards.map((card) => (

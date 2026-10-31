@@ -187,6 +187,28 @@ export class CreditsService implements AiMeter {
     return this.markup;
   }
 
+  /**
+   * Which hosted models a studio may use: its effective plan, and whether it is exempt from plan
+   * gating (staff studios and beta testers keep every model). A plain read without the row lock;
+   * a studio with no billing row yet is on Free. Database errors propagate so callers fail loudly.
+   */
+  async hostedModelAccess(
+    tx: TransactionClient,
+    orgId: string,
+  ): Promise<{ plan: BillingPlan; unrestricted: boolean }> {
+    const account = await tx.billingAccount.findUnique({ where: { orgId } });
+    const plan = account
+      ? effectivePlan(
+          { ...account, comp: await tx.compPlan.findUnique({ where: { orgId } }) },
+          this.clock(),
+        )
+      : 'FREE';
+    const unrestricted =
+      (await this.isStaffStudio(tx, orgId)) ||
+      (await tx.betaRedemption.count({ where: { orgId } })) > 0;
+    return { plan, unrestricted };
+  }
+
   // ───────────────────────────── Account and period ─────────────────────────────
 
   /**

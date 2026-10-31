@@ -33,6 +33,8 @@ vi.mock('@/components/ui/misc', () => ({
   Tag: () => null,
 }));
 vi.mock('@/components/app/form-error', () => ({ FormError: () => null }));
+vi.mock('@/components/app/access-state', () => ({ AccessState: () => null }));
+vi.mock('@/components/app/setup-gate', () => ({ useSetupGate: () => ({ blocked: false }) }));
 vi.mock('@/components/app/work-log', () => ({ AutoTasksSetting: () => null }));
 vi.mock('@/components/app/cli-ai-mode', () => ({ CliAiMode: () => null }));
 vi.mock('@/components/app/query-state', () => ({ QueryState: () => null }));
@@ -68,6 +70,7 @@ vi.mock('@/components/app/two-step', () => ({ TwoStepSignIn: () => null }));
 vi.mock('@/components/ui/segmented-tabs', () => ({ SegmentedTabs: () => null }));
 vi.mock('@/components/settings/agent-persona', () => ({ AgentPersona: () => null }));
 vi.mock('@/components/settings/ai-defaults', () => ({ AiDefaults: () => null }));
+vi.mock('@/components/settings/ai-improvement', () => ({ AiImprovementSettings: () => null }));
 vi.mock('@/components/settings/plan-settings', () => ({ PlanSettingsPanel: () => null }));
 vi.mock('@/components/settings/notification-settings', () => ({
   NotificationSettings: () => null,

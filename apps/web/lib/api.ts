@@ -50,7 +50,7 @@ export async function apiFetch<T>(
   } catch {
     throw networkError();
   }
-  return readResponse<T>(response);
+  return readResponse<T>(response, path);
 }
 
 /** Raw file upload: audit files as octet-stream, studio icons as their image type. */
@@ -72,7 +72,7 @@ export async function apiUpload<T>(
   } catch {
     throw networkError();
   }
-  return readResponse<T>(response);
+  return readResponse<T>(response, path);
 }
 
 function retryAfter(response: Response): number | undefined {
@@ -92,13 +92,26 @@ function networkError() {
   });
 }
 
-async function readResponse<T>(response: Response): Promise<T> {
+async function readResponse<T>(response: Response, path: string): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
   }
   const json: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const parsed = ErrorResponseSchema.safeParse(json);
+    if (
+      parsed.success &&
+      parsed.data.error.code === 'plan_limit_reached' &&
+      typeof window !== 'undefined'
+    ) {
+      const orgId = /^\/orgs\/([^/]+)(?:\/|$)/.exec(path)?.[1];
+      if (orgId)
+        window.dispatchEvent(
+          new CustomEvent('shiplua:plan-limit', {
+            detail: { orgId, message: parsed.data.error.message },
+          }),
+        );
+    }
     throw new ApiError(
       response.status,
       parsed.success
