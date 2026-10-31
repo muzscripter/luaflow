@@ -2,7 +2,7 @@
 
 import type { IdentityProviderId, OAuthLinkResponse, SignInMethods } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Mail } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { FormError } from '@/components/app/form-error';
@@ -74,7 +74,7 @@ export function SignInMethodsPanel() {
             return (
               <ul className="divide-y divide-line">
                 <li className="flex items-center gap-3 py-3 first:pt-0">
-                  <span className="size-[18px] shrink-0" aria-hidden />
+                  <Mail className="size-[18px] shrink-0 text-fg" aria-hidden />
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="text-fg">Email and password</p>
                     <p className="text-xs text-fg-3">
