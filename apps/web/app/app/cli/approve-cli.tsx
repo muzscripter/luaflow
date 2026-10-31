@@ -90,6 +90,9 @@ export function ApproveCli() {
                 Sign it out with <code className="font-mono">shiplua logout</code>, or revoke it in
                 Settings › AI tools.
               </p>
+              <Button asChild>
+                <Link href="/app">Open the dashboard</Link>
+              </Button>
             </div>
           ) : done === 'denied' ? (
             <div role="status" className="space-y-4">
@@ -113,8 +116,14 @@ export function ApproveCli() {
               </p>
               {orgs.data && allowed.length === 0 ? (
                 <p className="mt-8 text-sm text-status-warn">
-                  Create a workspace first, then run <code className="font-mono">shiplua</code>{' '}
-                  again.
+                  {orgs.data.length === 0 ? (
+                    <>
+                      Create a workspace first, then run <code className="font-mono">shiplua</code>{' '}
+                      again.
+                    </>
+                  ) : (
+                    'Your role cannot sign in the CLI. Ask an owner or admin to change it.'
+                  )}
                 </p>
               ) : (
                 <form onSubmit={onSubmit} className="mt-8 space-y-4">
@@ -138,7 +147,10 @@ export function ApproveCli() {
                     />
                   </Field>
                   {login.data ? (
-                    <p className="flex items-center gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm hairline">
+                    <p
+                      role="status"
+                      className="flex items-center gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm hairline"
+                    >
                       <SquareTerminal className="size-4 shrink-0 text-fg-2" aria-hidden />
                       <span className="min-w-0 truncate">
                         {device}, asked {minutesAgo(login.data.createdAt)}
