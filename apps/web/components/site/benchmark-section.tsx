@@ -88,7 +88,7 @@ export function BenchmarkSection() {
             Open RobloxBench <ArrowRight />
           </Link>
         </Button>
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-fg-2">
           Connect Claude, Codex or Cursor through the shipLua MCP server in{' '}
           <Link href="/docs/ai-tools" className="text-fg-2 underline underline-offset-4">
             AI, MCP and editors

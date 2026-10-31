@@ -26,7 +26,7 @@ import { RUN_STATUS_LABEL } from '@/components/ops/labels';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { PortfolioTable } from '@/components/app/portfolio-table';
 import { useShellLayout } from '@/components/app/shell-layout';
-import { DashCard, Kpi, KpiRow } from '@/components/dash';
+import { computeDelta, DashCard, Kpi, KpiRow } from '@/components/dash';
 import { HomeSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { SamplePreview } from '@/components/app/sample-preview';
@@ -226,7 +226,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
                       Browse Market
                     </Link>
                   </Button>
-                  <Button size="sm" variant="primary" onClick={() => shell.setAiOpen(true)}>
+                  <Button size="sm" variant="secondary" onClick={() => shell.setAiOpen(true)}>
                     <Sparkles aria-hidden className="size-3.5" />
                     Ask shipLua
                   </Button>
@@ -238,14 +238,21 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
           )
         ) : show('kpis') ? (
           <KpiRow label="Work this week" minTileWidth="9rem">
-            <Kpi label="Open tasks" value={formatNumber(data.counts.open)} href={href('/tasks')} />
+            <Kpi
+              label="Open tasks"
+              family="engagement"
+              value={formatNumber(data.counts.open)}
+              href={href('/tasks')}
+            />
             <Kpi
               label="In progress"
+              family="engagement"
               value={formatNumber(data.counts.inProgress)}
               href={href('/tasks?view=board')}
             />
             <Kpi
               label="Overdue"
+              family="stability"
               value={
                 <span className={cn(data.counts.overdue > 0 && 'text-danger')}>
                   {formatNumber(data.counts.overdue)}
@@ -253,15 +260,22 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               }
               href={href('/tasks')}
             />
-            <Kpi label="Due this week" value={formatNumber(data.counts.dueThisWeek)} />
+            <Kpi
+              label="Due this week"
+              family="engagement"
+              value={formatNumber(data.counts.dueThisWeek)}
+            />
             <Kpi
               label="Done in 7 days"
+              family="retention"
               value={formatNumber(data.counts.doneLast7Days)}
+              {...weekDelta(data.trends.done, 'higher')}
               {...(data.trends.done.some((v) => v > 0) ? { spark: data.trends.done } : {})}
               hint="Daily, last 28 days"
             />
             <Kpi
               label="Critical findings"
+              family="stability"
               value={
                 <span className={cn((data.trends.criticalOpen.at(-1) ?? 0) > 0 && 'text-danger')}>
                   {formatNumber(data.trends.criticalOpen.at(-1) ?? 0)}
@@ -270,6 +284,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               {...(data.trends.criticalOpen.some((v) => v > 0)
                 ? { spark: data.trends.criticalOpen }
                 : {})}
+              {...pointDelta(data.trends.criticalOpen, 'lower')}
               hint="Open, last 28 days"
             />
           </KpiRow>
@@ -298,6 +313,22 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       </PageBody>
     </>
   );
+}
+
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+
+/** Last 7 days against the 7 before, for a daily series; nothing when there is no base. */
+function weekDelta(values: readonly number[], better: 'higher' | 'lower') {
+  if (values.length < 14) return {};
+  const value = computeDelta(sum(values.slice(-7)), sum(values.slice(-14, -7)));
+  return value === null ? {} : { delta: { value, better, period: 'prior 7 days' } };
+}
+
+/** Latest value against 7 days earlier, for a count that is a level, not a flow. */
+function pointDelta(values: readonly number[], better: 'higher' | 'lower') {
+  if (values.length < 8) return {};
+  const value = computeDelta(values.at(-1), values.at(-8));
+  return value === null ? {} : { delta: { value, better, period: '7 days ago' } };
 }
 
 /** The things people start most, in the page header. */
@@ -330,7 +361,7 @@ function QuickActions({ customize }: { customize?: ReactNode }) {
           }
         />
       ) : null}
-      <Button size="sm" variant="primary" onClick={() => shell.setAiOpen(true)}>
+      <Button size="sm" variant="secondary" onClick={() => shell.setAiOpen(true)}>
         <Sparkles aria-hidden />
         Ask shipLua
       </Button>
