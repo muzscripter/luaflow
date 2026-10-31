@@ -15,7 +15,6 @@ const PAGES = [
   '/data-use',
   '/terms',
   '/status',
-  '/research/robloxbench',
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
