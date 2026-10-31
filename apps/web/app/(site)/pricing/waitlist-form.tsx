@@ -5,6 +5,7 @@ import { Check, Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 const PLANS: { id: WaitlistPlan; label: string }[] = [
   { id: 'CREATOR', label: 'Pro' },
@@ -70,9 +71,7 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
       setError(
         caught instanceof ApiError && caught.status === 429
           ? 'Too many signups from this network. Try again in an hour.'
-          : caught instanceof ApiError
-            ? caught.message
-            : 'Something went wrong. Try again.',
+          : errorMessage(caught),
       );
     } finally {
       setPending(false);

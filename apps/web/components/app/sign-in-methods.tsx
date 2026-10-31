@@ -2,7 +2,7 @@
 
 import type { IdentityProviderId, OAuthLinkResponse, SignInMethods } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Mail } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { FormError } from '@/components/app/form-error';
@@ -12,9 +12,10 @@ import { oauthErrorMessage, PROVIDER_MARK, PROVIDER_NAME } from '@/components/au
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/misc';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { timeAgo } from '@/lib/format';
+import { errorMessage } from '@/lib/api-errors';
 
 /** Settings panel: connect or disconnect Roblox sign-in for this account. */
 export function SignInMethodsPanel() {
@@ -74,9 +75,7 @@ export function SignInMethodsPanel() {
             return (
               <ul className="divide-y divide-line">
                 <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  {providers.length > 0 ? (
-                    <span className="size-[18px] shrink-0" aria-hidden />
-                  ) : null}
+                  <Mail className="size-[18px] shrink-0 text-fg" aria-hidden />
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="text-fg">Email and password</p>
                     <p className="text-xs text-fg-3">
@@ -138,5 +137,5 @@ export function SignInMethodsPanel() {
 }
 
 function message(caught: unknown) {
-  return caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.';
+  return errorMessage(caught);
 }

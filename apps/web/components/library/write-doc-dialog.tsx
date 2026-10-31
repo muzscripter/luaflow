@@ -1,7 +1,7 @@
 'use client';
 
 import { DOC_KINDS, type DocKind, type GenerateDocRequest } from '@luaflow/contracts';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useState, type ReactNode } from 'react';
@@ -178,13 +178,10 @@ export function WriteDocDialog({
           <Button
             type="submit"
             variant="brand"
-            disabled={generate.isPending || prompt.trim().length < 3}
+            loading={generate.isPending}
+            disabled={prompt.trim().length < 3}
           >
-            {generate.isPending ? (
-              <Loader2 aria-hidden className="animate-spin" />
-            ) : (
-              <Sparkles aria-hidden />
-            )}
+            {generate.isPending ? null : <Sparkles aria-hidden />}
             Write it
           </Button>
         </DialogFooter>

@@ -11,6 +11,7 @@ import { useFragmentToken } from '@/lib/fragment-token';
 import { keys } from '@/lib/queries';
 import type { AuthResponse, ResendVerificationResponse } from '@luaflow/contracts';
 import { useMutation } from '@tanstack/react-query';
+import { errorMessage } from '@/lib/api-errors';
 
 export default function VerifyEmailPage() {
   const token = useFragmentToken();
@@ -46,7 +47,7 @@ export default function VerifyEmailPage() {
         }
         setSignedIn(me !== null);
         setState('error');
-        setError(caught instanceof ApiError ? caught.body.message : 'Something went wrong.');
+        setError(errorMessage(caught));
       });
   }, [token, queryClient]);
 

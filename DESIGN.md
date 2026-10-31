@@ -19,9 +19,9 @@ colors:
   line: '#222226'
   line-strong: '#2e2e33'
   fg: '#f4f4f5'
-  fg-2: '#a1a1aa'
-  fg-3: '#71717a'
-  fg-4: '#52525b'
+  fg-2: '#c8c8d0'
+  fg-3: '#a3a3ad'
+  fg-4: '#8b8b96'
   ok: '#4cb782'
   warn: '#eb9f86'
   danger: '#e5625e'
@@ -184,7 +184,7 @@ shipLua is a **dark-first operations workspace** for Roblox studios: Intelligenc
 
 **Mood:** calm, technical, product-led. Colour is semantic. Cobalt brand (`{colors.brand}` `#2f5bff`) marks the single primary AI action and marketing CTAs. Soft accent blue (`{colors.accent}` `#93a4f4`) is for focus, links and the first chart series — never decoration. Green / coral / red mean real states only.
 
-**Density:** App surfaces are compact (8–32px control heights, tight gaps). Marketing is airier (section spacing ~96px) but still uses the same tokens. No grain anywhere: panels, frame and marketing are flat. The soft blue aura (`app-aura`, `site-aurora`) adds atmosphere without a second brand colour.
+**Density:** App surfaces are compact (8–32px control heights, tight gaps). Marketing is airier (section spacing ~96px) but still uses the same tokens. The app has no grain or waves: panels and frame are flat. The homepage keeps a subtle grain (`site-grain`) and waves, and the soft blue aura (`app-aura`, `site-aurora`) add atmosphere without a second brand colour.
 
 **Key characteristics:**
 
@@ -224,12 +224,12 @@ All values below are the **default / marketing dark** tokens from `@theme` in `g
 
 ### Text
 
-| Token           | Hex (default) | Role                                          |
-| --------------- | ------------- | --------------------------------------------- |
-| `{colors.fg}`   | `#f4f4f5`     | Primary text                                  |
-| `{colors.fg-2}` | `#a1a1aa`     | Secondary / lead (dark theme may lift for AA) |
-| `{colors.fg-3}` | `#71717a`     | Eyebrows, placeholders                        |
-| `{colors.fg-4}` | `#52525b`     | Disabled / footnotes                          |
+| Token           | Hex (default) | Role                   |
+| --------------- | ------------- | ---------------------- |
+| `{colors.fg}`   | `#f4f4f5`     | Primary text           |
+| `{colors.fg-2}` | `#c8c8d0`     | Secondary / lead       |
+| `{colors.fg-3}` | `#a3a3ad`     | Eyebrows, placeholders |
+| `{colors.fg-4}` | `#8b8b96`     | Disabled / footnotes   |
 
 ### Semantic & severity
 
@@ -412,7 +412,7 @@ Defined easings: `--ease-out` `cubic-bezier(0.2, 0.8, 0.2, 1)`, `--ease-smooth` 
 
 ## 10. Agent Prompt Guide
 
-**Quick colour reference:** canvas `#09090b` · surface `#111114` · fg `#f4f4f5` · fg-2 `#a1a1aa` · brand `#2f5bff` · accent `#93a4f4` · line `#222226` · ok / warn / danger as above.
+**Quick colour reference:** canvas `#09090b` · surface `#111114` · fg `#f4f4f5` · fg-2 `#c8c8d0` · brand `#2f5bff` · accent `#93a4f4` · line `#222226` · ok / warn / danger as above.
 
 **When building UI:** Read this file and `apps/web/app/globals.css` first. Compose from `components/ui`. Match nearby pages. No new CSS variables unless a human asks to extend the system — and then add them in `globals.css` with a clear role.
 
