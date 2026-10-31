@@ -1,6 +1,6 @@
-# Agents tab + Brain: build plan (draft for review, not built)
+# Agents tab + Brain: build plan
 
-Status: proposal for review by the Design Reviewer and Thierry. Docs only. Nothing here is built.
+Status: planning record. The Agents tab MVP shipped in #209 (`/agents`, D7 naming, `/brain` redirects); later stages here are still proposals. Where this differs from the code, the code is what ships.
 
 Sources: luaflow#156 comments 6513106023 (spec), 6513299038 (approval model and deliverables),
 6513305522 (Improver's ranked list), 6512219566 (Studio sessions API for plugin 0.9.0). Mockups

@@ -1,4 +1,6 @@
-# Agents tab + Brain: design (draft for review, not built)
+# Agents tab + Brain: design
+
+> Planning record. The Agents tab MVP shipped in #209 (`/agents`, D7 naming, `/brain` redirects); where this differs from the code, the code is what ships.
 
 This builds on the approved mockups in [`design/`](design/) (rev 6, final pass, approved by the
 Design Reviewer on Oct 29 2026) and their spec [`design/SPEC.md`](design/SPEC.md). It does not
