@@ -42,7 +42,7 @@ export function Growth({
       <span className={cn('text-fg-3', className)}>—</span>
     );
   }
-  return <DeltaBadge value={value} digits={0} className={className} />;
+  return <DeltaBadge value={value} better="higher" digits={0} className={className} />;
 }
 
 const MOMENTUM_TONE: Record<MarketMomentum, string> = {
