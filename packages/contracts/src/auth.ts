@@ -14,6 +14,16 @@ export const AccessCodeSchema = z
 export const SignupModeSchema = z.object({ inviteOnly: z.boolean() });
 export type SignupMode = z.infer<typeof SignupModeSchema>;
 
+/** Asking to join the beta without an invite. The answer never says whether the email exists. */
+export const AccessRequestCreateSchema = z
+  .object({
+    email: EmailSchema,
+    name: DisplayNameSchema,
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export type AccessRequestCreate = z.infer<typeof AccessRequestCreateSchema>;
+
 export const SignupRequestSchema = z
   .object({
     email: EmailSchema,

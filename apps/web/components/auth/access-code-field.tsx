@@ -2,6 +2,7 @@
 
 import type { SignupMode } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Field, Input } from '@/components/ui/field';
@@ -64,9 +65,18 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
       label="Invite code"
       htmlFor="accessCode"
       hint={
-        inviteOnly
-          ? 'ShipLua is invite-only for now. Use the code from your invite or a friend’s referral.'
-          : 'Optional. A friend’s referral code or an invite from the ShipLua team.'
+        inviteOnly ? (
+          <>
+            ShipLua is invite-only for now. Use the code from your invite or a friend’s referral,
+            or{' '}
+            <Link href="/request-access" className="text-fg underline underline-offset-4">
+              ask for access
+            </Link>
+            .
+          </>
+        ) : (
+          'Optional. A friend’s referral code or an invite from the ShipLua team.'
+        )
       }
       error={error}
     >

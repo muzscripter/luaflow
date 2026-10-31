@@ -574,7 +574,31 @@ export class ConnectionsService {
   /** Disconnects: revokes at Roblox when possible, then crypto-shreds every stored secret. */
   async revoke(ctx: MembershipContext, connectionId: string, request: RequestMeta): Promise<void> {
     await this.authorizer.assertAllowed(ctx, 'connection.revoke', {}, request);
-    const orgId = ctx.org.id;
+    await this.disconnect(ctx.org.id, connectionId, ctx.membership.userId, {}, request);
+  }
+
+  /**
+   * The ShipLua team disconnecting a studio's connection (abuse, a support request, an account
+   * being closed). The caller has already checked platform-admin access; the audit row says a
+   * platform admin did it and why, and the studio sees it in its own log.
+   */
+  async revokeByAdmin(
+    orgId: string,
+    connectionId: string,
+    adminUserId: string,
+    reason: string,
+    request: RequestMeta,
+  ): Promise<{ remoteRevoked: boolean; secretsDestroyed: number }> {
+    return this.disconnect(orgId, connectionId, adminUserId, { byAdmin: true, reason }, request);
+  }
+
+  private async disconnect(
+    orgId: string,
+    connectionId: string,
+    actorUserId: string,
+    extra: { byAdmin?: boolean; reason?: string },
+    request: RequestMeta,
+  ): Promise<{ remoteRevoked: boolean; secretsDestroyed: number }> {
     const connection = await withTenant(this.db, orgId, (tx) =>
       tx.connection.findFirst({ where: { orgId, id: connectionId } }),
     );
@@ -594,7 +618,7 @@ export class ConnectionsService {
           .catch(() => false);
       }
     }
-    await withTenant(this.db, orgId, async (tx) => {
+    return withTenant(this.db, orgId, async (tx) => {
       const destroyed = await destroySecrets(tx, orgId, connectionId);
       await tx.connection.update({
         where: { id: connectionId },
@@ -604,15 +628,16 @@ export class ConnectionsService {
       await this.audit.record(
         {
           orgId,
-          actor: { type: 'USER', userId: ctx.membership.userId },
+          actor: { type: 'USER', userId: actorUserId },
           action: 'connection.revoked',
           targetType: 'connection',
           targetId: connectionId,
-          metadata: { secretsDestroyed: destroyed, remoteRevoked },
+          metadata: { secretsDestroyed: destroyed, remoteRevoked, ...extra },
           request,
         },
         tx,
       );
+      return { remoteRevoked, secretsDestroyed: destroyed };
     });
   }
 

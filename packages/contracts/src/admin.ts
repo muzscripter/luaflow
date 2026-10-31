@@ -120,3 +120,35 @@ export type AdminReferralCodeRequest = z.infer<typeof AdminReferralCodeRequestSc
 
 export const AdminRejectReferralRequestSchema = z.object({ reason: ReasonSchema }).strict();
 export type AdminRejectReferralRequest = z.infer<typeof AdminRejectReferralRequestSchema>;
+
+export const AdminAccessRequestDecisionSchema = z
+  .object({
+    approve: z.boolean(),
+    /** Days the emailed invite stays valid. */
+    expiresInDays: z.number().int().min(1).max(60).default(14),
+  })
+  .strict();
+export type AdminAccessRequestDecision = z.infer<typeof AdminAccessRequestDecisionSchema>;
+
+export const AdminConnectionParamsSchema = z
+  .object({ id: IdSchema, connectionId: IdSchema })
+  .strict();
+
+export const AdminRevokeConnectionRequestSchema = z
+  .object({ reason: ReasonSchema, confirmSlug: z.string().trim().min(1).max(48) })
+  .strict();
+export type AdminRevokeConnectionRequest = z.infer<typeof AdminRevokeConnectionRequestSchema>;
+
+export const AdminAuditQuerySchema = z
+  .object({
+    /** Prefix of an action, such as "connection." or "admin.". */
+    action: z
+      .string()
+      .trim()
+      .max(64)
+      .regex(/^[a-z_.]*$/)
+      .default(''),
+    before: z.iso.datetime().optional(),
+  })
+  .strict();
+export type AdminAuditQuery = z.infer<typeof AdminAuditQuerySchema>;

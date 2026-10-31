@@ -58,3 +58,5 @@ export const MARKET_DISCOVERY = Symbol('MARKET_DISCOVERY');
 export const MARKET_WATCH = Symbol('MARKET_WATCH');
 export const MARKET_LOOKUP = Symbol('MARKET_LOOKUP');
 export const GAME_TEAMS = Symbol('GAME_TEAMS');
+export const PLATFORM_OPS = Symbol('PLATFORM_OPS');
+export const MAILER = Symbol('MAILER');

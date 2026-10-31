@@ -1,6 +1,15 @@
 import type { RequestMeta } from '@luaflow/audit-log';
-import type { PlatformAdmin, PlatformAdminService } from '@luaflow/billing';
+import type { PlatformAdmin, PlatformAdminService, PlatformOpsService } from '@luaflow/billing';
+import type { ConnectionsService } from '@luaflow/connections';
+import { betaInviteEmail, type Mailer } from '@luaflow/mailer';
 import {
+  AdminAccessRequestDecisionSchema,
+  AdminAuditQuerySchema,
+  AdminConnectionParamsSchema,
+  AdminRevokeConnectionRequestSchema,
+  type AdminAccessRequestDecision,
+  type AdminAuditQuery,
+  type AdminRevokeConnectionRequest,
   AdminCancelSubscriptionRequestSchema,
   AdminCreateAccessInviteRequestSchema,
   AdminInviteOnlyRequestSchema,
@@ -37,7 +46,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
 import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { PLATFORM_ADMIN } from '../../common/tokens.js';
+import { CONNECTIONS, MAILER, PLATFORM_ADMIN, PLATFORM_OPS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const idParams = new ZodValidationPipe(AdminIdParamsSchema);
@@ -49,7 +58,12 @@ const moneyRateLimit = { max: 10, timeWindow: '1 minute', keyGenerator: perIdent
 /** Internal tools for the ShipLua team. Every route re-checks admin access on the server. */
 @Controller('admin')
 export class AdminController {
-  constructor(@Inject(PLATFORM_ADMIN) private readonly admin: PlatformAdminService) {}
+  constructor(
+    @Inject(PLATFORM_ADMIN) private readonly admin: PlatformAdminService,
+    @Inject(PLATFORM_OPS) private readonly ops: PlatformOpsService,
+    @Inject(CONNECTIONS) private readonly connections: ConnectionsService,
+    @Inject(MAILER) private readonly mailer: Mailer,
+  ) {}
 
   private as(auth: RequestAuth): Promise<PlatformAdmin> {
     return this.admin.authorize(auth.user.id, auth.sessionId);
@@ -300,5 +314,83 @@ export class AdminController {
   ): Promise<void> {
     const admin = await this.as(auth);
     await this.admin.rejectReferral(admin, params.id, body, meta);
+  }
+
+  // ───────────── Beta waitlist, people, integrations, audit log ─────────────
+
+  @Get('users/:id')
+  async user(@Auth() auth: RequestAuth, @Param(idParams) params: { id: string }) {
+    await this.as(auth);
+    return { user: await this.ops.userDetail(params.id) };
+  }
+
+  @Get('access/requests')
+  async accessRequests(@Auth() auth: RequestAuth) {
+    await this.as(auth);
+    return { items: await this.ops.listAccessRequests() };
+  }
+
+  /** Approving emails a one-use invite bound to the requester's address. */
+  @Post('access/requests/:id/decision')
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async decideAccessRequest(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminAccessRequestDecisionSchema)) body: AdminAccessRequestDecision,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ approved: boolean; emailed: boolean }> {
+    const admin = await this.as(auth);
+    const invite = await this.ops.decideAccessRequest(admin, params.id, body, meta);
+    if (!invite) return { approved: false, emailed: false };
+    const emailed = await this.mailer
+      .send(
+        betaInviteEmail({
+          to: invite.email,
+          name: invite.name,
+          url: invite.link,
+          expiresAt: invite.expiresAt,
+        }),
+      )
+      .then(() => true)
+      .catch(() => false);
+    return { approved: true, emailed };
+  }
+
+  @Get('integrations')
+  async integrations(@Auth() auth: RequestAuth) {
+    await this.as(auth);
+    return this.ops.integrationHealth();
+  }
+
+  /**
+   * Disconnects a studio's Roblox connection: revokes the grant at Roblox when it can, and
+   * destroys every stored token either way. The person must still check their Roblox
+   * authorized-apps page, because a Roblox-side grant can outlive what ShipLua holds.
+   */
+  @Post('studios/:id/connections/:connectionId/revoke')
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async revokeConnection(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(AdminConnectionParamsSchema))
+    params: { id: string; connectionId: string },
+    @Body(new ZodValidationPipe(AdminRevokeConnectionRequestSchema))
+    body: AdminRevokeConnectionRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ remoteRevoked: boolean; secretsDestroyed: number }> {
+    const admin = await this.as(auth);
+    await this.admin.requireStudioSlug(params.id, body.confirmSlug);
+    return this.connections.revokeByAdmin(
+      params.id,
+      params.connectionId,
+      admin.userId,
+      body.reason,
+      meta,
+    );
+  }
+
+  @Get('audit')
+  async audit(@Auth() auth: RequestAuth, @Query(new ZodValidationPipe(AdminAuditQuerySchema)) query: AdminAuditQuery) {
+    await this.as(auth);
+    return { items: await this.ops.auditLog(query) };
   }
 }

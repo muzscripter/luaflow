@@ -8,3 +8,4 @@ export * from './access.js';
 export * from './referrals.js';
 export * from './gifts.js';
 export * from './staff.js';
+export { PlatformOpsService } from './admin-ops.service.js';

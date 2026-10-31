@@ -15,6 +15,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { formText } from '@/lib/form';
 import { isApiError, useMe } from '@/lib/queries';
+import { AuditTab, IntegrationsTab, UserPanel, WaitlistTab } from './ops-tabs';
 
 // Internal tools for the ShipLua team. The API re-checks admin access on every request;
 // this page only decides what to draw.
@@ -157,11 +158,14 @@ type BetaCodeRow = {
 
 const TABS = [
   'Overview',
-  'Studios',
+  'Waitlist',
   'Users',
+  'Studios',
   'Sign-up access',
+  'Integrations',
   'AI and payments',
   'Beta codes',
+  'Audit log',
 ] as const;
 type TabName = (typeof TABS)[number];
 
@@ -240,6 +244,9 @@ export default function AdminPage() {
           {tab === 'Sign-up access' ? <AccessTab csrfToken={csrfToken} /> : null}
           {tab === 'AI and payments' ? <AiTab csrfToken={csrfToken} /> : null}
           {tab === 'Beta codes' ? <BetaCodesTab csrfToken={csrfToken} /> : null}
+          {tab === 'Waitlist' ? <WaitlistTab csrfToken={csrfToken} /> : null}
+          {tab === 'Integrations' ? <IntegrationsTab csrfToken={csrfToken} /> : null}
+          {tab === 'Audit log' ? <AuditTab /> : null}
         </div>
       </PageBody>
     </>
@@ -1050,6 +1057,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
 function UsersTab({ csrfToken }: { csrfToken: string }) {
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
   const users = useQuery({
     queryKey: ['admin', 'users', q],
     queryFn: async () =>
@@ -1079,6 +1087,7 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
     <div className="space-y-4">
       <SearchBox label="Email or name" onSearch={setQ} />
       <FormError message={errorText(suspend.error)} />
+      {selected ? <UserPanel id={selected} csrfToken={csrfToken} /> : null}
       <Panel bodyClassName="p-0">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-fg-3">
@@ -1093,7 +1102,15 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
             {(users.data ?? []).map((row) => (
               <tr key={row.id} className="border-t border-line">
                 <td className="px-4 py-2">
-                  {row.displayName} <span className="text-fg-3">{row.email}</span>
+                  <button
+                    type="button"
+                    className="text-left underline-offset-4 hover:underline"
+                    aria-pressed={selected === row.id}
+                    onClick={() => setSelected(selected === row.id ? null : row.id)}
+                  >
+                    {row.displayName}
+                  </button>{' '}
+                  <span className="text-fg-3">{row.email}</span>
                   {row.isAdmin ? <Tag className="ml-2">Admin</Tag> : null}
                 </td>
                 <td className="px-4 py-2 text-fg-2">

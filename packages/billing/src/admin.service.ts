@@ -985,6 +985,11 @@ export class PlatformAdminService {
     return this.stripe;
   }
 
+  /** Finds a live studio and makes the caller type its slug, so a click can't hit the wrong one. */
+  async requireStudioSlug(orgId: string, confirmSlug: string) {
+    return this.requireStudio(orgId, confirmSlug);
+  }
+
   private async requireStudio(orgId: string, confirmSlug: string) {
     const org = await this.db.organization.findUnique({ where: { id: orgId } });
     if (!org || org.deletedAt) throw new AppError('not_found', 'Studio not found.');

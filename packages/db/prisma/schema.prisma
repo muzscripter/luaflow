@@ -2109,6 +2109,29 @@ model AccessInviteUse {
   @@map("access_invite_uses")
 }
 
+enum AccessRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+/// Someone without an invite asking to join the beta. Approving sends them an email-bound invite.
+model AccessRequest {
+  id          String              @id @db.Uuid
+  email       String              @db.VarChar(320)
+  name        String              @db.VarChar(100)
+  note        String?             @db.VarChar(500)
+  status      AccessRequestStatus @default(PENDING)
+  inviteId    String?             @map("invite_id") @db.Uuid
+  decidedById String?             @map("decided_by_id") @db.Uuid
+  decidedAt   DateTime?           @map("decided_at") @db.Timestamptz(3)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([email])
+  @@map("access_requests")
+}
+
 /// A plan given without a subscription: a redeemed gift or a ShipLua team grant. It applies until
 /// `until` whenever it is higher than what the studio pays for. Kept apart from billing_accounts
 /// so Stripe's state there stays exactly what Stripe says.

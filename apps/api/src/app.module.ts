@@ -28,6 +28,7 @@ import {
   CreditsService,
   StaffAccess,
   PlatformAdminService,
+  PlatformOpsService,
   ReferralService,
   StripeHttp,
   planById,
@@ -140,6 +141,8 @@ import {
   CREDITS,
   BILLING,
   PLATFORM_ADMIN,
+  PLATFORM_OPS,
+  MAILER,
   STRIPE,
   ACCESS,
   REFERRALS,
@@ -312,7 +315,12 @@ class CoreModule {
         },
         {
           provide: ACCESS,
-          useFactory: () => new AccessService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+          useFactory: () =>
+            new AccessService(deps.db, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              defaultInviteOnly: deps.config.registration === 'invite',
+              admins: deps.config.platformAdmins,
+            }),
         },
         {
           provide: REFERRALS,
@@ -334,6 +342,17 @@ class CoreModule {
             new PlatformAdminService(deps.db, audit, credits, {
               admins: deps.config.platformAdmins,
               stripe,
+              appUrl: deps.config.appUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        { provide: MAILER, useValue: deps.mailer },
+        {
+          provide: PLATFORM_OPS,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new PlatformOpsService(deps.db, audit, {
+              admins: deps.config.platformAdmins,
               appUrl: deps.config.appUrl,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -1151,6 +1170,8 @@ class CoreModule {
         CREDITS,
         BILLING,
         PLATFORM_ADMIN,
+        PLATFORM_OPS,
+        MAILER,
         ACCESS,
         REFERRALS,
         LIBRARY,

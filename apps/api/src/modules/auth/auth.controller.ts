@@ -1,6 +1,8 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import {
+  AccessRequestCreateSchema,
+  type AccessRequestCreate,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
   MfaCodeRequestSchema,
@@ -35,7 +37,7 @@ import {
   type MfaService,
 } from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
-import type { AccessService, ReferralService } from '@luaflow/billing';
+import type { AccessService, PlatformOpsService, ReferralService } from '@luaflow/billing';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply } from 'fastify';
@@ -49,6 +51,7 @@ import {
   IDENTITY,
   LOGGER,
   MFA,
+  PLATFORM_OPS,
   REFERRALS,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -64,7 +67,23 @@ export class AuthController {
     @Inject(MFA) private readonly mfa: MfaService,
     @Inject(ACCESS) private readonly access: AccessService,
     @Inject(REFERRALS) private readonly referrals: ReferralService,
+    @Inject(PLATFORM_OPS) private readonly ops: PlatformOpsService,
   ) {}
+
+  /**
+   * Joins the beta waitlist. Always answers 202 with the same body, whether the email is new,
+   * already waiting or already registered, so it can't be used to look up accounts.
+   */
+  @Public()
+  @Post('access-request')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async requestAccess(
+    @Body(new ZodValidationPipe(AccessRequestCreateSchema)) body: AccessRequestCreate,
+  ): Promise<{ status: 'received' }> {
+    await this.ops.requestAccess(body);
+    return { status: 'received' };
+  }
 
   /** Lets the sign-up page ask for an invite code only when one is needed. */
   @Public()
