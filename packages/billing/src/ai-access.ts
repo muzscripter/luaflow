@@ -1,3 +1,4 @@
+import { HOSTED_TIER_NAMES, type HostedTier } from '@luaflow/contracts';
 import type { BillingPlan } from '@luaflow/db';
 import { PLANS, planById } from './catalog.js';
 
@@ -19,15 +20,41 @@ export interface AiPlanTerms {
    * person types; the tool steps that answer it are not counted. Own-key chat never counts.
    */
   cliMessages: number;
+  /** Hosted model tiers the plan may run on shipLua credits. Own keys can use any model. */
+  hostedTiers: HostedTier[];
 }
 
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: true, setupCredits: 50, hardSpendCap: 500, cliMessages: 30 },
-  CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000, cliMessages: 300 },
-  STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000, cliMessages: 1_000 },
-  STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000, cliMessages: 3_000 },
+  FREE: {
+    cliChat: true,
+    setupCredits: 50,
+    hardSpendCap: 500,
+    cliMessages: 30,
+    hostedTiers: ['lite'],
+  },
+  CREATOR: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 5_000,
+    cliMessages: 300,
+    hostedTiers: ['lite', 'plus'],
+  },
+  STUDIO: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 15_000,
+    cliMessages: 1_000,
+    hostedTiers: ['lite', 'plus', 'max'],
+  },
+  STUDIO_PRO: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 40_000,
+    cliMessages: 3_000,
+    hostedTiers: ['lite', 'plus', 'max'],
+  },
 };
 
 export function aiTermsFor(plan: BillingPlan, overrides: AiTermsOverrides = {}): AiPlanTerms {
@@ -71,13 +98,13 @@ export interface AiBenefitRow {
   values: Record<BillingPlan, string>;
 }
 
-/** Matches the hosted-model tiers in @luaflow/agents model-access.ts. */
-const HOSTED_MODELS: Record<BillingPlan, string> = {
-  FREE: 'Haiku',
-  CREATOR: 'Haiku + Sonnet',
-  STUDIO: 'All models',
-  STUDIO_PRO: 'All models',
-};
+/** "shipLua Lite", "shipLua Lite and Plus", … from the plan's tiers, in tier order. */
+export function hostedTiersLabel(tiers: readonly HostedTier[]): string {
+  const names = tiers.map((tier) => HOSTED_TIER_NAMES[tier].replace(/^shipLua /, ''));
+  if (names.length === 0) return 'Your own key only';
+  const last = names.pop();
+  return `shipLua ${names.length ? `${names.join(', ')} and ${last}` : last}`;
+}
 
 const credits = (n: number) => `${n.toLocaleString('en-US')} credits`;
 
@@ -103,8 +130,9 @@ const ROWS: {
   {
     key: 'hosted_models',
     label: 'Hosted models',
-    detail: 'Models you can use with shipLua credits. Your own key can use any model.',
-    value: (_t, plan) => HOSTED_MODELS[plan],
+    detail:
+      'shipLua Lite is fast and cheap, Plus is stronger, Max is the strongest. Your own key can use any model.',
+    value: (t) => hostedTiersLabel(t.hostedTiers),
   },
   {
     key: 'own_ai',

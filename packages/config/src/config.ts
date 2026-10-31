@@ -22,6 +22,10 @@ const AiTermsEntrySchema = z
     setupCredits: z.number().int().min(0).max(100_000).optional(),
     hardSpendCap: z.number().int().min(0).max(10_000_000).nullable().optional(),
     cliMessages: z.number().int().min(0).max(1_000_000).optional(),
+    hostedTiers: z
+      .array(z.enum(['lite', 'plus', 'max']))
+      .max(3)
+      .optional(),
   })
   .strict();
 const AiPlanTermsSchema = z
@@ -235,6 +239,26 @@ const EnvSchema = z.object({
         return z.NEVER;
       }
     }),
+  // Which shipLua tier (lite | plus | max) each hosted model id sits in, e.g.
+  // {"claude-haiku-5-5":"lite"}. Unlisted models follow their family (Haiku Lite, Sonnet Plus,
+  // Opus/Fable Max), so a new provider's model can join a tier without a code change.
+  AI_MODEL_TIERS: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      try {
+        return z
+          .record(z.string().min(1).max(100), z.enum(['lite', 'plus', 'max']))
+          .parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'AI_MODEL_TIERS must be JSON like {"claude-haiku-5-5":"lite"}',
+        });
+        return z.NEVER;
+      }
+    }),
   DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
@@ -308,6 +332,8 @@ export interface AppConfig {
     model: string;
     /** Models a member may pick per conversation, the default first. */
     models: string[];
+    /** shipLua tier per model id (AI_MODEL_TIERS); unlisted models follow their family. */
+    modelTiers: Record<string, 'lite' | 'plus' | 'max'>;
   };
   site: {
     contactInbox: string | undefined;
@@ -563,6 +589,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       apiKey: env.ANTHROPIC_API_KEY,
       model: env.ASSISTANT_MODEL,
       models: [...new Set([env.ASSISTANT_MODEL, ...env.ASSISTANT_MODELS])],
+      modelTiers: env.AI_MODEL_TIERS,
     },
     site: {
       contactInbox: env.CONTACT_INBOX,

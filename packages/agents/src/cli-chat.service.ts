@@ -1,6 +1,8 @@
 import { ModelRejectedError, ModelUnavailableError } from '@luaflow/assistant';
 import {
   AppError,
+  HOSTED_TIER_NAMES,
+  type HostedTier,
   type CliAiStatusDto,
   type CliChatRequest,
   type CliChatResponseDto,
@@ -109,11 +111,13 @@ export class CliChatService {
       throw new AppError('plan_limit_reached', status.access.reason ?? 'shiplua chat is off.');
     }
     let model = this.deps.model;
+    let tier: HostedTier = 'lite';
     if (model && !model.isMock) {
       const access = await this.deps.modelAccessForOrg(ctx.org.id);
       const allowed = this.deps.roster.options().filter((m) => planAllowsModel(access, m));
       const pick = allowed.find((m) => m.id === model?.model) ?? allowed[0];
       model = pick ? this.deps.roster.modelFor(pick.id) : null;
+      if (pick) tier = pick.hostedTier;
     }
     if (!model) {
       throw new AppError(
@@ -178,6 +182,8 @@ export class CliChatService {
       model: result.model,
       usage: { inputTokens, outputTokens },
       credits,
+      tier: { id: tier, name: HOSTED_TIER_NAMES[tier] },
+      plan: status.plan.name,
       messages: claim?.messages ?? status.messages,
     };
   }

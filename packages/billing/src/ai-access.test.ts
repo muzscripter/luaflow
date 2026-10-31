@@ -11,6 +11,7 @@ describe('aiTermsFor', () => {
       setupCredits: 50,
       hardSpendCap: 500,
       cliMessages: 30,
+      hostedTiers: ['lite'],
     });
     expect(aiTermsFor('CREATOR')).toMatchObject({ cliChat: true, setupCredits: 0 });
   });
@@ -54,11 +55,12 @@ describe('aiBenefitRows', () => {
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r.values]));
     expect(byKey.cli_chat).toMatchObject({ FREE: 'Included', CREATOR: 'Included' });
     expect(byKey.hosted_models).toEqual({
-      FREE: 'Haiku',
-      CREATOR: 'Haiku + Sonnet',
-      STUDIO: 'All models',
-      STUDIO_PRO: 'All models',
+      FREE: 'shipLua Lite',
+      CREATOR: 'shipLua Lite and Plus',
+      STUDIO: 'shipLua Lite, Plus and Max',
+      STUDIO_PRO: 'shipLua Lite, Plus and Max',
     });
+    expect(byKey.cli_messages).toMatchObject({ FREE: '30 a month', CREATOR: '300 a month' });
     expect(byKey.setup_credit).toMatchObject({ FREE: '50 credits', CREATOR: '—' });
     expect(byKey.spend_cap?.CREATOR).toBe('1,234 credits');
     expect(byKey.hosted_ai?.STUDIO).toBe('3,000 credits a month');

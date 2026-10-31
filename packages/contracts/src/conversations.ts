@@ -40,6 +40,8 @@ export const AiModelOptionSchema = z.object({
   contextWindow: z.number().int().nullable(),
   strengths: z.array(z.string()),
   tier: z.enum(['deep', 'balanced', 'fast', 'demo']),
+  /** shipLua's tier name for plans and screens (Lite, Plus, Max). Absent from older servers. */
+  hostedTier: z.enum(['lite', 'plus', 'max']).optional(),
   isDefault: z.boolean(),
   /** When true the thinking-mode dropdown is shown and effort is sent to the provider. */
   supportsThinking: z.boolean(),

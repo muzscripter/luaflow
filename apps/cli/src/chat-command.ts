@@ -308,7 +308,7 @@ async function chatLoop(input: {
         say(
           paint.dim(
             [
-              modelName(run.model),
+              run.tierLabel ?? modelName(run.model),
               `${run.tokens.toLocaleString('en-US')} tokens`,
               ...(run.messagesLeft === null ? [] : [messagesLeft(run.messagesLeft)]),
               used === null || run.creditsLeft === null
@@ -321,7 +321,7 @@ async function chatLoop(input: {
         say(
           statusLine({
             label: backend.label,
-            model: run.model,
+            model: run.tierLabel ?? run.model,
             tokens: run.tokens,
             creditsLeft: run.creditsLeft,
             messagesLeft: run.messagesLeft,

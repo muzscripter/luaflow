@@ -2,6 +2,7 @@
 
 import { Check } from 'lucide-react';
 import { FormError } from '@/components/app/form-error';
+import { modelTitle } from '@/components/ai/model-selector';
 import { useOrg } from '@/components/app/org-context';
 import { ModelPlanNotice } from '@/components/ai/model-plan-notice';
 import { DemoDataBadge, LoadingState } from '@/components/states';
@@ -56,7 +57,7 @@ export function AiDefaults() {
             {options.map((model) => (
               <ModelChoice
                 key={model.id}
-                label={model.label}
+                label={modelTitle(model)}
                 detail={[
                   ...model.strengths,
                   model.contextWindow ? `${formatTokens(model.contextWindow)} context` : null,
