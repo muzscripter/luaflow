@@ -18,7 +18,7 @@ const STATE: Record<ToolState, { label: string; tone: string }> = {
   running: { label: 'Running', tone: 'text-fg-2' },
   done: { label: 'Done', tone: 'text-ok' },
   error: { label: 'Error', tone: 'text-danger' },
-  denied: { label: 'Not allowed', tone: 'text-warn' },
+  denied: { label: 'Not allowed', tone: 'text-status-warn' },
   proposed: { label: 'Waiting for approval', tone: 'text-accent' },
 };
 

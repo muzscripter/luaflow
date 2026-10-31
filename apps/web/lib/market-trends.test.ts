@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ageLabel, basisNote, gameGrowth, growthLabel, sinceLabel } from './market-trends';
+import {
+  ageLabel,
+  basisNote,
+  gameGrowth,
+  growthLabel,
+  isEarlyTrend,
+  sinceLabel,
+} from './market-trends';
 
 const NOW = Date.parse('2026-10-30T12:00:00Z');
 
@@ -17,6 +24,13 @@ describe('market trend labels', () => {
       'Daily comparison (weekly in 5 days)',
     );
     expect(gameGrowth({ change7: -0.1, change1: 0.3 }, null)).toBe('−10% w/w');
+  });
+
+  it('flags early trends from computed stage and basis only', () => {
+    expect(isEarlyTrend({ stage: 'emerging', basis: '7d' })).toBe(true);
+    expect(isEarlyTrend({ stage: 'growing', basis: '24h' })).toBe(true);
+    expect(isEarlyTrend({ stage: 'growing', basis: '7d' })).toBe(false);
+    expect(isEarlyTrend({ stage: 'peaking', basis: '7d' })).toBe(false);
   });
 
   it('dates trends and games', () => {

@@ -13,7 +13,7 @@ expensive for attackers and cheap for us.
 | Public script check limit              | `scriptCheckRateLimit` (`apps/api/src/modules/public`)                                                                                    |
 | Request size limits                    | JSON body limit, 512 KB plugin snapshots, upload cap                                                                                      |
 | AI usage limits                        | 60 assistant runs and 60 AI reviews per workspace per month by default; agent runs capped at 12 tool calls, 8 model steps and 4 proposals |
-| Real client address behind proxies     | `TRUST_PROXY_HOPS` (Render sets 2)                                                                                                        |
+| Real client address behind proxies     | `TRUST_PROXY_HOPS` (Render sets 3: Cloudflare + Render LB + Next rewrite)                                                                 |
 
 ## Cloudflare in front of the site (after the domain move)
 

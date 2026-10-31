@@ -14,6 +14,7 @@ export const GENERATED = join(root, '..', 'web', 'lib', 'generated', 'shiplua-cl
 
 export async function bundle() {
   const result = await build({
+    absWorkingDir: root,
     entryPoints: [join(root, 'src', 'main.ts')],
     bundle: true,
     platform: 'node',

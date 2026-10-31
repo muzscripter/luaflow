@@ -1,5 +1,5 @@
 import { FlaskConical } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { cn } from '@/lib/cn';
 
 /*

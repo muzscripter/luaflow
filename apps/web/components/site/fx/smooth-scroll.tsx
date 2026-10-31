@@ -1,6 +1,5 @@
 'use client';
 
-import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
@@ -19,17 +18,28 @@ export function SmoothScroll() {
     // The sticky interactive sphere needs native scrolling; touch keeps browser pan gestures.
     if (
       pathname === '/experiences' ||
-      window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches ||
+      window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse), (hover: none)')
+        .matches ||
+      navigator.maxTouchPoints > 0 ||
       isBrave()
     )
       return;
-    const lenis = new Lenis({
-      autoRaf: true,
-      anchors: { offset: -64 },
-      lerp: 0.12,
-      allowNestedScroll: true,
+    // Loaded only where it runs, so phones and Brave never download or parse it.
+    let lenis: { destroy(): void } | null = null;
+    let cancelled = false;
+    void import('lenis').then(({ default: Lenis }) => {
+      if (cancelled) return;
+      lenis = new Lenis({
+        autoRaf: true,
+        anchors: { offset: -64 },
+        lerp: 0.12,
+        allowNestedScroll: true,
+      });
     });
-    return () => lenis.destroy();
+    return () => {
+      cancelled = true;
+      lenis?.destroy();
+    };
   }, [pathname]);
   return null;
 }

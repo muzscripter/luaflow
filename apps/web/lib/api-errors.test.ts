@@ -30,6 +30,12 @@ describe('friendlyError', () => {
     });
   });
 
+  it('carries the request id', () => {
+    const error = new ApiError(500, { code: 'internal', message: 'Nope.', requestId: 'req_123' });
+    expect(friendlyError(error).requestId).toBe('req_123');
+    expect(friendlyError(new Error('x')).requestId).toBeUndefined();
+  });
+
   it('falls back by code when the message is unusable', () => {
     const error = new ApiError(500, { code: 'internal', message: 'undefined' });
     expect(friendlyError(error).description).toMatch(/our side/i);

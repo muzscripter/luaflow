@@ -1,8 +1,8 @@
 'use client';
 
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Dialog } from 'radix-ui';
+import { DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -60,74 +60,70 @@ export function QuickAsk({
 
   if (!allowed) return null;
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      {compact ? (
-        <Dialog.Trigger
-          className={cn('rounded-md p-1.5 text-fg-2 hover:bg-surface-2 hover:text-fg', className)}
-        >
-          <Sparkles aria-hidden className="size-4 text-brand" />
-          <span className="sr-only">Ask shipLua</span>
-        </Dialog.Trigger>
-      ) : (
-        <Dialog.Trigger
-          className={cn(
-            'group flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-2 hairline transition-colors hover:bg-surface-2 hover:text-fg',
-            className,
-          )}
-        >
-          <Sparkles aria-hidden className="size-4 text-brand" />
-          <span className="flex-1 text-left">Ask shipLua</span>
-          <Kbd>{shortcut}</Kbd>
-        </Dialog.Trigger>
-      )}
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-up" />
-        <Dialog.Content className="fixed top-[12vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 rounded-xl bg-surface p-3 shadow-pop data-[state=open]:animate-fade-up">
-          <div className="mb-2 flex items-center gap-2 px-1">
-            <Dialog.Title className="flex-1 text-sm font-medium text-fg">Ask shipLua</Dialog.Title>
-            <Dialog.Close className="rounded-md p-1 text-fg-3 hover:text-fg">
-              <X aria-hidden className="size-4" />
-              <span className="sr-only">Close</span>
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="mb-2 px-1 text-xs text-fg-3">
-            {project ? `About ${project.name}. ` : 'About the whole studio. '}
-            The answer opens in the AI workspace.
-          </Dialog.Description>
-          <Composer
-            id="quick-ask"
-            autoFocus
-            busy={start.isPending}
-            placeholder="What should we work on next?"
-            attach
-            onSend={(text, docIds) =>
-              start.mutate(
-                {
-                  text,
-                  ...(project ? { projectId: project.id } : {}),
-                  ...(docIds.length ? { docIds } : {}),
+    <DialogShell
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        compact ? (
+          <button
+            type="button"
+            className={cn('rounded-md p-1.5 text-fg-2 hover:bg-surface-2 hover:text-fg', className)}
+          >
+            <Sparkles aria-hidden className="size-4 text-brand" />
+            <span className="sr-only">Ask shipLua</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={cn(
+              'group flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-2 hairline transition-colors hover:bg-surface-2 hover:text-fg',
+              className,
+            )}
+          >
+            <Sparkles aria-hidden className="size-4 text-brand" />
+            <span className="flex-1 text-left">Ask shipLua</span>
+            <Kbd>{shortcut}</Kbd>
+          </button>
+        )
+      }
+      size="md"
+      title="Ask shipLua"
+      description={`${project ? `About ${project.name}. ` : 'About the whole studio. '}The answer opens in the AI workspace.`}
+    >
+      <div className="mt-4">
+        <Composer
+          id="quick-ask"
+          autoFocus
+          busy={start.isPending}
+          placeholder="What should we work on next?"
+          attach
+          onSend={(text, docIds) =>
+            start.mutate(
+              {
+                text,
+                ...(project ? { projectId: project.id } : {}),
+                ...(docIds.length ? { docIds } : {}),
+              },
+              {
+                onSuccess: ({ conversation }) => {
+                  setOpen(false);
+                  onStarted?.();
+                  router.push(href(`/ai?c=${conversation.id}`));
                 },
-                {
-                  onSuccess: ({ conversation }) => {
-                    setOpen(false);
-                    onStarted?.();
-                    router.push(href(`/ai?c=${conversation.id}`));
-                  },
-                },
-              )
-            }
-          />
-          <FormError
-            message={
-              start.error
-                ? start.error instanceof ApiError
-                  ? start.error.body.message
-                  : 'That did not work. Try again.'
-                : null
-            }
-          />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+              },
+            )
+          }
+        />
+        <FormError
+          message={
+            start.error
+              ? start.error instanceof ApiError
+                ? start.error.body.message
+                : 'That did not work. Try again.'
+              : null
+          }
+        />
+      </div>
+    </DialogShell>
   );
 }

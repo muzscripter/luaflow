@@ -21,6 +21,7 @@ export const METER_PURPOSES = [
   'assistant_run',
   'ai_review',
   'ai_fix',
+  'cli_chat',
 ] as const;
 export type MeterPurposeDto = (typeof METER_PURPOSES)[number];
 
@@ -69,11 +70,20 @@ export interface BillingCatalogDto {
     trialCredits: number;
   };
   holdEstimates: Record<MeterPurposeDto, number>;
+  /** The AI table on the pricing page, one row per benefit; built from server config. */
+  aiBenefits: AiBenefitRowDto[];
   /** Server default for free AI-review runs on Individual; may override plan.limits. */
   freeAuditAllowance: number;
   /** Limited demo is available as a separate experience from Early Access. */
   demoEnabled: boolean;
   earlyAccess: true;
+}
+
+export interface AiBenefitRowDto {
+  key: string;
+  label: string;
+  detail: string;
+  values: Record<BillingPlanId, string>;
 }
 
 export interface CreditPackDto {

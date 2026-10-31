@@ -1,5 +1,6 @@
 import {
   AgentsService,
+  CliChatService,
   createAgentModel,
   createModelRoster,
   type AgentModel,
@@ -26,6 +27,7 @@ import {
   AccessService,
   AccountLimits,
   BillingService,
+  CliAiService,
   CreditsService,
   FreeAuditService,
   StaffAccess,
@@ -148,6 +150,7 @@ import {
   MARKET_WATCH,
   LIVE_STATS,
   AGENT_TOKENS,
+  CLI_CHAT,
   AGENTS,
   CREDITS,
   BILLING,
@@ -194,6 +197,7 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
+import { CliModule } from './modules/cli/cli.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
 import { LiveModule } from './modules/live/live.module.js';
@@ -329,6 +333,8 @@ class CoreModule {
               markup: deps.config.billing.creditMarkup,
               maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
               freeAuditAllowance: deps.config.billing.freeAuditAllowance,
+              aiTerms: deps.config.billing.aiTerms,
+              setupCredits: true,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -338,7 +344,7 @@ class CoreModule {
           useFactory: (): StripePort | null => {
             const stripeConfig = deps.config.billing.stripe;
             if (deps.stripe !== undefined) return deps.stripe;
-            return stripeConfig ? new StripeHttp(stripeConfig.secretKey) : null;
+            return stripeConfig ? new StripeHttp(stripeConfig.secretKey, fetch, deps.logger) : null;
           },
         },
         {
@@ -425,6 +431,7 @@ class CoreModule {
               freeAuditAllowance: deps.config.billing.freeAuditAllowance,
               demoEnabled: deps.config.billing.demoEnabled,
               demoDurationDays: deps.config.billing.demoDurationDays,
+              aiTerms: deps.config.billing.aiTerms,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
               notices: postInboxNotice,
@@ -436,6 +443,31 @@ class CoreModule {
               deps.config.billing.planLimitsOverride,
             );
             return billing;
+          },
+        },
+        {
+          provide: CLI_CHAT,
+          inject: [ORGS, CREDITS],
+          useFactory: (orgs: OrgsService, credits: CreditsService) => {
+            const model =
+              deps.agentModel !== undefined
+                ? deps.agentModel
+                : createAgentModel(
+                    { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                    deps.config.nodeEnv,
+                  );
+            const access = new CliAiService(deps.db, credits, orgs, {
+              aiTerms: deps.config.billing.aiTerms,
+              hostedModel: model?.model ?? null,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            const chat = new CliChatService(deps.db, {
+              authorizer: orgs,
+              access,
+              meter: credits,
+              model,
+            });
+            return { access, chat };
           },
         },
         {
@@ -1292,6 +1324,7 @@ class CoreModule {
         AGENTS,
         CREDITS,
         BILLING,
+        CLI_CHAT,
         PLATFORM_ADMIN,
         ACCOUNT_ERASURE,
         ACCESS,
@@ -1330,6 +1363,7 @@ export class AppModule {
         StudioModule,
         LiveModule,
         McpModule,
+        CliModule,
         AgentsModule,
         BillingModule,
         AdminModule,

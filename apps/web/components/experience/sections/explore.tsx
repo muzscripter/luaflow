@@ -1,10 +1,18 @@
 'use client';
 
 import { INSIGHT_METRICS, type InsightMetricId } from '@luaflow/contracts';
-import { AreaChart, LineChart } from 'lucide-react';
+import { AreaChart, BarChart3, LineChart } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+import { PageSkeleton } from '@/components/app/query-state';
 import { AskAiButton } from '@/components/ai/ask-button';
+import {
+  DEFAULT_SPREAD_PRESET,
+  DistributionsPanel,
+  SPREAD_INFO,
+  isSpreadPreset,
+} from '@/components/analytics/distributions-page';
 import { DashCard, ToggleGroup } from '@/components/dash';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -23,6 +31,7 @@ import { SectionPage } from '../section';
 const KINDS = [
   { value: 'line', label: 'Line', icon: LineChart },
   { value: 'area', label: 'Area', icon: AreaChart },
+  { value: 'spread', label: 'Player spread', icon: BarChart3 },
 ] as const;
 type Kind = (typeof KINDS)[number]['value'];
 
@@ -32,7 +41,9 @@ const isMetric = (value: string): value is InsightMetricId =>
 export function ExplorePage() {
   return (
     <GameFilters>
-      <Explore />
+      <Suspense fallback={<PageSkeleton />}>
+        <Explore />
+      </Suspense>
     </GameFilters>
   );
 }
@@ -49,13 +60,17 @@ function Explore() {
   const { data, metric } = useGameInsights();
   const picked = (params.get('m') ?? 'DailyActiveUsers').split(',').filter(isMetric);
   const selected = picked.length > 0 ? picked : (['DailyActiveUsers'] as InsightMetricId[]);
-  const kind: Kind = params.get('kind') === 'area' ? 'area' : 'line';
+  const kind: Kind =
+    params.get('kind') === 'area' ? 'area' : params.get('kind') === 'spread' ? 'spread' : 'line';
+  const presetParam = params.get('preset');
+  const preset = isSpreadPreset(presetParam) ? presetParam : DEFAULT_SPREAD_PRESET;
 
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
     next.set(key, value);
     router.replace(`${href('explore')}?${next.toString()}`, { scroll: false });
   };
+  const setPreset = (value: string) => update('preset', value);
   const toggle = (id: InsightMetricId) => {
     const next = selected.includes(id) ? selected.filter((m) => m !== id) : [...selected, id];
     if (next.length > 0) update('m', next.join(','));
@@ -70,6 +85,29 @@ function Explore() {
     else groups.push([id]);
   }
   const names = selected.map((id) => metric(id)?.label ?? id).join(', ');
+
+  if (kind === 'spread') {
+    return (
+      <SectionPage
+        title="Explore"
+        description={SPREAD_INFO}
+        actions={
+          <Button asChild variant="secondary" size="sm">
+            <Link href={href('explore/events')}>Explore your SDK events</Link>
+          </Button>
+        }
+      >
+        <ToggleGroup
+          label="Chart type"
+          options={KINDS}
+          value={kind}
+          onChange={(value) => update('kind', value)}
+          size="xs"
+        />
+        <DistributionsPanel projectId={project.id} preset={preset} onPreset={setPreset} />
+      </SectionPage>
+    );
+  }
 
   return (
     <SectionPage
@@ -145,7 +183,7 @@ function Explore() {
               <MetricTrend
                 key={group.join(',')}
                 metrics={group}
-                kind={kind}
+                kind={kind === 'area' ? 'area' : 'line'}
                 height={groups.length > 1 ? 220 : 320}
                 {...(group.length > 1
                   ? { title: group.map((id) => metric(id)?.label ?? id).join(' and ') }

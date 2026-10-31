@@ -1,6 +1,6 @@
 import { loadConfig } from '@luaflow/config';
 import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
-import { createLogger } from '@luaflow/observability';
+import { createLogger, flushErrorReporting, initErrorReporting } from '@luaflow/observability';
 import { DevOutboxMailer, SmtpMailer, UnconfiguredMailer, type Mailer } from '@luaflow/mailer';
 import { BullMqTransport } from '@luaflow/jobs';
 import { LocalDevKms, SecretKeyKms, type KmsPort } from '@luaflow/security';
@@ -9,6 +9,16 @@ import { createApp } from './app.factory.js';
 async function main() {
   const config = loadConfig();
   const logger = createLogger({ name: 'luaflow-api', level: config.logLevel });
+  if (
+    await initErrorReporting({
+      dsn: config.sentry.dsn,
+      service: 'api',
+      environment: config.nodeEnv,
+      release: config.sentry.release,
+    })
+  ) {
+    logger.info('error reporting: Sentry');
+  }
   const db = createPrismaClient({ databaseUrl: config.databaseUrl });
   if (config.isProduction) {
     await assertRestrictedDatabaseRole(db);
@@ -58,6 +68,7 @@ async function main() {
     await app.close();
     await jobs?.close();
     await db.$disconnect();
+    await flushErrorReporting();
     process.exit(0);
   };
   process.once('SIGTERM', () => void shutdown('SIGTERM'));

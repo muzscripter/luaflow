@@ -14,6 +14,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
 import { JOB_ROLE_LABEL, START_WITH_LABEL, splitName } from '@/lib/onboarding';
 import { keys, useMe, useOrgs } from '@/lib/queries';
+import { errorMessage } from '@/lib/api-errors';
 
 /** Step 1 of 2: "Let's get to know you". Nothing here is required to use shipLua later. */
 export default function WelcomePage() {
@@ -74,7 +75,7 @@ export default function WelcomePage() {
         setFieldErrors(details);
         setError(Object.keys(details).length > 0 ? null : caught.body.message);
       } else {
-        setError('Something went wrong. Try again.');
+        setError(errorMessage(caught));
       }
       setPending(false);
     }

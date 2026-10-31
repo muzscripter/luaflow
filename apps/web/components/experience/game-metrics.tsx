@@ -16,11 +16,13 @@ import {
   KpiRow,
   MetricCard,
   PercentileBar,
+  Skeleton,
   TrendChart,
   trendTable,
   useDashboardFilters,
   type TrendSeries,
 } from '@/components/dash';
+import { metricFamily } from '@/components/dash/metric-meta';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toaster';
@@ -136,10 +138,16 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
   const { insights, data, ready, hasData } = useGameInsights();
   const { row } = useAnalyticsRow();
   if (insights.isPending) {
+    // The page's own shape while Roblox's numbers load: a row of tiles, then a chart.
     return (
-      <ChartFrame title="Loading Roblox analytics" state="loading" height={220}>
-        {null}
-      </ChartFrame>
+      <div role="status" aria-label="Loading Roblox analytics" className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-24 w-full rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-[260px] w-full rounded-lg" />
+      </div>
     );
   }
   if (insights.isError) {
@@ -247,6 +255,7 @@ export function MetricKpis({
         const strong = bench?.percentiles.find((p) => p.percentile !== '50');
         const tile = {
           label: <MetricMeaningTip metricId={id} label={label} />,
+          family: metricFamily(id),
           value: formatMetric(m.unit, summary.value),
           tentative: summary.tentative,
           ...(how === 'max' ? { hint: 'Highest day in range' as const } : {}),
@@ -257,7 +266,7 @@ export function MetricKpis({
                 delta: {
                   value: summary.change,
                   better: m.better,
-                  period: `prior ${rangeDays(range)} days`,
+                  period: `previous ${rangeDays(range)} days`,
                 },
               }
             : {}),
@@ -312,7 +321,7 @@ export function HoursPlayedKpi() {
             delta: {
               value: summary.change,
               better: 'higher',
-              period: `prior ${rangeDays(range)} days`,
+              period: `previous ${rangeDays(range)} days`,
             },
           }
         : {})}

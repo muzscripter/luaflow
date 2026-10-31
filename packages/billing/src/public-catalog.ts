@@ -11,6 +11,7 @@ import {
   TRIAL_CREDITS,
   TRIAL_DAYS,
 } from './catalog.js';
+import { aiBenefitRows, aiTermsFor, type AiTermsOverrides } from './ai-access.js';
 import { entitlementsForPlan } from './entitlements.js';
 import { HOLD_CREDITS } from './pricing.js';
 
@@ -25,6 +26,8 @@ export interface PublicCatalogOptions {
   freeAuditAllowance?: number;
   /** Limited demo experience is available on this server. */
   demoEnabled?: boolean;
+  /** Per-plan hosted-AI terms (AI_PLAN_TERMS). */
+  aiTerms?: AiTermsOverrides;
 }
 
 /**
@@ -43,7 +46,7 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
         id: plan.id,
         name: plan.name,
         priceUsdMonthly: plan.priceUsdMonthly,
-        monthlyCredits: plan.monthlyCredits,
+        monthlyCredits: aiTermsFor(plan.id, options.aiTerms).monthlyCredits,
         summary: plan.summary,
         highlights: [...plan.highlights],
         keyLimits: planKeyLimits(plan.id),
@@ -67,6 +70,7 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
       trialCredits: TRIAL_CREDITS,
     },
     holdEstimates: { ...HOLD_CREDITS },
+    aiBenefits: aiBenefitRows(options.aiTerms),
     freeAuditAllowance,
     demoEnabled: options.demoEnabled === true,
     earlyAccess: true,

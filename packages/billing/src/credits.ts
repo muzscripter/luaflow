@@ -19,7 +19,6 @@ import {
   PAST_DUE_GRACE_DAYS,
   TRIAL_CREDITS,
   higherPlan,
-  planById,
 } from './catalog.js';
 import {
   HOLD_CREDITS,
@@ -28,6 +27,7 @@ import {
   type MeterPurpose,
   type MeteredUsage,
 } from './pricing.js';
+import { aiTermsFor, type AiTermsOverrides } from './ai-access.js';
 
 /**
  * What AI services call around a hosted model job. Each method takes the caller's tenant
@@ -73,6 +73,10 @@ export interface CreditsOptions {
   staff?: StaffAccess;
   /** Free AI-review runs granted when a billing row is first created. */
   freeAuditAllowance?: number;
+  /** Per-plan hosted-AI terms (AI_PLAN_TERMS): allowance, hard spend cap, setup credit. */
+  aiTerms?: AiTermsOverrides;
+  /** Grant Free studios their one-time setup credit on their first hosted-AI job. */
+  setupCredits?: boolean;
 }
 
 interface Hold {
@@ -130,9 +134,13 @@ export function effectivePlan(account: BillingAccountView, now: Date): BillingPl
   return comp ? higherPlan(paid, comp.plan) : paid;
 }
 
-export function monthlyAllowance(account: BillingAccountView, now: Date): number {
+export function monthlyAllowance(
+  account: BillingAccountView,
+  now: Date,
+  overrides: AiTermsOverrides = {},
+): number {
   if (account.status === 'TRIALING') return TRIAL_CREDITS;
-  return planById(effectivePlan(account, now)).monthlyCredits;
+  return aiTermsFor(effectivePlan(account, now), overrides).monthlyCredits;
 }
 
 /** Stripe-managed subscriptions roll their period on invoice.paid, not on the clock. */
@@ -153,6 +161,8 @@ export class CreditsService implements AiMeter {
   private readonly holdTtlMs: number;
   private readonly staff: StaffAccess | null;
   private readonly freeAuditAllowance: number;
+  private readonly aiTerms: AiTermsOverrides;
+  private readonly setupCredits: boolean;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -164,6 +174,8 @@ export class CreditsService implements AiMeter {
     this.holdTtlMs = options.holdTtlMs ?? 60 * 60_000;
     this.staff = options.staff ?? null;
     this.freeAuditAllowance = options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
+    this.aiTerms = options.aiTerms ?? {};
+    this.setupCredits = options.setupCredits ?? false;
   }
 
   /** True for a studio owned by the shipLua team: no holds, no charges, usage still recorded. */
@@ -258,7 +270,7 @@ export class CreditsService implements AiMeter {
 
   /** Grants this period's included credits once; the source key makes retries a no-op. */
   async grantMonthly(tx: TransactionClient, account: BillingAccountView, now: Date): Promise<void> {
-    const amount = monthlyAllowance(account, now);
+    const amount = monthlyAllowance(account, now, this.aiTerms);
     if (amount <= 0) return;
     const source = monthlySource(account, now);
     const existing = await tx.creditBucket.findUnique({
@@ -487,6 +499,17 @@ export class CreditsService implements AiMeter {
       );
     }
 
+    const terms = aiTermsFor(effectivePlan(account, now), this.aiTerms);
+    if (this.setupCredits && terms.setupCredits > 0 && effectivePlan(account, now) === 'FREE') {
+      // Once per studio: the source key makes later jobs a no-op.
+      await this.grant(tx, orgId, {
+        kind: 'PROMO',
+        amount: terms.setupCredits,
+        source: 'setup',
+        reason: 'One-time setup credit',
+        actorUserId: input.actorUserId ?? null,
+      });
+    }
     const balance = await this.available(tx, orgId);
     if (balance < MIN_START_CREDITS) {
       throw new AppError(
@@ -495,14 +518,23 @@ export class CreditsService implements AiMeter {
       );
     }
     let hold = Math.min(HOLD_CREDITS[input.purpose], balance);
-    if (account.monthlySpendLimit !== null) {
-      const used = await this.spentThisPeriod(tx, orgId, account.periodStart);
-      const held = await this.heldCredits(tx, orgId);
-      const room = account.monthlySpendLimit - used - held;
+    const caps = [
+      { limit: account.monthlySpendLimit, hard: false },
+      { limit: terms.hardSpendCap, hard: true },
+    ];
+    let committed: number | null = null;
+    for (const cap of caps) {
+      if (cap.limit === null) continue;
+      committed ??=
+        (await this.spentThisPeriod(tx, orgId, account.periodStart)) +
+        (await this.heldCredits(tx, orgId));
+      const room = cap.limit - committed;
       if (room < MIN_START_CREDITS) {
         throw new AppError(
           'plan_limit_reached',
-          `This studio reached its monthly AI spending limit of ${account.monthlySpendLimit} credits. An owner can raise it on the Billing page.`,
+          cap.hard
+            ? `This studio reached the hard monthly AI cap of ${cap.limit} credits for its plan. It resets on ${account.periodEnd.toISOString().slice(0, 10)}.`
+            : `This studio reached its monthly AI spending limit of ${cap.limit} credits. An owner can raise it on the Billing page.`,
         );
       }
       hold = Math.min(hold, room);
@@ -585,7 +617,7 @@ export class CreditsService implements AiMeter {
     orgId: string,
     input: SettleInput,
   ): Promise<{ credits: number }> {
-    await this.lock(tx, orgId);
+    const account = await this.lock(tx, orgId);
     const reservation = await tx.creditReservation.findUnique({
       where: { orgId_purpose_refId: { orgId, purpose: input.purpose, refId: input.refId } },
     });
@@ -636,12 +668,25 @@ export class CreditsService implements AiMeter {
         });
       }
     }
-    // A job that cost more than its hold takes the difference if the studio has it; anything
-    // beyond that is recorded as shortfall and never charged.
+    // A job that cost more than its hold takes the difference if the studio has it and the
+    // owner's limit and the plan's hard cap leave room; anything beyond is recorded as shortfall
+    // and never charged.
     let shortfall = 0;
     if (extra > 0) {
       const balance = await this.available(tx, orgId);
-      const taken = Math.min(extra, balance);
+      const terms = aiTermsFor(effectivePlan(account, this.clock()), this.aiTerms);
+      const limits = [account.monthlySpendLimit, terms.hardSpendCap].filter(
+        (limit): limit is number => limit !== null,
+      );
+      let room = Infinity;
+      if (limits.length > 0) {
+        const committed =
+          (await this.spentThisPeriod(tx, orgId, account.periodStart)) +
+          (await this.heldCredits(tx, orgId)) +
+          fromHold;
+        room = Math.max(0, Math.min(...limits) - committed);
+      }
+      const taken = Math.min(extra, balance, room);
       if (taken > 0) {
         await this.take(tx, orgId, taken);
         await this.entry(tx, orgId, {

@@ -119,6 +119,10 @@ export const StudioTokenDtoSchema = z.object({
   lastUsedAt: z.iso.datetime().nullable(),
   expiresAt: z.iso.datetime(),
   isMine: z.boolean(),
+  /** Plugin version the Studio last reported; null for one that has not reported yet. */
+  pluginVersion: z.string().nullable(),
+  /** Newest plugin version, so the dashboard can say when a Studio is behind. */
+  latestPluginVersion: z.string(),
 });
 export type StudioTokenDto = z.infer<typeof StudioTokenDtoSchema>;
 

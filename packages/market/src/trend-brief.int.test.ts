@@ -1,5 +1,7 @@
+import { MarketFinderQuerySchema } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { MarketDiscoveryService } from './discovery.service.js';
 import { MarketService } from './market.service.js';
 import { TrendBriefService, type BriefWriter } from './trend-brief.js';
 
@@ -38,13 +40,14 @@ async function seed() {
         downVotes: 10,
       },
     });
-    // A theme that dipped, then has climbed for six days.
+    // A theme that dipped, then climbed for six days up to yesterday; today has no reading yet,
+    // which must not count as a drop.
     const curve = [200, 180, 160, 170, 220, 260, 300, 330, 360];
     for (const [d, avg] of curve.entries()) {
       await db.marketDaily.create({
         data: {
           universeId,
-          day: new Date(NOW.getTime() - (curve.length - 1 - d) * DAY),
+          day: new Date(NOW.getTime() - (curve.length - d) * DAY),
           avg,
           peak: avg,
           low: avg,
@@ -105,7 +108,7 @@ describe('daily AI trend cards', () => {
       stage: 'emerging',
       basis: '24h',
       games: 5,
-      since: new Date(NOW.getTime() - 6 * DAY).toISOString().slice(0, 10),
+      since: new Date(NOW.getTime() - 7 * DAY).toISOString().slice(0, 10),
     });
     expect(card?.series.at(-1)).toBe(1800);
     expect(insights.brief?.cards.some((c) => c.theme === 'invented')).toBe(false);
@@ -126,5 +129,18 @@ describe('daily AI trend cards', () => {
     expect(await brief.runDaily()).toEqual({ status: 'bad_answer' });
     expect(await brief.runDaily()).toEqual({ status: 'exists' });
     expect(nonsense.write).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('finder by theme tag', () => {
+  it('lists the games that carry a stored tag, whatever their names say', async () => {
+    const finder = new MarketDiscoveryService(db, null, { clock: () => NOW });
+    // The theme's games have no weekly history yet: a trending sort must still list them.
+    const result = await finder.finder(
+      MarketFinderQuerySchema.parse({ tag: theme, sort: 'trending' }),
+    );
+    expect(result.games.map((g) => g.universeId).sort()).toEqual(
+      [0, 1, 2, 3, 4].map((i) => String(base + i)),
+    );
   });
 });

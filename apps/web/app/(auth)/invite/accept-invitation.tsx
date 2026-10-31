@@ -9,9 +9,10 @@ import { useState } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useFragmentToken } from '@/lib/fragment-token';
 import { keys, useMe } from '@/lib/queries';
+import { errorMessage } from '@/lib/api-errors';
 
 /**
  * Invitation links carry the token in the URL fragment (#token=…), which browsers never send
@@ -20,7 +21,7 @@ import { keys, useMe } from '@/lib/queries';
 export function AcceptInvitation() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const me = useMe();
+  const me = useMe({ publicPage: true });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,7 +81,7 @@ export function AcceptInvitation() {
       await queryClient.invalidateQueries({ queryKey: keys.orgs });
       router.replace(`/app/${joined.org.slug}`);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.body.message : 'Something went wrong.');
+      setError(errorMessage(caught));
       setPending(false);
     }
   }
