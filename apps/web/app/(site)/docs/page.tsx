@@ -40,8 +40,8 @@ export default function DocsHome() {
             version.
           </li>
           <li>
-            <Link href="/docs/update-planner">Plan your next update</Link>: what to put in it, a
-            lead-up event, and when your players are on to ship it.
+            <Link href="/docs/update-planner">Use Update plans</Link>: what to put in it, a lead-up
+            event, and when your players are on to ship it.
           </li>
         </ol>
 
@@ -61,10 +61,10 @@ export default function DocsHome() {
           own.
         </Callout>
 
-        <h2>Already using Guardian?</h2>
+        <h2>Already running code reviews?</h2>
         <p>
-          Script audits work as before. Start with{' '}
-          <Link href="/docs/first-audit">Your first audit</Link>.
+          Code reviews work as before. Start with{' '}
+          <Link href="/docs/first-audit">Your first code review</Link>.
         </p>
       </Prose>
     </>

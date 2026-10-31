@@ -1,3 +1,4 @@
+import { SEEDED_POLICY_VERSIONS } from '@luaflow/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, WEB_ORIGIN, startTestApp, uniqueEmail, type TestApp } from './helpers.js';
 
@@ -6,6 +7,11 @@ import { PASSWORD, WEB_ORIGIN, startTestApp, uniqueEmail, type TestApp } from '.
  * private API, so the API’s socket peer is Next and X-Forwarded-For still carries CF + Render.
  * TRUST_PROXY_HOPS=3 must recover the real client and ignore spoofed left-hand entries.
  */
+const policyVersions = {
+  termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+  dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+};
+
 describe('proxy trust hops', () => {
   let t: TestApp;
 
@@ -29,7 +35,7 @@ describe('proxy trust hops', () => {
         // spoofed, real client, Cloudflare edge, Render LB
         'x-forwarded-for': '198.51.100.9, 203.0.113.77, 104.16.1.1, 10.1.2.3',
       },
-      payload: { email, password: PASSWORD, displayName: 'Proxy User' },
+      payload: { email, password: PASSWORD, displayName: 'Proxy User', ...policyVersions },
     });
     expect(response.statusCode).toBe(201);
 
@@ -51,7 +57,7 @@ describe('proxy trust hops', () => {
         'content-type': 'application/json',
         'x-forwarded-for': '203.0.113.77, 104.16.1.1, 10.1.2.3',
       },
-      payload: { email, password: PASSWORD, displayName: 'Proxy User' },
+      payload: { email, password: PASSWORD, displayName: 'Proxy User', ...policyVersions },
     });
     expect(response.statusCode).toBe(201);
 

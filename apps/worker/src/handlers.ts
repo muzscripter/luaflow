@@ -22,9 +22,14 @@ export interface HandlerDependencies {
 function permanent(error: unknown): never {
   if (
     error instanceof AppError &&
-    ['not_found', 'conflict', 'validation_failed', 'forbidden', 'provider_unavailable'].includes(
-      error.code,
-    )
+    [
+      'not_found',
+      'conflict',
+      'validation_failed',
+      'forbidden',
+      'mfa_required',
+      'provider_unavailable',
+    ].includes(error.code)
   ) {
     throw new PermanentJobError(error.code, error.message);
   }

@@ -44,8 +44,8 @@ export default function AgentsDocs() {
             whether it can ship.
           </li>
           <li>
-            <strong>Audit reviewer</strong> explains serious findings after a code review, and which
-            have no task yet.
+            <strong>Code review reader</strong> explains serious findings after a code review, and
+            which have no task yet.
           </li>
           <li>
             <strong>Your own</strong> uses instructions you write, with the same limits.
