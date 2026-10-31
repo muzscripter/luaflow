@@ -284,8 +284,7 @@ export const REFUND_POLICY: LegalDocument = {
       heading: 'Refunds',
       blocks: [
         ul(
-          'Monthly plan payments and credit packs are not refundable once paid, except where the law requires a refund.',
-          'If you were charged by mistake, charged twice, or could not use a paid feature because of a fault on our side, email [support@shiplua.com](mailto:support@shiplua.com) within 30 days and we will refund that charge.',
+          'Refunds are not automatic. Email [billing@shiplua.com](mailto:billing@shiplua.com) or [support@shiplua.com](mailto:support@shiplua.com) and we review each request, taking into account how much of the plan and its credits you have already used.',
           'A refund removes the credits left from that purchase.',
           'Included credits reset each month and do not roll over. Purchased packs last 365 days, and promotional credits 90 days. Credits have no cash value.',
         ),
@@ -303,7 +302,7 @@ export const REFUND_POLICY: LegalDocument = {
       heading: 'Contact',
       blocks: [
         p(
-          'Billing questions: email [support@shiplua.com](mailto:support@shiplua.com). The full rules are in the [terms of service](/terms).',
+          'Billing questions: email [billing@shiplua.com](mailto:billing@shiplua.com). The full rules are in the [terms of service](/terms).',
         ),
       ],
     },
