@@ -14,3 +14,4 @@ export {
   type WorkTaskMaker,
   type WorkWriter,
 } from './work-sessions.service.js';
+export { draftActions, draftRisk, mayAutoAccept, DECIDE_ACTION } from './approvals.js';
