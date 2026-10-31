@@ -136,7 +136,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Cookies and browser storage',
       blocks: [
         p(
-          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure). Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips. There are no advertising or tracking cookies and no third-party analytics scripts. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request. The [cookie policy](/cookies) lists each cookie.',
+          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure). Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips, and a random browser id that the app sends with requests so a ban on this browser can be enforced (we keep only a hash of it with your sessions). There are no advertising or tracking cookies and no third-party analytics scripts. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request. The [cookie policy](/cookies) lists each cookie.',
         ),
       ],
     },
@@ -216,7 +216,10 @@ export const COOKIE_POLICY: LegalDocument = {
       heading: 'Browser storage',
       blocks: [
         p(
-          'Your browser’s local storage keeps small settings on your device, such as your theme, the last studio you opened and choices you made on screens like AI review. They never leave your browser and you can clear them in your browser settings.',
+          'Your browser’s local storage keeps small settings on your device, such as your theme, the last studio you opened and choices you made on screens like AI review. These settings never leave your browser and you can clear them in your browser settings.',
+        ),
+        p(
+          'One item is sent to us: a random browser id (`shiplua.device`) that is not tied to your hardware. The app sends it with each request so we can block a banned person from signing in again from the same browser, and we keep a hashed copy with your sign-in sessions. Clearing site data, a private window or another browser makes a new one.',
         ),
       ],
     },
