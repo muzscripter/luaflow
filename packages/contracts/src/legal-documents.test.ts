@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   COOKIE_POLICY,
   DATA_USE_POLICY,
-  LEGAL_DRAFT_NOTICE,
   PRIVACY_POLICY,
   REFUND_POLICY,
   TERMS_OF_SERVICE,
@@ -14,7 +13,7 @@ import { SEEDED_POLICY_VERSIONS } from './policies.js';
 
 const migration = readFileSync(
   new URL(
-    '../../db/prisma/migrations/20261031200000_policy_text_v2/migration.sql',
+    '../../db/prisma/migrations/20261031235000_policy_text_final/migration.sql',
     import.meta.url,
   ),
   'utf8',
@@ -34,7 +33,7 @@ describe('legal documents', () => {
     },
   );
 
-  it('marks every stored copy as a draft until a lawyer has reviewed it', () => {
+  it('publishes the final text without the draft notice', () => {
     for (const doc of [
       TERMS_OF_SERVICE,
       DATA_USE_POLICY,
@@ -42,9 +41,8 @@ describe('legal documents', () => {
       COOKIE_POLICY,
       REFUND_POLICY,
     ]) {
-      expect(legalDocumentMarkdown(doc).startsWith('DRAFT')).toBe(true);
+      expect(legalDocumentMarkdown(doc).startsWith(`# ${doc.title}`)).toBe(true);
     }
-    expect(LEGAL_DRAFT_NOTICE).toMatch(/lawyer/);
   });
 
   it('only links to shipLua pages and shipLua addresses, with balanced inline markup', () => {
