@@ -375,7 +375,7 @@ function RevenueOverviewPanel() {
       description="Actual Roblox analytics — never estimated USD"
       actions={
         <Link href={href('funding')} className="text-2xs text-fg-3 hover:text-fg">
-          Funding
+          Campaigns
         </Link>
       }
     >
@@ -385,10 +385,10 @@ function RevenueOverviewPanel() {
         <InlineEmpty
           icon={Wallet}
           title="Revenue not loaded"
-          detail="Open Funding once analytics are connected."
+          detail="Open Campaigns once analytics are connected."
           action={
             <Button asChild variant="secondary" size="sm">
-              <Link href={href('funding')}>Open Funding</Link>
+              <Link href={href('funding')}>Open Campaigns</Link>
             </Button>
           }
         />

@@ -20,7 +20,7 @@ export default function RulesPage() {
       <PageHeader
         eyebrow="Reference"
         title="Rule reference"
-        lead={`Guardian currently runs ${rules.length} rules. Each rule is versioned: when a rule changes, its version changes, so you can tell whether a new finding comes from your code or from the rule.`}
+        lead={`Code reviews currently run ${rules.length} rules. Each rule is versioned: when a rule changes, its version changes, so you can tell whether a new finding comes from your code or from the rule.`}
       />
       <div className="mt-12 space-y-12">
         {CATEGORY_ORDER.map((category) => {

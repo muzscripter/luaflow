@@ -8,6 +8,7 @@ import { Dialog, Tooltip } from 'radix-ui';
 import { DialogOverlay } from '@/components/ui/dialog';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
+import { SetupBanner } from '@/components/app/setup-banner';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
 import { ReportProblemDialog } from '@/components/trust/report-problem';
 import { OnboardingTour } from './onboarding-tour';
@@ -29,8 +30,6 @@ import {
 } from './shell-layout';
 import { SidebarContents } from './sidebar';
 import { TopBar, TrailProvider } from './top-bar';
-import { MfaRequiredBanner } from './mfa-required-banner';
-import { VerifyEmailBanner } from './verify-banner';
 import { DesktopHint } from './desktop-hint';
 import { useRecentlyViewedRecorder } from '@/lib/use-recently-viewed';
 import { useReturnFocus } from '@/lib/use-return-focus';
@@ -159,8 +158,7 @@ function Frame({ children }: { children: ReactNode }) {
           {layout.focus ? null : (
             <>
               <PendingBetaNotice />
-              <VerifyEmailBanner />
-              <MfaRequiredBanner />
+              <SetupBanner />
               <AnnouncementBanner />
               <DesktopHint />
             </>
