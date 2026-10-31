@@ -1,5 +1,6 @@
 import { AppError } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type JobRun } from '@luaflow/db';
+import { reportError } from '@luaflow/observability';
 import type { JobDefinitions, JobMessage, JobPayload } from './definitions.js';
 
 /** Throw from a handler when trying again cannot help (bad input, revoked access). */
@@ -120,6 +121,11 @@ export class JobRunner<D extends JobDefinitions> {
       );
       if (permanent || lastAttempt) {
         await this.finish(run, 'FAILED', code, text);
+        // The job is done failing: report it once, here, because the transport sees this
+        // delivery as completed. Expected outcomes (permanent errors, AppErrors) are not incidents.
+        if (!permanent && !(error instanceof AppError)) {
+          reportError(error, { jobRunId, jobType: run.type, attempt: run.attempts });
+        }
         return 'failed';
       }
       await withTenant(this.db, orgId, (tx) =>

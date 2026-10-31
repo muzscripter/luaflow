@@ -3,6 +3,7 @@ export {
   flushErrorReporting,
   initErrorReporting,
   reportError,
+  safeErrorCode,
   scrubEvent,
   type ErrorContext,
   type ErrorReportingOptions,

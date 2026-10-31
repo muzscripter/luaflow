@@ -632,6 +632,9 @@ importers:
       '@luaflow/db':
         specifier: workspace:*
         version: link:../db
+      '@luaflow/observability':
+        specifier: workspace:*
+        version: link:../observability
       '@luaflow/security':
         specifier: workspace:*
         version: link:../security
