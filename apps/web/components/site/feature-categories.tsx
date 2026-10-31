@@ -46,7 +46,7 @@ const CATEGORIES = [
     name: 'Developer Tools',
     icon: Code2,
     title: 'Build with fewer blind spots.',
-    body: 'Guardian audits, place and Rojo analysis, the Studio plugin, Luau SDK, MCP tools and scheduled agents.',
+    body: 'Code reviews, place and Rojo analysis, the Studio plugin, Luau SDK, MCP tools and scheduled agents.',
     href: '/docs/first-audit',
     link: 'Explore code reviews',
   },
@@ -96,7 +96,7 @@ export function FeatureCategories() {
           Read the signal → investigate the cause → plan the work → ship → compare again.
         </p>
         <p className="mt-2">
-          Analytics surfaces a change. Brain helps frame the investigation. Guardian checks the
+          Analytics surfaces a change. Brain helps frame the investigation. Code reviews check the
           code. Tasks, releases and LiveOps organize the response. Campaign plans keep promotion in
           context.
         </p>

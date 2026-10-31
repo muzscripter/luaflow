@@ -36,7 +36,7 @@ export function ScheduledPanel() {
     <div className="space-y-4">
       {scheduled.data ? (
         <p className="text-xs text-fg-3">
-          Due agents start within {scheduled.data.checkEveryMinutes} minutes. Each run reads, then
+          Due runs start within {scheduled.data.checkEveryMinutes} minutes. Each run reads, then
           proposes. Nothing changes until a person approves it. <LearnMore href="/docs/agents" />
         </p>
       ) : null}

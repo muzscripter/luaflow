@@ -37,7 +37,7 @@ export default function ResearchPage() {
           comparisons. Availability depends on permissions, configuration and connected data.
         </p>
         <ul>
-          <li>Guardian: versioned rules, source findings and purchase handling checks.</li>
+          <li>Code reviews: versioned rules, source findings and purchase handling checks.</li>
           <li>
             Analytics: Roblox metric readings, SDK events, funnels, retention, segments,
             experiments, remote configs, stability signals and advertising readiness checks.
@@ -83,7 +83,7 @@ export default function ResearchPage() {
             Compare recommendations with what a team actually shipped and what happened afterwards.
           </li>
           <li>
-            Make it easier to follow evidence across analytics, audits, campaigns and LiveOps.
+            Make it easier to follow evidence across analytics, code reviews, campaigns and LiveOps.
           </li>
           <li>
             Connect Market signals, creator campaign context and game outcomes while keeping public
