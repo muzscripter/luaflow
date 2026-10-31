@@ -112,10 +112,10 @@ describe('logout', () => {
     const config = readConfig({ SHIPLUA_HOME: dir, SHIPLUA_URL: SITE });
     const warned: string[] = [];
     const write = process.stderr.write.bind(process.stderr);
-    process.stderr.write = ((text: string) => {
+    process.stderr.write = (text: string) => {
       warned.push(text);
       return true;
-    });
+    };
     try {
       const fetcher = (() => Promise.resolve(json({}, 500))) as unknown as typeof fetch;
       expect(await logout(config, fetcher)).toBe(0);
