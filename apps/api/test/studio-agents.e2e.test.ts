@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
+import {
+  call,
+  createOrg,
+  lastMailToken,
+  signup,
+  startTestApp,
+  type Client,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -33,11 +41,21 @@ const plugin = (
   });
 
 /** A studio with one game and a signed-in plugin. */
-async function studio(): Promise<{ owner: Client; orgId: string; token: string }> {
+async function studio(): Promise<{
+  owner: Client;
+  orgId: string;
+  projectId: string;
+  token: string;
+}> {
   const owner = await signup(t);
   const orgId = await createOrg(t, owner);
   const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Obby' });
   const projectId = created.json<{ project: { id: string } }>().project.id;
+  return { owner, orgId, projectId, token: await pluginToken(owner, orgId, projectId) };
+}
+
+/** Signs the plugin in as this member, for this game. */
+async function pluginToken(member: Client, orgId: string, projectId: string): Promise<string> {
   const started = await t.http.inject({
     method: 'POST',
     url: '/v1/studio/pairings',
@@ -45,17 +63,18 @@ async function studio(): Promise<{ owner: Client; orgId: string; token: string }
     payload: { placeName: 'Obby' },
   });
   const { deviceCode, userCode } = started.json<{ deviceCode: string; userCode: string }>();
-  await call(t, owner, 'POST', `/v1/orgs/${orgId}/studio/pairings/approve`, {
+  const approved = await call(t, member, 'POST', `/v1/orgs/${orgId}/studio/pairings/approve`, {
     userCode,
     projectId,
   });
+  expect(approved.statusCode, approved.body).toBeLessThan(300);
   const claim = await t.http.inject({
     method: 'POST',
     url: '/v1/studio/pairings/claim',
     headers: { 'content-type': 'application/json' },
     payload: { deviceCode },
   });
-  return { owner, orgId, token: claim.json<{ token: string }>().token };
+  return claim.json<{ token: string }>().token;
 }
 
 async function addAgent(owner: Client, orgId: string, name: string): Promise<string> {
@@ -159,6 +178,33 @@ describe('Agents list in the Studio plugin', () => {
       await call(t, theirs.owner, 'GET', `/v1/orgs/${theirs.orgId}/agent-team`)
     ).json<Team>();
     expect(still.agents.find((a) => a.id === theirAgent)?.enabled).toBe(true);
+  });
+
+  it('lets a Developer see the Agents but not stop or remove them', async () => {
+    const { owner, orgId, projectId } = await studio();
+    const builderId = await addAgent(owner, orgId, 'Builder');
+    const developer = await signup(t);
+    const invited = await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, {
+      email: developer.email,
+      role: 'DEVELOPER',
+    });
+    expect(invited.statusCode, invited.body).toBe(201);
+    const accepted = await call(t, developer, 'POST', '/v1/invitations/accept', {
+      token: lastMailToken(t, 'invitation'),
+    });
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    const token = await pluginToken(developer, orgId, projectId);
+
+    const team = await plugin('GET', '/v1/studio/agent-team', token);
+    expect(team.statusCode, team.body).toBe(200);
+    expect(team.json<Team>().canManage).toBe(false);
+    expect((await plugin('POST', '/v1/studio/agent-team/stop', token)).statusCode).toBe(403);
+    const off = await plugin('PATCH', `/v1/studio/agent-team/agents/${builderId}`, token, {
+      enabled: false,
+    });
+    expect(off.statusCode).toBe(403);
+    const removed = await plugin('DELETE', `/v1/studio/agent-team/agents/${builderId}`, token);
+    expect(removed.statusCode).toBe(403);
   });
 
   it('needs a signed-in plugin', async () => {

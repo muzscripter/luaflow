@@ -304,10 +304,24 @@ function AgentTeam:render(body: Instance)
 		self:renderAgent(body, agent, stopped, team.canManage)
 	end
 	local footer = Ui.row(body)
-	if team.canManage then
-		Ui.button(footer, if self.busy == "all" then "…" elseif stopped then "Resume all" else "Stop all", function()
-			self:change("all", "POST", if stopped then "/studio/agent-team/resume" else "/studio/agent-team/stop")
-		end, { danger = not stopped, primary = stopped })
+	if team.canManage and stopped then
+		Ui.button(footer, if self.busy == "all" then "…" else "Resume all", function()
+			self:change("all", "POST", "/studio/agent-team/resume")
+		end, { primary = true })
+	elseif team.canManage and self.confirmRemove == "all" then
+		-- Stopping every Agent halts their running work for the whole studio: ask first.
+		Ui.button(footer, if self.busy == "all" then "…" else "Stop every Agent?", function()
+			self:change("all", "POST", "/studio/agent-team/stop")
+		end, { danger = true })
+		Ui.button(footer, "Cancel", function()
+			self.confirmRemove = nil
+			self.ctx.render()
+		end, { width = 64 })
+	elseif team.canManage then
+		Ui.button(footer, "Stop all", function()
+			self.confirmRemove = "all"
+			self.ctx.render()
+		end, { danger = true, width = 80 })
 	end
 	Ui.button(footer, "Refresh", function()
 		self:load()
