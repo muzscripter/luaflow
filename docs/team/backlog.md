@@ -10,6 +10,9 @@ Kept by the shipLua Backlog agent. Carried over from Grok Bot on 2026-10-31.
 - Prices stay Free $0, Creator $15, Studio $39, Pro $99 unless Thierry changes them.
 - The CLI agent loop runs on shipLua's servers; the CLI is a thin client.
 - Naming: the product says "Agents"; "Brain" is only the coordinator's name inside the Agents tab.
+- CLI agent (2026-10-31): Roblox's Studio MCP does the actual Studio work when available (list open
+  Studios if possible, make the code changes); the shipLua plugin is the fallback. shipLua directs:
+  what to build and how for this game (e.g. how daily rewards should fit its economy), then verifies.
 - Antigravity is dropped ("just dont use it").
 - Agents tab + Brain redesign build approved, on condition the PR review passes.
 
