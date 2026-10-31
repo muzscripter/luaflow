@@ -652,8 +652,7 @@ export class AgentsService {
     const actions = new Map<string, Action>(offered.map((tool) => [tool.name, tool.action]));
     // On the Agents page an Agent can message its teammates, which starts their answer as the
     // same member. Capped per answer and per chain so two Agents can't ping-pong forever.
-    const team =
-      turn && agent ? await this.teammates(orgId, agent.id) : [];
+    const team = turn && agent ? await this.teammates(orgId, agent.id) : [];
     if (turn && agent && team.length > 0 && turn.hops < MAX_AGENT_HOPS) {
       let sent = 0;
       tools.push({
@@ -664,7 +663,10 @@ export class AgentsService {
         input: MessageAgentInputSchema,
         run: async (args) => {
           if (sent >= MAX_MESSAGES_PER_ANSWER) {
-            return { sent: false, reason: `At most ${MAX_MESSAGES_PER_ANSWER} messages per answer.` };
+            return {
+              sent: false,
+              reason: `At most ${MAX_MESSAGES_PER_ANSWER} messages per answer.`,
+            };
           }
           const input = MessageAgentInputSchema.parse(args);
           const result = await this.deliverAgentMessage(ctx, agent, input, turn.hops + 1);
@@ -1772,7 +1774,11 @@ export class AgentsService {
           : [],
         chatIds.length
           ? tx.agentRun.findMany({
-              where: { orgId, conversationId: { in: chatIds }, status: { in: ['QUEUED', 'RUNNING'] } },
+              where: {
+                orgId,
+                conversationId: { in: chatIds },
+                status: { in: ['QUEUED', 'RUNNING'] },
+              },
               select: { conversationId: true },
             })
           : [],
@@ -1872,7 +1878,10 @@ export class AgentsService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       if ((await tx.agent.count({ where: { orgId } })) >= MAX_TEAM_AGENTS) {
-        throw new AppError('plan_limit_reached', `A studio can have up to ${MAX_TEAM_AGENTS} Agents.`);
+        throw new AppError(
+          'plan_limit_reached',
+          `A studio can have up to ${MAX_TEAM_AGENTS} Agents.`,
+        );
       }
       const primary =
         input.kind === 'COORDINATOR' &&
@@ -1902,7 +1911,10 @@ export class AgentsService {
         ]);
       }
       if (patch.isPrimary) {
-        await tx.agent.updateMany({ where: { orgId, isPrimary: true }, data: { isPrimary: false } });
+        await tx.agent.updateMany({
+          where: { orgId, isPrimary: true },
+          data: { isPrimary: false },
+        });
       }
       await tx.agent.update({
         where: { id: agent.id },
@@ -1932,7 +1944,10 @@ export class AgentsService {
   }
 
   /** The member's chat with one Agent; made the first time they open it. */
-  async openAgentChat(ctx: MembershipContext, agentId: string): Promise<{ conversationId: string }> {
+  async openAgentChat(
+    ctx: MembershipContext,
+    agentId: string,
+  ): Promise<{ conversationId: string }> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
     const orgId = ctx.org.id;
     const userId = ctx.membership.userId;

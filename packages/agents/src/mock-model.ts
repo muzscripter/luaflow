@@ -53,7 +53,10 @@ export class MockAgentModel implements AgentModel {
           type: 'tool_use',
           id: 'demo_message_agent',
           name: 'message_agent',
-          input: { agentId: teammate, message: `Can you look into this? ${latestMessage(question)}`.slice(0, 2000) },
+          input: {
+            agentId: teammate,
+            message: `Can you look into this? ${latestMessage(question)}`.slice(0, 2000),
+          },
         },
       ]);
     }

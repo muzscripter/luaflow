@@ -45,9 +45,7 @@ export type TeamAgentDto = z.infer<typeof TeamAgentSchema>;
 export const AgentTeamSchema = z.object({
   agents: z.array(TeamAgentSchema),
   /** Set while "Stop all Agents" is on. */
-  stopped: z
-    .object({ at: z.iso.datetime(), byYou: z.boolean(), by: z.string() })
-    .nullable(),
+  stopped: z.object({ at: z.iso.datetime(), byYou: z.boolean(), by: z.string() }).nullable(),
   /** Whether this member may create, rename, star or stop Agents. */
   canManage: z.boolean(),
   /** Whether this member may chat with Agents (start answers). */

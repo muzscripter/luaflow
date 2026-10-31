@@ -7,10 +7,10 @@ import {
   Inbox,
   LayoutGrid,
   Sparkles,
+  ListChecks,
   ListTodo,
   Rocket,
   ScrollText,
-  Send,
   Settings,
   Users,
   TrendingUp,
@@ -33,7 +33,7 @@ export const NAV_TOP: NavItem[] = [
   { path: '/inbox', label: 'Inbox', icon: Inbox },
   { path: '/learn', label: 'Learn', icon: BookOpen },
   { path: '/whats-new', label: "What's new", icon: Sparkles },
-  { path: '/ai', label: 'Agent', icon: Send },
+  { path: '/agents', label: 'Agents', icon: Bot },
   { path: '/market', label: 'Market', icon: TrendingUp },
 ];
 
@@ -54,7 +54,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Studio',
     items: [
-      { path: '/operations', label: 'Agents and approvals', icon: Bot },
+      { path: '/operations', label: 'Approvals and runs', icon: ListChecks },
       { path: '/team', label: 'Team', icon: Users },
       { path: '/integrations', label: 'Integrations', icon: Cable },
       { path: '/logs', label: 'Logs', icon: ScrollText },

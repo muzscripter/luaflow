@@ -85,9 +85,15 @@ describe('Agents page', () => {
         conversationId: string;
       }>().conversationId,
     ).toBe(chatId);
-    const sent = await call(t, owner, 'POST', `/v1/orgs/${orgId}/conversations/${chatId}/messages`, {
-      text: 'Ask the team why players leave after the tutorial',
-    });
+    const sent = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/conversations/${chatId}/messages`,
+      {
+        text: 'Ask the team why players leave after the tutorial',
+      },
+    );
     expect(sent.statusCode, sent.body).toBe(202);
     const after = await eventually(
       async () => (await call(t, owner, 'GET', base)).json<Team>(),
@@ -127,9 +133,15 @@ describe('Agents page', () => {
     const chatId = (await call(t, owner, 'POST', `${base}/agents/${brain.id}/chat`)).json<{
       conversationId: string;
     }>().conversationId;
-    const queued = await call(t, owner, 'POST', `/v1/orgs/${orgId}/conversations/${chatId}/messages`, {
-      text: 'What changed this week?',
-    });
+    const queued = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/conversations/${chatId}/messages`,
+      {
+        text: 'What changed this week?',
+      },
+    );
     expect(queued.statusCode, queued.body).toBe(202);
 
     expect((await call(t, owner, 'POST', `${base}/stop`)).statusCode).toBe(204);
@@ -144,9 +156,15 @@ describe('Agents page', () => {
     );
     expect(messages.at(-1)!.run!.errorMessage).toMatch(/Stopped by you/);
 
-    const refused = await call(t, owner, 'POST', `/v1/orgs/${orgId}/conversations/${chatId}/messages`, {
-      text: 'And now?',
-    });
+    const refused = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/conversations/${chatId}/messages`,
+      {
+        text: 'And now?',
+      },
+    );
     expect(refused.statusCode).toBe(409);
 
     expect((await call(t, owner, 'POST', `${base}/resume`)).statusCode).toBe(204);
