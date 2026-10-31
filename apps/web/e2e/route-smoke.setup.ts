@@ -46,7 +46,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   const api = await request.newContext({ baseURL });
   const id = randomUUID().slice(0, 12);
 
-  // Sign-up accepts the current Terms and Data Use Policy, as the sign-up form does.
+  // Sign-up accepts the current Terms and Data Use Policy and the 13+ check, as the form does.
   const policies = await api.get('/v1/auth/policies/current');
   if (!policies.ok()) throw new Error(`policies -> ${policies.status()}`);
   const { documents } = (await policies.json()) as {
@@ -68,6 +68,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       displayName: 'Route Smoke',
       termsVersion: version('TERMS'),
       dataUseVersion: version('DATA_USE'),
+      ageConfirmed: true,
     },
   );
   if (!signup) throw new Error('signup failed (is the API up and invite_only off?)');
