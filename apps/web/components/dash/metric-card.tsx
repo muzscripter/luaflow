@@ -5,9 +5,12 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { DeltaBadge, type DeltaBadgeProps } from './delta-badge';
 import { Hint } from './hint';
+import { MetricIcon } from './metric-icon';
+import type { MetricFamily } from './metric-meta';
 import { TENTATIVE_HINT } from './kpi';
 import { type PercentileBetter } from './percentile';
 import { PercentileBar } from './percentile-bar';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 import { Spark } from './spark';
 import type { DashState } from './state';
@@ -25,6 +28,8 @@ export interface MetricCardProps {
   /** Numeric own value used only when `percentile` is set. */
   own?: number | null;
   delta?: DeltaBadgeProps;
+  /** Metric family: adds a coloured icon chip before the label. */
+  family?: MetricFamily | undefined;
   spark?: readonly number[];
   sparkTentativeFrom?: number;
   tentative?: boolean;
@@ -68,6 +73,7 @@ function Body(props: MetricCardProps) {
     value,
     own = null,
     delta,
+    family,
     spark,
     sparkTentativeFrom,
     tentative,
@@ -77,12 +83,15 @@ function Body(props: MetricCardProps) {
   } = props;
   return (
     <>
-      <span className="block min-w-0 text-2xs font-medium text-fg-3">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 text-2xs font-medium text-fg-3">
+        <MetricIcon family={family} />
+        <span className="min-w-0">{label}</span>
+      </span>
       {state === 'loading' ? (
-        <span className="mt-1.5 block" role="status" aria-label="Loading metric">
+        <LoadingRegion as="span" silent label="Loading metric" className="mt-1.5 block">
           <Skeleton className="h-6 w-20" />
           {percentile ? <Skeleton className="mt-2 h-1.5 w-full" /> : null}
-        </span>
+        </LoadingRegion>
       ) : state === 'ready' ? (
         <>
           <span className="mt-0.5 flex min-w-0 items-baseline gap-2">

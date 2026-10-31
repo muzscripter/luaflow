@@ -101,6 +101,8 @@ export const ProjectLiveStatsSchema = z.object({
   thumbnailUrl: z.url().nullable(),
   iconUrl: z.url().nullable(),
   url: z.url(),
+  /** Roblox's name for the game, when Roblox answered. */
+  name: z.string().nullable().optional(),
 });
 export type ProjectLiveStats = z.infer<typeof ProjectLiveStatsSchema>;
 
@@ -128,6 +130,26 @@ export const AddableExperienceSchema = z.object({
   archivedProjectId: z.string().nullable().optional(),
 });
 export type AddableExperienceDto = z.infer<typeof AddableExperienceSchema>;
+
+/** The label shown and saved when Roblox does not say a game's name. */
+export const GAME_NAME_FALLBACK = 'Experience';
+
+/** True for a stand-in name: "Experience", or the older "Universe <id>". */
+export function isPlaceholderGameName(name: string, universeId: string | null): boolean {
+  const trimmed = name.trim();
+  return (
+    trimmed === GAME_NAME_FALLBACK || (universeId !== null && trimmed === `Universe ${universeId}`)
+  );
+}
+
+/** The name to show: Roblox's name instead of a stand-in when known, else "Experience". */
+export function gameDisplayName(
+  project: { name: string; robloxUniverseId: string | null },
+  robloxName?: string | null,
+): string {
+  if (!isPlaceholderGameName(project.name, project.robloxUniverseId)) return project.name;
+  return robloxName?.trim() || GAME_NAME_FALLBACK;
+}
 
 /** Whether the studio's plan allows another game; the server checks again on every add. */
 export const GameAllowanceSchema = z.object({

@@ -2,6 +2,7 @@
 
 import {
   discoveryText,
+  gameDisplayName,
   discoveryUrl,
   type ProjectDto,
   type ProjectLiveStats,
@@ -80,6 +81,7 @@ function GameCard({
   const { href } = useOrg();
   const worst = SEVERITIES.find((s) => project.openFindings[s] > 0);
   const linked = Boolean(project.robloxUniverseId);
+  const name = gameDisplayName(project, stats?.name);
   const discoveryLink = project.discovery ? discoveryUrl(project.robloxUniverseId) : null;
   return (
     <div className="group relative flex w-full flex-col overflow-hidden rounded-lg bg-surface hairline">
@@ -101,7 +103,7 @@ function GameCard({
               aria-hidden
               className="flex size-full items-center justify-center text-5xl font-semibold tracking-tight text-fg-4"
             >
-              {project.name.slice(0, 1).toUpperCase()}
+              {name.slice(0, 1).toUpperCase()}
             </span>
           )}
           <span
@@ -119,9 +121,7 @@ function GameCard({
             {demo && stats ? <Pill>Sample numbers</Pill> : null}
           </div>
           <div className="absolute inset-x-3 bottom-3">
-            <p className="truncate text-base font-semibold tracking-tight text-white">
-              {project.name}
-            </p>
+            <p className="truncate text-base font-semibold tracking-tight text-white">{name}</p>
             <p className="truncate text-xs text-white/60">
               {project.lastAudit?.finishedAt
                 ? `Reviewed ${timeAgo(project.lastAudit.finishedAt)}`
@@ -129,23 +129,21 @@ function GameCard({
             </p>
           </div>
         </div>
-        <dl className="grid flex-1 grid-cols-2 divide-x divide-line border-t border-line">
-          {linked ? (
-            <>
-              <Stat
-                label="Playing now"
-                value={stats?.playing}
-                loading={loading}
-                live={(stats?.playing ?? 0) > 0}
-              />
-              <Stat label="Total visits" value={stats?.visits} loading={loading} compactValue />
-            </>
-          ) : (
-            <div className="col-span-2 flex min-h-[65px] items-center px-3 text-xs text-fg-3">
-              Add the universe ID to see live players.
-            </div>
-          )}
-        </dl>
+        {linked ? (
+          <dl className="grid flex-1 grid-cols-2 divide-x divide-line border-t border-line">
+            <Stat
+              label="Playing now"
+              value={stats?.playing}
+              loading={loading}
+              live={(stats?.playing ?? 0) > 0}
+            />
+            <Stat label="Total visits" value={stats?.visits} loading={loading} compactValue />
+          </dl>
+        ) : (
+          <p className="flex min-h-[65px] flex-1 items-center border-t border-line px-3 text-xs text-fg-3">
+            Add the universe ID to see live players.
+          </p>
+        )}
       </Link>
       {project.discovery ? (
         <p className="flex items-center gap-1.5 border-t border-line px-3 py-2 text-2xs text-fg-3">

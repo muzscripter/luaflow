@@ -1,17 +1,16 @@
 'use client';
 
 import type { ReportKindDto } from '@luaflow/contracts';
-import { Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Dialog } from 'radix-ui';
+import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState, type FormEvent } from 'react';
-import { FormError } from '@/components/app/form-error';
+import { FormError, type FormErrorValue } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
-import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
+import { friendlyError } from '@/lib/api-errors';
 import { cn } from '@/lib/cn';
 import { formText } from '@/lib/form';
 import { REPORT_KIND_LABEL, useSendReport } from '@/lib/trust';
@@ -49,7 +48,7 @@ export function ReportProblemDialog() {
   const send = useSendReport(csrfToken);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ReportKindDto>('BUG');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormErrorValue | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -88,123 +87,107 @@ export function ReportProblemDialog() {
           (caught.body.details ?? []).map((d) => [d.path, d.message]),
         );
         setFieldErrors(details);
-        setError(Object.keys(details).length ? null : caught.body.message);
+        setError(Object.keys(details).length ? null : friendlyError(caught));
       } else {
-        setError('Your report was not sent. Check your connection and try again.');
+        setError(
+          friendlyError(caught, 'Your report was not sent. Check your connection and try again.'),
+        );
       }
     }
   }
 
   const hint = KIND_HINT[kind];
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[6vh] left-1/2 z-50 max-h-[88vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-pop hairline">
-          <form onSubmit={(event) => void onSubmit(event)} noValidate>
-            <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-              <div>
-                <Dialog.Title className="text-base font-semibold tracking-tight">
-                  Report a problem or share feedback
-                </Dialog.Title>
-                <Dialog.Description className="mt-0.5 text-sm text-fg-3">
-                  It goes straight to the shipLua team. You can follow it on{' '}
-                  <Link
-                    href={href('/help')}
-                    onClick={() => setOpen(false)}
-                    className="text-fg-2 underline underline-offset-4 hover:text-fg"
-                  >
-                    Help and feedback
-                  </Link>
-                  .
-                </Dialog.Description>
-              </div>
-              <Dialog.Close asChild>
-                <Button variant="ghost" size="icon" aria-label="Close">
-                  <X aria-hidden />
-                </Button>
-              </Dialog.Close>
+    <DialogShell
+      open={open}
+      onOpenChange={setOpen}
+      size="md"
+      title="Report a problem or share feedback"
+      description={
+        <>
+          It goes straight to the shipLua team. You can follow it on{' '}
+          <Link
+            href={href('/help')}
+            onClick={() => setOpen(false)}
+            className="text-fg-2 underline underline-offset-4 hover:text-fg"
+          >
+            Help and feedback
+          </Link>
+          .
+        </>
+      }
+    >
+      <form onSubmit={(event) => void onSubmit(event)} noValidate>
+        <div className="mt-5 space-y-4">
+          <fieldset>
+            <legend className="text-xs font-medium text-fg-2">What is it?</legend>
+            <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-md bg-bg-subtle p-1 hairline">
+              {(Object.keys(REPORT_KIND_LABEL) as ReportKindDto[]).map((value) => (
+                <label
+                  key={value}
+                  className={cn(
+                    'flex h-7 cursor-pointer items-center justify-center rounded-sm text-xs text-fg-2 transition-colors hover:text-fg has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
+                    kind === value && 'bg-surface-3 text-fg hairline',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="kind"
+                    value={value}
+                    checked={kind === value}
+                    onChange={() => setKind(value)}
+                    className="sr-only"
+                  />
+                  {REPORT_KIND_LABEL[value]}
+                </label>
+              ))}
             </div>
-            <div className="space-y-4 px-5 py-5">
-              <fieldset>
-                <legend className="text-xs font-medium text-fg-2">What is it?</legend>
-                <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-md bg-bg-subtle p-1 hairline">
-                  {(Object.keys(REPORT_KIND_LABEL) as ReportKindDto[]).map((value) => (
-                    <label
-                      key={value}
-                      className={cn(
-                        'flex h-7 cursor-pointer items-center justify-center rounded-sm text-xs text-fg-2 transition-colors hover:text-fg has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
-                        kind === value && 'bg-surface-3 text-fg hairline',
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="kind"
-                        value={value}
-                        checked={kind === value}
-                        onChange={() => setKind(value)}
-                        className="sr-only"
-                      />
-                      {REPORT_KIND_LABEL[value]}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <Field label="Title" htmlFor="report-title" error={fieldErrors.title}>
-                <Input
-                  id="report-title"
-                  name="title"
-                  required
-                  maxLength={140}
-                  autoFocus
-                  placeholder={hint.title}
-                  aria-invalid={fieldErrors.title ? true : undefined}
-                />
-              </Field>
-              <Field
-                label="Details"
-                htmlFor="report-details"
-                error={fieldErrors.details}
-                hint="Leave out passwords, API keys and anything private."
-              >
-                <Textarea
-                  id="report-details"
-                  name="details"
-                  required
-                  minLength={10}
-                  maxLength={5000}
-                  placeholder={hint.details}
-                  className="min-h-32 font-sans text-sm leading-6"
-                  aria-invalid={fieldErrors.details ? true : undefined}
-                />
-              </Field>
-              <label className="flex items-start gap-2.5 text-sm text-fg-2">
-                <input
-                  type="checkbox"
-                  name="allowContact"
-                  className="mt-1 size-3.5 accent-[var(--color-accent)]"
-                />
-                <span>
-                  The team may email me about this.
-                  <span className="block text-xs text-fg-3">
-                    We also attach the page you are on ({pathname}) and your browser name.
-                  </span>
-                </span>
-              </label>
-              <FormError message={error} />
-            </div>
-            <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
-              <Dialog.Close asChild>
-                <Button variant="ghost">Cancel</Button>
-              </Dialog.Close>
-              <Button type="submit" variant="primary" disabled={send.isPending}>
-                {send.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                Send
-              </Button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </fieldset>
+          <Field label="Title" htmlFor="report-title" error={fieldErrors.title}>
+            <Input
+              id="report-title"
+              name="title"
+              required
+              maxLength={140}
+              autoFocus
+              placeholder={hint.title}
+              aria-invalid={fieldErrors.title ? true : undefined}
+            />
+          </Field>
+          <Field
+            label="Details"
+            htmlFor="report-details"
+            error={fieldErrors.details}
+            hint="Leave out passwords, API keys and anything private."
+          >
+            <Textarea
+              id="report-details"
+              name="details"
+              required
+              minLength={10}
+              maxLength={5000}
+              placeholder={hint.details}
+              className="min-h-32 font-sans text-sm leading-6"
+              aria-invalid={fieldErrors.details ? true : undefined}
+            />
+          </Field>
+          <label className="flex items-start gap-2.5 text-sm text-fg-2">
+            <input
+              type="checkbox"
+              name="allowContact"
+              className="mt-1 size-3.5 accent-[var(--color-accent)]"
+            />
+            <span>
+              The team may email me about this.
+              <span className="block text-xs text-fg-3">
+                We also attach the page you are on ({pathname}) and your browser name.
+              </span>
+            </span>
+          </label>
+          <FormError error={error} />
+        </div>
+        <DialogFooter pending={send.isPending} submitLabel="Send" />
+      </form>
+    </DialogShell>
   );
 }

@@ -21,6 +21,7 @@ import {
   basisNote,
   gameGrowth,
   growthLabel,
+  isEarlyTrend,
   sinceLabel,
 } from '@/lib/market-trends';
 import { GameImage, Growth, Stat, likePct, num } from './bits';
@@ -35,7 +36,10 @@ export function MarketTrendCard() {
       {query.isPending ? (
         <p className="mt-3 text-sm text-fg-3">Loading observations…</p>
       ) : query.isError ? (
-        <button className="mt-3 text-sm text-accent" onClick={() => void query.refetch()}>
+        <button
+          className="mt-3 text-sm text-accent underline-offset-4 hover:underline"
+          onClick={() => void query.refetch()}
+        >
           Retry loading insights
         </button>
       ) : (
@@ -78,7 +82,7 @@ export function TrendInsightsPage() {
 const STAGE_TONE: Record<TrendStage, string> = {
   emerging: 'bg-brand/15 text-brand',
   growing: 'bg-ok/12 text-ok',
-  peaking: 'bg-warn/12 text-warn',
+  peaking: 'bg-status-warn/12 text-status-warn',
   dying: 'bg-danger/10 text-danger',
 };
 
@@ -154,11 +158,32 @@ function TrendGameCard({ game }: { game: MarketTrendGameDto }) {
 function TrendCard({ card }: { card: MarketTrendCardDto }) {
   const { href } = useOrg();
   const max = Math.max(1, ...card.series);
+  const lead = card.examples[0];
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-xl bg-surface p-4 hairline">
-      <div className="flex flex-wrap items-center gap-2">
-        <StageChip stage={card.stage} />
-        <span className="text-2xs text-fg-3">{sinceLabel(card.since)}</span>
+      <div className="flex items-start gap-3">
+        {lead ? (
+          <GameImage
+            game={{ ...lead, thumbnailUrl: null }}
+            wide={false}
+            className="size-11 shrink-0 rounded-lg"
+          />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StageChip stage={card.stage} />
+            {isEarlyTrend(card) ? (
+              <span className="inline-flex h-5 items-center gap-1 rounded-full bg-brand px-2 text-2xs font-medium text-white">
+                <Sparkles className="size-3" aria-hidden />
+                Early
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1 text-2xs text-fg-3">{sinceLabel(card.since)}</p>
+        </div>
+        <span className="inline-flex shrink-0 items-center rounded-full bg-ok/10 px-2 py-0.5 text-2xs">
+          <Growth value={card.change} />
+        </span>
       </div>
       <div>
         <h3 className="text-sm font-medium text-fg">{card.title}</h3>

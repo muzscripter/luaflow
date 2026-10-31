@@ -53,21 +53,30 @@ async function addable(client: Client, orgId: string) {
     .items;
 }
 
+/** Universes stored as picked on Roblox's consent screen. */
+async function picked(client: Client, orgId: string) {
+  const list = await call(t, client, 'GET', `/v1/orgs/${orgId}/connections`);
+  const items = list.json<{ items: { scopes: { scope: string; universeId: string | null }[] }[] }>()
+    .items;
+  return (items[0]?.scopes ?? [])
+    .filter((s) => s.scope === 'oauth:granted-universe')
+    .map((s) => s.universeId)
+    .sort();
+}
+
 describe('Found on Roblox', () => {
   it('lists a picked game the studio archived, as Restore', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const a = universe();
-    const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, {
-      name: 'Old game',
-      robloxUniverseId: a,
-    });
-    const projectId = created.json<{ project: { id: string } }>().project.id;
+    // Connecting adds the picked game; archiving it afterwards leaves it readable on Roblox.
+    grant = [a];
+    await connect(owner, orgId);
+    const games = await call(t, owner, 'GET', `/v1/orgs/${orgId}/projects`);
+    const projectId = games.json<{ items: { id: string }[] }>().items[0]!.id;
     await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/projects/${projectId}`, {
       status: 'ARCHIVED',
     });
-    grant = [a];
-    await connect(owner, orgId);
     expect(await addable(owner, orgId)).toContainEqual(
       expect.objectContaining({ universeId: a, archivedProjectId: projectId }),
     );
@@ -79,18 +88,19 @@ describe('Found on Roblox', () => {
     const a = universe();
     grant = [a];
     await connect(owner, orgId);
-    expect((await addable(owner, orgId)).map((i) => i.universeId)).toEqual([a]);
+    expect(await picked(owner, orgId)).toEqual([a]);
 
     grant = new RobloxApiError(503, 'unavailable', 'Roblox is down');
     await connect(owner, orgId);
-    expect((await addable(owner, orgId)).map((i) => i.universeId)).toEqual([a]);
+    expect(await picked(owner, orgId)).toEqual([a]);
     expect(t.logs.join('\n')).toContain('kept the stored list');
 
     grant = 'all';
     await connect(owner, orgId);
     const ids = (await addable(owner, orgId)).map((i) => i.universeId);
     // The earlier pick is kept, and the account's own games (mock: 8000001, 8000002) are listed.
-    expect(ids).toEqual(expect.arrayContaining([a, '8000001', '8000002']));
+    expect(await picked(owner, orgId)).toEqual([a]);
+    expect(ids).toEqual(expect.arrayContaining(['8000001', '8000002']));
     const log = t.logs.join('\n');
     expect(log).toContain('"all":true');
     expect(log).toContain('grantedCount');

@@ -27,7 +27,7 @@ import {
 } from '@luaflow/health';
 import { FixService, ReviewService, createReviewModel } from '@luaflow/review';
 import { AppError } from '@luaflow/contracts';
-import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
+import { assertRestrictedDatabaseRole, createPrismaClient, withTenant } from '@luaflow/db';
 import {
   BullMqTransport,
   JOBS,
@@ -47,7 +47,12 @@ import {
   anthropicBriefWriter,
 } from '@luaflow/market';
 import { buildTools } from '@luaflow/mcp';
-import { createLogger } from '@luaflow/observability';
+import {
+  createLogger,
+  flushErrorReporting,
+  initErrorReporting,
+  reportError,
+} from '@luaflow/observability';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { EnvelopeEncryptor, LocalDevKms, SecretKeyKms, uuidv7 } from '@luaflow/security';
 import { WorkService } from '@luaflow/work';
@@ -77,6 +82,16 @@ const MARKET_TICK_MS = 5 * 60_000;
 async function main() {
   const config = loadConfig();
   const logger = createLogger({ name: 'luaflow-worker', level: config.logLevel });
+  if (
+    await initErrorReporting({
+      dsn: config.sentry.dsn,
+      service: 'worker',
+      environment: config.nodeEnv,
+      release: config.sentry.release,
+    })
+  ) {
+    logger.info('error reporting: Sentry');
+  }
   if (!config.redisUrl) {
     throw new Error('REDIS_URL is required to run the worker.');
   }
@@ -203,6 +218,8 @@ async function main() {
   const agents = new AgentsService(db, new AuditLogService(db), policy, {
     model: agentModel,
     roster: createModelRoster(agentSettings, config.nodeEnv, agentModel),
+    modelAccessForOrg: (orgId) =>
+      withTenant(db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
     tools: buildTools(
       {
         work,
@@ -347,6 +364,10 @@ async function main() {
   for (const worker of [...workers, systemWorker]) {
     worker.on('failed', (job, error) => {
       logger.warn({ queue: worker.name, jobId: job?.id, err: error }, 'queue job failed');
+      // Report once the last retry has failed; a retry that later succeeds is not an incident.
+      if (!job || job.attemptsMade >= (job.opts.attempts ?? 1)) {
+        reportError(error, { queue: worker.name, jobId: job?.id, jobName: job?.name });
+      }
     });
   }
   logger.info({ queues: [...QUEUE_NAMES, SYSTEM_QUEUE] }, 'worker started');
@@ -358,13 +379,16 @@ async function main() {
     await system.close();
     await transport.close();
     await db.$disconnect();
+    await flushErrorReporting();
     process.exit(0);
   };
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
   process.once('SIGINT', () => void shutdown('SIGINT'));
 }
 
-main().catch((error: unknown) => {
+main().catch(async (error: unknown) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  reportError(error, { phase: 'startup' });
+  await flushErrorReporting();
   process.exit(1);
 });

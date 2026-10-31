@@ -1,10 +1,11 @@
 import { ArrowRight, ArrowUpRight, Eye, Lock, Play, UserCheck } from 'lucide-react';
 import Link from 'next/link';
+import { AgentWays } from '@/components/site/agent-cards';
 import { LiquidLink } from '@/components/glossy/liquid-button';
 import { BenchmarkSection } from '@/components/site/benchmark-section';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { Faq } from '@/components/site/faq';
-import { BrainDemo } from '@/components/site/brain-demo';
+import { LazyBrainDemo } from '@/components/site/lazy-brain-demo';
 import { FeatureCategories } from '@/components/site/feature-categories';
 import { LogoCloud } from '@/components/site/logo-cloud';
 import { LaunchCountdown } from '@/components/site/launch-countdown';
@@ -17,7 +18,7 @@ import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game'
 import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { ProductTour, type TourTab } from '@/components/site/product-tour';
 import { ReleaseBoard } from '@/components/site/release-board';
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { Button } from '@/components/ui/button';
 import { formatNumber } from '@/lib/format';
 import { getExampleGames } from '@/lib/example-games';
@@ -204,7 +205,7 @@ export default async function HomePage() {
       </section>
 
       <FeatureCategories />
-      <BrainDemo />
+      <LazyBrainDemo />
       <LogoCloud />
 
       <UseCases />
@@ -277,6 +278,92 @@ export default async function HomePage() {
       <MarketSection />
 
       <BenchmarkSection />
+
+      {/* CLI */}
+      <section id="cli" aria-labelledby="cli-title" className="scroll-mt-14">
+        <div className="site-reveal mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-28">
+          <p className="t-eyebrow text-brand">shipLua agent</p>
+          <h2 id="cli-title" className="t-hero-2 mt-3 max-w-[24ch]">
+            Your game agent, right in your terminal
+          </h2>
+          <AgentWays />
+          <div
+            id="cli-install"
+            className="mt-12 grid scroll-mt-24 grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14"
+          >
+            <div>
+              <h3 className="text-xl font-semibold tracking-tight">Start with the shipLua CLI</h3>
+              <p className="t-lead mt-4 max-w-[46ch]">
+                The CLI is available on every plan. Chat uses shipLua credits and depends on your
+                plan; or bring your own Anthropic API key.
+              </p>
+              <p className="mt-4 text-sm leading-6 text-fg-3">
+                When <code>shiplua chat</code> runs the shipLua agent, it starts a bridge: enter the
+                code it prints in the shipLua plugin under Agent → Connect AI tools. If chat hands
+                off to another AI tool, connect that tool through shipLua MCP instead.
+              </p>
+              <p className="mt-4 text-sm leading-6 text-fg-3">
+                For a standalone Studio connection, run <code>shiplua bridge</code> and enter its
+                code in the same plugin panel. Stop it before starting chat or MCP, which use the
+                same port.
+              </p>
+              <Button asChild size="lg" className={`mt-8 ${BRAND_BUTTON}`}>
+                <Link href="/download">
+                  Get the Studio plugin <ArrowRight aria-hidden />
+                </Link>
+              </Button>
+              <details className="site-glass mt-6 p-4 text-sm">
+                <summary className="cursor-pointer font-medium">Bring your own key</summary>
+                <p className="mt-3 leading-6 text-fg-3">
+                  Set your Anthropic key locally, then switch chat to your own key. Requests go
+                  directly to Anthropic; this mode uses no shipLua credits.
+                </p>
+                <pre className="mt-3 overflow-x-auto font-mono text-xs leading-6 text-fg-2">
+                  <code>
+                    {
+                      'export ANTHROPIC_API_KEY="your-anthropic-key"\nshiplua ai use own\nshiplua chat'
+                    }
+                  </code>
+                </pre>
+                <p className="mt-2 text-xs text-fg-3">
+                  macOS / Linux syntax. In PowerShell, use
+                  $env:ANTHROPIC_API_KEY="your-anthropic-key".
+                </p>
+              </details>
+            </div>
+            <div className="site-bezel min-w-0">
+              <div className="site-bezel-inner overflow-hidden">
+                <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3">
+                  <span aria-hidden className="size-2 rounded-full bg-brand" />
+                  <p className="text-xs text-fg-3">Install the CLI · Node.js 20+</p>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-sm font-medium text-fg">macOS / Linux</p>
+                  <pre className="mt-3 overflow-x-auto font-mono text-[13px] leading-7 text-fg-2">
+                    <code>
+                      {
+                        '# Install\ncurl -fsSL https://shiplua.com/cli/install.sh | sh\nexport PATH="$HOME/.shiplua/bin:$PATH"\n\n# Start the agent. The first time it prints a link:\n# approve it on shiplua.com and you are signed in\nshiplua'
+                      }
+                    </code>
+                  </pre>
+                  <details className="mt-5 border-t border-white/10 pt-4">
+                    <summary className="cursor-pointer text-sm font-medium text-fg">
+                      Windows (PowerShell)
+                    </summary>
+                    <pre className="mt-3 overflow-x-auto font-mono text-xs leading-7 text-fg-2">
+                      <code>
+                        {
+                          'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1\n\n# Open a new PowerShell window after install, then\n# approve the sign-in link it prints the first time\nshiplua'
+                        }
+                      </code>
+                    </pre>
+                  </details>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Principles */}
       <section id="permissions" className="scroll-mt-14">

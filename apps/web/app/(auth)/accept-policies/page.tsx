@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
+import { safeNext } from '@/lib/redirect';
 
 /** Shown when Terms or Data Use Policy versions change after the member last accepted. */
 export default function AcceptPoliciesPage() {
@@ -45,7 +46,7 @@ export default function AcceptPoliciesPage() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: keys.me });
-      router.replace('/app');
+      router.replace(safeNext(new URLSearchParams(window.location.search).get('next')));
     },
     onError: (caught) => {
       setError(caught instanceof ApiError ? caught.message : 'Something went wrong. Try again.');

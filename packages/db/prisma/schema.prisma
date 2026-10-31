@@ -1114,6 +1114,29 @@ model StudioPairing {
   @@map("studio_pairings")
 }
 
+/// A `shiplua` CLI sign-in waiting for its owner to approve it on the website (device-code flow,
+/// like StudioPairing). On claim it becomes a personal AgentToken; only the device code's hash is kept.
+model CliPairing {
+  id             String              @id @db.Uuid
+  userCode       String              @map("user_code") @db.VarChar(9)
+  deviceCodeHash Bytes               @map("device_code_hash")
+  status         StudioPairingStatus @default(PENDING)
+  deviceName     String?             @map("device_name") @db.VarChar(64)
+  os             String?             @db.VarChar(32)
+  cliVersion     String?             @map("cli_version") @db.VarChar(20)
+  orgId          String?             @map("org_id") @db.Uuid
+  approvedById   String?             @map("approved_by_id") @db.Uuid
+  ipAddress      String?             @map("ip_address") @db.VarChar(64)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  approvedAt     DateTime?           @map("approved_at") @db.Timestamptz(3)
+  expiresAt      DateTime            @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([userCode])
+  @@unique([deviceCodeHash])
+  @@index([expiresAt])
+  @@map("cli_pairings")
+}
+
 model StudioToken {
   id         String    @id @db.Uuid
   orgId      String    @map("org_id") @db.Uuid
@@ -1122,6 +1145,8 @@ model StudioToken {
   tokenHash  Bytes     @map("token_hash")
   label      String    @db.VarChar(100)
   placeId    BigInt?   @map("place_id")
+  /// Plugin version this Studio last reported in x-shiplua-plugin; null if it never did.
+  pluginVersion String? @map("plugin_version") @db.VarChar(20)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
@@ -2564,6 +2589,11 @@ enum PlanAssignMode {
   NONE
 }
 
+enum AiMode {
+  CREDITS
+  OWN
+}
+
 model MemberPreference {
   orgId              String         @map("org_id") @db.Uuid
   userId             String         @map("user_id") @db.Uuid
@@ -2587,6 +2617,8 @@ model MemberPreference {
   /// "Always allow": plans the AI drafts in this member's own conversations are accepted at once,
   /// as this member and with their role. Off by default; changes are audited.
   planAutoAccept     Boolean        @default(false) @map("plan_auto_accept")
+  /// Where AI in the CLI runs: shipLua credits through the server, or the member's own key/CLI.
+  aiMode             AiMode         @default(CREDITS) @map("ai_mode")
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)

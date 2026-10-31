@@ -16,8 +16,9 @@
     "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'"
   },
   "dependencies": {
-    "pino": "10.4.0",
-    "@luaflow/security": "workspace:*"
+    "@luaflow/security": "workspace:*",
+    "@sentry/node": "11.8.0",
+    "pino": "10.4.0"
   },
   "exports": {
     ".": {

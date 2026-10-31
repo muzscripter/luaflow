@@ -1,6 +1,6 @@
 'use client';
 
-import { BetaCodeField } from '@/components/auth/beta-code-field';
+import { rememberBetaCode, splitSignupCode } from '@/components/auth/beta-code-field';
 
 import type { AuthResponse, PendingSignup } from '@luaflow/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +22,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 /** New social users provide their account details and invite code here. */
 export function FinishSignupForm() {
@@ -51,13 +52,16 @@ export function FinishSignupForm() {
       setPending(false);
       return;
     }
+    // One field takes both: a beta code is kept for Billing, anything else is the invite code.
+    const code = splitSignupCode(formText(form, 'accessCode'));
+    rememberBetaCode(code.betaCode);
     try {
       const auth = await apiFetch<AuthResponse>('/auth/oauth/finish', {
         method: 'POST',
         body: {
           displayName: formText(form, 'displayName'),
           email: formText(form, 'email'),
-          accessCode: formText(form, 'accessCode'),
+          ...(code.accessCode ? { accessCode: code.accessCode } : {}),
           ...versions,
         },
       });
@@ -72,7 +76,7 @@ export function FinishSignupForm() {
         setFieldErrors(details);
         setError(Object.keys(details).length > 0 ? null : caught.body.message);
       } else {
-        setError('Something went wrong. Try again.');
+        setError(errorMessage(caught));
       }
       setPending(false);
     }
@@ -129,7 +133,6 @@ export function FinishSignupForm() {
           />
         </Field>
         <AccessCodeField error={fieldErrors.accessCode} />
-        <BetaCodeField />
         <PolicyAcceptanceField
           error={fieldErrors.termsVersion ?? fieldErrors.dataUseVersion}
           disabled={pending}

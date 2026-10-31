@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 type Errors = Partial<Record<'name' | 'email' | 'subject' | 'message', string>>;
 
@@ -46,9 +47,7 @@ export function ContactForm() {
       setFormError(
         error instanceof ApiError && error.status === 429
           ? 'Too many messages from this network. Try again in an hour.'
-          : error instanceof ApiError
-            ? error.message
-            : 'Something went wrong. Try again.',
+          : errorMessage(error),
       );
     } finally {
       setPending(false);

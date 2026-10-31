@@ -6,7 +6,7 @@ import {
 import type { DatabaseClient } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { z } from 'zod';
-import type { MarketService } from './market.service.js';
+import { lastSeriesDay, type MarketService } from './market.service.js';
 import { growthStart, trendStage } from './scoring.js';
 import { computeTags } from './themes.js';
 import { groupThemes, trendRising } from './trends.js';
@@ -162,13 +162,15 @@ export class TrendBriefService {
     const rising = trendRising(candidates, now, cutoff);
     const themes = groupThemes(rising.rows, rising.basis);
     const series = await this.market.dailySeries(
-      [...new Set(themes.flatMap((t) => t.rows.map((r) => r.universeId)))],
+      [...new Set(themes.flatMap((t) => t.members.map((r) => r.universeId)))],
       SERIES_DAYS,
       now,
+      { completedDays: true },
     );
     return themes.map((t) => {
       const total = Array<number>(SERIES_DAYS).fill(0);
-      for (const r of t.rows) {
+      // Every member, so the chart and stage describe the same games as the totals.
+      for (const r of t.members) {
         (series.get(r.universeId) ?? []).forEach((v, i) => (total[i] = (total[i] ?? 0) + v));
       }
       // Leading days before any reading are not part of the trend.
@@ -178,7 +180,7 @@ export class TrendBriefService {
       );
       const trimmed = total.slice(firstDay).map((v) => Math.round(v));
       const start = firstDay + growthStart(trimmed);
-      const since = new Date(now.getTime() - (SERIES_DAYS - 1 - start) * DAY_MS);
+      const since = new Date(lastSeriesDay(now, true) - (SERIES_DAYS - 1 - start) * DAY_MS);
       return {
         theme: t.theme,
         stage: trendStage(trimmed) ?? 'emerging',

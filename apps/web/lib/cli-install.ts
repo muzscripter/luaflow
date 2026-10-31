@@ -7,7 +7,7 @@ import { SHIPLUA_CLI_SHA256, SHIPLUA_CLI_VERSION } from './generated/shiplua-cli
 
 export function cliCommands(origin: string) {
   return {
-    windows: `irm ${origin}/cli/install.ps1 | iex`,
+    windows: `irm ${origin}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
     mac: `curl -fsSL ${origin}/cli/install.sh | sh`,
     file: `${origin}/cli/shiplua.mjs`,
   };
@@ -42,10 +42,22 @@ printf '#!/bin/sh\\nexec node "$HOME/.shiplua/bin/shiplua.mjs" mcp "$@"\\n' > "$
 chmod +x "$dir/shiplua" "$dir/shiplua-mcp"
 echo 'shipLua CLI ${SHIPLUA_CLI_VERSION} is installed in ~/.shiplua/bin.'
 case ":$PATH:" in
-  *":$dir:"*) ;;
-  *) echo 'Add it to your PATH: echo '"'"'export PATH="$HOME/.shiplua/bin:$PATH"'"'"' >> ~/.zshrc (or ~/.bashrc), then open a new terminal.' ;;
+  *":$dir:"*) echo 'Next: run shiplua. The first time it gives you a link to sign in.' ;;
+  *)
+    case "$(basename "\${SHELL:-sh}")" in
+      zsh) rc='~/.zshrc' ;;
+      bash) if [ "$(uname)" = Darwin ]; then rc='~/.bash_profile'; else rc='~/.bashrc'; fi ;;
+      fish) rc='' ;;
+      *) rc='~/.profile' ;;
+    esac
+    echo 'Add it to your PATH, then open a new terminal:'
+    if [ -z "$rc" ]; then
+      echo '  fish_add_path ~/.shiplua/bin'
+    else
+      echo '  echo '"'"'export PATH="$HOME/.shiplua/bin:$PATH"'"'"' >> '"$rc"
+    fi
+    echo 'Next: run shiplua. The first time it gives you a link to sign in.' ;;
 esac
-echo 'Next: run "shiplua bridge" and enter its code in Studio (shipLua panel > Agent), or add shiplua-mcp to your AI tool.'
 `;
 }
 
@@ -66,6 +78,6 @@ Set-Content -LiteralPath (Join-Path $dir 'shiplua-mcp.cmd') -Value '@node "%USER
 $path = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (-not ($path -split ';' | Where-Object { $_ -eq $dir })) { [Environment]::SetEnvironmentVariable('Path', "$path;$dir", 'User'); Write-Host 'Added ~\\.shiplua\\bin to your PATH. Open a new terminal to use it.' }
 Write-Host 'shipLua CLI ${SHIPLUA_CLI_VERSION} is installed.'
-Write-Host 'Next: run "shiplua bridge" and enter its code in Studio (shipLua panel > Agent), or add shiplua-mcp to your AI tool.'
+Write-Host 'Next: open a new terminal and run shiplua. The first time it gives you a link to sign in.'
 `;
 }

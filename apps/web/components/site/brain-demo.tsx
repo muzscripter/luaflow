@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowRight, Brain, ChevronRight } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { cn } from '@/lib/cn';
 
 export const BRAIN_STEPS = [

@@ -1,5 +1,6 @@
 'use client';
 
+import { WINDOWS_SECURITY_HELP_TEXT } from '@luaflow/contracts';
 import { Bot, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -7,7 +8,7 @@ import { CopyBlock } from '@/components/ui/copy-field';
 import { PLUGIN_FOLDERS, installCommands } from '@/lib/studio';
 
 /**
- * The three ways to install the Studio plugin: download the file, run one command, or hand a
+ * The three ways to install the Studio plugin: download the file, run the installer steps, or hand a
  * prompt to the member's own coding agent so it fetches and installs the file for them.
  */
 export function PluginInstallOptions() {
@@ -41,9 +42,10 @@ export function PluginInstallOptions() {
         </p>
       </div>
       <div className="space-y-2">
-        <p className="text-xs font-medium text-fg-2">Or run one command</p>
-        <p className="text-xs text-fg-3">Windows (PowerShell)</p>
+        <p className="text-xs font-medium text-fg-2">Or run the installer steps</p>
+        <p className="text-xs text-fg-3">Windows (PowerShell): download, then run</p>
         <CopyBlock value={commands.windows} label="Windows install command" />
+        <p className="text-xs leading-5 text-fg-3">{WINDOWS_SECURITY_HELP_TEXT}</p>
         <p className="text-xs text-fg-3">Mac (Terminal)</p>
         <CopyBlock value={commands.mac} label="Mac install command" />
       </div>

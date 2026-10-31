@@ -1,4 +1,4 @@
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { cn } from '@/lib/cn';
 
 /* A sample release board: one update, its tasks by status, owners, due dates and blockers. */
@@ -83,7 +83,7 @@ const COLUMNS: { name: string; cards: Card[] }[] = [
 
 const PRIORITY: Record<Priority, string> = {
   urgent: 'bg-danger',
-  high: 'bg-warn',
+  high: 'bg-status-warn',
   normal: 'bg-fg-4',
 };
 
@@ -94,7 +94,7 @@ function TaskCard({ card, done }: { card: Card; done: boolean }) {
         {card.title}
       </p>
       {card.blockedBy ? (
-        <p className="mt-1 text-2xs leading-4 text-warn">Blocked by {card.blockedBy}</p>
+        <p className="mt-1 text-2xs leading-4 text-status-warn">Blocked by {card.blockedBy}</p>
       ) : null}
       <div className="mt-2 flex items-center gap-2 text-2xs text-fg-3">
         <span aria-hidden className={cn('size-1.5 rounded-full', PRIORITY[card.priority])} />

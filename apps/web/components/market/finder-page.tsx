@@ -41,6 +41,7 @@ const FILTER_LABELS: Record<string, (v: string) => string> = {
   q: (v) => `“${v}”`,
   genre: (v) => v,
   subgenre: (v) => v,
+  tag: (v) => `Theme: ${v}`,
   creator: (v) => `Creator: ${v}`,
   momentum: (v) =>
     v

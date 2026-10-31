@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Field, Input } from '@/components/ui/field';
 
+export { splitSignupCode } from '@/lib/signup-code';
+
 const KEY = 'shiplua.pendingBetaCode';
 export function pendingBetaCode(): string {
   try {
@@ -16,6 +18,16 @@ export function clearPendingBetaCode() {
     window.sessionStorage.removeItem(KEY);
   } catch {
     /* Storage may be disabled. */
+  }
+}
+
+/** Keeps a beta code for Billing to redeem after a workspace exists. */
+export function rememberBetaCode(code: string) {
+  try {
+    if (code.trim()) window.sessionStorage.setItem(KEY, code.trim());
+    else clearPendingBetaCode();
+  } catch {
+    /* Optional convenience. */
   }
 }
 

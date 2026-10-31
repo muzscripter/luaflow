@@ -65,3 +65,5 @@ export const MARKET_LOOKUP = Symbol('MARKET_LOOKUP');
 export const GAME_TEAMS = Symbol('GAME_TEAMS');
 export const LIVE_EVENTS = Symbol('LIVE_EVENTS');
 export const STUDIO_EXPERIMENTS = Symbol('STUDIO_EXPERIMENTS');
+export const CLI_CHAT = Symbol('CLI_CHAT');
+export const CLI_LOGIN = Symbol('CLI_LOGIN');

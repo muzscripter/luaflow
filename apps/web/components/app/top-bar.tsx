@@ -14,11 +14,13 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { CreditsMeter } from '@/components/billing/credits-meter';
 import { GameIcon } from '@/components/experience/game-icon';
 import { experienceSectionLabel } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
 import { NotificationCenter } from './notification-center';
-import { ThemeToggleButton } from './theme-switch';
+import { ThemeToggleButton, themeLabel } from './theme-switch';
+import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
 import { useProjects } from '@/lib/queries';
 import { NAV_GROUPS, NAV_TOP } from './nav';
@@ -84,6 +86,7 @@ const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { href, can } = useOrg();
+  const { choice } = useTheme();
   const { focus, toggleFocus, setPaletteOpen, aiOpen, toggleAi } = useShellLayout();
   const mod = useSyncExternalStore(
     noop,
@@ -91,7 +94,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
     () => 'Ctrl ',
   );
   return (
-    <div className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-1 border-b border-line bg-bg/70 px-2 backdrop-blur-md sm:px-3">
+    <div className="app-topbar sticky top-0 z-30 flex h-11 shrink-0 items-center gap-1 border-b border-line bg-bg/70 px-2 backdrop-blur-md sm:px-3">
       <button type="button" onClick={onOpenMenu} className={cn(barButton, 'lg:hidden')}>
         <Menu className="size-4" aria-hidden />
         <span className="sr-only">Open navigation</span>
@@ -117,6 +120,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             <span className="sr-only">Search and commands</span>
           </button>
         </Hint>
+        <CreditsMeter />
         <NotificationCenter className={barButton} />
         {can('agent.run.create') ? (
           <>
@@ -142,7 +146,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             </Hint>
           </>
         ) : null}
-        <Hint label="Light or dark" side="bottom">
+        <Hint label={`Theme: ${themeLabel(choice)}`} side="bottom">
           <ThemeToggleButton className={cn(barButton, 'max-sm:hidden')} />
         </Hint>
         <Hint label={focus ? 'Leave focus mode' : 'Focus mode'} shortcut={`${mod}\\`} side="bottom">

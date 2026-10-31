@@ -26,7 +26,7 @@ import {
   Sparkles,
   Activity,
 } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { CountUp, type CountFormat } from '@/components/site/fx/count-up';
 import { cn } from '@/lib/cn';
 import { GameIcon, type PreviewGame } from './game';
@@ -120,7 +120,7 @@ const RELEASES = [
 
 const HEALTH = [
   { title: 'Client crashes down since version 41.2', dot: 'bg-ok' },
-  { title: 'Server memory climbs on servers over 6 hours', dot: 'bg-warn' },
+  { title: 'Server memory climbs on servers over 6 hours', dot: 'bg-status-warn' },
   { title: 'Server frame rate 59.6 average', dot: 'bg-ok' },
 ];
 
@@ -439,7 +439,9 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
                       delay={450 + index * 90}
                       className="text-[15px] font-medium text-fg tabular-nums"
                     />
-                    <span className={cn('text-[9.5px]', metric.good ? 'text-ok' : 'text-warn')}>
+                    <span
+                      className={cn('text-[9.5px]', metric.good ? 'text-ok' : 'text-status-warn')}
+                    >
                       {metric.delta}
                     </span>
                   </p>
