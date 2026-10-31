@@ -10,7 +10,7 @@ export default function FirstAudit() {
       <PageHeader
         eyebrow="Guardian"
         title="Your first audit"
-        lead="ShipLua audits an export of your place. You don’t connect a Roblox account to start."
+        lead="shipLua audits an export of your place. You don’t connect a Roblox account to start."
       />
       <Prose className="mt-10">
         <ol>
@@ -32,7 +32,7 @@ export default function FirstAudit() {
             it matters, where it is and how to fix it.
           </li>
           <li>
-            Fix in Studio and upload again. ShipLua compares the new audit with the previous one:
+            Fix in Studio and upload again. shipLua compares the new audit with the previous one:
             fixed issues are resolved, new ones are flagged, and issues that come back reopen.
           </li>
         </ol>

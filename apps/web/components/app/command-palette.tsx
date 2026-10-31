@@ -3,6 +3,7 @@
 import { Command, defaultFilter } from 'cmdk';
 import {
   Boxes,
+  Clock,
   CornerDownLeft,
   Library,
   LifeBuoy,
@@ -15,23 +16,25 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
+import { DialogOverlay } from '@/components/ui/dialog';
 import { useState, type ReactNode } from 'react';
 import { GameIcon } from '@/components/experience/game-icon';
-import { EXPERIENCE_NAV } from '@/components/experience/nav';
+import { EXPERIENCE_NAV, EXPERIENCE_SEARCH_KEYWORDS } from '@/components/experience/nav';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { Kbd } from '@/components/ui/misc';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { useActiveProject } from '@/lib/active-project';
 import { useOrgs, useProjects } from '@/lib/queries';
+import { useRecentlyViewed } from '@/lib/use-recently-viewed';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { NAV_GROUPS, NAV_TOP } from './nav';
 import { useOrg } from './org-context';
 import { useShellLayout } from './shell-layout';
 import { useGameInView, useLogout } from './sidebar';
 import { StudioIcon } from './studio-icon';
-import { useReturnFocus } from '@/lib/use-return-focus';
 
 /*
- * ⌘K: jump to any page, game or studio, run an action, or type a question for the agent. Every
+ * ⌘K: jump to any page, game or studio, run an action, or type a question for Brain. Every
  * entry is something the menus already offer, so nothing here is a hidden feature.
  */
 
@@ -65,7 +68,7 @@ function Item({
 }
 
 /**
- * cmdk's ranking, except "Ask ShipLua" always matches but ranks last, so typing a page name and
+ * cmdk's ranking, except "Ask Brain" always matches but ranks last, so typing a page name and
  * pressing Enter opens the page; Enter asks only when nothing else matches.
  */
 const rank = (value: string, search: string, keywords?: string[]) =>
@@ -83,12 +86,17 @@ export function CommandPalette() {
   const projects = (useProjects(org.id).data ?? []).filter((p) => p.status === 'ACTIVE');
   const orgs = useOrgs().data ?? [];
   const game = useGameInView();
-  // Inside a game, that game's pages; elsewhere, the game you last looked at.
+  // Inside a game, that game's pages even before the project list loads; elsewhere, the last game.
   const active = useActiveProject(org.id).project;
-  const gameProject = game ? projects.find((p) => p.id === game.projectId) : active;
-  const gameBase = gameProject ? href(`/experiences/${gameProject.id}`) : '';
+  const named = game ? projects.find((p) => p.id === game.projectId) : active;
+  const gamePages = game
+    ? { name: named?.name ?? 'This game', base: game.base }
+    : named
+      ? { name: named.name, base: href(`/experiences/${named.id}`) }
+      : null;
   const logout = useLogout();
   const canAsk = can('agent.run.create');
+  const recent = useRecentlyViewed(paletteOpen);
 
   const run = (action: () => void) => {
     setPaletteOpen(false);
@@ -107,7 +115,7 @@ export function CommandPalette() {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <DialogOverlay className="z-50" />
         <Dialog.Content
           onCloseAutoFocus={returnFocus}
           aria-describedby={undefined}
@@ -121,28 +129,69 @@ export function CommandPalette() {
               autoFocus
               placeholder={
                 canAsk
-                  ? 'Jump to a page, run a command, or ask…'
+                  ? 'Jump to a page, run a command, or ask Brain…'
                   : 'Jump to a page or run a command…'
               }
               className="h-12 w-full border-b border-line bg-transparent px-4 text-sm text-fg outline-none placeholder:text-fg-3"
             />
             <Command.List className="scrollbar-thin max-h-[min(420px,60vh)] overflow-y-auto pb-1.5">
               <Command.Empty className="px-4 py-6 text-center text-[13px] text-fg-3">
-                Nothing matches.{canAsk ? ' Press Enter on “Ask ShipLua” to ask instead.' : ''}
+                Nothing matches.{canAsk ? ' Press Enter on “Ask Brain” to ask instead.' : ''}
               </Command.Empty>
-              {gameProject ? (
-                <Command.Group heading={gameProject.name} className={group}>
+              {recent.length > 0 ? (
+                <Command.Group heading="Recently viewed" className={group}>
+                  {recent.map((entry) => (
+                    <Item
+                      key={entry.path}
+                      value={`recent:${entry.path} ${entry.label}`}
+                      keywords={[entry.label, 'recent', 'history']}
+                      icon={icon(Clock)}
+                      onSelect={() => go(href(entry.path))}
+                    >
+                      {entry.label}
+                    </Item>
+                  ))}
+                </Command.Group>
+              ) : null}
+              {gamePages ? (
+                <Command.Group heading={gamePages.name} className={group}>
                   {EXPERIENCE_NAV.flatMap((g) => g.items).map((item) => (
                     <Item
                       key={item.slug || 'home'}
-                      value={`game:${item.label}`}
-                      keywords={[gameProject.name, item.label]}
+                      value={`game ${item.slug} ${item.label} ${(EXPERIENCE_SEARCH_KEYWORDS[item.slug] ?? []).join(' ')}`}
+                      keywords={[
+                        gamePages.name,
+                        item.label,
+                        ...(EXPERIENCE_SEARCH_KEYWORDS[item.slug] ?? []),
+                      ]}
                       icon={icon(item.icon)}
-                      onSelect={() => go(item.slug ? `${gameBase}/${item.slug}` : gameBase)}
+                      onSelect={() =>
+                        go(item.slug ? `${gamePages.base}/${item.slug}` : gamePages.base)
+                      }
                     >
                       {item.label}
                     </Item>
                   ))}
+                </Command.Group>
+              ) : projects.length > 0 ? (
+                <Command.Group heading="Funnels" className={group}>
+                  {projects.map((project) => {
+                    const funnel = EXPERIENCE_NAV.flatMap((g) => g.items).find(
+                      (item) => item.slug === 'funnels',
+                    );
+                    if (!funnel) return null;
+                    return (
+                      <Item
+                        key={`funnel-${project.id}`}
+                        value={`funnel funnels ${project.name} conversion drop-off`}
+                        keywords={['funnel', 'funnels', 'conversion', 'drop-off', project.name]}
+                        icon={icon(funnel.icon)}
+                        onSelect={() => go(href(`/experiences/${project.id}/funnels`))}
+                      >
+                        Funnels · {project.name}
+                      </Item>
+                    );
+                  })}
                 </Command.Group>
               ) : null}
               <Command.Group heading="Go to" className={group}>
@@ -199,7 +248,7 @@ export function CommandPalette() {
                   value="act:library"
                   keywords={['search', 'library', 'docs', 'pinned']}
                   icon={icon(Library)}
-                  onSelect={() => go(href('/library'))}
+                  onSelect={() => go(href('/ai?tab=library'))}
                 >
                   Search the library
                 </Item>
@@ -215,11 +264,12 @@ export function CommandPalette() {
                 {canAsk ? (
                   <Item
                     value="act:agent"
-                    keywords={['agent', 'ai', 'chat', 'panel']}
+                    keywords={['agent', 'ai', 'chat', 'panel', 'brain']}
                     icon={icon(Sparkles)}
+                    hint={<Kbd>⌘J</Kbd>}
                     onSelect={() => run(layout.toggleAi)}
                   >
-                    {layout.aiOpen ? 'Close the agent panel' : 'Open the agent panel'}
+                    {layout.aiOpen ? 'Close Brain' : 'Open Brain'}
                   </Item>
                 ) : null}
                 <Item
@@ -266,14 +316,14 @@ export function CommandPalette() {
               ) : null}
               {/* Last, so Enter on a page name opens the page; it is first only when nothing else matches. */}
               {canAsk && question ? (
-                <Command.Group heading="Agent" className={group} forceMount>
+                <Command.Group heading="Brain" className={group} forceMount>
                   <Item
                     value={`ask:${question}`}
                     icon={<Sparkles aria-hidden className="size-4 text-brand" />}
                     hint={<CornerDownLeft aria-hidden className="size-3.5 text-fg-4" />}
                     onSelect={() => run(() => layout.askAgent(question))}
                   >
-                    Ask ShipLua: <span className="text-fg">{question}</span>
+                    Ask Brain: <span className="text-fg">{question}</span>
                   </Item>
                 </Command.Group>
               ) : null}

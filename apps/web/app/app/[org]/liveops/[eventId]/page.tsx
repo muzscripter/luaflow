@@ -30,7 +30,8 @@ import {
   useEvent,
   useEventMutations,
 } from '@/lib/liveops';
-import { formatDay } from '@/lib/work';
+import { deadlineClause } from '@/lib/event-progress';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const STATUS_LABEL: Record<LiveOpsEventStatusDto, string> = {
   PLANNED: 'Planned',
@@ -75,6 +76,7 @@ function readinessChecks(event: LiveOpsEventDetailDto) {
 }
 
 function Settings({ event }: { event: LiveOpsEventDetailDto }) {
+  const confirm = useConfirm();
   const { org, csrfToken, can, href } = useOrg();
   const router = useRouter();
   const lookups = useWorkLookups();
@@ -228,13 +230,14 @@ function Settings({ event }: { event: LiveOpsEventDetailDto }) {
           className="text-danger"
           disabled={remove.isPending}
           onClick={() => {
-            if (
-              window.confirm(
-                `Delete ${event.name}? Its ${event.tasks.length} ${event.tasks.length === 1 ? 'task stays' : 'tasks stay'} on the board.`,
-              )
-            ) {
-              remove.mutate(event.id, { onSuccess: () => router.push(href('/liveops')) });
-            }
+            void confirm({
+              title: `Delete ${event.name}?`,
+              description: `Its ${event.tasks.length} ${event.tasks.length === 1 ? 'task stays' : 'tasks stay'} on the board.`,
+              confirmLabel: 'Delete',
+              tone: 'danger',
+            }).then((ok) => {
+              if (ok) remove.mutate(event.id, { onSuccess: () => router.push(href('/liveops')) });
+            });
           }}
         >
           Delete event
@@ -284,6 +287,7 @@ function Writeup({
 }
 
 function EventView() {
+  const confirm = useConfirm();
   const { org, href, can, csrfToken } = useOrg();
   const { eventId } = useParams<{ eventId: string }>();
   const router = useRouter();
@@ -311,7 +315,7 @@ function EventView() {
                 <>
                   <span>{event.project?.name ?? 'Whole studio'}</span>
                   <span>{eventWindow(event)}</span>
-                  <span className={cn(event.phase === 'ended' && 'text-warn')}>
+                  <span className={cn(event.phase === 'ended' && 'text-status-warn')}>
                     {PHASE_LABEL[event.phase]}
                   </span>
                 </>
@@ -331,13 +335,13 @@ function EventView() {
                     <Button
                       disabled={shift.isPending}
                       onClick={() => {
-                        if (
-                          window.confirm(
-                            'Move this event a week later? Due dates of its unfinished tasks move with it.',
-                          )
-                        ) {
-                          shift.mutate({ id: event.id, days: 7 });
-                        }
+                        void confirm({
+                          title: 'Move this event a week later?',
+                          description: 'Due dates of its unfinished tasks move with it.',
+                          confirmLabel: 'Move',
+                        }).then((ok) => {
+                          if (ok) shift.mutate({ id: event.id, days: 7 });
+                        });
                       }}
                     >
                       Push back a week
@@ -361,7 +365,7 @@ function EventView() {
                       {eventWhen(event)}.{' '}
                       {r.total === 0
                         ? 'Add the prep tasks to see how ready it is.'
-                        : `${r.percent}% of prep done${event.nextDeadline ? `, next task due ${formatDay(event.nextDeadline)}` : ''}.`}
+                        : `${r.percent}% of prep done${event.nextDeadline ? `, ${deadlineClause(event.nextDeadline, new Date())}` : ''}.`}
                     </p>
                     {event.owner ? (
                       <p className="mt-1 text-sm text-fg-3">Owner: {event.owner.displayName}</p>
@@ -378,7 +382,7 @@ function EventView() {
                           ) : (
                             <CircleAlert
                               aria-label="Needs attention"
-                              className="mt-0.5 size-4 shrink-0 text-warn"
+                              className="mt-0.5 size-4 shrink-0 text-status-warn"
                             />
                           )}
                           <span className={cn(check.ok ? 'text-fg-2' : 'text-fg')}>

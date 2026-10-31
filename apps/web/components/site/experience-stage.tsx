@@ -9,8 +9,7 @@ import type { ExampleGame } from '@/lib/example-games';
 /*
  * The Experiences page: the sphere fills the screen and stays pinned while the title and the big
  * live numbers sit in the middle. Scrolling fades the text away and leaves the sphere centred
- * to drag around. One passive scroll listener writes two style values per frame; the sphere's own
- * labels stay hidden until the text is gone so the two never overlap.
+ * to drag around. The focused experience caption sits on the sphere after the intro fades.
  */
 
 export function ExperienceStage({ games }: { games: ExampleGame[] }) {
@@ -34,7 +33,8 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
       );
       text.style.opacity = String(1 - progress);
       text.style.transform = `translate3d(0, ${(-progress * 80).toFixed(1)}px, 0) scale(${(1 - progress * 0.06).toFixed(3)})`;
-      setIntro(progress < 0.6);
+      // Keep intro (and hide sphere captions) until the heading is fully gone.
+      setIntro(progress < 0.92);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -51,14 +51,11 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
 
   return (
     <section ref={stage} className="relative h-[185svh]">
-      <div className="sticky top-0 h-[100svh] min-h-[560px] overflow-hidden">
-        {/* The sphere, with soft edges instead of a hard cut where the canvas ends. */}
-        <div
-          data-intro={intro || undefined}
-          className="absolute inset-0 [mask-image:radial-gradient(ellipse_78%_72%_at_50%_52%,#000_58%,transparent_100%)] [&_.group]:transition-opacity [&_.group]:duration-300 data-[intro]:[&_.group]:opacity-0 [&_canvas]:touch-pan-y"
-        >
+      <div className="sticky top-0 h-[100svh] overflow-hidden">
+        <div className="absolute inset-0 [mask-image:radial-gradient(ellipse_78%_72%_at_50%_52%,#000_58%,transparent_100%)] [&_canvas]:touch-pan-y">
           <ExperienceSphere
             games={games}
+            showCaptions={!intro}
             className="h-full sm:h-full"
             fallback={
               <div className="flex h-full items-end pb-16">
@@ -72,49 +69,48 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
           ref={copy}
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center will-change-transform"
         >
+          {/* Stronger centre scrim so heading/stats never read through thumbnails. */}
           <div
             aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(42%_38%_at_50%_50%,rgb(9_9_11/0.82),rgb(9_9_11/0.45)_60%,transparent)]"
+            className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,var(--color-bg)_0%,transparent_70%)]"
           />
-          <p className="t-eyebrow relative motion-safe:animate-fade-up">Experiences</p>
-          <h1 className="t-hero relative mt-3 max-w-[16ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
-            Popular on Roblox right now
-          </h1>
-          <dl className="relative mt-10 flex flex-wrap items-end justify-center gap-x-12 gap-y-6 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
-            <div>
-              <dt className="sr-only">Playing right now</dt>
-              <dd className="text-5xl font-bold tracking-[-0.04em] text-fg tabular-nums sm:text-7xl">
-                <CountUp value={playing} format="integer" delay={250} duration={1800} />
-              </dd>
-              <dd className="mt-2 flex items-center justify-center gap-1.5 text-sm text-fg-2">
-                <span
-                  aria-hidden
-                  className="size-1.5 rounded-full bg-ok motion-safe:animate-pulse-dot"
-                />
-                playing right now
-              </dd>
-            </div>
-            {visits > 0 ? (
+          <div className="relative z-10 flex max-w-3xl flex-col items-center">
+            <p className="t-eyebrow motion-safe:animate-fade-up">Experiences</p>
+            <h1 className="t-hero relative mt-3 max-w-[16ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
+              Popular on Roblox right now
+            </h1>
+            <dl className="relative mt-10 flex flex-wrap items-end justify-center gap-x-12 gap-y-6 motion-safe:animate-fade-up motion-safe:[animation-delay:160ms]">
               <div>
-                <dt className="sr-only">Total visits</dt>
-                <dd className="text-3xl font-bold tracking-[-0.03em] text-fg tabular-nums sm:text-5xl">
-                  <CountUp value={visits} format="compact" delay={400} duration={1800} />
+                <dt className="sr-only">Playing right now</dt>
+                <dd className="text-5xl font-bold tracking-[-0.04em] text-fg tabular-nums sm:text-7xl">
+                  <CountUp value={playing} format="integer" delay={250} duration={1800} />
                 </dd>
-                <dd className="mt-2 text-sm text-fg-2">visits</dd>
+                <dd className="mt-2 flex items-center justify-center gap-1.5 text-sm text-fg-2">
+                  <span
+                    aria-hidden
+                    className="size-1.5 rounded-full bg-ok motion-safe:animate-pulse-dot"
+                  />
+                  playing right now
+                </dd>
               </div>
-            ) : null}
-            <div>
-              <dt className="sr-only">Games</dt>
-              <dd className="text-3xl font-bold tracking-[-0.03em] text-fg tabular-nums sm:text-5xl">
-                {games.length}
-              </dd>
-              <dd className="mt-2 text-sm text-fg-2">games</dd>
-            </div>
-          </dl>
-          <p className="relative mt-10 max-w-md text-xs leading-5 text-fg-3">
-            Live from Roblox. Scroll, then drag the sphere to look around. Public games shown as
-            examples, not ShipLua customers.
-          </p>
+              {visits > 0 ? (
+                <div>
+                  <dt className="sr-only">Total visits</dt>
+                  <dd className="text-3xl font-bold tracking-[-0.03em] text-fg tabular-nums sm:text-5xl">
+                    <CountUp value={visits} format="compact" delay={400} duration={1800} />
+                  </dd>
+                  <dd className="mt-2 text-sm text-fg-2">visits</dd>
+                </div>
+              ) : null}
+              <div>
+                <dt className="sr-only">Games</dt>
+                <dd className="text-3xl font-bold tracking-[-0.03em] text-fg tabular-nums sm:text-5xl">
+                  {games.length}
+                </dd>
+                <dd className="mt-2 text-sm text-fg-2">games</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </div>
     </section>

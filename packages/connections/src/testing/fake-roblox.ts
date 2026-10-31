@@ -16,6 +16,8 @@ export class FakeRoblox {
   idTokenNonceOverride: string | null = null;
   grantedScopes = 'openid profile developer-product:read game-pass:read';
   grantedUniverseIds = ['42'];
+  /** How `/oauth/v1/token/resources` reports the universe ids the person selected. */
+  universeIdFormat: 'string' | 'number' | 'star' = 'string';
   refreshCalls = 0;
   revoked: string[] = [];
   private server: Server | null = null;
@@ -69,7 +71,7 @@ export class FakeRoblox {
     return this.refreshTokens.has(token);
   }
 
-  /** As if the user removed ShipLua's access in their Roblox settings. */
+  /** As if the user removed shipLua's access in their Roblox settings. */
   forgetRefreshTokens() {
     this.refreshTokens.clear();
   }
@@ -134,7 +136,16 @@ export class FakeRoblox {
           resource_infos: [
             {
               owner: { id: '1001', type: 'User' },
-              resources: { universe: { ids: this.grantedUniverseIds } },
+              resources: {
+                universe: {
+                  ids:
+                    this.universeIdFormat === 'star'
+                      ? ['*']
+                      : this.universeIdFormat === 'number'
+                        ? this.grantedUniverseIds.map((id) => Number(id))
+                        : this.grantedUniverseIds,
+                },
+              },
             },
           ],
         },

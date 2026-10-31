@@ -68,7 +68,7 @@ function Engagement() {
           title="Retention by cohort"
           subtitle="Each day’s new players, followed day by day."
           state="unavailable"
-          stateTitle="Needs player events from the ShipLua SDK"
+          stateTitle="Needs player events from the shipLua SDK"
           stateDetail="Roblox reports retention as one number per day, not per cohort, so this table fills in once your game sends sessions through the SDK."
           stateAction={
             <Button asChild variant="secondary" size="sm">

@@ -11,7 +11,7 @@ export type TimelineTone = 'ok' | 'warn' | 'danger' | 'idle' | 'accent';
 
 const DOT: Record<TimelineTone, string> = {
   ok: 'bg-ok',
-  warn: 'bg-warn',
+  warn: 'bg-status-warn',
   danger: 'bg-danger',
   idle: 'bg-fg-4',
   accent: 'bg-accent',
@@ -78,7 +78,7 @@ export function Timeline({
 
 export interface ActivityItem {
   id: string;
-  /** Who did it: a member name, "ShipLua", "Roblox". */
+  /** Who did it: a member name, "shipLua", "Roblox". */
   actor: ReactNode;
   /** What they did, lower case: "ran an audit on". */
   action: ReactNode;

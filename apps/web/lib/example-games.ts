@@ -2,7 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 
 /**
- * Popular public Roblox games shown on the website as examples. They are not ShipLua customers
+ * Popular public Roblox games shown on the website as examples. They are not shipLua customers
  * and the footer says so; their names, players and icons are read live from Roblox's public
  * endpoints, cached for two minutes, and treated as untrusted data.
  */
@@ -20,6 +20,8 @@ export interface ExampleGame {
   likeRatio: number | null;
   /** Square 512px game icon from Roblox, when it has one. */
   iconUrl: string | null;
+  /** The same icon at 256px, for small tiles; null when Roblox did not return it. */
+  iconSmallUrl: string | null;
 }
 
 const EXAMPLES: readonly { universeId: string; studio: string }[] = [
@@ -62,6 +64,16 @@ const Icons = z.object({
   ),
 });
 
+const iconsUrl = (ids: string, size: string) =>
+  `https://thumbnails.roblox.com/v1/games/icons?universeIds=${ids}&size=${size}&format=Png&isCircular=false`;
+
+const iconMap = (icons: z.infer<typeof Icons>) =>
+  new Map(
+    icons.data
+      .filter((i) => i.state === 'Completed' && i.imageUrl && CDN.test(i.imageUrl))
+      .map((i) => [String(i.targetId), i.imageUrl ?? null]),
+  );
+
 const Votes = z.object({
   data: z.array(
     z.object({
@@ -97,12 +109,11 @@ function cleanName(name: string): string {
 export async function getExampleGames(): Promise<ExampleGame[]> {
   const ids = EXAMPLES.map((entry) => entry.universeId).join(',');
   try {
-    const [games, icons, votes] = await Promise.all([
+    const [games, icons, small, votes] = await Promise.all([
       getJson(`https://games.roblox.com/v1/games?universeIds=${ids}`, Games),
-      getJson(
-        `https://thumbnails.roblox.com/v1/games/icons?universeIds=${ids}&size=512x512&format=Png&isCircular=false`,
-        Icons,
-      ).catch(() => ({ data: [] })),
+      getJson(iconsUrl(ids, '512x512'), Icons).catch(() => ({ data: [] })),
+      // A quarter of the bytes for the 160px game strip on phones.
+      getJson(iconsUrl(ids, '256x256'), Icons).catch(() => ({ data: [] })),
       getJson(`https://games.roblox.com/v1/games/votes?universeIds=${ids}`, Votes).catch(() => ({
         data: [],
       })),
@@ -112,11 +123,8 @@ export async function getExampleGames(): Promise<ExampleGame[]> {
         .filter((v) => v.upVotes + v.downVotes > 0)
         .map((v) => [String(v.id), v.upVotes / (v.upVotes + v.downVotes)]),
     );
-    const iconFor = new Map(
-      icons.data
-        .filter((i) => i.state === 'Completed' && i.imageUrl && CDN.test(i.imageUrl))
-        .map((i) => [String(i.targetId), i.imageUrl ?? null]),
-    );
+    const iconFor = iconMap(icons);
+    const smallIconFor = iconMap(small);
     const byId = new Map(games.data.map((game) => [String(game.id), game]));
     return EXAMPLES.flatMap((entry) => {
       const game = byId.get(entry.universeId);
@@ -132,6 +140,7 @@ export async function getExampleGames(): Promise<ExampleGame[]> {
           favorites: game.favoritedCount,
           likeRatio: likesFor.get(entry.universeId) ?? null,
           iconUrl: iconFor.get(entry.universeId) ?? null,
+          iconSmallUrl: smallIconFor.get(entry.universeId) ?? null,
         },
       ];
     });

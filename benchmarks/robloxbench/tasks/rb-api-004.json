@@ -1,0 +1,15 @@
+{
+  "id": "rb-api-004",
+  "version": 1,
+  "category": "api_qa",
+  "difficulty": "medium",
+  "title": "Analytics Query API nature",
+  "prompt": "Is the Roblox Analytics Query API typically synchronous (immediate rows) or asynchronous (create operation, then poll)?\nAnswer with exactly one word: synchronous or asynchronous.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "asynchronous",
+    "normalize": "trim_lower"
+  },
+  "tags": ["analytics"],
+  "created": "2026-10-28"
+}

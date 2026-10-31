@@ -1,17 +1,36 @@
 # Render Blueprint: website, API, worker, Postgres and Key Value (Redis) in one project.
 # Setup steps and variables: docs/deploy/render.md
 # Env groups only hold plain values, so database and Redis references sit on each service.
+#
+# Production branch is set in the Render dashboard, not here. A service-level `branch` makes
+# pull-request previews build that branch instead of the PR. Point each service at a protected
+# `release` branch in the dashboard, and keep GitHub branch protection on it.
+# Deploy on commit (not checksPass): GitHub Actions minutes are unavailable, so CI cannot gate
+# deploys. Zero-downtime on the website needs /healthz (paid web services start the new instance
+# before stopping the old one, even at one instance).
+previews:
+  # manual: create a preview from the pull request in the dashboard. `automatic` bills a full
+  # stack (web, API, worker, Postgres) for every pull request. Switch when you want that.
+  generation: manual
+  expireAfterDays: 3
 services:
   - type: web
     name: luaflow-web
     runtime: node
     plan: starter
+    autoDeployTrigger: commit
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@luaflow/web...
     startCommand: pnpm --filter @luaflow/web start
-    healthCheckPath: /
+    healthCheckPath: /healthz
+    previews:
+      plan: starter
+      numInstances: 1
     envVars:
       - key: NODE_ENV
         value: production
+      # Patched LTS (Brotli/TLS CVEs, Oct 2026). Also pinned in .nvmrc / package.json engines.
+      - key: NODE_VERSION
+        value: '22.23.4'
       - key: PORT
         value: '3000'
       - key: API_INTERNAL_URL
@@ -19,17 +38,29 @@ services:
           type: pserv
           name: luaflow-api
           property: hostport
-      # The site's own public URL, e.g. https://luaflow-web.onrender.com (set after first deploy).
+      # Leave unset. The browser calls this site and proxy.ts forwards /v1. A localhost value
+      # is ignored in production. Set it only to a real public API origin, then rebuild the site
+      # (Next inlines NEXT_PUBLIC_* at build time).
       - key: NEXT_PUBLIC_API_ORIGIN
         sync: false
+      # Canonical origin for robots, sitemap and social cards. Rebuild after changing it.
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://shiplua.com
 
   - type: pserv
     name: luaflow-api
     runtime: node
     plan: starter
+    autoDeployTrigger: commit
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@luaflow/api...
+    # Migrations are additive (new columns nullable or defaulted). Prisma takes a lock, so the
+    # worker's matching pre-deploy can run at the same time without applying a migration twice.
+    # Render private services use a TCP check only; HTTP /v1/health/ready is for operators.
     preDeployCommand: node scripts/with-app-db-url.mjs node scripts/db-provision.mjs && pnpm --filter @luaflow/db migrate:deploy
     startCommand: node scripts/with-app-db-url.mjs pnpm --filter @luaflow/api start
+    previews:
+      plan: starter
+      numInstances: 1
     envVars:
       - fromGroup: luaflow-shared
       - key: MIGRATION_DATABASE_URL
@@ -41,21 +72,31 @@ services:
           type: keyvalue
           name: luaflow-redis
           property: connectionString
+      # Patched LTS (Brotli/TLS CVEs, Oct 2026). Also pinned in .nvmrc / package.json engines.
+      - key: NODE_VERSION
+        value: '22.23.4'
       - key: PORT
         value: '4000'
       - key: API_PORT
         value: '4000'
       - key: API_HOST
         value: 0.0.0.0
+      # Browser → Cloudflare → Render LB → Next rewrite → private API. Socket is Next; XFF has
+      # CF + Render LB after the client, so three hops. Spoofed left-hand entries stay untrusted.
       - key: TRUST_PROXY_HOPS
-        value: '2'
+        value: '3'
 
   - type: worker
     name: luaflow-worker
     runtime: node
     plan: starter
+    autoDeployTrigger: commit
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@luaflow/worker...
+    preDeployCommand: node scripts/with-app-db-url.mjs node scripts/db-provision.mjs && pnpm --filter @luaflow/db migrate:deploy
     startCommand: node scripts/with-app-db-url.mjs pnpm --filter @luaflow/worker start
+    previews:
+      plan: starter
+      numInstances: 1
     envVars:
       - fromGroup: luaflow-shared
       - key: MIGRATION_DATABASE_URL
@@ -67,16 +108,24 @@ services:
           type: keyvalue
           name: luaflow-redis
           property: connectionString
+      # Cap concurrent BullMQ jobs per process (connections + assistant + maintenance).
+      - key: WORKER_CONCURRENCY
+        value: '2'
+      # Patched LTS (Brotli/TLS CVEs, Oct 2026). Also pinned in .nvmrc / package.json engines.
+      - key: NODE_VERSION
+        value: '22.23.4'
 
   - type: keyvalue
     name: luaflow-redis
     plan: free
+    previewPlan: free
     maxmemoryPolicy: noeviction
     ipAllowList: []
 
 databases:
   - name: luaflow-db
     plan: basic-256mb
+    previewPlan: basic-256mb
     postgresMajorVersion: '16'
     ipAllowList: []
 
@@ -89,15 +138,22 @@ envVarGroups:
         value: 'true'
       - key: APP_DB_PASSWORD
         generateValue: true
-      # The site's public URL (same value for all three). Render does not prompt for these in a
-      # group: add them in the dashboard after the first Apply (docs/deploy/render.md).
+      # Public links use shiplua.com; both hosts stay allowed for same-origin API/auth flows.
       - key: WEB_ORIGINS
-        sync: false
+        value: https://shiplua.com,https://luaflow-web.onrender.com
       - key: APP_URL
-        sync: false
+        value: https://shiplua.com
       - key: API_PUBLIC_URL
-        sync: false
+        value: https://shiplua.com
       # Key service for stored secrets (Roblox tokens, MFA): 32 random bytes, base64. Newest
       # first, comma separated when rotating (docs/deploy/render.md).
       - key: SHIPLUA_KMS_KEYS
+        sync: false
+      # Roblox OAuth confidential client (Creator Dashboard). See docs/deploy/render.md §5.
+      - key: ROBLOX_OAUTH_CLIENT_ID
+        sync: false
+      - key: ROBLOX_OAUTH_CLIENT_SECRET
+        sync: false
+      # Set true only after Roblox publishes the app past the 10-user private beta.
+      - key: ROBLOX_OAUTH_REVIEWED
         sync: false

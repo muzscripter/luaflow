@@ -5,6 +5,7 @@ import {
   type InsightBenchmarkDto,
   type InsightMetricDto,
   type InsightMetricId,
+  type InsightFeedbackRequest,
   type InsightSignalDto,
   type InsightsOverviewDto,
   type MetricPointDto,
@@ -79,7 +80,7 @@ const SMALL_GAME_DAU = 50;
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
 /**
- * Roblox analytics for one experience, cached in ShipLua so pages and AI answers never ask
+ * Roblox analytics for one experience, cached in shipLua so pages and AI answers never ask
  * Roblox directly. A worker reads Roblox (on request, or in the daily sweep); everything else
  * reads the stored observations, each with Roblox's own status and the time it was fetched.
  */
@@ -477,8 +478,9 @@ export class InsightsService {
             release.name,
           );
           if (row.verdict !== 'worse') continue;
+          const id = `${release.id}:${info.metric}`;
           out.push({
-            id: `${release.id}:${info.metric}`,
+            id,
             level:
               info.group === 'stability' || info.metric === 'ForwardD1Retention'
                 ? 'warning'
@@ -487,17 +489,56 @@ export class InsightsService {
             release: { id: release.id, name: release.name },
             row,
             isMock,
+            helpful: null,
           });
         }
       }
-      return out.slice(0, 10);
+      const shown = out.slice(0, 10);
+      const answers = await tx.insightFeedback.findMany({
+        where: { orgId, userId: ctx.membership.userId, insightKey: { in: shown.map((s) => s.id) } },
+        select: { insightKey: true, helpful: true },
+      });
+      const byKey = new Map(answers.map((a) => [a.insightKey, a.helpful]));
+      return shown.map((s) => ({ ...s, helpful: byKey.get(s.id) ?? null }));
+    });
+  }
+
+  /** Stores a member's "Was this helpful?" on an insight, so the Brain can learn what lands. */
+  async rateInsight(
+    ctx: MembershipContext,
+    input: InsightFeedbackRequest,
+  ): Promise<{ helpful: boolean }> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    const userId = ctx.membership.userId;
+    return withTenant(this.db, orgId, async (tx) => {
+      const project = await tx.project.findFirst({
+        where: { orgId, id: input.projectId, deletedAt: null, ...projectWhere(ctx) },
+        select: { id: true },
+      });
+      if (!project) throw new AppError('not_found', 'Experience not found.');
+      const row = await tx.insightFeedback.upsert({
+        where: { orgId_insightKey_userId: { orgId, insightKey: input.insightId, userId } },
+        create: {
+          id: uuidv7(),
+          orgId,
+          projectId: project.id,
+          userId,
+          insightKey: input.insightId,
+          metric: input.metric,
+          helpful: input.helpful,
+        },
+        update: { helpful: input.helpful, metric: input.metric, projectId: project.id },
+        select: { helpful: true },
+      });
+      return { helpful: row.helpful };
     });
   }
 
   /**
    * What to do about the ad budget, from where new players come from (Roblox acquisition
    * sources): Home recommendations versus ads. Retention is shown next to it as context. It
-   * never estimates spend, installs, CPI or ROAS: Roblox does not expose them to ShipLua.
+   * never estimates spend, installs, CPI or ROAS: Roblox does not expose them to shipLua.
    */
   async adReadiness(ctx: MembershipContext, projectId: string): Promise<AdReadinessDto> {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
@@ -575,11 +616,11 @@ export class InsightsService {
       advice,
       checks,
       limits: [
-        'Roblox gives ShipLua where players came from, but not your ad spend, so ShipLua shows no cost per install or return on ad spend unless you enter a campaign’s spend yourself.',
+        'Roblox gives shipLua where players came from, but not your ad spend, so shipLua shows no cost per install or return on ad spend unless you enter a campaign’s spend yourself.',
         'Spend advice is a rule of thumb from the mix, not a forecast: check the mix again after every change.',
         'Retention is shown for context only. It never blocks a small, capped test: on a new game the test is how you get enough players to measure retention at all.',
-        'Rewarded video ads shown inside your game earn money; they are not the cost of advertising it. ShipLua keeps the two apart.',
-        'ShipLua never starts, pauses or edits a campaign. Those decisions stay in the Ads Manager.',
+        'Rewarded video ads shown inside your game earn money; they are not the cost of advertising it. shipLua keeps the two apart.',
+        'shipLua never starts, pauses or edits a campaign. Those decisions stay in the Ads Manager.',
       ],
       isMock: overview.isMock || rows.some((row) => row.isMock),
     };

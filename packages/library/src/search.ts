@@ -1,4 +1,4 @@
-import type { SearchResultDto } from '@luaflow/contracts';
+import { gameDisplayName, type SearchResultDto } from '@luaflow/contracts';
 import type { TransactionClient } from '@luaflow/db';
 import { optionalGameWhere, projectWhere, type MembershipContext } from '@luaflow/orgs';
 import { roleCan } from '@luaflow/policy';
@@ -108,8 +108,11 @@ export async function searchStudio(
     ...projects.map((row): SearchResultDto => ({
       kind: 'experience',
       id: row.id,
-      title: row.name,
-      detail: row.robloxUniverseId ? `Universe ${row.robloxUniverseId}` : null,
+      title: gameDisplayName({
+        name: row.name,
+        robloxUniverseId: row.robloxUniverseId?.toString() ?? null,
+      }),
+      detail: row.robloxUniverseId ? 'Roblox experience' : null,
       at: null,
       number: null,
     })),

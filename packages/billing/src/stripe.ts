@@ -2,12 +2,20 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { AppError } from '@luaflow/contracts';
 
 /**
- * The few Stripe calls ShipLua makes, over plain HTTPS (no SDK). Keys never leave the server
+ * The few Stripe calls shipLua makes, over plain HTTPS (no SDK). Keys never leave the server
  * and are never logged; error messages carry Stripe's error type, not the request.
  */
 export interface StripePort {
   readonly mode: 'test' | 'live';
-  createCustomer(input: { orgId: string; name: string; email: string }): Promise<{ id: string }>;
+  /** `attempt` makes a fresh idempotency key, to replace a customer Stripe no longer has. */
+  createCustomer(input: {
+    orgId: string;
+    name: string;
+    email: string;
+    attempt?: string;
+  }): Promise<{ id: string }>;
+  /** False when Stripe has no such customer (deleted, or made in the other mode). */
+  customerExists?(customer: string): Promise<boolean>;
   createCheckoutSession(input: CheckoutSessionInput): Promise<{ id: string; url: string }>;
   createPortalSession(input: { customer: string; returnUrl: string }): Promise<{ url: string }>;
   /** Ends a subscription now, or at the end of the paid period. */
@@ -16,6 +24,12 @@ export interface StripePort {
     atPeriodEnd: boolean;
     idempotencyKey: string;
   }): Promise<{ status: string; cancelAtPeriodEnd: boolean }>;
+  /** Switches the subscription's price. The local plan updates when Stripe's webhook arrives. */
+  changeSubscriptionPlan(input: {
+    subscription: string;
+    price: string;
+    idempotencyKey: string;
+  }): Promise<{ status: string }>;
   /** The customer's most recent payments, newest first. */
   listPayments(customer: string): Promise<StripePayment[]>;
   /** The customer's saved cards, the default one first. */
@@ -69,6 +83,8 @@ export interface CheckoutSessionInput {
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 const API = 'https://api.stripe.com/v1';
+/** Stripe tax code for software as a service, business use. */
+export const SAAS_BUSINESS_TAX_CODE = 'txcd_10103001';
 
 export class StripeHttp implements StripePort {
   readonly mode: 'test' | 'live';
@@ -76,16 +92,32 @@ export class StripeHttp implements StripePort {
   constructor(
     private readonly secretKey: string,
     private readonly fetchImpl: FetchLike = fetch,
+    private readonly logger: StripeLogger | null = null,
   ) {
     this.mode = /^(sk|rk)_live_/.test(secretKey) ? 'live' : 'test';
   }
 
-  async createCustomer(input: { orgId: string; name: string; email: string }) {
+  async createCustomer(input: { orgId: string; name: string; email: string; attempt?: string }) {
     return this.post<{ id: string }>(
       '/customers',
       { name: input.name, email: input.email, 'metadata[org_id]': input.orgId },
-      `customer-${input.orgId}`,
+      input.attempt ? `customer-${input.orgId}-${input.attempt}` : `customer-${input.orgId}`,
     );
+  }
+
+  async customerExists(customer: string): Promise<boolean> {
+    try {
+      const found = await this.request<{ deleted?: boolean }>(
+        'GET',
+        `/customers/${encodeURIComponent(customer)}`,
+      );
+      return found.deleted !== true;
+    } catch (error) {
+      if (error instanceof StripeRequestError && error.stripe.code === 'resource_missing') {
+        return false;
+      }
+      throw error;
+    }
   }
 
   async createCheckoutSession(input: CheckoutSessionInput) {
@@ -106,6 +138,8 @@ export class StripeHttp implements StripePort {
       form['line_items[0][price_data][currency]'] = 'usd';
       form['line_items[0][price_data][unit_amount]'] = String(input.price.amountCents);
       form['line_items[0][price_data][product_data][name]'] = input.price.name;
+      // Managed Payments needs a tax code on inline products: SaaS, business use.
+      form['line_items[0][price_data][product_data][tax_code]'] = SAAS_BUSINESS_TAX_CODE;
     }
     if (input.mode === 'subscription') {
       form['subscription_data[metadata][org_id]'] = input.orgId;
@@ -151,6 +185,32 @@ export class StripeHttp implements StripePort {
         )
       : await this.request<{ status: string; cancel_at_period_end: boolean }>('DELETE', path);
     return { status: result.status, cancelAtPeriodEnd: result.cancel_at_period_end };
+  }
+
+  async changeSubscriptionPlan(input: {
+    subscription: string;
+    price: string;
+    idempotencyKey: string;
+  }) {
+    const id = encodeURIComponent(input.subscription);
+    const current = await this.request<{ items?: { data?: { id: string }[] } }>(
+      'GET',
+      `/subscriptions/${id}`,
+    );
+    const itemId = current.items?.data?.[0]?.id;
+    if (!itemId) {
+      throw new AppError('conflict', 'This subscription has no item to change.');
+    }
+    const updated = await this.post<{ status: string }>(
+      `/subscriptions/${id}`,
+      {
+        'items[0][id]': itemId,
+        'items[0][price]': input.price,
+        proration_behavior: 'create_prorations',
+      },
+      input.idempotencyKey,
+    );
+    return { status: updated.status };
   }
 
   async listPayments(customer: string): Promise<StripePayment[]> {
@@ -254,13 +314,86 @@ export class StripeHttp implements StripePort {
       );
     }
     const body = (await response.json().catch(() => null)) as
-      (T & { error?: { type?: string; message?: string } }) | null;
+      | (T & {
+          error?: { type?: string; code?: string; message?: string; param?: string };
+        })
+      | null;
     if (!response.ok || !body) {
-      const type = body?.error?.type ?? `http_${response.status}`;
-      throw new AppError('provider_unavailable', `Stripe refused the request (${type}).`);
+      const error = body?.error;
+      const detail = {
+        status: response.status,
+        type: error?.type ?? null,
+        code: error?.code ?? null,
+        param: error?.param ?? null,
+        requestId: response.headers.get('request-id'),
+      };
+      // Type, code, param and request id only: Stripe's message can name customers or accounts.
+      this.logger?.warn(
+        { stripe: detail, path: path.split('/')[1] ?? '' },
+        'Stripe request failed',
+      );
+      throw new StripeRequestError(stripeClientMessage(error, response.status), detail);
     }
     return body;
   }
+}
+
+export interface StripeLogger {
+  warn(fields: Record<string, unknown>, message: string): void;
+}
+
+/** A Stripe API error, with only what is safe to log and branch on. */
+export class StripeRequestError extends AppError {
+  constructor(
+    message: string,
+    readonly stripe: {
+      status: number;
+      type: string | null;
+      code: string | null;
+      param: string | null;
+      requestId: string | null;
+    },
+  ) {
+    super('provider_unavailable', message);
+  }
+}
+
+/** Safe message for members. Never echoes Stripe's raw text (may include ids or account detail). */
+export function stripeClientMessage(
+  error: { type?: string; code?: string; param?: string; message?: string } | undefined,
+  status: number,
+): string {
+  const code = error?.code ?? '';
+  const param = error?.param ?? '';
+  const type = error?.type ?? '';
+  // Read, never shown: Checkout refuses to start until the Stripe account has a public name.
+  if (/account or business name|business name/i.test(error?.message ?? '')) {
+    return 'Payments are not fully set up yet: the Stripe account needs a business name. Contact support.';
+  }
+  if (code === 'resource_missing' && param === 'customer') {
+    return 'Your billing details were out of date. Try again.';
+  }
+  if (
+    code === 'resource_missing' ||
+    code === 'resource_already_exists' ||
+    param.includes('price') ||
+    param.includes('line_items')
+  ) {
+    return 'Checkout is unavailable because plan pricing is not configured correctly. Try again later or contact support.';
+  }
+  if (code === 'amount_too_small' || code === 'amount_too_large') {
+    return 'That amount cannot be charged. Pick another plan or credit pack.';
+  }
+  if (type === 'card_error' || code.startsWith('card_')) {
+    return 'The card was declined. Try another card or update it in Manage payment.';
+  }
+  if (type === 'invalid_request_error') {
+    return 'Checkout could not start. Payments may still be finishing setup — try again shortly.';
+  }
+  if (status === 401 || status === 403) {
+    return 'Payments are not available on this server right now.';
+  }
+  return 'Stripe could not complete that request. Try again in a minute.';
 }
 
 interface RawCard {

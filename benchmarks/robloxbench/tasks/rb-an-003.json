@@ -1,0 +1,21 @@
+{
+  "id": "rb-an-003",
+  "version": 1,
+  "category": "analytics",
+  "difficulty": "medium",
+  "title": "Memory by server age",
+  "prompt": "MemoryUsageAvg by ServerAgeBucket (MB): \"0-10m\"=420, \"10-30m\"=510, \"30m+\"=680.\nReturn JSON: {\"trend\":\"increasing\"|\"decreasing\"|\"flat\", \"worstBucket\":\"...\"}.",
+  "context": {
+    "notes": "Synthetic sample for RobloxBench; not live Roblox data."
+  },
+  "grader": {
+    "type": "json_match",
+    "expected": {
+      "trend": "increasing",
+      "worstBucket": "30m+"
+    },
+    "allowExtraKeys": false
+  },
+  "tags": ["memory"],
+  "created": "2026-10-28"
+}

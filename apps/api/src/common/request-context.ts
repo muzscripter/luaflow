@@ -14,6 +14,16 @@ declare module 'fastify' {
   }
 }
 
+const DEVICE_ID = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** A browser-generated id, or null. Anything else is ignored so a bad header cannot fail the request. */
+export function deviceIdFrom(request: FastifyRequest): string | null {
+  const raw = request.headers['x-device-id'];
+  if (typeof raw !== 'string') return null;
+  const id = raw.trim();
+  return DEVICE_ID.test(id) ? id : null;
+}
+
 export function requestMeta(request: FastifyRequest): RequestMeta {
   const userAgent = request.headers['user-agent'];
   return {
@@ -21,6 +31,7 @@ export function requestMeta(request: FastifyRequest): RequestMeta {
     ipAddress: request.ip,
     userAgent: typeof userAgent === 'string' ? userAgent : null,
     requestId: request.id,
+    deviceId: deviceIdFrom(request),
   };
 }
 

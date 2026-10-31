@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 /*
- * "Built for how you ship games": ShipLua inside Claude Code, Codex and Cursor through the ShipLua
+ * "Built for how you ship games": shipLua inside Claude Code, Codex and Cursor through the shipLua
  * MCP server (/v1/mcp). The exact setup lines live in Settings > AI tools, filled in per workspace.
  * Cards tilt with the light TiltCard; the React Bits one repainted every frame and lagged.
  */
@@ -20,6 +20,7 @@ function AgentCard({
   caption,
   surface,
   tone = 'light',
+  compact = false,
   children,
 }: {
   logo: string;
@@ -28,10 +29,11 @@ function AgentCard({
   surface: string;
   /** Text colour over the surface: light on dark or saturated surfaces, dark on pale ones. */
   tone?: 'light' | 'dark';
+  compact?: boolean;
   children: ReactNode;
 }) {
   return (
-    <TiltCard className="aspect-[7/10] w-full">
+    <TiltCard className={cn('w-full', compact ? 'min-h-[340px]' : 'aspect-[7/10]')}>
       <div className="absolute inset-0" style={{ background: surface }} />
       <div className="absolute inset-0 flex items-center justify-center px-7 pb-28">{children}</div>
       <div
@@ -42,7 +44,9 @@ function AgentCard({
       >
         <span className="flex items-center gap-2.5">
           {/* Brand marks from svgl; decorative next to the written name. */}
-          <img src={logo} alt="" className="size-6" />
+          {logo ? (
+            <img loading="lazy" decoding="async" src={logo} alt="" className="size-6" />
+          ) : null}
           <span className="text-lg font-semibold tracking-[-0.02em]">{name}</span>
         </span>
         <span
@@ -77,8 +81,8 @@ function CodexDraft() {
     <div className="w-full max-w-[290px] rounded-xl bg-white p-4 text-[12px] text-[#111113] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)]">
       <p className="font-semibold">Fix trade window on mobile</p>
       <p className="mt-1 text-[11px] text-[#6b6b73]">TradeUI.client.lua · draft task</p>
-      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#fdf3e6] px-2 py-0.5 text-[10px] font-medium text-[#9a5b00]">
-        <span aria-hidden className="size-1.5 rounded-full bg-[#9a5b00]" />
+      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand">
+        <span aria-hidden className="size-1.5 rounded-full bg-brand" />
         From 14 player reports
       </span>
       <div className="mt-3 space-y-0.5 rounded-md bg-[#f5f5f6] p-2 font-mono text-[10px] leading-4">
@@ -97,7 +101,7 @@ function CodexDraft() {
 
 function CursorPanel() {
   const findings: [string, string][] = [
-    ['bg-warn', 'Finish pet idle animations'],
+    ['bg-brand', 'Finish pet idle animations'],
     ['bg-accent', 'Wire the event shop UI'],
     ['bg-fg-4', 'Test the update on mobile'],
   ];
@@ -141,7 +145,7 @@ export function AgentCards() {
         <h2 className="t-hero-2">Built for how you ship games</h2>
         <p className="t-lead mx-auto mt-3 max-w-[52ch]">
           Your game&rsquo;s numbers, tasks and updates inside the coding agent you already use.
-          Agents read and draft; anything that changes work waits for a person in ShipLua.
+          Agents read and draft; anything that changes work waits for a person in shipLua.
         </p>
       </div>
       <div className="site-stagger mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -178,10 +182,81 @@ export function AgentCards() {
           </Link>
         </Button>
         <p className="text-xs text-fg-3">
-          Works through the ShipLua MCP server. Settings &rsaquo; AI tools gives you the one-line
+          Works through the shipLua MCP server. Settings &rsaquo; AI tools gives you the one-line
           setup for each agent, and tokens can be revoked at any time.
         </p>
       </div>
     </section>
+  );
+}
+
+/** Compact homepage overview using the existing coding-tool card frame. */
+export function AgentWays() {
+  return (
+    <div className="site-stagger mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <AgentCard
+        compact
+        logo=""
+        name="shipLua CLI"
+        caption="Chat about your game and set up funnels from your terminal."
+        surface="radial-gradient(100% 80% at 30% 0%, #1d3fd6, #05060f)"
+      >
+        <div className="w-full rounded-lg bg-black/40 p-4 font-mono text-xs leading-6 ring-1 ring-white/10">
+          <p className="text-white/50">Terminal</p>
+          <p className="text-white">$ shiplua chat</p>
+          <a href="#cli-install" className="text-blue-300 underline underline-offset-4">
+            Install the CLI
+          </a>
+        </div>
+      </AgentCard>
+      <AgentCard
+        compact
+        logo=""
+        name="Studio plugin"
+        caption="Check scripts and ask the assistant without leaving Roblox Studio."
+        surface="radial-gradient(100% 80% at 50% 0%, #253c70, #0e0e10)"
+      >
+        <div className="w-full overflow-hidden rounded-lg bg-[#141416] text-xs ring-1 ring-white/10">
+          <div className="border-b border-white/10 px-3 py-2 text-white">shipLua · Studio</div>
+          <div className="space-y-2 p-3 text-white/70">
+            <p>Check scripts · Assistant</p>
+            <p className="rounded bg-white/5 p-2">Ask about your open place…</p>
+            <Link
+              href="/download"
+              className="inline-block text-blue-300 underline underline-offset-4"
+            >
+              Get the Studio plugin
+            </Link>
+            <p className="text-[10px] text-white/40">Illustrative plugin panel</p>
+          </div>
+        </div>
+      </AgentCard>
+      <AgentCard
+        compact
+        logo=""
+        name="Your own tools"
+        caption="Use Codex, Claude Code or Cursor with the shipLua MCP."
+        surface="radial-gradient(100% 80% at 50% 0%, #3a3a40, #0e0e10)"
+      >
+        <div className="w-full space-y-4 rounded-lg bg-black/30 p-4 ring-1 ring-white/10">
+          <div className="flex flex-wrap gap-3 text-xs text-white/85">
+            {[
+              ['openai', 'Codex'],
+              ['claude', 'Claude Code'],
+              ['cursor', 'Cursor'],
+            ].map(([logo, name]) => (
+              <span key={name} className="inline-flex items-center gap-1.5">
+                <img src={`/logos/${logo}.svg`} alt="" className="size-4" loading="lazy" />
+                {name}
+              </span>
+            ))}
+          </div>
+          <p className="font-mono text-xs text-blue-300">shiplua mcp</p>
+          <Link href="/app" className="text-xs text-blue-300 underline underline-offset-4">
+            Set up in Settings → AI tools
+          </Link>
+        </div>
+      </AgentCard>
+    </div>
   );
 }

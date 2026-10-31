@@ -1,0 +1,23 @@
+{
+  "id": "rb-bug-001",
+  "version": 1,
+  "category": "bug_fix",
+  "difficulty": "easy",
+  "title": "Off-by-one in level XP",
+  "prompt": "Fix solution.luau so xpForLevel(level) returns 100 * level for level >= 1, and 0 for level < 1.\nThe current code is wrong. Return the FULL corrected module source only.",
+  "context": {
+    "files": {
+      "solution.luau": "local M = {}\nfunction M.xpForLevel(level)\n  return 100 * (level - 1) -- bug: off-by-one\nend\nreturn M\n",
+      "tests.luau": "local solution = require(\"./solution\")\nassert(solution.xpForLevel(1) == 100)\nassert(solution.xpForLevel(2) == 200)\nassert(solution.xpForLevel(0) == 0)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": ["bugfix"],
+  "created": "2026-10-28"
+}

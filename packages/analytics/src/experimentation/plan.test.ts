@@ -52,6 +52,6 @@ describe('sizing a test from recent traffic', () => {
     const r = plan(baseline(10, 1));
     expect(r.requiredPerVariant).toBeNull();
     expect(r.estimatedDays).toBeNull();
-    expect(r.summary).toMatch(/Too little ShipLua SDK data/);
+    expect(r.summary).toMatch(/Too little shipLua SDK data/);
   });
 });

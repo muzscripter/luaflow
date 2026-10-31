@@ -1,13 +1,14 @@
 import { ErrorResponseSchema, type ErrorResponse } from '@luaflow/contracts';
+import { browserApiOrigin } from './api-origin';
+import { browserDeviceId } from './device';
 
 /**
  * Where the browser reaches the API. Unset in production, requests stay on the site's own origin
- * and proxy.ts forwards /v1 to the API, so a missing build variable can never point visitors at
- * localhost. Local development talks to the API on port 4000.
+ * and proxy.ts forwards /v1 to the API. A localhost build value is ignored in production so a
+ * copied dev setting cannot point visitors at their own machine.
  */
 const API_ORIGIN =
-  process.env.NEXT_PUBLIC_API_ORIGIN ??
-  (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4000');
+  browserApiOrigin(process.env.NODE_ENV ?? 'production', process.env.NEXT_PUBLIC_API_ORIGIN) ?? '';
 
 /** Absolute URL of an API route, for full-page navigations (OAuth sign-in starts there). */
 export function apiUrl(path: string): string {
@@ -18,6 +19,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly body: ErrorResponse['error'],
+    /** From Retry-After on 429/503, when the server sent one. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(body.message);
   }
@@ -38,6 +41,7 @@ export async function apiFetch<T>(
       method,
       credentials: 'include',
       headers: {
+        ...deviceHeader(),
         ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(init.csrfToken && method !== 'GET' ? { 'x-csrf-token': init.csrfToken } : {}),
       },
@@ -62,7 +66,7 @@ export async function apiUpload<T>(
     response = await fetch(`${API_ORIGIN}/v1${path}`, {
       method,
       credentials: 'include',
-      headers: { 'content-type': contentType, 'x-csrf-token': csrfToken },
+      headers: { ...deviceHeader(), 'content-type': contentType, 'x-csrf-token': csrfToken },
       body,
     });
   } catch {
@@ -71,10 +75,20 @@ export async function apiUpload<T>(
   return readResponse<T>(response);
 }
 
+function retryAfter(response: Response): number | undefined {
+  const seconds = Number(response.headers.get('retry-after'));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+}
+
+function deviceHeader(): Record<string, string> {
+  const id = browserDeviceId();
+  return id ? { 'x-device-id': id } : {};
+}
+
 function networkError() {
   return new ApiError(0, {
     code: 'internal',
-    message: 'ShipLua could not be reached. Check your connection and try again.',
+    message: 'shipLua could not be reached. Check your connection and try again.',
   });
 }
 
@@ -90,6 +104,7 @@ async function readResponse<T>(response: Response): Promise<T> {
       parsed.success
         ? parsed.data.error
         : { code: 'internal', message: 'Unexpected response from the server.' },
+      retryAfter(response),
     );
   }
   return json as T;

@@ -43,7 +43,7 @@ export function SectionPage({
   );
 }
 
-/** Whether ShipLua can read this game's Roblox analytics, and what to do if not. */
+/** Whether shipLua can read this game's Roblox analytics, and what to do if not. */
 export function useAnalyticsRow(): {
   row: AnalyticsAccessRowDto | null;
   connected: boolean;

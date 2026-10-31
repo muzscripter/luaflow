@@ -1,26 +1,21 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { PricingTier } from '@/components/glossy/pricing-tier';
+import { WaitlistForm } from './waitlist-form';
+import { loadPricingCatalog } from '@/lib/pricing-catalog';
 
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'ShipLua is in early access. Start free; paid plans come with a 7-day free trial when they open.',
+    'shipLua is in early access. Start free. Paid plans are on a waitlist until billing is live.',
 };
-
-/*
- * Plans, prices, credits and trial terms mirror packages/billing/src/catalog.ts (PLANS,
- * TOP_UP_PACKS, TRIAL_DAYS, TRIAL_CREDITS), which is what the server enforces. Change both
- * together. Card payments are in Stripe test mode during early access, so paid plans are shown
- * as opening at launch rather than as something to buy today.
- */
 
 function Feature({ title, detail }: { title: string; detail?: string }): ReactNode {
   return (
     <>
       <span className="block font-medium text-fg">{title}</span>
       {detail ? (
-        <span className="mt-0.5 block text-[13px] leading-5 text-fg-3">{detail}</span>
+        <span className="mt-0.5 block text-[13px] leading-5 text-fg-2">{detail}</span>
       ) : null}
     </>
   );
@@ -30,7 +25,7 @@ const EVERY_PLAN: ReactNode[] = [
   <Feature
     key="analytics"
     title="Game analytics"
-    detail="Players, retention, crashes and revenue from Roblox and the ShipLua SDK"
+    detail="Players, retention, crashes and revenue from Roblox and the shipLua SDK"
   />,
   <Feature
     key="work"
@@ -40,62 +35,13 @@ const EVERY_PLAN: ReactNode[] = [
   <Feature
     key="studio"
     title="Studio plugin and MCP"
-    detail="Claude Code, Codex and Cursor read your game through ShipLua"
+    detail="Claude Code, Codex and Cursor read your game through shipLua"
   />,
   <Feature
     key="team"
     title="Your whole team"
     detail="Roles, per-game access and an activity log that can’t be edited"
   />,
-];
-
-const TIERS: {
-  name: string;
-  price: string;
-  pitch: string;
-  credits: string;
-  market: string;
-  extra: { title: string; detail?: string }[];
-  featured?: boolean;
-  paid: boolean;
-}[] = [
-  {
-    name: 'Individual',
-    price: '$0',
-    pitch: 'Try ShipLua on one game. Early access, with tight limits.',
-    credits: '200 AI credits a month',
-    market: 'Top 3 Market opportunities',
-    extra: [],
-    paid: false,
-  },
-  {
-    name: 'Pro',
-    price: '$15',
-    pitch: 'For a solo developer who uses the assistant most days.',
-    credits: '1,000 AI credits a month',
-    market: 'Top 25 Market opportunities',
-    extra: [],
-    featured: true,
-    paid: true,
-  },
-  {
-    name: 'Pro Plus',
-    price: '$39',
-    pitch: 'For a small team with scheduled agents.',
-    credits: '3,000 AI credits a month',
-    market: 'Every Market opportunity',
-    extra: [{ title: 'Scheduled agents for the team' }],
-    paid: true,
-  },
-  {
-    name: 'Enterprise',
-    price: '$99',
-    pitch: 'For studios running agents across several experiences.',
-    credits: '8,000 AI credits a month',
-    market: 'Every Market opportunity',
-    extra: [{ title: 'Priority support from the team' }],
-    paid: true,
-  },
 ];
 
 const FAQ: { q: string; a: string }[] = [
@@ -109,68 +55,137 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Why is everything in early access?',
-    a: 'We’re building ShipLua with a small group of studios. New accounts may need an invite code, and free limits are kept small while we watch costs. Card payments are still in test mode, so paid plans open at launch and nothing is charged before then.',
+    a: 'We’re building shipLua with a small group of studios. New accounts may need an invite code, and free limits are kept small while we watch costs. Paid plans are not open to buy yet. Join the waitlist and nothing is charged before billing is live. A limited demo is separate from early access when it is turned on.',
   },
   {
     q: 'What happens when I run out of credits?',
-    a: 'AI features pause until your included credits reset on your plan’s monthly date. Owners can buy a pack (1,000 for $10 or 3,000 for $27, valid a year) or set a monthly spending limit so a busy week can’t surprise them.',
+    a: 'AI features pause until your included credits reset on your plan’s monthly date. Owners can buy a pack (1,000 for $10 or 3,000 for $27, valid a year) or set a monthly spending limit so a busy week can’t surprise them. Individual studios also get a small free AI review allowance shown in the Audit workflow.',
   },
   {
     q: 'Can I bring my own AI subscription?',
-    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the ShipLua MCP server and use your own plan, not ShipLua credits.',
+    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits.',
   },
 ];
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const catalog = await loadPricingCatalog();
+  const featuredId = 'CREATOR';
+  const livePrices = catalog.plans.some((plan) => plan.purchasable);
+
   return (
     <div className="relative isolate overflow-hidden">
       <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-28">
         <div className="mx-auto max-w-3xl text-center motion-safe:animate-fade-up">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1 text-xs text-fg-2 ring-1 ring-white/10">
-            <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-            Early access
+          <p className="mb-4">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-white/[0.04] px-2 py-0.5 text-2xs font-medium text-fg-2 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]">
+              Early access
+            </span>
           </p>
           <h1 className="t-hero">Start free. Pay when the AI earns it.</h1>
           <p className="t-lead mx-auto mt-5 max-w-[56ch]">
             Analytics, tasks, LiveOps and the Studio plugin are on every plan. Plans differ in how
-            much hosted AI you get each month. Paid plans start with a 7-day free trial.
+            much hosted AI you get each month. Paid plans open from the waitlist, with a 7-day trial
+            once billing is live.
           </p>
         </div>
 
-        <div className="mt-16 grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {TIERS.map((tier) => (
-            <PricingTier
-              key={tier.name}
-              featured={tier.featured}
-              className="site-reveal site-spotlight"
-              name={tier.name}
-              status={tier.paid ? 'Opens at launch' : 'Available now'}
-              price={tier.price}
-              period="/ month"
-              pitch={tier.pitch}
-              cta={
-                tier.paid
-                  ? { label: 'Start free, trial later', href: '/signup' }
-                  : { label: 'Create a workspace', href: '/signup' }
-              }
-              note={
-                tier.paid ? '7-day free trial, 300 credits, cancel anytime.' : 'No card needed.'
-              }
-              features={[
-                <Feature key="credits" title={tier.credits} />,
-                <Feature key="market" title={tier.market} />,
-                ...tier.extra.map((e) => (
-                  <Feature key={e.title} title={e.title} detail={e.detail} />
-                )),
-                tier.paid ? (
-                  <Feature key="all" title="Everything in Individual" />
-                ) : (
-                  <Feature key="all" title="Every core feature" detail="See the list below" />
-                ),
-              ]}
-            />
-          ))}
+        <div className="mt-16 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {catalog.plans.map((plan) => {
+            const paid = plan.priceUsdMonthly > 0;
+            const market =
+              plan.limits.marketOpportunities === null
+                ? 'Every Market opportunity'
+                : `Top ${plan.limits.marketOpportunities} Market opportunities`;
+            return (
+              <PricingTier
+                key={plan.id}
+                featured={plan.id === featuredId}
+                className="site-spotlight h-full"
+                name={plan.name}
+                status={paid ? 'Waitlist' : 'Available now'}
+                price={`$${plan.priceUsdMonthly}`}
+                period="/ month"
+                pitch={plan.summary}
+                cta={
+                  paid
+                    ? { label: 'Join the waitlist', href: `#waitlist-${plan.id}` }
+                    : { label: 'Create a workspace', href: '/signup' }
+                }
+                note={paid ? 'No charge until billing is live.' : 'No card needed.'}
+                features={[
+                  <Feature
+                    key="credits"
+                    title={`${plan.monthlyCredits.toLocaleString('en-US')} AI credits a month`}
+                  />,
+                  <Feature key="market" title={market} />,
+                  ...plan.highlights
+                    .filter(
+                      (h) =>
+                        !h.toLowerCase().includes('credit') &&
+                        !h.toLowerCase().includes('market opportunity'),
+                    )
+                    .slice(0, 2)
+                    .map((h) => <Feature key={h} title={h} />),
+                  paid ? (
+                    <Feature key="all" title="Everything in Individual" />
+                  ) : (
+                    <Feature key="all" title="Every core feature" detail="See the list below" />
+                  ),
+                ]}
+              />
+            );
+          })}
         </div>
+
+        {!livePrices ? (
+          <p className="mt-6 text-center text-sm text-fg-3">
+            Card checkout is not open yet. Join the waitlist for a paid plan, or create a free
+            workspace to use Individual limits now.
+          </p>
+        ) : null}
+
+        <WaitlistForm catalog={catalog} />
+
+        {catalog.aiBenefits?.length ? (
+          <section aria-labelledby="ai-benefits" className="mx-auto mt-20 max-w-5xl">
+            <h2
+              id="ai-benefits"
+              className="text-center font-display text-2xl font-semibold tracking-tight"
+            >
+              AI in your terminal and through shipLua
+            </h2>
+            <div className="mt-8 overflow-x-auto rounded-2xl ring-1 ring-white/[0.06]">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/[0.06] text-xs text-fg-3">
+                    <th scope="col" className="px-5 py-3 font-medium">
+                      <span className="sr-only">Benefit</span>
+                    </th>
+                    {catalog.plans.map((plan) => (
+                      <th key={plan.id} scope="col" className="px-4 py-3 font-medium">
+                        {plan.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {catalog.aiBenefits.map((row) => (
+                    <tr key={row.key}>
+                      <th scope="row" className="px-5 py-4 align-top font-normal">
+                        <Feature title={row.label} detail={row.detail} />
+                      </th>
+                      {catalog.plans.map((plan) => (
+                        <td key={plan.id} className="px-4 py-4 align-top text-fg-2">
+                          {row.values[plan.id]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
 
         <section aria-labelledby="every-plan" className="mx-auto mt-20 max-w-4xl">
           <h2
@@ -204,7 +219,7 @@ export default function PricingPage() {
                 key={item.q}
                 className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-fg">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-sm font-medium text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent">
                   {item.q}
                   <span aria-hidden className="text-fg-3 transition-transform group-open:rotate-45">
                     +
@@ -216,8 +231,11 @@ export default function PricingPage() {
           </div>
         </section>
 
-        <p className="mt-10 text-center text-xs text-fg-3">
+        <p className="mt-10 text-center text-xs text-fg-2">
           Prices in US dollars per studio. Nothing is charged automatically during early access.
+          {catalog?.demoEnabled
+            ? ' A limited demo is available separately from early access.'
+            : null}
         </p>
       </div>
     </div>

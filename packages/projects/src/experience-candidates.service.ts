@@ -60,7 +60,7 @@ const STEP_LABEL: Record<ExperienceSetupStepDto['key'], string> = {
 };
 
 /**
- * Experiences ShipLua noticed (Studio has a place open, an AI tool named one) but nobody has added.
+ * Experiences shipLua noticed (Studio has a place open, an AI tool named one) but nobody has added.
  * Proposals only ever create a candidate; a member with project.create accepts it, which creates the
  * experience. Steps are recorded as the server does them, so the website can show real progress.
  */
@@ -239,6 +239,7 @@ export class ExperienceCandidatesService {
           ctx,
           { name: row.name, robloxUniverseId: universeId },
           request,
+          { via: row.source, label: row.sourceLabel },
         );
       } catch (error) {
         // Someone added it in the meantime.

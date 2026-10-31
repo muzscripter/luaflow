@@ -3,7 +3,8 @@
 import type { BillingOverviewDto, GiftCodeDto, MeterPurposeDto } from '@luaflow/contracts';
 import { Check, Gift } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { pendingBetaCode, clearPendingBetaCode } from '@/components/auth/beta-code-field';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -11,6 +12,7 @@ import { QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
 import { CopyButton } from '@/components/ui/copy-field';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Panel, Tag } from '@/components/ui/misc';
 import { PaymentMethodsList, PlanSummary, shortDate } from '@/components/billing/plan-summary';
 import { ApiError } from '@/lib/api';
@@ -34,6 +36,7 @@ const HOLD_LABELS: Record<MeterPurposeDto, string> = {
   assistant_run: 'An experience assistant run',
   ai_review: 'An AI script review',
   ai_fix: 'AI fix suggestions in Studio',
+  cli_chat: 'A shiplua chat turn',
 };
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.body.message : null);
@@ -43,6 +46,11 @@ export default function BillingPage() {
     <>
       <PageHeader
         title="Plan and billing"
+        help={{
+          title: 'Plan and billing',
+          body: 'The studio plan, included credits, and payments. Cards stay with Stripe.',
+          href: '/docs/what-shiplua-does',
+        }}
         description="Your plan, AI credits, what they were spent on, payments and gifts."
       />
       <PageBody>
@@ -62,7 +70,7 @@ function Billing() {
   return (
     <QueryState query={overview} permission="see billing for this studio">
       {(data) => (
-        <div className="max-w-3xl space-y-6">
+        <div className="space-y-6">
           {returned ? <ConfirmingNotice /> : null}
           {params.get('checkout') === 'canceled' ? (
             <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-fg-2 hairline">
@@ -122,7 +130,7 @@ function PlanPanel({ data }: { data: BillingOverviewDto }) {
     >
       <PlanSummary data={data} />
       {data.status === 'PAST_DUE' && data.graceEndsAt ? (
-        <p className="mt-3 text-sm text-warn">
+        <p className="mt-3 text-sm text-status-warn">
           The plan stays on until {shortDate(data.graceEndsAt)} while you update your card.
         </p>
       ) : null}
@@ -146,7 +154,7 @@ function PaymentMethodsPanel({ data }: { data: BillingOverviewDto }) {
   return (
     <Panel
       title="Payment methods"
-      description="Cards are kept by Stripe; ShipLua never sees or stores the full number."
+      description="Cards are kept by Stripe; shipLua never sees or stores the full number."
       actions={
         data.payments.portal ? (
           <Button
@@ -227,14 +235,14 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
           : 'What each plan includes.'
       }
     >
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-4 md:grid-cols-2">
         {data.plans.map((plan) => {
           const current = plan.id === data.effectivePlan;
           return (
             <li
               key={plan.id}
               className={cn(
-                'flex flex-col rounded-md bg-surface-2 p-3 hairline',
+                'flex min-h-52 flex-col rounded-lg bg-surface-2 p-5 hairline',
                 current && 'shadow-[inset_0_0_0_1px_rgb(47_91_255/0.5)]',
               )}
             >
@@ -268,7 +276,11 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
                     {data.trialAvailable ? 'Start free trial' : `Choose ${plan.name}`}
                   </Button>
                 ) : !plan.purchasable ? (
-                  <p className="text-xs text-fg-3">Not on sale yet.</p>
+                  <p className="text-xs text-fg-3">
+                    {data.payments.enabled
+                      ? 'Checkout for this plan is not ready yet.'
+                      : 'Not on sale yet.'}
+                  </p>
                 ) : null}
               </div>
             </li>
@@ -366,23 +378,46 @@ function SpendLimitPanel({ data }: { data: BillingOverviewDto }) {
 function RedeemPanel() {
   const { org, csrfToken } = useOrg();
   const { redeem } = useBillingMutations(org.id, csrfToken);
+  const [savedCode, setSavedCode] = useState('');
+  useEffect(() => {
+    setSavedCode(pendingBetaCode());
+    if (window.location.hash === '#redeem') document.getElementById('redeem')?.scrollIntoView();
+  }, []);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const code = formText(new FormData(form), 'code');
-    redeem.mutate(code, { onSuccess: () => form.reset() });
+    redeem.mutate(code, {
+      onSuccess: () => {
+        form.reset();
+        setSavedCode('');
+        clearPendingBetaCode();
+      },
+    });
   }
 
   const result = redeem.data;
   return (
     <Panel
-      title="Redeem a code"
-      description="Gift codes (GIFT-…) add a plan or credits. Voucher and beta codes from the ShipLua team add promotional credits, one per studio."
+      title={
+        <span id="redeem" className="scroll-mt-24">
+          Redeem a code
+        </span>
+      }
+      description="Gift codes (GIFT-…) add a plan or credits. Voucher and beta codes from the shipLua team add promotional credits, one per studio."
     >
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
         <Field label="Code" htmlFor="redeem-code">
-          <Input id="redeem-code" name="code" autoComplete="off" required className="w-56" />
+          <Input
+            key={savedCode}
+            defaultValue={savedCode}
+            id="redeem-code"
+            name="code"
+            autoComplete="off"
+            required
+            className="w-56"
+          />
         </Field>
         <Button type="submit" disabled={redeem.isPending}>
           Redeem
@@ -541,7 +576,7 @@ function ReferralPanel() {
         <div className="space-y-3">
           {data.disabled ? (
             <p className="text-sm text-fg-2">
-              Your code was turned off by the ShipLua team. Contact support if this is a mistake.
+              Your code was turned off by the shipLua team. Contact support if this is a mistake.
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
@@ -578,7 +613,10 @@ function UsagePanel() {
   const { org } = useOrg();
   const usage = useBillingUsage(org.id);
   return (
-    <Panel title="Usage, last 30 days">
+    <CollapsiblePanel
+      foldKey={`lf:panel-folded:${org.id}:billing-usage`}
+      title="Usage, last 30 days"
+    >
       {usage.isPending ? (
         <p className="text-sm text-fg-3">Loading…</p>
       ) : usage.isError ? (
@@ -618,7 +656,7 @@ function UsagePanel() {
           </table>
         </>
       )}
-    </Panel>
+    </CollapsiblePanel>
   );
 }
 
@@ -636,7 +674,12 @@ function LedgerPanel() {
   const { org } = useOrg();
   const ledger = useBillingLedger(org.id);
   return (
-    <Panel title="Credit history" description="Every change to the balance, newest first.">
+    <CollapsiblePanel
+      foldKey={`lf:panel-folded:${org.id}:billing-ledger`}
+      title="Credit history"
+      description="Every change to the balance, newest first."
+      defaultFolded
+    >
       {ledger.isPending ? (
         <p className="text-sm text-fg-3">Loading…</p>
       ) : ledger.isError ? (
@@ -671,6 +714,6 @@ function LedgerPanel() {
           </tbody>
         </table>
       )}
-    </Panel>
+    </CollapsiblePanel>
   );
 }

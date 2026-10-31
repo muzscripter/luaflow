@@ -4,17 +4,29 @@ import Link from 'next/link';
 import { ExperienceStage } from '@/components/site/experience-stage';
 import { Button } from '@/components/ui/button';
 import { getExampleGames } from '@/lib/example-games';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Experiences',
-  description: 'Popular Roblox games right now, with live player counts from Roblox.',
-};
+export const metadata: Metadata = pageMetadata('experiences');
 
 export default async function ExperiencesPage() {
   const examples = await getExampleGames();
 
   return (
     <>
+      {/* Touch devices may get the flat game strip: start its first icons with the HTML. */}
+      {examples
+        .slice(0, 2)
+        .map((game) =>
+          game.iconSmallUrl ? (
+            <link
+              key={game.universeId}
+              rel="preload"
+              as="image"
+              href={game.iconSmallUrl}
+              media="(pointer: coarse)"
+            />
+          ) : null,
+        )}
       {examples.length > 0 ? (
         <ExperienceStage games={examples} />
       ) : (
@@ -33,7 +45,7 @@ export default async function ExperiencesPage() {
         <div className="site-reveal mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">
           <div>
             <h2 className="text-xl font-semibold tracking-[-0.02em]">
-              Run your studio on ShipLua?
+              Run your studio on shipLua?
             </h2>
             <p className="mt-1.5 text-sm text-fg-2">
               Tell us about your game and we&rsquo;ll add it once you approve the listing.

@@ -110,7 +110,7 @@ export class WorkSessionsService {
       if (row.status === 'ARCHIVED') {
         throw new AppError(
           'conflict',
-          'This work is archived. Its owner can bring it back in ShipLua.',
+          'This work is archived. Its owner can bring it back in shipLua.',
         );
       }
       const notes = readNotes(row.notes);
@@ -346,7 +346,7 @@ export class WorkSessionsService {
     if (extra.length > old.length) {
       throw new AppError(
         'conflict',
-        'Too much open work in the log. Archive or finish some in ShipLua first.',
+        'Too much open work in the log. Archive or finish some in shipLua first.',
       );
     }
     if (old.length > 0) {

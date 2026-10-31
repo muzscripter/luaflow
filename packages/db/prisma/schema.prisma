@@ -44,10 +44,13 @@ model User {
   mfaChallenges     MfaChallenge[]
   studioTokens      StudioToken[]
   identities        ExternalIdentity[]
+  passkeys          Passkey[]
   agentTokens       AgentToken[]
   workSessions      WorkSession[]
   workLogSettings   WorkLogSetting[]
   conversations     Conversation[]
+  answerFeedback    AgentAnswerFeedback[]
+  insightFeedback   InsightFeedback[]
   referralCode      ReferralCode?
   productReports    ProductReport[]
   affectedIssues    KnownIssueAffected[]
@@ -60,6 +63,7 @@ model User {
   studioPreferences StudioPreference[]
   gameAccessLimits  GameAccessLimit[]
   projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
+  inboxMessages     InboxMessage[]
 
   @@unique([email])
   @@unique([username])
@@ -87,6 +91,9 @@ model Session {
   revokedReason String?   @map("revoked_reason") @db.VarChar(64)
   ipAddress     String?   @map("ip_address") @db.VarChar(64)
   userAgent     String?   @map("user_agent") @db.VarChar(512)
+  /// SHA-256 of a random id the browser keeps in local storage. Not a hardware id: browsers
+  /// cannot read a machine id, and clearing site data or another browser mints a new one.
+  deviceKey     Bytes?    @map("device_key")
   // Set when the session was created after a second-factor check.
   mfaVerifiedAt DateTime? @map("mfa_verified_at") @db.Timestamptz(3)
 
@@ -208,6 +215,42 @@ model MfaChallenge {
   @@map("mfa_challenges")
 }
 
+/// A WebAuthn credential (passkey). Only the public key is stored; the private key never leaves
+/// the person's device or password manager.
+model Passkey {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  /// Base64url credential id chosen by the authenticator.
+  credentialId String    @map("credential_id") @db.VarChar(1024)
+  publicKey    Bytes     @map("public_key")
+  counter      BigInt    @default(0)
+  transports   String[]  @db.VarChar(32)
+  name         String    @db.VarChar(100)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([credentialId])
+  @@index([userId])
+  @@map("passkeys")
+}
+
+/// A WebAuthn challenge, single use and short-lived. `userId` is set when adding a passkey and
+/// null for sign-in, where the browser picks the account.
+model PasskeyChallenge {
+  id         String    @id @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  challenge  String    @db.VarChar(128)
+  purpose    String    @db.VarChar(16)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("passkey_challenges")
+}
+
 enum OrgRole {
   OWNER
   ADMIN
@@ -262,6 +305,8 @@ model Organization {
   workLogSettings      WorkLogSetting[]
   agents               Agent[]
   agentRuns            AgentRun[]
+  answerFeedback       AgentAnswerFeedback[]
+  insightFeedback      InsightFeedback[]
   productReports       ProductReport[]
 
   billingAccount     BillingAccount?
@@ -272,6 +317,9 @@ model Organization {
   creditLedger       CreditLedgerEntry[]
   aiUsageEvents      AiUsageEvent[]
   betaRedemptions    BetaRedemption[]
+
+  fundingBudgets     FundingBudget[]
+  fundingSpendEntries FundingSpendEntry[]
 
   @@unique([slug])
   @@map("organizations")
@@ -385,6 +433,12 @@ model AuditLog {
 // Tenant tables below have row-level security: every query must run inside a transaction that
 // has set app.org_id (see src/tenant.ts `withTenant`).
 
+enum ProjectDiscoverySource {
+  STUDIO
+  MCP
+  CONNECTION
+}
+
 enum ProjectStatus {
   ACTIVE
   ARCHIVED
@@ -403,6 +457,12 @@ model Project {
   /// Studio notes for this experience: requirements, priorities, conventions. Read by AI tools.
   notes            String?       @db.VarChar(10000)
   status           ProjectStatus @default(ACTIVE)
+  /// How shipLua first found the game: Studio plugin, an AI tool (MCP) or a Roblox connection.
+  /// Null for games added by hand. Set by the server only.
+  discoveredVia    ProjectDiscoverySource? @map("discovered_via")
+  /// The Studio connection, AI tool token or Roblox account that found it, e.g. "Codex".
+  discoveredLabel  String?       @map("discovered_label") @db.VarChar(100)
+  discoveredAt     DateTime?     @map("discovered_at") @db.Timestamptz(3)
   createdById      String        @map("created_by_id") @db.Uuid
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -438,6 +498,8 @@ model Project {
   analyticsWebhook   AnalyticsWebhook?
   analyticsEvents    AnalyticsWebhookEvent[]
   campaignPlans      CampaignPlan[]
+  fundingBudgets     FundingBudget[]
+  fundingSpendEntries FundingSpendEntry[]
 
   analyticsIngestKeys AnalyticsIngestKey[]
   analyticsSettings   AnalyticsSettings?
@@ -455,6 +517,7 @@ model Project {
   playbookAnswers     PlaybookAnswer[]
   playbookSuggestions PlaybookSuggestion[]
   memories            GameMemory[]
+  insightFeedback     InsightFeedback[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -786,6 +849,7 @@ model EncryptedSecret {
 // Short-lived OAuth authorization request, bound to the user and session that started it.
 // Looked up by state before the workspace is known, so it sits outside row-level security.
 model OAuthFlow {
+  callbackUri String? @map("callback_uri") @db.VarChar(512)
   id            String    @id @db.Uuid
   stateHash     Bytes     @map("state_hash")
   nonceHash     Bytes     @map("nonce_hash")
@@ -1007,6 +1071,8 @@ model StudioToken {
   tokenHash  Bytes     @map("token_hash")
   label      String    @db.VarChar(100)
   placeId    BigInt?   @map("place_id")
+  /// Plugin version this Studio last reported in x-shiplua-plugin; null if it never did.
+  pluginVersion String? @map("plugin_version") @db.VarChar(20)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
@@ -1070,6 +1136,8 @@ model AiReview {
   outputTokens   Int?      @map("output_tokens")
   errorMessage   String?   @map("error_message") @db.VarChar(500)
   requestedById  String?   @map("requested_by_id") @db.Uuid
+  /// True when this review consumed a free audit credit instead of an AI credit hold.
+  usedFreeAudit  Boolean   @default(false) @map("used_free_audit")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
 
@@ -1131,6 +1199,20 @@ model ContactMessage {
   @@map("contact_messages")
 }
 
+// Paid-plan waitlist from the public pricing page. Not tenant data: the application role may
+// only insert rows (no read-back), same as contact messages.
+model PricingWaitlistSignup {
+  id        String   @id @db.Uuid
+  email     String   @db.VarChar(254)
+  /// BillingPlan id: CREATOR, STUDIO or STUDIO_PRO.
+  plan      String   @db.VarChar(32)
+  ipHash    String   @map("ip_hash") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("pricing_waitlist")
+}
+
 // ───────────── Work: releases, tasks, comments, dependencies ─────────────
 // Tenant tables with row-level security. Experiences are `Project`; a task or release may belong
 // to one experience or to the whole studio.
@@ -1163,6 +1245,7 @@ model Release {
   liveOpsEvents LiveOpsEvent[]
   conversations Conversation[]
   docs          Doc[]
+  fundingSpendEntries FundingSpendEntry[]
 
   @@unique([orgId, id])
   @@index([orgId, status, targetDate])
@@ -1226,6 +1309,7 @@ model Task {
   events       TaskEvent[]
   blockedBy    TaskDependency[] @relation("TaskBlocked")
   blocking     TaskDependency[] @relation("TaskBlocking")
+  fundingSpendEntries FundingSpendEntry[]
 
   @@unique([orgId, id])
   @@unique([orgId, number])
@@ -1549,12 +1633,66 @@ model AgentRun {
   steps        AgentRunStep[]
   drafts       TaskDraft[]
   docs         Doc[]
-  conversation Conversation?  @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  conversation Conversation?         @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  feedback     AgentAnswerFeedback[]
 
   @@unique([orgId, id])
   @@index([orgId, createdAt(sort: Desc)])
   @@index([agentId, createdAt(sort: Desc)])
   @@map("agent_runs")
+}
+
+/**
+ * A member's thumbs-up or thumbs-down on a conversation answer. The transcript snapshot holds
+ * the member prompt, the answer text and tool-call summaries for admin review — never the system
+ * prompt or provider secrets.
+ */
+model AgentAnswerFeedback {
+  id             String   @id @db.Uuid
+  orgId          String   @map("org_id") @db.Uuid
+  runId          String   @map("run_id") @db.Uuid
+  conversationId String?  @map("conversation_id") @db.Uuid
+  messageId      String?  @map("message_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  /// 1 useful, -1 not useful.
+  rating         Int      @db.SmallInt
+  comment        String?  @db.VarChar(2000)
+  transcript     Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  run  AgentRun     @relation(fields: [orgId, runId], references: [orgId, id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, runId, userId])
+  @@index([orgId, createdAt(sort: Desc)])
+  @@index([rating, createdAt(sort: Desc)])
+  @@map("agent_answer_feedback")
+}
+
+/**
+ * A member's "Was this helpful?" on one insight (a signal keyed "{releaseId}:{metric}"). The
+ * shipLua team reads the totals to tune which checks the Brain shows. Holds no game numbers.
+ */
+model InsightFeedback {
+  id         String   @id @db.Uuid
+  orgId      String   @map("org_id") @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  insightKey String   @map("insight_key") @db.VarChar(200)
+  metric     String   @db.VarChar(64)
+  helpful    Boolean
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, insightKey, userId])
+  @@index([metric, helpful])
+  @@map("insight_feedback")
 }
 
 /// One model turn, tool call or proposal inside a run. Summaries only: no prompt or answer text.
@@ -1656,6 +1794,8 @@ model Conversation {
   compactedCount Int                     @default(0) @map("compacted_count")
   /// The model the member picked from the server's allow-list; null means the server default.
   model          String?                 @db.VarChar(64)
+  /// Adaptive thinking effort (low|medium|high|max); null means the server default (medium).
+  thinkingEffort String?                 @map("thinking_effort") @db.VarChar(16)
   /// Set when the member archived it: it leaves the main list but keeps every message.
   archivedAt     DateTime?               @map("archived_at") @db.Timestamptz(3)
   lastMessageAt  DateTime                @default(now()) @map("last_message_at") @db.Timestamptz(3)
@@ -1846,6 +1986,73 @@ model CampaignPlan {
   @@map("campaign_plans")
 }
 
+enum FundingSpendCategory {
+  UPDATE
+  ADS
+  CONTRACTOR
+  TOOLS
+  OTHER
+}
+
+/// Funding allocated to one experience for updates / LiveOps. Studio planning only —
+/// not a Roblox DevEx payout, Stripe payout, or tax record.
+model FundingBudget {
+  id                String    @id @db.Uuid
+  orgId             String    @map("org_id") @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  name              String    @db.VarChar(100)
+  /// Total amount allocated in `currency`. Member-entered planning figure.
+  totalAllocated    Decimal   @map("total_allocated") @db.Decimal(14, 2)
+  currency          String    @default("USD") @db.VarChar(8)
+  periodStartsOn    DateTime? @map("period_starts_on") @db.Date
+  periodEndsOn      DateTime? @map("period_ends_on") @db.Date
+  notes             String?   @db.VarChar(2000)
+  /// Warn when recorded spend reaches this percent of totalAllocated (1–100).
+  alertThresholdPct Int       @default(80) @map("alert_threshold_pct")
+  createdById       String    @map("created_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org          Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project      Project             @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  spendEntries FundingSpendEntry[]
+
+  @@unique([orgId, id])
+  @@index([orgId, projectId, createdAt(sort: Desc)])
+  @@map("funding_budgets")
+}
+
+/// A manual spend line against a funding budget (update cost, ads, contractors, …).
+model FundingSpendEntry {
+  id          String               @id @db.Uuid
+  orgId       String               @map("org_id") @db.Uuid
+  projectId   String               @map("project_id") @db.Uuid
+  budgetId    String               @map("budget_id") @db.Uuid
+  amount      Decimal              @db.Decimal(14, 2)
+  currency    String               @default("USD") @db.VarChar(8)
+  category    FundingSpendCategory
+  spentOn     DateTime             @map("spent_on") @db.Date
+  notes       String?              @db.VarChar(2000)
+  /// Optional link to a planned update (Release).
+  releaseId   String?              @map("release_id") @db.Uuid
+  /// Optional link to a task.
+  taskId      String?              @map("task_id") @db.Uuid
+  createdById String               @map("created_by_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org     Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  budget  FundingBudget @relation(fields: [orgId, budgetId], references: [orgId, id], onDelete: Cascade)
+  project Project       @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  release Release?      @relation(fields: [orgId, releaseId], references: [orgId, id], onDelete: SetNull)
+  task    Task?         @relation(fields: [orgId, taskId], references: [orgId, id], onDelete: SetNull)
+
+  @@unique([orgId, id])
+  @@index([orgId, budgetId, spentOn(sort: Desc)])
+  @@index([orgId, projectId, spentOn(sort: Desc)])
+  @@map("funding_spend_entries")
+}
+
 // ───────────────────────────── Billing, credits and beta ─────────────────────────────
 // Stripe is the source of truth for payments; these tables are the product's entitlement and
 // credit ledger. Every credit change happens inside one transaction that first locks the
@@ -1888,6 +2095,12 @@ model BillingAccount {
   /// Set by a platform admin after a dispute or abuse; hosted AI stops until cleared.
   frozenAt             DateTime?          @map("frozen_at") @db.Timestamptz(3)
   frozenReason         String?            @map("frozen_reason") @db.VarChar(200)
+  /// Free AI-review runs left that skip the studio AI credit hold (acquisition allowance).
+  freeAuditCreditsRemaining Int            @default(2) @map("free_audit_credits_remaining")
+  /// How many free AI-review runs this studio was granted (for balance display).
+  freeAuditCreditsGranted   Int            @default(2) @map("free_audit_credits_granted")
+  /// When set and in the future, the studio is on the limited demo overlay (not Early Access).
+  demoUntil            DateTime?          @map("demo_until") @db.Timestamptz(3)
   createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -2077,6 +2290,9 @@ model FeatureFlag {
 /// An invite from the ShipLua team that lets someone create an account while sign-up is
 /// invite-only. Only a hash of the code is stored.
 model AccessInvite {
+  credits Int @default(0)
+  orgId String? @map("org_id") @db.Uuid
+  role OrgRole @default(DEVELOPER)
   id          String    @id @db.Uuid
   codeHash    String    @map("code_hash") @db.VarChar(64)
   prefix      String    @db.VarChar(8)
@@ -2097,6 +2313,9 @@ model AccessInvite {
 }
 
 model AccessInviteUse {
+  credits Int @default(0)
+  targetOrgId String? @map("target_org_id") @db.Uuid
+  creditsOrgId String? @map("credits_org_id") @db.Uuid
   id        String   @id @db.Uuid
   inviteId  String   @map("invite_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
@@ -2319,6 +2538,11 @@ enum PlanAssignMode {
   NONE
 }
 
+enum AiMode {
+  CREDITS
+  OWN
+}
+
 model MemberPreference {
   orgId              String         @map("org_id") @db.Uuid
   userId             String         @map("user_id") @db.Uuid
@@ -2342,6 +2566,8 @@ model MemberPreference {
   /// "Always allow": plans the AI drafts in this member's own conversations are accepted at once,
   /// as this member and with their role. Off by default; changes are audited.
   planAutoAccept     Boolean        @default(false) @map("plan_auto_accept")
+  /// Where AI in the CLI runs: shipLua credits through the server, or the member's own key/CLI.
+  aiMode             AiMode         @default(CREDITS) @map("ai_mode")
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
@@ -2587,8 +2813,8 @@ model Announcement {
   @@map("announcements")
 }
 
-/// Read and archive state of one inbox item for one person. Items themselves are assembled from
-/// announcements, the changelog, report updates and invitations; keys look like "announcement:<id>".
+/// Read and archive state of one inbox item, or one What's new entry (`whatsnew:<id>`).
+/// Inbox items are assembled from announcements, report updates, invitations and inbox_messages.
 model InboxState {
   userId     String    @map("user_id") @db.Uuid
   itemKey    String    @map("item_key") @db.VarChar(120)
@@ -2600,6 +2826,60 @@ model InboxState {
 
   @@id([userId, itemKey])
   @@map("inbox_states")
+}
+
+enum InboxMessageKind {
+  /// Credits, a gifted plan, or an upgrade the team or a gift code granted.
+  GIFT
+  /// A note written to this person by the ShipLua team.
+  ADMIN
+}
+
+/// A message addressed to one person. Release notes are not stored here; they live in What's new
+/// so they do not inflate the inbox unread count.
+model InboxMessage {
+  id        String           @id @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  kind      InboxMessageKind
+  title     String           @db.VarChar(140)
+  body      String           @db.VarChar(4000)
+  fromName  String           @map("from_name") @db.VarChar(80)
+  /// In-app page, e.g. "/app/studio/billing". Null when the message is not about one page.
+  path      String?          @db.VarChar(200)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("inbox_messages")
+}
+
+enum AccessBanKind {
+  /// Subject is the user id. Sign-in is also disabled on the user row.
+  ACCOUNT
+  /// Subject is a normalized IP address. Shared networks and carrier NAT make this blunt.
+  IP
+  /// Subject is the hex SHA-256 of a browser-generated id (sessions.device_key). Not a HWID.
+  DEVICE
+  /// Subject is the hex SHA-256 of a normalized email, so a banned address cannot register again
+  /// after the account itself is erased.
+  EMAIL
+}
+
+/// Platform ban. Not tenant scoped. Web clients cannot supply a hardware id; DEVICE bans match
+/// a random id in local storage, which a person can clear.
+model AccessBan {
+  id          String        @id @db.Uuid
+  kind        AccessBanKind
+  subject     String        @db.VarChar(128)
+  reason      String        @db.VarChar(200)
+  createdById String        @map("created_by_id") @db.Uuid
+  expiresAt   DateTime?     @map("expires_at") @db.Timestamptz(3)
+  liftedAt    DateTime?     @map("lifted_at") @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([kind, subject, liftedAt])
+  @@map("access_bans")
 }
 
 // ───────────── ShipLua analytics: SDK ingestion, players, saved analysis ─────────────
@@ -3192,6 +3472,10 @@ model MarketUniverse {
   passMedianPrice Int?       @map("pass_median_price")
   passMaxPrice    Int?       @map("pass_max_price")
   profiledAt      DateTime?  @map("profiled_at") @db.Timestamptz(3)
+  /// The public description, clipped; read for social links and theme tags, never shown.
+  description     String?    @db.VarChar(1000)
+  /// Up to 3 theme tags from the name and description (themes.ts), recomputed nightly.
+  tags            String[]   @default([])
 
   samples MarketSample[]
   charts  MarketChartObservation[]
@@ -3204,15 +3488,41 @@ model MarketUniverse {
   @@index([opportunity])
   @@index([firstSeenAt])
   @@index([creatorType, creatorId])
+  /// Ranking lists: top CCU, 24h/7d CCU growth, visit gains, new & rising.
+  @@index([isDemo, hiddenAt, playing])
+  @@index([isDemo, hiddenAt, avg1])
+  @@index([isDemo, hiddenAt, avg7])
+  @@index([isDemo, hiddenAt, visitsGain1])
+  @@index([isDemo, hiddenAt, visitsGain7])
+  @@index([isDemo, hiddenAt, robloxCreatedAt])
+  @@index([tags], type: Gin)
   @@map("market_universes")
 }
 
-/// One reading of an experience's public counts.
+/// The daily AI trend cards: one capped model call writes the words and picks a layout from a
+/// fixed set; every number, stage and date in `cards` was computed in code. Global public data.
+model MarketTrendBrief {
+  id           String   @id @db.Uuid
+  day          DateTime @unique @db.Date
+  model        String   @db.VarChar(64)
+  inputTokens  Int      @map("input_tokens")
+  outputTokens Int      @map("output_tokens")
+  /// MarketTrendCard[] (contracts), validated on write and on read.
+  cards        Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("market_trend_briefs")
+}
+
+/// One reading of an experience's public counts (CCU, visits, favorites, likes).
 model MarketSample {
   universeId String   @map("universe_id") @db.VarChar(20)
   sampledAt  DateTime @map("sampled_at") @db.Timestamptz(3)
   playing    Int
   visits     BigInt?
+  favorites  BigInt?
+  upVotes    Int?     @map("up_votes")
+  downVotes  Int?     @map("down_votes")
 
   universe MarketUniverse @relation(fields: [universeId], references: [universeId], onDelete: Cascade)
 

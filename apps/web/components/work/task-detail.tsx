@@ -56,7 +56,7 @@ function TaskDoc({
         value={task.doc?.id ?? ''}
         onChange={(event) => onChange(event.target.value || null)}
         disabled={docs.isPending}
-        className="[&_select]:h-8"
+        className="[&_.field-select]:h-8"
       >
         <option value="">None</option>
         {task.doc && !items.some((doc) => doc.id === task.doc?.id) ? (
@@ -243,7 +243,7 @@ function Activity({ task }: { task: TaskDetailDto }) {
             <li key={item.event.id} className="flex items-center gap-2 text-xs text-fg-3">
               <Avatar name={item.event.actor.displayName} className="size-4 text-[8px]" />
               <span className="min-w-0">
-                <span className="text-fg-2">{item.event.actor.displayName ?? 'ShipLua'}</span>{' '}
+                <span className="text-fg-2">{item.event.actor.displayName ?? 'shipLua'}</span>{' '}
                 {EVENT_TEXT[item.event.kind](item.event.data)}
               </span>
               <time dateTime={item.at} className="ml-auto shrink-0">
@@ -345,7 +345,7 @@ export function TaskDetail({
             {taskPrefix(org.slug)}-{task.number}
           </span>
           {task.createdByType === 'AGENT' ? (
-            <span className="text-2xs text-fg-3">Proposed by ShipLua</span>
+            <span className="text-2xs text-fg-3">Proposed by shipLua</span>
           ) : null}
           <span className="flex-1" />
           {onClose ? (
@@ -441,7 +441,7 @@ export function TaskDetail({
                 aria-label="Update"
                 value={task.releaseId ?? ''}
                 onChange={(event) => update({ releaseId: event.target.value || null })}
-                className="[&_select]:h-8"
+                className="[&_.field-select]:h-8"
               >
                 <option value="">None</option>
                 {lookups.releases.map((release) => (
@@ -460,7 +460,7 @@ export function TaskDetail({
                 aria-label="LiveOps event"
                 value={task.eventId ?? ''}
                 onChange={(event) => update({ eventId: event.target.value || null })}
-                className="[&_select]:h-8"
+                className="[&_.field-select]:h-8"
               >
                 <option value="">None</option>
                 {lookups.events
@@ -481,7 +481,7 @@ export function TaskDetail({
                 aria-label="Experience"
                 value={task.projectId ?? ''}
                 onChange={(event) => update({ projectId: event.target.value || null })}
-                className="[&_select]:h-8"
+                className="[&_.field-select]:h-8"
               >
                 <option value="">Whole studio</option>
                 {lookups.projects.map((project) => (
@@ -535,7 +535,7 @@ export function TaskDetail({
           {task.createdBy ? ` by ${task.createdBy.displayName}` : ''}
         </p>
         {task.openBlockers > 0 ? (
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-warn">
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-status-warn">
             <GitPullRequestArrow aria-hidden className="size-3.5" />
             Waiting on {task.openBlockers} open {task.openBlockers === 1 ? 'task' : 'tasks'}
           </p>

@@ -16,7 +16,7 @@ export interface PublicGameStats {
   favorites: number;
   createdAt: Date | null;
   updatedAt: Date | null;
-  /** The public description, only read for social links; never stored or shown. */
+  /** The public description: social links, and stored clipped for theme tags; never shown. */
   description: string | null;
 }
 
@@ -259,6 +259,7 @@ export class RobloxMarketSource implements MarketSource {
       timeoutMs?: number;
       sessionId: string;
       contactUrl?: string;
+      logger?: { warn(details: object, message: string): void };
     },
   ) {}
 
@@ -268,9 +269,21 @@ export class RobloxMarketSource implements MarketSource {
     if (ids.length === 0) return out;
     const body = await this.get(
       `https://games.roblox.com/v1/games?universeIds=${ids.join(',')}`,
-      GamesResponse,
+      z.object({ data: z.array(z.unknown()) }),
     );
-    for (const g of body.data) {
+    const data = body.data.filter(
+      (g) =>
+        !(
+          typeof g === 'object' &&
+          g !== null &&
+          (('id' in g && g.id === 0) || ('rootPlaceId' in g && g.rootPlaceId === 0))
+        ),
+    );
+    const skippedCount = body.data.length - data.length;
+    if (skippedCount > 0) {
+      this.options.logger?.warn({ skippedCount }, 'Skipped Roblox games with zero IDs');
+    }
+    for (const g of GamesResponse.parse({ data }).data) {
       const type = g.creator?.type;
       out.set(g.id, {
         universeId: g.id,
@@ -444,7 +457,7 @@ export class RobloxMarketSource implements MarketSource {
     const response = await http(url, {
       headers: {
         accept: 'application/json',
-        'user-agent': `ShipLuaMarket/0.1 (+${this.options.contactUrl ?? 'https://shiplua.com'})`,
+        'user-agent': `shipLuaMarket/0.1 (+${this.options.contactUrl ?? 'https://shiplua.com'})`,
       },
       signal: AbortSignal.timeout(this.options.timeoutMs ?? 8000),
     });

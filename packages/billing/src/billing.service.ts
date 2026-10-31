@@ -1,8 +1,10 @@
+import type { AiTermsOverrides } from './ai-access.js';
 import { createHash } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   CREDIT_PACKS,
+  type BillingCatalogDto,
   type BillingOverviewDto,
   type CheckoutRequest,
   type CreditPackId,
@@ -27,6 +29,7 @@ import {
 import type { Action, AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
 import {
+  DEFAULT_FREE_AUDIT_CREDITS,
   GIFT_PLAN_MONTHS,
   PAST_DUE_GRACE_DAYS,
   PLAN_RANK,
@@ -46,10 +49,13 @@ import {
   type BillingAccountView,
   type CreditsService,
 } from './credits.js';
+import { entitlementsForPlan } from './entitlements.js';
 import { normalizeCode } from './access.js';
 import { giftDto, isGiftCode, newGiftCode, quoteGift } from './gifts.js';
 import { HOLD_CREDITS, PURPOSE_LABEL } from './pricing.js';
+import { buildPublicCatalog, type PublicCatalogPurchasable } from './public-catalog.js';
 import type { StaffAccess } from './staff.js';
+import type { NoticePoster } from './notices.js';
 import { verifyStripeWebhook, type StripeEvent, type StripePort } from './stripe.js';
 
 const DAY_MS = 86_400_000;
@@ -78,13 +84,23 @@ export interface BillingServiceOptions {
   /** Base URL of the web app, for checkout return links. */
   appUrl: string;
   metering: boolean;
-  /** Full access for studios the ShipLua team owns (see StaffAccess). */
+  /** Full access for studios the shipLua team owns (see StaffAccess). */
   staff?: StaffAccess | null;
   /** Emails studio owners about billing events; off unless the owner enables billing emails. */
   notify?: ((notice: BillingNotice) => Promise<void>) | null;
   /** Runs in the webhook transaction after a studio's real (non-zero) payment, e.g. referrals. */
   onPaid?: ((tx: TransactionClient, orgId: string, now: Date) => Promise<void>) | null;
+  /** Tells the studio's owners and admins about a gift or grant, in the same transaction. */
+  notices?: NoticePoster | null;
   clock?: () => Date;
+  /** Overrides catalog FREE freeAuditCredits (env FREE_AUDIT_ALLOWANCE). */
+  freeAuditAllowance?: number;
+  /** Limited demo experience is available on this server (separate from Early Access). */
+  /** Per-plan hosted-AI terms (AI_PLAN_TERMS), shown on the pricing page. */
+  aiTerms?: AiTermsOverrides;
+  demoEnabled?: boolean;
+  /** How long startDemo() lasts when demo is enabled. */
+  demoDurationDays?: number;
 }
 
 export type BillingNotice =
@@ -171,16 +187,23 @@ export class BillingService {
         mode: stripe?.mode ?? null,
         portal: stripe !== null && account.stripeCustomerId !== null,
       },
-      plans: PLANS.map((plan) => ({
-        id: plan.id,
-        name: plan.name,
-        priceUsdMonthly: plan.priceUsdMonthly,
-        monthlyCredits: plan.monthlyCredits,
-        summary: plan.summary,
-        highlights: [...plan.highlights],
-        limits: { ...plan.limits },
-        purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
-      })),
+      plans: PLANS.map((plan) => {
+        const freeAuditAllowance = this.options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
+        const resolved = entitlementsForPlan(plan.id, {
+          freeAuditAllowance:
+            plan.id === 'FREE' ? freeAuditAllowance : plan.limits.freeAuditCredits,
+        });
+        return {
+          id: plan.id,
+          name: plan.name,
+          priceUsdMonthly: plan.priceUsdMonthly,
+          monthlyCredits: plan.monthlyCredits,
+          summary: plan.summary,
+          highlights: [...plan.highlights],
+          limits: { ...resolved.limits },
+          purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
+        };
+      }),
       packs: TOP_UP_PACKS.filter((pack): pack is typeof pack & { id: CreditPackId } =>
         (CREDIT_PACKS as readonly string[]).includes(pack.id),
       ).map((pack) => ({
@@ -207,7 +230,78 @@ export class BillingService {
       })(),
       gifts: { enabled: stripe !== null, months: [...GIFT_PLAN_MONTHS] },
       staffAccess: staff,
+      freeAudit: {
+        remaining: account.freeAuditCreditsRemaining,
+        granted: account.freeAuditCreditsGranted,
+      },
+      demo: account.demoUntil !== null && account.demoUntil > now,
     };
+  }
+
+  /** Public plan catalog for pricing and unlock screens — no studio secrets. */
+  catalog(): BillingCatalogDto {
+    const stripe = this.options.stripe;
+    const prices = this.options.prices;
+    const purchasable: PublicCatalogPurchasable = {};
+    if (stripe !== null) {
+      for (const plan of PLANS) {
+        if (plan.id !== 'FREE' && prices[plan.id]) purchasable[plan.id] = true;
+      }
+      for (const pack of TOP_UP_PACKS) {
+        if (
+          (CREDIT_PACKS as readonly string[]).includes(pack.id) &&
+          prices[pack.id as CreditPackId]
+        ) {
+          purchasable[pack.id as CreditPackId] = true;
+        }
+      }
+    }
+    return buildPublicCatalog({
+      purchasable,
+      freeAuditAllowance: this.options.freeAuditAllowance,
+      demoEnabled: this.options.demoEnabled,
+      ...(this.options.aiTerms ? { aiTerms: this.options.aiTerms } : {}),
+    });
+  }
+
+  /**
+   * Starts the limited demo overlay on this studio. Does not replace Early Access / invite-only.
+   * Tight Market and AI caps come from entitlementsForPlan(..., { demo: true }).
+   */
+  async startDemo(
+    ctx: BillingMemberContext,
+    request: RequestMeta = {},
+  ): Promise<{ demoUntil: string }> {
+    await this.authorizer.assertAllowed(ctx, 'billing.manage');
+    if (!this.options.demoEnabled) {
+      throw new AppError(
+        'provider_unavailable',
+        'The limited demo is not available on this server.',
+      );
+    }
+    const days = this.options.demoDurationDays ?? 7;
+    const now = this.clock();
+    const demoUntil = new Date(now.getTime() + days * DAY_MS);
+    await withTenant(this.db, ctx.org.id, async (tx) => {
+      await this.credits.lock(tx, ctx.org.id);
+      await tx.billingAccount.update({
+        where: { orgId: ctx.org.id },
+        data: { demoUntil },
+      });
+      await this.audit.record(
+        {
+          orgId: ctx.org.id,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'billing.demo_started',
+          targetType: 'organization',
+          targetId: ctx.org.id,
+          metadata: { demoUntil: demoUntil.toISOString(), days },
+          request,
+        },
+        tx,
+      );
+    });
+    return { demoUntil: demoUntil.toISOString() };
   }
 
   /**
@@ -216,8 +310,9 @@ export class BillingService {
    */
   async limitsForUser(userId: string): Promise<{ plan: BillingPlan; limits: PlanLimits }> {
     const now = this.clock();
+    const freeAuditAllowance = this.options.freeAuditAllowance ?? DEFAULT_FREE_AUDIT_CREDITS;
     if (await this.options.staff?.isStaffUser(userId)) {
-      return { plan: 'STUDIO_PRO', limits: planById('STUDIO_PRO').limits };
+      return entitlementsForPlan('STUDIO_PRO');
     }
     const memberships = await this.db.membership.findMany({
       where: { userId },
@@ -225,16 +320,25 @@ export class BillingService {
       take: 50,
     });
     let best: BillingPlan = 'FREE';
+    let demo = false;
     for (const { orgId } of memberships) {
-      const plan = await withTenant(this.db, orgId, async (tx) => {
+      const row = await withTenant(this.db, orgId, async (tx) => {
         const account = await tx.billingAccount.findUnique({ where: { orgId } });
-        if (!account) return 'FREE' as const;
+        if (!account) return { plan: 'FREE' as const, demo: false };
         const comp = await tx.compPlan.findUnique({ where: { orgId } });
-        return effectivePlan({ ...account, comp }, now);
+        return {
+          plan: effectivePlan({ ...account, comp }, now),
+          demo: account.demoUntil !== null && account.demoUntil > now,
+        };
       });
-      if (PLAN_RANK[plan] > PLAN_RANK[best]) best = plan;
+      if (PLAN_RANK[row.plan] > PLAN_RANK[best]) best = row.plan;
+      if (row.demo) demo = true;
     }
-    return { plan: best, limits: planById(best).limits };
+    return entitlementsForPlan(best, {
+      demo,
+      freeAuditAllowance:
+        best === 'FREE' ? freeAuditAllowance : planById(best).limits.freeAuditCredits,
+    });
   }
 
   /** The owner's saved cards, from Stripe. Never stored here. */
@@ -291,7 +395,7 @@ export class BillingService {
     if (account.frozenAt) {
       throw new AppError(
         'forbidden',
-        'Billing is on hold for this studio. Contact ShipLua support.',
+        'Billing is on hold for this studio. Contact shipLua support.',
       );
     }
     const since = new Date(this.clock().getTime() - DAY_MS);
@@ -452,7 +556,7 @@ export class BillingService {
     if (account.frozenAt) {
       throw new AppError(
         'forbidden',
-        'Billing is on hold for this studio. Contact ShipLua support.',
+        'Billing is on hold for this studio. Contact shipLua support.',
       );
     }
     const customer = await this.ensureCustomer(ctx, account, ownerEmail);
@@ -556,6 +660,15 @@ export class BillingService {
           },
           tx,
         );
+        await this.options.notices?.(
+          tx,
+          { orgId },
+          {
+            kind: 'GIFT',
+            title: `${found.credits} credits added`,
+            body: `A beta code added ${found.credits} credits to ${ctx.org.name}. They expire on ${expiresAt.toISOString().slice(0, 10)}.`,
+          },
+        );
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -640,6 +753,21 @@ export class BillingService {
           request,
         },
         tx,
+      );
+      await this.options.notices?.(
+        tx,
+        { orgId },
+        result.kind === 'plan'
+          ? {
+              kind: 'GIFT',
+              title: `Gift: ${planById(result.plan).name}`,
+              body: `${source} upgraded ${ctx.org.name} to ${planById(result.plan).name} until ${result.until.slice(0, 10)}.`,
+            }
+          : {
+              kind: 'GIFT',
+              title: `Gift: ${result.credits} credits`,
+              body: `${source} added ${result.credits} credits to ${ctx.org.name}. They expire on ${result.expiresAt.slice(0, 10)}.`,
+            },
       );
       return result;
     });
@@ -1039,15 +1167,20 @@ export class BillingService {
     account: BillingAccount,
     email: string,
   ): Promise<string> {
-    if (account.stripeCustomerId) return account.stripeCustomerId;
-    const created = await this.requireStripe().createCustomer({
+    const stripe = this.requireStripe();
+    const stored = account.stripeCustomerId;
+    // A customer deleted on Stripe, or made in the other mode, answers resource_missing: make a
+    // new one (with a fresh idempotency key, or Stripe would hand back the missing one).
+    if (stored && (!stripe.customerExists || (await stripe.customerExists(stored)))) return stored;
+    const created = await stripe.createCustomer({
       orgId: ctx.org.id,
       name: ctx.org.name,
       email,
+      ...(stored ? { attempt: String(this.clock().getTime()) } : {}),
     });
     // Stripe's idempotency key makes a concurrent second call return the same customer.
     await this.db.billingAccount.updateMany({
-      where: { orgId: ctx.org.id, stripeCustomerId: null },
+      where: { orgId: ctx.org.id, stripeCustomerId: stored },
       data: { stripeCustomerId: created.id },
     });
     return created.id;

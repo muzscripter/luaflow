@@ -5,6 +5,9 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { DeltaBadge, type DeltaBadgeProps } from './delta-badge';
 import { Hint } from './hint';
+import { MetricIcon } from './metric-icon';
+import type { MetricFamily } from './metric-meta';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 import { Spark } from './spark';
 import type { DashState } from './state';
@@ -12,10 +15,13 @@ import type { DashState } from './state';
 export const TENTATIVE_HINT = 'Roblox marks some recent points as projected';
 
 export interface KpiProps {
-  label: string;
+  /** Short name for the tile; may include a “what this means” tip. */
+  label: ReactNode;
   /** Already formatted, e.g. "1,204" or "2.3%". */
   value: ReactNode;
   delta?: DeltaBadgeProps;
+  /** Metric family: adds a coloured icon chip before the label. */
+  family?: MetricFamily | undefined;
   /** Recent values for a small trend line. */
   spark?: readonly number[];
   /** Index in `spark` from which points are projected. */
@@ -61,6 +67,7 @@ function KpiBody(props: KpiProps) {
     label,
     value,
     delta,
+    family,
     spark,
     sparkTentativeFrom,
     tentative,
@@ -69,11 +76,14 @@ function KpiBody(props: KpiProps) {
   } = props;
   return (
     <>
-      <span className="block truncate text-2xs font-medium text-fg-3">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 text-2xs font-medium text-fg-3">
+        <MetricIcon family={family} />
+        <span className="min-w-0">{label}</span>
+      </span>
       {state === 'loading' ? (
-        <span className="mt-1.5 block" role="status" aria-label={`Loading ${label}`}>
+        <LoadingRegion as="span" silent label="Loading metric" className="mt-1.5 block">
           <Skeleton className="h-6 w-20" />
-        </span>
+        </LoadingRegion>
       ) : state === 'ready' ? (
         <>
           <span className="mt-0.5 flex min-w-0 items-baseline gap-2">

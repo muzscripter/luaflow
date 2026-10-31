@@ -1,9 +1,20 @@
-import { AlertTriangle, Lock, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Inbox, Lock, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { CardSpotlight } from '@/components/ui/card-spotlight';
+import { Button } from '@/components/ui/button';
+import { ErrorReference } from './error-reference';
+import { InlineEmpty } from '@/components/dash/empty';
 import { cn } from '@/lib/cn';
 
-/** Standard page states. Every data view renders exactly one of these or its content. */
+export { DemoDataBadge } from './demo-data-badge';
+export { InlineEmpty, Unavailable as UnavailableState } from '@/components/dash/empty';
+export { Skeleton } from '@/components/ui/skeleton';
+export { LoadingRegion } from './loading-region';
+
+/**
+ * The single public API for data-view states: LoadingState (full-page spinner only), Skeleton in a
+ * LoadingRegion (areas with a known shape), EmptyState (`page` | `inline`), ErrorState and
+ * UnavailableState (neutral). Every data view renders exactly one of these or its content.
+ */
 
 export function LoadingState({
   label = 'Loading…',
@@ -27,68 +38,84 @@ export function LoadingState({
   );
 }
 
+/**
+ * Nothing here yet. `page` (default) fills an empty view: no box, an icon, one sentence and one
+ * secondary action. `inline` is the compact left-aligned line for inside a chart or list.
+ */
 export function EmptyState({
   title,
-  icon: Icon,
+  icon: Icon = Inbox,
   children,
   action,
   className,
+  variant = 'page',
 }: {
   title: string;
   icon?: LucideIcon;
   children?: ReactNode;
   action?: ReactNode;
   className?: string;
+  variant?: 'page' | 'inline';
 }) {
-  // A spotlight card: a soft light and a field of dots follow the pointer, so an empty view
-  // still feels alive. Content sits above the light (relative z-20), as in the source.
+  if (variant === 'inline') {
+    return (
+      <InlineEmpty
+        icon={Icon}
+        title={title}
+        detail={children}
+        action={action}
+        className={className}
+      />
+    );
+  }
   return (
-    <CardSpotlight
-      radius={280}
-      className={cn(
-        'flex flex-col items-center overflow-hidden rounded-xl bg-bg-subtle px-6 py-12 text-center shadow-panel',
-        className,
-      )}
-    >
-      {Icon ? (
-        <div className="relative z-20 mb-4 flex size-10 items-center justify-center rounded-lg bg-surface-2 shadow-panel">
-          <Icon className="size-4.5 text-accent" aria-hidden />
-        </div>
-      ) : null}
-      <h2 className="relative z-20 text-sm font-medium text-fg">{title}</h2>
+    <div className={cn('flex flex-col items-center px-6 py-12 text-center', className)}>
+      <Icon className="mb-3 size-5 text-fg-3" aria-hidden />
+      <h2 className="text-sm font-medium text-fg">{title}</h2>
       {children ? (
-        <div className="relative z-20 mt-1.5 max-w-sm text-sm leading-6 text-fg-3">{children}</div>
+        <div className="mt-1.5 max-w-sm text-sm leading-6 text-fg-3">{children}</div>
       ) : null}
-      {action ? <div className="relative z-20 mt-5">{action}</div> : null}
-    </CardSpotlight>
+      {action ? <div className="mt-5">{action}</div> : null}
+    </div>
   );
 }
 
+export const ERROR_DEFAULT_TITLE = 'Couldn’t load this. Try again';
+
+/**
+ * Something failed. Centered, neutral surface in every theme (only the icon is danger). With
+ * `onRetry` it shows a Retry button; `action` replaces it.
+ */
 export function ErrorState({
-  title = 'Something went wrong',
+  title = ERROR_DEFAULT_TITLE,
   children,
   requestId,
   action,
+  onRetry,
 }: {
   title?: string;
   children?: ReactNode;
   requestId?: string | undefined;
   action?: ReactNode;
+  onRetry?: () => void;
 }) {
+  const actions =
+    action ??
+    (onRetry ? (
+      <Button size="sm" variant="secondary" onClick={onRetry}>
+        Retry
+      </Button>
+    ) : null);
   return (
     <div
       role="alert"
-      className="flex gap-3 rounded-lg border border-danger/30 bg-danger/[0.06] p-5"
+      className="mx-auto flex max-w-md flex-col items-center px-6 py-12 text-center"
     >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-      <div className="min-w-0">
-        <h2 className="text-sm font-medium text-fg">{title}</h2>
-        {children ? <div className="mt-1 text-sm text-fg-2">{children}</div> : null}
-        {requestId ? (
-          <p className="mt-2 font-mono text-2xs text-fg-3">Reference {requestId}</p>
-        ) : null}
-        {action ? <div className="mt-3">{action}</div> : null}
-      </div>
+      <AlertTriangle className="mb-3 size-5 text-danger" aria-hidden />
+      <h2 className="text-sm font-medium text-fg">{title}</h2>
+      {children ? <div className="mt-1.5 text-sm leading-6 text-fg-2">{children}</div> : null}
+      {requestId ? <ErrorReference requestId={requestId} /> : null}
+      {actions ? <div className="mt-5">{actions}</div> : null}
     </div>
   );
 }
@@ -104,15 +131,5 @@ export function PermissionDeniedState({ action }: { action: string }) {
         </p>
       </div>
     </div>
-  );
-}
-
-/** Shown wherever data comes from a mock adapter or sample, never live Roblox data. */
-export function DemoDataBadge({ label = 'Sample data' }: { label?: string }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-accent/[0.08] px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent)_25%,transparent)]">
-      <span className="size-1 rounded-full bg-accent" aria-hidden />
-      {label}
-    </span>
   );
 }

@@ -41,7 +41,8 @@ export function UploadAudit({
   const canReview = can('audit.ai_review');
   const usage = useAiReviewUsage(org.id, canReview);
   const left = usage.data ? Math.max(0, usage.data.limit - usage.data.used) : 0;
-  const offerReview = canReview && usage.data?.available === true && left > 0;
+  const freeLeft = usage.data?.freeAudit.remaining ?? 0;
+  const offerReview = canReview && usage.data?.available === true && (left > 0 || freeLeft > 0);
   const [aiReview, setAiReview] = useState(false);
   // Sending code to the AI provider is opt-in; the choice is remembered on this browser.
   useEffect(() => {
@@ -107,7 +108,7 @@ export function UploadAudit({
       setState({
         kind: 'error',
         title: 'Use “Choose folder” for folders',
-        message: 'Browsers only let ShipLua read a folder you pick with the folder button.',
+        message: 'Browsers only let shipLua read a folder you pick with the folder button.',
       });
       return;
     }
@@ -207,8 +208,11 @@ export function UploadAudit({
             <span className="block text-sm text-fg">Also have AI review the riskiest scripts</span>
             <span className="mt-0.5 block text-xs text-fg-3">
               Server scripts that handle remotes, saves, purchases or per-frame work are sent to
-              Claude with secrets masked, kept encrypted until the review ends, then erased. {left}{' '}
-              of {usage.data?.limit} left this month.
+              Claude with secrets masked, kept encrypted until the review ends, then erased.{' '}
+              {freeLeft > 0
+                ? `${freeLeft} free AI review${freeLeft === 1 ? '' : 's'} left on this studio.`
+                : null}{' '}
+              {left} of {usage.data?.limit} monthly reviews left.
             </span>
           </span>
         </label>

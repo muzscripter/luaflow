@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * ShipLua design tokens.
+ * shipLua design tokens.
  * Zinc neutrals carry the interface. One cool accent marks focus, links and the single data
  * series in charts; it never decorates. Green, amber and red are reserved for real states, and
  * severity has its own muted scale so a finding level never reads as brand colour.
@@ -29,16 +29,26 @@
   --color-fg-3: #71717a;
   --color-fg-4: #52525b;
   --color-accent: #93a4f4;
+  /* Ring on a picked card: neutral, so it never reads as brand or warning. */
+  --color-selected-ring: #e4e4ec;
   /* The homepage's cobalt. Only for the primary AI action, the composer focus and its one glow. */
   --color-brand: #2f5bff;
   --color-brand-hover: #4a70ff;
   --color-ok: #4cb782;
-  --color-warn: #d9a441;
+  --color-warn: #eb9f86;
   --color-danger: #e5625e;
+
+  /* Status colours for progress, deadlines and callouts. They alias palette tokens, so each theme's
+     override of ok/accent/danger/sev-high/warn carries through. No yellow. */
+  --color-status-done: var(--color-ok);
+  --color-status-active: var(--color-accent);
+  --color-status-blocked: var(--color-sev-high);
+  --color-status-overdue: var(--color-danger);
+  --color-status-warn: var(--color-warn);
 
   --color-sev-critical: #e5625e;
   --color-sev-high: #dc8a5a;
-  --color-sev-medium: #cfa64e;
+  --color-sev-medium: #e8b4a0;
   --color-sev-low: #8394bd;
   --color-sev-info: #71717a;
 
@@ -112,6 +122,9 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
+    /* Decorative backgrounds (auth, pricing, home) must never widen the page on phones. clip,
+       unlike hidden, keeps position: sticky working. */
+    overflow-x: clip;
     background-color: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
@@ -127,6 +140,28 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+  /*
+   * One hover language for everything interactive. These sit in the base layer, so a component's
+   * own hover or transition classes (utilities) always win; the link rules out-rank preflight's
+   * `a { text-decoration: inherit }`.
+   *  - Colour changes ease instead of snapping.
+   *  - Underlined text links: a soft underline that turns solid, with full-strength text, on hover.
+   *  - Disclosure rows (<summary>): brighten on hover like the rest of the UI.
+   */
+  :where(a, button, summary, [role='button'], [role='tab']) {
+    transition-property: color, background-color, border-color, text-decoration-color, box-shadow;
+    transition-duration: 150ms;
+  }
+  a.underline {
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  }
+  a.underline:hover {
+    color: var(--color-fg);
+    text-decoration-color: currentColor;
+  }
+  summary:hover {
+    color: var(--color-fg);
   }
   code,
   kbd,
@@ -146,17 +181,36 @@
 }
 
 @layer components {
+  /*
+   * Touch target: the visible control keeps its size; on coarse pointers an invisible 44px
+   * square (spacing token x 11) centred on it takes the taps. Used by Button size=icon.
+   */
+  .touch-hit {
+    position: relative;
+  }
+  @media (pointer: coarse) {
+    .touch-hit::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, calc(var(--spacing) * 11));
+      height: max(100%, calc(var(--spacing) * 11));
+      transform: translate(-50%, -50%);
+    }
+  }
+
   /* Type scale. Headings are Geist at medium weights with tight tracking; mono is for code only. */
   .t-display {
     font-family: var(--font-display);
-    font-size: clamp(2.5rem, 5.2vw, 3.75rem);
+    font-size: clamp(2.25rem, 4.5vw, 3.5rem); /* ~56px */
     line-height: 1.04;
     font-weight: 600;
     letter-spacing: -0.042em;
   }
   .t-h2 {
     font-family: var(--font-display);
-    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem); /* ~40px */
     line-height: 1.12;
     font-weight: 600;
     letter-spacing: -0.032em;
@@ -168,7 +222,7 @@
     letter-spacing: -0.012em;
   }
   .t-lead {
-    font-size: 1.0625rem;
+    font-size: 1rem; /* 16px — smaller than display/hero */
     line-height: 1.65;
     color: var(--color-fg-2);
   }
@@ -180,6 +234,10 @@
   }
   .hairline {
     box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  /* Docs sit in a wider column than the default prose measure. */
+  .docs-copy :is(.max-w-3xl) {
+    max-width: none;
   }
   .scrollbar-thin {
     scrollbar-width: thin;
@@ -269,13 +327,14 @@
 :root {
   --code-keyword: rgb(196 181 253 / 0.8);
   --code-string: #a5c8a0;
-  --code-number: #d8b98a;
+  --code-number: #e3a98f;
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
   /* The homepage's look: near-black zinc, one cobalt glow at the top of the page, a little
-     grain, and cards lit along their top edge. */
+     grain, and cards lit along their top edge. Secondary text is lifted so small labels clear
+     WCAG AA on the page background. */
   --color-frame: #050506;
   --color-bg: #09090b;
   --color-bg-subtle: #0d0d10;
@@ -285,9 +344,9 @@ html[data-theme='dark'] {
   --color-line: #222226;
   --color-line-strong: #2e2e33;
   --color-fg: #f4f4f5;
-  --color-fg-2: #a1a1aa;
-  --color-fg-3: #71717a;
-  --color-fg-4: #52525b;
+  --color-fg-2: #c8c8d0;
+  --color-fg-3: #a3a3ad;
+  --color-fg-4: #8b8b96;
   --color-accent: #93a4f4;
   --color-chart-grid: #1c1c21;
   --color-chart-dash: #34343b;
@@ -311,23 +370,24 @@ html[data-theme='light'] {
   --color-tip: #111421;
   --code-keyword: #6d4fd8;
   --code-string: #3c7a35;
-  --code-number: #9a6412;
+  --code-number: #b4532a;
   --color-tip-fg: #ffffff;
   --color-line: #e1e7f7;
   --color-line-strong: #c7d1ef;
   --color-fg: #0b1437;
-  --color-fg-2: #3a4566;
-  --color-fg-3: #5d6888;
-  --color-fg-4: #95a0bf;
+  --color-fg-2: #2c3658;
+  --color-fg-3: #3e4b6e;
+  --color-fg-4: #5c6888;
   --color-accent: #2f5bff;
+  --color-selected-ring: #0b1437;
   --color-brand: #2f5bff;
   --color-brand-hover: #2148e6;
   --color-ok: #17905a;
-  --color-warn: #a86d10;
+  --color-warn: #9a5806;
   --color-danger: #d23d38;
   --color-sev-critical: #d23d38;
   --color-sev-high: #c4622c;
-  --color-sev-medium: #a87b14;
+  --color-sev-medium: #8f3f6b;
   --color-sev-low: #4d63a8;
   --color-sev-info: #697085;
   --color-chart-1: #3d5be3;
@@ -362,6 +422,28 @@ html[data-theme='light'] ::selection {
   background: rgb(47 91 255 / 0.18);
 }
 
+/*
+ * Native <select> popups ignore an inherited text colour and paint a light menu. In dark mode
+ * that menu is white while the option text stays light, so it is unreadable. Fixed option colours
+ * also avoid .app-panel's washed --color-surface, which would open as a light list with light text.
+ */
+html[data-theme='dark'] select {
+  color-scheme: dark;
+}
+html[data-theme='dark'] select option,
+html[data-theme='dark'] select optgroup {
+  background-color: #111114;
+  color: #f4f4f5;
+}
+html[data-theme='light'] select {
+  color-scheme: light;
+}
+html[data-theme='light'] select option,
+html[data-theme='light'] select optgroup {
+  background-color: #ffffff;
+  color: #0b1437;
+}
+
 @layer components {
   /*
    * Raised panels in the dashboard are glass: the surface colour with a faint cool sheen from the
@@ -381,14 +463,14 @@ html[data-theme='light'] ::selection {
     background: var(--aura, none);
     z-index: -1;
   }
-  /* Fade the light out by masking, not by painting the page colour over it, so the page's
-     grain carries straight through and there is no seam where the light ends. */
+  /* Fade the light out by masking, not by painting the page colour over it, so
+     there is no seam where the light ends. */
   .app-aura {
     mask-image: linear-gradient(180deg, black 35%, transparent);
   }
 }
 
-/* Light running along the Roblox to ShipLua line while a game waits to connect. */
+/* Light running along the Roblox to shipLua line while a game waits to connect. */
 .connect-beam {
   left: calc(50% - 1rem);
   background: linear-gradient(90deg, transparent, var(--color-brand), transparent);
@@ -435,17 +517,17 @@ html[data-theme='light'] ::selection {
 @layer components {
   .t-hero {
     font-family: var(--font-display);
-    font-size: clamp(2.5rem, 5.2vw, 4.25rem);
-    line-height: 1;
-    font-weight: 700;
-    letter-spacing: -0.05em;
-  }
-  .t-hero-2 {
-    font-family: var(--font-display);
-    font-size: clamp(1.9rem, 3.8vw, 3.25rem);
+    font-size: clamp(2.25rem, 4.8vw, 3.5rem); /* ~56px display */
     line-height: 1.05;
     font-weight: 700;
     letter-spacing: -0.045em;
+  }
+  .t-hero-2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3.4vw, 2.5rem); /* ~40px section */
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.04em;
   }
   /*
    * Light behind sections. Stacked radial gradients instead of one blurred blob: smoother
@@ -533,37 +615,11 @@ html[data-theme='light'] ::selection {
   }
 }
 
-/* Marketing site: sections rise into place once, the first time they scroll in. The hidden state
-   only applies after RevealObserver has started (html[data-reveal]), so without JavaScript or with
-   reduced motion everything is simply visible. Nothing runs while scrolling. */
-@media (prefers-reduced-motion: no-preference) {
-  html[data-reveal] .site-reveal:not([data-shown]) {
-    opacity: 0;
-    filter: blur(8px);
-    transform: translateY(64px) scale(0.96);
-  }
-  html[data-reveal] .site-reveal {
-    transition:
-      opacity 0.9s var(--ease-out),
-      filter 0.9s var(--ease-out),
-      transform 1.1s var(--ease-smooth);
-  }
-}
-/* With reduced motion, sections still fade in, without moving. */
-@media (prefers-reduced-motion: reduce) {
-  html[data-reveal] .site-reveal:not([data-shown]),
-  html[data-reveal] .site-stagger:not([data-shown]) > * {
-    opacity: 0;
-  }
-  html[data-reveal] .site-reveal,
-  html[data-reveal] .site-stagger > * {
-    transition: opacity 0.6s ease-out;
-  }
-}
+/* Marketing sections used to stay invisible until they scrolled into view. A full-page view then
+   showed a tall blank gap, and feature grids showed as empty grey blocks. Content stays visible. */
 
 /* Hero entrance: the app frame rises into place, then its pieces arrive in order (site-hero-step
-   with an inline animation-delay), and the chart line draws itself. Children of a .site-stagger
-   block follow one another when it scrolls in. All of it is skipped with reduced motion. */
+   with an inline animation-delay), and the chart line draws itself. Skipped with reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .site-hero-rise {
     animation: site-hero-rise 1.1s var(--ease-out) 0.2s both;
@@ -593,18 +649,6 @@ html[data-theme='light'] ::selection {
     .site-reveal:not([data-shown])
     :is(.site-bar-grow, .site-col-grow, .site-chart-line, .site-chart-fill) {
     animation-play-state: paused;
-  }
-  html[data-reveal] .site-stagger:not([data-shown]) > * {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(48px) scale(0.95);
-  }
-  html[data-reveal] .site-stagger > * {
-    transition:
-      opacity 0.8s var(--ease-out),
-      filter 0.8s var(--ease-out),
-      transform 1s var(--ease-smooth);
-    transition-delay: calc(min(var(--i, 0), 8) * 80ms);
   }
 }
 
@@ -792,6 +836,11 @@ html[data-theme='light'] ::selection {
     animation-play-state: paused;
   }
 }
+/* Set by OffscreenPause: decorations scrolled out of view stop animating. */
+[data-offscreen],
+[data-offscreen] * {
+  animation-play-state: paused !important;
+}
 @keyframes site-marquee {
   from {
     transform: translate3d(0, 0, 0);
@@ -810,22 +859,18 @@ html[data-theme='light'] .btn-primary:hover {
   background-color: var(--color-brand-hover);
 }
 
-/* Light theme: the frame is ShipLua blue and the sidebar reads white on it. */
-html[data-theme='light'] .app-frame {
-  background: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+/* The sidebar and frame follow the same html[data-theme] as the page panel (--color-frame). */
+
+/*
+ * Leftover native <select> popups. Do not paint option text with the theme foreground: on Linux
+ * the menu stays white and light text disappears. color-scheme asks the OS list to follow the
+ * theme. The app Select draws its own menu in surface and foreground tokens.
+ */
+html[data-theme='light'] select {
+  color-scheme: light;
 }
-html[data-theme='light'] .app-sidebar {
-  --color-fg: #ffffff;
-  --color-fg-2: rgb(255 255 255 / 0.86);
-  --color-fg-3: rgb(255 255 255 / 0.72);
-  --color-fg-4: rgb(255 255 255 / 0.55);
-  --color-accent: #ffffff;
-  --color-bg-subtle: rgb(255 255 255 / 0.1);
-  --color-surface: rgb(255 255 255 / 0.12);
-  --color-surface-2: rgb(255 255 255 / 0.16);
-  --color-surface-3: rgb(255 255 255 / 0.22);
-  --color-line: rgb(255 255 255 / 0.2);
-  --color-line-strong: rgb(255 255 255 / 0.3);
+html[data-theme='dark'] select {
+  color-scheme: dark;
 }
 
 /* Menus, popovers and tooltips open with a short fade and scale from their trigger, and close
@@ -840,6 +885,37 @@ html[data-theme='light'] .app-sidebar {
   [data-radix-popper-content-wrapper] > [data-state='closed'] {
     transform-origin: var(--radix-popper-transform-origin);
     animation: pop-out 120ms ease-in forwards;
+  }
+}
+/* Dialogs: the centred card pops in and out (its position uses the translate property, so
+   transform is free) and the overlay fades. Popover dialogs already pop through their wrapper;
+   sheets (data-sheet) keep their own edge placement. */
+@media (prefers-reduced-motion: no-preference) {
+  [role='dialog'][data-state='open']:not([data-radix-popper-content-wrapper] > *, [data-sheet]),
+  [role='alertdialog'][data-state='open'] {
+    transform-origin: top center;
+    animation: pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [role='dialog'][data-state='closed']:not([data-radix-popper-content-wrapper] > *, [data-sheet]),
+  [role='alertdialog'][data-state='closed'] {
+    transform-origin: top center;
+    animation: pop-out 120ms ease-in forwards;
+  }
+  [data-dialog-overlay][data-state='open'] {
+    animation: overlay-in 160ms ease-out;
+  }
+  [data-dialog-overlay][data-state='closed'] {
+    animation: overlay-out 120ms ease-in forwards;
+  }
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes overlay-out {
+  to {
+    opacity: 0;
   }
 }
 @keyframes pop-in {
@@ -861,28 +937,140 @@ html[data-browser='brave'] .site-stagger > * {
   filter: none !important;
 }
 
+/* BlurFade: fades and slides on the compositor; the blur only where it is cheap. */
+.site-blur-fade {
+  transition:
+    opacity var(--bf-duration) ease-out var(--bf-delay),
+    transform var(--bf-duration) ease-out var(--bf-delay),
+    filter var(--bf-duration) ease-out var(--bf-delay);
+}
+.site-blur-fade[data-shown] {
+  opacity: 1;
+}
+.site-blur-fade:not([data-shown]) {
+  opacity: 0;
+  transform: translate3d(var(--bf-x), var(--bf-y), 0);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-browser='brave']) .site-blur-fade:not([data-shown]) {
+    filter: blur(var(--bf-blur));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-blur-fade {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none;
+  }
+}
+
 /*
- * The inbox look, everywhere in the dashboard: one grainy page with the blue light at the top,
+ * Phones, tablets, Brave and reduced motion: backdrop blurs, blend modes and endless decorative
+ * loops cost the most to paint there, so the marketing pages drop them. Surfaces that relied on
+ * the blur for contrast (the header) get a near-solid fill instead. Desktop is unchanged.
+ */
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .site-root [class*='backdrop-blur'],
+  .site-root [class*='backdrop-saturate'] {
+    backdrop-filter: none !important;
+  }
+  .site-root .site-header-glass {
+    background-color: rgb(9 9 11 / 0.96);
+  }
+  .site-root .site-grain {
+    display: none;
+  }
+  .site-root .animate-drift {
+    animation: none;
+  }
+}
+html[data-browser='brave'] .site-root [class*='backdrop-blur'],
+html[data-browser='brave'] .site-root [class*='backdrop-saturate'] {
+  backdrop-filter: none !important;
+}
+html[data-browser='brave'] .site-root .site-header-glass {
+  background-color: rgb(9 9 11 / 0.96);
+}
+html[data-browser='brave'] .site-root .site-grain {
+  mix-blend-mode: normal;
+}
+
+/*
+ * The inbox look, everywhere in the dashboard: one flat page with the blue light at the top,
  * and panels that are a faint translucent tint over it instead of solid slabs, like the
  * Experiments and Remote configs previews. The page panel and the frame (behind the sidebar)
- * carry the grain; inside the panel, surfaces become see-through. Menus and dialogs are portaled
+ * are flat; inside the panel, surfaces become see-through. Menus and dialogs are portaled
  * out of the panel, so they keep their solid colours.
  */
-.app-noise {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+/* Classic blue: the light theme with the original blue frame and a white-on-blue sidebar. */
+html[data-palette='classic'] .app-frame {
+  background-image: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
 }
-html[data-theme='light'] .app-noise:not(.app-frame) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.15 0 0 0 0 0.4 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+html[data-palette='classic'] .app-sidebar {
+  --color-fg: #ffffff;
+  --color-fg-2: #ffffff;
+  --color-fg-3: rgb(255 255 255 / 0.9);
+  --color-fg-4: rgb(255 255 255 / 0.55);
+  --color-accent: #ffffff;
+  --color-bg-subtle: rgb(255 255 255 / 0.1);
+  --color-surface: rgb(255 255 255 / 0.12);
+  --color-surface-2: rgb(255 255 255 / 0.16);
+  --color-surface-3: rgb(255 255 255 / 0.22);
+  --color-line: rgb(255 255 255 / 0.2);
+  --color-line-strong: rgb(255 255 255 / 0.3);
 }
-html[data-theme='light'] .app-frame.app-noise {
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+/* Active item: a stronger tint and a 2px white bar, so it reads on the cobalt. */
+html[data-palette='classic'] .app-sidebar a[aria-current='page'] {
+  background-color: rgb(255 255 255 / 0.24);
+  box-shadow: inset 2px 0 0 #ffffff;
+}
+/* Phones: the top bar carries the same gradient with white text. */
+@media (max-width: 1023.98px) {
+  html[data-palette='classic'] .app-topbar {
+    --color-fg: #ffffff;
+    --color-fg-2: #ffffff;
+    --color-fg-3: rgb(255 255 255 / 0.9);
+    --color-fg-4: rgb(255 255 255 / 0.7);
+    --color-accent: #ffffff;
+    --color-brand: #ffffff;
+    --color-surface-2: rgb(255 255 255 / 0.18);
+    --color-line: rgb(255 255 255 / 0.2);
+    background-image: linear-gradient(180deg, #2f5bff 0%, #2346dc 100%);
+  }
+}
+/* Classic: lighter-weight lines and the main action in the accent blue. */
+html[data-palette='classic'] {
+  --color-line: #dfe3ee;
+  --color-line-strong: #c9cfdd;
+}
+html[data-palette='classic'] .btn-primary {
+  background-color: #2f5bff;
+  color: #fff;
+}
+html[data-palette='classic'] .btn-primary:hover {
+  background-color: #2346dc;
+}
+/* On the cobalt sidebar and phone top bar --color-fg is white, so the main action is a white
+   button with blue text (about 6.6:1), never white on white. */
+html[data-palette='classic'] :is(.app-sidebar, .app-topbar) .btn-primary {
+  background-color: #fff;
+  color: #2346dc;
+}
+html[data-palette='classic'] :is(.app-sidebar, .app-topbar) .btn-primary:hover {
+  background-color: rgb(255 255 255 / 0.9);
+}
+html[data-palette='classic'] .tab-pill {
+  background-color: var(--color-surface-2);
 }
 html[data-theme='dark'] .app-panel {
   --color-bg-subtle: rgb(255 255 255 / 0.018);
   --color-surface: rgb(255 255 255 / 0.028);
   --glass-sheen: none;
+}
+/* Darker hairlines on the plain light theme so tile borders show; Classic keeps its own. */
+html[data-theme='light']:not([data-palette='classic']) {
+  --color-line: #d3dbf0;
+  --color-line-strong: #b9c5e8;
 }
 html[data-theme='light'] .app-panel {
   --color-bg-subtle: rgb(240 244 255 / 0.6);

@@ -1,5 +1,5 @@
 import { FlaskConical } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states';
+import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { cn } from '@/lib/cn';
 
 /*
@@ -99,7 +99,7 @@ export function ExperimentPreview() {
           ShipLua:GetVariant(player, &quot;Tutorial&quot;, &quot;Control&quot;)
         </code>
         <span>
-          Each player keeps one variant; if ShipLua is unreachable they get the default. Rolling out
+          Each player keeps one variant; if shipLua is unreachable they get the default. Rolling out
           needs an owner&rsquo;s approval.
         </span>
       </div>

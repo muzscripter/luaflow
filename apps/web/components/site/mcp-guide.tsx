@@ -1,5 +1,5 @@
 /*
- * Homepage: how to use the ShipLua MCP server. Three steps, the tools grouped by what they do
+ * Homepage: how to use the shipLua MCP server. Three steps, the tools grouped by what they do
  * (names exactly as the server lists them), and things to ask. Keep the names in step with
  * packages/mcp/src/tools.ts.
  */
@@ -7,7 +7,7 @@
 const STEPS = [
   {
     title: 'Make a token',
-    body: 'In ShipLua, open Settings › AI tools and create a personal token. Read tokens only read; drafting tokens can also propose work.',
+    body: 'In shipLua, open Settings › AI tools and create a personal token. Read tokens only read; drafting tokens can also propose work.',
   },
   {
     title: 'Paste one line',
@@ -26,6 +26,7 @@ export const MCP_TOOL_GROUPS = [
       'get_game_metrics',
       'get_retention',
       'get_funnel',
+      'draft_funnel',
       'query_analytics',
       'list_anomalies',
       'get_player_feedback',
@@ -38,6 +39,10 @@ export const MCP_TOOL_GROUPS = [
   {
     title: 'Plan the next one',
     tools: ['draft_event_plan', 'draft_task', 'propose_experiment', 'plan_experiment'],
+  },
+  {
+    title: 'Set up tracking',
+    tools: ['plan_funnel_setup', 'save_setup_funnel', 'get_funnel_setup_status', 'check_update'],
   },
   {
     title: 'Know your studio',
@@ -102,7 +107,7 @@ export function McpGuide() {
           ))}
         </ul>
         <p className="mt-4 text-xs leading-5 text-fg-3">
-          Tools that draft work need a drafting token and a developer role. Drafts wait in ShipLua
+          Tools that draft work need a drafting token and a developer role. Drafts wait in shipLua
           until a person accepts them. The full list is in the{' '}
           <a href="/docs/ai-tools" className="text-fg-2 underline underline-offset-4">
             AI tools docs

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { AccessBadge, AccessDetail } from '@/components/insights/access';
 import { DemoDataBadge, LoadingState, PermissionDeniedState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,15 @@ import { useSetupStatus } from '../setup-status';
 export function IntegrationPage() {
   const { project } = useExperience();
   return (
-    <SectionPage title="Integration">
+    <SectionPage
+      title="Integration"
+      description={
+        <>
+          Where this game’s numbers come from: Roblox analytics, the Studio plugin and the shipLua
+          SDK. <LearnMore href="/docs/integrations" />
+        </>
+      }
+    >
       <DataSources />
       <RobloxConnections project={project} />
       <SdkSetup />
@@ -83,7 +92,7 @@ function DataSources() {
           action={<ConnectRobloxAction row={analytics.row} />}
         >
           {analytics.row ? (
-            <AccessDetail row={analytics.row} />
+            <AccessDetail row={analytics.row} showReconnect={false} />
           ) : (
             'Players, retention, revenue and performance from Roblox’s Analytics Query API.'
           )}
@@ -109,8 +118,8 @@ function DataSources() {
             ? `Last used ${lastStudio ? timeAgo(lastStudio) : 'not yet'}. Scripts reach code reviews straight from Studio.`
             : 'Sends your scripts for code reviews and keeps this game in sync, without exporting files.'}
         </SourceRow>
-        <SourceRow title="ShipLua event SDK" status={<SdkStage />}>
-          Your own events, such as level complete or shop opened, for funnels and distributions. Set
+        <SourceRow title="shipLua event SDK" status={<SdkStage />}>
+          Your own events, such as level complete or shop opened, for funnels and player spread. Set
           it up below.
         </SourceRow>
       </ul>
@@ -129,7 +138,7 @@ function SdkStage() {
   ) : stage === 'receiving_test_events' ? (
     <Plain icon={Clock} tone="text-fg-2" label="Test events only" />
   ) : stage === 'stale' ? (
-    <Plain icon={Clock} tone="text-warn" label="No events lately" />
+    <Plain icon={Clock} tone="text-status-warn" label="No events lately" />
   ) : (
     <Plain icon={CircleDashed} tone="text-fg-2" label="Not set up" />
   );

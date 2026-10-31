@@ -1,4 +1,5 @@
 import type { RequestMeta } from '@luaflow/audit-log';
+import type { AccountErasureService } from '@luaflow/identity';
 import type { PlatformAdmin, PlatformAdminService, PlatformOpsService } from '@luaflow/billing';
 import type { ConnectionsService } from '@luaflow/connections';
 import { betaInviteEmail, type Mailer } from '@luaflow/mailer';
@@ -11,6 +12,7 @@ import {
   type AdminAuditQuery,
   type AdminRevokeConnectionRequest,
   AdminCancelSubscriptionRequestSchema,
+  AdminChangePlanRequestSchema,
   AdminCreateAccessInviteRequestSchema,
   AdminInviteOnlyRequestSchema,
   AdminMemberParamsSchema,
@@ -19,6 +21,7 @@ import {
   AdminRejectReferralRequestSchema,
   AdminRemoveMemberRequestSchema,
   type AdminCancelSubscriptionRequest,
+  type AdminChangePlanRequest,
   type AdminCreateAccessInviteRequest,
   type AdminInviteOnlyRequest,
   type AdminReferralCodeRequest,
@@ -26,18 +29,35 @@ import {
   type AdminRejectReferralRequest,
   type AdminRemoveMemberRequest,
   AdminCompPlanRequestSchema,
+  AdminDeleteUserRequestSchema,
+  AdminDeviceBanRequestSchema,
+  AdminIpBanRequestSchema,
+  AdminKickRequestSchema,
+  AdminLiftBanRequestSchema,
+  AdminMessageRequestSchema,
+  AdminResetSubscriptionRequestSchema,
+  AdminUserSessionParamsSchema,
   type AdminCompPlanRequest,
+  type AdminDeleteUserRequest,
+  type AdminDeviceBanRequest,
+  type AdminIpBanRequest,
+  type AdminKickRequest,
+  type AdminLiftBanRequest,
+  type AdminMessageRequest,
+  type AdminResetSubscriptionRequest,
   AdminCreateBetaCodeRequestSchema,
   AdminFreezeRequestSchema,
   AdminGrantCreditsRequestSchema,
   AdminHostedAiRequestSchema,
   AdminIdParamsSchema,
+  AdminAnswerFeedbackQuerySchema,
   AdminSearchQuerySchema,
   AdminSuspendRequestSchema,
   type AdminCreateBetaCodeRequest,
   type AdminFreezeRequest,
   type AdminGrantCreditsRequest,
   type AdminHostedAiRequest,
+  type AdminAnswerFeedbackQuery,
   type AdminSearchQuery,
   type AdminSuspendRequest,
 } from '@luaflow/contracts';
@@ -46,7 +66,13 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
 import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { CONNECTIONS, MAILER, PLATFORM_ADMIN, PLATFORM_OPS } from '../../common/tokens.js';
+import {
+  ACCOUNT_ERASURE,
+  CONNECTIONS,
+  MAILER,
+  PLATFORM_ADMIN,
+  PLATFORM_OPS,
+} from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const idParams = new ZodValidationPipe(AdminIdParamsSchema);
@@ -55,7 +81,7 @@ const adminRateLimit = { max: 60, timeWindow: '1 minute', keyGenerator: perIdent
 /** Money and membership changes: few per minute, so a stuck button can't fire a burst. */
 const moneyRateLimit = { max: 10, timeWindow: '1 minute', keyGenerator: perIdentityKey };
 
-/** Internal tools for the ShipLua team. Every route re-checks admin access on the server. */
+/** Internal tools for the shipLua team. Every route re-checks admin access on the server. */
 @Controller('admin')
 export class AdminController {
   constructor(
@@ -63,6 +89,7 @@ export class AdminController {
     @Inject(PLATFORM_OPS) private readonly ops: PlatformOpsService,
     @Inject(CONNECTIONS) private readonly connections: ConnectionsService,
     @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(ACCOUNT_ERASURE) private readonly erasure: AccountErasureService,
   ) {}
 
   private as(auth: RequestAuth): Promise<PlatformAdmin> {
@@ -155,6 +182,16 @@ export class AdminController {
   async ai(@Auth() auth: RequestAuth) {
     await this.as(auth);
     return this.admin.aiOperations();
+  }
+
+  @Get('ai/answer-feedback')
+  async answerFeedback(
+    @Auth() auth: RequestAuth,
+    @Query(new ZodValidationPipe(AdminAnswerFeedbackQuerySchema))
+    query: AdminAnswerFeedbackQuery,
+  ) {
+    await this.as(auth);
+    return { items: await this.admin.listAnswerFeedback(query) };
   }
 
   @Put('flags/hosted-ai')
@@ -316,12 +353,134 @@ export class AdminController {
     await this.admin.rejectReferral(admin, params.id, body, meta);
   }
 
-  // ───────────── Beta waitlist, people, integrations, audit log ─────────────
-
   @Get('users/:id')
   async user(@Auth() auth: RequestAuth, @Param(idParams) params: { id: string }) {
     await this.as(auth);
-    return { user: await this.ops.userDetail(params.id) };
+    return this.admin.userDetail(params.id);
+  }
+
+  @Post('users/:id/kick')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async kick(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminKickRequestSchema)) body: AdminKickRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.kickUser(admin, params.id, body.reason, meta);
+  }
+
+  @Post('users/:id/deletion')
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async deleteUser(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminDeleteUserRequestSchema)) body: AdminDeleteUserRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ connectionsRevoked: number }> {
+    const admin = await this.as(auth);
+    return this.erasure.erase({
+      userId: params.id,
+      confirmEmail: body.confirmEmail,
+      actorUserId: admin.userId,
+      mode: 'admin',
+      reason: body.reason,
+      request: meta,
+    });
+  }
+
+  @Post('users/:id/message')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async message(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminMessageRequestSchema)) body: AdminMessageRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.sendMessage(admin, params.id, body, meta);
+  }
+
+  @Post('users/:id/sessions/:sessionId/device-ban')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async deviceBan(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(AdminUserSessionParamsSchema))
+    params: { id: string; sessionId: string },
+    @Body(new ZodValidationPipe(AdminDeviceBanRequestSchema)) body: AdminDeviceBanRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.banDevice(admin, params.id, params.sessionId, body.reason, meta);
+  }
+
+  @Get('bans')
+  async bans(@Auth() auth: RequestAuth) {
+    await this.as(auth);
+    return { items: await this.admin.listBans() };
+  }
+
+  @Post('bans/ip')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async ipBan(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(AdminIpBanRequestSchema)) body: AdminIpBanRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.banIp(admin, body, meta);
+  }
+
+  @Post('bans/:id/lift')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async liftBan(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminLiftBanRequestSchema)) body: AdminLiftBanRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.liftBan(admin, params.id, body.reason, meta);
+  }
+
+  @Post('studios/:id/subscription/reset')
+  @HttpCode(204)
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async resetSubscription(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminResetSubscriptionRequestSchema))
+    body: AdminResetSubscriptionRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const admin = await this.as(auth);
+    await this.admin.resetSubscription(admin, params.id, body, meta);
+  }
+
+  @Put('studios/:id/subscription/plan')
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async changePlan(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminChangePlanRequestSchema)) body: AdminChangePlanRequest,
+    @Meta() meta: RequestMeta,
+  ) {
+    const admin = await this.as(auth);
+    return this.admin.changeSubscriptionPlan(admin, params.id, body, meta);
+  }
+
+  // ───────────── Beta waitlist, integrations, audit log ─────────────
+
+  @Get('users/:id/connections')
+  async userConnections(@Auth() auth: RequestAuth, @Param(idParams) params: { id: string }) {
+    await this.as(auth);
+    return { items: await this.ops.userConnections(params.id) };
   }
 
   @Get('access/requests')
@@ -389,7 +548,10 @@ export class AdminController {
   }
 
   @Get('audit')
-  async audit(@Auth() auth: RequestAuth, @Query(new ZodValidationPipe(AdminAuditQuerySchema)) query: AdminAuditQuery) {
+  async audit(
+    @Auth() auth: RequestAuth,
+    @Query(new ZodValidationPipe(AdminAuditQuerySchema)) query: AdminAuditQuery,
+  ) {
     await this.as(auth);
     return { items: await this.ops.auditLog(query) };
   }

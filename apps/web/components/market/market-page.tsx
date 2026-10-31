@@ -287,29 +287,31 @@ function StudiosTable({ studios }: { studios: MarketStudioDto[] }) {
 }
 
 function TrackGame() {
-  const { csrfToken } = useOrg();
+  const { href, org, csrfToken } = useOrg();
+  const router = useRouter();
   const toast = useToast();
-  const track = useTrackMarketGame(csrfToken);
+  const track = useTrackMarketGame(org.id, csrfToken);
   const [link, setLink] = useState('');
   const submit = (event: FormEvent) => {
     event.preventDefault();
     track.mutate(link.trim(), {
-      onSuccess: () => {
+      onSuccess: ({ universeId }) => {
         setLink('');
         toast({
-          title: 'Game added',
-          description: 'Its first reading arrives within a few minutes.',
+          title: 'Added to Tracked games',
+          description: 'Public stats are ready now; richer growth fills in over time.',
         });
+        router.push(href(`/market/${universeId}`));
       },
     });
   };
   return (
     <form onSubmit={submit} className="space-y-1.5 rounded-lg bg-surface p-4 hairline">
       <label htmlFor="market-track" className="text-sm font-medium">
-        Track another game
+        Track any game
       </label>
       <p className="text-xs text-fg-3">
-        Paste a roblox.com game link. Growth shows up after two weeks of readings.
+        Paste a roblox.com link — owned or not. It joins Tracked games and is sampled right away.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input

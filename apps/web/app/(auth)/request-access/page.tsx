@@ -47,8 +47,8 @@ export default function RequestAccessPage() {
         <MailCheck className="size-6 text-fg-2" aria-hidden />
         <h1 className="font-display text-2xl font-semibold tracking-tight">You’re on the list</h1>
         <p className="text-sm text-fg-2">
-          Thanks. ShipLua is in a small private beta, so we let people in a few at a time. When
-          it’s your turn, an invite that only works for your email arrives from us.
+          Thanks. shipLua is in a small private beta, so we let people in a few at a time. When it’s
+          your turn, an invite that only works for your email arrives from us.
         </p>
         <p className="text-sm">
           <Link href="/login" className="underline underline-offset-4">
@@ -64,11 +64,11 @@ export default function RequestAccessPage() {
       <div className="space-y-1">
         <h1 className="font-display text-2xl font-semibold tracking-tight">Ask for access</h1>
         <p className="text-sm text-fg-2">
-          ShipLua is invite-only while we work with a small group of Roblox studios. Tell us a
+          shipLua is invite-only while we work with a small group of Roblox studios. Tell us a
           little about your game and we’ll send an invite when a spot opens.
         </p>
       </div>
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={(event) => void onSubmit(event)} className="space-y-4">
         <FormError message={error} />
         <Field label="Your name" htmlFor="name">
           <Input id="name" name="name" autoComplete="name" required minLength={1} maxLength={100} />

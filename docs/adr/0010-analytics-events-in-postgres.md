@@ -4,7 +4,7 @@ Status: Accepted (2026-10-27)
 
 ## Context
 
-ShipLua now ingests its own game-server events (sessions, custom design/progression/resource
+shipLua now ingests its own game-server events (sessions, custom design/progression/resource
 events, purchases, errors, exposures). Options: Postgres (already run, RLS, backups on Render),
 ClickHouse (fast columnar scans, another service to run and secure, ~$50-200/mo managed), or a
 queue + warehouse (BigQuery) pipeline.

@@ -28,7 +28,7 @@ export function PlanBadge({ plan, className }: { plan: string; className?: strin
 /** One line on what happens next with the subscription. */
 export function nextPaymentLine(data: BillingOverviewDto): string {
   if (data.staffAccess)
-    return 'Full access for the ShipLua team: no credit limits and every feature. Nothing is charged.';
+    return 'Full access for the shipLua team: no credit limits and every feature. Nothing is charged.';
   if (data.frozen)
     return 'Hosted AI is on hold for this studio. Your data and work are unaffected.';
   if (data.nextPayment) {
@@ -80,7 +80,7 @@ export function CreditMeter({ data, compact }: { data: BillingOverviewDto; compa
         className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3"
       >
         <div
-          className={cn('h-full rounded-full', low ? 'bg-warn' : 'bg-brand')}
+          className={cn('h-full rounded-full', low ? 'bg-status-warn' : 'bg-brand')}
           style={{ width: `${Math.round(ratio * 100)}%` }}
         />
       </div>
@@ -115,7 +115,7 @@ export function PlanSummary({ data, compact }: { data: BillingOverviewDto; compa
         </div>
         <div className="flex flex-wrap gap-1.5">
           {data.staffAccess ? (
-            <Tag title="This studio is owned by a verified ShipLua team account">Full access</Tag>
+            <Tag title="This studio is owned by a verified shipLua team account">Full access</Tag>
           ) : null}
           {data.comp ? (
             <Tag title={data.comp.source}>
@@ -170,7 +170,12 @@ export function PaymentMethodsList({ orgId, enabled }: { orgId: string; enabled:
   if (!enabled) return null;
   if (cards.isPending) return <p className="text-sm text-fg-3">Loading cards…</p>;
   if (cards.isError || !cards.data.available) {
-    return <p className="text-sm text-fg-3">Saved cards could not be loaded right now.</p>;
+    return (
+      <p className="text-sm text-fg-3">
+        Saved cards are unavailable right now. You can still manage billing from Manage payment, or
+        try again in a minute.
+      </p>
+    );
   }
   if (cards.data.cards.length === 0) {
     return (

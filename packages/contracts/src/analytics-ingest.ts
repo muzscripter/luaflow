@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { IdSchema } from './common.js';
 
-// ───────────── ShipLua SDK wire format (game server → POST /v1/ingest/events) ─────────────
+// ───────────── shipLua SDK wire format (game server → POST /v1/ingest/events) ─────────────
 // The SDK runs only on Roblox game servers. A batch is authenticated with an ingest key
 // (`Authorization: Bearer slk_...`); the key decides the experience and environment, never
 // the body. Every string is length-limited; unknown keys fail.
@@ -195,6 +195,15 @@ export const SdkStageSchema = z.enum([
   'receiving_events',
   'stale',
 ]);
+
+/** Games in the studio whose servers last reported an older SDK than the latest release. */
+export const SdkUpdatesSchema = z.object({
+  latestSdkVersion: z.string(),
+  items: z.array(
+    z.object({ projectId: z.string(), projectName: z.string(), sdkVersion: z.string() }),
+  ),
+});
+export type SdkUpdatesDto = z.infer<typeof SdkUpdatesSchema>;
 
 export const SdkStatusSchema = z.object({
   stage: SdkStageSchema,

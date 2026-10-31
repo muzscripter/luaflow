@@ -17,11 +17,13 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { ColumnsMenu, DensityToggle, TablePagination, TableSearch } from './data-table-controls';
 import { type DataTableColumn, dataTableFeatures } from './data-table-features';
 import { type Density, useTablePrefs } from './data-table-prefs';
 import { InlineEmpty } from './empty';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 import { DataState, type DataStateProps } from './state';
 
@@ -62,18 +64,19 @@ function expanderColumn<T extends RowData>(): DataTableColumn<T> {
     enableHiding: false,
     enableGlobalFilter: false,
     cell: ({ row }) => (
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={() => row.toggleExpanded()}
         aria-expanded={row.getIsExpanded()}
         aria-label={row.getIsExpanded() ? 'Hide details' : 'Show details'}
-        className="inline-flex size-5 items-center justify-center rounded-sm text-fg-3 hover:bg-surface-3 hover:text-fg"
+        className="size-5 rounded-sm text-fg-3 hover:bg-surface-3"
       >
         <ChevronRight
           aria-hidden
           className={cn('size-3.5 transition-transform', row.getIsExpanded() && 'rotate-90')}
         />
-      </button>
+      </Button>
     ),
     meta: { className: 'w-8' },
   };
@@ -349,14 +352,10 @@ export function DataTable<T extends RowData>({
 /** Skeleton rows matching DataTable's compact density, for custom loading layouts. */
 export function DataTableSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div
-      role="status"
-      aria-label="Loading"
-      className="space-y-2 rounded-lg bg-surface p-3 hairline"
-    >
+    <LoadingRegion className="space-y-2 rounded-lg bg-surface p-3 hairline">
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-5 w-full" />
       ))}
-    </div>
+    </LoadingRegion>
   );
 }

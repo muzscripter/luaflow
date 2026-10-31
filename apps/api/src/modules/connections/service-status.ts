@@ -12,7 +12,10 @@ export function serviceStatus(config: AppConfig, kmsAvailable: boolean): Integra
     {
       id: 'roblox_oauth',
       state: roblox === 'http' ? 'configured' : roblox === 'mock' ? 'demo' : 'off',
-      detail: null,
+      detail:
+        roblox === 'http' && !config.roblox.oauthReviewed
+          ? 'Pending Roblox approval (10-user private beta until review)'
+          : null,
     },
     { id: 'roblox_sign_in', state: config.signIn.roblox ? 'configured' : 'off', detail: null },
     { id: 'key_service', state: kmsAvailable ? 'configured' : 'missing', detail: null },

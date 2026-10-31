@@ -39,7 +39,7 @@ export function FeedbackThemes({ projectId }: { projectId: string }) {
             <span className="text-fg-3 tabular-nums">{term.count}</span>
             {term.averageRating !== null ? (
               <span className="inline-flex items-center gap-0.5 text-fg-3 tabular-nums">
-                <Star aria-hidden className="size-3 fill-current text-warn" />
+                <Star aria-hidden className="size-3 fill-current text-accent" />
                 {term.averageRating.toFixed(1)}
               </span>
             ) : null}

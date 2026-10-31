@@ -39,20 +39,6 @@ type ConnectionRow = {
   lastVerifiedAt: string | null;
   lastError: string | null;
 };
-type UserDetail = {
-  id: string;
-  email: string;
-  displayName: string;
-  status: string;
-  emailVerified: boolean;
-  isAdmin: boolean;
-  createdAt: string;
-  activeSessions: number;
-  joinedWith: string | null;
-  signIn: { provider: string; label: string | null; lastUsedAt: string | null }[];
-  studios: { id: string; slug: string; name: string; role: string }[];
-  connections: ConnectionRow[];
-};
 type Integrations = {
   counts: { status: string; method: string; count: number }[];
   attention: ConnectionRow[];
@@ -177,55 +163,26 @@ export function WaitlistTab({ csrfToken }: { csrfToken: string }) {
   );
 }
 
-/** One person: studios, sign-in methods and their Roblox connections, with disconnect. */
+/** One person's Roblox connections across studios, with disconnect. */
 export function UserPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
-  const user = useQuery({
-    queryKey: ['admin', 'user', id],
-    queryFn: async () => (await apiFetch<{ user: UserDetail }>(`/admin/users/${id}`)).user,
+  const connections = useQuery({
+    queryKey: ['admin', 'user-connections', id],
+    queryFn: async () =>
+      (await apiFetch<{ items: ConnectionRow[] }>(`/admin/users/${id}/connections`)).items,
   });
-  if (user.isPending) return <p className="text-sm text-fg-3">Loading…</p>;
-  if (user.isError) return <FormError message={errorMessage(user.error)} />;
-  const u = user.data;
+  if (connections.isPending) return <p className="text-sm text-fg-3">Loading connections…</p>;
+  if (connections.isError) return <FormError message={errorMessage(connections.error)} />;
   return (
     <Panel
-      title={u.displayName}
-      description={`${u.email} · ${u.status.toLowerCase()} · ${u.emailVerified ? 'verified' : 'unverified'} · ${u.activeSessions} active session${u.activeSessions === 1 ? '' : 's'} · joined ${formatDateTime(u.createdAt)}${u.joinedWith ? ` with ${u.joinedWith}` : ''}`}
+      title="Roblox connections they created"
+      description="Disconnecting destroys every token shipLua holds for the connection. The person should also remove the app on roblox.com under Settings › Security › Authorized apps."
+      bodyClassName="px-4"
     >
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <h3 className="text-xs font-medium text-fg-3">Studios</h3>
-          <ul className="mt-1 space-y-1 text-sm">
-            {u.studios.length === 0 ? <li className="text-fg-3">None</li> : null}
-            {u.studios.map((studio) => (
-              <li key={studio.id}>
-                {studio.name} <span className="text-fg-3">/{studio.slug}</span>
-                <Tag className="ml-2">{studio.role.toLowerCase().replace('_', ' ')}</Tag>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3 className="text-xs font-medium text-fg-3">Signs in with</h3>
-          <ul className="mt-1 space-y-1 text-sm">
-            <li>Email and password</li>
-            {u.signIn.map((identity) => (
-              <li key={identity.provider}>
-                {identity.provider.toLowerCase()}
-                {identity.label ? <span className="text-fg-3"> · {identity.label}</span> : null}
-                {identity.lastUsedAt ? (
-                  <span className="text-2xs text-fg-3"> · used {timeAgo(identity.lastUsedAt)}</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      <h3 className="mt-5 text-xs font-medium text-fg-3">Roblox connections they created</h3>
-      {u.connections.length === 0 ? (
-        <p className="mt-1 text-sm text-fg-3">None.</p>
+      {connections.data.length === 0 ? (
+        <p className="py-3 text-sm text-fg-3">None.</p>
       ) : (
-        <ul className="mt-1 divide-y divide-line">
-          {u.connections.map((connection) => (
+        <ul className="divide-y divide-line">
+          {connections.data.map((connection) => (
             <ConnectionItem key={connection.id} connection={connection} csrfToken={csrfToken} />
           ))}
         </ul>
@@ -255,7 +212,7 @@ function ConnectionItem({
         'Disconnected',
         result.remoteRevoked
           ? `${result.secretsDestroyed} stored secrets destroyed and the grant revoked at Roblox.`
-          : `${result.secretsDestroyed} stored secrets destroyed. Roblox didn’t confirm the revoke: the person should remove ShipLua on roblox.com under Settings › Security › Authorized apps.`,
+          : `${result.secretsDestroyed} stored secrets destroyed. Roblox didn’t confirm the revoke: the person should remove shipLua on roblox.com under Settings › Security › Authorized apps.`,
       );
     },
     onError: (error) => toast.error('Couldn’t disconnect', errorMessage(error)),
@@ -265,7 +222,9 @@ function ConnectionItem({
       `Disconnect "${connection.label}" from ${connection.studioName}? Every stored token is destroyed and the studio loses its Roblox data until someone reconnects. Reason:`,
     );
     if (!reason) return;
-    const confirmSlug = window.prompt(`Type the studio’s URL name to confirm: ${connection.studio}`);
+    const confirmSlug = window.prompt(
+      `Type the studio’s URL name to confirm: ${connection.studio}`,
+    );
     if (!confirmSlug) return;
     revoke.mutate({ reason, confirmSlug });
   }
@@ -330,7 +289,7 @@ export function IntegrationsTab({ csrfToken }: { csrfToken: string }) {
           ))}
         </dl>
         <p className="mt-3 text-xs text-fg-3">
-          Secrets are never shown here. Disconnecting destroys ShipLua’s copy of a token; the person
+          Secrets are never shown here. Disconnecting destroys shipLua’s copy of a token; the person
           should also remove the app on roblox.com under Settings › Security › Authorized apps.
         </p>
       </Panel>

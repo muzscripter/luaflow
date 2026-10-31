@@ -2,6 +2,7 @@
 
 import type {
   MarketCardDto,
+  MarketTrendInsights,
   MarketCompareResponse,
   MarketDiscoverResponse,
   MarketFacetsDto,
@@ -91,7 +92,7 @@ export const MARKET_LIST_INFO: Record<MarketList, MarketListInfo> = {
     label: 'Top earning',
     group: 'charts',
     about:
-      "Roblox's own Top Earning chart. Roblox publishes the order, not amounts or how it ranks, so ShipLua shows the rank and never estimates revenue.",
+      "Roblox's own Top Earning chart. Roblox publishes the order, not amounts or how it ranks, so shipLua shows the rank and never estimates revenue.",
   },
   'chart-top-playing': {
     label: 'Top playing now',
@@ -139,16 +140,30 @@ export function useRobloxSearch(q: string, enabled: boolean) {
   });
 }
 
-export function useTrackMarketGame(csrfToken: string) {
+/**
+ * Tracks any public Roblox game (owned or not): joins the global tracked set, samples public
+ * stats immediately on the server, then adds it to this member's Tracked games list.
+ */
+export function useTrackMarketGame(orgId: string, csrfToken: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (link: string) =>
-      apiFetch<{ universeId: string }>('/market/track', {
+    mutationFn: async (link: string) => {
+      const found = await apiFetch<{ universeId: string }>('/market/track', {
         method: 'POST',
         body: { link },
         csrfToken,
-      }),
-    onSuccess: () => client.invalidateQueries({ queryKey: marketKeys.all }),
+      });
+      await apiFetch(`/orgs/${orgId}/market/saved`, {
+        method: 'POST',
+        body: { universeId: found.universeId },
+        csrfToken,
+      }).catch(() => undefined);
+      return found;
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: marketKeys.all });
+      void client.invalidateQueries({ queryKey: ['market-saved', orgId] });
+    },
   });
 }
 
@@ -341,34 +356,68 @@ export const MOMENTUM_LABEL: Record<MarketMomentum, string> = {
   steady: 'Steady',
 };
 
-export const SECTION_INFO: Record<MarketSection, { title: string; about: string }> = {
+export const SECTION_INFO: Record<
+  MarketSection,
+  { title: string; summary: string; about: string }
+> = {
   'found-early': {
     title: 'Found early',
+    summary: 'Small games that took off since our first reading.',
     about:
       'Games our first reading caught under 1,000 players that now average at least three times as many. Every one rests on a stored reading, never a guess.',
   },
   trending: {
     title: 'Trending now',
+    summary: 'Games gaining the most players, size-weighted.',
     about: 'Growth over the chosen window, weighted by size so a real crowd counts for more.',
   },
   fastest: {
     title: 'Fastest growing',
+    summary: 'Highest growth rate among games with 100+ players.',
     about: 'The biggest growth rate over the window among games with 100+ players.',
   },
   rising: {
     title: 'Rising games',
+    summary: 'Emerging and breakout games, best opportunity first.',
     about: 'Emerging, accelerating and breakout games, ranked by opportunity score.',
   },
   recent: {
     title: 'Recently discovered',
+    summary: 'Games we started tracking most recently.',
     about:
-      'Games ShipLua started tracking most recently, from Roblox charts, related games and studios.',
+      'Games shipLua started tracking most recently, from Roblox charts, related games and studios.',
   },
-  popular: { title: 'Most popular', about: 'Most players right now.' },
-  gainers: { title: 'Biggest gainers', about: 'Most average players added over the window.' },
-  drops: { title: 'Biggest drops', about: 'Most average players lost over the window.' },
+  popular: {
+    title: 'Most popular',
+    summary: 'Most players right now.',
+    about: 'Most players right now.',
+  },
+  gainers: {
+    title: 'Biggest CCU gainers',
+    summary: 'Most average players added.',
+    about: 'Most average players added over the window.',
+  },
+  'visit-gainers': {
+    title: 'Biggest visit gainers',
+    summary: 'Most visits gained.',
+    about: 'Most visits gained over the window, from our own cumulative readings.',
+  },
+  drops: {
+    title: 'Biggest drops',
+    summary: 'Most average players lost.',
+    about: 'Most average players lost over the window.',
+  },
   gems: {
     title: 'Hidden gems',
+    summary: 'Well-liked games that are still small.',
     about: 'Well-liked games (88%+ of 200+ votes) that are still small: 20 to 2,000 players.',
   },
 };
+
+export function useMarketTrendInsights() {
+  return useQuery({
+    queryKey: ['market', 'trend-insights'],
+    queryFn: () => apiFetch<MarketTrendInsights>('/market/trend-insights'),
+    staleTime: 60_000,
+  });
+}

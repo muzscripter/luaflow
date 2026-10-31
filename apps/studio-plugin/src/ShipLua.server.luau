@@ -1,7 +1,7 @@
--- ShipLua for Roblox Studio: check the open place's scripts, ask the assistant, and review AI
--- fix suggestions for measured crashes and metric drops, from a panel inside Studio. Sign-in
--- uses a short code you approve on the ShipLua website, so the plugin never sees your password
--- and never asks for your Roblox cookie.
+-- shipLua for Roblox Studio: check the open place's scripts, ask the assistant, review AI fix
+-- suggestions, set up funnels and A/B tests, and let your own AI tool work in the place with
+-- your approval, from a panel inside Studio. Sign-in uses a short code you approve on the
+-- shipLua website, so the plugin never sees your password and never asks for your Roblox cookie.
 local Selection = game:GetService("Selection")
 local HttpService = game:GetService("HttpService")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
@@ -12,6 +12,15 @@ local Config = require(root.Config)
 local Api = require(root.Api)
 local Snapshot = require(root.Snapshot)
 local Ui = require(root.Ui)
+local Agent = require(root.Agent)
+local Assistant = require(root.Assistant)
+local Guide = require(root.Guide)
+local Tour = require(root.Tour)
+local Changes = require(root.Changes)
+local Funnels = require(root.Funnels)
+local PlaceTools = require(root.PlaceTools)
+local Sdk = require(root.Sdk)
+local Tests = require(root.Tests)
 
 local SETTING_TOKEN = "ShipLuaToken"
 local SETTING_SERVER = "ShipLuaServer"
@@ -45,13 +54,13 @@ end
 
 -- ───────────── Panel ─────────────
 
-local toolbar = plugin:CreateToolbar("ShipLua")
-local toggle = toolbar:CreateButton("ShipLuaPanel", "Open the ShipLua panel: check scripts and ask the assistant", "", "Open ShipLua")
+local toolbar = plugin:CreateToolbar("shipLua")
+local toggle = toolbar:CreateButton("ShipLuaPanel", "Open the shipLua panel: check scripts, set up funnels and work with your AI tool", "", "Open shipLua")
 toggle.ClickableWhenViewportHidden = true
 
-local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 340, 560, 280, 320)
+local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 360, 600, 300, 320)
 local widget = plugin:CreateDockWidgetPluginGui("ShipLuaPanel", info)
-widget.Title = "ShipLua"
+widget.Title = "shipLua"
 widget.Name = "ShipLua"
 
 toggle.Click:Connect(function()
@@ -69,27 +78,24 @@ end
 
 local body = Instance.new("ScrollingFrame")
 body.Size = UDim2.fromScale(1, 1)
-body.BackgroundColor3 = Ui.theme(Enum.StudioStyleGuideColor.MainBackground)
+body.BackgroundColor3 = Ui.C.bg
 body.BorderSizePixel = 0
 body.ScrollBarThickness = 6
+body.ScrollBarImageColor3 = Ui.C.lineStrong
 body.CanvasSize = UDim2.new(0, 0, 0, 0)
 body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 body.ScrollingDirection = Enum.ScrollingDirection.Y
 local layout = Instance.new("UIListLayout")
 layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Padding = UDim.new(0, 8)
+layout.Padding = UDim.new(0, 10)
 layout.Parent = body
 local padding = Instance.new("UIPadding")
-padding.PaddingLeft = UDim.new(0, 10)
-padding.PaddingRight = UDim.new(0, 14)
-padding.PaddingTop = UDim.new(0, 10)
-padding.PaddingBottom = UDim.new(0, 10)
+padding.PaddingLeft = UDim.new(0, 12)
+padding.PaddingRight = UDim.new(0, 16)
+padding.PaddingTop = UDim.new(0, 12)
+padding.PaddingBottom = UDim.new(0, 12)
 padding.Parent = body
 body.Parent = widget
-
-settings().Studio.ThemeChanged:Connect(function()
-	body.BackgroundColor3 = Ui.theme(Enum.StudioStyleGuideColor.MainBackground)
-end)
 
 -- ───────────── State ─────────────
 
@@ -106,7 +112,8 @@ type Link = {
 
 local link: Link? = nil
 local view = "loading" -- loading | signedOut | pairing | home
-local tab = "check" -- check | ask | fix
+local tab = "check" -- check | ask | fix | grow | agent
+local growTab = "funnels" -- funnels | tests
 local busy = false
 local status: string? = nil
 local errorText: string? = nil
@@ -163,15 +170,21 @@ local function isNewer(remote: string, current: string): boolean
 	return false
 end
 
+-- Studio sessions run for days: look again every few hours, not only when the plugin loads.
+local UPDATE_CHECK_SECONDS = 4 * 60 * 60
+
+local SETTING_UPDATE_DISMISSED = "ShipLuaUpdateDismissed"
+
 local function checkForUpdate()
-	if string.sub(Config.siteBase, 1, 2) == "__" then
-		return
-	end
 	local latest = Api.getJson(string.gsub(Config.siteBase, "/+$", "") .. "/studio/version")
 	if type(latest) ~= "table" or type(latest.version) ~= "string" then
 		return
 	end
-	if not isNewer(latest.version, Config.version) then
+	if not isNewer(latest.version, Config.version) or (update and update.version == latest.version) then
+		return
+	end
+	-- A dismissed version stays dismissed, also after Studio restarts.
+	if plugin:GetSetting(SETTING_UPDATE_DISMISSED) == latest.version then
 		return
 	end
 	local install = if type(latest.install) == "table" then latest.install else {}
@@ -185,17 +198,26 @@ end
 
 local function renderUpdate()
 	local current = update :: Update
-	local card = Ui.card(body, Ui.ACCENT)
-	Ui.text(card, "Update available: v" .. current.version, { bold = true })
-	Ui.text(card, "Run this, then restart Studio:", { size = 12, dim = true })
+	local card = Ui.card(body, Ui.C.brand)
+	Ui.text(card, "Update available: shipLua " .. current.version, { bold = true })
+	-- Plugins cannot open a browser, so the download page is a link to copy.
+	Ui.text(card, "You have " .. Config.version .. ". Copy this link to download the new plugin:", { size = 12, dim = true })
+	Ui.copyable(card, string.gsub(Config.siteBase, "/+$", "") .. "/download#download", true)
+	Ui.text(card, "Studio updates by itself only plugins installed from the Creator Store. If you installed from a file, replace ShipLua.rbxmx in your Plugins folder (or run the command below), then restart Studio: close every Studio window and open it again.", { size = 11, dim = true })
 	if current.windows then
 		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
 		Ui.copyable(card, current.windows, true)
+		Ui.text(card, "Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.", { size = 12, dim = true })
 	end
 	if current.mac then
 		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })
 		Ui.copyable(card, current.mac, true)
 	end
+	Ui.button(card, "Dismiss", function()
+		plugin:SetSetting(SETTING_UPDATE_DISMISSED, current.version)
+		update = nil
+		render()
+	end)
 end
 
 -- ───────────── Open place ─────────────
@@ -228,20 +250,20 @@ local function renderPlaceStatus()
 	if type(current) ~= "table" or current.status == "linked" or current.status == "dismissed" then
 		return
 	end
-	local card = Ui.card(body, Ui.ACCENT)
+	local card = Ui.card(body, Ui.C.accent)
 	if current.status == "proposed" then
-		Ui.text(card, "This game isn't in ShipLua yet", { bold = true })
+		Ui.text(card, "This game isn't in shipLua yet", { bold = true })
 		Ui.text(card, "We suggested it to your studio. An owner or admin can add it here:", { size = 12, dim = true })
 		Ui.copyable(card, current.reviewUrl or "")
 	elseif current.status == "other_experience" and type(current.project) == "table" then
 		Ui.text(card, "This place belongs to " .. tostring(current.project.name), { bold = true })
-		Ui.text(card, "Checks from here still go to " .. (link and link.project.name or "the connected experience") .. ". Turn on auto-switch in ShipLua Settings, Studio tab, or sign out and connect again.", { size = 12, dim = true })
+		Ui.text(card, "Checks from here still go to " .. (link and link.project.name or "the connected experience") .. ". Turn on auto-switch in shipLua Settings, Studio tab, or sign out and connect again.", { size = 12, dim = true })
 	elseif current.status == "switched" and type(current.project) == "table" then
 		Ui.text(card, "Now working on " .. tostring(current.project.name), { bold = true })
-		Ui.text(card, "You opened one of its places, so ShipLua switched to it.", { size = 12, dim = true })
+		Ui.text(card, "You opened one of its places, so shipLua switched to it.", { size = 12, dim = true })
 	elseif current.status == "unpublished" then
 		Ui.text(card, "This place isn't published yet", { bold = true })
-		Ui.text(card, "Publish it once (File, Publish to Roblox) and ShipLua can add it as its own experience.", { size = 12, dim = true })
+		Ui.text(card, "Publish it once (File, Publish to Roblox) and shipLua can add it as its own experience.", { size = 12, dim = true })
 	end
 end
 
@@ -643,7 +665,7 @@ local function applyProposal(proposal: any): (boolean, string)
 				else "The code to replace appears more than once now. Nothing was changed; edit it by hand."
 	end
 	local before = (target :: any).Source
-	local recording = ChangeHistoryService:TryBeginRecording("ShipLuaFix", "ShipLua fix: " .. proposal.title)
+	local recording = ChangeHistoryService:TryBeginRecording("ShipLuaFix", "shipLua fix: " .. proposal.title)
 	local done, problem = pcall(function()
 		ScriptEditorService:UpdateSourceAsync(target, function(old: string): string?
 			local matches, at = findOnce(old, proposal.find)
@@ -667,21 +689,345 @@ local function applyProposal(proposal: any): (boolean, string)
 	return true, "Applied. Press Ctrl+Z to undo, then test the place before you publish."
 end
 
+-- ───────────── Funnels, A/B tests and your AI tool ─────────────
+
+-- Tells shipLua the place changed, so its dashboard refreshes for anyone looking at it.
+local function reportActivity(kind: string, count: number)
+	if link then
+		api:request("POST", "/studio/activity", { kind = kind, count = count })
+	end
+end
+
+local function currentApi()
+	return api
+end
+
+local funnels = Funnels.new({
+	api = currentApi,
+	render = function()
+		render()
+	end,
+	siteBase = Config.siteBase,
+	report = reportActivity,
+})
+
+local tests = Tests.new({
+	api = currentApi,
+	render = function()
+		render()
+	end,
+})
+
+local agent: any = nil
+local agentHandlers = funnels:handlers()
+agentHandlers.list_instances = PlaceTools.listInstances
+agentHandlers.get_properties = PlaceTools.getProperties
+agentHandlers.read_source = PlaceTools.readSource
+agentHandlers.find = PlaceTools.find
+agentHandlers.logs = PlaceTools.logs
+agentHandlers.playtest = PlaceTools.playtest
+agentHandlers.lint = function()
+	if not link then
+		error("Sign the shipLua plugin in first: press Connect to shipLua in the panel.")
+	end
+	local snapshot = Snapshot.collect()
+	if snapshot.error or not snapshot.json then
+		error(snapshot.error or "The place could not be read.")
+	end
+	scriptsByPath = snapshot.byPath
+	local response = api:request("POST", "/studio/audits", snapshot.json, true)
+	if not response.ok then
+		error(response.message)
+	end
+	report = response.body
+	task.defer(render)
+	local findings = {}
+	for _, finding in response.body.findings or {} do
+		table.insert(findings, {
+			severity = finding.severity,
+			title = finding.title,
+			description = finding.description,
+			fix = if finding.recommendation then finding.recommendation.summary else nil,
+			scriptPath = finding.scriptPath,
+			line = finding.line,
+		})
+	end
+	return { scriptsChecked = snapshot.scriptCount, findings = findings }
+end
+agentHandlers.sdk_install = function(args)
+	local files, problem = Sdk.fetch(Config.siteBase)
+	if not files then
+		error(problem)
+	end
+	return agent:submit({
+		summary = "Add or update the shipLua SDK " .. files.version,
+		changes = Sdk.changes(files),
+		forceApproval = true,
+		activity = "sdk_installed",
+		waitMs = args.waitMs,
+	})
+end
+
+local guide = Guide.new({
+	api = currentApi,
+	render = function()
+		render()
+	end,
+	open = function(target: string)
+		tab = "grow"
+		growTab = if target == "tests" then "tests" else "funnels"
+		errorText = nil
+		render()
+	end,
+})
+
+agentHandlers.setup_guide = function()
+	if not link then
+		error("Sign the shipLua plugin in first: press Connect to shipLua in the panel. That is step 1, connecting the game.")
+	end
+	local data, problem = guide:fetch()
+	if not data then
+		error(problem)
+	end
+	return data
+end
+agentHandlers.draft_ab_test = function(args)
+	local created, problem = tests:draft({
+		name = tostring(args.name or ""),
+		key = if type(args.key) == "string" then args.key else nil,
+		control = tostring(args.control or ""),
+		test = tostring(args.test or ""),
+		metric = if type(args.metric) == "string" then args.metric else nil,
+	})
+	if not created then
+		error(problem)
+	end
+	return { status = "draft", name = created.experiment.name, startItHere = created.dashboardUrl, codeToAdd = created.snippet }
+end
+
+agent = Agent.new({
+	plugin = plugin,
+	render = function()
+		render()
+	end,
+	report = reportActivity,
+	handlers = agentHandlers,
+	-- A change is waiting: bring the panel up on the Agent tab.
+	onWaiting = function()
+		tab = "agent"
+		widget.Enabled = true
+	end,
+	info = function()
+		return {
+			version = Config.version,
+			place = { name = string.sub(game.Name, 1, 100), placeId = math.max(game.PlaceId, 0), gameId = math.max(game.GameId, 0) },
+			signedIn = link ~= nil,
+			project = if link then link.project.name else nil,
+		}
+	end,
+})
+
+-- The built-in assistant (your own Claude key): the same tools as an outside AI tool, plus the
+-- guided setup. Everything it changes goes through the approval queue above.
+local function objectSchema(properties: { [string]: any }?, required: { string }?): { [string]: any }
+	local schema: { [string]: any } = { type = "object" }
+	if properties then
+		schema.properties = properties
+	end
+	if required then
+		schema.required = required
+	end
+	return schema
+end
+
+local function call(name: string)
+	return function(input: { [string]: any })
+		return agentHandlers[name](input)
+	end
+end
+
+local assistantTools: { [string]: any } = {
+	list_instances = {
+		description = "Children of an instance (full name with dots, e.g. ServerScriptService); omit path for the services. depth 1-3.",
+		schema = objectSchema({ path = { type = "string" }, depth = { type = "integer" } }),
+		run = call("list_instances"),
+	},
+	get_properties = {
+		description = "Common properties and attributes of one instance.",
+		schema = objectSchema({ path = { type = "string" } }, { "path" }),
+		run = call("get_properties"),
+	},
+	read_source = {
+		description = "A script's source with line numbers, optionally a line range.",
+		schema = objectSchema({ path = { type = "string" }, startLine = { type = "integer" }, endLine = { type = "integer" } }, { "path" }),
+		run = call("read_source"),
+	},
+	find_in_place = {
+		description = "Find text in script sources (in = source) or instance names (in = names).",
+		schema = objectSchema({ query = { type = "string" }, ["in"] = { type = "string", enum = { "source", "names" } }, limit = { type = "integer" } }, { "query" }),
+		run = call("find"),
+	},
+	get_output_log = {
+		description = "Recent lines of the Studio Output window.",
+		schema = objectSchema({ limit = { type = "integer" } }),
+		run = call("logs"),
+	},
+	lint_place = {
+		description = "shipLua's Guardian check of the place's scripts; findings most serious first.",
+		schema = objectSchema(),
+		run = call("lint"),
+	},
+	propose_changes = {
+		description = "Propose ALL changes of this reply as one batch. Ops: edit_script {path, find, replace} (find occurs once), set_source {path, source}, insert_after {path, anchor, text}, prepend {path, text}, create_script {parentPath, name, className, source}, create_instance {parentPath, name, className}, set_property {path, property, value}, delete_instance {path}. The person sees a diff and approves; returns the status.",
+		schema = objectSchema({
+			summary = { type = "string" },
+			changes = { type = "array", items = { type = "object" } },
+		}, { "summary", "changes" }),
+		run = function(input)
+			return agent:submit({ summary = input.summary, changes = input.changes, waitMs = 45000 })
+		end,
+	},
+	setup_guide = {
+		description = "The guided setup for this game: connect, plan, SDK, funnels, A/B test, each with a status and a sentence to say before acting.",
+		schema = objectSchema(),
+		run = call("setup_guide"),
+	},
+	install_sdk = {
+		description = "Install or update the shipLua SDK in ServerScriptService. The person approves the change in the panel.",
+		schema = objectSchema(),
+		run = call("sdk_install"),
+	},
+	plan_funnel_setup = {
+		description = "Read the place and propose the starter funnel steps, where each is counted, and warnings. Show the steps and ask which to keep.",
+		schema = objectSchema(),
+		run = function()
+			local plan, problem = funnels:fetchPlan()
+			if not plan then
+				error(problem)
+			end
+			funnels.plan = plan
+			funnels.choices = {}
+			local steps = {}
+			for _, step in plan.steps do
+				funnels.choices[step.key] = { enabled = true, label = nil, placement = 1 }
+				local where = step.placements[1]
+				table.insert(steps, {
+					key = step.key,
+					label = step.label,
+					alreadyTracked = step.alreadyTracked,
+					where = if where then where.label .. (if where.scriptPath then " (" .. where.scriptPath .. ")" else "") else "no safe spot found: the person pastes one line",
+				})
+			end
+			local warnings = {}
+			for _, warning in plan.warnings do
+				table.insert(warnings, warning.message)
+			end
+			return { steps = steps, sdk = plan.sdk.state, warnings = warnings, purchaseFix = plan.purchaseFix ~= nil }
+		end,
+	},
+	apply_funnel_setup = {
+		description = "After the person agreed: propose the tracking code for the kept steps (skip lists step keys to leave out) as one change they approve in the panel.",
+		schema = objectSchema({ skip = { type = "array", items = { type = "string" } }, includePurchaseFix = { type = "boolean" } }),
+		run = function(input)
+			if not funnels.plan then
+				error("Call plan_funnel_setup first.")
+			end
+			for _, key in (if type(input.skip) == "table" then input.skip else {}) do
+				if funnels.choices[key] then
+					funnels.choices[key].enabled = false
+				end
+			end
+			funnels.includeFix = input.includePurchaseFix ~= false
+			return agent:submit({
+				summary = "Add funnel tracking",
+				changes = funnels:selectedChanges(),
+				forceApproval = true,
+				activity = "funnel_code_applied",
+				waitMs = 45000,
+			})
+		end,
+	},
+	save_funnel = {
+		description = "Save the kept funnel steps on the shipLua dashboard (after the code is applied).",
+		schema = objectSchema(),
+		run = function()
+			if not funnels.plan then
+				error("Call plan_funnel_setup first.")
+			end
+			local saved, problem = funnels:save(funnels:keptSteps(), nil)
+			if not saved then
+				error(problem)
+			end
+			return saved
+		end,
+	},
+	draft_ab_test = {
+		description = "Draft an A/B test of one value (e.g. starting coins): name, control (today's value), test (value to try), optional metric d1_retention | playtime_per_user | payer_conversion | d7_retention. It stays a draft until the person starts it on the website.",
+		schema = objectSchema({
+			name = { type = "string" },
+			control = { type = "string" },
+			test = { type = "string" },
+			metric = { type = "string" },
+		}, { "name", "control", "test" }),
+		run = call("draft_ab_test"),
+	},
+}
+
+-- What the assistant knows at the start of a chat: the place, the shipLua link, the SDK, scripts.
+local function gatherContext(): string
+	local lines = {
+		"Place: " .. game.Name .. " (placeId " .. game.PlaceId .. ", universeId " .. game.GameId .. (if game.PlaceId > 0 then ")" else ", not published)"),
+		"shipLua: " .. (if link then "signed in, experience " .. link.project.name else "not signed in"),
+	}
+	local _, sdkVersion = Sdk.find()
+	table.insert(lines, "shipLua SDK: " .. (sdkVersion or "not installed"))
+	local snapshot = Snapshot.collect()
+	local paths = {}
+	for path in snapshot.byPath do
+		table.insert(paths, path)
+	end
+	table.sort(paths)
+	table.insert(lines, "Scripts (" .. #paths .. "):")
+	for index, path in paths do
+		if index > 150 then
+			table.insert(lines, "… " .. (#paths - 150) .. " more; use find_in_place.")
+			break
+		end
+		local item = snapshot.byPath[path]
+		local _, newlines = string.gsub((item :: any).Source, "\n", "")
+		table.insert(lines, "- " .. path .. " (" .. item.ClassName .. ", " .. (newlines + 1) .. " lines)")
+	end
+	return table.concat(lines, "\n")
+end
+
+local assistant = Assistant.new({
+	plugin = plugin,
+	render = function()
+		render()
+	end,
+	tools = assistantTools,
+	gather = gatherContext,
+})
+
+local tour = Tour.new(plugin, function()
+	render()
+end)
+
 -- ───────────── Views ─────────────
 
 local function header(parent: Instance)
-	Ui.text(parent, "ShipLua", { size = 18, bold = true })
+	Ui.header(parent, "shipLua")
 end
 
 local function renderSignedOut()
 	header(body)
-	Ui.text(body, "Check your scripts for bugs that lose data or money, and ask the assistant about your game without leaving Studio.", { dim = true })
-	Ui.button(body, if busy then "Starting…" else "Connect to ShipLua", function()
+	Ui.text(body, "Check your scripts for bugs that lose data or money, set up funnels and A/B tests, and let your own AI tool work in this place with your approval.", { dim = true })
+	Ui.button(body, if busy then "Starting…" else "Connect to shipLua", function()
 		if not busy then
 			startPairing()
 		end
 	end, { primary = true })
-	Ui.text(body, "You will get a short code to enter on the ShipLua website. No password goes through Studio.", { size = 12, dim = true })
+	Ui.text(body, "You will get a short code to enter on the shipLua website. No password goes through Studio.", { size = 12, dim = true })
 
 	local advanced = Ui.list(body, 4)
 	Ui.text(advanced, "Server", { size = 12, dim = true })
@@ -698,6 +1044,12 @@ local function renderSignedOut()
 			return token
 		end)
 	end)
+
+	-- Reading the place and approving changes from your AI tool works without signing in.
+	agent:render(body, Config.siteBase)
+	Ui.button(body, "Take the tour", function()
+		tour:start()
+	end)
 end
 
 local function renderPairing()
@@ -705,7 +1057,7 @@ local function renderPairing()
 	Ui.text(body, "Open this page in your browser:", { dim = true })
 	Ui.copyable(body, pairingUrl or "", true)
 	Ui.text(body, "and enter this code:", { dim = true })
-	local code = Ui.text(body, pairingCode or "", { size = 28, bold = true, mono = true, color = Ui.ACCENT })
+	local code = Ui.text(body, pairingCode or "", { size = 28, bold = true, mono = true, color = Ui.C.accent })
 	code.TextXAlignment = Enum.TextXAlignment.Center
 	Ui.text(body, "Waiting for you to approve it… This panel updates on its own.", { size = 12, dim = true })
 	Ui.button(body, "Cancel", function()
@@ -719,9 +1071,9 @@ end
 local function renderReport(parent: Instance)
 	local run = report.run
 	local findings = report.findings or {}
-	local summary = Ui.card(parent, if #findings == 0 then Ui.ACCENT else nil)
+	local summary = Ui.card(parent, if #findings == 0 then Ui.C.ok else nil)
 	if #findings == 0 then
-		Ui.text(summary, "No problems found", { bold = true, size = 15, color = Ui.ACCENT })
+		Ui.text(summary, "No problems found", { bold = true, size = 15, color = Ui.C.ok })
 	else
 		Ui.text(summary, #findings .. (if #findings == 1 then " problem" else " problems") .. " found", { bold = true, size = 15 })
 		local counts: { [string]: number } = {}
@@ -799,12 +1151,10 @@ end
 local function renderAnswer(parent: Instance)
 	local output = answer.output
 	local top = Ui.card(parent, Ui.ACCENT)
-	Ui.badge(top, "Answer", Ui.ACCENT)
 	Ui.text(top, output.headline, { bold = true, size = 15 })
 	Ui.text(top, output.summary, { size = 13 })
 	if answer.isMock then
-		Ui.badge(top, "Demo answer")
-		Ui.text(top, "No AI provider is connected on the server.", { size = 12, dim = true })
+		Ui.text(top, "Demo answer: no AI provider is connected on the server.", { size = 12, dim = true })
 	end
 	for _, section in output.sections do
 		Ui.section(parent, section.heading)
@@ -891,7 +1241,7 @@ local function renderProposal(parent: Instance, proposal: any)
 end
 
 local function renderFixes(current: Link)
-	Ui.text(body, "Pick a crash or metric drop ShipLua measured. The AI reads the scripts most related to it and suggests edits. Nothing changes until you press Apply and confirm.", { size = 12, dim = true })
+	Ui.text(body, "Pick a crash or metric drop shipLua measured. The AI reads the scripts most related to it and suggests edits. Nothing changes until you press Apply and confirm.", { size = 12, dim = true })
 	if not current.canReview then
 		Ui.text(body, "Your role cannot send scripts to the AI. Ask an owner, admin or developer.", { dim = true })
 		return
@@ -907,7 +1257,7 @@ local function renderFixes(current: Link)
 		return
 	end
 	if not fixAvailable then
-		Ui.text(body, "AI fix suggestions are not set up on this ShipLua server.", { dim = true })
+		Ui.text(body, "AI fix suggestions are not set up on this shipLua server.", { dim = true })
 		return
 	end
 	if #fixSignals == 0 then
@@ -965,17 +1315,25 @@ local function renderFixes(current: Link)
 	end
 end
 
+local function openFunnels()
+	tab = "grow"
+	growTab = "funnels"
+	errorText = nil
+	render()
+end
+
 local function renderHome()
 	local current = link :: Link
-	local top = Ui.list(body, 2)
-	Ui.text(top, current.project.name, { size = 18, bold = true })
-	Ui.text(top, current.org.name .. " · " .. current.user.displayName, { size = 12, dim = true })
+	Ui.header(body, current.project.name, current.org.name .. " · " .. current.user.displayName)
 	renderPlaceStatus()
 
+	local waiting = agent:waiting()
 	Ui.tabs(body, {
 		{ id = "check", label = "Check" },
 		{ id = "ask", label = "Ask" },
 		{ id = "fix", label = "Fix" },
+		{ id = "grow", label = "Grow" },
+		{ id = "agent", label = if waiting > 0 then "Agent " .. waiting else "Agent" },
 	}, tab, function(id)
 		tab = id
 		errorText = nil
@@ -1009,10 +1367,28 @@ local function renderHome()
 		end
 	elseif tab == "fix" then
 		renderFixes(current)
+	elseif tab == "grow" then
+		Ui.tabs(body, {
+			{ id = "funnels", label = "Funnels" },
+			{ id = "tests", label = "A/B tests" },
+		}, growTab, function(id)
+			growTab = id
+			render()
+		end)
+		guide:render(body)
+		if growTab == "tests" then
+			tests:render(body)
+		else
+			funnels:render(body)
+		end
+	elseif tab == "agent" then
+		assistant:render(body)
+		agent:render(body, Config.siteBase)
 	else
 		if not current.canAsk then
 			Ui.text(body, "Your role cannot ask the assistant. Ask an owner or admin.", { dim = true })
 		else
+			Ui.button(body, "Set up funnels", openFunnels, { primary = true })
 			for _, item in TASKS do
 				Ui.button(body, item.label, function()
 					task.spawn(ask, item.id)
@@ -1021,10 +1397,13 @@ local function renderHome()
 			local box = Ui.input(body, "Or ask anything about your game…", true)
 			Ui.button(body, "Ask", function()
 				local question = box.Text
-				if #question >= 3 then
+				if string.find(string.lower(question), "funnel", 1, true) then
+					-- Funnels are set up here, not described: open the setup flow.
+					openFunnels()
+				elseif #question >= 3 then
 					task.spawn(ask, "QUESTION", question)
 				end
-			end, { primary = true })
+			end)
 		end
 		if status then
 			if busy then
@@ -1036,19 +1415,27 @@ local function renderHome()
 		if answer then
 			renderAnswer(body)
 		end
-		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update planner for this game on the ShipLua website.", { size = 11, dim = true })
+		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update planner for this game on the shipLua website.", { size = 11, dim = true })
 	end
 
 	local footer = Ui.list(body, 4)
 	Ui.text(footer, "Full history, team and settings:", { size = 12, dim = true })
 	Ui.copyable(footer, current.dashboardUrl)
 	Ui.button(footer, "Sign out of this Studio", signOut)
+	Ui.button(footer, "Take the tour", function()
+		tour:start()
+	end)
 end
 
 render = function()
 	Ui.clear(body)
 	if update then
 		renderUpdate()
+	end
+	if tour.open then
+		header(body)
+		tour:draw(body)
+		return
 	end
 	if errorText then
 		Ui.notice(body, "error", errorText)
@@ -1063,9 +1450,14 @@ render = function()
 	elseif link then
 		renderHome()
 	end
-	Ui.text(body, "ShipLua plugin v" .. Config.version, { size = 11, dim = true })
+	Ui.text(body, "shipLua plugin v" .. Config.version, { size = 11, dim = true })
 end
 
 render()
 task.spawn(checkSignedIn)
-task.spawn(checkForUpdate)
+task.spawn(function()
+	while true do
+		checkForUpdate()
+		task.wait(UPDATE_CHECK_SECONDS)
+	end
+end)

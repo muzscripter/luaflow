@@ -1,8 +1,9 @@
 'use client';
 
-import type { StudioPreferencesDto, StudioTokenDto } from '@luaflow/contracts';
+import { isNewerVersion, type StudioPreferencesDto, type StudioTokenDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, MonitorSmartphone, Unplug } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
@@ -38,14 +39,14 @@ export function StudioSessionsPanel() {
   return (
     <Panel
       title="Connected Roblox Studios"
-      description="Each Studio signed in with the ShipLua plugin, the experience it works on, and when it was last used."
+      description="Each Studio signed in with the shipLua plugin, the experience it works on, and when it was last used."
       bodyClassName="p-0"
     >
       <QueryState query={tokens} loading={<LoadingState />} permission="view Studio connections">
         {(items) =>
           items.length === 0 ? (
             <EmptyState title="No Studio connected yet" className="m-4">
-              Install the plugin below, open your place and press Connect in the ShipLua panel.
+              Install the plugin below, open your place and press Connect in the shipLua panel.
             </EmptyState>
           ) : (
             <SessionList items={items} />
@@ -97,6 +98,7 @@ function SessionList({ items }: { items: StudioTokenDto[] }) {
                   ? `used ${timeAgo(item.lastUsedAt)}`
                   : `connected ${timeAgo(item.createdAt)}`}
               </p>
+              <PluginVersion item={item} />
             </div>
             {item.isMine || can('studio.manage') ? (
               <Button
@@ -116,6 +118,32 @@ function SessionList({ items }: { items: StudioTokenDto[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** "Installed 0.8.x · Latest 0.8.y" with an Update badge and download link when behind. */
+function PluginVersion({ item }: { item: StudioTokenDto }) {
+  const { pluginVersion: installed, latestPluginVersion: latest } = item;
+  if (!installed) {
+    return <p className="truncate text-xs text-fg-3">Plugin version: Unknown</p>;
+  }
+  const behind = isNewerVersion(latest, installed);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-3">
+      <span>
+        Installed {installed} · Latest {latest}
+      </span>
+      {behind ? (
+        <>
+          <Tag>Update</Tag>
+          <a href="/download#download" className="text-accent hover:underline">
+            Download
+          </a>
+        </>
+      ) : (
+        <span className="text-ok">Up to date</span>
+      )}
+    </p>
   );
 }
 
@@ -163,17 +191,25 @@ function AutoSwitch() {
 }
 
 function InstallPanel({ collapsed }: { collapsed: boolean }) {
+  const { href } = useOrg();
   const [open, setOpen] = useState(false);
   const shown = !collapsed || open;
   return (
     <Panel
       title="Install the plugin"
-      description="Check scripts and ask the assistant from a panel inside Roblox Studio."
+      description={
+        <>
+          Check scripts and ask the assistant from a panel inside Roblox Studio.{' '}
+          <Link href={href('/download#download')} className="underline underline-offset-4">
+            Open the download page
+          </Link>
+        </>
+      }
       actions={
         collapsed ? (
           <Button variant="ghost" size="sm" onClick={() => setOpen((value) => !value)}>
             <ChevronRight aria-hidden className={cn('transition-transform', open && 'rotate-90')} />
-            {open ? 'Hide steps' : 'Install on another computer'}
+            {open ? 'Hide steps' : 'Download'}
           </Button>
         ) : null
       }
@@ -187,8 +223,8 @@ function InstallPanel({ collapsed }: { collapsed: boolean }) {
           <li>
             <p className="font-medium text-fg">2. Restart Studio</p>
             <p className="mt-0.5 text-xs text-fg-3">
-              Close every Studio window and open it again. The ShipLua panel opens by itself the
-              first time; later it’s under Plugins → Open ShipLua.
+              Close every Studio window and open it again. The shipLua panel opens by itself the
+              first time; later it’s under Plugins → Open shipLua.
             </p>
           </li>
           <li>

@@ -241,6 +241,56 @@ describe('CreditsService', () => {
     }
   });
 
+  it('grants Free its one-time setup credit and stops at the plan’s hard cap', async () => {
+    const terms = new CreditsService(db, {
+      clock: () => now,
+      maxConcurrentJobs: 10,
+      setupCredits: true,
+      aiTerms: { FREE: { setupCredits: 30, hardSpendCap: 60 } },
+    });
+    const orgId = await studio();
+    const reserve = (refId: string) =>
+      withTenant(db, orgId, (tx) => terms.reserve(tx, orgId, { purpose: 'cli_chat', refId }));
+    const settle = (refId: string) =>
+      withTenant(db, orgId, (tx) =>
+        terms.settle(tx, orgId, { purpose: 'cli_chat', refId, usage: opus(100_000, 0) }),
+      );
+
+    await reserve('a');
+    expect((await balance(orgId)).PROMO).toBe(30);
+    // $0.40 of Opus input ×1.5 = 60 credits measured. Whatever a charges and b holds within the
+    // cap, a third job cannot start past it.
+    await settle('a');
+    await reserve('b').catch(() => undefined);
+    expect(await code(reserve('c'))).toBe('plan_limit_reached');
+    // The setup credit came once, however many jobs started.
+    const grants = await withTenant(db, orgId, (tx) =>
+      tx.creditBucket.count({ where: { orgId, source: 'setup' } }),
+    );
+    expect(grants).toBe(1);
+  });
+
+  it('never charges past the hard cap when a job costs more than its hold', async () => {
+    const capped = new CreditsService(db, {
+      clock: () => now,
+      maxConcurrentJobs: 10,
+      aiTerms: { FREE: { hardSpendCap: 60 } },
+    });
+    const orgId = await studio();
+    await withTenant(db, orgId, (tx) =>
+      capped.reserve(tx, orgId, { purpose: 'cli_chat', refId: 'big' }),
+    );
+    // $0.80 of Opus input ×1.5 = 120 credits, against a 30-credit hold and a 60-credit cap.
+    const settled = await withTenant(db, orgId, (tx) =>
+      capped.settle(tx, orgId, { purpose: 'cli_chat', refId: 'big', usage: opus(200_000, 0) }),
+    );
+    expect(settled.credits).toBe(60);
+    const usage = await withTenant(db, orgId, (tx) =>
+      tx.aiUsageEvent.findFirstOrThrow({ where: { orgId, refId: 'big' } }),
+    );
+    expect(usage).toMatchObject({ credits: 60, shortfall: 60 });
+  });
+
   it('keeps the ledger append-only for the application role', async () => {
     const orgId = await studio();
     await balance(orgId);

@@ -1,0 +1,22 @@
+{
+  "id": "rb-luau-006",
+  "version": 1,
+  "category": "luau_scripting",
+  "difficulty": "hard",
+  "title": "Serialize a flat attribute map",
+  "prompt": "Write a Luau module exporting encodeAttrs(map) and decodeAttrs(str).\nencodeAttrs takes a dictionary of string keys to string|number|boolean values and returns a single-line string.\ndecodeAttrs must round-trip exactly for keys matching ^[%w_]+$ and the supported value types.\nUse a simple, unambiguous encoding of your choice. Return ONLY Luau module code.",
+  "context": {
+    "files": {
+      "tests.luau": "local solution = require(\"./solution\")\nlocal function roundTrip(t)\n  local s = solution.encodeAttrs(t)\n  local back = solution.decodeAttrs(s)\n  for k, v in pairs(t) do\n    if back[k] ~= v then error(\"mismatch for \"..k) end\n  end\n  for k in pairs(back) do\n    if t[k] == nil then error(\"extra key \"..k) end\n  end\nend\nroundTrip({hp=100, name=\"Hero\", alive=true})\nroundTrip({})\nroundTrip({x=0, y=-3.5, ok=false})\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": ["serialization"],
+  "created": "2026-10-28"
+}

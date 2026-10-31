@@ -15,6 +15,19 @@ describe('loadConfig', () => {
     expect(config.isProduction).toBe(false);
   });
 
+  it('turns Sentry on only with a valid DSN', () => {
+    expect(loadConfig(base).sentry).toEqual({ dsn: undefined, release: undefined });
+    expect(loadConfig({ ...base, SENTRY_DSN: '  ' }).sentry.dsn).toBeUndefined();
+    expect(
+      loadConfig({
+        ...base,
+        SENTRY_DSN: 'https://key@o1.ingest.sentry.io/2',
+        RENDER_GIT_COMMIT: 'abc123',
+      }).sentry,
+    ).toEqual({ dsn: 'https://key@o1.ingest.sentry.io/2', release: 'abc123' });
+    expect(() => loadConfig({ ...base, SENTRY_DSN: 'not a url' })).toThrow(/SENTRY_DSN/);
+  });
+
   it('treats blank values as unset', () => {
     const config = loadConfig({
       ...base,
@@ -110,6 +123,25 @@ describe('loadConfig', () => {
         LOCAL_DEV_KMS_KEY: key,
       }),
     ).toThrow(/must not be set in production/);
+    expect(() =>
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        SESSION_COOKIE_SECURE: 'true',
+        WEB_ORIGINS: 'https://app.example.com',
+        REDIS_URL: 'redis://localhost:6379',
+      }),
+    ).toThrow(/SHIPLUA_KMS_KEYS/);
+    expect(
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        SESSION_COOKIE_SECURE: 'true',
+        WEB_ORIGINS: 'https://app.example.com',
+        REDIS_URL: 'redis://localhost:6379',
+        SHIPLUA_KMS_KEYS: key,
+      }).kms.secretKeys,
+    ).toEqual([key]);
   });
 
   it('picks the assistant provider and needs a key for Claude', () => {
@@ -135,10 +167,15 @@ describe('loadConfig', () => {
       stripe: null,
     });
     expect(config.platformAdmins).toEqual([]);
+    expect(config.roblox.oauthReviewed).toBe(false);
+    expect(config.mfaRequirePrivileged).toBe(false);
     expect(
       loadConfig({ ...base, PLATFORM_ADMIN_EMAILS: 'Owner@Example.com, ops@example.com' })
         .platformAdmins,
     ).toEqual(['owner@example.com', 'ops@example.com']);
+    expect(
+      loadConfig({ ...base, ROBLOX_OAUTH_REVIEWED: 'true', MFA_REQUIRE_PRIVILEGED: 'true' }),
+    ).toMatchObject({ roblox: { oauthReviewed: true }, mfaRequirePrivileged: true });
   });
 
   it('refuses live Stripe keys until the owner allows them', () => {

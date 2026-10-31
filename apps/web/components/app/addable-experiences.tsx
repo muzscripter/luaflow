@@ -1,8 +1,8 @@
 'use client';
 
-import type { AddableExperienceDto, ProjectDto } from '@luaflow/contracts';
+import { GAME_NAME_FALLBACK, type AddableExperienceDto, type ProjectDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ImageIcon, Loader2, Plus } from 'lucide-react';
+import { ArchiveRestore, ImageIcon, Loader2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -24,7 +24,7 @@ export function useAddableExperiences(orgId: string, enabled: boolean) {
 
 /**
  * One-click adds from the Roblox accounts connected to the studio, so nobody looks up a universe
- * ID for a game ShipLua can already see. Nothing when there is nothing to add.
+ * ID for a game shipLua can already see. Nothing when there is nothing to add.
  */
 export function AddableExperiences({
   onAdded,
@@ -61,7 +61,7 @@ function AddableRow({
 }) {
   const { org, csrfToken } = useOrg();
   const queryClient = useQueryClient();
-  const name = item.name ?? `Universe ${item.universeId}`;
+  const name = item.name ?? GAME_NAME_FALLBACK;
   const add = useMutation({
     mutationFn: async () =>
       (
@@ -112,10 +112,59 @@ function AddableRow({
           }
         />
       </div>
-      <Button size="sm" variant="secondary" disabled={add.isPending} onClick={() => add.mutate()}>
-        {add.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
-        Add
-      </Button>
+      {item.archivedProjectId ? (
+        <RestoreArchivedButton projectId={item.archivedProjectId} onRestored={onAdded} />
+      ) : (
+        <Button size="sm" variant="secondary" disabled={add.isPending} onClick={() => add.mutate()}>
+          {add.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
+          Add
+        </Button>
+      )}
     </li>
+  );
+}
+
+/**
+ * "Archived · Restore" for a Roblox game the studio archived: the connection can read it, so
+ * it is listed instead of hidden, and restoring brings the existing game back with its history.
+ */
+export function RestoreArchivedButton({
+  projectId,
+  onRestored,
+  className,
+}: {
+  projectId: string;
+  onRestored?: ((projectId: string) => void) | undefined;
+  className?: string;
+}) {
+  const { org, csrfToken } = useOrg();
+  const queryClient = useQueryClient();
+  const restore = useMutation({
+    mutationFn: () =>
+      apiFetch(`/orgs/${org.id}/projects/${projectId}`, {
+        method: 'PATCH',
+        body: { status: 'ACTIVE' },
+        csrfToken,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['orgs', org.id] });
+      onRestored?.(projectId);
+    },
+  });
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      className={className}
+      disabled={restore.isPending}
+      onClick={() => restore.mutate()}
+    >
+      {restore.isPending ? (
+        <Loader2 className="animate-spin" aria-hidden />
+      ) : (
+        <ArchiveRestore aria-hidden />
+      )}
+      Archived · Restore
+    </Button>
   );
 }

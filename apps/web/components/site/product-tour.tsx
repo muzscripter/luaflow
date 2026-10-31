@@ -4,7 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import { cn } from '@/lib/cn';
 
 /*
- * "What ShipLua does" in one place: a tab per area, each with a sentence and a real or labelled
+ * "What shipLua does" in one place: a tab per area, each with a sentence and a real or labelled
  * sample screen. Panels are rendered on the server and only shown or hidden here.
  */
 
@@ -47,7 +47,7 @@ export function ProductTour({ tabs }: { tabs: TourTab[] }) {
     <div>
       <div
         role="tablist"
-        aria-label="What ShipLua does"
+        aria-label="What shipLua does"
         onKeyDown={onKeyDown}
         className="mx-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white/[0.03] p-1 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07)]"
       >

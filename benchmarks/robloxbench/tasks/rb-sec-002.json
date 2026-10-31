@@ -1,0 +1,15 @@
+{
+  "id": "rb-sec-002",
+  "version": 1,
+  "category": "security",
+  "difficulty": "medium",
+  "title": "DataStore key scoping",
+  "prompt": "Should a DataStore key for player inventory include the player's UserId (or an equivalent stable id) rather than only a display name?\nAnswer YES or NO.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "yes",
+    "normalize": "trim_lower"
+  },
+  "tags": ["datastore"],
+  "created": "2026-10-28"
+}

@@ -1,0 +1,281 @@
+'use client';
+
+import { GAME_NAME_FALLBACK, type AddableExperienceDto, type ProjectDto } from '@luaflow/contracts';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, ImageIcon, Loader2, Plus, RefreshCw } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import Link from 'next/link';
+import { useState } from 'react';
+import { RestoreArchivedButton, useAddableExperiences } from '@/components/app/addable-experiences';
+import { FormError } from '@/components/app/form-error';
+import { useOrg } from '@/components/app/org-context';
+import { InfoTip } from '@/components/dash/hint';
+import { ConnectPreview } from '@/components/experience/previews';
+import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
+import { Button } from '@/components/ui/button';
+import { StatusDot } from '@/components/ui/misc';
+import { ApiError, apiFetch } from '@/lib/api';
+import { keys, useConnections } from '@/lib/queries';
+import { RobloxConnectButton } from './reconnect-roblox';
+
+const whole = new Intl.NumberFormat('en');
+
+/**
+ * Games a connected Roblox account already shared, embedded on Experiences. One click adds a
+ * game with its universe linked. Old /experiences/found links redirect here.
+ */
+export function FoundGames() {
+  const { org, can } = useOrg();
+  const allowed = can('project.create') && can('connection.read');
+  const connections = useConnections(org.id, allowed);
+  const addable = useAddableExperiences(org.id, allowed);
+  // Games added on this visit stay on the page as "Open game" after the list refetches without them.
+  const [added, setAdded] = useState<
+    Map<string, { item: AddableExperienceDto; projectId: string }>
+  >(new Map());
+  const accounts = (connections.data?.items ?? []).filter(
+    (c) => c.status === 'ACTIVE' || c.status === 'DEGRADED',
+  );
+  const items = addable.data ?? [];
+  const shown = [
+    ...items,
+    ...[...added.values()]
+      .map((entry) => entry.item)
+      .filter((item) => !items.some((other) => other.universeId === item.universeId)),
+  ];
+
+  return (
+    <div className="space-y-4">
+      {accounts.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="ghost"
+            onClick={() => void addable.refetch()}
+            disabled={addable.isFetching}
+          >
+            <RefreshCw aria-hidden className={addable.isFetching ? 'animate-spin' : ''} />
+            Look again
+          </Button>
+          <ConnectRobloxButton variant="secondary" label="Add another Roblox account" />
+        </div>
+      ) : null}
+      {!allowed ? (
+        <PermissionDeniedState action="add experiences" />
+      ) : connections.isPending || addable.isPending ? (
+        <LoadingState label="Looking for your games on Roblox…" />
+      ) : connections.isError || addable.isError ? (
+        <ErrorState
+          title="Couldn’t look for your games"
+          action={
+            <Button size="sm" onClick={() => void addable.refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          shipLua’s own request failed, not Roblox.
+        </ErrorState>
+      ) : accounts.length === 0 ? (
+        <NoAccount />
+      ) : shown.length === 0 ? (
+        <EmptyState
+          icon={Check}
+          title="Every game we can see is already added"
+          action={<ConnectRobloxButton variant="secondary" label="Pick more games on Roblox" />}
+        >
+          Roblox only shares the experiences you pick on its permission screen. To add another game,
+          connect again and tick it there.
+        </EmptyState>
+      ) : (
+        <div className="space-y-4">
+          <p className="flex items-center gap-1.5 text-xs text-fg-3">
+            {shown.length} {shown.length === 1 ? 'game' : 'games'} from{' '}
+            {accounts
+              .map((c) => (c.robloxOwner?.name ? `@${c.robloxOwner.name}` : c.label))
+              .join(', ')}
+            <InfoTip title="Missing a game?">
+              Roblox only shares the experiences ticked on its permission screen. Use “Add another
+              Roblox account” and tick the game there, or add it by universe ID on Experiences.
+            </InfoTip>
+          </p>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {shown.map((item, index) => (
+              <FoundCard
+                key={item.universeId}
+                item={item}
+                index={index}
+                projectId={added.get(item.universeId)?.projectId ?? null}
+                onAdded={(projectId) =>
+                  setAdded((map) => new Map(map).set(item.universeId, { item, projectId }))
+                }
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FoundCard({
+  item,
+  index,
+  projectId,
+  onAdded,
+}: {
+  item: AddableExperienceDto;
+  index: number;
+  projectId: string | null;
+  onAdded: (projectId: string) => void;
+}) {
+  const { org, csrfToken, href } = useOrg();
+  const queryClient = useQueryClient();
+  const reduce = useReducedMotion();
+  const name = item.name ?? GAME_NAME_FALLBACK;
+  const add = useMutation({
+    mutationFn: async () =>
+      (
+        await apiFetch<{ project: ProjectDto }>(`/orgs/${org.id}/projects`, {
+          method: 'POST',
+          body: { name: name.slice(0, 100), robloxUniverseId: item.universeId },
+          csrfToken,
+        })
+      ).project,
+    onSuccess: async (project) => {
+      onAdded(project.id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.projects(org.id) }),
+        queryClient.invalidateQueries({ queryKey: ['orgs', org.id, 'projects', 'addable'] }),
+      ]);
+    },
+  });
+  return (
+    <motion.li
+      initial={reduce ? false : { opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay: Math.min(index, 10) * 0.05, ease: [0.16, 1, 0.3, 1] }}
+    >
+      <div className="h-full overflow-hidden rounded-xl bg-surface shadow-panel hairline">
+        <div className="relative z-20 flex h-full flex-col">
+          <div className="relative aspect-[16/9] overflow-hidden bg-surface-2">
+            {item.iconUrl ? (
+              <img
+                src={item.iconUrl}
+                alt=""
+                className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-xl"
+              />
+            ) : null}
+            <div className="absolute inset-0 flex items-center justify-center">
+              {item.iconUrl ? (
+                <img
+                  src={item.iconUrl}
+                  alt=""
+                  className="size-20 rounded-2xl object-cover shadow-panel"
+                />
+              ) : (
+                <span className="flex size-20 items-center justify-center rounded-2xl bg-surface-3 text-fg-4 shadow-panel">
+                  <ImageIcon aria-hidden className="size-6" strokeWidth={1.5} />
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-1 flex-col gap-3 p-4">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-fg">{name}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-fg-3">
+                {typeof item.playing === 'number' ? (
+                  <>
+                    <StatusDot tone={item.playing > 0 ? 'ok' : 'idle'} pulse={item.playing > 0} />
+                    {whole.format(item.playing)} playing ·{' '}
+                  </>
+                ) : null}
+                via {item.via}
+              </p>
+            </div>
+            <FormError
+              message={
+                add.error
+                  ? add.error instanceof ApiError
+                    ? add.error.body.message
+                    : 'Try again.'
+                  : null
+              }
+            />
+            <div className="mt-auto">
+              {projectId ? (
+                <Button asChild size="sm" variant="secondary" className="w-full">
+                  <Link href={href(`/experiences/${projectId}`)}>
+                    <Check aria-hidden className="text-ok" />
+                    Added · Open game
+                  </Link>
+                </Button>
+              ) : item.archivedProjectId ? (
+                <RestoreArchivedButton
+                  projectId={item.archivedProjectId}
+                  onRestored={onAdded}
+                  className="w-full"
+                />
+              ) : (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  className="w-full"
+                  disabled={add.isPending}
+                  onClick={() => add.mutate()}
+                >
+                  {add.isPending ? (
+                    <Loader2 aria-hidden className="animate-spin" />
+                  ) : (
+                    <Plus aria-hidden />
+                  )}
+                  Add to studio
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.li>
+  );
+}
+
+/** Before any Roblox account is connected: what this page does, and the one button. */
+function NoAccount() {
+  const { can } = useOrg();
+  return (
+    <div className="overflow-hidden rounded-xl bg-surface shadow-panel hairline">
+      <div className="relative z-20 grid gap-6 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-center">
+        <div>
+          <h2 className="text-lg font-semibold tracking-[-0.01em]">
+            Find your games automatically
+          </h2>
+          <p className="mt-2 max-w-lg text-sm leading-6 text-fg-2">
+            Sign in with Roblox and tick the experiences you manage on Roblox’s permission screen.
+            They show up here, ready to add in one click. No universe IDs, no codes, and shipLua
+            never sees your password.
+          </p>
+          <div className="mt-6">
+            {can('connection.create') ? (
+              <ConnectRobloxButton variant="primary" label="Connect Roblox" />
+            ) : (
+              <p className="text-xs text-fg-3">An owner or admin connects Roblox for the studio.</p>
+            )}
+          </div>
+        </div>
+        <div className="rounded-xl bg-bg-subtle shadow-panel">
+          <ConnectPreview />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Starts Roblox sign-in for the studio and comes back to this page. */
+function ConnectRobloxButton({
+  variant,
+  label,
+}: {
+  variant: 'primary' | 'secondary';
+  label: string;
+}) {
+  return <RobloxConnectButton size="md" variant={variant} label={label} hideWhenNotAllowed />;
+}

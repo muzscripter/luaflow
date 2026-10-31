@@ -596,7 +596,7 @@ function Variants({ draft, set, issues }: StepProps) {
         </Field>
         <div className="flex items-center gap-2">
           <span
-            className={cn('text-xs tabular-nums', total === 100 ? 'text-fg-3' : 'text-warn')}
+            className={cn('text-xs tabular-nums', total === 100 ? 'text-fg-3' : 'text-status-warn')}
             aria-live="polite"
           >
             Total {total}%
@@ -805,7 +805,7 @@ function Metrics({ draft, set, issues }: StepProps) {
       <fieldset>
         <legend className="text-xs font-medium text-fg-2">Guardrails</legend>
         <p className="mt-1 text-xs text-fg-3">
-          Numbers that must not get worse. ShipLua warns if a variant harms one. Up to five.
+          Numbers that must not get worse. shipLua warns if a variant harms one. Up to five.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {EXPERIMENT_METRICS.filter((m) => m !== draft.primaryMetric).map((metric) => {

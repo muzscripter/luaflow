@@ -144,7 +144,7 @@ export function StepAssignee({
           const next = event.target.value;
           onChange(next === SUGGESTED ? undefined : next === NOBODY ? null : next);
         }}
-        className="[&_select]:h-6 [&_select]:py-0 [&_select]:text-2xs"
+        className="[&_.field-select]:h-6 [&_.field-select]:py-0 [&_.field-select]:text-2xs"
       >
         <option value={SUGGESTED}>
           {suggestedName ? `Suggested: ${suggestedName}` : 'No suggestion'}

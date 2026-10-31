@@ -17,24 +17,25 @@ import type { TrustService } from '@luaflow/trust';
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth } from '../../common/decorators.js';
+import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { TRUST } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const idParams = new ZodValidationPipe(TrustIdParamsSchema);
-const writeRateLimit = { max: 60, timeWindow: '1 minute' };
+const writeRateLimit = { max: 60, timeWindow: '1 minute', keyGenerator: perIdentityKey };
 
 /**
- * The ShipLua team's triage tools: reports, known issues and announcements. Every route checks
- * PLATFORM_ADMIN_EMAILS plus a verified email in the service, and answers 404 to everyone else.
+ * The shipLua team's triage tools: reports, known issues and announcements. Every route checks
+ * PLATFORM_ADMIN_EMAILS, a verified email, and a two-step-verified session. Non-admins get 404.
  */
 @Controller('trust-admin')
 export class TrustAdminController {
   constructor(@Inject(TRUST) private readonly trust: TrustService) {}
 
   @Get('me')
-  me(@Auth() auth: RequestAuth): { admin: true } {
-    this.trust.assertAdmin(auth.user);
+  async me(@Auth() auth: RequestAuth): Promise<{ admin: true }> {
+    await this.trust.assertAdminSession(auth.user, auth.sessionId);
     return { admin: true };
   }
 
@@ -43,7 +44,7 @@ export class TrustAdminController {
     @Auth() auth: RequestAuth,
     @Query(new ZodValidationPipe(AdminReportsQuerySchema)) query: AdminReportsQuery,
   ): Promise<AdminTrustOverview> {
-    return this.trust.adminOverview(auth.user, query);
+    return this.trust.adminOverview(auth.user, auth.sessionId, query);
   }
 
   @Patch('reports/:id')
@@ -53,7 +54,7 @@ export class TrustAdminController {
     @Param(idParams) params: { id: string },
     @Body(new ZodValidationPipe(AdminReportUpdateSchema)) body: AdminReportUpdateParsed,
   ): Promise<AdminReportDto> {
-    return this.trust.updateReport(auth.user, params.id, body);
+    return this.trust.updateReport(auth.user, auth.sessionId, params.id, body);
   }
 
   @Post('known-issues')
@@ -63,7 +64,7 @@ export class TrustAdminController {
     @Auth() auth: RequestAuth,
     @Body(new ZodValidationPipe(KnownIssueWriteSchema)) body: KnownIssueWriteParsed,
   ): Promise<AdminKnownIssueDto> {
-    return this.trust.createIssue(auth.user, body);
+    return this.trust.createIssue(auth.user, auth.sessionId, body);
   }
 
   @Patch('known-issues/:id')
@@ -73,7 +74,7 @@ export class TrustAdminController {
     @Param(idParams) params: { id: string },
     @Body(new ZodValidationPipe(KnownIssueWriteSchema)) body: KnownIssueWriteParsed,
   ): Promise<AdminKnownIssueDto> {
-    return this.trust.updateIssue(auth.user, params.id, body);
+    return this.trust.updateIssue(auth.user, auth.sessionId, params.id, body);
   }
 
   @Post('announcements')
@@ -83,7 +84,7 @@ export class TrustAdminController {
     @Auth() auth: RequestAuth,
     @Body(new ZodValidationPipe(AnnouncementWriteSchema)) body: AnnouncementWriteParsed,
   ): Promise<AnnouncementDto> {
-    return this.trust.createAnnouncement(auth.user, body);
+    return this.trust.createAnnouncement(auth.user, auth.sessionId, body);
   }
 
   @Patch('announcements/:id')
@@ -93,7 +94,7 @@ export class TrustAdminController {
     @Param(idParams) params: { id: string },
     @Body(new ZodValidationPipe(AnnouncementWriteSchema)) body: AnnouncementWriteParsed,
   ): Promise<AnnouncementDto> {
-    return this.trust.updateAnnouncement(auth.user, params.id, body);
+    return this.trust.updateAnnouncement(auth.user, auth.sessionId, params.id, body);
   }
 
   @Post('announcements/:id/end')
@@ -103,6 +104,6 @@ export class TrustAdminController {
     @Auth() auth: RequestAuth,
     @Param(idParams) params: { id: string },
   ): Promise<AnnouncementDto> {
-    return this.trust.endAnnouncement(auth.user, params.id);
+    return this.trust.endAnnouncement(auth.user, auth.sessionId, params.id);
   }
 }

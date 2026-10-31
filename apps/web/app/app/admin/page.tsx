@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Field, Input, Select } from '@/components/ui/field';
 import { PLAN_NAMES } from '@/lib/billing';
+import { Alert } from '@/components/ui/alert';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
@@ -17,7 +18,7 @@ import { formText } from '@/lib/form';
 import { isApiError, useMe } from '@/lib/queries';
 import { AuditTab, IntegrationsTab, UserPanel, WaitlistTab } from './ops-tabs';
 
-// Internal tools for the ShipLua team. The API re-checks admin access on every request;
+// Internal tools for the shipLua team. The API re-checks admin access on every request;
 // this page only decides what to draw.
 
 type Overview = {
@@ -39,6 +40,8 @@ type Overview = {
     failedAgentRunsToday: number;
   };
   payments: { eventsNeedingAttention: number };
+  /** People who authorized the Roblox OAuth app; a private app allows 10 until Roblox reviews it. */
+  robloxOAuth: { users: number; limit: number; warnAt: number; level: 'ok' | 'warn' | 'full' };
 };
 type StudioRow = {
   id: string;
@@ -109,6 +112,25 @@ type AiOps = {
     createdAt: string;
   }[];
 };
+type AnswerFeedbackRow = {
+  id: string;
+  studio: string;
+  rating: 1 | -1;
+  comment: string | null;
+  model: string | null;
+  member: string;
+  transcript: {
+    prompt: string;
+    response: string;
+    toolCalls: {
+      name: string;
+      decision: string | null;
+      outputSummary: string | null;
+      isError: boolean;
+    }[];
+  };
+  createdAt: string;
+};
 type PaymentRow = {
   id: string;
   amount: number;
@@ -127,6 +149,9 @@ type AccessData = {
     email: string | null;
     uses: number;
     maxUses: number;
+    credits: number;
+    orgId: string | null;
+    role: string;
     expiresAt: string | null;
     active: boolean;
     revoked: boolean;
@@ -159,12 +184,11 @@ type BetaCodeRow = {
 const TABS = [
   'Overview',
   'Waitlist',
-  'Users',
   'Studios',
-  'Sign-up access',
+  'Users',
+  'Invites & beta',
   'Integrations',
   'AI and payments',
-  'Beta codes',
   'Audit log',
 ] as const;
 type TabName = (typeof TABS)[number];
@@ -175,7 +199,12 @@ const usd = (value: number) =>
     currency: 'USD',
     maximumFractionDigits: 2,
   }).format(value);
-const errorText = (error: unknown) => (error instanceof ApiError ? error.body.message : null);
+/** Prefer the first field detail (e.g. reason min length) over the generic envelope message. */
+const errorText = (error: unknown) => {
+  if (!(error instanceof ApiError)) return null;
+  const detail = error.body.details?.[0]?.message;
+  return detail && detail !== error.body.message ? detail : error.body.message;
+};
 const money = (cents: number, currency: string) =>
   new Intl.NumberFormat('en', { style: 'currency', currency: currency.toUpperCase() }).format(
     cents / 100,
@@ -197,8 +226,9 @@ export default function AdminPage() {
       <div className="mx-auto max-w-md p-8">
         {isApiError(access.error, 403) ? (
           <EmptyState title="Two-step sign-in needed">
-            Admin tools need a session that passed two-step verification. Turn it on in Settings,
-            then sign out and back in.
+            Admin tools need a session that passed two-step verification. Turn two-step on under
+            Settings → Account (finish with the authenticator code so it shows On), then open this
+            page again — or sign out and back in with that code.
           </EmptyState>
         ) : (
           <EmptyState title="Not found">There is nothing here.</EmptyState>
@@ -214,7 +244,7 @@ export default function AdminPage() {
   return (
     <>
       <PageHeader
-        title="ShipLua admin"
+        title="shipLua admin"
         description={`Signed in as ${access.data.email}. Every change here asks for a reason and goes in the audit log.`}
         actions={
           <Button asChild size="sm" variant="ghost">
@@ -241,9 +271,19 @@ export default function AdminPage() {
           {tab === 'Overview' ? <OverviewTab /> : null}
           {tab === 'Studios' ? <StudiosTab csrfToken={csrfToken} /> : null}
           {tab === 'Users' ? <UsersTab csrfToken={csrfToken} /> : null}
-          {tab === 'Sign-up access' ? <AccessTab csrfToken={csrfToken} /> : null}
+          {tab === 'Invites & beta' ? (
+            <>
+              <p className="mb-6 text-sm text-fg-2">
+                Invites allow people to create accounts. Beta codes grant promotional credits to
+                studios, once per studio.
+              </p>
+              <AccessTab csrfToken={csrfToken} />
+              <div className="mt-10">
+                <BetaCodesTab csrfToken={csrfToken} />
+              </div>
+            </>
+          ) : null}
           {tab === 'AI and payments' ? <AiTab csrfToken={csrfToken} /> : null}
-          {tab === 'Beta codes' ? <BetaCodesTab csrfToken={csrfToken} /> : null}
           {tab === 'Waitlist' ? <WaitlistTab csrfToken={csrfToken} /> : null}
           {tab === 'Integrations' ? <IntegrationsTab csrfToken={csrfToken} /> : null}
           {tab === 'Audit log' ? <AuditTab /> : null}
@@ -268,9 +308,25 @@ function OverviewTab() {
     queryFn: () => apiFetch<Overview>('/admin/overview'),
   });
   if (!overview.data) return <p className="text-sm text-fg-3">Loading…</p>;
-  const { users, studios, ai, payments } = overview.data;
+  const { users, studios, ai, payments, robloxOAuth } = overview.data;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {robloxOAuth.level !== 'ok' ? (
+        <Alert
+          variant="warning"
+          className="lg:col-span-2"
+          title={
+            robloxOAuth.level === 'full'
+              ? 'Roblox OAuth user limit reached'
+              : 'Roblox OAuth user limit is close'
+          }
+        >
+          {robloxOAuth.users} of {robloxOAuth.limit} people have authorized shipLua’s Roblox app.
+          Until Roblox reviews the app, new people can’t sign in with Roblox or link a Roblox
+          account{robloxOAuth.level === 'full' ? '' : ' once it is full'}. Submit the app for review
+          on Creator Hub, or point new studios to Open Cloud keys.
+        </Alert>
+      ) : null}
       <Panel title="People and studios">
         <dl className="grid grid-cols-2 gap-4">
           <Stat label="Accounts" value={formatNumber(users.total)} />
@@ -279,6 +335,10 @@ function OverviewTab() {
           <Stat label="Suspended" value={formatNumber(users.disabled)} />
           <Stat label="Studios" value={formatNumber(studios.total)} />
           <Stat label="AI on hold" value={formatNumber(studios.frozen)} />
+          <Stat
+            label="Roblox OAuth users"
+            value={`${formatNumber(robloxOAuth.users)} of ${robloxOAuth.limit}`}
+          />
         </dl>
         <ul className="mt-4 space-y-1 text-sm text-fg-2">
           {studios.byPlan.map((row) => (
@@ -473,6 +533,7 @@ function StudioPanel({ id, csrfToken }: { id: string; csrfToken: string }) {
             {grant.isSuccess ? <p className="text-sm text-fg-3">Granted.</p> : null}
           </form>
           <CompPlanForm studio={studio} csrfToken={csrfToken} />
+          <SubscriptionTools studio={studio} csrfToken={csrfToken} />
           <form onSubmit={onFreeze} className="space-y-3">
             <p className="text-sm font-medium">
               {studio.billing?.frozen ? 'Resume hosted AI' : 'Put hosted AI on hold'}
@@ -580,6 +641,87 @@ function CompPlanForm({ studio, csrfToken }: { studio: StudioDetail; csrfToken: 
       <FormError message={errorText(set.error)} />
       {set.isSuccess ? <p className="text-sm text-fg-3">Saved.</p> : null}
     </form>
+  );
+}
+
+/** Reset ends a paid subscription now. Changing the paid plan waits for Stripe to confirm. */
+function SubscriptionTools({ studio, csrfToken }: { studio: StudioDetail; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const reset = useMutation({
+    mutationFn: (body: { reason: string; confirmSlug: string }) =>
+      apiFetch<void>(`/admin/studios/${studio.id}/subscription/reset`, {
+        method: 'POST',
+        body,
+        csrfToken,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  const change = useMutation({
+    mutationFn: (body: { plan: string; reason: string; confirmSlug: string }) =>
+      apiFetch<{ status: string }>(`/admin/studios/${studio.id}/subscription/plan`, {
+        method: 'PUT',
+        body,
+        csrfToken,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  return (
+    <div className="space-y-6">
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          reset.mutate({
+            reason: formText(form, 'reason'),
+            confirmSlug: formText(form, 'confirm'),
+          });
+        }}
+      >
+        <p className="text-sm font-medium">Reset subscription</p>
+        <p className="text-xs text-fg-3">
+          Cancels a paid subscription now, removes a given plan, and clears included credits.
+          Purchased and promotional credits stay.
+        </p>
+        <ConfirmFields slug={studio.slug} idPrefix="reset" />
+        <Button type="submit" variant="danger" disabled={reset.isPending}>
+          Reset to free
+        </Button>
+        <FormError message={errorText(reset.error)} />
+        {reset.isSuccess ? <p className="text-sm text-fg-3">Reset.</p> : null}
+      </form>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          change.mutate({
+            plan: formText(form, 'plan'),
+            reason: formText(form, 'reason'),
+            confirmSlug: formText(form, 'confirm'),
+          });
+        }}
+      >
+        <p className="text-sm font-medium">Change the paid plan</p>
+        <p className="text-xs text-fg-3">
+          Only for a studio that already pays. The new plan shows here after the payment provider
+          confirms it. A studio that does not pay should be given a plan instead.
+        </p>
+        <Field label="Plan" htmlFor="paid-plan">
+          <Select id="paid-plan" name="plan" defaultValue="STUDIO">
+            <option value="CREATOR">Pro</option>
+            <option value="STUDIO">Pro Plus</option>
+            <option value="STUDIO_PRO">Enterprise</option>
+          </Select>
+        </Field>
+        <ConfirmFields slug={studio.slug} idPrefix="paid" />
+        <Button type="submit" disabled={change.isPending}>
+          Change paid plan
+        </Button>
+        <FormError message={errorText(change.error)} />
+        {change.isSuccess ? <p className="text-sm text-fg-3">Requested.</p> : null}
+      </form>
+    </div>
   );
 }
 
@@ -826,16 +968,33 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
     queryKey: ['admin', 'access'],
     queryFn: () => apiFetch<AccessData>('/admin/access'),
   });
+  const [studioQuery, setStudioQuery] = useState('');
+  const studios = useQuery({
+    queryKey: ['admin', 'invite-studios', studioQuery],
+    queryFn: async () =>
+      (
+        await apiFetch<{ items: StudioRow[] }>(
+          `/admin/studios?q=${encodeURIComponent(studioQuery)}`,
+        )
+      ).items,
+  });
+  const [inviteForm, setInviteForm] = useState(false);
   const toggle = useMutation({
     mutationFn: (body: { enabled: boolean; reason: string }) =>
       apiFetch<void>('/admin/access/invite-only', { method: 'PUT', body, csrfToken }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      setInviteForm(false);
+      void refresh();
+    },
   });
   const create = useMutation({
     mutationFn: (body: {
       label: string;
       email: string | null;
       maxUses: number;
+      credits: number;
+      orgId: string | null;
+      role: string;
       expiresInDays: number | null;
     }) =>
       apiFetch<{ id: string; code: string; link: string }>('/admin/access/invites', {
@@ -871,13 +1030,10 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
   if (!access.data) return <p className="text-sm text-fg-3">Loading…</p>;
   const { inviteOnly, invites, referrals } = access.data;
 
-  function onToggle() {
-    const reason = window.prompt(
-      inviteOnly
-        ? 'Open sign-up to everyone again? Reason:'
-        : 'Make sign-up invite-only? New accounts will need an invite, a referral code or a studio invitation. Reason:',
-    );
-    if (reason) toggle.mutate({ enabled: !inviteOnly, reason });
+  function onToggle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = formText(new FormData(event.currentTarget), 'reason').trim();
+    toggle.mutate({ enabled: !inviteOnly, reason });
   }
   function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -887,7 +1043,10 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
     create.mutate({
       label: formText(form, 'label'),
       email: email || null,
-      maxUses: Number(formText(form, 'uses')),
+      maxUses: Number(formText(form, 'maxUses') || 1),
+      credits: Number(formText(form, 'credits') || 0),
+      orgId: formText(form, 'orgId') || null,
+      role: formText(form, 'role') || 'DEVELOPER',
       expiresInDays: days ? Number(days) : null,
     });
   }
@@ -897,22 +1056,62 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
       <Panel
         title="Who can sign up"
         actions={
-          <Button
-            size="sm"
-            variant={inviteOnly ? 'secondary' : 'primary'}
-            onClick={onToggle}
-            disabled={toggle.isPending}
-          >
-            {inviteOnly ? 'Open sign-up' : 'Make invite-only'}
-          </Button>
+          inviteForm ? null : (
+            <Button
+              size="sm"
+              variant={inviteOnly ? 'secondary' : 'primary'}
+              onClick={() => setInviteForm(true)}
+            >
+              {inviteOnly ? 'Open sign-up' : 'Make invite-only'}
+            </Button>
+          )
         }
       >
         <p className="text-sm text-fg-2">
           {inviteOnly
-            ? 'Invite-only. New accounts need an invite below, a member’s referral code, or an invitation from a studio. Existing accounts are not affected.'
+            ? 'Invite-only. New accounts need a valid invite code with uses remaining created below. Existing accounts are not affected.'
             : 'Open. Anyone can create an account; referral codes still count.'}
         </p>
-        <FormError message={errorText(toggle.error)} />
+        {inviteForm ? (
+          <form onSubmit={onToggle} className="mt-4 space-y-3 rounded-md border border-line p-4">
+            <p className="text-sm text-fg-2">
+              {inviteOnly
+                ? 'Open sign-up to everyone again? Existing accounts are unchanged.'
+                : 'Make sign-up invite-only? New accounts will need a valid, unused invite code.'}
+            </p>
+            <Field
+              label="Reason (at least 8 characters; goes in the audit log)"
+              htmlFor="invite-only-reason"
+            >
+              <Input
+                id="invite-only-reason"
+                name="reason"
+                required
+                minLength={8}
+                maxLength={200}
+                placeholder="Closed beta for the first testers"
+                autoFocus
+              />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" size="sm" variant="primary" disabled={toggle.isPending}>
+                {inviteOnly ? 'Open sign-up' : 'Make invite-only'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setInviteForm(false)}
+                disabled={toggle.isPending}
+              >
+                Cancel
+              </Button>
+            </div>
+            <FormError message={errorText(toggle.error)} />
+          </form>
+        ) : (
+          <FormError message={errorText(toggle.error)} />
+        )}
       </Panel>
       <Panel
         title="New invite"
@@ -925,17 +1124,57 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
           <Field label="Only for this email (optional)" htmlFor="invite-email">
             <Input id="invite-email" name="email" type="email" />
           </Field>
-          <Field label="How many people can use it" htmlFor="invite-uses">
+          <Field label="How many people can sign up with this" htmlFor="invite-uses">
             <Input
               id="invite-uses"
-              name="uses"
+              name="maxUses"
               type="number"
               min={1}
-              max={500}
-              defaultValue={1}
+              max={10000}
               required
+              defaultValue={1}
             />
           </Field>
+          <Field label="Credits to include per person (optional)" htmlFor="invite-credits">
+            <Input id="invite-credits" name="credits" type="number" min={0} max={1000000} />
+          </Field>
+          <p className="text-xs text-fg-3 sm:col-span-2">
+            Default: one person can create an account. Credits are granted when the eligible studio
+            opens billing and expire 90 days after that grant.
+          </p>
+          <div className="sm:col-span-2">
+            <Field label="Find a target studio (optional)" htmlFor="invite-studio-search">
+              <Input
+                id="invite-studio-search"
+                value={studioQuery}
+                onChange={(event) => setStudioQuery(event.target.value)}
+                placeholder="Search studios by name"
+              />
+            </Field>
+          </div>
+          <Field label="Studio to join (optional)" htmlFor="invite-org">
+            <Select id="invite-org" name="orgId" defaultValue="">
+              <option value="">Account access only</option>
+              {(studios.data ?? []).map((studio) => (
+                <option key={studio.id} value={studio.id}>
+                  {studio.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Role in that studio" htmlFor="invite-role">
+            <Select id="invite-role" name="role" defaultValue="DEVELOPER">
+              <option value="ADMIN">Admin</option>
+              <option value="PROJECT_MANAGER">Project manager</option>
+              <option value="DEVELOPER">Developer</option>
+              <option value="ANALYST">Analyst</option>
+              <option value="VIEWER">Viewer</option>
+            </Select>
+          </Field>
+          <p className="text-xs text-fg-3 sm:col-span-2">
+            The role applies only when a target studio is chosen. Included credits go to that
+            studio; account-only invites credit one studio the person owns.
+          </p>
           <Field label="Expires after (days, optional)" htmlFor="invite-days">
             <Input id="invite-days" name="days" type="number" min={1} max={365} defaultValue={14} />
           </Field>
@@ -956,7 +1195,7 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
           </div>
         ) : null}
       </Panel>
-      <Panel title="Invites" bodyClassName="p-0">
+      <Panel title="Invites" bodyClassName="relative overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
           <tbody>
             {invites.length === 0 ? (
@@ -969,12 +1208,25 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
                 <td className="px-4 py-2">
                   {row.prefix}… <span className="text-fg-3">{row.label}</span>
                   {row.email ? <span className="text-fg-3"> · {row.email}</span> : null}
+                  {row.orgId ? (
+                    <span className="text-xs text-fg-3">
+                      {' '}
+                      · Joins studio as {row.role.toLowerCase().replaceAll('_', ' ')}
+                    </span>
+                  ) : null}
                   {!row.active ? (
-                    <Tag className="ml-2">{row.revoked ? 'Off' : 'Used up'}</Tag>
+                    <Tag className="ml-2">
+                      {row.revoked
+                        ? 'Off'
+                        : row.expiresAt && Date.parse(row.expiresAt) <= Date.now()
+                          ? 'Expired'
+                          : 'Used up'}
+                    </Tag>
                   ) : null}
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">
-                  {row.uses}/{row.maxUses}
+                  {row.uses}/{row.maxUses} people
+                  {row.credits > 0 ? ` · ${row.credits} credits/person` : ''}
                 </td>
                 <td className="px-4 py-2 text-right">
                   {row.active ? (
@@ -1057,7 +1309,8 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
 function UsersTab({ csrfToken }: { csrfToken: string }) {
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const users = useQuery({
     queryKey: ['admin', 'users', q],
     queryFn: async () =>
@@ -1077,17 +1330,48 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
     const suspended = row.status !== 'DISABLED';
     const reason = window.prompt(
       suspended
-        ? `Suspend ${row.email}? They are signed out everywhere; nothing they made is deleted. Reason:`
-        : `Restore ${row.email}? Reason:`,
+        ? `Ban ${row.email}? They are signed out everywhere and cannot sign in. Nothing they made is deleted. Reason:`
+        : `Lift the ban on ${row.email}? Reason:`,
     );
     if (reason) suspend.mutate({ id: row.id, suspended, reason });
+  }
+
+  function kick(row: UserRow) {
+    const reason = window.prompt(
+      `Sign ${row.email} out of every session? They can sign in again. Reason:`,
+    );
+    if (!reason) return;
+    setActionError(null);
+    apiFetch<void>(`/admin/users/${row.id}/kick`, {
+      method: 'POST',
+      body: { reason },
+      csrfToken,
+    })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }))
+      .catch((error: unknown) => setActionError(errorText(error)));
+  }
+
+  function erase(row: UserRow) {
+    const reason = window.prompt(
+      `Delete ${row.email} and their personal data? Roblox connections they granted are revoked. Reason:`,
+    );
+    if (!reason) return;
+    const confirmEmail = window.prompt(`Type ${row.email} to confirm.`);
+    if (!confirmEmail) return;
+    setActionError(null);
+    apiFetch<{ connectionsRevoked: number }>(`/admin/users/${row.id}/deletion`, {
+      method: 'POST',
+      body: { reason, confirmEmail },
+      csrfToken,
+    })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['admin'] }))
+      .catch((error: unknown) => setActionError(errorText(error)));
   }
 
   return (
     <div className="space-y-4">
       <SearchBox label="Email or name" onSearch={setQ} />
-      <FormError message={errorText(suspend.error)} />
-      {selected ? <UserPanel id={selected} csrfToken={csrfToken} /> : null}
+      <FormError message={errorText(suspend.error) ?? actionError} />
       <Panel bodyClassName="p-0">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-fg-3">
@@ -1105,8 +1389,8 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
                   <button
                     type="button"
                     className="text-left underline-offset-4 hover:underline"
-                    aria-pressed={selected === row.id}
-                    onClick={() => setSelected(selected === row.id ? null : row.id)}
+                    aria-pressed={openId === row.id}
+                    onClick={() => setOpenId(openId === row.id ? null : row.id)}
                   >
                     {row.displayName}
                   </button>{' '}
@@ -1120,10 +1404,21 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">{row.studios}</td>
                 <td className="px-4 py-2 text-right">
-                  {row.isAdmin ? null : (
-                    <Button size="sm" variant="ghost" onClick={() => act(row)}>
-                      {row.status === 'DISABLED' ? 'Restore' : 'Suspend'}
-                    </Button>
+                  {row.isAdmin || row.deleted ? null : (
+                    <span className="inline-flex flex-wrap justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => act(row)}>
+                        {row.status === 'DISABLED' ? 'Unban' : 'Ban'}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => kick(row)}>
+                        Kick
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setOpenId(row.id)}>
+                        Sessions
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => erase(row)}>
+                        Delete
+                      </Button>
+                    </span>
                   )}
                 </td>
               </tr>
@@ -1131,7 +1426,262 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
           </tbody>
         </table>
       </Panel>
+      {openId ? <UserSessions userId={openId} csrfToken={csrfToken} /> : null}
+      {openId ? <UserPanel id={openId} csrfToken={csrfToken} /> : null}
+      <IpBans csrfToken={csrfToken} />
     </div>
+  );
+}
+
+function UserSessions({ userId, csrfToken }: { userId: string; csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const detail = useQuery({
+    queryKey: ['admin', 'user', userId],
+    queryFn: () =>
+      apiFetch<{
+        email: string;
+        sessions: {
+          id: string;
+          lastSeenAt: string;
+          ipAddress: string | null;
+          userAgent: string | null;
+          device: string | null;
+        }[];
+      }>(`/admin/users/${userId}`),
+  });
+  const banDevice = useMutation({
+    mutationFn: (sessionId: string) => {
+      const reason = window.prompt(
+        'Ban this browser profile? It is a random id stored in that browser, not a hardware id. Another browser or clearing site data is not covered. Reason:',
+      );
+      if (!reason) return Promise.resolve();
+      return apiFetch<void>(`/admin/users/${userId}/sessions/${sessionId}/device-ban`, {
+        method: 'POST',
+        body: { reason },
+        csrfToken,
+      });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  const send = useMutation({
+    mutationFn: (body: { title: string; body: string; reason: string }) =>
+      apiFetch<void>(`/admin/users/${userId}/message`, { method: 'POST', body, csrfToken }),
+  });
+  if (!detail.data) return <p className="text-sm text-fg-3">Loading sessions…</p>;
+  return (
+    <Panel
+      title={`Sessions for ${detail.data.email}`}
+      description="A browser id is not a hardware id. Browsers cannot read a machine id. The id is random, stored in that browser, and changes if they clear site data, use a private window, or switch browsers. An IP ban can hit everyone on a shared network and miss someone whose address changes."
+    >
+      <ul className="space-y-2 text-sm">
+        {detail.data.sessions.length === 0 ? (
+          <li className="text-fg-3">No open sessions.</li>
+        ) : null}
+        {detail.data.sessions.map((session) => (
+          <li key={session.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 text-fg-2">
+              {session.ipAddress ?? 'No IP'} · browser {session.device ?? 'not recorded'} ·{' '}
+              {formatDateTime(session.lastSeenAt)}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!session.device || banDevice.isPending}
+              onClick={() => banDevice.mutate(session.id)}
+            >
+              Ban browser
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-4 space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          send.mutate({
+            title: formText(form, 'title'),
+            body: formText(form, 'body'),
+            reason: formText(form, 'reason'),
+          });
+        }}
+      >
+        <p className="text-sm font-medium">Message this person</p>
+        <Field label="Title" htmlFor="msg-title">
+          <Input id="msg-title" name="title" required maxLength={140} />
+        </Field>
+        <Field label="Message" htmlFor="msg-body">
+          <Input id="msg-body" name="body" required maxLength={4000} />
+        </Field>
+        <Field label="Reason" htmlFor="msg-reason">
+          <Input id="msg-reason" name="reason" required minLength={8} maxLength={200} />
+        </Field>
+        <Button type="submit" disabled={send.isPending}>
+          Send to inbox
+        </Button>
+        <FormError message={errorText(send.error) ?? errorText(banDevice.error)} />
+        {send.isSuccess ? <p className="text-sm text-fg-3">Sent.</p> : null}
+      </form>
+    </Panel>
+  );
+}
+
+function IpBans({ csrfToken }: { csrfToken: string }) {
+  const queryClient = useQueryClient();
+  const bans = useQuery({
+    queryKey: ['admin', 'bans'],
+    queryFn: async () =>
+      (
+        await apiFetch<{
+          items: {
+            id: string;
+            kind: string;
+            subject: string;
+            reason: string;
+            expiresAt: string | null;
+          }[];
+        }>('/admin/bans')
+      ).items,
+  });
+  const add = useMutation({
+    mutationFn: (body: { ip: string; reason: string; expiresInDays: number | null }) =>
+      apiFetch<void>('/admin/bans/ip', { method: 'POST', body, csrfToken }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'bans'] }),
+  });
+  const lift = useMutation({
+    mutationFn: (id: string) => {
+      const reason = window.prompt('Lift this ban? Reason:');
+      if (!reason) return Promise.resolve();
+      return apiFetch<void>(`/admin/bans/${id}/lift`, {
+        method: 'POST',
+        body: { reason },
+        csrfToken,
+      });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  return (
+    <Panel
+      title="Bans"
+      description="Account bans are the Ban button on a person. An IP ban blocks sign-in from that address only. Copy it from their session. Shared networks, mobile carriers and VPNs mean it can affect other people, or stop matching when their address changes."
+    >
+      <form
+        className="mb-4 flex flex-wrap items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const days = formText(form, 'days');
+          add.mutate({
+            ip: formText(form, 'ip'),
+            reason: formText(form, 'reason'),
+            expiresInDays: days ? Number(days) : null,
+          });
+        }}
+      >
+        <Field label="IP address" htmlFor="ban-ip">
+          <Input id="ban-ip" name="ip" required />
+        </Field>
+        <Field label="Reason" htmlFor="ban-reason">
+          <Input id="ban-reason" name="reason" required minLength={8} />
+        </Field>
+        <Field label="Days, or blank" htmlFor="ban-days">
+          <Input id="ban-days" name="days" type="number" min={1} max={3650} />
+        </Field>
+        <Button type="submit" disabled={add.isPending}>
+          Ban IP
+        </Button>
+      </form>
+      <FormError message={errorText(add.error) ?? errorText(lift.error)} />
+      <ul className="space-y-1 text-sm">
+        {(bans.data ?? []).map((ban) => (
+          <li key={ban.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {ban.kind.toLowerCase()} · {ban.subject} · {ban.reason}
+              {ban.expiresAt ? ` · until ${formatDateTime(ban.expiresAt)}` : ''}
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => lift.mutate(ban.id)}>
+              Lift
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function AnswerFeedbackReview() {
+  const [filter, setFilter] = useState<'all' | 'up' | 'down'>('all');
+  const feedback = useQuery({
+    queryKey: ['admin', 'ai', 'answer-feedback', filter],
+    queryFn: async () =>
+      (
+        await apiFetch<{ items: AnswerFeedbackRow[] }>(
+          `/admin/ai/answer-feedback?rating=${filter}&limit=50`,
+        )
+      ).items,
+  });
+  return (
+    <Panel
+      title="Answer feedback"
+      description="Thumbs members left on conversation answers, with the prompt, response and tool calls from that turn."
+      actions={
+        <select
+          className="field-select rounded-md bg-bg-subtle px-2 py-1 text-xs hairline"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value as 'all' | 'up' | 'down')}
+        >
+          <option value="all">All</option>
+          <option value="up">Thumbs up</option>
+          <option value="down">Thumbs down</option>
+        </select>
+      }
+    >
+      {!feedback.data ? <p className="text-sm text-fg-3">Loading…</p> : null}
+      {feedback.data?.length === 0 ? <p className="text-sm text-fg-3">None yet.</p> : null}
+      <ul className="space-y-4 text-sm">
+        {(feedback.data ?? []).map((row) => (
+          <li key={row.id} className="rounded-md bg-bg-subtle p-3 hairline">
+            <p className="text-2xs text-fg-3">
+              {formatDateTime(row.createdAt)} · /{row.studio} · {row.member}
+              {row.model ? ` · ${row.model}` : ''} · {row.rating === 1 ? 'up' : 'down'}
+            </p>
+            {row.comment ? <p className="mt-1 text-fg-2">Comment: {row.comment}</p> : null}
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs text-fg-3">Turn transcript</summary>
+              <div className="mt-2 space-y-2 text-xs">
+                <p>
+                  <span className="text-fg-3">Prompt</span>
+                  <br />
+                  <span className="whitespace-pre-wrap text-fg">
+                    {row.transcript.prompt || '—'}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-fg-3">Response</span>
+                  <br />
+                  <span className="whitespace-pre-wrap text-fg">
+                    {row.transcript.response || '—'}
+                  </span>
+                </p>
+                {row.transcript.toolCalls.length > 0 ? (
+                  <ul className="space-y-1">
+                    <li className="text-fg-3">Tool calls</li>
+                    {row.transcript.toolCalls.map((call, index) => (
+                      <li key={index} className="pl-2 text-fg-2">
+                        {call.name}
+                        {call.decision ? ` · ${call.decision}` : ''}
+                        {call.isError ? ' · error' : ''}
+                        {call.outputSummary ? ` — ${call.outputSummary}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
@@ -1220,6 +1770,7 @@ function AiTab({ csrfToken }: { csrfToken: string }) {
           ))}
         </ul>
       </Panel>
+      <AnswerFeedbackReview />
       <Panel
         title="Payment events to check"
         description="Stripe events that failed or did not match a listed price."
@@ -1298,7 +1849,7 @@ function BetaCodesTab({ csrfToken }: { csrfToken: string }) {
               required
             />
           </Field>
-          <Field label="How many studios can use it" htmlFor="code-uses">
+          <Field label="Maximum studios that can redeem this (once per studio)" htmlFor="code-uses">
             <Input
               id="code-uses"
               name="uses"
@@ -1328,7 +1879,7 @@ function BetaCodesTab({ csrfToken }: { csrfToken: string }) {
           </div>
         ) : null}
       </Panel>
-      <Panel bodyClassName="p-0">
+      <Panel bodyClassName="relative overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-fg-3">
             <tr>
@@ -1347,7 +1898,7 @@ function BetaCodesTab({ csrfToken }: { csrfToken: string }) {
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">{row.credits}</td>
                 <td className="px-4 py-2 text-right tabular-nums">
-                  {row.uses}/{row.maxUses}
+                  {row.uses}/{row.maxUses} studios
                 </td>
                 <td className="px-4 py-2 text-right">
                   {row.disabled ? null : (

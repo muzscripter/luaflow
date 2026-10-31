@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { IdSchema } from './common.js';
 
 // ───────────── Update timing ─────────────
-// When to ship an update, from when this game's own players are on. Hours come from the ShipLua
+// When to ship an update, from when this game's own players are on. Hours come from the shipLua
 // SDK (Roblox analytics are daily); weekdays fall back to Roblox daily active users. Neither
 // source has player ages, so nothing here says anything about age.
 

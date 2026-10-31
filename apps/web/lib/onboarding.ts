@@ -21,7 +21,7 @@ export const START_WITH_LABEL: Record<StartWith, string> = {
 export function startPath(startWith: string | null): string {
   switch (startWith) {
     case 'code':
-      return '/settings?tab=studio';
+      return '/download';
     case 'liveops':
       return '/liveops';
     case 'agent':

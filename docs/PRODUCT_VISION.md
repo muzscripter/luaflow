@@ -1,11 +1,11 @@
-# ShipLua product vision
+# shipLua product vision
 
 > Game analytics, experimentation and live operations for Roblox, with AI that turns numbers
 > into approved actions.
 
 ## Positioning
 
-ShipLua is an **AI-native Roblox game analytics and operations platform**. It started as a code
+shipLua is an **AI-native Roblox game analytics and operations platform**. It started as a code
 auditing tool (Guardian) with an agent attached; that work stays, but as one part of a larger
 loop, not the product's identity.
 
@@ -16,13 +16,13 @@ Three capabilities, in this order on every surface (site, onboarding, navigation
 
 | Understand                                                                                                     | Optimize                                                                | Operate                                                                         |
 | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Roblox analytics + ShipLua SDK events: realtime, dashboards, explore, funnels, retention, monetization, health | Segments, A/B tests, remote configs, AI recommendations, anomaly alerts | Releases, LiveOps events, tasks, approvals, work log, code reviews, MCP and API |
+| Roblox analytics + shipLua SDK events: realtime, dashboards, explore, funnels, retention, monetization, health | Segments, A/B tests, remote configs, AI recommendations, anomaly alerts | Releases, LiveOps events, tasks, approvals, work log, code reviews, MCP and API |
 
 ## The loop that is the product
 
 **Analytics → Explanation → Recommendation → Approved action → Measurement.**
 
-GameAnalytics tells a studio "your tutorial has a high drop-off rate". ShipLua says which steps,
+GameAnalytics tells a studio "your tutorial has a high drop-off rate". shipLua says which steps,
 what changed around the same time (a release, an experiment, a crash spike), proposes an
 experiment with a control, a variant, a primary metric and guardrails, prepares it for a
 person to approve, and then reads the result honestly ("no detectable difference yet, you need
@@ -44,7 +44,7 @@ They never grant permissions: authorization is the org role (`@luaflow/policy`).
 ## Differentiators
 
 1. **Roblox-native.** Data from Roblox's own Analytics Query API (retention, revenue, crash
-   rate, acquisition funnel) side by side with ShipLua SDK events, each labelled with its source.
+   rate, acquisition funnel) side by side with shipLua SDK events, each labelled with its source.
    PlaceVersion, place, server and Robux are first-class, not afterthoughts.
 2. **Setup in minutes.** One ModuleScript, one Secrets entry, a "waiting for first event" screen
    that turns green on its own, and test keys so Studio play sessions never pollute live data.

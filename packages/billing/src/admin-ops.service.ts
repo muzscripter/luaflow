@@ -26,7 +26,7 @@ const SAFE_METADATA_KEYS = new Set([
 ]);
 
 /**
- * The beta waitlist and the ShipLua team's read-only views of people, Roblox connections and
+ * The beta waitlist and the shipLua team's read-only views of people, Roblox connections and
  * the audit log across studios. Reads never include secrets, AI conversations or scripts.
  */
 export class PlatformOpsService {
@@ -54,7 +54,10 @@ export class PlatformOpsService {
     const email = input.email.toLowerCase();
     const [user, pending] = await Promise.all([
       this.db.user.findUnique({ where: { email }, select: { id: true } }),
-      this.db.accessRequest.findFirst({ where: { email, status: 'PENDING' }, select: { id: true } }),
+      this.db.accessRequest.findFirst({
+        where: { email, status: 'PENDING' },
+        select: { id: true },
+      }),
     ]);
     if (user || pending) return;
     await this.db.accessRequest
@@ -84,7 +87,7 @@ export class PlatformOpsService {
       email: row.email,
       name: row.name,
       note: row.note,
-      status: row.status,
+      status: String(row.status) as 'PENDING' | 'APPROVED' | 'DECLINED',
       decidedAt: row.decidedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
     }));
@@ -163,59 +166,18 @@ export class PlatformOpsService {
 
   // ───────────────────────────── People ─────────────────────────────
 
-  /** One account: its studios and roles, sign-in methods and how it got in. No secrets. */
-  async userDetail(userId: string) {
+  /** Roblox connections one person created, across studios. Never includes tokens. */
+  async userConnections(userId: string) {
     return withPlatformAdmin(this.db, async (tx) => {
-      const user = await tx.user.findUnique({
-        where: { id: userId },
-        include: {
-          memberships: {
-            include: { org: { select: { id: true, slug: true, name: true, deletedAt: true } } },
-          },
-          identities: { select: { provider: true, label: true, lastUsedAt: true } },
-        },
-      });
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
       if (!user) throw new AppError('not_found', 'User not found.');
-      const [sessions, invite, connections] = await Promise.all([
-        tx.session.count({
-          where: { userId, revokedAt: null, expiresAt: { gt: this.clock() } },
-        }),
-        tx.accessInviteUse.findUnique({
-          where: { userId },
-          include: { invite: { select: { label: true, prefix: true } } },
-        }),
-        tx.connection.findMany({
-          where: { createdById: userId },
-          include: { org: { select: { slug: true, name: true } } },
-          orderBy: { createdAt: 'desc' },
-          take: 50,
-        }),
-      ]);
-      return {
-        id: user.id,
-        email: user.email,
-        displayName: user.displayName,
-        status: user.status,
-        emailVerified: user.emailVerifiedAt !== null,
-        isAdmin: this.admins.has(user.email.toLowerCase()),
-        createdAt: user.createdAt.toISOString(),
-        activeSessions: sessions,
-        joinedWith: invite ? `${invite.invite.label} (${invite.invite.prefix}…)` : null,
-        signIn: user.identities.map((identity) => ({
-          provider: String(identity.provider),
-          label: identity.label,
-          lastUsedAt: identity.lastUsedAt?.toISOString() ?? null,
-        })),
-        studios: user.memberships
-          .filter((membership) => membership.org.deletedAt === null)
-          .map((membership) => ({
-            id: membership.org.id,
-            slug: membership.org.slug,
-            name: membership.org.name,
-            role: String(membership.role),
-          })),
-        connections: connections.map((connection) => this.connectionRow(connection)),
-      };
+      const connections = await tx.connection.findMany({
+        where: { createdById: userId },
+        include: { org: { select: { slug: true, name: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      });
+      return connections.map((connection) => this.connectionRow(connection));
     });
   }
 
@@ -265,7 +227,9 @@ export class PlatformOpsService {
         take: AUDIT_PAGE,
         include: { org: { select: { slug: true } } },
       });
-      const actorIds = [...new Set(rows.flatMap((row) => (row.actorUserId ? [row.actorUserId] : [])))];
+      const actorIds = [
+        ...new Set(rows.flatMap((row) => (row.actorUserId ? [row.actorUserId] : []))),
+      ];
       const actors = await tx.user.findMany({
         where: { id: { in: actorIds } },
         select: { id: true, email: true },

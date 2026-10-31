@@ -2,7 +2,10 @@
 
 import type { MarketDailyPoint } from '@luaflow/contracts';
 import { useMemo, useState } from 'react';
-import { ToggleGroup, TrendChart, seriesColor, type TrendSeries } from '@/components/dash';
+import { LazyTrendChart as TrendChart } from '@/components/dash/charts/lazy-trend-chart';
+import { seriesColor } from '@/components/dash/charts/theme';
+import type { TrendSeries } from '@/components/dash/charts/trend-data';
+import { ToggleGroup } from '@/components/dash/toggle-group';
 import { formatCompact } from '@/lib/format';
 import { num } from './bits';
 
@@ -153,7 +156,7 @@ export function PlayerChart({
           className="flex items-center justify-center rounded-lg border border-dashed border-line text-xs text-fg-3"
           style={{ height }}
         >
-          Not enough readings in this range yet. History builds up from the day ShipLua started
+          Not enough readings in this range yet. History builds up from the day shipLua started
           tracking this game.
         </div>
       ) : (

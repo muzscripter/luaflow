@@ -1,11 +1,12 @@
 'use client';
 
-import type { AuthResponse, LoginResponse } from '@luaflow/contracts';
+import { MFA_CHALLENGE_TTL_MS, type AuthResponse, type LoginResponse } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { PasskeySignIn } from '@/components/auth/passkey-sign-in';
 import { oauthErrorMessage, SocialSignIn } from '@/components/auth/social-sign-in';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys, useMe } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
+import { setSessionHint } from '@/lib/session-hint';
 
 export function LoginForm() {
   const router = useRouter();
@@ -23,10 +25,10 @@ export function LoginForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(() => oauthErrorMessage(params.get('error')));
   const [challenge, setChallenge] = useState<string | null>(null);
-  const me = useMe();
+  const me = useMe({ publicPage: true });
   const [switching, setSwitching] = useState(false);
 
-  // Signing in with Roblox or Google on an account with two-step sign-in comes back here with
+  // Signing in with Roblox on an account with two-step sign-in comes back here with
   // the challenge in the fragment, which no server or log sees. Read it once, then drop it.
   useEffect(() => {
     const match = /^#mfa=([\w-]{20,200})$/.exec(window.location.hash);
@@ -35,8 +37,14 @@ export function LoginForm() {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   }, []);
 
+  const restart = useCallback((message?: string) => {
+    setChallenge(null);
+    setError(message ?? null);
+  }, []);
+
   function finish(auth: AuthResponse) {
     queryClient.setQueryData(keys.me, auth);
+    setSessionHint(true);
     router.replace(safeNext(params.get('next')));
   }
 
@@ -67,16 +75,7 @@ export function LoginForm() {
   }
 
   if (challenge) {
-    return (
-      <SecondFactorStep
-        challengeToken={challenge}
-        onDone={finish}
-        onRestart={(message) => {
-          setChallenge(null);
-          setError(message ?? null);
-        }}
-      />
-    );
+    return <SecondFactorStep challengeToken={challenge} onDone={finish} onRestart={restart} />;
   }
 
   // Already signed in on this browser: offer to carry on instead of asking for a password again.
@@ -84,18 +83,16 @@ export function LoginForm() {
     const auth = me.data;
     return (
       <div className="animate-fade-up">
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Welcome back</h1>
-        <p className="mt-2 text-sm text-fg-2">
-          You're signed in as <span className="text-fg">{auth.user.displayName}</span> (
-          {auth.user.email}).
-        </p>
+        <h1 className="font-display text-2xl font-semibold tracking-tight">
+          Welcome back, you're signed in as {auth.user.displayName}
+        </h1>
+        <p className="mt-2 text-sm text-fg-2">{auth.user.email}</p>
         <Button asChild variant="primary" size="lg" className="mt-6 w-full">
           <Link href={safeNext(params.get('next'))}>Continue</Link>
         </Button>
-        <Button
-          variant="secondary"
-          size="lg"
-          className="mt-2 w-full"
+        <button
+          type="button"
+          className="mt-4 text-sm text-fg-2 underline-offset-4 hover:text-fg hover:underline disabled:opacity-50"
           disabled={pending}
           onClick={() => {
             setPending(true);
@@ -103,20 +100,21 @@ export function LoginForm() {
               .catch(() => undefined)
               .finally(() => {
                 queryClient.setQueryData(keys.me, null);
+                setSessionHint(false);
                 setSwitching(true);
                 setPending(false);
               });
           }}
         >
           Use a different account
-        </Button>
+        </button>
       </div>
     );
   }
 
   return (
     <div className="animate-fade-up">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Log in to ShipLua</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight">Log in to shipLua</h1>
       <p className="mt-2 text-sm text-fg-2">Welcome back.</p>
       <SocialSignIn next={safeNext(params.get('next'))} />
       <form
@@ -150,8 +148,9 @@ export function LoginForm() {
           {pending ? 'Logging in…' : 'Log in'}
         </Button>
       </form>
+      <PasskeySignIn onDone={finish} onError={setError} />
       <p className="mt-6 text-sm text-fg-3">
-        New to ShipLua?{' '}
+        New to shipLua?{' '}
         <Link
           href={`/signup${params.get('next') ? `?next=${encodeURIComponent(params.get('next') ?? '')}` : ''}`}
           className="text-fg underline-offset-4 hover:underline"
@@ -175,6 +174,15 @@ function SecondFactorStep({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [useRecovery, setUseRecovery] = useState(false);
+
+  // The server forgets a pending two-step sign-in after a few minutes; start over then too.
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => onRestart('This sign-in attempt expired. Sign in again.'),
+      MFA_CHALLENGE_TTL_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [onRestart]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

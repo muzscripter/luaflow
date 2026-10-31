@@ -87,7 +87,7 @@ export function GameFeedbackInbox({ projectId }: { projectId: string }) {
               <div className="flex flex-wrap items-center gap-3 text-xs text-fg-3">
                 {data.averageRating !== null ? (
                   <span className="inline-flex items-center gap-1">
-                    <Star className="size-3.5 fill-current text-warn" aria-hidden />
+                    <Star className="size-3.5 fill-current text-accent" aria-hidden />
                     {data.averageRating.toFixed(1)} average, last 30 days
                   </span>
                 ) : null}
@@ -193,7 +193,7 @@ function Rating({ value }: { value: number }) {
         <Star
           key={n}
           aria-hidden
-          className={cn('size-3', n <= value ? 'fill-current text-warn' : 'text-fg-4')}
+          className={cn('size-3', n <= value ? 'fill-current text-accent' : 'text-fg-4')}
         />
       ))}
     </span>
@@ -223,7 +223,7 @@ function FeedbackRow({
         <p className="mt-1.5 flex flex-wrap items-center gap-2 text-2xs text-fg-3">
           <Tag>{item.category}</Tag>
           {item.rating !== null ? <Rating value={item.rating} /> : null}
-          {item.environment === 'TEST' ? <Tag className="text-warn">Test</Tag> : null}
+          {item.environment === 'TEST' ? <Tag className="text-status-warn">Test</Tag> : null}
           <span title={`Player ${item.player}`} className="font-mono">
             {item.player}
           </span>
@@ -307,7 +307,7 @@ function NoFeedbackYet() {
   return (
     <div className="space-y-3 p-4">
       <EmptyState icon={Inbox} title="No feedback from your game yet">
-        Build a feedback form in your game, then send what players write with ShipLua SDK 0.2 or
+        Build a feedback form in your game, then send what players write with shipLua SDK 0.2 or
         later. Notes show up here within a minute.
       </EmptyState>
       <CopyBlock value={SUBMIT_FEEDBACK_SNIPPET} label="Copy the server code" />

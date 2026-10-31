@@ -16,6 +16,10 @@ import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { DeltaBadge } from '@/components/dash/delta-badge';
+import { InsightIcon, insightSentiment } from '@/components/dash/insight-icon';
+import { MetricIcon } from '@/components/dash/metric-icon';
+import { metricFamily } from '@/components/dash/metric-meta';
 import { Sparkline } from '@/components/ui/sparkline';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
@@ -23,7 +27,6 @@ import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import {
   chartValue,
-  formatChange,
   formatMetric,
   useAnalyticsAccess,
   useInsights,
@@ -59,15 +62,8 @@ export function InsightSection({
   );
 }
 
-const trendTone = {
-  better: 'text-ok',
-  worse: 'text-danger',
-  steady: 'text-fg-3',
-  unknown: 'text-fg-3',
-} as const;
-
 /**
- * Roblox's numbers for one experience, read by ShipLua and stored: a few plain sentences first,
+ * Roblox's numbers for one experience, read by shipLua and stored: a few plain sentences first,
  * then one tile per metric, then the chosen metric on a chart with releases marked. How the
  * numbers were read stays behind "How these numbers were read".
  */
@@ -161,9 +157,9 @@ function Overview({
           {!ready ? (
             <ProjectAccess projectId={project.id} fallback={data.availability.detail} />
           ) : data.refreshing ? (
-            'ShipLua is reading this experience’s analytics from Roblox. This takes a minute.'
+            'shipLua is reading this experience’s analytics from Roblox. This takes a minute.'
           ) : (
-            'Nothing read from Roblox yet. Read it now, and ShipLua keeps it fresh every day after that.'
+            'Nothing read from Roblox yet. Read it now, and shipLua keeps it fresh every day after that.'
           )}
         </div>
       </InsightSection>
@@ -184,17 +180,7 @@ function Overview({
         <ul className="space-y-1.5 border-t border-line pt-3 text-sm text-fg-2">
           {headlines.map((metric) => (
             <li key={metric.metric} className="flex gap-2">
-              <span
-                aria-hidden
-                className={cn(
-                  'mt-2 size-1.5 shrink-0 rounded-full',
-                  metric.trend === 'worse'
-                    ? 'bg-danger'
-                    : metric.trend === 'better'
-                      ? 'bg-ok'
-                      : 'bg-fg-4',
-                )}
-              />
+              <InsightIcon sentiment={insightSentiment(metric.trend)} className="mt-px" />
               <span>
                 {weekSentence(metric)}
                 {metric.tentative ? ' Some of these days may still change in Roblox.' : ''}
@@ -233,7 +219,6 @@ function MetricTile({
   active: boolean;
   onSelect: () => void;
 }) {
-  const change = formatChange(metric.change);
   return (
     <button
       type="button"
@@ -244,7 +229,10 @@ function MetricTile({
         active && 'bg-surface-2 shadow-[inset_0_-2px_0_var(--color-brand)]',
       )}
     >
-      <span className="text-xs text-fg-3">{metric.label}</span>
+      <span className="flex items-center gap-1.5 text-xs text-fg-3">
+        <MetricIcon family={metricFamily(metric.metric)} />
+        {metric.label}
+      </span>
       <span className="flex items-end justify-between gap-2">
         <span className="text-lg font-semibold tracking-tight text-fg tabular-nums">
           {formatMetric(metric.unit, metric.recent)}
@@ -255,9 +243,16 @@ function MetricTile({
           height={22}
         />
       </span>
-      <span className={cn('text-2xs tabular-nums', trendTone[metric.trend])}>
-        {change ? `${change} vs last week` : 'Not enough days to compare'}
-        {metric.tentative ? <span className="text-fg-3"> · provisional</span> : null}
+      <span className="flex flex-wrap items-center gap-x-1.5 text-2xs text-fg-3 tabular-nums">
+        {metric.change === null ? (
+          'Not enough days to compare'
+        ) : (
+          <>
+            <DeltaBadge value={metric.change} better={metric.better} period="the 7 days before" />
+            vs last week
+          </>
+        )}
+        {metric.tentative ? <span>· provisional</span> : null}
       </span>
     </button>
   );
@@ -379,7 +374,7 @@ function ReadDetails({ data }: { data: InsightsOverviewDto }) {
       </summary>
       <div className="space-y-3 border-t border-line px-3 py-3 text-xs text-fg-2">
         <p className="max-w-2xl">
-          ShipLua reads Roblox&apos;s Analytics Query API with the connection on Integrations, one
+          shipLua reads Roblox&apos;s Analytics Query API with the connection on Integrations, one
           value per day, and keeps a copy so pages and AI answers never wait on Roblox. Roblox marks
           some recent days as projected or not statistically significant; those are labelled
           provisional. Crash data is kept by Roblox for 28 days, the rest much longer.

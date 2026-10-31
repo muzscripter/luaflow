@@ -22,7 +22,7 @@ const OUTCOME: Record<string, string> = {
 };
 
 /**
- * Roblox analytics alerts, delivered to ShipLua by a webhook the member creates in Creator
+ * Roblox analytics alerts, delivered to shipLua by a webhook the member creates in Creator
  * Hub. Each delivery must carry Roblox's signature made with the secret saved here; anything else
  * is refused. Alerts are recorded, never acted on.
  */
@@ -33,7 +33,7 @@ export function AlertWebhook({ project }: { project: ProjectDto }) {
     <InsightSection
       id="alerts"
       title="Roblox alerts"
-      note="Get Roblox's analytics alerts for this experience in ShipLua. They are recorded here and never change anything on their own."
+      note="Get Roblox's analytics alerts for this experience in shipLua. They are recorded here and never change anything on their own."
     >
       <QueryState query={webhook} permission="read analytics">
         {(hook) => <Settings project={project} hook={hook} />}
@@ -69,7 +69,7 @@ function Settings({
       <Field
         label={hook ? 'New secret' : 'Webhook secret'}
         htmlFor="webhook-secret"
-        hint="The same secret you type in Creator Hub. At least 16 characters. ShipLua stores it encrypted and never shows it again."
+        hint="The same secret you type in Creator Hub. At least 16 characters. shipLua stores it encrypted and never shows it again."
         error={
           error instanceof ApiError
             ? (error.body.details?.find((d) => d.path === 'secret')?.message ?? undefined)

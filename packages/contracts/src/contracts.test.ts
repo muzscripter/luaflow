@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AdminCreateAccessInviteRequestSchema,
   UniverseIdSchema,
+  ContactRequestSchema,
   CreateOrgRequestSchema,
   LoginRequestSchema,
   OrgSlugSchema,
+  ROBLOX_RECONNECT_PROMPT,
   SignupRequestSchema,
+  StartOAuthRequestSchema,
 } from './index.js';
 
 describe('contracts', () => {
@@ -36,6 +40,19 @@ describe('contracts', () => {
       CreateOrgRequestSchema.safeParse({ name: 'Bad\u0000Name', slug: 'good-slug' }).success,
     ).toBe(false);
   });
+
+  it('rejects header-breaking characters on the contact form', () => {
+    const base = {
+      name: 'Ada',
+      email: 'ada@example.com',
+      subject: 'Hello',
+      message: 'This is a real message.',
+    };
+    expect(ContactRequestSchema.safeParse(base).success).toBe(true);
+    expect(ContactRequestSchema.safeParse({ ...base, name: 'Ada\r\nBcc: x' }).success).toBe(false);
+    expect(ContactRequestSchema.safeParse({ ...base, subject: 'Hi\nBcc: x' }).success).toBe(false);
+    expect(ContactRequestSchema.safeParse({ ...base, message: 'ok\u0000no' }).success).toBe(false);
+  });
 });
 
 describe('universe ids', () => {
@@ -43,5 +60,40 @@ describe('universe ids', () => {
     expect(UniverseIdSchema.safeParse('abc').success).toBe(false);
     expect(UniverseIdSchema.safeParse('9223372036854775808').success).toBe(false);
     expect(UniverseIdSchema.safeParse('994732206').success).toBe(true);
+  });
+});
+
+describe('admin invite creation', () => {
+  it('defaults to one use and validates signup limits and role options', () => {
+    const input = { label: 'Beta tester', email: null, expiresInDays: 7 };
+    expect(AdminCreateAccessInviteRequestSchema.parse(input).maxUses).toBe(1);
+    expect(
+      AdminCreateAccessInviteRequestSchema.parse({
+        ...input,
+        maxUses: 5,
+        credits: 250,
+        role: 'ANALYST',
+      }).maxUses,
+    ).toBe(5);
+    expect(AdminCreateAccessInviteRequestSchema.safeParse({ ...input, credits: -1 }).success).toBe(
+      false,
+    );
+    expect(
+      AdminCreateAccessInviteRequestSchema.safeParse({ ...input, role: 'OWNER' }).success,
+    ).toBe(false);
+    expect(AdminCreateAccessInviteRequestSchema.safeParse({ ...input, maxUses: 0 }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('Roblox OAuth reconnect prompt', () => {
+  it('accepts login consent select_account and rejects consent alone', () => {
+    const base = { returnTo: '/app/studio/experiences/x/integration' };
+    expect(StartOAuthRequestSchema.parse({ ...base, prompt: ROBLOX_RECONNECT_PROMPT }).prompt).toBe(
+      'login consent select_account',
+    );
+    expect(StartOAuthRequestSchema.safeParse({ ...base, prompt: 'consent' }).success).toBe(false);
+    expect(StartOAuthRequestSchema.safeParse(base).success).toBe(true);
   });
 });

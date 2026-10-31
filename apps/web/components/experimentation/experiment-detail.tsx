@@ -12,6 +12,7 @@ import { PageBody } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { Field, Select, Textarea } from '@/components/ui/field';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Panel, Tag } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
 import { formatDateTime, formatNumber, timeAgo } from '@/lib/format';
@@ -227,20 +228,19 @@ function ProposalPanel({ experiment }: { experiment: ExperimentDto }) {
   const [error, setError] = useState<string | null>(null);
   const busy = acceptProposal.isPending || dismissProposal.isPending;
   return (
-    <section aria-labelledby="proposal-heading" className="rounded-lg bg-surface p-4 hairline">
-      <h2 id="proposal-heading" className="flex items-center gap-2 text-sm font-semibold text-fg">
-        <Sparkles aria-hidden className="size-3.5 text-fg-3" />
-        Proposed by AI
-      </h2>
-      <p className="mt-0.5 mb-3 text-xs text-fg-3">
-        {experiment.proposedBy} drafted this test. Check the variants, metric and dates, edit
-        anything that does not fit the game, then accept it as your draft. Nothing reaches players
-        until someone with update rights starts it.
-        {can('experiment.manage') ? '' : ' Someone who can manage experiments decides on it.'}
-      </p>
+    <CollapsiblePanel
+      foldKey={`lf:proposals-folded:${org.id}:experiment:${experiment.id}`}
+      title={
+        <span className="inline-flex items-center gap-2">
+          <Sparkles aria-hidden className="size-3.5 text-fg-3" />
+          Proposed by AI
+        </span>
+      }
+      description={`${experiment.proposedBy} drafted this test. Check the variants, metric and dates, edit anything that does not fit the game, then accept it as your draft. Nothing reaches players until someone with update rights starts it.${can('experiment.manage') ? '' : ' Someone who can manage experiments decides on it.'}`}
+    >
       <FormError message={error} />
       {can('experiment.manage') ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-1 flex flex-wrap gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -277,7 +277,7 @@ function ProposalPanel({ experiment }: { experiment: ExperimentDto }) {
           </Button>
         </div>
       ) : null}
-    </section>
+    </CollapsiblePanel>
   );
 }
 

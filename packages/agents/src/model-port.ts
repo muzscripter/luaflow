@@ -19,6 +19,8 @@ export interface ToolSpec {
   input_schema: Record<string, unknown>;
 }
 
+export type ThinkingEffort = 'low' | 'medium' | 'high' | 'max';
+
 export interface StepRequest {
   /** Rules identical across runs and studios; sent first and cached by providers that can. */
   sharedSystem?: string;
@@ -27,6 +29,11 @@ export interface StepRequest {
   messages: ModelMessage[];
   /** Every tool the agent may call this run, `finish_run` included. */
   tools: ToolSpec[];
+  /**
+   * Adaptive thinking effort for providers that support it. When set, Anthropic sends
+   * `thinking: {type:'adaptive'}` and `output_config.effort`. Ignored by mock / unsupported models.
+   */
+  thinkingEffort?: ThinkingEffort;
 }
 
 export interface StepResult {
@@ -101,14 +108,15 @@ export const FINISH_TOOL_SPEC: ToolSpec = {
 export const CONVERSATION_FINISH_TOOL_SPEC: ToolSpec = {
   name: FINISH_TOOL,
   description:
-    'Send your answer to the member and end this turn. Call it once you have read enough to answer. The conclusion is the full answer, in plain words, citing what you read (task numbers, release and event names). The headline is its first line in short.',
+    'Send your answer to the member and end this turn. Call it once you have read enough to answer. The conclusion is the full answer in GitHub-flavoured markdown (tables allowed), leading with the point and citing what you read. The headline is its first line in short.',
   input_schema: {
     type: 'object',
     properties: {
       headline: { type: 'string', description: 'One line, at most 200 characters.' },
       conclusion: {
         type: 'string',
-        description: 'The answer the member reads. Plain text, at most 4000 characters.',
+        description:
+          'The answer the member reads. GitHub-flavoured markdown (headings, lists, pipe tables, chart fences). Lead with the answer. At most 4000 characters.',
       },
       confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
       nextProposals: {

@@ -73,7 +73,7 @@ const COUNTRY_ZONES: Record<string, { zone: string; city: string }> = {
 };
 
 const NO_AGE_NOTE =
-  'Roblox analytics and the ShipLua SDK do not report player ages, so nothing here is about age.';
+  'Roblox analytics and the shipLua SDK do not report player ages, so nothing here is about age.';
 
 export interface TimingInput {
   projectId: string;
@@ -100,7 +100,7 @@ export function computeUpdateTiming(input: TimingInput): UpdateTimingDto {
     }
   } else {
     notes.push(
-      'Hours need the ShipLua SDK (Roblox analytics are daily). Without it the time of day below is a general Roblox default, not this game’s data.',
+      'Hours need the shipLua SDK (Roblox analytics are daily). Without it the time of day below is a general Roblox default, not this game’s data.',
     );
   }
 
@@ -117,7 +117,7 @@ export function computeUpdateTiming(input: TimingInput): UpdateTimingDto {
   const countries = shares(input.countries, countryName);
   const platforms = shares(input.platforms, (key) => key);
   if (countries.length === 0) {
-    notes.push('Countries and platforms need the ShipLua SDK in the game.');
+    notes.push('Countries and platforms need the shipLua SDK in the game.');
   }
   notes.push(NO_AGE_NOTE);
 
@@ -261,12 +261,12 @@ function recommend(args: {
   } else if (byWeekday) {
     weekday = argmax(byWeekday);
     hourUtc = defaultHour(main);
-    reason = `${WEEKDAYS[weekday]} has the most daily players (${args.weekdays === 'roblox' ? 'Roblox analytics' : 'ShipLua SDK'}, by weekday). The hour is a general default${main ? ` for players in ${main.label}` : ''}, late morning before the afternoon rush, not measured.`;
+    reason = `${WEEKDAYS[weekday]} has the most daily players (${args.weekdays === 'roblox' ? 'Roblox analytics' : 'shipLua SDK'}, by weekday). The hour is a general default${main ? ` for players in ${main.label}` : ''}, late morning before the afternoon rush, not measured.`;
   } else {
     weekday = 6;
     hourUtc = defaultHour(main);
     reason =
-      'No player data yet, so this is a general Roblox default: a Saturday, late morning in the United States, before the weekend afternoon rush. Measure your own players with the ShipLua SDK.';
+      'No player data yet, so this is a general Roblox default: a Saturday, late morning in the United States, before the weekend afternoon rush. Measure your own players with the shipLua SDK.';
   }
   const nextAt = nextOccurrence(now, weekday, hourUtc);
   return {

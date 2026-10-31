@@ -1,5 +1,7 @@
 'use client';
 
+import { rememberBetaCode, splitSignupCode } from '@/components/auth/beta-code-field';
+
 import type { AuthResponse, PendingSignup } from '@luaflow/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -16,7 +18,7 @@ import { keys } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
 
-/** Roblox does not share an email address, so a first Roblox sign-in asks for one here. */
+/** New social users provide their account details and invite code here. */
 export function FinishSignupForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -37,13 +39,16 @@ export function FinishSignupForm() {
     setPending(true);
     setError(null);
     setFieldErrors({});
+    // One field takes both: a beta code is kept for Billing, anything else is the invite code.
+    const code = splitSignupCode(formText(form, 'accessCode'));
+    rememberBetaCode(code.betaCode);
     try {
       const auth = await apiFetch<AuthResponse>('/auth/oauth/finish', {
         method: 'POST',
         body: {
           displayName: formText(form, 'displayName'),
           email: formText(form, 'email'),
-          accessCode: formText(form, 'accessCode'),
+          ...(code.accessCode ? { accessCode: code.accessCode } : {}),
         },
       });
       forgetInviteCode();
@@ -72,8 +77,7 @@ export function FinishSignupForm() {
       <div className="animate-fade-up">
         <h1 className="font-display text-2xl font-semibold tracking-tight">Start again</h1>
         <p className="mt-2 text-sm text-fg-2">
-          This sign-up expired or was already used. Sign-ups through Roblox have 15 minutes to
-          finish.
+          This sign-up expired or was already used. Social sign-ups have 15 minutes to finish.
         </p>
         <Button asChild variant="primary" size="lg" className="mt-8 w-full">
           <Link href="/signup">Back to sign up</Link>

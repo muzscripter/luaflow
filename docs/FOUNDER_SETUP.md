@@ -17,7 +17,7 @@ Florida, USA. The steps, fees and tax notes are in [COMPANY_SETUP.md](COMPANY_SE
 | 3   | Move the site to the domain ([DEPLOYMENT_SETUP.md](DEPLOYMENT_SETUP.md))                                                                     | Free                                            | Waiting on 2                                  |
 | 4   | Business email on the domain (see below)                                                                                                     | Free to low                                     | Waiting on 2                                  |
 | 5   | Decide on a GitHub organization ([GITHUB_SECURITY.md](GITHUB_SECURITY.md)); Dependabot alerts are already on                                 | Free, or $4 per user per month for Team         | Alerts done 27 Oct                            |
-| 6   | Form ShipLua LLC in Florida ([COMPANY_SETUP.md](COMPANY_SETUP.md))                                                                           | $125 to file, $138.75 yearly report             | To do                                         |
+| 6   | Form shipLua LLC in Florida ([COMPANY_SETUP.md](COMPANY_SETUP.md))                                                                           | $125 to file, $138.75 yearly report             | To do                                         |
 | 7   | Business bank account                                                                                                                        | Usually free                                    | Waiting on 6                                  |
 | 8   | Stripe account in the business's name and identity verification                                                                              | No monthly fee; per-payment fees                | Waiting on 6 and 7                            |
 | 9   | Review the privacy policy and terms with a lawyer before taking payments                                                                     | Varies                                          | Drafts are live at /privacy and /terms        |
@@ -40,7 +40,7 @@ tax points before taking payments.
 ## Name and brand
 
 A domain being free does not mean the name is free to use. Before spending on branding, search the
-trademark database for your country (USPTO for the US, EUIPO for the EU) for "ShipLua" and close
+trademark database for your country (USPTO for the US, EUIPO for the EU) for "shipLua" and close
 variants in software classes. That search is a first check, not legal clearance.
 
 ## Discord and social accounts

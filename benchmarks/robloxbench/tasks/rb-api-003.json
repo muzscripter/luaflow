@@ -1,0 +1,15 @@
+{
+  "id": "rb-api-003",
+  "version": 1,
+  "category": "api_qa",
+  "difficulty": "medium",
+  "title": "Refresh token single-use",
+  "prompt": "Are Roblox OAuth refresh tokens single-use (rotating) such that an old refresh token becomes invalid after a successful refresh?\nAnswer YES or NO.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "yes",
+    "normalize": "trim_lower"
+  },
+  "tags": ["oauth"],
+  "created": "2026-10-28"
+}

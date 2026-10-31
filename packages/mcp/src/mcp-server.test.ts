@@ -3,7 +3,7 @@ import type { MembershipContext } from '@luaflow/orgs';
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentPrincipal } from './agent-tokens.service.js';
 import { McpServer } from './mcp-server.js';
-import type { McpFindings, McpProjects, McpWork } from './tools.js';
+import type { McpAnalytics, McpFindings, McpProjects, McpWork } from './tools.js';
 
 const ORG_ID = '0190a000-0000-7000-8000-000000000001';
 const USER_ID = '0190a000-0000-7000-8000-000000000002';
@@ -217,11 +217,14 @@ describe('McpServer', () => {
     expect((res.body as { error: { code: number } }).error.code).toBe(-32601);
   });
 
-  it('offers workflow prompts that pair Roblox Studio MCP with ShipLua tools', async () => {
+  it('offers workflow prompts that pair Roblox Studio MCP with shipLua tools', async () => {
     const { server } = setup();
     const list = await server.handle(principal('DEVELOPER', 'READ'), rpc(1, 'prompts/list'));
     const prompts = (list.body as { result: { prompts: { name: string }[] } }).result.prompts;
     expect(prompts.map((prompt) => prompt.name)).toEqual([
+      'set_up_game',
+      'set_up_funnels',
+      'instrument_funnel',
       'plan_next_update',
       'improve_game',
       'fix_from_feedback',
@@ -245,6 +248,30 @@ describe('McpServer', () => {
       rpc(3, 'prompts/get', { name: 'plan_next_update', arguments: { projectId: 'x; drop' } }),
     );
     expect((bad.body as { error: { message: string } }).error.message).toMatch(/projectId/);
+  });
+
+  it('drafts a funnel without reading analytics', async () => {
+    const { work, findings } = setup();
+    const projects = { list: vi.fn(() => Promise.resolve([])) } as unknown as McpProjects;
+    const server = new McpServer(work, projects, findings, {
+      version: '0.1.0',
+      appUrl: 'https://app.example/',
+      analytics: {} as McpAnalytics,
+    });
+    const res = await server.handle(
+      principal('VIEWER', 'READ'),
+      rpc(1, 'tools/call', {
+        name: 'draft_funnel',
+        arguments: {
+          projectId: PROJECT_ID,
+          description: 'Players start the tutorial then finish the tutorial',
+        },
+      }),
+    );
+    const draft = (res.body as { result: { structuredContent: { luau: string; source: string } } })
+      .result.structuredContent;
+    expect(draft.source).toBe('rules');
+    expect(draft.luau).toContain('ShipLua:TrackFunnelStep');
   });
 
   it('only lists draft_update_plan for drafting tokens and checks its go-live details', async () => {

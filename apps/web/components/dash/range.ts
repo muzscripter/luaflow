@@ -1,6 +1,6 @@
 /**
  * Date ranges for dashboards. Roblox keeps performance metrics for 28 days and the rest for
- * years; ShipLua stores 90 days of the standard ones. Callers decide which ranges they offer.
+ * years; shipLua stores 90 days of the standard ones. Callers decide which ranges they offer.
  */
 
 export const RANGES = ['7d', '14d', '28d', '90d'] as const;

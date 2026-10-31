@@ -41,6 +41,16 @@ describe('verifyRobloxWebhookSignature', () => {
     expect(result).toEqual({ ok: false, reason: 'stale' });
   });
 
+  it('reports a bad signature before it reports a stale timestamp', () => {
+    const result = verifyRobloxWebhookSignature({
+      header: sign(now - 301, body.replace('abc', 'abd')),
+      rawBody: body,
+      secret,
+      nowSeconds: now,
+    });
+    expect(result).toEqual({ ok: false, reason: 'bad_signature' });
+  });
+
   it('rejects missing or malformed headers and unsigned webhooks', () => {
     expect(verifyRobloxWebhookSignature({ header: undefined, rawBody: body, secret }).ok).toBe(
       false,

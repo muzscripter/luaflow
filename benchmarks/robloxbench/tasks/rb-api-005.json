@@ -1,0 +1,15 @@
+{
+  "id": "rb-api-005",
+  "version": 1,
+  "category": "api_qa",
+  "difficulty": "medium",
+  "title": "Webhook signature scheme",
+  "prompt": "Roblox webhooks send a roblox-signature header. What keyed hash algorithm is used for the v1 signature?\nAnswer with ONLY the algorithm name as commonly written (e.g. sha1, hmac-sha256).",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "hmac-sha256",
+    "normalize": "trim_lower"
+  },
+  "tags": ["webhooks"],
+  "created": "2026-10-28"
+}

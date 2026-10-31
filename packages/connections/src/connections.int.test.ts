@@ -86,7 +86,16 @@ async function connectOAuth(sessionId = randomUUID()) {
   );
   const url = new URL(authorizationUrl);
   expect(url.searchParams.get('code_challenge_method')).toBe('S256');
-  expect(url.searchParams.get('scope')).toContain('developer-product:read');
+  expect(url.searchParams.get('scope')?.split(' ')).toEqual(
+    expect.arrayContaining([
+      'openid',
+      'profile',
+      'developer-product:read',
+      'game-pass:read',
+      'universe.analytics:read',
+    ]),
+  );
+  expect(url.searchParams.get('prompt')).toBeNull();
   const approval = fake.approve(authorizationUrl);
   return { ...w, sessionId, approval };
 }
@@ -98,7 +107,7 @@ async function expectAppError(promise: Promise<unknown>, code: string) {
 }
 
 describe('Roblox OAuth connections', () => {
-  it('links experiences picked on Roblox and remembers the ones not added yet', async () => {
+  it('links experiences picked on Roblox and adds the ones not in the studio yet', async () => {
     const w = await workspace();
     const sessionId = randomUUID();
     fake.grantedUniverseIds = ['42', '777'];
@@ -115,7 +124,9 @@ describe('Roblox OAuth connections', () => {
       fake.grantedUniverseIds = ['42'];
     }
     const [connection] = await service.list(w.ctx);
-    expect(connection?.projectIds).toEqual([w.projectId]);
+    // 42 was already the studio's game; 777 was picked on Roblox and is added.
+    expect(connection?.projectIds).toHaveLength(2);
+    expect(connection?.projectIds).toContain(w.projectId);
     expect(
       connection?.scopes.filter((s) => s.universeId !== null).map((s) => s.universeId),
     ).toEqual(expect.arrayContaining(['42', '777']));
@@ -158,7 +169,7 @@ describe('Roblox OAuth connections', () => {
       first.approval,
       request,
     );
-    expect(reused.redirectTo).toContain('connection_error=invalid_state');
+    expect(reused.redirectTo).toContain('connection_error=state_expired');
 
     const other = await connectOAuth();
     const crossSession = await service.completeOAuth(
@@ -167,7 +178,7 @@ describe('Roblox OAuth connections', () => {
       other.approval,
       request,
     );
-    expect(crossSession.redirectTo).toContain('connection_error=invalid_state');
+    expect(crossSession.redirectTo).toContain('connection_error=state_expired');
 
     const late = await connectOAuth();
     now = new Date(now.getTime() + 11 * 60_000);
@@ -178,7 +189,7 @@ describe('Roblox OAuth connections', () => {
         late.approval,
         request,
       );
-      expect(expired.redirectTo).toContain('connection_error=invalid_state');
+      expect(expired.redirectTo).toContain('connection_error=state_expired');
     } finally {
       now = new Date();
     }
@@ -190,7 +201,7 @@ describe('Roblox OAuth connections', () => {
     try {
       const a = await connectOAuth();
       const result = await service.completeOAuth(a.user.id, a.sessionId, a.approval, request);
-      expect(result.redirectTo).toContain('connection_error=invalid_identity');
+      expect(result.redirectTo).toContain('connection_error=exchange_failed');
       expect(await service.list(a.ctx)).toEqual([]);
     } finally {
       fake.idTokenAudience = null;
@@ -199,7 +210,7 @@ describe('Roblox OAuth connections', () => {
     try {
       const b = await connectOAuth();
       const result = await service.completeOAuth(b.user.id, b.sessionId, b.approval, request);
-      expect(result.redirectTo).toContain('connection_error=invalid_identity');
+      expect(result.redirectTo).toContain('connection_error=exchange_failed');
     } finally {
       fake.idTokenNonceOverride = null;
     }
@@ -267,6 +278,63 @@ describe('Roblox OAuth connections', () => {
     );
   });
 
+  it('asks Roblox to show login, account picker and consent when reconnecting', async () => {
+    const w = await workspace();
+    const { authorizationUrl } = await service.startOAuth(
+      w.ctx,
+      randomUUID(),
+      {
+        projectId: w.projectId,
+        returnTo: `/app/${w.ctx.org.slug}/integrations`,
+        prompt: 'login consent select_account',
+      },
+      request,
+    );
+    const url = new URL(authorizationUrl);
+    expect(url.searchParams.get('prompt')).toBe('login consent select_account');
+    expect(url.searchParams.get('scope')).toContain('universe.analytics:read');
+  });
+
+  it('reads analytics once the scope is granted and the experience was selected', async () => {
+    const previousScopes = fake.grantedScopes;
+    const previousFormat = fake.universeIdFormat;
+    fake.grantedScopes = `${previousScopes} universe-analytics:read`;
+    fake.universeIdFormat = 'number';
+    try {
+      const c = await connectOAuth();
+      await service.completeOAuth(c.user.id, c.sessionId, c.approval, request);
+      const id = (await service.list(c.ctx))[0]?.id ?? '';
+      await service.discover(c.ctx.org.id, id);
+      const capabilities = await service.capabilitiesForProject(c.ctx, c.projectId);
+      expect(capabilities.find((cap) => cap.capability === 'ANALYTICS_READ')?.state).toBe(
+        'AVAILABLE',
+      );
+    } finally {
+      fake.grantedScopes = previousScopes;
+      fake.universeIdFormat = previousFormat;
+    }
+  });
+
+  it('treats a star resource list as every experience', async () => {
+    const previousScopes = fake.grantedScopes;
+    const previousFormat = fake.universeIdFormat;
+    fake.grantedScopes = `${previousScopes} universe.analytics:read`;
+    fake.universeIdFormat = 'star';
+    try {
+      const c = await connectOAuth();
+      await service.completeOAuth(c.user.id, c.sessionId, c.approval, request);
+      const id = (await service.list(c.ctx))[0]?.id ?? '';
+      await service.discover(c.ctx.org.id, id);
+      const capabilities = await service.capabilitiesForProject(c.ctx, c.projectId);
+      expect(capabilities.find((cap) => cap.capability === 'ANALYTICS_READ')?.state).toBe(
+        'AVAILABLE',
+      );
+    } finally {
+      fake.grantedScopes = previousScopes;
+      fake.universeIdFormat = previousFormat;
+    }
+  });
+
   it('disconnects by revoking at Roblox and crypto-shredding secrets', async () => {
     const c = await connectOAuth();
     await service.completeOAuth(c.user.id, c.sessionId, c.approval, request);
@@ -285,6 +353,29 @@ describe('Roblox OAuth connections', () => {
     }
     expect((await service.list(c.ctx))[0]?.status).toBe('REVOKED');
     await expectAppError(service.getAccessCredential(c.ctx.org.id, id), 'conflict');
+  });
+
+  it('revokes and deletes a grant during account erasure, even after the person has left', async () => {
+    const c = await connectOAuth();
+    await service.completeOAuth(c.user.id, c.sessionId, c.approval, request);
+    const id = (await service.list(c.ctx))[0]?.id ?? '';
+    await db.membership.deleteMany({ where: { userId: c.user.id } });
+    const before = fake.revoked.length;
+    const result = await service.revokeGrantedBy({
+      userId: c.user.id,
+      // Null so this only matches grants this person created. The fake Roblox user id is shared
+      // by every connection in this file, which is not how real Roblox accounts work.
+      robloxUserId: null,
+      soleOrgIds: [],
+      actorUserId: c.user.id,
+      request,
+    });
+    expect(result).toEqual({ revoked: 1, remoteFailed: 0 });
+    expect(fake.revoked.length).toBe(before + 1);
+    const left = await withTenant(db, c.ctx.org.id, (tx) =>
+      tx.connection.findMany({ where: { id } }),
+    );
+    expect(left).toEqual([]);
   });
 });
 

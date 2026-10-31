@@ -6,7 +6,12 @@ const COLUMNS = [
     title: 'Product',
     links: [
       { href: '/features', label: 'Features' },
-      { href: '/#agents', label: 'Coding agents' },
+      { href: '/#brain', label: 'Brain demo' },
+      { href: '/research', label: 'Intelligence Lab' },
+      { href: '/#market', label: 'Market' },
+      { href: '/#benchmark', label: 'RobloxBench' },
+      { href: '/roadmap', label: 'Roadmap' },
+      { href: '/docs/ai-tools', label: 'Coding agents' },
       { href: '/experiences', label: 'Experiences' },
       { href: '/pricing', label: 'Pricing' },
     ],
@@ -17,6 +22,7 @@ const COLUMNS = [
       { href: '/docs', label: 'Documentation' },
       { href: '/docs/exporting-your-place', label: 'Exporting a place' },
       { href: '/docs/rules', label: 'Rule reference' },
+      { href: '/research/robloxbench', label: 'RobloxBench' },
     ],
   },
   {
@@ -65,10 +71,10 @@ export function SiteFooter() {
       </div>
       <div className="site-rule mx-auto max-w-[1200px]" />
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs text-fg-3 sm:px-6">
-        <span>© {new Date().getFullYear()} ShipLua</span>
-        <span>Early access</span>
+        <span>© {new Date().getFullYear()} shipLua</span>
+        <span className="text-fg-4">Early access</span>
         <p className="w-full text-fg-4">
-          Game icons and player counts are public Roblox data. Games shown are examples, not ShipLua
+          Game icons and player counts are public Roblox data. Games shown are examples, not shipLua
           customers.
         </p>
       </div>

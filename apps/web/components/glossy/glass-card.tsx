@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn';
 
 /*
  * Glass card primitives, adapted from 21st.dev "Pricing Card" by efferd
- * (https://21st.dev/@efferd/components/pricing-card) to ShipLua's tokens.
+ * (https://21st.dev/@efferd/components/pricing-card) to shipLua's tokens.
  *
  * A card is a thin outer shell (1.5 spacing of padding, hairline ring, deep layered shadow) holding
  * an inner Header panel lit from the top, then a Body. The shadow is stacked in several layers so

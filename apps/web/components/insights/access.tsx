@@ -1,30 +1,33 @@
 'use client';
 
 import type { AnalyticsAccessRowDto, AnalyticsAccessState } from '@luaflow/contracts';
+
 import { CheckCircle2, CircleAlert, CircleDashed, Link2Off } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
+
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
+import { DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useAnalyticsAccess } from '@/lib/insights';
 
-const STATE: Record<
-  AnalyticsAccessState,
-  { label: string; tone: string; icon: typeof CheckCircle2 }
-> = {
-  connected: { label: 'Connected', tone: 'text-ok', icon: CheckCircle2 },
-  missing_permission: { label: 'Missing permission', tone: 'text-warn', icon: CircleAlert },
-  not_connected: { label: 'Not connected', tone: 'text-fg-2', icon: Link2Off },
-  needs_universe: { label: 'Needs universe ID', tone: 'text-fg-2', icon: CircleDashed },
-  not_checked: { label: 'Not checked yet', tone: 'text-fg-2', icon: CircleDashed },
-  error: { label: 'Check failed', tone: 'text-danger', icon: CircleAlert },
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
+
+const STATE: Record<AnalyticsAccessState, { tone: string; icon: typeof CheckCircle2 }> = {
+  connected: { tone: 'text-ok', icon: CheckCircle2 },
+  missing_permission: { tone: 'text-status-warn', icon: CircleAlert },
+  not_connected: { tone: 'text-fg-2', icon: Link2Off },
+  needs_universe: { tone: 'text-fg-2', icon: CircleDashed },
+  not_checked: { tone: 'text-fg-2', icon: CircleDashed },
+  error: { tone: 'text-danger', icon: CircleAlert },
 };
 
 export function AccessBadge({ state }: { state: AnalyticsAccessState }) {
-  const { label, tone, icon: Icon } = STATE[state];
+  const { tone, icon: Icon } = STATE[state];
+  const label = DATA_ACCESS_LABEL[state];
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium', tone)}>
       <Icon aria-hidden className="size-3.5" />
@@ -37,9 +40,12 @@ export function AccessBadge({ state }: { state: AnalyticsAccessState }) {
 export function AccessDetail({
   row,
   compact = false,
+  /** When false, omit the inline reconnect control (parent already shows one). */
+  showReconnect = true,
 }: {
   row: AnalyticsAccessRowDto;
   compact?: boolean;
+  showReconnect?: boolean;
 }) {
   const { href } = useOrg();
   return (
@@ -53,7 +59,11 @@ export function AccessDetail({
               <li key={step}>{step}</li>
             ))}
           </ol>
-          {compact ? (
+          {row.state === 'missing_permission' && row.connection?.method !== 'ROBLOX_API_KEY' ? (
+            showReconnect ? (
+              <ReconnectAnalytics row={row} />
+            ) : null
+          ) : compact ? (
             <Button asChild size="sm">
               <Link
                 href={
@@ -72,7 +82,14 @@ export function AccessDetail({
   );
 }
 
-/** Every experience in the studio and whether ShipLua can read its Roblox analytics. */
+/** Starts OAuth again with the analytics scopes and Roblox’s permission screen. */
+function ReconnectAnalytics({ row }: { row: AnalyticsAccessRowDto }) {
+  return (
+    <RobloxConnectButton projectId={row.project.id} label="Reconnect Roblox" hideWhenNotAllowed />
+  );
+}
+
+/** Every experience in the studio and whether shipLua can read its Roblox analytics. */
 export function AnalyticsAccessList() {
   const { org, can } = useOrg();
   const access = useAnalyticsAccess(org.id, can('analytics.read'));
@@ -82,7 +99,7 @@ export function AnalyticsAccessList() {
       <header className="border-b border-line px-4 py-2.5">
         <h2 className="text-sm font-medium">Analytics access</h2>
         <p className="mt-0.5 text-xs text-fg-3">
-          Whether ShipLua can read each experience’s Roblox analytics, and who has to approve it if
+          Whether shipLua can read each experience’s Roblox analytics, and who has to approve it if
           not.
         </p>
       </header>

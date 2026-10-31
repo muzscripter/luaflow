@@ -6,7 +6,7 @@ Rules for this document:
 
 - **Verified** means read on the cited page, or a live response fetched on 2026-10-27 (WebFetch; direct `curl` from this environment is blocked by the proxy).
 - **UNVERIFIED** means no official page says it. Do not build on it without a spike.
-- Nothing here needs a `.ROBLOSECURITY` cookie. Every recommended call is unauthenticated, or uses ShipLua's own Open Cloud API key.
+- Nothing here needs a `.ROBLOSECURITY` cookie. Every recommended call is unauthenticated, or uses shipLua's own Open Cloud API key.
 
 ## 1. Summary
 
@@ -58,11 +58,12 @@ Expansion:
 
 How competitors do it (from their public pages; methods mostly UNVERIFIED):
 
-- **Rolimon's**: game list sortable by "Most Playing", "Most Visited", "Most Votes", "Highest Vote Score", filtered by genre, plus a "Request Game" link [ROLI]. Revenue: not shown.
+- **Rolimon's**: game list sortable by "Most Playing", "Most Visited", "Most Votes", "Highest Vote Score", filtered by genre, plus a "Request Game" link [ROLI]. Most game data scanned about every **10 minutes** on fixed marks; gamepass/badge stats daily. Charts: 10-minute (1 week), hourly (1 month), daily (full history). Tracks CCU, visits, likes, favorites, experimental playtime, passes, badges, places, servers. Revenue: not shown. Scanner abort after 90s per game [ROLI-DF].
 - **RoWatcher**: claims ~9.0M tracked games, "updated every 5 minutes", and shows "revenue estimates" without a stated method [ROW]. Nine million suggests universe-ID enumeration. Do not copy that: it puts the heaviest load on undocumented endpoints.
-- **RoMonitor Stats** (Silicon Digital Group Ltd): "in-depth analytics for Roblox experiences" plus a browser extension [ROMON]. Its method and estimate labels could not be read (UNVERIFIED).
-- **RTrack** (acquired by Gamebeast, January 2026): "publicly available data and licensed third-party data, fully anonymized", 7+ years of history, sold as market research on "revenue potential" [RTRACK]. It publishes no revenue figures or method.
-- **Bloxbiz**: no current public charts page found (UNVERIFIED).
+- **RoMonitor Stats** (Silicon Digital Group Ltd): long-history tracker (back to ~2022 for big games), ranks studios by **all-time visits**, covers branded games/concerts, browser extension [ROMON][STATRO]. Monitors a curated set; others on request. Monetization only for owners who connect. Method for estimates UNVERIFIED.
+- **RTrack / Gamebeast** (RTrack acquired January 2026): continuous scans of thousands of games (claims millions tracked); records player counts, visits, ratings, gamepass sales/prices, title/description changes [RTRACK][STEADY]. FAQ: Roblox API + site scraping + licensed anonymized third-party; no Gamebeast customer data in RTrack. Realtime ~1/min for games with players, ~5 min otherwise; general stats 15 min–daily by rank. Revenue estimates are proprietary (gamepass-based); label as estimates. Do not scrape; prefer documented/public batch endpoints with caching.
+- **Bloxbiz**: ad/monetization platform for Roblox experiences; **no public market charts page** found (UNVERIFIED). Not a discovery/ranking peer for Market.
+- **ShipLua approach (this doc)**: seed from explore-api charts + recommendations + creator lists + user paste/search; sample `games.roblox.com` in tiers with rate limits; store CCU/visits/favorites/likes snapshots; rank fastest 24h/7d CCU & visits, new & rising, top CCU from our indexes — never revenue as fact.
 
 ## 4. Revenue and "earnings": what is honest
 
@@ -174,9 +175,12 @@ Present it as a screen, not advice: sustained 28-day growth, stable CCU (low coe
 | OAUTH-REG                | https://create.roblox.com/docs/cloud/auth/oauth2-registration.md                                                                                                                                                        |
 | EARN                     | https://create.roblox.com/docs/production/earn-on-roblox                                                                                                                                                                |
 | ROLI                     | https://www.rolimons.com/games                                                                                                                                                                                          |
+| ROLI-DF                  | https://devforum.roblox.com/t/rolimons-game-analytics-free-statistics-for-roblox-games/491663                                                                                                                           |
 | ROW                      | https://www.rowatcher.com/                                                                                                                                                                                              |
 | ROMON                    | https://romonitorstats.com/                                                                                                                                                                                             |
-| RTRACK                   | https://www.businesswire.com/news/home/20260120181041/en ; https://www.mrweb.com/drno/news39314.htm                                                                                                                     |
+| STATRO                   | https://statroblox.com/guides/roblox-analytics-tools                                                                                                                                                                    |
+| RTRACK                   | https://www.businesswire.com/news/home/20260120181041/en ; https://www.rtrack.live/FAQs ; https://steady.dev/                                                                                                           |
+| STEADY                   | https://steady.dev/ (RTrack portfolio write-up: scan cadence and fields)                                                                                                                                                |
 | PROFIT                   | https://profitable.app/tools/roblox-revenue-calculator                                                                                                                                                                  |
 | ROLEARN                  | https://rolearn.dev/simulator/how-it-works/                                                                                                                                                                             |
 | Live probes (2026-10-27) | `games.roblox.com/v1/games?universeIds=994732206,383310974`, `/v1/games/votes`, `/v1/games/994732206/favorites/count`, `explore-api/v1/get-sorts`, `get-sort-content` (`top-earning`, `up-and-coming`, `top-revisited`) |

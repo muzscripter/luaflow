@@ -5,11 +5,9 @@ import { ArrowDownRight, ArrowUpRight, Radar } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ChartSkeleton } from '@/components/analytics/chart-card';
-import { AnalyticsPageShell } from '@/components/analytics/page-shell';
 import { PillGroup } from '@/components/analytics/pill-group';
 import { SourceBadge } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
-import { errorText } from '@/components/analytics/dialog';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
@@ -35,19 +33,6 @@ const STATUS_LABEL: Record<AnomalyDto['status'], string> = {
   ACKNOWLEDGED: 'Acknowledged',
   RESOLVED: 'Resolved',
 };
-
-/** Days where a metric moved far from what its recent history predicted. */
-export function AnomaliesPage({ projectId }: { orgSlug: string; projectId: string }) {
-  return (
-    <AnalyticsPageShell
-      projectId={projectId}
-      title="Anomalies"
-      info="ShipLua compares each day of every tracked metric with what its recent history predicted, and lists the days that moved much more than usual. A move lines up in time with a change; it does not prove a cause."
-    >
-      <AnomalyList projectId={projectId} />
-    </AnalyticsPageShell>
-  );
-}
 
 /** The detected anomalies with a status filter, for any page that shows them. */
 export function AnomalyList({ projectId }: { projectId: string }) {
@@ -88,7 +73,7 @@ export function AnomalyList({ projectId }: { projectId: string }) {
                 title={items.length === 0 ? 'No anomalies found yet' : 'Nothing here'}
               >
                 {items.length === 0
-                  ? 'ShipLua checks every metric once a day. Unusual days show up here with a link to explore them.'
+                  ? 'shipLua checks every metric once a day. Unusual days show up here with a link to explore them.'
                   : status === 'OPEN'
                     ? 'Every anomaly has been looked at.'
                     : 'No anomalies with this status.'}
@@ -138,8 +123,7 @@ function AnomalyRow({
     update.mutate(
       { id: anomaly.id, status },
       {
-        onError: (error) =>
-          toast({ title: 'The anomaly was not updated', description: errorText(error) }),
+        onError: (error) => toast.fromError(error, 'The anomaly was not updated'),
       },
     );
   }

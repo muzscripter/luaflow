@@ -1,0 +1,20 @@
+{
+  "id": "rb-sec-004",
+  "version": 1,
+  "category": "security",
+  "difficulty": "hard",
+  "title": "Secure purchase grant checklist",
+  "prompt": "Return a JSON object with boolean fields for whether each practice is required for a secure developer product grant handler:\n{\"checkPlayerArg\": bool, \"verifyReceiptOrPurchaseId\": bool, \"grantFromClientAmount\": bool, \"idempotentGrant\": bool}\ngrantFromClientAmount means trusting a client-supplied coin amount to grant.",
+  "grader": {
+    "type": "json_match",
+    "expected": {
+      "checkPlayerArg": true,
+      "verifyReceiptOrPurchaseId": true,
+      "grantFromClientAmount": false,
+      "idempotentGrant": true
+    },
+    "allowExtraKeys": false
+  },
+  "tags": ["economy", "purchases"],
+  "created": "2026-10-28"
+}

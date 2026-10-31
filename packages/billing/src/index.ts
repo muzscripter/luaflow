@@ -1,4 +1,6 @@
 export * from './catalog.js';
+export * from './public-catalog.js';
+export * from './entitlements.js';
 export * from './pricing.js';
 export * from './credits.js';
 export * from './stripe.js';
@@ -8,4 +10,10 @@ export * from './access.js';
 export * from './referrals.js';
 export * from './gifts.js';
 export * from './staff.js';
+export * from './free-audit.js';
+export * from './notices.js';
+export * from './account-limits.js';
+export * from './roblox-oauth-users.js';
+export * from './ai-access.js';
+export * from './cli-ai.js';
 export { PlatformOpsService } from './admin-ops.service.js';

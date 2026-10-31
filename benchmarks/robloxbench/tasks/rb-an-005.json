@@ -1,0 +1,15 @@
+{
+  "id": "rb-an-005",
+  "version": 1,
+  "category": "analytics",
+  "difficulty": "medium",
+  "title": "Peak CCU read",
+  "prompt": "PeakConcurrentPlayers last 7 days: [1200, 1400, 1350, 2000, 1800, 1600, 1500].\nWhat is the max peak? Answer with ONLY the integer.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "2000",
+    "normalize": "trim"
+  },
+  "tags": ["ccu"],
+  "created": "2026-10-28"
+}

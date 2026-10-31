@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  Bell,
-  Check,
-  ChevronsUpDown,
-  Maximize2,
-  Menu,
-  Minimize2,
-  Search,
-  Sparkles,
-} from 'lucide-react';
+import { Check, ChevronsUpDown, Maximize2, Menu, Minimize2, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { DropdownMenu } from 'radix-ui';
@@ -26,9 +17,10 @@ import {
 import { GameIcon } from '@/components/experience/game-icon';
 import { experienceSectionLabel } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
-import { ThemeToggleButton } from './theme-switch';
+import { NotificationCenter } from './notification-center';
+import { ThemeToggleButton, themeLabel } from './theme-switch';
+import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
-import { useInboxUnread } from '@/lib/inbox';
 import { useProjects } from '@/lib/queries';
 import { NAV_GROUPS, NAV_TOP } from './nav';
 import { useOrg } from './org-context';
@@ -80,6 +72,11 @@ export function usePageTrail(title: ReactNode, crumbs: Crumb[] | undefined) {
   }, [key, setTrail]);
 }
 
+/** Current page title from PageHeader, for ⌘K recently viewed labels. */
+export function useTrailTitle(): string | null {
+  return useContext(TrailContext)?.trail.title ?? null;
+}
+
 const barButton =
   'relative flex size-7 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent';
 
@@ -88,15 +85,15 @@ const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { href, can } = useOrg();
+  const { choice } = useTheme();
   const { focus, toggleFocus, setPaletteOpen, aiOpen, toggleAi } = useShellLayout();
-  const unread = useInboxUnread().data ?? 0;
   const mod = useSyncExternalStore(
     noop,
     () => (isMac() ? '⌘' : 'Ctrl '),
     () => 'Ctrl ',
   );
   return (
-    <div className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-1 border-b border-line bg-bg/70 px-2 backdrop-blur-md sm:px-3">
+    <div className="app-topbar sticky top-0 z-30 flex h-11 shrink-0 items-center gap-1 border-b border-line bg-bg/70 px-2 backdrop-blur-md sm:px-3">
       <button type="button" onClick={onOpenMenu} className={cn(barButton, 'lg:hidden')}>
         <Menu className="size-4" aria-hidden />
         <span className="sr-only">Open navigation</span>
@@ -122,24 +119,16 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             <span className="sr-only">Search and commands</span>
           </button>
         </Hint>
-        <Hint label="Inbox" side="bottom">
-          <Link href={href('/inbox')} className={barButton}>
-            <Bell aria-hidden className="size-4" />
-            {unread > 0 ? (
-              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent" />
-            ) : null}
-            <span className="sr-only">Inbox{unread > 0 ? `, ${unread} unread` : ''}</span>
-          </Link>
-        </Hint>
+        <NotificationCenter className={barButton} />
         {can('agent.run.create') ? (
           <>
             {/* On phones the agent opens as its own page; on desktops it is a side panel. */}
             <Link href={href('/ai')} className={cn(barButton, 'lg:hidden')}>
               <Sparkles aria-hidden className="size-4 text-brand" />
-              <span className="sr-only">Ask ShipLua</span>
+              <span className="sr-only">Ask shipLua</span>
             </Link>
             <Hint
-              label={aiOpen ? 'Close the agent' : 'Ask ShipLua'}
+              label={aiOpen ? 'Close the agent' : 'Ask shipLua'}
               shortcut={`${mod}J`}
               side="bottom"
             >
@@ -150,12 +139,12 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
                 className={cn(barButton, 'max-lg:hidden', aiOpen && 'bg-surface-2 text-fg')}
               >
                 <Sparkles aria-hidden className="size-4 text-brand" />
-                <span className="sr-only">Ask ShipLua</span>
+                <span className="sr-only">Ask shipLua</span>
               </button>
             </Hint>
           </>
         ) : null}
-        <Hint label="Light or dark" side="bottom">
+        <Hint label={`Theme: ${themeLabel(choice)}`} side="bottom">
           <ThemeToggleButton className={cn(barButton, 'max-sm:hidden')} />
         </Hint>
         <Hint label={focus ? 'Leave focus mode' : 'Focus mode'} shortcut={`${mod}\\`} side="bottom">

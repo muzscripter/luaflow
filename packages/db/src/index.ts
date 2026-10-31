@@ -3,6 +3,7 @@ export { isUniqueViolation, isForeignKeyViolation } from './errors.js';
 export {
   withTenant,
   withPlatformAdmin,
+  withErasureScope,
   type TenantContext,
   type TransactionClient,
 } from './tenant.js';
@@ -72,6 +73,8 @@ export type {
   ExternalIdentity,
   SignupTicket,
   CampaignPlan,
+  FundingBudget,
+  FundingSpendEntry,
   AnalyticsWebhook,
   AnalyticsWebhookEvent,
   MetricObservation,
@@ -116,6 +119,7 @@ export {
   CreditBucketKind,
   ReservationStatus,
   CreditEntryKind,
+  FundingSpendCategory,
 } from './generated/prisma/enums.js';
 export {
   assertRestrictedDatabaseRole,

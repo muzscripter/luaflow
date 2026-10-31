@@ -4,7 +4,7 @@ import { projectWhere, type MembershipContext } from '@luaflow/orgs';
 import type { HealthAuthorizer } from './health.service.js';
 
 const NEVER =
-  'ShipLua never asks for a Roblox password, a .ROBLOSECURITY cookie or a bot account: only Roblox’s own sign-in or an API key you create.';
+  'shipLua never asks for a Roblox password, a .ROBLOSECURITY cookie or a bot account: only Roblox’s own sign-in or an API key you create.';
 
 type Owner = AnalyticsAccessRowDto['owner'];
 
@@ -32,7 +32,7 @@ export function stepsFor(
       return [];
     case 'needs_universe':
       return [
-        'Open the experience in ShipLua, go to Settings and paste its universe ID (Creator Hub shows it on the experience overview).',
+        'Open the experience in shipLua, go to Settings and paste its universe ID (Creator Hub shows it on the experience overview).',
         'Then connect Roblox on Integrations.',
       ];
     case 'not_connected':
@@ -45,17 +45,18 @@ export function stepsFor(
     case 'missing_permission':
       return method === 'ROBLOX_API_KEY'
         ? [
-            'In Creator Hub, open the API key used here and add “universe.analytics:read” for this experience.',
+            'In Creator Hub, open the API key used here and add Read analytics for this experience. The scope is universe.analytics:read (some keys list it as universe-analytics:read).',
             'Then choose Check again on Integrations.',
           ]
         : [
-            `On Integrations, reconnect Roblox signed in as ${who}.`,
-            'On the permission screen, pick this experience and turn on “Read analytics”. Roblox only offers it for experiences that account can manage.',
+            `Choose Reconnect Roblox, signed in as ${who}. That asks again for universe.analytics:read and opens Roblox’s permission screen.`,
+            'On that screen, select this experience and leave Read analytics on. A connection that skips the experience cannot read its analytics, even when the account is linked.',
+            'If Read analytics is not offered, this account cannot manage the experience. An owner can instead create an Open Cloud API key with universe.analytics:read for only this experience and add it on Integrations.',
             NEVER,
           ];
     case 'not_checked':
       return [
-        'On Integrations, choose Check again so ShipLua can see what the connection can read.',
+        'On Integrations, choose Check again so shipLua can see what the connection can read.',
       ];
     case 'error':
       return [
@@ -65,7 +66,29 @@ export function stepsFor(
 }
 
 /**
- * For every active experience: can ShipLua read its Roblox analytics, and if not, who has to do
+ * The one sentence for a linked connection that still cannot read analytics. Says whether the
+ * experience was left off the consent screen or the analytics scope itself is missing, and names
+ * the scope to grant.
+ */
+export function permissionDetail(input: {
+  label: string;
+  capabilityDetail: string | null;
+  state: 'MISSING_SCOPE' | 'UNSUPPORTED';
+  universeId: string | null;
+}): string {
+  const name = `“${input.label}”`;
+  const universe = input.universeId ? ` (universe ${input.universeId})` : '';
+  if (input.capabilityDetail?.includes('was not selected')) {
+    return `${name} is linked, but this experience${universe} was not selected on Roblox’s permission screen. Reconnect, select this experience, and leave Read analytics on. That permission is the scope universe.analytics:read.`;
+  }
+  if (input.state === 'UNSUPPORTED') {
+    return `${name} cannot read analytics for this experience with this kind of connection.`;
+  }
+  return `${name} is linked but was not given permission to read analytics for this experience${universe}. Reconnect and grant Read analytics (universe.analytics:read). On an Open Cloud API key the same permission may be listed as universe-analytics:read.`;
+}
+
+/**
+ * For every active experience: can shipLua read its Roblox analytics, and if not, who has to do
  * what. Built only from stored discovery results, so it never calls Roblox.
  */
 export async function analyticsAccess(
@@ -111,7 +134,7 @@ export async function analyticsAccess(
       let detail: string;
       if (project.robloxUniverseId === null) {
         state = 'needs_universe';
-        detail = 'ShipLua does not know which Roblox experience this is yet.';
+        detail = 'shipLua does not know which Roblox experience this is yet.';
       } else if (pick && pick.connection.status === 'EXPIRED') {
         state = 'error';
         detail = `“${pick.connection.label}” expired on Roblox and needs to be connected again.`;
@@ -120,7 +143,12 @@ export async function analyticsAccess(
         detail = `Analytics are read through “${pick.connection.label}”.`;
       } else if (pick?.state === 'MISSING_SCOPE' || pick?.state === 'UNSUPPORTED') {
         state = 'missing_permission';
-        detail = `“${pick.connection.label}” is linked but was not given permission to read analytics for this experience.`;
+        detail = permissionDetail({
+          label: pick.connection.label,
+          capabilityDetail: pick.detail,
+          state: pick.state,
+          universeId: project.robloxUniverseId?.toString() ?? null,
+        });
       } else if (pick?.state === 'ERROR') {
         state = 'error';
         detail = pick.detail ?? 'The last check with Roblox failed.';

@@ -11,6 +11,7 @@ import { KeyRound, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { ConnectionStatus, methodLabel } from '@/components/app/connections';
 import { useOrg } from '@/components/app/org-context';
+import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
 import { Panel, StatusDot, Tag } from '@/components/ui/misc';
@@ -23,7 +24,7 @@ const formatDate = (iso: string) =>
 import { useConnections, useProjects } from '@/lib/queries';
 
 /*
- * Every credential ShipLua holds for this studio, and every server service it relies on, with
+ * Every credential shipLua holds for this studio, and every server service it relies on, with
  * what each one is for and whether it works. Secret values never reach the browser: the API
  * returns names, owners and states only, and keys are stored encrypted, so there is nothing
  * to reveal here even for owners.
@@ -35,8 +36,8 @@ const SERVICES: Record<
 > = {
   roblox_oauth: {
     name: 'Roblox OAuth app',
-    purpose: 'Connecting Roblox accounts so ShipLua can read experiences, analytics and products.',
-    cost: 'Free. Roblox OAuth is in beta; an unpublished app is capped at 10 users until Roblox reviews it.',
+    purpose: 'Connecting Roblox accounts so shipLua can read experiences, analytics and products.',
+    cost: 'Free. Tokens are envelope-encrypted with the key service. Until Roblox finishes app review the OAuth app stays in a 10-user private beta (Pending Roblox approval on /security).',
     missing: 'Set ROBLOX_OAUTH_CLIENT_ID and ROBLOX_OAUTH_CLIENT_SECRET on the API.',
   },
   roblox_sign_in: {
@@ -60,7 +61,7 @@ const SERVICES: Record<
   ai: {
     name: 'Hosted AI (Anthropic API)',
     purpose: 'The Agent, AI plans, reviews and Studio fix suggestions.',
-    cost: 'Paid per use, billed by Anthropic to the ShipLua account. Studios pay with credits.',
+    cost: 'Paid per use, billed by Anthropic to the shipLua account. Studios pay with credits.',
     missing: 'Set ANTHROPIC_API_KEY. Coding agents connected through MCP still work without it.',
   },
   ai_metering: {
@@ -77,7 +78,7 @@ const SERVICES: Record<
   },
   payments_webhook: {
     name: 'Stripe webhook',
-    purpose: 'Tells ShipLua when a payment or trial changes so plans update.',
+    purpose: 'Tells shipLua when a payment or trial changes so plans update.',
     cost: 'Free.',
     missing: 'Set STRIPE_WEBHOOK_SECRET, or paid plans won’t update after checkout.',
   },
@@ -102,7 +103,7 @@ const STATE_LABEL: Record<
 /** Things that need no server setup, so people know they don't need a subscription. */
 const NO_SETUP: { name: string; detail: string }[] = [
   {
-    name: 'ShipLua SDK in your game',
+    name: 'shipLua SDK in your game',
     detail:
       'Free. Needs HttpService turned on in the experience. Works for group games when you can’t get Roblox analytics access.',
   },
@@ -114,7 +115,7 @@ const NO_SETUP: { name: string; detail: string }[] = [
   {
     name: 'MCP for coding agents',
     detail:
-      'Free on ShipLua’s side. The agent itself (Claude Code, Codex, Cursor) uses your own subscription to that tool.',
+      'Free on shipLua’s side. The agent itself (Claude Code, Codex, Cursor) uses your own subscription to that tool.',
   },
   {
     name: 'Open Cloud API keys',
@@ -145,7 +146,13 @@ export default function CredentialsPage() {
       <PageHeader
         title="Credentials"
         crumbs={[{ label: 'Integrations', href: href('/integrations') }]}
-        description="Every key and connection ShipLua holds for this studio, which experiences use it, and whether it works. Secret values are stored encrypted and are never sent to your browser or written to logs."
+        description={
+          <>
+            Every key and connection shipLua holds for this studio, which experiences use it, and
+            whether it works. Secret values are stored encrypted and are never sent to your browser
+            or written to logs. <LearnMore href="/docs/integrations" />
+          </>
+        }
       />
       <PageBody className="space-y-6">
         {!allowed ? (
@@ -212,8 +219,8 @@ export default function CredentialsPage() {
             </Panel>
 
             <Panel
-              title="ShipLua services"
-              description="Server-side services this studio relies on. Only the ShipLua team can change these."
+              title="shipLua services"
+              description="Server-side services this studio relies on. Only the shipLua team can change these."
               bodyClassName="p-0"
             >
               {status.isPending ? (

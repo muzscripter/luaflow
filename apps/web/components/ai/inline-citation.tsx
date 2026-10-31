@@ -1,47 +1,81 @@
+'use client';
+
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Tooltip } from 'radix-ui';
 import { cn } from '@/lib/cn';
 
 /*
  * A small numbered source marker that shows where a claim came from on hover or keyboard focus,
  * and opens the record when it has one. After the Inline Citation pattern in Vercel's AI
- * Elements (https://elements.ai-sdk.dev, Apache-2.0), rebuilt with CSS only so it works without
- * a popover library.
+ * Elements (https://elements.ai-sdk.dev, Apache-2.0), using a portal so the scrolling
+ * conversation cannot clip the tooltip.
  */
 export function InlineCitation({
   index,
   kind,
   label,
   href,
+  expanded = false,
   className,
 }: {
   index: number;
-  kind: ReactNode;
+  kind: string;
   label: string;
   /** Where the record lives. Without one the marker only explains itself. */
   href?: string;
+  expanded?: boolean;
   className?: string;
 }) {
-  const marker =
-    'inline-flex h-4 min-w-4 items-center justify-center rounded-sm bg-surface-3 px-1 font-mono text-[10px] leading-none text-fg-2 no-underline hairline transition-colors hover:bg-brand/25 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+  const description = `${kind}: ${label}`;
+  const marker = cn(
+    'inline-flex min-w-0 items-center rounded-sm text-fg-2 no-underline transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+    expanded
+      ? 'max-w-full gap-1 text-left text-2xs hover:underline'
+      : 'h-4 min-w-4 justify-center bg-surface-3 px-1 font-mono text-[10px] leading-none hairline hover:bg-brand/25',
+  );
+  const body = expanded ? (
+    <>
+      <span className="shrink-0 font-mono text-fg-4">{index}</span>
+      <span className="truncate">{description}</span>
+    </>
+  ) : (
+    index
+  );
   return (
-    <span className={cn('group/cite relative inline-flex align-baseline', className)}>
-      {href ? (
-        <Link href={href} aria-label={`Source ${index}: ${label}`} className={marker}>
-          {index}
-        </Link>
-      ) : (
-        <button type="button" aria-label={`Source ${index}: ${label}`} className={marker}>
-          {index}
-        </button>
-      )}
-      <span
-        role="tooltip"
-        className="pointer-events-none invisible absolute bottom-full left-1/2 z-20 mb-1.5 w-max max-w-64 -translate-x-1/2 translate-y-1 rounded-md bg-surface-3 px-2.5 py-1.5 text-xs opacity-0 shadow-panel hairline transition-[opacity,transform] duration-150 group-focus-within/cite:visible group-focus-within/cite:translate-y-0 group-focus-within/cite:opacity-100 group-hover/cite:visible group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
-      >
-        <span className="block text-2xs text-fg-3">{kind}</span>
-        <span className="block text-fg">{label}</span>
-      </span>
-    </span>
+    <Tooltip.Provider delayDuration={150}>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          {href ? (
+            <Link
+              href={href}
+              aria-label={`Source ${index}: ${description}`}
+              className={cn(marker, className)}
+            >
+              {body}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              aria-label={`Source ${index}: ${description}`}
+              className={cn(marker, className)}
+            >
+              {body}
+            </button>
+          )}
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content
+            side="top"
+            align={expanded ? 'start' : 'center'}
+            sideOffset={6}
+            collisionPadding={8}
+            className="z-50 max-w-[min(16rem,var(--radix-tooltip-content-available-width))] rounded-md bg-surface-3 px-2.5 py-1.5 text-xs break-words whitespace-normal shadow-panel hairline"
+          >
+            <span className="block text-2xs text-fg-3">{kind}</span>
+            <span className="block text-fg">{label}</span>
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </Tooltip.Provider>
   );
 }

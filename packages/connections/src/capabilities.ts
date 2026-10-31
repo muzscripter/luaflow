@@ -1,7 +1,7 @@
 import type { Capability, CapabilityState, ConnectionMethod } from '@luaflow/db';
 import type { GrantedScope } from './roblox-port.js';
 
-/** Scopes ShipLua's OAuth app requests (registered with Roblox; read-only). */
+/** Scopes shipLua's OAuth app requests (registered with Roblox; read-only). */
 export const OAUTH_SCOPES = [
   'openid',
   'profile',
@@ -51,12 +51,35 @@ export interface DiscoveryInput {
   grantedUniverses: readonly string[] | 'all' | null;
   /** Result of reading the universe with this connection. */
   universe: { ok: true; displayName: string } | { ok: false; detail: string };
+  /** Who owns the experience on Roblox, when known. Group games need group permission. */
+  ownerKind?: 'user' | 'group' | null;
+}
+
+/** Shown when a group-owned game is not selected or lacks a scope. */
+export const GROUP_GAME_HINT =
+  'This is a group game: authorize with an account that has group permission and select it on Roblox’s screen.';
+
+/**
+ * Open Cloud has spelled the analytics read scope both ways: `universe.analytics:read` on OAuth
+ * (the form shipLua requests) and `universe-analytics:read` on some API keys. Either grant covers
+ * analytics.
+ */
+const ANALYTICS_READ_SCOPES = new Set(['universe.analytics:read', 'universe-analytics:read']);
+
+export function canonicalScope(scope: string): string {
+  return scope === 'universe-analytics:read' ? 'universe.analytics:read' : scope;
+}
+
+function scopeMatches(granted: string, needed: string) {
+  if (granted === needed) return true;
+  return ANALYTICS_READ_SCOPES.has(granted) && ANALYTICS_READ_SCOPES.has(needed);
 }
 
 function scopeCovers(scopes: readonly GrantedScope[], scope: string, universeId: string) {
   return scopes.some(
     (granted) =>
-      granted.scope === scope && (granted.universeId === null || granted.universeId === universeId),
+      scopeMatches(granted.scope, scope) &&
+      (granted.universeId === null || granted.universeId === universeId),
   );
 }
 
@@ -79,7 +102,10 @@ export function evaluateCapabilities(input: DiscoveryInput): CapabilityResult[] 
       return {
         capability: rule.capability,
         state: 'MISSING_SCOPE',
-        detail: 'This experience was not selected when the connection was authorized.',
+        detail: withGroupHint(
+          input,
+          'This experience was not selected when the connection was authorized.',
+        ),
       };
     }
     if (rule.scope === null) {
@@ -91,16 +117,25 @@ export function evaluateCapabilities(input: DiscoveryInput): CapabilityResult[] 
       return {
         capability: rule.capability,
         state: 'MISSING_SCOPE',
-        detail: `Needs the ${rule.scope} scope for this experience.`,
+        detail: withGroupHint(input, `Needs the ${rule.scope} scope for this experience.`),
       };
     }
     return { capability: rule.capability, state: 'AVAILABLE', detail: null };
   });
 }
 
+function withGroupHint(input: DiscoveryInput, detail: string): string {
+  return input.ownerKind === 'group' ? `${detail} ${GROUP_GAME_HINT}` : detail;
+}
+
 /** Splits an OAuth `scope` string into grants (OAuth grants are not universe-limited here). */
 export function parseScopeString(scope: string): GrantedScope[] {
-  return [...new Set(scope.split(/\s+/).filter((s) => /^[a-z][a-z0-9.:-]{0,95}$/.test(s)))].map(
-    (value) => ({ scope: value, universeId: null }),
-  );
+  return [
+    ...new Set(
+      scope
+        .split(/\s+/)
+        .filter((s) => /^[a-z][a-z0-9.:-]{0,95}$/.test(s))
+        .map(canonicalScope),
+    ),
+  ].map((value) => ({ scope: value, universeId: null }));
 }

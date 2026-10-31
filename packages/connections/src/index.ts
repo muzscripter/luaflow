@@ -18,6 +18,8 @@ export {
 } from './roblox-port.js';
 export {
   RobloxHttpAdapter,
+  parseGrantedUniverses,
+  parseOwnerUniverses,
   parseIntrospection,
   parseBenchmark,
   parseMetricSeries,
@@ -27,6 +29,7 @@ export { MockRobloxAdapter } from './roblox-mock.js';
 export {
   CAPABILITY_RULES,
   OAUTH_SCOPES,
+  canonicalScope,
   evaluateCapabilities,
   parseScopeString,
   type CapabilityResult,
@@ -35,6 +38,7 @@ export {
 export { AccessCredential } from './access-credential.js';
 export {
   ConnectionsService,
+  GRANTED_ALL_SCOPE,
   type ConnectionsAuthorizer,
   type ConnectionsServiceOptions,
   type DiscoveryScheduler,

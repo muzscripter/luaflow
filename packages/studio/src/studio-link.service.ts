@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
+  RELEASES,
   STUDIO_CODE_ALPHABET,
   type ApproveStudioPairing,
   type StartStudioPairing,
@@ -17,6 +18,8 @@ import { Prisma, withTenant, type DatabaseClient, type StudioToken } from '@luaf
 import { canSeeGame, gameWhere, type MembershipContext } from '@luaflow/orgs';
 import { roleCan, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { generateToken, hashToken, uuidv7 } from '@luaflow/security';
+
+import { isUnreliableClientAddress } from './client-address.js';
 
 /** The parts of OrgsService this service needs. */
 export interface StudioOrgs {
@@ -71,14 +74,15 @@ export interface StudioPrincipal {
 }
 
 export const STUDIO_TOKEN_PREFIX = 'lfs_';
+/** Header the plugin sends with its own version; anything else is ignored. */
+export const PLUGIN_VERSION_HEADER = 'x-shiplua-plugin';
+const PLUGIN_VERSION_PATTERN = /^\d{1,4}(\.\d{1,4}){1,3}$/;
 const POLL_INTERVAL_SECONDS = 3;
 const LAST_USED_WRITE_INTERVAL_MS = 5 * 60_000;
 /** How recent a sign-in must be to be offered as "Is this you?". */
 const NEARBY_WINDOW_MS = 10 * 60_000;
-const PRIVATE_ADDRESS =
-  /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1$|f[cd][0-9a-f]{2}:|fe80:|::ffff:(10|127|192\.168)\.)/i;
 const EXPIRED_CODE = 'That code has expired or was already used. Start again from Studio.';
-const SIGNED_OUT = 'This Studio is signed out. Connect it again from the ShipLua plugin.';
+const SIGNED_OUT = 'This Studio is signed out. Connect it again from the shipLua plugin.';
 
 function newUserCode(): string {
   let code = '';
@@ -202,7 +206,10 @@ export class StudioLinkService {
   }
 
   /** Resolves `Authorization: Bearer lfs_...`. Throws `unauthenticated` for anything wrong. */
-  async authenticate(token: string | undefined): Promise<StudioPrincipal> {
+  async authenticate(
+    token: string | undefined,
+    reportedVersion?: string,
+  ): Promise<StudioPrincipal> {
     if (!token?.startsWith(STUDIO_TOKEN_PREFIX) || token.length > 100) {
       throw new AppError('unauthenticated', SIGNED_OUT);
     }
@@ -237,8 +244,19 @@ export class StudioLinkService {
     if (!project || !canSeeGame(ctx, project.id)) {
       throw new AppError('unauthenticated', SIGNED_OUT);
     }
-    if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS) {
-      await this.db.studioToken.update({ where: { id: row.id }, data: { lastUsedAt: now } });
+    const version = PLUGIN_VERSION_PATTERN.test(reportedVersion ?? '')
+      ? reportedVersion
+      : undefined;
+    const versionChanged = version !== undefined && version !== row.pluginVersion;
+    if (
+      versionChanged ||
+      !row.lastUsedAt ||
+      now.getTime() - row.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS
+    ) {
+      await this.db.studioToken.update({
+        where: { id: row.id },
+        data: { lastUsedAt: now, ...(versionChanged ? { pluginVersion: version } : {}) },
+      });
     }
     return {
       tokenId: row.id,
@@ -351,7 +369,7 @@ export class StudioLinkService {
   ): Promise<NearbyStudioPairingDto[]> {
     if (!roleCan(ctx.membership.role, 'studio.connect')) return [];
     const ip = request.ipAddress;
-    if (!ip || (!this.options.matchPrivateAddresses && PRIVATE_ADDRESS.test(ip))) return [];
+    if (!ip || (!this.options.matchPrivateAddresses && isUnreliableClientAddress(ip))) return [];
     const now = this.clock();
     const rows = await this.db.studioPairing.findMany({
       where: {
@@ -557,6 +575,8 @@ export class StudioLinkService {
       lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
       expiresAt: row.expiresAt.toISOString(),
       isMine: row.userId === ctx.membership.userId,
+      pluginVersion: row.pluginVersion,
+      latestPluginVersion: RELEASES.studioPlugin,
     };
   }
 }

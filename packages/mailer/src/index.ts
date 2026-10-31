@@ -11,11 +11,13 @@ export {
   aiPausedEmail,
   betaInviteEmail,
   contactEmail,
+  waitlistEmail,
   lowCreditsEmail,
   paymentFailedEmail,
   subscriptionEndedEmail,
   trialEndingEmail,
   invitationEmail,
+  newSignInEmail,
   passwordResetEmail,
   verificationEmail,
 } from './templates.js';

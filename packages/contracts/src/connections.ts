@@ -64,8 +64,25 @@ const ReturnToSchema = z
   .max(256)
   .regex(/^\/app\/[a-z0-9-]{1,48}(\/[A-Za-z0-9._~-]{1,64}){0,6}$/, 'Invalid return path');
 
+/**
+ * Reconnect OAuth prompt for Roblox (OIDC space-delimited).
+ * `select_account` is required for third-party apps (otherwise Roblox returns
+ * “Account selection prompt is required for this request”); `consent` reopens the
+ * experience picker and scopes; `login` asks the user to authenticate again.
+ * @see https://create.roblox.com/docs/cloud/auth/oauth2-reference
+ */
+export const ROBLOX_RECONNECT_PROMPT = 'login consent select_account' as const;
+
 export const StartOAuthRequestSchema = z
-  .object({ projectId: IdSchema.optional(), returnTo: ReturnToSchema })
+  .object({
+    projectId: IdSchema.optional(),
+    returnTo: ReturnToSchema,
+    /**
+     * Reconnect: force login + account picker + consent so the person can select the
+     * experience and grant universe.analytics:read again. Scopes requested do not change.
+     */
+    prompt: z.literal(ROBLOX_RECONNECT_PROMPT).optional(),
+  })
   .strict();
 export type StartOAuthRequest = z.infer<typeof StartOAuthRequestSchema>;
 
@@ -87,6 +104,40 @@ export const AddApiKeyRequestSchema = z
   })
   .strict();
 export type AddApiKeyRequest = z.infer<typeof AddApiKeyRequestSchema>;
+
+/** Checks a pasted Open Cloud key with Roblox without storing it. */
+export const CheckApiKeyRequestSchema = AddApiKeyRequestSchema.pick({ apiKey: true }).strict();
+export type CheckApiKeyRequest = z.infer<typeof CheckApiKeyRequestSchema>;
+
+export const CheckApiKeyResponseSchema = z.object({
+  /** The key's name on Creator Hub. */
+  name: z.string(),
+  expiresAt: z.iso.datetime().nullable(),
+  /** Universes the key is limited to; empty when it is not limited. */
+  universeIds: z.array(z.string()),
+  /** Read scopes shipLua uses that the key lacks, e.g. "universe.analytics:read". */
+  missingScopes: z.array(z.string()),
+  /** Scopes that can change a game. shipLua never uses them; the person should remove them. */
+  writeScopes: z.array(z.string()),
+});
+export type CheckApiKeyResponse = z.infer<typeof CheckApiKeyResponseSchema>;
+
+/**
+ * Plain-language problem with pasted text before it is sent anywhere, or null when it looks like
+ * an Open Cloud key. A .ROBLOSECURITY cookie is refused outright (ADR-0007).
+ */
+export function apiKeyPasteProblem(text: string): string | null {
+  const key = text.trim();
+  if (!key) return 'Paste the key you copied from Creator Hub.';
+  if (/_\|WARNING:|ROBLOSECURITY/i.test(key)) {
+    return 'That is a Roblox sign-in cookie, not an API key. Never share it. Delete it from your clipboard.';
+  }
+  if (/\s/.test(key))
+    return 'The key has spaces or line breaks in it. Copy it again from Creator Hub.';
+  if (key.length < 20) return 'That is too short to be an Open Cloud key. Copy the whole key.';
+  if (key.length > 4096) return 'That is too long to be an Open Cloud key.';
+  return null;
+}
 
 export const ConnectionParamsSchema = z
   .object({ orgId: IdSchema, connectionId: IdSchema })

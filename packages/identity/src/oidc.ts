@@ -4,11 +4,11 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 /** Who the provider says signed in. Only `subject` identifies the person; the rest is display. */
 export interface ExternalProfile {
   subject: string;
-  /** Present only when the provider vouches for it (Google). Roblox never shares one. */
+  /** Present only when the provider vouches for it. Roblox never shares one. */
   email: string | null;
   emailVerified: boolean;
   name: string | null;
-  /** Roblox username or Google email, shown in settings. */
+  /** Roblox username, shown in settings. */
   label: string | null;
 }
 
@@ -16,6 +16,7 @@ export interface AuthorizationParams {
   state: string;
   nonce: string;
   codeChallenge: string;
+  redirectUri?: string | undefined;
 }
 
 /** One "Sign in with …" provider. Tests swap in a fake. */
@@ -23,13 +24,19 @@ export interface IdentityProviderPort {
   readonly id: IdentityProviderId;
   authorizationUrl(params: AuthorizationParams): string;
   /** Exchanges the code and verifies the ID token, including its nonce. Throws on any doubt. */
-  complete(code: string, codeVerifier: string, nonce: string): Promise<ExternalProfile>;
+  complete(
+    code: string,
+    codeVerifier: string,
+    nonce: string,
+    redirectUri?: string,
+  ): Promise<ExternalProfile>;
 }
 
 export interface OidcClientOptions {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  allowedRedirectUris?: string[];
   timeoutMs?: number;
   fetch?: typeof fetch;
 }
@@ -71,7 +78,7 @@ abstract class OidcProvider implements IdentityProviderPort {
   authorizationUrl(params: AuthorizationParams): string {
     const query = new URLSearchParams({
       client_id: this.options.clientId,
-      redirect_uri: this.options.redirectUri,
+      redirect_uri: this.redirectUri(params.redirectUri),
       response_type: 'code',
       scope: this.endpoints.scopes.join(' '),
       state: params.state,
@@ -83,7 +90,12 @@ abstract class OidcProvider implements IdentityProviderPort {
     return `${this.endpoints.authorizeUrl}?${query.toString()}`;
   }
 
-  async complete(code: string, codeVerifier: string, nonce: string): Promise<ExternalProfile> {
+  async complete(
+    code: string,
+    codeVerifier: string,
+    nonce: string,
+    redirectUri?: string,
+  ): Promise<ExternalProfile> {
     const response = await this.fetchImpl(this.endpoints.tokenUrl, {
       method: 'POST',
       headers: {
@@ -94,7 +106,7 @@ abstract class OidcProvider implements IdentityProviderPort {
         grant_type: 'authorization_code',
         code,
         code_verifier: codeVerifier,
-        redirect_uri: this.options.redirectUri,
+        redirect_uri: this.redirectUri(redirectUri),
         client_id: this.options.clientId,
         client_secret: this.options.clientSecret,
       }),
@@ -126,6 +138,14 @@ abstract class OidcProvider implements IdentityProviderPort {
       throw new OidcError('the ID token has no usable subject');
     }
     return this.profile(subject, payload);
+  }
+
+  private redirectUri(override?: string): string {
+    const uri = override ?? this.options.redirectUri;
+    if (uri !== this.options.redirectUri && !this.options.allowedRedirectUris?.includes(uri)) {
+      throw new OidcError('callback URI is not allowed');
+    }
+    return uri;
   }
 
   protected abstract profile(subject: string, claims: Record<string, unknown>): ExternalProfile;
@@ -160,34 +180,6 @@ export class RobloxSignIn extends OidcProvider {
       emailVerified: false,
       name: text(claims['name'], 100) ?? text(claims['nickname'], 100) ?? username,
       label: username,
-    };
-  }
-}
-
-/** Google OpenID Connect with the openid, email and profile scopes. */
-export class GoogleSignIn extends OidcProvider {
-  readonly id = 'google' as const;
-
-  constructor(options: OidcClientOptions) {
-    super(options, {
-      authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
-      tokenUrl: 'https://oauth2.googleapis.com/token',
-      jwksUrl: 'https://www.googleapis.com/oauth2/v3/certs',
-      issuers: ['https://accounts.google.com', 'accounts.google.com'],
-      scopes: ['openid', 'email', 'profile'],
-      extraParams: { prompt: 'select_account' },
-    });
-  }
-
-  protected profile(subject: string, claims: Record<string, unknown>): ExternalProfile {
-    const email = text(claims['email'], 320)?.toLowerCase() ?? null;
-    const verified = claims['email_verified'] === true || claims['email_verified'] === 'true';
-    return {
-      subject,
-      email: verified ? email : null,
-      emailVerified: verified && email !== null,
-      name: text(claims['name'], 100),
-      label: email,
     };
   }
 }

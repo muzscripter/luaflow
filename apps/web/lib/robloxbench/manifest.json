@@ -1,0 +1,13 @@
+{
+  "suite": "robloxbench",
+  "version": "0.1.0",
+  "taskCount": 32,
+  "categories": ["luau_scripting", "api_qa", "bug_fix", "security", "analytics"],
+  "categoryLabels": {
+    "luau_scripting": "Luau scripting",
+    "api_qa": "Roblox API Q&A",
+    "bug_fix": "Bug fixing",
+    "security": "DataStore & remotes",
+    "analytics": "Analytics reasoning"
+  }
+}

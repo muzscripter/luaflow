@@ -17,7 +17,7 @@ export function GET(request: Request) {
     const body = [entry.summary, ...entry.changes.map((c) => `${c.tag}: ${c.text}`)].join('\n');
     return `<item><title>${escape(entry.title)}</title><link>${escape(link)}</link><guid isPermaLink="false">${escape(entry.id)}</guid><pubDate>${new Date(`${entry.date}T12:00:00Z`).toUTCString()}</pubDate><description>${escape(body)}</description></item>`;
   }).join('');
-  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>ShipLua changelog</title><link>${escape(`${origin}/changelog`)}</link><description>What changed in ShipLua, release by release.</description>${items}</channel></rss>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>shipLua changelog</title><link>${escape(`${origin}/changelog`)}</link><description>What changed in shipLua, release by release.</description>${items}</channel></rss>`;
   return new Response(xml, {
     headers: {
       'content-type': 'application/rss+xml; charset=utf-8',

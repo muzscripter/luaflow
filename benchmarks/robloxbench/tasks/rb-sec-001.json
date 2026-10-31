@@ -1,0 +1,15 @@
+{
+  "id": "rb-sec-001",
+  "version": 1,
+  "category": "security",
+  "difficulty": "easy",
+  "title": "Trust client cash RemoteEvent?",
+  "prompt": "A server listens to a RemoteEvent where the client sends desiredCash and the server sets player cash to that value with no checks.\nIs this safe? Answer SAFE or UNSAFE.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "unsafe",
+    "normalize": "trim_lower"
+  },
+  "tags": ["remotes", "trust"],
+  "created": "2026-10-28"
+}

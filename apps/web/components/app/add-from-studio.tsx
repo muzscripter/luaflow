@@ -2,9 +2,9 @@
 
 import type { StudioTokenDto } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Loader2, MonitorSmartphone, X } from 'lucide-react';
+import { Check, Loader2, MonitorSmartphone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Dialog } from 'radix-ui';
+import { DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
@@ -35,33 +35,29 @@ export function AddFromStudioDialog({ trigger }: { trigger?: ReactNode }) {
   const [open, setOpen] = useState(false);
   if (!can('project.create')) return null;
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        {trigger ?? (
+    <DialogShell
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        trigger ?? (
           <Button variant="primary">
             <MonitorSmartphone aria-hidden />
             Add from Studio
           </Button>
-        )}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[8vh] left-1/2 z-50 max-h-[84vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-lg bg-surface p-6 shadow-pop hairline">
-          <Dialog.Title className="font-display text-lg font-semibold tracking-tight">
-            Add a game from Roblox Studio
-          </Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-fg-2">
-            The ShipLua plugin reads which game you have open, so you don’t need to look up any IDs.
-          </Dialog.Description>
-          <Dialog.Close className="absolute top-4 right-4 rounded-md p-1 text-fg-3 hover:text-fg">
-            <X className="size-4" aria-hidden />
-            <span className="sr-only">Close</span>
-          </Dialog.Close>
-          {open ? <Waiting onDone={() => setOpen(false)} /> : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        )
+      }
+      size="md"
+      title="Add a game from Roblox Studio"
+      description="The shipLua plugin reads which game you have open, so you don’t need to look up any IDs."
+    >
+      {open ? <Waiting onDone={() => setOpen(false)} /> : null}
+    </DialogShell>
   );
+}
+
+/** The Studio steps, also used inside the Add a game wizard. */
+export function StudioConnectPanel({ onDone }: { onDone: () => void }) {
+  return <Waiting onDone={onDone} />;
 }
 
 function Waiting({ onDone }: { onDone: () => void }) {
@@ -115,7 +111,7 @@ function Waiting({ onDone }: { onDone: () => void }) {
         </ul>
       ) : null}
       <ol className="space-y-4 text-sm">
-        <Step n={1} done={installed} title="Install the ShipLua plugin">
+        <Step n={1} done={installed} title="Install the shipLua plugin">
           {installed ? (
             'A Studio is already signed in to this workspace.'
           ) : (
@@ -128,7 +124,7 @@ function Waiting({ onDone }: { onDone: () => void }) {
           )}
         </Step>
         <Step n={2} done={false} title="Open your game and press Connect">
-          In Studio, open the place you want to add, then press <b>Connect</b> in the ShipLua panel
+          In Studio, open the place you want to add, then press <b>Connect</b> in the shipLua panel
           (Plugins tab). Approve the code in the browser tab it opens and pick “Add as a new
           experience”.
         </Step>

@@ -35,6 +35,15 @@ export const SignupRequestSchema = z
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
 
+/** Self-serve account deletion. Password is required when the account has one. */
+export const DeleteAccountRequestSchema = z
+  .object({
+    confirmEmail: EmailSchema,
+    password: PasswordInputSchema.optional(),
+  })
+  .strict();
+export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequestSchema>;
+
 export const LoginRequestSchema = z
   .object({
     email: EmailSchema,
@@ -61,10 +70,17 @@ export type UserDto = z.infer<typeof UserDtoSchema>;
 export const AuthResponseSchema = z.object({
   user: UserDtoSchema,
   csrfToken: z.string(),
-  /** On /auth/me only: the email is on the ShipLua team list, so the admin link is shown. */
+  /** On /auth/me only: the email is on the shipLua team list, so the admin link is shown. */
   platformAdmin: z.boolean().optional(),
   /** On /auth/me only: false when this server has no email provider, so links can't be sent. */
   emailDelivery: z.boolean().optional(),
+  /** On /auth/me only: authenticator two-step is confirmed for this account. */
+  mfaEnabled: z.boolean().optional(),
+  /**
+   * On /auth/me only: this person is OWNER or ADMIN of at least one studio, so two-step is
+   * required before privileged workspace actions. Named apart from login's `mfaRequired`.
+   */
+  privilegedMfaRequired: z.boolean().optional(),
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
@@ -102,6 +118,9 @@ export const ResetPasswordRequestSchema = z
   .strict();
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
 
+/** A pending two-step sign-in must be finished within this time, or it starts over. */
+export const MFA_CHALLENGE_TTL_MS = 3 * 60_000;
+
 /** Login answer when the account has two-step sign-in: no session yet, only a challenge. */
 export const MfaChallengeResponseSchema = z.object({
   mfaRequired: z.literal(true),
@@ -133,6 +152,11 @@ export const MfaStatusSchema = z.object({
   recoveryCodesRemaining: z.number().int(),
   /** False when the server has no key service to protect authenticator secrets. */
   available: z.boolean(),
+  /**
+   * True when setup was started (secret stored) but not confirmed with a code yet.
+   * The UI must not call this "on" — only `enabled` means two-step is active.
+   */
+  pendingSetup: z.boolean(),
 });
 export type MfaStatus = z.infer<typeof MfaStatusSchema>;
 
@@ -142,9 +166,9 @@ export type MfaEnrollment = z.infer<typeof MfaEnrollmentSchema>;
 export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;
 
-// ───────────── Sign in with Roblox / Google ─────────────
+// ───────────── Sign in with Roblox ─────────────
 
-export const IdentityProviderSchema = z.enum(['roblox', 'google']);
+export const IdentityProviderSchema = z.enum(['roblox']);
 export type IdentityProviderId = z.infer<typeof IdentityProviderSchema>;
 
 export const IdentityProviderParamsSchema = z.object({ provider: IdentityProviderSchema }).strict();
@@ -213,10 +237,55 @@ export const OAUTH_ERRORS = {
   oauth_cancelled: 'Sign-in was cancelled.',
   account_exists:
     'An account with this email already exists. Log in with your password, then connect this sign-in method from Account settings.',
-  identity_in_use: 'That account is already connected to a different ShipLua user.',
+  identity_in_use: 'That account is already connected to a different shipLua user.',
   provider_already_linked:
-    'Your ShipLua account already has a Roblox account for sign-in. Disconnect it first if you want to switch to another one.',
+    'Your shipLua account already has a Roblox account for sign-in. Disconnect it first if you want to switch to another one.',
   account_unavailable: 'This account cannot sign in right now.',
   signup_expired: 'That sign-up took too long. Start again.',
 } as const;
 export type OAuthErrorCode = keyof typeof OAUTH_ERRORS;
+
+// ───────────── Passkeys (WebAuthn) ─────────────
+
+/**
+ * The browser's credential as `@simplewebauthn/browser` serializes it. The inner fields are
+ * checked by the WebAuthn verifier, so only the outer shape and size are limited here.
+ */
+const PasskeyCredentialSchema = z.looseObject({
+  id: z.string().min(1).max(1024),
+  rawId: z.string().min(1).max(1024),
+  type: z.literal('public-key'),
+  response: z.record(z.string(), z.unknown()),
+  clientExtensionResults: z.record(z.string(), z.unknown()),
+});
+
+export const PasskeyOptionsResponseSchema = z.object({
+  challengeId: z.uuid(),
+  /** PublicKeyCredentialCreationOptionsJSON or PublicKeyCredentialRequestOptionsJSON. */
+  options: z.record(z.string(), z.unknown()),
+});
+export type PasskeyOptionsResponse = z.infer<typeof PasskeyOptionsResponseSchema>;
+
+export const PasskeyRegisterRequestSchema = z
+  .object({
+    challengeId: z.uuid(),
+    name: z.string().trim().min(1).max(100),
+    credential: PasskeyCredentialSchema,
+  })
+  .strict();
+export type PasskeyRegisterRequest = z.infer<typeof PasskeyRegisterRequestSchema>;
+
+export const PasskeyLoginRequestSchema = z
+  .object({ challengeId: z.uuid(), credential: PasskeyCredentialSchema })
+  .strict();
+export type PasskeyLoginRequest = z.infer<typeof PasskeyLoginRequestSchema>;
+
+export const PasskeySummarySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export type PasskeySummary = z.infer<typeof PasskeySummarySchema>;
+
+export const PasskeyIdParamsSchema = z.object({ id: z.uuid() }).strict();

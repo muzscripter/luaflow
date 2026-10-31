@@ -1,5 +1,6 @@
 import {
   AgentsService,
+  CliChatService,
   createAgentModel,
   createModelRoster,
   type AgentModel,
@@ -24,8 +25,11 @@ import {
 import { AuditLogService, SystemLogService } from '@luaflow/audit-log';
 import {
   AccessService,
+  AccountLimits,
   BillingService,
+  CliAiService,
   CreditsService,
+  FreeAuditService,
   StaffAccess,
   PlatformAdminService,
   PlatformOpsService,
@@ -42,14 +46,16 @@ import {
   type DiscoveryScheduler,
   type RobloxPort,
 } from '@luaflow/connections';
-import { withTenant, type DatabaseClient } from '@luaflow/db';
+import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db';
+import { AppError } from '@luaflow/contracts';
 import {
   AccountEmailService,
-  GoogleSignIn,
+  AccountErasureService,
   IdentityService,
   MfaService,
   RobloxSignIn,
   SocialSignInService,
+  PasskeyService,
   type IdentityProviderPort,
 } from '@luaflow/identity';
 import { JOBS, JobRunsService, type JobTransport } from '@luaflow/jobs';
@@ -74,6 +80,7 @@ import {
 import { GameTeamsService, OrgsService } from '@luaflow/orgs';
 import {
   ContactService,
+  WaitlistService,
   DemoGames,
   RobloxGameLookup,
   RobloxPublicGames,
@@ -90,8 +97,9 @@ import {
 import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
-import { InboxService, TrustService } from '@luaflow/trust';
+import { InboxService, TrustService, postInboxNotice } from '@luaflow/trust';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
+import { FundingService } from '@luaflow/funding';
 import {
   AnalyticsWebhooksService,
   CampaignsService,
@@ -113,12 +121,18 @@ import {
 import { EnvelopeEncryptor, uuidv7, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
+import {
+  MailAccountNotifier,
+  MailInvitationNotifier,
+  MailLoginAlertNotifier,
+} from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
+import { LiveEvents } from './common/live-events.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
   ACCOUNT_EMAIL,
+  ACCOUNT_ERASURE,
   ANALYTICS_ANOMALIES,
   ANALYTICS_DASHBOARDS,
   ANALYTICS_QUERY,
@@ -137,6 +151,7 @@ import {
   MARKET_WATCH,
   LIVE_STATS,
   AGENT_TOKENS,
+  CLI_CHAT,
   AGENTS,
   CREDITS,
   BILLING,
@@ -151,6 +166,7 @@ import {
   DOCS,
   MCP,
   CONTACT,
+  WAITLIST,
   TRUST,
   INBOX,
   HEALTH,
@@ -158,6 +174,7 @@ import {
   PLAYBOOK,
   GAME_MEMORY,
   CAMPAIGNS,
+  FUNDING,
   ANALYTICS_WEBHOOKS,
   ANALYTICS_INGEST,
   ANALYTICS_SDK,
@@ -168,6 +185,7 @@ import {
   DATABASE,
   IDENTITY,
   SOCIAL,
+  PASSKEYS,
   LOGGER,
   MFA,
   GAME_TEAMS,
@@ -175,17 +193,22 @@ import {
   PROJECTS,
   WORK,
   WORK_SESSIONS,
+  LIVE_EVENTS,
 } from './common/tokens.js';
 import { AgentsModule } from './modules/agents/agents.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
+import { CliModule } from './modules/cli/cli.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { StudioModule } from './modules/studio/studio.module.js';
+import { LiveModule } from './modules/live/live.module.js';
+import { buildSetupGuide, projectForUniverse } from './modules/studio/setup-guide.js';
 import { GameHealthModule } from './modules/game-health/game-health.module.js';
 import { ExperimentationModule } from './modules/analytics/experimentation.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
+import { FundingModule } from './modules/funding/funding.module.js';
 import { AnalyticsIngestModule } from './modules/analytics/ingest.module.js';
 import { GameFeedbackService, IngestService, SdkService } from '@luaflow/analytics';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
@@ -236,10 +259,18 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
   if (deps.signInProviders) {
     return deps.signInProviders;
   }
-  const { roblox, google } = deps.config.signIn;
+  const { roblox } = deps.config.signIn;
   return [
-    ...(roblox ? [new RobloxSignIn(roblox)] : []),
-    ...(google ? [new GoogleSignIn(google)] : []),
+    ...(roblox
+      ? [
+          new RobloxSignIn({
+            ...roblox,
+            allowedRedirectUris: deps.config.webOrigins.map(
+              (origin) => `${origin}/v1/auth/oauth/roblox/callback`,
+            ),
+          }),
+        ]
+      : []),
   ];
 }
 
@@ -259,7 +290,7 @@ function marketSource(deps: AppDependencies): MarketSource | null {
     case 'roblox':
       // The API turns pasted links and searches into tracked games and samples those once;
       // the worker does the regular polling.
-      return new RobloxMarketSource({ sessionId: uuidv7() });
+      return new RobloxMarketSource({ sessionId: uuidv7(), logger: deps.logger });
     case 'demo':
       return new DemoMarketSource(deps.config.nodeEnv);
     default:
@@ -287,12 +318,15 @@ class CoreModule {
   static register(deps: AppDependencies): DynamicModule {
     // Audits start audit agents, and agents read audits: the hook breaks the cycle.
     const agentsRef: { current: AgentsService | null } = { current: null };
+    // Billing reads orgs, and orgs check plan limits when a studio is created.
+    const limitsRef: { current: AccountLimits | null } = { current: null };
     return {
       module: CoreModule,
       providers: [
         { provide: CONFIG, useValue: deps.config },
         { provide: DATABASE, useValue: deps.db },
         { provide: LOGGER, useValue: deps.logger },
+        { provide: LIVE_EVENTS, useValue: new LiveEvents() },
         { provide: AUDIT_LOG, useFactory: () => new AuditLogService(deps.db) },
         { provide: SYSTEM_LOG, useFactory: () => new SystemLogService(deps.db) },
         {
@@ -301,6 +335,9 @@ class CoreModule {
             new CreditsService(deps.db, {
               markup: deps.config.billing.creditMarkup,
               maxConcurrentJobs: deps.config.billing.maxConcurrentJobs,
+              freeAuditAllowance: deps.config.billing.freeAuditAllowance,
+              aiTerms: deps.config.billing.aiTerms,
+              setupCredits: true,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -310,7 +347,7 @@ class CoreModule {
           useFactory: (): StripePort | null => {
             const stripeConfig = deps.config.billing.stripe;
             if (deps.stripe !== undefined) return deps.stripe;
-            return stripeConfig ? new StripeHttp(stripeConfig.secretKey) : null;
+            return stripeConfig ? new StripeHttp(stripeConfig.secretKey, fetch, deps.logger) : null;
           },
         },
         {
@@ -342,7 +379,9 @@ class CoreModule {
             new PlatformAdminService(deps.db, audit, credits, {
               admins: deps.config.platformAdmins,
               stripe,
+              prices: deps.config.billing.stripe?.prices ?? {},
               appUrl: deps.config.appUrl,
+              notices: postInboxNotice,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -401,17 +440,53 @@ class CoreModule {
                   }
                 }
               : null;
-            return new BillingService(deps.db, audit, orgs, credits, {
+            const billing = new BillingService(deps.db, audit, orgs, credits, {
               notify,
               stripe,
               webhookSecret: stripeConfig?.webhookSecret ?? null,
               prices: stripeConfig?.prices ?? {},
               appUrl: deps.config.appUrl,
               metering: deps.config.billing.metering,
+              freeAuditAllowance: deps.config.billing.freeAuditAllowance,
+              demoEnabled: deps.config.billing.demoEnabled,
+              demoDurationDays: deps.config.billing.demoDurationDays,
+              aiTerms: deps.config.billing.aiTerms,
               staff: new StaffAccess(deps.db, deps.config.platformAdmins),
               onPaid: (tx, orgId, at) => referrals.qualify(tx, orgId, at),
+              notices: postInboxNotice,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
+            limitsRef.current = new AccountLimits(
+              deps.db,
+              billing,
+              deps.config.billing.planLimitsOverride,
+            );
+            return billing;
+          },
+        },
+        {
+          provide: CLI_CHAT,
+          inject: [ORGS, CREDITS],
+          useFactory: (orgs: OrgsService, credits: CreditsService) => {
+            const model =
+              deps.agentModel !== undefined
+                ? deps.agentModel
+                : createAgentModel(
+                    { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                    deps.config.nodeEnv,
+                  );
+            const access = new CliAiService(deps.db, credits, orgs, {
+              aiTerms: deps.config.billing.aiTerms,
+              hostedModel: model?.model ?? null,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            const chat = new CliChatService(deps.db, {
+              authorizer: orgs,
+              access,
+              meter: credits,
+              model,
+            });
+            return { access, chat };
           },
         },
         {
@@ -434,6 +509,16 @@ class CoreModule {
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
               signupGate: access,
+              loginAlerts: new MailLoginAlertNotifier(deps.mailer, deps.config.appUrl),
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: PASSKEYS,
+          inject: [AUDIT_LOG, IDENTITY],
+          useFactory: (audit: AuditLogService, identity: IdentityService) =>
+            new PasskeyService(deps.db, audit, identity, {
+              origin: deps.config.appUrl,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -463,13 +548,19 @@ class CoreModule {
         },
         {
           provide: ORGS,
-          inject: [AUDIT_LOG],
-          useFactory: (audit: AuditLogService) =>
+          inject: [AUDIT_LOG, MFA],
+          useFactory: (audit: AuditLogService, mfa: MfaService) =>
             new OrgsService(
               deps.db,
               audit,
               new MailInvitationNotifier(deps.mailer, deps.config.appUrl),
-              { appUrl: deps.config.appUrl, ...(deps.clock ? { clock: deps.clock } : {}) },
+              {
+                appUrl: deps.config.appUrl,
+                requirePrivilegedMfa: deps.config.mfaRequirePrivileged,
+                isMfaEnabled: (userId) => mfa.isEnabled(userId),
+                studioAllowance: (userId) => accountLimits(limitsRef).studios(userId),
+                ...(deps.clock ? { clock: deps.clock } : {}),
+              },
             ),
         },
         {
@@ -512,10 +603,21 @@ class CoreModule {
               roblox,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
+              logger: deps.logger,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
           },
+        },
+        {
+          provide: ACCOUNT_ERASURE,
+          inject: [AUDIT_LOG, CONNECTIONS],
+          useFactory: (audit: AuditLogService, connections: ConnectionsService) =>
+            new AccountErasureService(deps.db, audit, {
+              protectedEmails: deps.config.platformAdmins,
+              revokeConnections: (input) => connections.revokeGrantedBy(input),
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
         },
         {
           provide: ASSISTANT,
@@ -663,6 +765,12 @@ class CoreModule {
             new CampaignsService(deps.db, orgs, audit),
         },
         {
+          provide: FUNDING,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new FundingService(deps.db, orgs, audit),
+        },
+        {
           provide: GAME_MEMORY,
           inject: [ORGS],
           useFactory: (orgs: OrgsService) => new GameMemoryService(deps.db, orgs),
@@ -708,7 +816,11 @@ class CoreModule {
         },
         {
           provide: MARKET,
-          useFactory: () => new MarketService(deps.db, marketSource(deps)),
+          useFactory: () =>
+            new MarketService(deps.db, marketSource(deps), {
+              megaTop: deps.config.site.marketMegaTop,
+              megaAvg: deps.config.site.marketMegaAvg,
+            }),
         },
         {
           provide: MARKET_DISCOVERY,
@@ -742,6 +854,15 @@ class CoreModule {
           provide: CONTACT,
           useFactory: () =>
             new ContactService(deps.db, {
+              mailer: deps.mailer,
+              inbox: deps.config.site.contactInbox ?? null,
+              logger: deps.logger,
+            }),
+        },
+        {
+          provide: WAITLIST,
+          useFactory: () =>
+            new WaitlistService(deps.db, {
               mailer: deps.mailer,
               inbox: deps.config.site.contactInbox ?? null,
               logger: deps.logger,
@@ -782,6 +903,7 @@ class CoreModule {
                     ctx,
                     { name: input.name, robloxUniverseId: input.universeId },
                     request,
+                    { via: 'STUDIO', label: null },
                   ),
               },
               ...(deps.clock ? { clock: deps.clock } : {}),
@@ -818,6 +940,7 @@ class CoreModule {
             ANALYTICS_ANOMALIES,
             AUDIT_LOG,
             ORGS,
+            ANALYTICS_SAVED,
           ],
           useFactory: (
             work: WorkService,
@@ -830,8 +953,25 @@ class CoreModule {
             anomalies: AnomaliesService,
             audit: AuditLogService,
             orgs: OrgsService,
+            saved: SavedAnalysesService,
           ) =>
             new McpServer(work, projects, audits, {
+              setupGuide: async (ctx, input) => {
+                const guideDeps = {
+                  projects,
+                  sdk: new SdkService(deps.db, orgs, audit),
+                  saved,
+                  experiments: new ExperimentsService(deps.db, orgs, audit),
+                };
+                const project = input.projectId
+                  ? await projects.get(ctx, input.projectId)
+                  : await projectForUniverse(projects, ctx, input.universeId ?? '');
+                return buildSetupGuide(guideDeps, ctx, project);
+              },
+              saveSetupFunnel: async (ctx, projectId, name, definition) => {
+                const result = await saved.upsertStudioFunnel(ctx, projectId, name, definition);
+                return { id: result.analysis.id, created: result.created };
+              },
               version: '0.1.0',
               appUrl: deps.config.appUrl,
               insights,
@@ -858,7 +998,9 @@ class CoreModule {
           provide: PROJECTS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
-            new ProjectsService(deps.db, audit, orgs),
+            new ProjectsService(deps.db, audit, orgs, {
+              gameAllowance: (orgId) => accountLimits(limitsRef).games(orgId),
+            }),
         },
         {
           provide: WORK,
@@ -911,11 +1053,40 @@ class CoreModule {
                 });
               },
             };
+            const freeAudit = new FreeAuditService({
+              allowance: deps.config.billing.freeAuditAllowance,
+              maxConcurrent: deps.config.billing.freeAuditMaxConcurrent,
+              globalDailyCap: deps.config.billing.freeAuditOrgDailyCap,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+            const globalCap = deps.config.billing.freeAuditGlobalDailyCap;
             service = new ReviewService(deps.db, audit, orgs, {
               model,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
+              freeAudit: {
+                tryConsume: (tx, orgId) => freeAudit.tryConsume(tx, orgId),
+                refund: (tx, orgId) => freeAudit.refund(tx, orgId),
+                balance: (tx, orgId) => freeAudit.balance(tx, orgId),
+                assertGlobalCap:
+                  globalCap === null
+                    ? undefined
+                    : async () => {
+                        const since = new Date(
+                          (deps.clock?.() ?? new Date()).getTime() - 86_400_000,
+                        );
+                        const count = await withPlatformAdmin(deps.db, (tx) =>
+                          tx.aiReview.count({ where: { createdAt: { gte: since } } }),
+                        );
+                        if (count >= globalCap) {
+                          throw new AppError(
+                            'rate_limited',
+                            'AI review is temporarily at capacity. Try again later.',
+                          );
+                        }
+                      },
+              },
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -1130,6 +1301,7 @@ class CoreModule {
       ],
       exports: [
         CONFIG,
+        LIVE_EVENTS,
         DATABASE,
         LOGGER,
         AUDIT_LOG,
@@ -1137,6 +1309,7 @@ class CoreModule {
         IDENTITY,
         MFA,
         SOCIAL,
+        PASSKEYS,
         ACCOUNT_EMAIL,
         ORGS,
         GAME_TEAMS,
@@ -1149,6 +1322,7 @@ class CoreModule {
         PLAYBOOK,
         GAME_MEMORY,
         CAMPAIGNS,
+        FUNDING,
         ANALYTICS_WEBHOOKS,
         ANALYTICS_INGEST,
         ANALYTICS_SDK,
@@ -1169,9 +1343,11 @@ class CoreModule {
         AGENTS,
         CREDITS,
         BILLING,
+        CLI_CHAT,
         PLATFORM_ADMIN,
         PLATFORM_OPS,
         MAILER,
+        ACCOUNT_ERASURE,
         ACCESS,
         REFERRALS,
         LIBRARY,
@@ -1179,6 +1355,7 @@ class CoreModule {
         DOCS,
         MCP,
         CONTACT,
+        WAITLIST,
         TRUST,
         INBOX,
         ANALYTICS_QUERY,
@@ -1205,13 +1382,16 @@ export class AppModule {
         ConnectionsModule,
         AssistantModule,
         StudioModule,
+        LiveModule,
         McpModule,
+        CliModule,
         AgentsModule,
         BillingModule,
         AdminModule,
         LibraryModule,
         GameHealthModule,
         InsightsModule,
+        FundingModule,
         AnalyticsIngestModule,
         ExperimentationModule,
         AnalyticsModule,
@@ -1227,4 +1407,10 @@ export class AppModule {
       ],
     };
   }
+}
+
+/** Plan limits on games and studios, once billing exists (see limitsRef in CoreModule). */
+function accountLimits(ref: { current: AccountLimits | null }): AccountLimits {
+  if (!ref.current) throw new Error('Plan limits are not ready yet.');
+  return ref.current;
 }

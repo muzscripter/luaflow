@@ -14,11 +14,15 @@ import {
   FilterBar,
   Kpi,
   KpiRow,
+  MetricCard,
+  PercentileBar,
+  Skeleton,
   TrendChart,
   trendTable,
   useDashboardFilters,
   type TrendSeries,
 } from '@/components/dash';
+import { metricFamily } from '@/components/dash/metric-meta';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toaster';
@@ -41,6 +45,7 @@ import {
 import { chartValue, formatMetric, useInsights, useRefreshInsights } from '@/lib/insights';
 import { useReleases } from '@/lib/work';
 import { useExperience } from './experience-context';
+import { MetricMeaningTip } from '@/components/learn/metric-meaning';
 import { ConnectAnalyticsButton, useAnalyticsRow } from './section';
 
 /*
@@ -133,10 +138,16 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
   const { insights, data, ready, hasData } = useGameInsights();
   const { row } = useAnalyticsRow();
   if (insights.isPending) {
+    // The page's own shape while Roblox's numbers load: a row of tiles, then a chart.
     return (
-      <ChartFrame title="Loading Roblox analytics" state="loading" height={220}>
-        {null}
-      </ChartFrame>
+      <div role="status" aria-label="Loading Roblox analytics" className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-24 w-full rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-[260px] w-full rounded-lg" />
+      </div>
     );
   }
   if (insights.isError) {
@@ -161,7 +172,22 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
         title="Roblox analytics"
         state="unavailable"
         stateTitle="Roblox analytics aren’t connected for this game"
-        stateDetail={row?.detail ?? data?.availability.detail}
+        stateDetail={
+          row && row.state !== 'connected' ? (
+            <span className="block space-y-2 text-left">
+              <span className="block">{row.detail}</span>
+              {row.steps.length > 0 ? (
+                <ol className="list-decimal space-y-1 pl-4">
+                  {row.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              ) : null}
+            </span>
+          ) : (
+            (row?.detail ?? data?.availability.detail)
+          )
+        }
         stateAction={<ConnectAnalyticsButton row={row} />}
         height={160}
       >
@@ -182,7 +208,7 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
         stateDetail={
           data?.refreshing
             ? 'This takes about a minute.'
-            : 'Read it now with “Read again”. ShipLua keeps it fresh every day after that.'
+            : 'Read it now with “Read again”. shipLua keeps it fresh every day after that.'
         }
         height={160}
       >
@@ -200,6 +226,8 @@ export function MetricKpis({
   onSelect,
   extra,
   minTileWidth = '9.5rem',
+  /** When true, attach Creator Hub–style percentile bars only for metrics that have benchmarks. */
+  withPercentiles = false,
 }: {
   metrics: InsightMetricId[];
   selected?: InsightMetricId;
@@ -207,9 +235,11 @@ export function MetricKpis({
   /** Tiles that are not a stored metric, e.g. a derived number; drawn after the rest. */
   extra?: ReactNode;
   minTileWidth?: string;
+  withPercentiles?: boolean;
 }) {
-  const { metric } = useGameInsights();
+  const { metric, data } = useGameInsights();
   const { range, compare } = useMetricWindow();
+  const benchmarks = data?.benchmarks ?? [];
   return (
     <KpiRow label="Key numbers" minTileWidth={minTileWidth}>
       {metrics.map((id) => {
@@ -220,29 +250,46 @@ export function MetricKpis({
         const tentativeFrom = spark.findIndex((p) => p.status !== null && p.status !== 'Valid');
         const how = summarizes(id);
         const label = how === 'sum' ? `${m.label}, total` : m.label;
-        return (
-          <Kpi
-            key={id}
-            label={label}
-            value={formatMetric(m.unit, summary.value)}
-            tentative={summary.tentative}
-            {...(how === 'max' ? { hint: 'Highest day in range' } : {})}
-            spark={spark.map((p) => chartValue(m.unit, p.value))}
-            {...(tentativeFrom >= 0 ? { sparkTentativeFrom: tentativeFrom } : {})}
-            {...(compare
-              ? {
-                  delta: {
-                    value: summary.change,
-                    better: m.better,
-                    period: `prior ${rangeDays(range)} days`,
-                  },
-                }
-              : {})}
-            state={summary.value === null ? 'empty' : 'ready'}
-            stateText="No data"
-            {...(onSelect ? { onClick: () => onSelect(id), selected: selected === id } : {})}
-          />
-        );
+        const bench = withPercentiles ? benchmarks.find((b) => b.metric === id) : undefined;
+        const median = bench?.percentiles.find((p) => p.percentile === '50')?.value;
+        const strong = bench?.percentiles.find((p) => p.percentile !== '50');
+        const tile = {
+          label: <MetricMeaningTip metricId={id} label={label} />,
+          family: metricFamily(id),
+          value: formatMetric(m.unit, summary.value),
+          tentative: summary.tentative,
+          ...(how === 'max' ? { hint: 'Highest day in range' as const } : {}),
+          spark: spark.map((p) => chartValue(m.unit, p.value)),
+          ...(tentativeFrom >= 0 ? { sparkTentativeFrom: tentativeFrom } : {}),
+          ...(compare
+            ? {
+                delta: {
+                  value: summary.change,
+                  better: m.better,
+                  period: `previous ${rangeDays(range)} days`,
+                },
+              }
+            : {}),
+          state: summary.value === null ? ('empty' as const) : ('ready' as const),
+          stateText: 'No data',
+          ...(onSelect ? { onClick: () => onSelect(id), selected: selected === id } : {}),
+        };
+        if (bench && median !== undefined) {
+          return (
+            <MetricCard
+              key={id}
+              {...tile}
+              own={summary.value}
+              percentile={{
+                median,
+                strong: strong?.value,
+                better: m.better === 'lower' ? 'lower' : 'higher',
+                format: (v) => formatMetric(m.unit, v),
+              }}
+            />
+          );
+        }
+        return <Kpi key={id} {...tile} />;
       })}
       {extra}
     </KpiRow>
@@ -274,7 +321,7 @@ export function HoursPlayedKpi() {
             delta: {
               value: summary.change,
               better: 'higher',
-              period: `prior ${rangeDays(range)} days`,
+              period: `previous ${rangeDays(range)} days`,
             },
           }
         : {})}
@@ -311,44 +358,18 @@ export function BenchmarksCard() {
         </p>
       ) : (
         <ul className="space-y-3.5">
-          {rows.map(({ b, m, median, strong, own }) => {
-            const top = Math.max(own ?? 0, median, strong?.value ?? 0) * 1.15 || 1;
-            const at = (v: number) => `${Math.min(Math.max(v / top, 0), 1) * 100}%`;
-            const lowerBetter = m.better === 'lower';
-            const ahead = own !== null && (lowerBetter ? own <= median : own >= median);
-            return (
-              <li key={b.metric} className="text-[13px]">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="truncate text-fg-2">{b.label}</span>
-                  <span className="shrink-0 text-fg tabular-nums">{formatMetric(m.unit, own)}</span>
-                </div>
-                <div className="relative mt-1.5 h-1.5 rounded-full bg-surface-3" aria-hidden>
-                  {own !== null ? (
-                    <span
-                      className={cn(
-                        'absolute inset-y-0 left-0 rounded-full',
-                        ahead ? 'bg-accent' : 'bg-fg-4',
-                      )}
-                      style={{ width: at(own) }}
-                    />
-                  ) : null}
-                  <span className="absolute -inset-y-1 w-px bg-fg-2" style={{ left: at(median) }} />
-                  {strong ? (
-                    <span
-                      className="absolute -inset-y-1 w-px bg-fg-3"
-                      style={{ left: at(strong.value) }}
-                    />
-                  ) : null}
-                </div>
-                <p className="mt-1 text-2xs text-fg-3 tabular-nums">
-                  Median {formatMetric(m.unit, median)}
-                  {strong
-                    ? ` · ${lowerBetter ? 'best 10%' : 'top 10%'} ${formatMetric(m.unit, strong.value)}`
-                    : ''}
-                </p>
-              </li>
-            );
-          })}
+          {rows.map(({ b, m, median, strong, own }) => (
+            <li key={b.metric}>
+              <PercentileBar
+                label={b.label}
+                own={own}
+                median={median}
+                strong={strong?.value}
+                better={m.better === 'lower' ? 'lower' : 'higher'}
+                format={(v) => formatMetric(m.unit, v)}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </DashCard>
@@ -432,7 +453,7 @@ export function MetricTrend({
 
 /**
  * Range and compare for a game page, inside the page's filter provider. Compare is offered only
- * when ShipLua stores a full window before the range.
+ * when shipLua stores a full window before the range.
  */
 export function GameFilterBar({ right }: { right?: ReactNode }) {
   const { range } = useDashboardFilters();

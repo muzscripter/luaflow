@@ -1,10 +1,11 @@
 // The public changelog. Newest first. Add an entry when a change reaches the live site, never
-// before: the website, the dashboard inbox and the RSS feed all read this list.
+// before: the website, the dashboard What's new panel and the RSS feed all read this list.
+// It is not part of the inbox, so shipping a note does not mark anyone's inbox unread.
 
 export type ChangeTag = 'new' | 'improved' | 'fixed';
 
 export interface ChangelogEntry {
-  /** Stable id, used in links (/changelog#id) and inbox read state. Never change it. */
+  /** Stable id, used in links (/changelog#id) and What's new read state. Never change it. */
   id: string;
   /** Calendar date it went live, YYYY-MM-DD. */
   date: string;
@@ -83,7 +84,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       },
       { tag: 'new', text: 'Assistant conversations are saved so you can pick them up later.' },
       { tag: 'new', text: 'AI plans arrive in Approvals before anything is created.' },
-      { tag: 'new', text: 'Install cards for connecting ShipLua to your AI coding tools.' },
+      { tag: 'new', text: 'Install cards for connecting shipLua to your AI coding tools.' },
       {
         tag: 'new',
         text: 'Studio description, icon and Roblox group; invite links; roles in the switcher.',
@@ -106,7 +107,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
         tag: 'new',
         text: 'Assistant redesign: prompt box, suggestions, sources and confirmation cards.',
       },
-      { tag: 'new', text: 'ShipLua MCP server so your coding tools can read your studio.' },
+      { tag: 'new', text: 'shipLua MCP server so your coding tools can read your studio.' },
       { tag: 'improved', text: 'Sign in with Roblox; only providers that are set up are shown.' },
     ],
   },
@@ -114,7 +115,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     id: '2026-10-26-studio-command-center',
     date: '2026-10-26',
     title: 'Tasks, releases and the studio command center',
-    summary: 'Plan work in ShipLua and turn Guardian findings into tasks.',
+    summary: 'Plan work in shipLua and turn Guardian findings into tasks.',
     changes: [
       { tag: 'new', text: 'Tasks with a board, dependencies and comments.' },
       { tag: 'new', text: 'Releases with their tasks and progress.' },

@@ -63,7 +63,7 @@ function Card({
         />
         <DueDate date={task.dueDate} done={task.status === 'DONE'} />
         {task.openBlockers > 0 ? (
-          <span className="inline-flex items-center gap-1 text-xs text-warn">
+          <span className="inline-flex items-center gap-1 text-xs text-status-warn">
             <GitPullRequestArrow aria-hidden className="size-3.5" />
             Waiting on {task.openBlockers}
           </span>

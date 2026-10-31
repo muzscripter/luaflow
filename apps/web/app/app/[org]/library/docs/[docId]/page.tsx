@@ -18,12 +18,13 @@ import { timeAgo } from '@/lib/format';
 import { useEvents } from '@/lib/liveops';
 import { useProjects } from '@/lib/queries';
 import { useReleases } from '@/lib/work';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 export default function DocPage() {
   const { docId } = useParams<{ docId: string }>();
   const { org, href } = useOrg();
   const doc = useDoc(org.id, docId);
-  const crumbs = [{ label: 'Library', href: href('/library?tab=docs') }];
+  const crumbs = [{ label: 'Library', href: href('/ai?tab=library&section=docs') }];
   return (
     <QueryState
       query={doc}
@@ -62,7 +63,7 @@ function DocReader({ doc }: { doc: DocDto }) {
       <PageHeader
         title={doc.title}
         meta={meta(doc)}
-        crumbs={[{ label: 'Library', href: href('/library?tab=docs') }]}
+        crumbs={[{ label: 'Library', href: href('/ai?tab=library&section=docs') }]}
       />
       <PageBody className="space-y-4">
         <DocLinks doc={doc} />
@@ -77,6 +78,7 @@ function DocReader({ doc }: { doc: DocDto }) {
 }
 
 function DocEditor({ doc }: { doc: DocDto }) {
+  const confirm = useConfirm();
   const { org, csrfToken, href } = useOrg();
   const router = useRouter();
   const projects = useProjects(org.id);
@@ -145,9 +147,14 @@ function DocEditor({ doc }: { doc: DocDto }) {
     };
   });
 
-  function onArchive() {
-    if (!window.confirm(`Archive “${doc.title}”? It leaves the library and search.`)) return;
-    archive.mutate(doc.id, { onSuccess: () => router.push(href('/library?tab=docs')) });
+  async function onArchive() {
+    const ok = await confirm({
+      title: `Archive “${doc.title}”?`,
+      description: 'It leaves the library and search.',
+      confirmLabel: 'Archive',
+    });
+    if (!ok) return;
+    archive.mutate(doc.id, { onSuccess: () => router.push(href('/ai?tab=library&section=docs')) });
   }
 
   return (
@@ -155,7 +162,7 @@ function DocEditor({ doc }: { doc: DocDto }) {
       <PageHeader
         title={title.trim() || 'Untitled doc'}
         meta={meta(doc)}
-        crumbs={[{ label: 'Library', href: href('/library?tab=docs') }]}
+        crumbs={[{ label: 'Library', href: href('/ai?tab=library&section=docs') }]}
         actions={
           <>
             {saved && !dirty ? (
@@ -169,7 +176,7 @@ function DocEditor({ doc }: { doc: DocDto }) {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={onArchive}
+              onClick={() => void onArchive()}
               disabled={archive.isPending}
             >
               <Archive aria-hidden />

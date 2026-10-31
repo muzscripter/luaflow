@@ -22,16 +22,13 @@ import Link from 'next/link';
 import { BRAND_BUTTON } from '@/components/site/cta';
 import { PageHeader } from '@/components/site/prose';
 import { Button } from '@/components/ui/button';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Features',
-  description:
-    'Roblox analytics, A/B tests, remote configs, live ops and AI agents that ask before they act.',
-};
+export const metadata: Metadata = pageMetadata('features');
 
 /*
- * Everything ShipLua does today, in two parts: what sets it apart, then the basics. Keep it to
- * what is live; anything that needs the ShipLua SDK says so.
+ * Everything shipLua does today, in two parts: what sets it apart, then the basics. Keep it to
+ * what is live; anything that needs the shipLua SDK says so.
  */
 
 interface Feature {
@@ -46,16 +43,16 @@ const STANDOUT: (Feature & { code?: string })[] = [
   {
     icon: FlaskConical,
     title: 'A/B tests inside your game',
-    body: 'Try two tutorials, progression curves, prices or menus on different players at the same time. Each player keeps one variant, and anyone ShipLua can’t reach gets your default. Results show each variant’s players, the metric with its 95% range, lift against control and a p-value, plus guardrails that flag a variant that hurts payers or errors.',
+    body: 'Try two tutorials, progression curves, prices or menus on different players at the same time. Each player keeps one variant, and anyone shipLua can’t reach gets your default. Results show each variant’s players, the metric with its 95% range, lift against control and a p-value, plus guardrails that flag a variant that hurts payers or errors.',
     code: 'ShipLua:GetVariant(player, "Tutorial", "Control")',
-    needs: 'Needs the ShipLua SDK. Rolling a winner out needs an owner’s approval.',
+    needs: 'Needs the shipLua SDK. Rolling a winner out needs an owner’s approval.',
   },
   {
     icon: SlidersHorizontal,
     title: 'Remote configs',
     body: 'Change values like starting coins, drop rates or event timers without publishing the place. Target a segment, and keep a safe default in code for when the network is down.',
     code: 'ShipLua:GetConfig(player, "StartingCoins", 100)',
-    needs: 'Needs the ShipLua SDK. Publishing a change needs a person.',
+    needs: 'Needs the shipLua SDK. Publishing a change needs a person.',
   },
   {
     icon: Rocket,
@@ -65,7 +62,7 @@ const STANDOUT: (Feature & { code?: string })[] = [
   {
     icon: Bot,
     title: 'AI agents that ask first',
-    body: 'Ask the built-in agent, or Claude Code, Codex and Cursor through the ShipLua MCP server, to read your numbers and draft the event, tasks or plan. Drafts wait in Approvals; nothing is created or changed until you say yes.',
+    body: 'Ask the built-in agent, or Claude Code, Codex and Cursor through the shipLua MCP server, to read your numbers and draft the event, tasks or plan. Drafts wait in Approvals; nothing is created or changed until you say yes.',
   },
 ];
 
@@ -102,25 +99,25 @@ const BASICS: { group: string; items: Feature[] }[] = [
         icon: Activity,
         title: 'Realtime',
         body: 'Players and events as they arrive, so you see a launch land in minutes.',
-        needs: 'ShipLua SDK',
+        needs: 'shipLua SDK',
       },
       {
         icon: Filter,
         title: 'Funnels',
         body: 'Where new players drop between joining and their first purchase, step by step.',
-        needs: 'ShipLua SDK',
+        needs: 'shipLua SDK',
       },
       {
         icon: Puzzle,
         title: 'Segments and custom events',
         body: 'Track anything with TrackDesign, TrackPurchase and TrackFunnelStep, then slice it by segment.',
-        needs: 'ShipLua SDK',
+        needs: 'shipLua SDK',
       },
       {
         icon: Compass,
         title: 'Explore',
         body: 'Ask your own questions of the raw events when the built-in pages don’t cover it.',
-        needs: 'ShipLua SDK',
+        needs: 'shipLua SDK',
       },
     ],
   },
@@ -140,7 +137,7 @@ const BASICS: { group: string; items: Feature[] }[] = [
       {
         icon: ScanSearch,
         title: 'Code reviews',
-        body: 'Press Check this place in the Studio plugin, or upload a Rojo project, and ShipLua checks for broken data saves, session locking, leaked webhooks and remote spam before you ship.',
+        body: 'Press Check this place in the Studio plugin, or upload a Rojo project, and shipLua checks for broken data saves, session locking, leaked webhooks and remote spam before you ship.',
       },
       {
         icon: Plug,
@@ -155,6 +152,7 @@ export default function FeaturesPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
       <PageHeader
+        wide
         eyebrow="Features"
         title="Know what works. Ship more of it."
         lead="Roblox analytics, experiments and live ops in one workspace, with AI agents that do the busywork and wait for your OK."
@@ -170,14 +168,14 @@ export default function FeaturesPage() {
           moment, so both groups live through the same outside world and the gap between them is the
           change itself.
         </p>
-        <ul className="site-stagger mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ul className="mt-10 grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
           {STANDOUT.map(({ icon: Icon, title, body, code, needs }) => (
-            <li key={title} className="flex flex-col rounded-xl bg-surface p-6 hairline">
+            <li key={title} className="flex h-full flex-col rounded-xl bg-surface p-6 hairline">
               <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-accent">
                 <Icon className="size-4" aria-hidden />
               </span>
               <h3 className="mt-4 text-[17px] font-semibold tracking-[-0.02em] text-fg">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-fg-2">{body}</p>
+              <p className="mt-2 flex-1 text-[15px] leading-6 text-fg-2">{body}</p>
               {code ? (
                 <code className="mt-4 w-fit max-w-full overflow-x-auto rounded-md bg-bg px-2.5 py-1.5 font-mono text-2xs text-fg-2 hairline">
                   {code}
@@ -190,19 +188,23 @@ export default function FeaturesPage() {
       </section>
 
       <section aria-labelledby="basics" className="mt-24">
-        <h2 id="basics" className="t-h2 site-reveal">
+        <h2 id="basics" className="t-h2">
           The basics, done properly
         </h2>
         <div className="mt-10 space-y-12">
           {BASICS.map((group) => (
             <div key={group.group}>
-              <h3 className="site-reveal text-2xs font-medium text-fg-3">{group.group}</h3>
-              <ul className="site-stagger mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-xl bg-line hairline sm:grid-cols-2 lg:grid-cols-4">
+              <h3 className="text-sm font-medium text-fg-2">{group.group}</h3>
+              {/* Divided grid: one shared outline, no staggered reveal partial borders. */}
+              <ul className="mt-4 grid grid-cols-1 overflow-hidden rounded-xl shadow-[inset_0_0_0_1px_var(--color-line)] sm:grid-cols-2 lg:grid-cols-4">
                 {group.items.map(({ icon: Icon, title, body, needs }) => (
-                  <li key={title} className="flex flex-col bg-bg p-5">
+                  <li
+                    key={title}
+                    className="flex h-full flex-col border-line bg-surface p-5 shadow-[inset_0_0_0_1px_var(--color-line)]"
+                  >
                     <Icon className="size-4 text-fg-3" aria-hidden />
                     <p className="mt-3 text-sm font-medium text-fg">{title}</p>
-                    <p className="mt-1.5 text-[13px] leading-5 text-fg-3">{body}</p>
+                    <p className="mt-1.5 flex-1 text-[13px] leading-5 text-fg-3">{body}</p>
                     {needs ? (
                       <p className="mt-auto pt-3 font-mono text-2xs text-fg-4">{needs}</p>
                     ) : null}

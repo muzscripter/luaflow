@@ -1,7 +1,5 @@
 import {
   Activity,
-  AlertTriangle,
-  BarChart3,
   CalendarClock,
   Cable,
   Compass,
@@ -18,6 +16,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { ANALYTICS_ROUTES } from '@/lib/analytics-routes';
@@ -35,10 +34,8 @@ const ICONS: Record<string, LucideIcon> = {
   explore: Compass,
   funnels: Filter,
   engagement: Repeat,
-  distributions: BarChart3,
   monetization: Coins,
   health: HeartPulse,
-  anomalies: AlertTriangle,
   segments: Users,
   experiments: FlaskConical,
   configs: SlidersHorizontal,
@@ -64,6 +61,7 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
       ...analytics('Overview'),
       { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
       { slug: 'updates', label: 'Update planner', icon: CalendarClock },
+      { slug: 'funding', label: 'Funding', icon: Wallet },
     ],
   },
   { label: 'Analytics', items: analytics('Analytics') },
@@ -83,6 +81,26 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
     ],
   },
 ];
+
+/** Extra words for command search. The visible label stays the menu name. */
+export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
+  funnels: ['funnel', 'funnels', 'conversion', 'drop-off', 'drop off'],
+  explore: [
+    'query',
+    'metric',
+    'chart',
+    'distribution',
+    'distributions',
+    'percentile',
+    'histogram',
+    'player spread',
+  ],
+  realtime: ['live', 'events', 'debugger'],
+  engagement: ['retention', 'session'],
+  monetization: ['revenue', 'robux', 'purchase'],
+  health: ['crash', 'memory', 'fps', 'anomalies', 'anomaly', 'alert', 'spike'],
+  integration: ['sdk', 'ingest', 'connect'],
+};
 
 /** The label of the section a path is on, for the breadcrumb. */
 export function experienceSectionLabel(slug: string): string {

@@ -1,0 +1,20 @@
+{
+  "id": "rb-an-001",
+  "version": 1,
+  "category": "analytics",
+  "difficulty": "easy",
+  "title": "Highest crash place version",
+  "prompt": "Given ClientCrashRate15m by PlaceVersion (sample):\nv12: 0.8%, v13: 2.1%, v14: 1.1%\nWhich place version has the highest crash rate? Answer with ONLY the version id like v13.",
+  "context": {
+    "files": {
+      "sample.json": "{\n  \"metric\": \"ClientCrashRate15m\",\n  \"points\": [\n    {\n      \"PlaceVersion\": \"v12\",\n      \"value\": 0.008,\n      \"status\": \"Valid\"\n    },\n    {\n      \"PlaceVersion\": \"v13\",\n      \"value\": 0.021,\n      \"status\": \"Valid\"\n    },\n    {\n      \"PlaceVersion\": \"v14\",\n      \"value\": 0.011,\n      \"status\": \"Valid\"\n    }\n  ]\n}"
+    }
+  },
+  "grader": {
+    "type": "exact_answer",
+    "answer": "v13",
+    "normalize": "trim_lower"
+  },
+  "tags": ["crashes"],
+  "created": "2026-10-28"
+}

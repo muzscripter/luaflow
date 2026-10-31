@@ -9,7 +9,7 @@ const MAX_PLANS_PER_PROJECT = 100;
 const NOT_FOUND = 'Campaign plan not found.';
 
 /**
- * Advertising campaigns the studio plans and tracks by hand. ShipLua stores what members enter
+ * Advertising campaigns the studio plans and tracks by hand. shipLua stores what members enter
  * and works out cost per play only from those numbers. It never connects to an ad account and
  * never starts, pauses or changes a campaign.
  */

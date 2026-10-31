@@ -1,0 +1,15 @@
+{
+  "id": "rb-api-006",
+  "version": 1,
+  "category": "api_qa",
+  "difficulty": "hard",
+  "title": "Place file download API",
+  "prompt": "Does Roblox currently provide a documented public Open Cloud API to download an entire place (.rbxl) file for an arbitrary universe you own via API key alone?\nAnswer YES or NO.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "no",
+    "normalize": "trim_lower"
+  },
+  "tags": ["open-cloud", "limits"],
+  "created": "2026-10-28"
+}

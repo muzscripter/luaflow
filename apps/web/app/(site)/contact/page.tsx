@@ -1,16 +1,13 @@
 import type { Metadata } from 'next';
 import { ContactForm } from './contact-form';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Contact',
-  description:
-    'Questions, partnerships or early access for your studio. Write to the ShipLua team.',
-};
+export const metadata: Metadata = pageMetadata('contact');
 
 const DETAILS = [
-  ['Studios and partnerships', 'Bringing a team or several games onto ShipLua.'],
+  ['Studios and partnerships', 'Bringing a team or several games onto shipLua.'],
   ['Early access', 'Questions about what works today and what is next.'],
-  ['Security', 'Reports about ShipLua itself. Please include steps to reproduce.'],
+  ['Security', 'Reports about shipLua itself. Please include steps to reproduce.'],
 ];
 
 export default function ContactPage() {

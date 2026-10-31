@@ -53,6 +53,9 @@ export async function startTestApp(
     GLOBAL_RATE_LIMIT_PER_MINUTE: '10000',
     LOG_LEVEL: 'info',
     SHOWCASE_SOURCE: 'off',
+    // Suites create many studios and games; plan-limits.e2e.test.ts turns the real limits on.
+    PLAN_LIMITS_OVERRIDE:
+      '{"FREE":{"games":null,"studios":null},"CREATOR":{"games":null,"studios":null}}',
     ...env,
   });
   const logs: string[] = [];
@@ -64,6 +67,12 @@ export async function startTestApp(
   });
   const logger = createLogger({ name: 'api-test', level: 'info', destination });
   const db = createPrismaClient({ databaseUrl });
+  // Most API suites exercise open registration; invite enforcement has dedicated coverage.
+  await db.featureFlag.upsert({
+    where: { key: 'invite_only' },
+    create: { key: 'invite_only', enabled: false },
+    update: { enabled: false },
+  });
   const mailer = new MemoryMailer();
   const kms = new LocalDevKms(randomBytes(32).toString('base64'), 'test');
   const jobs = new MemoryTransport();

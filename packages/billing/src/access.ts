@@ -6,7 +6,7 @@ import { hashBetaCode } from './billing.service.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
 
-/** Platform flag: when on, new accounts need an invite, a referral code or a studio invitation. */
+/** Platform flag: when on, new accounts need a valid, unused invite code. */
 export const INVITE_ONLY_FLAG = 'invite_only';
 
 export const REFERRAL_RULES = {
@@ -42,8 +42,8 @@ function referralLookup(code: string): string | null {
 
 /**
  * Decides who may create an account. With invite-only off, anyone may, and a referral code is
- * recorded if one was given. With it on, the person needs an invite from the ShipLua team, a
- * member's referral code, or a pending studio invitation sent to their email.
+ * recorded if one was given. Invite-only is the default and requires an unused admin invite.
+ * Referral codes and pending studio invitations do not authorize account creation.
  */
 export class AccessService {
   private readonly clock: () => Date;
@@ -61,7 +61,7 @@ export class AccessService {
     } = {},
   ) {
     this.clock = options.clock ?? (() => new Date());
-    this.defaultInviteOnly = options.defaultInviteOnly ?? false;
+    this.defaultInviteOnly = options.defaultInviteOnly ?? true;
     this.admins = new Set((options.admins ?? []).map((email) => email.toLowerCase()));
   }
 
@@ -80,25 +80,19 @@ export class AccessService {
 
     if (code) {
       if (await this.useAccessInvite(tx, input, code, now)) return;
-      if (await this.recordReferral(tx, input, code)) return;
+      if (!inviteOnly && (await this.recordReferral(tx, input, code))) return;
       throw new AppError('validation_failed', 'That invite code isn’t valid.', [
-        { path: 'accessCode', message: 'Check the code, or leave it blank if you don’t have one' },
+        { path: 'accessCode', message: 'Enter a valid, unused invite code' },
       ]);
     }
     if (!inviteOnly) return;
     if (this.admins.has(input.email.toLowerCase())) return;
 
-    // Someone a studio invited by email can always join, so studios can bring in their team.
-    const invited = await tx.invitation.findFirst({
-      where: { email: input.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
-      select: { id: true },
-    });
-    if (invited) return;
-    throw new AppError(
-      'forbidden',
-      'ShipLua is invite-only right now. Enter your invite code, or ask for access.',
-      [{ path: 'accessCode', message: 'An invite code is needed to sign up' }],
-    );
+    if (this.admins.has(input.email.toLowerCase())) return;
+
+    throw new AppError('forbidden', 'shipLua is invite-only right now. Enter your invite code.', [
+      { path: 'accessCode', message: 'An invite code is needed to sign up' },
+    ]);
   }
 
   private async useAccessInvite(
@@ -109,7 +103,14 @@ export class AccessService {
   ): Promise<boolean> {
     const invite = await tx.accessInvite.findUnique({ where: { codeHash: hashBetaCode(code) } });
     if (!invite) return false;
+    const target = invite.orgId
+      ? await tx.organization.findFirst({
+          where: { id: invite.orgId, deletedAt: null },
+          select: { id: true },
+        })
+      : null;
     const unusable =
+      (invite.orgId !== null && !target) ||
       invite.revokedAt !== null ||
       (invite.expiresAt !== null && invite.expiresAt <= now) ||
       (invite.email !== null && invite.email !== input.email);
@@ -118,9 +119,14 @@ export class AccessService {
         { path: 'accessCode', message: 'Ask for a new invite' },
       ]);
     }
-    // Counted with a guard so two sign-ups at once cannot both take the last use.
+    // A row-locked conditional update enforces the limit even for concurrent signups.
     const counted = await tx.accessInvite.updateMany({
-      where: { id: invite.id, revokedAt: null, uses: { lt: invite.maxUses } },
+      where: {
+        id: invite.id,
+        revokedAt: null,
+        uses: { lt: invite.maxUses },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
       data: { uses: { increment: 1 } },
     });
     if (counted.count !== 1) {
@@ -129,8 +135,20 @@ export class AccessService {
       ]);
     }
     await tx.accessInviteUse.create({
-      data: { id: uuidv7(), inviteId: invite.id, userId: input.userId, createdAt: now },
+      data: {
+        id: uuidv7(),
+        inviteId: invite.id,
+        userId: input.userId,
+        credits: invite.credits,
+        targetOrgId: invite.orgId,
+        createdAt: now,
+      },
     });
+    if (target) {
+      await tx.membership.create({
+        data: { id: uuidv7(), orgId: target.id, userId: input.userId, role: invite.role },
+      });
+    }
     return true;
   }
 

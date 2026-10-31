@@ -19,6 +19,7 @@ import {
   summarize,
   summarizes,
 } from '@/lib/game-metrics';
+import { MetricMeaningTip } from '@/components/learn/metric-meaning';
 import { chartValue, formatMetric } from '@/lib/insights';
 import { useExperience } from '../experience-context';
 import {
@@ -107,12 +108,12 @@ function Revenue() {
     return (
       <Kpi
         key={id}
-        label={label ?? m.label}
+        label={<MetricMeaningTip metricId={id} label={label ?? m.label} />}
         value={formatMetric(m.unit, summary.value)}
         tentative={summary.tentative}
         spark={spark.map((p) => chartValue(m.unit, p.value))}
         {...(compare
-          ? { delta: { value: summary.change, better: m.better, period: `prior ${days} days` } }
+          ? { delta: { value: summary.change, better: m.better, period: `previous ${days} days` } }
           : {})}
         state={summary.value === null ? 'empty' : 'ready'}
         stateText="No data"
@@ -144,7 +145,7 @@ function Revenue() {
           tentative={arpdau.tentative}
           spark={lastDays(perPlayer, days).map((p) => p.value)}
           {...(compare
-            ? { delta: { value: arpdau.change, better: 'higher', period: `prior ${days} days` } }
+            ? { delta: { value: arpdau.change, better: 'higher', period: `previous ${days} days` } }
             : {})}
           state={arpdau.value === null ? 'empty' : 'ready'}
           stateText="Needs revenue and daily players"

@@ -188,7 +188,7 @@ export function resolvePlan(plan: ModelPlan, refs: Map<string, EvidenceRefDto>):
 
 /**
  * The studio assistant: game profiles, player feedback, and model-written plans grounded in
- * what ShipLua has stored. The model gets no tools; it can only answer.
+ * what shipLua has stored. The model gets no tools; it can only answer.
  */
 export class AssistantService {
   private readonly model: AssistantModel | null;

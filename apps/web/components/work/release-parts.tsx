@@ -1,8 +1,8 @@
 'use client';
 
 import type { ReleaseDto, TaskSummaryDto } from '@luaflow/contracts';
-import { Loader2, Plus, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { Plus } from 'lucide-react';
+import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -24,10 +24,10 @@ function segmentOf(task: TaskSummaryDto): Segment {
 }
 
 const SEGMENT_CLASS: Record<Segment, string> = {
-  done: 'bg-fg-2',
-  active: 'bg-accent/70',
+  done: 'bg-status-done',
+  active: 'bg-status-active/70',
   open: 'bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
-  blocked: 'bg-warn/80',
+  blocked: 'bg-status-blocked/80',
 };
 
 const SEGMENT_LABEL: Record<Segment, string> = {
@@ -129,7 +129,11 @@ export function TargetDate({ release }: { release: ReleaseDto }) {
   return (
     <span>
       Target {formatDay(release.targetDate)},{' '}
-      <span className={cn(days < 0 ? 'text-danger' : days <= 3 ? 'text-warn' : undefined)}>
+      <span
+        className={cn(
+          days < 0 ? 'text-status-overdue' : days <= 3 ? 'text-status-warn' : undefined,
+        )}
+      >
         {when}
       </span>
     </span>
@@ -180,86 +184,64 @@ export function NewReleaseDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        {trigger ?? (
+    <DialogShell
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        trigger ?? (
           <Button variant="primary">
             <Plus aria-hidden />
             New update
           </Button>
-        )}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[10vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-lg bg-surface shadow-pop hairline">
-          <form onSubmit={(event) => void onSubmit(event)} noValidate>
-            <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-              <div>
-                <Dialog.Title className="text-base font-semibold tracking-tight">
-                  New update
-                </Dialog.Title>
-                <Dialog.Description className="mt-0.5 text-sm text-fg-3">
-                  An update, event build or milestone. Add tasks to it after.
-                </Dialog.Description>
-              </div>
-              <Dialog.Close asChild>
-                <Button variant="ghost" size="icon" aria-label="Close">
-                  <X aria-hidden />
-                </Button>
-              </Dialog.Close>
-            </div>
-            <div className="space-y-4 px-5 py-5">
-              <Field label="Name" htmlFor="release-name" error={fieldErrors.name}>
-                <Input
-                  id="release-name"
-                  name="name"
-                  required
-                  maxLength={100}
-                  autoFocus
-                  placeholder="Combat Update"
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Target date" htmlFor="release-date" error={fieldErrors.targetDate}>
-                  <Input id="release-date" name="targetDate" type="date" />
-                </Field>
-                <Field label="Experience" htmlFor="release-project" error={fieldErrors.projectId}>
-                  <Select id="release-project" name="projectId" defaultValue="">
-                    <option value="">Whole studio</option>
-                    {lookups.projects.map((project) => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-              <Field
-                label="Notes"
-                htmlFor="release-description"
-                hint="Goals, scope, what players will see"
-              >
-                <Textarea
-                  id="release-description"
-                  name="description"
-                  maxLength={5000}
-                  className="font-sans text-sm leading-6"
-                />
-              </Field>
-              <FormError message={error} />
-            </div>
-            <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
-              <Dialog.Close asChild>
-                <Button variant="ghost">Cancel</Button>
-              </Dialog.Close>
-              <Button type="submit" variant="primary" disabled={createRelease.isPending}>
-                {createRelease.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                Create update
-              </Button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        )
+      }
+      size="sm"
+      title="New update"
+      description="An update, event build or milestone. Add tasks to it after."
+    >
+      <form onSubmit={(event) => void onSubmit(event)} noValidate>
+        <div className="mt-5 space-y-4">
+          <Field label="Name" htmlFor="release-name" error={fieldErrors.name}>
+            <Input
+              id="release-name"
+              name="name"
+              required
+              maxLength={100}
+              autoFocus
+              placeholder="Combat Update"
+            />
+          </Field>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Target date" htmlFor="release-date" error={fieldErrors.targetDate}>
+              <Input id="release-date" name="targetDate" type="date" />
+            </Field>
+            <Field label="Experience" htmlFor="release-project" error={fieldErrors.projectId}>
+              <Select id="release-project" name="projectId" defaultValue="">
+                <option value="">Whole studio</option>
+                {lookups.projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <Field
+            label="Notes"
+            htmlFor="release-description"
+            hint="Goals, scope, what players will see"
+          >
+            <Textarea
+              id="release-description"
+              name="description"
+              maxLength={5000}
+              className="font-sans text-sm leading-6"
+            />
+          </Field>
+          <FormError message={error} />
+        </div>
+        <DialogFooter pending={createRelease.isPending} submitLabel="Create update" />
+      </form>
+    </DialogShell>
   );
 }

@@ -1,0 +1,16 @@
+{
+  "id": "rb-sec-005",
+  "version": 1,
+  "category": "security",
+  "difficulty": "medium",
+  "title": "Filter string for chat commands",
+  "prompt": "Write a short explanation (2-4 sentences) of how to validate a client-sent \"drop item\" remote: which fields to ignore from the client, and what the server should derive itself.",
+  "grader": {
+    "type": "rubric_keywords",
+    "mustInclude": ["server", "client", "valid", "inventory"],
+    "mustNotInclude": ["trust the client amount", "client decides price"],
+    "minIncludeHits": 3
+  },
+  "tags": ["remotes", "validation"],
+  "created": "2026-10-28"
+}

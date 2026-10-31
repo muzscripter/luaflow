@@ -35,6 +35,7 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Auth, Meta, Public } from '../../common/decorators.js';
+import { perBearerKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { AGENT_TOKENS, MCP, ORGS, WORK } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -64,14 +65,14 @@ export class McpController {
 
   @Public()
   @Post('mcp')
-  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute', keyGenerator: perBearerKey } })
   async rpc(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     let principal: AgentPrincipal;
     try {
       principal = await this.tokens.authenticate(bearer(request));
     } catch (error) {
       if (error instanceof AppError && error.code === 'unauthenticated') {
-        void reply.header('www-authenticate', 'Bearer realm="ShipLua", error="invalid_token"');
+        void reply.header('www-authenticate', 'Bearer realm="shipLua", error="invalid_token"');
         void reply.code(401).send({ error: { code: error.code, message: error.message } });
         return;
       }

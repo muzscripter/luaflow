@@ -1,0 +1,10 @@
+{
+  "metric": "ClientCrashRate15m",
+  "dimension": "PlaceVersion",
+  "note": "Synthetic RobloxBench fixture — not live Roblox Analytics Query data.",
+  "points": [
+    { "PlaceVersion": "v12", "value": 0.008, "status": "Valid" },
+    { "PlaceVersion": "v13", "value": 0.021, "status": "Valid" },
+    { "PlaceVersion": "v14", "value": 0.011, "status": "Projected" }
+  ]
+}

@@ -43,15 +43,23 @@ import {
   MarketService,
   RobloxMarketSource,
   type MarketSource,
+  TrendBriefService,
+  anthropicBriefWriter,
 } from '@luaflow/market';
 import { buildTools } from '@luaflow/mcp';
-import { createLogger } from '@luaflow/observability';
+import {
+  createLogger,
+  flushErrorReporting,
+  initErrorReporting,
+  reportError,
+} from '@luaflow/observability';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { EnvelopeEncryptor, LocalDevKms, SecretKeyKms, uuidv7 } from '@luaflow/security';
 import { WorkService } from '@luaflow/work';
-import { Queue, Worker } from 'bullmq';
+import { Worker } from 'bullmq';
 import { handlers } from './handlers.js';
 import { sweep } from './sweep.js';
+import { createSystemQueue } from './system-queue.js';
 
 const SYSTEM_QUEUE = 'system';
 
@@ -74,6 +82,16 @@ const MARKET_TICK_MS = 5 * 60_000;
 async function main() {
   const config = loadConfig();
   const logger = createLogger({ name: 'luaflow-worker', level: config.logLevel });
+  if (
+    await initErrorReporting({
+      dsn: config.sentry.dsn,
+      service: 'worker',
+      environment: config.nodeEnv,
+      release: config.sentry.release,
+    })
+  ) {
+    logger.info('error reporting: Sentry');
+  }
   if (!config.redisUrl) {
     throw new Error('REDIS_URL is required to run the worker.');
   }
@@ -153,7 +171,7 @@ async function main() {
   const analyticsUpkeep = new AnalyticsMaintenance(db, new AuditLogService(db));
   const market: MarketSource | null =
     config.site.marketSource === 'roblox'
-      ? new RobloxMarketSource({ sessionId: uuidv7(), spacingMs: 1500 })
+      ? new RobloxMarketSource({ sessionId: uuidv7(), spacingMs: 1500, logger })
       : config.site.marketSource === 'demo'
         ? new DemoMarketSource(config.nodeEnv)
         : null;
@@ -162,6 +180,22 @@ async function main() {
   // Alerts on saved games are checked at most hourly, after a collector run has rescored games.
   const marketAlerts = market ? new MarketAlerts(db) : null;
   let marketAlertsAt = 0;
+  // Nightly: theme tags for every tracked game, then the day's AI trend cards (one capped call
+  // on the server's key; none without one).
+  const marketBrief = market
+    ? new TrendBriefService(
+        db,
+        new MarketService(db, market, {
+          megaTop: config.site.marketMegaTop,
+          megaAvg: config.site.marketMegaAvg,
+        }),
+        config.assistant.provider === 'anthropic' && config.assistant.apiKey
+          ? anthropicBriefWriter(config.assistant.apiKey, config.site.marketBrief.model)
+          : null,
+        config.site.marketBrief,
+      )
+    : null;
+  let marketBriefDay = '';
   logger.info({ market: config.site.marketSource }, 'market source');
   // Agent runs act for a member through the same services a person uses, so those services get a
   // real policy check here rather than the worker's blanket refusal.
@@ -225,10 +259,13 @@ async function main() {
     handlers({ agents, anomalies, connections, assistant, health, insights, review, fixes }),
     logger,
   );
-  const workers = startQueueWorkers(connection, QUEUE_NAMES, runner);
+  const workers = startQueueWorkers(connection, QUEUE_NAMES, runner, {
+    concurrency: config.workerConcurrency,
+  });
+  logger.info({ concurrency: config.workerConcurrency }, 'queue concurrency capped');
 
   // Housekeeping runs on one schedule shared by every worker replica.
-  const system = new Queue(SYSTEM_QUEUE, { connection, prefix: 'lf' });
+  const system = createSystemQueue(connection);
   await system.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep' });
   await system.upsertJobScheduler('agents-tick', { every: AGENT_TICK_MS }, { name: 'agents-tick' });
   await system.upsertJobScheduler(
@@ -262,6 +299,12 @@ async function main() {
         if (marketAlerts && Date.now() - marketAlertsAt >= 60 * 60_000) {
           marketAlertsAt = Date.now();
           logger.info(await marketAlerts.run(), 'market alerts checked');
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        if (marketBrief && marketBriefDay !== today) {
+          marketBriefDay = today;
+          logger.info({ retagged: await marketBrief.retag() }, 'market themes tagged');
+          logger.info(await marketBrief.runDaily(), 'market trend brief');
         }
         return;
       }
@@ -319,6 +362,10 @@ async function main() {
   for (const worker of [...workers, systemWorker]) {
     worker.on('failed', (job, error) => {
       logger.warn({ queue: worker.name, jobId: job?.id, err: error }, 'queue job failed');
+      // Report once the last retry has failed; a retry that later succeeds is not an incident.
+      if (!job || job.attemptsMade >= (job.opts.attempts ?? 1)) {
+        reportError(error, { queue: worker.name, jobId: job?.id, jobName: job?.name });
+      }
     });
   }
   logger.info({ queues: [...QUEUE_NAMES, SYSTEM_QUEUE] }, 'worker started');
@@ -330,13 +377,16 @@ async function main() {
     await system.close();
     await transport.close();
     await db.$disconnect();
+    await flushErrorReporting();
     process.exit(0);
   };
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
   process.once('SIGINT', () => void shutdown('SIGINT'));
 }
 
-main().catch((error: unknown) => {
+main().catch(async (error: unknown) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  reportError(error, { phase: 'startup' });
+  await flushErrorReporting();
   process.exit(1);
 });

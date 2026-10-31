@@ -27,6 +27,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./public-catalog": {
+      "types": "./dist/public-catalog.d.ts",
+      "default": "./dist/public-catalog.js"
     }
   }
 }

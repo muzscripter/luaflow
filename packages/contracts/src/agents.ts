@@ -297,7 +297,7 @@ export const TaskDraftSchema = z.object({
   release: z.object({ id: IdSchema, name: z.string() }).nullable(),
   findingId: IdSchema.nullable(),
   source: z.string(),
-  /** Set when a ShipLua agent proposed it; null for drafts from an MCP tool. */
+  /** Set when a shipLua agent proposed it; null for drafts from an MCP tool. */
   agentRunId: IdSchema.nullable(),
   status: TaskDraftStatusSchema,
   proposedBy: z.object({ id: IdSchema, displayName: z.string() }),
@@ -405,7 +405,7 @@ export const AGENT_READ_TOOLS = [
   },
   {
     name: 'list_findings',
-    label: 'Guardian findings',
+    label: 'Code review findings',
     detail: 'Script audit findings with severity, file, line and suggested fix.',
   },
   { name: 'list_events', label: 'LiveOps events', detail: 'Event dates, owners and readiness.' },
@@ -451,6 +451,12 @@ export const AGENT_READ_TOOLS = [
     detail: 'Any catalog metric over a date range, split, filtered or compared, with its source.',
   },
   {
+    name: 'get_period_summary',
+    label: 'Weekly or monthly summary',
+    detail:
+      'DAU, revenue, ARPU/ARPPU, conversion, D1/D7/D30, sessions for a week or month, with an optional prior-period or build compare.',
+  },
+  {
     name: 'show_chart',
     label: 'Charts in answers',
     detail: 'A live chart of one metric, drawn in the answer and opened in Explore.',
@@ -468,7 +474,7 @@ export const AGENT_READ_TOOLS = [
   {
     name: 'get_retention',
     label: 'Retention cohorts',
-    detail: 'Day N retention, revenue or playtime per player by first-play day (ShipLua SDK).',
+    detail: 'Day N retention, revenue or playtime per player by first-play day (shipLua SDK).',
   },
   {
     name: 'get_funnel',
@@ -476,14 +482,20 @@ export const AGENT_READ_TOOLS = [
     detail: 'Conversion and drop-off through steps of SDK events.',
   },
   {
+    name: 'draft_funnel',
+    label: 'Draft a funnel',
+    detail:
+      'A funnel definition and the Luau to track it, from a description. Does not edit the game.',
+  },
+  {
     name: 'get_sdk_status',
     label: 'SDK setup',
-    detail: 'Whether the ShipLua SDK is installed and sending events. Never any key.',
+    detail: 'Whether the shipLua SDK is installed and sending events. Never any key.',
   },
   {
     name: 'list_anomalies',
     label: 'Anomalies',
-    detail: 'Unusual daily values ShipLua detected, with their status.',
+    detail: 'Unusual daily values shipLua detected, with their status.',
   },
   {
     name: 'list_experiments',

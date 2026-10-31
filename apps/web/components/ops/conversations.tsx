@@ -6,6 +6,7 @@ import {
   type ConversationDetailDto,
   type ConversationSummaryDto,
 } from '@luaflow/contracts';
+import type { ThinkingEffort } from '@luaflow/contracts';
 import {
   Archive,
   ArchiveRestore,
@@ -26,25 +27,30 @@ import {
   Rocket,
   Search,
   ShieldAlert,
+  Sparkles,
   Trash2,
   TrendingDown,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { LearnMore } from '@/components/dash/hint';
 import { AnswerDocs, AnswerText, SourceList } from '@/components/ai/answer';
 import { DocChip } from '@/components/library/doc-card';
 import {
-  AnswerCharts,
   AnswerMemoryNote,
   AnswerPlaybookNote,
   AnswerSetupCards,
 } from '@/components/ai/answer-extras';
+import { AnswerFeedbackBar } from '@/components/ai/answer-feedback';
 import { Checkpoint } from '@/components/ai/checkpoint';
 import { ConversationScroller } from '@/components/ai/conversation';
+import { combineStarter, starterReserve } from '@/lib/message-limit';
 import { PromptInput } from '@/components/ai/prompt-input';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
 import { ModelSelector } from '@/components/ai/model-selector';
+import { ThinkingSelector } from '@/components/ai/thinking-selector';
 import { Suggestion, SuggestionCard, Suggestions } from '@/components/ai/suggestion';
 import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
@@ -54,7 +60,14 @@ import { Input, Select } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/misc';
 import { DraftList } from '@/components/work/task-drafts';
 import { useWorkLookups } from '@/components/work/task-parts';
+import {
+  ConversationMenu,
+  ConversationMenuButton,
+  ConversationRowShell,
+} from '@/components/ops/conversation-menu';
 import { runDurationMs, traceStep } from '@/components/ops/run-view';
+import type { SpecialistToolkit } from '@/components/ops/specialist-toolkits';
+import { OrchestratorStrip } from '@/components/ops/orchestrator-strip';
 import { ThinkingTrace, type TraceStep } from '@/components/ai/thinking-trace';
 import { useActiveProject } from '@/lib/active-project';
 import { ApiError } from '@/lib/api';
@@ -254,36 +267,47 @@ function ConversationGroup({
           const context = item.context.event ?? item.context.release ?? item.context.project;
           return (
             <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(item.id)}
-                aria-current={item.id === selectedId ? 'true' : undefined}
-                className={cn(
-                  'flex w-full gap-2.5 py-2.5 pr-3 pl-5 text-left transition-colors hover:bg-surface-2',
-                  item.id === selectedId && 'bg-surface-2',
-                )}
-              >
-                <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">
-                  {item.answering ? (
-                    <Loader2 aria-label="Answering" className="size-3.5 animate-spin text-fg-2" />
-                  ) : (
-                    <MessageSquare className="size-3.5 text-fg-2" aria-hidden />
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline gap-2">
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-fg">
-                      {displayTitle(item)}
+              <ConversationMenu conversation={item} onOpen={() => onSelect(item.id)}>
+                <ConversationRowShell
+                  menu={
+                    <ConversationMenuButton conversation={item} onOpen={() => onSelect(item.id)} />
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelect(item.id)}
+                    aria-current={item.id === selectedId ? 'true' : undefined}
+                    className={cn(
+                      'flex w-full gap-2.5 py-2.5 pr-9 pl-5 text-left transition-colors hover:bg-surface-2',
+                      item.id === selectedId && 'bg-surface-2',
+                    )}
+                  >
+                    <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">
+                      {item.answering ? (
+                        <Loader2
+                          aria-label="Answering"
+                          className="size-3.5 animate-spin text-fg-2"
+                        />
+                      ) : (
+                        <MessageSquare className="size-3.5 text-fg-2" aria-hidden />
+                      )}
                     </span>
-                    <span className="shrink-0 text-2xs text-fg-3">
-                      {timeAgo(item.lastMessageAt)}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-fg">
+                          {displayTitle(item)}
+                        </span>
+                        <span className="shrink-0 text-2xs text-fg-3">
+                          {timeAgo(item.lastMessageAt)}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-fg-3">
+                        {context ? context.name : 'Studio'}
+                      </span>
                     </span>
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs text-fg-3">
-                    {context ? context.name : 'Studio'}
-                  </span>
-                </span>
-              </button>
+                  </button>
+                </ConversationRowShell>
+              </ConversationMenu>
             </li>
           );
         })}
@@ -318,7 +342,10 @@ export function useStarters(): Starter[] {
   const suggested = useAiSuggestions(org.id, project?.id, can('analytics.read'));
   const starters: Starter[] = [];
   // Checks over the studio's own data come first: they are about this game, this week.
+  const hasGame = Boolean(project);
   for (const suggestion of (suggested.data ?? []).slice(0, 2)) {
+    // A holiday prompt with no game is not about this studio.
+    if (suggestion.kind === 'season' && !hasGame) continue;
     starters.push({
       icon: SUGGESTION_ICON[suggestion.kind],
       text: suggestion.title,
@@ -362,14 +389,24 @@ export function useStarters(): Starter[] {
       text: 'Which critical code review findings have no task yet?',
     });
   }
-  starters.push({
-    icon: CalendarRange,
-    text: nextEvent
-      ? 'Draft a prep plan for our next weekend event'
-      : 'Plan a weekend event with its prep tasks',
-  });
-  if (!center.data?.releases.length) {
+  const hasWork =
+    hasGame || Boolean(nextEvent) || Boolean(nextRelease) || overdue > 0 || starters.length > 0;
+  if (hasWork && nextEvent) {
+    starters.push({
+      icon: CalendarRange,
+      text: 'Draft a prep plan for our next weekend event',
+    });
+  } else if (hasWork && !nextEvent && (hasGame || (center.data?.releases.length ?? 0) > 0)) {
+    starters.push({ icon: CalendarRange, text: 'Plan a weekend event with its prep tasks' });
+  }
+  if (hasGame && !center.data?.releases.length) {
     starters.push({ icon: Rocket, text: 'Draft an update plan for our next update' });
+  }
+  if (starters.length === 0) {
+    starters.push({
+      icon: Sparkles,
+      text: 'What should I connect before shipLua can read a game?',
+    });
   }
   return starters.slice(0, 4);
 }
@@ -384,7 +421,7 @@ function ContextBar({
   disabled?: boolean;
 }) {
   const lookups = useWorkLookups();
-  const select = 'w-auto max-w-44 [&>select]:h-7 [&>select]:text-xs';
+  const select = 'w-auto max-w-44 [&_.field-select]:h-7 [&_.field-select]:text-xs';
   // Only offer a release or event when there is one to pick, so a new studio sees one choice.
   const releases = lookups.releases.filter(
     (r) => r.status === 'PLANNED' || r.status === 'IN_PROGRESS' || r.id === value.releaseId,
@@ -462,23 +499,39 @@ function NewConversation({
   const active = useActiveProject(org.id);
   const models = useAiModels(org.id);
   const [model, setModel] = useState<string | null>(null);
+  const [thinkingEffort, setThinkingEffort] = useState<ThinkingEffort | null>(null);
   const [picked, setContext] = useState<Context | null>(null);
+  const [draft, setDraft] = useState('');
+  /** A picked specialist is sent with the next message; Send stays explicit (no surprise spend). */
+  const [specialist, setSpecialist] = useState<SpecialistToolkit | null>(null);
   // Starts with the experience picked in the sidebar, until the member changes it here.
   const context = picked ?? { ...NO_CONTEXT, projectId: active.project?.id ?? '' };
   const starters = useStarters();
   const allowed = can('agent.run.create');
+  const selectedModel =
+    models.data?.models.find((entry) => entry.id === model) ??
+    models.data?.models.find((entry) => entry.isDefault) ??
+    models.data?.models[0];
   const send = (text: string, extra?: Partial<Context>, docIds: string[] = []) => {
     const merged = { ...context, ...extra };
+    const body = combineStarter(specialist?.starter, text);
     start.mutate(
       {
-        text,
+        text: body,
         ...(docIds.length ? { docIds } : {}),
         ...(merged.projectId ? { projectId: merged.projectId } : {}),
         ...(merged.releaseId ? { releaseId: merged.releaseId } : {}),
         ...(merged.eventId ? { eventId: merged.eventId } : {}),
         ...(model ? { model } : {}),
+        ...(thinkingEffort && selectedModel?.supportsThinking ? { thinkingEffort } : {}),
       },
-      { onSuccess: ({ conversation }) => onStarted(conversation.id) },
+      {
+        onSuccess: ({ conversation }) => {
+          setDraft('');
+          setSpecialist(null);
+          onStarted(conversation.id);
+        },
+      },
     );
   };
   const lookups = useWorkLookups();
@@ -502,8 +555,9 @@ function NewConversation({
             What are we shipping next?
           </h2>
           <p className="mx-auto max-w-lg text-sm text-fg-3">
-            ShipLua reads your tasks, updates, events and game metrics as you, cites what it read,
-            and drafts plans for you to accept. It never changes anything by itself.
+            One Brain orchestrator with deterministic specialist toolkits. It reads as you, cites
+            what it used, and drafts plans for approval — never changing the game alone.{' '}
+            <LearnMore href="/docs/agents" />
           </p>
           {demo ? (
             <div className="pt-1">
@@ -516,24 +570,66 @@ function NewConversation({
             <PromptInput
               lit
               rows={3}
+              value={draft}
+              onValueChange={setDraft}
               onSend={(text, docIds) => send(text, undefined, docIds)}
               attach
+              allowEmpty={Boolean(specialist)}
+              sendLabel={specialist && !draft.trim() ? `Ask ${specialist.label}` : undefined}
+              reserve={starterReserve(specialist?.starter)}
+              chip={
+                specialist ? (
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-surface-2 py-0.5 pr-1 pl-2 text-xs text-fg hairline">
+                    <span
+                      className="min-w-0 truncate"
+                      title="Topic: sent with your message so the answer focuses on it."
+                    >
+                      <span className="text-fg-3">Topic: </span>
+                      {specialist.label}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${specialist.label}`}
+                      onClick={() => setSpecialist(null)}
+                      className="rounded-sm p-0.5 text-fg-3 hover:bg-surface-3 hover:text-fg"
+                    >
+                      <X aria-hidden className="size-3" />
+                    </button>
+                  </span>
+                ) : null
+              }
               busy={start.isPending}
-              placeholder="Plan our Halloween update, or ask what to work on next…"
+              placeholder="Ask what to work on next…"
               autoFocus
               header={
                 <ContextBar value={context} onChange={setContext} disabled={start.isPending} />
               }
               footer={
-                <ModelSelector
-                  models={models.data?.models ?? []}
-                  value={model}
-                  onChange={setModel}
-                  disabled={start.isPending}
-                />
+                <>
+                  <ModelSelector
+                    models={models.data?.models ?? []}
+                    value={model}
+                    onChange={setModel}
+                    disabled={start.isPending}
+                  />
+                  {selectedModel?.supportsThinking ? (
+                    <ThinkingSelector
+                      value={thinkingEffort}
+                      onChange={setThinkingEffort}
+                      disabled={start.isPending}
+                    />
+                  ) : null}
+                </>
               }
             />
             <FormError message={errorText(start.error)} />
+            <OrchestratorStrip
+              selectedId={specialist?.id ?? null}
+              onPickSpecialist={(toolkit) => {
+                if (start.isPending) return;
+                setSpecialist((current) => (current?.id === toolkit.id ? null : toolkit));
+              }}
+            />
             {starters.length > 0 ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {starters.map(({ icon, text, prompt, context: extra, reason }) => (
@@ -661,20 +757,27 @@ function Thread({
                 className="mb-2"
               />
             ) : null}
-            <AnswerText text={message.text} sources={message.run?.sources ?? null} />
+            <AnswerText
+              text={message.text}
+              sources={message.run?.sources ?? null}
+              run={message.run}
+            />
             <AnswerDocs docs={message.docs} />
-            <AnswerCharts run={message.run} />
             <AnswerSetupCards run={message.run} />
             <AnswerMemoryNote run={message.run} />
             <AnswerPlaybookNote run={message.run} />
             <SourceList sources={message.run?.sources ?? null} />
+            {message.run?.status === 'SUCCEEDED' ? (
+              <AnswerFeedbackBar
+                conversationId={conversation.id}
+                runId={message.run.id}
+                feedback={message.run.feedback}
+              />
+            ) : null}
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-fg-3">
               {message.run?.isMock ? <DemoDataBadge label="Demo answer" /> : null}
               {message.run?.confidence ? (
                 <span>Confidence: {message.run.confidence.toLowerCase()}</span>
-              ) : null}
-              {message.run?.model && !message.run.isMock ? (
-                <span className="font-mono">{message.run.model}</span>
               ) : null}
               {message.run ? (
                 <button
@@ -823,7 +926,7 @@ function Thread({
         <div className="mx-auto max-w-2xl space-y-6">
           {conversation.compactedCount > 0 ? (
             <p className="text-center text-2xs text-fg-3">
-              ShipLua no longer sees the {conversation.compactedCount} oldest{' '}
+              shipLua no longer sees the {conversation.compactedCount} oldest{' '}
               {conversation.compactedCount === 1 ? 'message' : 'messages'} word for word. Its notes
               cover them.
             </p>
@@ -853,7 +956,7 @@ function Thread({
               >
                 <History aria-hidden className="size-3.5" />
                 {rewound.length} {rewound.length === 1 ? 'message' : 'messages'} set aside by a
-                restored checkpoint. ShipLua no longer reads {rewound.length === 1 ? 'it' : 'them'}.
+                restored checkpoint. shipLua no longer reads {rewound.length === 1 ? 'it' : 'them'}.
               </button>
               {showRewound ? (
                 <div className="mt-3 space-y-4 opacity-60">
@@ -886,6 +989,17 @@ function Thread({
                     disabled={update.isPending}
                     onChange={(model) => update.mutate({ id, body: { model } })}
                   />
+                  {(
+                    models.data?.models.find((entry) => entry.id === conversation.model) ??
+                    models.data?.models.find((entry) => entry.isDefault) ??
+                    models.data?.models[0]
+                  )?.supportsThinking ? (
+                    <ThinkingSelector
+                      value={conversation.thinkingEffort}
+                      disabled={update.isPending}
+                      onChange={(thinkingEffort) => update.mutate({ id, body: { thinkingEffort } })}
+                    />
+                  ) : null}
                   <ContextUsage usage={conversation.usage} demo={demo} />
                 </>
               }
@@ -912,14 +1026,21 @@ export function LiveSteps({ message }: { message: MessageDto }) {
     .filter((step): step is TraceStep => step !== null);
   const current = steps.find((step) => step.status === 'running');
   const label = queued
-    ? 'Waiting for a worker'
+    ? 'Queued — waiting for a worker'
     : current
       ? current.label
       : steps.length === 0
-        ? 'Thinking about what to check'
-        : 'Thinking about what to check next';
+        ? 'Running — starting the next check'
+        : 'Running — choosing the next check';
+  const statusLabel = queued ? 'Queued' : current ? 'Running tools' : 'Running';
   return (
     <div className="rounded-lg bg-surface px-3.5 py-3 hairline">
+      <p className="mb-2 flex flex-wrap items-center gap-x-2 text-2xs font-medium tracking-wide text-fg-3 uppercase">
+        <span role="status">{statusLabel}</span>
+        {message.run?.model ? (
+          <span className="font-mono font-normal normal-case text-fg-4">{message.run.model}</span>
+        ) : null}
+      </p>
       <ThinkingTrace
         status="running"
         startedAt={Date.parse(message.createdAt)}
@@ -927,13 +1048,14 @@ export function LiveSteps({ message }: { message: MessageDto }) {
         steps={steps}
       />
       <p className="mt-2.5 text-2xs text-fg-3">
-        Acting with your role. Up to 12 reads, then an answer.
+        Acting with your role. Up to 12 reads, then an answer. No fake progress — status reflects
+        the real queue and steps.
       </p>
     </div>
   );
 }
 
-/** What ShipLua keeps from the conversation, shown on request. Separate from the allowance. */
+/** What shipLua keeps from the conversation, shown on request. Separate from the allowance. */
 function NotesLine({ conversation }: { conversation: ConversationDetailDto }) {
   const [open, setOpen] = useState(false);
   return (
@@ -944,12 +1066,12 @@ function NotesLine({ conversation }: { conversation: ConversationDetailDto }) {
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? 'Hide notes' : 'What ShipLua remembers here'}
+        {open ? 'Hide notes' : 'What shipLua remembers here'}
       </button>
       {open ? (
         <div className="mt-2 rounded-md bg-bg-subtle p-3 hairline">
           <p className="mb-1 text-fg-2">
-            ShipLua reads these notes with the last {CONVERSATION_WINDOW} messages instead of the
+            shipLua reads these notes with the last {CONVERSATION_WINDOW} messages instead of the
             whole history, which keeps long conversations inside the model&apos;s context window.
           </p>
           <p className="whitespace-pre-wrap text-fg">

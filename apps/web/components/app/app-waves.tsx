@@ -12,7 +12,7 @@ const GradientWaves = dynamic(
 
 /**
  * React Bits Gradient Waves as a quiet backdrop for a hero or welcome surface in the app, in the
- * homepage's ShipLua blues (navy, brand blue, light-blue crests); pale blue in light mode, faded into the page at the
+ * homepage's shipLua blues (navy, brand blue, light-blue crests); pale blue in light mode, faded into the page at the
  * bottom. It sits behind content (z-index -1 inside an `isolate` parent), never takes pointer
  * events, and pauses itself off screen, in background tabs and for reduced motion. Use at most
  * one per screen.

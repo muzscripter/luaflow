@@ -64,3 +64,29 @@ export async function withPlatformAdmin<R>(
     { timeout: 15_000 },
   );
 }
+
+/**
+ * Runs `fn` in a transaction that can see Roblox connections granted by one user, including
+ * outside the studios they still belong to. Callers must also filter the query by that user.
+ * `robloxUserId` is empty when the person never linked a Roblox account.
+ */
+export async function withErasureScope<R>(
+  db: TransactionCapable,
+  scope: { userId: string; robloxUserId: string },
+  fn: (tx: TransactionClient) => Promise<R>,
+): Promise<R> {
+  if (!UUID.test(scope.userId)) {
+    throw new Error('withErasureScope requires a UUID user id');
+  }
+  if (scope.robloxUserId !== '' && !/^\d{1,20}$/.test(scope.robloxUserId)) {
+    throw new Error('withErasureScope requires a numeric Roblox user id');
+  }
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.erasure_user_id', ${scope.userId}, true)`;
+      await tx.$executeRaw`SELECT set_config('app.erasure_roblox_id', ${scope.robloxUserId}, true)`;
+      return fn(tx);
+    },
+    { timeout: 15_000 },
+  );
+}

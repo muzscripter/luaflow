@@ -19,7 +19,7 @@ function layout(heading: string, paragraphs: string[], action: { label: string; 
   return `<!doctype html><html lang="en"><body style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px">
 <tr><td>
-<p style="margin:0 0 24px;font-weight:600;font-size:14px;color:#08090a">ShipLua</p>
+<p style="margin:0 0 24px;font-weight:600;font-size:14px;color:#08090a">shipLua</p>
 <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;color:#08090a">${escape(heading)}</h1>
 ${body}
 <p style="margin:24px 0"><a href="${escape(action.url)}" style="display:inline-block;background:#08090a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:6px;font-size:14px">${escape(action.label)}</a></p>
@@ -55,11 +55,11 @@ export function verificationEmail(input: {
   return message(
     'email_verification',
     input.to,
-    'Confirm your email for ShipLua',
+    'Confirm your email for shipLua',
     `Confirm your email, ${input.name}`,
     [
       'Confirm this address so we can send you security notices and invitations.',
-      `The link works once and expires in ${hours(input.validForMs)} hours. If you did not create a ShipLua account, ignore this email.`,
+      `The link works once and expires in ${hours(input.validForMs)} hours. If you did not create a shipLua account, ignore this email.`,
     ],
     { label: 'Confirm email', url: input.url },
   );
@@ -75,13 +75,35 @@ export function passwordResetEmail(input: {
   return message(
     'password_reset',
     input.to,
-    'Reset your ShipLua password',
+    'Reset your shipLua password',
     'Reset your password',
     [
       `Someone asked to reset the password for ${input.to}. If it was you, use the link below. It works once and expires in ${minutes} minutes.`,
       'Resetting signs you out of every device. If you did not ask for this, ignore this email; your password stays the same.',
     ],
     { label: 'Choose a new password', url: input.url },
+  );
+}
+
+export function newSignInEmail(input: {
+  to: string;
+  name: string;
+  when: Date;
+  ipAddress: string | null;
+  browser: string | null;
+  url: string;
+}) {
+  return message(
+    'new_sign_in',
+    input.to,
+    'New sign-in to your shipLua account',
+    `New sign-in, ${input.name}`,
+    [
+      `Your account was signed in from a device or network we have not seen before, at ${input.when.toUTCString()}.`,
+      `Network: ${input.ipAddress ?? 'unknown'}. Browser: ${input.browser ?? 'unknown'}.`,
+      'If this was you, there is nothing to do. If not, sign out that session and change your password now.',
+    ],
+    { label: 'Review your sessions', url: input.url },
   );
 }
 
@@ -97,8 +119,8 @@ export function invitationEmail(input: {
   return message(
     'invitation',
     input.to,
-    `${input.inviterName} invited you to ${input.orgName} on ShipLua`,
-    `Join ${input.orgName} on ShipLua`,
+    `${input.inviterName} invited you to ${input.orgName} on shipLua`,
+    `Join ${input.orgName} on shipLua`,
     [
       `${input.inviterName} invited you to join ${input.orgName} as ${/^[aeiou]/.test(role) ? 'an' : 'a'} ${role}.`,
       `Sign in or create an account with this email address to accept. The invitation expires on ${input.expiresAt.toUTCString()}.`,
@@ -128,6 +150,30 @@ export function contactEmail(input: {
   return { kind: 'contact', to: input.to, subject, text, html };
 }
 
+/** A pricing-page waitlist signup forwarded to the team inbox. The email is visitor input. */
+export function waitlistEmail(input: {
+  to: string;
+  id: string;
+  email: string;
+  plan: string;
+}): MailMessage {
+  const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+  const email = oneLine(input.email);
+  const plan = oneLine(input.plan);
+  const text = `Email: ${email}\nPlan: ${plan}\nReference: ${input.id}\n`;
+  const html = `<!doctype html><html lang="en"><body style="margin:0;padding:24px;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#18181b">
+<p style="margin:0 0 4px;font-size:13px;color:#71717a">Email</p><p style="margin:0 0 16px;font-size:15px">${escape(email)}</p>
+<p style="margin:0 0 4px;font-size:13px;color:#71717a">Plan</p><p style="margin:0 0 16px;font-size:15px">${escape(plan)}</p>
+<p style="margin:0;font-size:12px;color:#71717a">Reference ${escape(input.id)}</p></body></html>`;
+  return {
+    kind: 'waitlist',
+    to: input.to,
+    subject: `Waitlist: ${plan} · ${email}`.slice(0, 200),
+    text,
+    html,
+  };
+}
+
 // ───────────── Billing notices (to studio owners) ─────────────
 
 const day = (date: Date) =>
@@ -147,7 +193,7 @@ export function paymentFailedEmail(input: {
   return message(
     'billing',
     input.to,
-    `Payment failed for ${input.orgName} on ShipLua`,
+    `Payment failed for ${input.orgName} on shipLua`,
     'Your last payment did not go through',
     [
       `We could not charge the card for ${input.orgName}. Your plan stays on until ${day(input.graceEndsAt)} while you update it.`,
@@ -168,7 +214,7 @@ export function trialEndingEmail(input: {
   return message(
     'billing',
     input.to,
-    `Your ShipLua trial ends on ${day(input.endsAt)}`,
+    `Your shipLua trial ends on ${day(input.endsAt)}`,
     `Your ${input.planName} trial ends soon`,
     [
       `The free trial for ${input.orgName} ends on ${day(input.endsAt)}. Your card will then be charged $${input.priceUsd} a month for ${input.planName}.`,
@@ -226,15 +272,15 @@ export function lowCreditsEmail(input: {
   );
 }
 
-/** The ShipLua team approved a waitlist request: an invite only this address can use. */
+/** The shipLua team approved a waitlist request: an invite only this address can use. */
 export function betaInviteEmail(input: { to: string; name: string; url: string; expiresAt: Date }) {
   return message(
     'invitation',
     input.to,
-    'You’re invited to the ShipLua beta',
+    'You’re invited to the shipLua beta',
     `You’re in, ${input.name}`,
     [
-      'Thanks for asking to join ShipLua. Your invite is ready.',
+      'Thanks for asking to join shipLua. Your invite is ready.',
       `Create your account with this email address. The invite works once and expires on ${input.expiresAt.toUTCString()}.`,
     ],
     { label: 'Create your account', url: input.url },

@@ -1,0 +1,22 @@
+{
+  "id": "rb-luau-001",
+  "version": 1,
+  "category": "luau_scripting",
+  "difficulty": "easy",
+  "title": "Clamp a number to a range",
+  "prompt": "Write a Luau ModuleScript that returns a table with function clamp(n, minValue, maxValue).\nIt must return n constrained to [minValue, maxValue]. Assume minValue <= maxValue.\nReturn ONLY Luau code for the module (no markdown).",
+  "context": {
+    "files": {
+      "tests.luau": "local solution = require(\"./solution\")\nlocal function assertEq(a, b, msg)\n  if a ~= b then error(msg or (\"expected \" .. tostring(b) .. \" got \" .. tostring(a)), 2) end\nend\nassertEq(solution.clamp(5, 0, 10), 5)\nassertEq(solution.clamp(-1, 0, 10), 0)\nassertEq(solution.clamp(99, 0, 10), 10)\nassertEq(solution.clamp(0, 0, 0), 0)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": ["math", "basics"],
+  "created": "2026-10-28"
+}

@@ -28,4 +28,21 @@ describe('rate limiting', () => {
     expect(statuses.slice(0, 3)).toEqual([401, 401, 401]);
     expect(statuses.slice(3)).toEqual([429, 429]);
   });
+
+  it('does not reset the ingest bearer budget when unrelated cookies change', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i++) {
+      const response = await t.http.inject({
+        method: 'GET',
+        url: '/v1/ingest/ping',
+        headers: {
+          authorization: 'Bearer slk_invalid_but_constant',
+          cookie: `__Host-lf_session=unrelated-${i}`,
+        },
+      });
+      statuses.push(response.statusCode);
+    }
+    expect(statuses.slice(0, 30)).toEqual(Array(30).fill(401));
+    expect(statuses[30]).toBe(429);
+  });
 });

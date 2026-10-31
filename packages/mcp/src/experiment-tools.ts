@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { McpAnalytics, McpPlaybook, Tool } from './tools.js';
 
 const SIZING =
-  'Run time comes from the last 28 days of ShipLua SDK players and is an estimate: tests never run under a full week, and the end date is kept rather than stopping at the first good-looking day.';
+  'Run time comes from the last 28 days of shipLua SDK players and is an estimate: tests never run under a full week, and the end date is kept rather than stopping at the first good-looking day.';
 
 /** Sizing a test, and turning playbook ideas that fit the game into test outlines. Read-only. */
 export function experimentPlanningTools(

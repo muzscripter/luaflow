@@ -26,7 +26,7 @@ import { uuidv7 } from '@luaflow/security';
 import { summarizeBrowser } from './browser.js';
 
 export interface TrustOptions {
-  /** Lower-cased emails of the ShipLua team (PLATFORM_ADMIN_EMAILS). */
+  /** Lower-cased emails of the shipLua team (PLATFORM_ADMIN_EMAILS). */
   admins: readonly string[];
   clock?: () => Date;
   /** Reports one person may send per rolling day. */
@@ -76,6 +76,18 @@ export class TrustService {
   assertAdmin(user: TrustUser): void {
     if (!this.isAdmin(user)) {
       throw new AppError('not_found', NOT_FOUND);
+    }
+  }
+
+  /**
+   * Same as assertAdmin, plus the current session must have passed two-step (S-02).
+   * Missing MFA is 403 (same wording as /admin), not 404 — the allow-list already matched.
+   */
+  async assertAdminSession(user: TrustUser, sessionId: string): Promise<void> {
+    this.assertAdmin(user);
+    const session = await this.db.session.findUnique({ where: { id: sessionId } });
+    if (!session?.mfaVerifiedAt) {
+      throw new AppError('forbidden', 'Sign in with two-step verification to use admin tools.');
     }
   }
 
@@ -229,8 +241,12 @@ export class TrustService {
 
   // ───────────── Team triage ─────────────
 
-  async adminOverview(user: TrustUser, query: AdminReportsQuery): Promise<AdminTrustOverview> {
-    this.assertAdmin(user);
+  async adminOverview(
+    user: TrustUser,
+    sessionId: string,
+    query: AdminReportsQuery,
+  ): Promise<AdminTrustOverview> {
+    await this.assertAdminSession(user, sessionId);
     const statusFilter: Prisma.ProductReportWhereInput = query.status
       ? { status: query.status }
       : query.view === 'open'
@@ -273,10 +289,11 @@ export class TrustService {
 
   async updateReport(
     user: TrustUser,
+    sessionId: string,
     reportId: string,
     input: AdminReportUpdateParsed,
   ): Promise<AdminReportDto> {
-    this.assertAdmin(user);
+    await this.assertAdminSession(user, sessionId);
     const existing = await this.db.productReport.findUnique({ where: { id: reportId } });
     if (!existing) {
       throw new AppError('not_found', NOT_FOUND);
@@ -317,8 +334,12 @@ export class TrustService {
     return toAdminReport(row);
   }
 
-  async createIssue(user: TrustUser, input: KnownIssueWriteParsed): Promise<AdminKnownIssueDto> {
-    this.assertAdmin(user);
+  async createIssue(
+    user: TrustUser,
+    sessionId: string,
+    input: KnownIssueWriteParsed,
+  ): Promise<AdminKnownIssueDto> {
+    await this.assertAdminSession(user, sessionId);
     const now = this.clock();
     const row = await this.db.knownIssue.create({
       data: {
@@ -338,10 +359,11 @@ export class TrustService {
 
   async updateIssue(
     user: TrustUser,
+    sessionId: string,
     issueId: string,
     input: KnownIssueWriteParsed,
   ): Promise<AdminKnownIssueDto> {
-    this.assertAdmin(user);
+    await this.assertAdminSession(user, sessionId);
     const existing = await this.db.knownIssue.findUnique({ where: { id: issueId } });
     if (!existing) {
       throw new AppError('not_found', NOT_FOUND);
@@ -365,9 +387,10 @@ export class TrustService {
 
   async createAnnouncement(
     user: TrustUser & { id: string },
+    sessionId: string,
     input: AnnouncementWriteParsed,
   ): Promise<AnnouncementDto> {
-    this.assertAdmin(user);
+    await this.assertAdminSession(user, sessionId);
     const startsAt = input.startsAt ? new Date(input.startsAt) : this.clock();
     const endsAt = input.endsAt ? new Date(input.endsAt) : null;
     assertWindow(startsAt, endsAt);
@@ -390,10 +413,11 @@ export class TrustService {
 
   async updateAnnouncement(
     user: TrustUser,
+    sessionId: string,
     id: string,
     input: AnnouncementWriteParsed,
   ): Promise<AnnouncementDto> {
-    this.assertAdmin(user);
+    await this.assertAdminSession(user, sessionId);
     const existing = await this.db.announcement.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError('not_found', NOT_FOUND);
@@ -418,8 +442,8 @@ export class TrustService {
   }
 
   /** Takes an announcement down now. It stays in the team's list as ended. */
-  async endAnnouncement(user: TrustUser, id: string): Promise<AnnouncementDto> {
-    this.assertAdmin(user);
+  async endAnnouncement(user: TrustUser, sessionId: string, id: string): Promise<AnnouncementDto> {
+    await this.assertAdminSession(user, sessionId);
     const existing = await this.db.announcement.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError('not_found', NOT_FOUND);

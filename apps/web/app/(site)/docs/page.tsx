@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = { title: 'Getting started' };
+export const metadata: Metadata = pageMetadata('docs');
 
 export default function DocsHome() {
   return (
     <>
       <PageHeader
         eyebrow="Getting started"
-        title="Set up ShipLua in about ten minutes"
+        title="Set up shipLua in about ten minutes"
         lead="Five steps from an empty workspace to live numbers, tests and an assistant that knows your game."
       />
       <Prose className="mt-10">
@@ -24,13 +25,14 @@ export default function DocsHome() {
             not enough on its own.
           </li>
           <li>
-            <Link href="/docs/install-sdk">Install the ShipLua SDK</Link> in your game. Open the
-            experience in ShipLua, go to <strong>Integration</strong>, make a test key and play in
+            <Link href="/docs/install-sdk">Install the shipLua SDK</Link> in your game. Open the
+            experience in shipLua, go to <strong>Integration</strong>, make a test key and play in
             Studio. The page turns green when the first event arrives.
           </li>
           <li>
             <Link href="/docs/track-events">Track what matters</Link>: tutorial steps, purchases,
-            level ups and errors. Funnels, retention and monetization fill in from these events.
+            level ups and errors. <Link href="/docs/funnels">Funnels</Link>, retention and
+            monetization fill in from these events.
           </li>
           <li>
             <Link href="/docs/ab-testing">Run an A/B test</Link> or change a value for everyone with
@@ -47,15 +49,16 @@ export default function DocsHome() {
         <p>
           <strong>Roblox analytics</strong> come from Roblox&apos;s Analytics Query API. They are
           daily, cover every player and can be marked projected for the latest day.{' '}
-          <strong>ShipLua SDK</strong> numbers come from events your servers send. They arrive in
+          <strong>shipLua SDK</strong> numbers come from events your servers send. They arrive in
           seconds and cover what you choose to track. Every chart says which source it uses, and
-          ShipLua never adds the two together.
+          shipLua never adds the two together.
         </p>
 
         <Callout title="Let the assistant walk you through it">
-          Inside ShipLua, open <strong>Agent</strong> and ask “Help me set up the ShipLua SDK for
-          this experience”. It checks what is connected, tells you the next step and drafts tasks
-          for anything left. It never changes your game or publishes anything on its own.
+          Inside shipLua, open <Link href="/docs/agents">Agent</Link> and ask “Help me set up the
+          shipLua SDK for this experience”. It checks what is connected, tells you the next step and
+          drafts tasks for anything left. It never changes your game or publishes anything on its
+          own.
         </Callout>
 
         <h2>Already using Guardian?</h2>

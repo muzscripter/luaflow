@@ -21,6 +21,7 @@ export const METER_PURPOSES = [
   'assistant_run',
   'ai_review',
   'ai_fix',
+  'cli_chat',
 ] as const;
 export type MeterPurposeDto = (typeof METER_PURPOSES)[number];
 
@@ -40,8 +41,45 @@ export interface PlanDto {
 }
 
 export interface PlanLimitsDto {
-  /** Market opportunities a member can see, best first; null means all of them. */
+  /** Market opportunities a member can see in full, best first; null means all of them. */
   marketOpportunities: number | null;
+  /** Full intel (hourly, similar, charts, profile). */
+  marketIntelFull: boolean;
+  /** Games that may be compared at once; null means the API max. */
+  marketCompareSlots: number | null;
+  /** Momentum / opportunity / growth-range finder filters. */
+  marketFinderAdvanced: boolean;
+  /** Free AI-review runs that skip the studio AI credit hold. */
+  freeAuditCredits: number;
+  /** Demo overlay AI job cap; null when demo is off for this plan. */
+  demoAiJobCap: number | null;
+}
+
+/** Public plan catalog (no studio secrets). Pricing page and unlock screens use this. */
+export interface BillingCatalogDto {
+  plans: PlanDto[];
+  packs: CreditPackDto[];
+  terms: {
+    purchasedValidityDays: number;
+    promoValidityDays: number;
+    trialDays: number;
+    trialCredits: number;
+  };
+  holdEstimates: Record<MeterPurposeDto, number>;
+  /** The AI table on the pricing page, one row per benefit; built from server config. */
+  aiBenefits: AiBenefitRowDto[];
+  /** Server default for free AI-review runs on Individual; may override plan.limits. */
+  freeAuditAllowance: number;
+  /** Limited demo is available as a separate experience from Early Access. */
+  demoEnabled: boolean;
+  earlyAccess: true;
+}
+
+export interface AiBenefitRowDto {
+  key: string;
+  label: string;
+  detail: string;
+  values: Record<BillingPlanId, string>;
 }
 
 export interface CreditPackDto {
@@ -93,11 +131,15 @@ export interface BillingOverviewDto {
   metering: boolean;
   /** The next charge Stripe will make, when one is scheduled. */
   nextPayment: { date: string; amountUsd: number; reason: 'renewal' | 'trial_end' } | null;
-  /** A plan given as a gift or by the ShipLua team, while it lasts. */
+  /** A plan given as a gift or by the shipLua team, while it lasts. */
   comp: { plan: BillingPlanId; until: string; source: string } | null;
   gifts: { enabled: boolean; months: number[] };
-  /** A studio owned by the ShipLua team: no credit limits, every plan feature. */
+  /** A studio owned by the shipLua team: no credit limits, every plan feature. */
   staffAccess: boolean;
+  /** Free AI-review runs left that skip the AI credit hold. */
+  freeAudit: { remaining: number; granted: number };
+  /** Limited demo overlay active for this studio (sample caps); not Early Access. */
+  demo: boolean;
 }
 
 export interface PaymentCardDto {

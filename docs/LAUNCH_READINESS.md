@@ -1,6 +1,6 @@
 # Launch readiness
 
-Where ShipLua stands for a public beta, as of 27 October 2026. "Ready" means checked, not assumed.
+Where shipLua stands for a public beta, as of 27 October 2026. "Ready" means checked, not assumed.
 
 ## Ready
 

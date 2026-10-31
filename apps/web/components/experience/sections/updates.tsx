@@ -8,6 +8,7 @@ import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
 import { CopyBlock } from '@/components/ui/copy-field';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Panel, Tag } from '@/components/ui/misc';
 import { DraftList, gameUpdate, useTaskDrafts } from '@/components/work/task-drafts';
 import { cn } from '@/lib/cn';
@@ -58,7 +59,7 @@ export function UpdatesPage() {
       >
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-fg-2 marker:text-fg-3">
           <li>
-            Connect Roblox’s official Studio MCP and ShipLua MCP to the same agent (
+            Connect Roblox’s official Studio MCP and shipLua MCP to the same agent (
             <Link href="/docs/ai-tools" className="text-fg underline underline-offset-2">
               how
             </Link>
@@ -71,7 +72,7 @@ export function UpdatesPage() {
         </ol>
         <CopyBlock className="mt-3" value={agentUpdatePrompt(project.id)} label="Copy prompt" />
         <p className="mt-3 text-xs leading-5 text-fg-3">
-          No agent? Press “Check this place” in the ShipLua Studio plugin, so the planner knows what
+          No agent? Press “Check this place” in the shipLua Studio plugin, so the planner knows what
           the place contains. The agent reads the place but does not change it unless you ask.
         </p>
       </Panel>
@@ -89,17 +90,19 @@ function ProposedUpdates() {
   );
   if (items.length === 0) return null;
   return (
-    <Panel
+    <CollapsiblePanel
+      foldKey={`lf:proposals-folded:${org.id}:updates:${project.id}`}
       title={
-        <span className="flex items-center gap-2">
+        <span className="inline-flex items-center gap-2">
           <Sparkles aria-hidden className="size-3.5 text-brand" />
           Proposed updates
+          <span className="text-fg-3 tabular-nums">{items.length}</span>
         </span>
       }
-      description="Untick any step you do not want. Accepting creates the update, its tasks and the lead-up event."
+      description="Untick any step you do not want. Accepting creates the update, its tasks and the lead-up event. Minimize a card to keep the list short."
     >
       <DraftList items={items} />
-    </Panel>
+    </CollapsiblePanel>
   );
 }
 
@@ -115,7 +118,7 @@ function HowItsGoing() {
     >
       {!hasData || moved.length === 0 ? (
         <p className="text-sm text-fg-3">
-          No week-on-week numbers yet. Once ShipLua has two weeks of Roblox analytics for this game,
+          No week-on-week numbers yet. Once shipLua has two weeks of Roblox analytics for this game,
           what improved and what slipped shows here.
         </p>
       ) : (
@@ -128,7 +131,7 @@ function HowItsGoing() {
         </ul>
       )}
       {data?.isMock ? (
-        <p className="mt-3 text-xs text-warn">
+        <p className="mt-3 text-xs text-status-warn">
           Demo data: this game uses the demo Roblox connection.
         </p>
       ) : null}
@@ -158,7 +161,7 @@ function MetricLine({ metric }: { metric: InsightMetricDto }) {
             className={cn(
               'inline-flex items-center gap-0.5 text-xs',
               metric.trend === 'better' && 'text-ok',
-              metric.trend === 'worse' && 'text-warn',
+              metric.trend === 'worse' && 'text-status-warn',
               metric.trend !== 'better' && metric.trend !== 'worse' && 'text-fg-3',
             )}
           >
@@ -191,7 +194,7 @@ function BestTime({ orgId, projectId }: { orgId: string; projectId: string }) {
                   <span className="text-sm font-medium text-fg">
                     {utcSlot(data.recommended.weekday, data.recommended.hourUtc)}
                   </span>
-                  <Tag className={cn(data.confidence !== 'measured' && 'text-warn')}>
+                  <Tag className={cn(data.confidence !== 'measured' && 'text-status-warn')}>
                     {CONFIDENCE_LABEL[data.confidence]}
                   </Tag>
                 </div>

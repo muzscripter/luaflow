@@ -41,9 +41,9 @@ const ASK =
 const FILL =
   'Fill in the playbook checklist for this game. Read the playbook check and whatever else tells you about the game, suggest answers for the questions you have evidence for, then tell me which questions are still open and how to let you read the place.';
 
-/** For a member's own agent with Roblox's Studio MCP and ShipLua MCP connected. */
+/** For a member's own agent with Roblox's Studio MCP and shipLua MCP connected. */
 const agentFillPrompt = (projectId: string) =>
-  `Read the Roblox place I have open in Studio with the Roblox Studio MCP: its scripts, shops, rewards, saving and UI. Then, with the ShipLua MCP, call get_playbook_check for projectId ${projectId} and call suggest_playbook_answers for every unanswered question the place gives you real evidence for, with one short sentence of evidence each (script path or what you saw). Skip anything you would be guessing. I will accept or dismiss each suggestion on the game's Playbook page in ShipLua.`;
+  `Read the Roblox place I have open in Studio with the Roblox Studio MCP: its scripts, shops, rewards, saving and UI. Then, with the shipLua MCP, call get_playbook_check for projectId ${projectId} and call suggest_playbook_answers for every unanswered question the place gives you real evidence for, with one short sentence of evidence each (script path or what you saw). Skip anything you would be guessing. I will accept or dismiss each suggestion on the game's Playbook page in shipLua.`;
 
 const BAND_LABEL = {
   below: 'Below the bar',
@@ -162,7 +162,7 @@ function FillPanel({
       description={
         waiting > 0
           ? `${waiting} suggested ${waiting === 1 ? 'answer is' : 'answers are'} waiting below. They count once you accept them.`
-          : 'ShipLua suggests answers from your place’s code and the AI; you accept each one.'
+          : 'shipLua suggests answers from your place’s code and the AI; you accept each one.'
       }
       actions={
         waiting > 1 && canAnswer ? (
@@ -179,7 +179,7 @@ function FillPanel({
             {data.placeScannedAt
               ? `Your place was last checked ${new Date(data.placeScannedAt).toLocaleDateString()}. `
               : 'Your place hasn’t been checked yet. '}
-            Open it in Studio with the ShipLua plugin connected to this game and press{' '}
+            Open it in Studio with the shipLua plugin connected to this game and press{' '}
             <b className="font-medium text-fg">Check this place</b>: what the code shows (selling
             items, random rewards, saved progression) appears here as suggestions.
           </span>
@@ -187,7 +187,7 @@ function FillPanel({
         <li className="flex gap-2">
           <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
           <span>
-            <b className="font-medium text-fg">Fill in with AI</b> reads what ShipLua knows about
+            <b className="font-medium text-fg">Fill in with AI</b> reads what shipLua knows about
             the game and suggests the rest, then asks you about what it can’t tell.
           </span>
         </li>
@@ -199,7 +199,7 @@ function FillPanel({
               <span className="text-brand group-open:hidden">Show prompt</span>
             </summary>
             <p className="mt-2 text-xs text-fg-3">
-              Connect Roblox’s Studio MCP and ShipLua MCP (Operations page) to Claude Code, Cursor
+              Connect Roblox’s Studio MCP and shipLua MCP (Operations page) to Claude Code, Cursor
               or Codex, open the place in Studio, and paste this:
             </p>
             <CopyBlock
@@ -255,6 +255,20 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
           toast({
             title: 'The answer was not saved',
             description: error instanceof ApiError ? error.body.message : 'Try again.',
+            tone: 'error',
+          }),
+      },
+    );
+  const acceptSuggestion = (itemId: string, value: PlaybookAnswerValueDto) =>
+    save.mutate(
+      { itemId, answer: value },
+      {
+        onSuccess: () => toast.success('Suggestion accepted'),
+        onError: (error) =>
+          toast({
+            title: 'The answer was not saved',
+            description: error instanceof ApiError ? error.body.message : 'Try again.',
+            tone: 'error',
           }),
       },
     );
@@ -272,15 +286,33 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
         suggestion={item}
         trait={trait}
         disabled={!canAnswer}
-        onAccept={() => answer(itemId, item.answer)}
-        onDismiss={() => dismiss.mutate(itemId)}
+        onAccept={() => acceptSuggestion(itemId, item.answer)}
+        onDismiss={() =>
+          dismiss.mutate(itemId, {
+            onSuccess: () => toast.success('Suggestion dismissed'),
+            onError: (error) =>
+              toast({
+                title: 'Could not dismiss',
+                description: error instanceof ApiError ? error.body.message : 'Try again.',
+                tone: 'error',
+              }),
+          })
+        }
       />
     ) : null;
   };
   const acceptAll = async () => {
+    let accepted = 0;
     for (const item of data.suggestions) {
-      await save.mutateAsync({ itemId: item.itemId, answer: item.answer }).catch(() => null);
+      try {
+        await save.mutateAsync({ itemId: item.itemId, answer: item.answer });
+        accepted += 1;
+      } catch {
+        // Keep going; toast below reports how many landed.
+      }
     }
+    if (accepted > 0) toast.success(`Accepted ${accepted} suggestion${accepted === 1 ? '' : 's'}`);
+    else toast.error('Could not accept suggestions');
   };
 
   const fill = <FillPanel data={data} canAnswer={canAnswer} onAcceptAll={() => void acceptAll()} />;
@@ -297,7 +329,7 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
       >
         {data.measured.length === 0 ? (
           <p className="text-sm text-fg-3">
-            No measured numbers yet. Once ShipLua has 7 days of Roblox analytics for this game, they
+            No measured numbers yet. Once shipLua has 7 days of Roblox analytics for this game, they
             appear here next to the bars.
           </p>
         ) : (
@@ -321,11 +353,11 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
                     </span>
                   ) : null}
                   {signal.band ? (
-                    <Tag className={cn(signal.band === 'below' && 'text-warn')}>
+                    <Tag className={cn(signal.band === 'below' && 'text-status-warn')}>
                       {BAND_LABEL[signal.band]}
                     </Tag>
                   ) : signal.weak !== null ? (
-                    <Tag className={cn(signal.weak && 'text-warn')}>
+                    <Tag className={cn(signal.weak && 'text-status-warn')}>
                       {signal.weak ? 'Below the bar' : 'At or above the bar'}
                     </Tag>
                   ) : null}
@@ -371,7 +403,9 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
                           ))}
                         </ul>
                         {entry.verify ? (
-                          <p className="mt-2 text-xs text-warn">Check first: {entry.verify}</p>
+                          <p className="mt-2 text-xs text-status-warn">
+                            Check first: {entry.verify}
+                          </p>
                         ) : null}
                       </div>
                     ) : null}

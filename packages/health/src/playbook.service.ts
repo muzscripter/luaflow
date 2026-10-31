@@ -18,7 +18,7 @@ const KNOWN = new Set<string>(PLAYBOOK_ANSWER_IDS);
 
 /**
  * The playbook check for one game: its stored Roblox numbers and the team's answers about the
- * game, compared with @luaflow/playbook. It reads what ShipLua already stored and never asks
+ * game, compared with @luaflow/playbook. It reads what shipLua already stored and never asks
  * Roblox; ideas the team marked as not a fit are left out.
  */
 export class PlaybookService {

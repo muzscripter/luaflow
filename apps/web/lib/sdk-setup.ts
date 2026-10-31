@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, apiUrl } from './api';
 
 /*
- * ShipLua SDK setup for one experience: ingest keys and the ingestion status that drives the
+ * shipLua SDK setup for one experience: ingest keys and the ingestion status that drives the
  * Integration page. Routes: analytics/sdk/* in docs/analytics/API_ROUTES.md.
  */
 
@@ -163,7 +163,9 @@ export function apiHost(): string {
   try {
     return new URL(
       url,
-      typeof window === 'undefined' ? 'https://shiplua.com' : window.location.origin,
+      typeof window === 'undefined' || window.location.hostname === 'luaflow-web.onrender.com'
+        ? 'https://shiplua.com'
+        : window.location.origin,
     ).host;
   } catch {
     return 'shiplua.com';

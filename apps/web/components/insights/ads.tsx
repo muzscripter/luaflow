@@ -27,17 +27,17 @@ import { InsightSection } from './metrics';
 const verdictText: Record<AdVerdict, { title: string; tone: string }> = {
   lower_ad_spend: { title: 'Lower ad spend', tone: 'text-ok' },
   keep_ad_spend: { title: 'Keep the budget as it is', tone: 'text-fg' },
-  ads_carry_growth: { title: 'Ads carry growth for now', tone: 'text-warn' },
+  ads_carry_growth: { title: 'Ads carry growth for now', tone: 'text-status-warn' },
   try_small_test: { title: 'Try a small ad test', tone: 'text-accent' },
   skip_ads: { title: 'No need to pay for players yet', tone: 'text-ok' },
   collect_more_data: { title: 'Not enough players yet', tone: 'text-fg-2' },
   no_source_data: { title: 'Waiting for acquisition data', tone: 'text-fg-2' },
 };
 
-/** One colour per acquisition group: Home and organic sources from the chart scale, paid ads in amber so they stand apart. */
+/** Chart-scale colours per acquisition group. Paid ads use brand cobalt so they stay apart from Home. */
 const GROUP_COLOR: Record<AcquisitionGroup, string> = {
   home: 'var(--color-chart-1)',
-  ads: 'var(--color-warn)',
+  ads: 'var(--color-brand)',
   search: 'var(--color-chart-2)',
   charts: 'var(--color-chart-3)',
   friends: 'var(--color-chart-4)',
@@ -49,7 +49,7 @@ const pct = (share: number) => `${Math.round(share * 100)}%`;
 
 /**
  * Should the game run ads, and how much: read from where new players come from. When Home
- * recommendations already bring more players than ads, spend can come down. ShipLua has no ad
+ * recommendations already bring more players than ads, spend can come down. shipLua has no ad
  * account access: it never starts, pauses or changes a campaign, and never shows cost per
  * install or return on ad spend it cannot measure.
  */
@@ -217,7 +217,7 @@ function CampaignPlans({ project }: { project: ProjectDto }) {
         <div>
           <h3 className="text-sm font-medium text-fg">Campaign plans</h3>
           <p className="text-xs text-fg-3">
-            Entered by your team. ShipLua works out cost per play and click rate only from the
+            Entered by your team. shipLua works out cost per play and click rate only from the
             numbers you enter, and never connects to an ad account.
           </p>
         </div>

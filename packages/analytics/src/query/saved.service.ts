@@ -1,4 +1,9 @@
-import { AppError, type SaveAnalysisRequest, type SavedAnalysisDto } from '@luaflow/contracts';
+import {
+  AppError,
+  type FunnelDefinition,
+  type SaveAnalysisRequest,
+  type SavedAnalysisDto,
+} from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
@@ -87,6 +92,26 @@ export class SavedAnalysesService {
       const [dto] = await this.describe(tx, [row]);
       return dto as SavedAnalysisDto;
     });
+  }
+
+  /**
+   * The studio-wide funnel with this name: updated when it exists, else created. Funnel setup
+   * (Studio plugin, CLI, a member's AI tool) saves through this, so repeating setup never
+   * leaves two copies.
+   */
+  async upsertStudioFunnel(
+    ctx: MembershipContext,
+    projectId: string,
+    name: string,
+    definition: FunnelDefinition,
+  ): Promise<{ analysis: SavedAnalysisDto; created: boolean }> {
+    const input = { kind: 'FUNNEL' as const, name, definition, visibility: 'STUDIO' as const };
+    const existing = (await this.list(ctx, projectId)).find(
+      (item) => item.kind === 'FUNNEL' && item.visibility === 'STUDIO' && item.name === name,
+    );
+    return existing
+      ? { analysis: await this.update(ctx, projectId, existing.id, input), created: false }
+      : { analysis: await this.create(ctx, projectId, input), created: true };
   }
 
   async remove(ctx: MembershipContext, projectId: string, analysisId: string): Promise<void> {

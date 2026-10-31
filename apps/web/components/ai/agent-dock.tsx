@@ -107,10 +107,12 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
   const error = start.error ?? send.error;
   const starters = [
     ...studio.map((starter) => ({ text: starter.text, prompt: starter.prompt ?? starter.text })),
-    ...STARTERS.filter((text) => !studio.some((s) => s.text === text)).map((text) => ({
-      text,
-      prompt: text,
-    })),
+    ...(project
+      ? STARTERS.filter((text) => !studio.some((s) => s.text === text)).map((text) => ({
+          text,
+          prompt: text,
+        }))
+      : []),
   ].slice(0, 3);
 
   return (
@@ -154,7 +156,11 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
                 </Message>
               ) : (
                 <Message key={message.id} from="assistant">
-                  <AnswerText text={message.text} sources={message.run?.sources ?? null} />
+                  <AnswerText
+                    text={message.text}
+                    sources={message.run?.sources ?? null}
+                    run={message.run}
+                  />
                   <AnswerDocs docs={message.docs} />
                   <SourceList sources={message.run?.sources ?? null} />
                   {message.drafts.length > 0 ? (
@@ -183,7 +189,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
           />
           <LogoMark className="relative size-7" />
           <div className="relative">
-            <p className="text-sm font-medium text-fg">Ask ShipLua</p>
+            <p className="text-sm font-medium text-fg">Ask shipLua</p>
             <p className="mt-1 text-xs text-fg-3">
               {project ? `About ${project.name}. ` : `About ${org.name}. `}
               It reads your studio as you and only proposes changes.

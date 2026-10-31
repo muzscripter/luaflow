@@ -19,9 +19,9 @@ export const PLUGIN_FOLDERS = {
 export function installCommands(origin: string) {
   const download = `${origin}/studio/ShipLua.rbxmx`;
   return {
-    windows: `irm ${origin}/studio/install.ps1 | iex`,
+    windows: `irm ${origin}/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1`,
     mac: `curl -fsSL ${origin}/studio/install.sh | sh`,
     download,
-    agentPrompt: `Install the ShipLua Roblox Studio plugin for me: download ${download} and save it as ShipLua.rbxmx in Roblox Studio's local Plugins folder (${PLUGIN_FOLDERS.windows} on Windows, ${PLUGIN_FOLDERS.mac} on macOS; create the folder if it is missing). Do not open the file in Studio. Then tell me to restart Roblox Studio and press Connect in the ShipLua panel.`,
+    agentPrompt: `Install the shipLua Roblox Studio plugin for me: download ${download} and save it as ShipLua.rbxmx in Roblox Studio's local Plugins folder (${PLUGIN_FOLDERS.windows} on Windows, ${PLUGIN_FOLDERS.mac} on macOS; create the folder if it is missing). Do not open the file in Studio. Then tell me to restart Roblox Studio and press Connect in the shipLua panel.`,
   };
 }

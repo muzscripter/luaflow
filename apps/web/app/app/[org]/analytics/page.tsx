@@ -40,7 +40,15 @@ function AnalyticsRoute() {
         const active = items.filter((p) => p.status === 'ACTIVE');
         return active.length === 0 ? (
           <>
-            <PageHeader title="Insights" description={DESCRIPTION} />
+            <PageHeader
+              title="Insights"
+              description={DESCRIPTION}
+              help={{
+                title: 'Insights',
+                body: 'Players, retention and revenue for one experience, from Roblox analytics or the SDK. The chart says which.',
+                href: '/docs/what-shiplua-does',
+              }}
+            />
             <PageBody>
               <EmptyState
                 icon={Boxes}
@@ -75,7 +83,7 @@ function Analytics({ projects }: { projects: ProjectDto[] }) {
   // Links from AI answers say ?project=…&metric=…; older links say ?experience=….
   const requested = params.get('project') ?? params.get('experience') ?? active.project?.id;
   const metric = params.get('metric');
-  // Without a pick, start on a game ShipLua can read numbers for.
+  // Without a pick, start on a game shipLua can read numbers for.
   const project =
     projects.find((p) => p.id === requested) ??
     projects.find((p) => p.robloxUniverseId) ??
@@ -112,6 +120,11 @@ function Analytics({ projects }: { projects: ProjectDto[] }) {
       <PageHeader
         title="Insights"
         description={DESCRIPTION}
+        help={{
+          title: 'Insights',
+          body: 'Players, retention and revenue for one experience, from Roblox analytics or the SDK. The chart says which.',
+          href: '/docs/what-shiplua-does',
+        }}
         actions={projects.length > 1 ? select : null}
       />
       <PageBody className="space-y-12">

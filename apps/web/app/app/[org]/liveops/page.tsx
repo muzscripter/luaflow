@@ -6,15 +6,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
-import { QueryState } from '@/components/app/query-state';
+import { CardGridSkeleton, QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
-import { Skeleton } from '@/components/ui/misc';
 import { EventCalendar, NewEventDialog } from '@/components/work/liveops-parts';
 import { ReleaseBar } from '@/components/work/release-parts';
 import { useWorkLookups } from '@/components/work/task-parts';
 import { cn } from '@/lib/cn';
+import { progressCopy } from '@/lib/event-progress';
 import { eventWhen, eventWindow, useEvents } from '@/lib/liveops';
-import { formatDay, useTasks } from '@/lib/work';
+import { useTasks } from '@/lib/work';
 
 function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummaryDto[] }) {
   const { href } = useOrg();
@@ -38,10 +38,7 @@ function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummary
         <div className="min-w-0">
           <ReleaseBar tasks={tasks} />
           <p className="mt-1.5 text-xs text-fg-3 tabular-nums">
-            {r.total === 0
-              ? 'No prep tasks yet'
-              : `${r.done} of ${r.total} done${r.blocked ? `, ${r.blocked} blocked` : ''}${r.overdue ? `, ${r.overdue} overdue` : ''}`}
-            {event.nextDeadline ? `, next due ${formatDay(event.nextDeadline)}` : ''}
+            {progressCopy(r, event.nextDeadline)}
           </p>
         </div>
         <p
@@ -50,7 +47,7 @@ function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummary
             event.phase === 'live'
               ? 'text-fg'
               : event.phase === 'ended'
-                ? 'text-warn'
+                ? 'text-status-warn'
                 : 'text-fg-2',
           )}
         >
@@ -73,11 +70,21 @@ export default function LiveOpsPage() {
     <>
       <PageHeader
         title="LiveOps"
+        help={{
+          title: 'LiveOps',
+          body: 'Events and seasons on one calendar, with the prep tasks that have to be done before they start.',
+          href: '/docs/liveops',
+        }}
         description="Events, sales and seasons on one calendar, each with its owner, prep tasks and readiness."
         actions={<NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />}
       />
       <PageBody className="space-y-8">
-        <QueryState query={events} loading={<Skeleton className="h-64 w-full" />}>
+        <QueryState
+          query={events}
+          loading={
+            <CardGridSkeleton cards={4} className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8" />
+          }
+        >
           {(items) => {
             if (items.length === 0) {
               return (
@@ -89,7 +96,7 @@ export default function LiveOpsPage() {
                   }
                 >
                   Add your next event with its dates and owner, then link the tasks it needs.
-                  ShipLua shows how ready it is and reminds you on the Overview before it starts.
+                  shipLua shows how ready it is and reminds you on the Overview before it starts.
                 </EmptyState>
               );
             }
@@ -116,7 +123,7 @@ export default function LiveOpsPage() {
                   ),
                 )}
                 <p className="text-xs text-fg-3">
-                  Times are in your timezone. ShipLua plans events; it does not switch anything on
+                  Times are in your timezone. shipLua plans events; it does not switch anything on
                   inside your game.
                 </p>
               </>

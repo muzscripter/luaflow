@@ -7,7 +7,18 @@ import { formatCompact } from '@/lib/format';
  * scrollable) for reduced motion. Edges fade out instead of clipping.
  */
 
-function Tile({ game, hidden = false }: { game: ExampleGame; hidden?: boolean }) {
+/** Tiles in the first screenful load at once; the rest wait until they are near. */
+const EAGER_TILES = 2;
+
+function Tile({
+  game,
+  hidden = false,
+  eager = false,
+}: {
+  game: ExampleGame;
+  hidden?: boolean;
+  eager?: boolean;
+}) {
   return (
     <li className="mr-2 w-40 shrink-0 sm:w-44" aria-hidden={hidden || undefined}>
       <a
@@ -18,14 +29,14 @@ function Tile({ game, hidden = false }: { game: ExampleGame; hidden?: boolean })
         className="group block rounded-2xl p-2 transition-colors hover:bg-white/[0.04]"
       >
         <span className="block overflow-hidden rounded-xl bg-surface shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]">
-          {game.iconUrl ? (
+          {(game.iconSmallUrl ?? game.iconUrl) ? (
             // Roblox serves icons from its CDN; next/image would proxy them for no gain.
             <img
-              src={game.iconUrl}
+              src={game.iconSmallUrl ?? game.iconUrl ?? undefined}
               alt=""
-              width={512}
-              height={512}
-              loading="lazy"
+              width={256}
+              height={256}
+              loading={eager ? 'eager' : 'lazy'}
               decoding="async"
               className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
             />
@@ -48,8 +59,8 @@ export function GameMarquee({ games }: { games: ExampleGame[] }) {
   return (
     <div className="site-marquee group/marquee relative overflow-x-auto motion-safe:overflow-hidden">
       <ul className="site-marquee-track flex w-max py-2">
-        {games.map((game) => (
-          <Tile key={game.universeId} game={game} />
+        {games.map((game, index) => (
+          <Tile key={game.universeId} game={game} eager={index < EAGER_TILES} />
         ))}
         {games.map((game) => (
           <Tile key={`copy-${game.universeId}`} game={game} hidden />

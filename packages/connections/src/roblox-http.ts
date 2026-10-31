@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { canonicalScope } from './capabilities.js';
 import {
   RobloxApiError,
   type ApiKeyInfo,
@@ -20,6 +21,7 @@ export interface RobloxHttpOptions {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  allowedRedirectUris?: readonly string[];
   /** https://apis.roblox.com in production; a local fake in tests. */
   baseUrl?: string;
   /** Expected `iss` of ID tokens. */
@@ -53,7 +55,7 @@ export class RobloxHttpAdapter implements RobloxPort {
   authorizationUrl(request: AuthorizationRequest): string {
     const params = new URLSearchParams({
       client_id: this.options.clientId,
-      redirect_uri: this.options.redirectUri,
+      redirect_uri: this.callbackUri(request.redirectUri),
       scope: request.scopes.join(' '),
       response_type: 'code',
       state: request.state,
@@ -61,16 +63,28 @@ export class RobloxHttpAdapter implements RobloxPort {
       code_challenge: request.codeChallenge,
       code_challenge_method: 'S256',
     });
+    // Reconnect passes prompt=login consent select_account so Roblox shows account picker,
+    // login, and the experience/scope consent screen again (required for third-party apps).
+    // There is no documented parameter that pre-selects one universe; the person picks it there.
+    if (request.prompt) params.set('prompt', request.prompt);
     return `${this.base}/oauth/v1/authorize?${params.toString()}`;
   }
 
-  exchangeCode(code: string, codeVerifier: string): Promise<OAuthTokens> {
+  exchangeCode(code: string, codeVerifier: string, redirectUri?: string): Promise<OAuthTokens> {
     return this.tokenRequest({
       grant_type: 'authorization_code',
       code,
       code_verifier: codeVerifier,
-      redirect_uri: this.options.redirectUri,
+      redirect_uri: this.callbackUri(redirectUri),
     });
+  }
+
+  private callbackUri(override?: string): string {
+    const uri = override ?? this.options.redirectUri;
+    if (uri !== this.options.redirectUri && !this.options.allowedRedirectUris?.includes(uri)) {
+      throw new Error('OAuth callback is not allowlisted');
+    }
+    return uri;
   }
 
   refresh(refreshToken: string): Promise<OAuthTokens> {
@@ -107,25 +121,23 @@ export class RobloxHttpAdapter implements RobloxPort {
     }
   }
 
-  async grantedUniverses(accessToken: string): Promise<string[]> {
-    const body = await this.form('/oauth/v1/token/resources', { token: accessToken });
-    // Shape per the OAuth reference; parsed defensively because Roblox OAuth is beta.
-    const universes = new Set<string>();
-    const infos = (body as { resource_infos?: unknown }).resource_infos;
-    if (Array.isArray(infos)) {
-      for (const info of infos) {
-        const ids = (info as { resources?: { universe?: { ids?: unknown } } }).resources?.universe
-          ?.ids;
-        if (Array.isArray(ids)) {
-          for (const id of ids) {
-            if (typeof id === 'string' && /^\d{1,19}$/.test(id)) {
-              universes.add(id);
-            }
-          }
-        }
-      }
+  grantedUniverses(accessToken: string): Promise<string[] | 'all'> {
+    return this.form('/oauth/v1/token/resources', { token: accessToken }).then(
+      parseGrantedUniverses,
+    );
+  }
+
+  async ownerUniverses(owner: { kind: 'user' | 'group'; id: string }): Promise<string[]> {
+    if (!/^\d{1,19}$/.test(owner.id)) return [];
+    const path = owner.kind === 'group' ? 'groups' : 'users';
+    const response = await this.fetchImpl(
+      `https://games.roblox.com/v2/${path}/${owner.id}/games?accessFilter=Public&limit=50&sortOrder=Desc`,
+      { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10_000) },
+    );
+    if (!response.ok) {
+      throw new RobloxApiError(response.status, 'owner_games_failed', 'Roblox did not list games.');
     }
-    return [...universes];
+    return parseOwnerUniverses(await response.json().catch(() => null));
   }
 
   async introspectApiKey(apiKey: string): Promise<ApiKeyInfo> {
@@ -414,7 +426,7 @@ export function parseIntrospection(body: unknown): ApiKeyInfo {
     ) as unknown[];
     for (const scope of operations.length > 0 ? operations.map((op) => `${name}:${op}`) : [name]) {
       for (const universeId of universeIds) {
-        scopes.push({ scope, universeId: parseUniverseId(universeId) });
+        scopes.push({ scope: canonicalScope(scope), universeId: parseUniverseId(universeId) });
       }
     }
   }
@@ -431,6 +443,48 @@ export function parseIntrospection(body: unknown): ApiKeyInfo {
 }
 
 /**
+ * Universes selected on Roblox's OAuth consent screen (`POST /oauth/v1/token/resources`).
+ * Ids arrive as strings or numbers. `"*"` means every experience the account can grant.
+ * A resources list (`{ type: "universe", ids }`) is accepted as well as the object form.
+ */
+export function parseGrantedUniverses(body: unknown): string[] | 'all' {
+  const ids = new Set<string>();
+  let all = false;
+  const take = (value: unknown) => {
+    if (!Array.isArray(value)) return;
+    for (const id of value) {
+      if (id === '*' || id === 'all') {
+        all = true;
+        continue;
+      }
+      const text =
+        typeof id === 'number' && Number.isInteger(id)
+          ? String(id)
+          : typeof id === 'string'
+            ? id
+            : null;
+      if (text !== null && /^\d{1,19}$/.test(text)) ids.add(text);
+    }
+  };
+  const infos = (body as { resource_infos?: unknown } | null)?.resource_infos;
+  if (Array.isArray(infos)) {
+    for (const info of infos) {
+      const resources = (info as { resources?: unknown } | null)?.resources;
+      if (Array.isArray(resources)) {
+        for (const resource of resources) {
+          const entry = (resource ?? {}) as { type?: unknown; name?: unknown; ids?: unknown };
+          const type = entry.type ?? entry.name;
+          if (type === 'universe' || type === 'Universe') take(entry.ids);
+        }
+      } else if (resources && typeof resources === 'object') {
+        take((resources as { universe?: { ids?: unknown } }).universe?.ids);
+      }
+    }
+  }
+  return all ? 'all' : [...ids];
+}
+
+/**
  * A numeric universe id, or null for "every experience". Roblox reports keys whose
  * access covers all of the owner's experiences (common for group keys) with "*".
  */
@@ -444,4 +498,14 @@ export function parseOwner(value: unknown, kind: 'user' | 'group') {
   if (typeof value !== 'string') return null;
   const match = /^(?:users|groups)\/(\d{1,19})$/.exec(value);
   return match?.[1] ? { kind, id: match[1] } : null;
+}
+
+/** Universe ids from games.roblox.com/v2/{users|groups}/{id}/games. */
+export function parseOwnerUniverses(body: unknown): string[] {
+  const data = (body as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((game) => {
+    const id = (game as { id?: unknown }).id;
+    return typeof id === 'number' && Number.isInteger(id) && id > 0 ? [String(id)] : [];
+  });
 }

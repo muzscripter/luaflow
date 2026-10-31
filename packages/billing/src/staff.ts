@@ -1,7 +1,7 @@
 import type { DatabaseClient, TransactionClient } from '@luaflow/db';
 
 /**
- * Full access for the ShipLua team's own studios, without touching anyone else's limits.
+ * Full access for the shipLua team's own studios, without touching anyone else's limits.
  *
  * A person counts as staff only when every check passes: their email is on the server-side
  * allowlist (PLATFORM_ADMIN_EMAILS, never sent by the browser), that email is verified (so

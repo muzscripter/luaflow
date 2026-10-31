@@ -62,6 +62,11 @@ export default function ReleasesPage() {
     <>
       <PageHeader
         title="Updates"
+        help={{
+          title: 'Updates',
+          body: 'A named release with a date, made of the tasks that have to land with it.',
+          href: '/docs/update-planner',
+        }}
         description="Updates, event builds and milestones, each drawn as the tasks it is made of."
         actions={<NewReleaseDialog onCreated={(id) => router.push(href(`/updates/${id}`))} />}
       />
@@ -70,8 +75,8 @@ export default function ReleasesPage() {
           {(items) => {
             if (items.length === 0) {
               return (
-                <EmptyState icon={Rocket} title="No updates planned" action={<NewReleaseDialog />}>
-                  Create your next update with a target date, then add tasks to it. ShipLua shows
+                <EmptyState icon={Rocket} title="No updates planned">
+                  Create your next update with a target date, then add tasks to it. shipLua shows
                   how ready it is and what is holding it up.
                 </EmptyState>
               );

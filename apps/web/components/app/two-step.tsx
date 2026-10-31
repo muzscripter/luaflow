@@ -17,11 +17,16 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
 import { formText } from '@/lib/form';
+import { useMe } from '@/lib/queries';
 
 const MFA_KEY = ['mfa'] as const;
 
 function errorText(caught: unknown) {
-  return caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.';
+  if (!(caught instanceof ApiError)) {
+    return 'Something went wrong. Try again.';
+  }
+  const detail = caught.body.details?.[0]?.message;
+  return detail && detail !== caught.body.message ? detail : caught.body.message;
 }
 
 /** Settings panel: authenticator-app two-step sign-in and recovery codes. */
@@ -43,15 +48,27 @@ export function TwoStepSignIn() {
         ) : (
           <QueryState query={status} loading={<LoadingState />}>
             {(data) =>
-              !data.available ? (
+              // DB truth first: an enabled factor stays "On" even if the key service later goes
+              // missing (management then fails honestly). Only hide setup when unavailable.
+              data.enabled ? (
+                <>
+                  <Enabled status={data} onCodes={setCodes} />
+                  {!data.available ? (
+                    <p className="mt-3 text-sm text-fg-2">
+                      Two-step is on for this account, but the key service is not configured on this
+                      server right now (<code className="text-xs">SHIPLUA_KMS_KEYS</code>). Signing
+                      in with a code, new recovery codes, and turning it off need that service.
+                    </p>
+                  ) : null}
+                </>
+              ) : !data.available ? (
                 <p className="text-sm text-fg-2">
-                  Not available on this server yet: it has no key service configured to protect
-                  authenticator secrets.
+                  Not available on this server: the key service that protects authenticator secrets
+                  is not configured (<code className="text-xs">SHIPLUA_KMS_KEYS</code>). Two-step
+                  sign-in cannot be turned on until that is set.
                 </p>
-              ) : data.enabled ? (
-                <Enabled status={data} onCodes={setCodes} />
               ) : (
-                <Setup onCodes={setCodes} />
+                <Setup pendingSetup={data.pendingSetup} onCodes={setCodes} />
               )
             }
           </QueryState>
@@ -61,7 +78,13 @@ export function TwoStepSignIn() {
   );
 }
 
-function Setup({ onCodes }: { onCodes: (codes: string[]) => void }) {
+function Setup({
+  pendingSetup,
+  onCodes,
+}: {
+  pendingSetup: boolean;
+  onCodes: (codes: string[]) => void;
+}) {
   const { csrfToken } = useOrg();
   const queryClient = useQueryClient();
   const [enrollment, setEnrollment] = useState<MfaEnrollment | null>(null);
@@ -75,6 +98,7 @@ function Setup({ onCodes }: { onCodes: (codes: string[]) => void }) {
       setEnrollment(
         await apiFetch<MfaEnrollment>('/auth/mfa/setup', { method: 'POST', csrfToken }),
       );
+      await queryClient.invalidateQueries({ queryKey: MFA_KEY });
     } catch (caught) {
       setError(errorText(caught));
     }
@@ -92,6 +116,17 @@ function Setup({ onCodes }: { onCodes: (codes: string[]) => void }) {
         csrfToken,
         body: { code },
       });
+      queryClient.setQueryData<MfaStatus>(MFA_KEY, (current) =>
+        current
+          ? {
+              ...current,
+              enabled: true,
+              enabledAt: new Date().toISOString(),
+              recoveryCodesRemaining: result.recoveryCodes.length,
+              pendingSetup: false,
+            }
+          : current,
+      );
       await queryClient.invalidateQueries({ queryKey: MFA_KEY });
       onCodes(result.recoveryCodes);
     } catch (caught) {
@@ -103,11 +138,17 @@ function Setup({ onCodes }: { onCodes: (codes: string[]) => void }) {
   if (!enrollment) {
     return (
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-fg-2">Off. Recommended for workspace owners and admins.</p>
+        <div className="space-y-1">
+          <p className="text-sm text-fg-2">
+            {pendingSetup
+              ? 'Setup started but not finished. Enter a code from your authenticator to turn it on — until then it stays off.'
+              : 'Off. Required for workspace owners and admins.'}
+          </p>
+        </div>
         <div className="space-y-2">
           <Button variant="primary" onClick={() => void start()} disabled={pending}>
             {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-            Set up
+            {pendingSetup ? 'Continue setup' : 'Set up'}
           </Button>
           <FormError message={error} />
         </div>
@@ -121,7 +162,7 @@ function Setup({ onCodes }: { onCodes: (codes: string[]) => void }) {
       <div className="min-w-0 space-y-4">
         <ol className="list-decimal space-y-1 pl-5 text-sm text-fg-2 marker:text-fg-3">
           <li>Scan the code with an authenticator app (1Password, Authy, Google Authenticator).</li>
-          <li>Enter the 6-digit code it shows to finish.</li>
+          <li>Enter the 6-digit code it shows to finish. Two-step stays off until you do.</li>
         </ol>
         <div>
           <p className="text-xs text-fg-3">Can’t scan? Enter this key instead:</p>
@@ -164,6 +205,8 @@ function QrCode({ value }: { value: string }) {
 }
 
 function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: string[]) => void }) {
+  const me = useMe();
+  const privileged = me.data?.privilegedMfaRequired === true;
   const [mode, setMode] = useState<'idle' | 'codes' | 'disable'>('idle');
   return (
     <div className="space-y-4">
@@ -177,12 +220,13 @@ function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: stri
             <p
               className={cn(
                 'mt-0.5 text-xs',
-                status.recoveryCodesRemaining <= 3 ? 'text-warn' : 'text-fg-3',
+                status.recoveryCodesRemaining <= 3 ? 'text-status-warn' : 'text-fg-3',
               )}
             >
               {status.recoveryCodesRemaining} recovery code
               {status.recoveryCodesRemaining === 1 ? '' : 's'} left
               {status.recoveryCodesRemaining <= 3 ? '. Make new ones soon.' : ''}
+              {privileged ? ' Required while you are an owner or admin.' : ''}
             </p>
           </div>
         </div>
@@ -191,9 +235,11 @@ function Enabled({ status, onCodes }: { status: MfaStatus; onCodes: (codes: stri
             <Button size="sm" onClick={() => setMode('codes')}>
               New recovery codes
             </Button>
-            <Button size="sm" variant="danger" onClick={() => setMode('disable')}>
-              Turn off
-            </Button>
+            {privileged ? null : (
+              <Button size="sm" variant="danger" onClick={() => setMode('disable')}>
+                Turn off
+              </Button>
+            )}
           </div>
         ) : null}
       </div>
@@ -313,7 +359,7 @@ function ConfirmForm({
 
 function RecoveryCodesView({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
-  const text = `ShipLua recovery codes\nEach code works once.\n\n${codes.join('\n')}\n`;
+  const text = `shipLua recovery codes\nEach code works once.\n\n${codes.join('\n')}\n`;
 
   function download() {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -329,7 +375,8 @@ function RecoveryCodesView({ codes, onDone }: { codes: string[]; onDone: () => v
       <div>
         <p className="text-sm font-medium text-fg">Save your recovery codes</p>
         <p className="mt-1 text-sm text-fg-2">
-          If you lose your phone, each code signs you in once. They are shown only now.
+          If you lose your phone, each code signs you in once. They are shown only now. Two-step
+          sign-in is on for this account.
         </p>
       </div>
       <ul className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-md border border-line bg-bg-subtle p-4 font-mono text-sm text-fg sm:grid-cols-5">

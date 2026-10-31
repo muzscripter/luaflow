@@ -8,6 +8,7 @@ import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { exploreHref } from '@/lib/analytics';
+import { cn } from '@/lib/cn';
 import { installCommands } from '@/lib/studio';
 
 /** At most this many charts per answer, whatever the run asked for. */
@@ -115,7 +116,10 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
   if (topics.size === 0) return null;
   const game = (projectId: string | null, path = '') =>
     href(projectId ? `/experiences/${projectId}${path}` : '/experiences');
-  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const origin =
+    typeof window === 'undefined' || window.location.hostname === 'luaflow-web.onrender.com'
+      ? 'https://shiplua.com'
+      : window.location.origin;
   return (
     <div className="my-3 space-y-2">
       {[...topics].map(([topic, projectId]) => {
@@ -123,7 +127,7 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
           case 'studio_plugin': {
             const commands = installCommands(origin);
             return (
-              <SetupCard key={topic} title="ShipLua Studio plugin">
+              <SetupCard key={topic} title="shipLua Studio plugin">
                 <div className="flex flex-wrap gap-2">
                   <Button asChild size="sm" variant="primary">
                     <a href={commands.download} download>
@@ -132,7 +136,7 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
                     </a>
                   </Button>
                   <Button asChild size="sm" variant="ghost">
-                    <Link href={href('/settings?tab=studio')}>All install options</Link>
+                    <Link href={href('/download#download')}>All install options</Link>
                   </Button>
                 </div>
                 <details className="mt-2 text-xs text-fg-3">
@@ -170,13 +174,13 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
             );
           case 'shiplua_mcp':
             return (
-              <SetupCard key={topic} title="Connect your agent to ShipLua">
+              <SetupCard key={topic} title="Connect your agent to shipLua">
                 <LinkButton href={href('/operations')}>Create a token</LinkButton>
               </SetupCard>
             );
           case 'analytics_sdk':
             return (
-              <SetupCard key={topic} title="ShipLua analytics SDK">
+              <SetupCard key={topic} title="shipLua analytics SDK">
                 <LinkButton href="/docs/install-sdk">Install guide</LinkButton>
                 {projectId ? (
                   <LinkButton href={game(projectId, '/integration')}>Integration</LinkButton>
@@ -202,7 +206,14 @@ export function AnswerSetupCards({ run }: { run: ConversationRunDto | null }) {
 
 function SetupCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-md bg-bg-subtle px-3 py-2.5 hairline">
+    <div
+      className={cn(
+        'rounded-md bg-bg-subtle px-3 py-2.5 hairline transition-[box-shadow] duration-200',
+        'hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_30%,transparent),0_6px_18px_-10px_color-mix(in_srgb,var(--color-accent)_35%,transparent)]',
+        'focus-within:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_40%,transparent)]',
+        'motion-reduce:transition-none',
+      )}
+    >
       <p className="mb-2 text-xs font-medium text-fg-2">{title}</p>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>

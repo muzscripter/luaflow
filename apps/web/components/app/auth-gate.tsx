@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/queries';
+import { isTransient } from '@/lib/retry-policy';
 
 /** Renders children only for a signed-in user; otherwise sends them to log in. */
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -23,7 +24,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <div className="mx-auto max-w-md p-8">
         <ErrorState
-          title="ShipLua could not be reached"
+          title="shipLua could not be reached"
           action={
             <Button size="sm" onClick={() => void me.refetch()}>
               Try again
@@ -36,7 +37,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (!me.data) {
-    return <FullPageLoading />;
+    return isTransient(me.failureReason) ? (
+      <FullPageLoading label="Busy right now, retrying…" />
+    ) : (
+      <FullPageLoading />
+    );
   }
   return children;
 }

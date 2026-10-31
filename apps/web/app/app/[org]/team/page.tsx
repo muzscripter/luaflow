@@ -26,6 +26,7 @@ import { plural, timeAgo } from '@/lib/format';
 import { keys, useInvitations, useMe, useMembers } from '@/lib/queries';
 import { formText } from '@/lib/form';
 import { ROLES, roleLabel } from '@/lib/roles';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const label = roleLabel;
 
@@ -36,6 +37,11 @@ export default function TeamPage() {
     <>
       <PageHeader
         title="Team"
+        help={{
+          title: 'Team',
+          body: 'Each role sees and changes only what it should. Invites are links you send, not a shared password.',
+          href: '/docs/data-handling',
+        }}
         description="Who can access this studio, what each person can do, and which games they can open."
       />
       <PageBody className="space-y-6">
@@ -69,6 +75,7 @@ export default function TeamPage() {
 }
 
 function MemberRow({ member }: { member: MemberDto }) {
+  const confirm = useConfirm();
   const { org, csrfToken, can, href } = useOrg();
   const me = useMe();
   const queryClient = useQueryClient();
@@ -117,19 +124,19 @@ function MemberRow({ member }: { member: MemberDto }) {
       </div>
       <div className="flex items-center gap-2 pl-11 sm:pl-0">
         {editable ? (
-          <select
+          <Select
             aria-label={`Role for ${member.displayName}`}
             value={member.role}
             disabled={change.isPending}
             onChange={(event) => change.mutate(event.target.value as OrgRoleDto)}
-            className="h-7 rounded-md bg-bg-subtle px-2 text-xs text-fg hairline"
+            className="w-fit [&_.field-select]:h-7 [&_.field-select]:w-auto [&_.field-select]:px-2 [&_.field-select]:text-xs"
           >
             {ROLES.map((role) => (
               <option key={role.role} value={role.role}>
                 {role.label}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <span className="text-xs text-fg-2">{label(member.role)}</span>
         )}
@@ -140,9 +147,13 @@ function MemberRow({ member }: { member: MemberDto }) {
             size="sm"
             disabled={remove.isPending}
             onClick={() => {
-              if (window.confirm(`Remove ${member.displayName} from the studio?`)) {
-                remove.mutate();
-              }
+              void confirm({
+                title: `Remove ${member.displayName} from the studio?`,
+                confirmLabel: 'Remove',
+                tone: 'danger',
+              }).then((ok) => {
+                if (ok) remove.mutate();
+              });
             }}
           >
             Remove
@@ -193,18 +204,13 @@ function InviteForm() {
           />
         </Field>
         <Field label="Role" htmlFor="invite-role">
-          <select
-            id="invite-role"
-            name="role"
-            defaultValue="DEVELOPER"
-            className="h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline"
-          >
+          <Select id="invite-role" name="role" defaultValue="DEVELOPER">
             {ROLES.filter((r) => r.role !== 'OWNER').map((role) => (
               <option key={role.role} value={role.role}>
                 {role.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Button type="submit" variant="primary" className="h-9" disabled={invite.isPending}>
           {invite.isPending ? (
@@ -361,7 +367,7 @@ function InviteLinks() {
       {created ? (
         <div className="mt-4 space-y-1.5">
           <p className="text-xs text-fg-2">
-            Copy it now. ShipLua keeps only a fingerprint of the link, so it is shown once.
+            Copy it now. shipLua keeps only a fingerprint of the link, so it is shown once.
           </p>
           <CopyBlock value={created.url} label="invite link" />
         </div>

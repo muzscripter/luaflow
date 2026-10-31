@@ -41,6 +41,22 @@ async function list<T>(path: string): Promise<T[]> {
   return Array.isArray(body) ? body : (body.items ?? []);
 }
 
+/**
+ * Write/get routes wrap the entity (`{ analysis }`, `{ dashboard }`, `{ anomaly }`). Accept a bare
+ * object too so older mocks keep working.
+ */
+async function entity<T>(
+  path: string,
+  key: 'analysis' | 'dashboard' | 'anomaly',
+  init?: Parameters<typeof apiFetch<T>>[1],
+): Promise<T> {
+  const body = await apiFetch<Record<string, T> | T>(path, init);
+  if (body && typeof body === 'object' && key in body) {
+    return (body as Record<string, T>)[key] as T;
+  }
+  return body as T;
+}
+
 export const analyticsKeys = {
   all: (orgId: string, projectId: string) =>
     ['orgs', orgId, 'projects', projectId, 'analytics'] as const,
@@ -130,7 +146,7 @@ export const fetchers = {
   dashboards: (orgId: string, projectId: string) =>
     list<DashboardDto>(`${base(orgId, projectId)}/dashboards`),
   dashboard: (orgId: string, projectId: string, dashboardId: string) =>
-    apiFetch<DashboardDto>(`${base(orgId, projectId)}/dashboards/${dashboardId}`),
+    entity<DashboardDto>(`${base(orgId, projectId)}/dashboards/${dashboardId}`, 'dashboard'),
   anomalies: (orgId: string, projectId: string) =>
     list<AnomalyDto>(`${base(orgId, projectId)}/anomalies`),
   sdkStatus: (orgId: string, projectId: string) =>
@@ -243,13 +259,19 @@ export function useSaveAnalysis(orgId: string, projectId: string, csrfToken: str
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SaveAnalysisRequest) =>
-      apiFetch<SavedAnalysisDto>(`${base(orgId, projectId)}/saved`, {
+      entity<SavedAnalysisDto>(`${base(orgId, projectId)}/saved`, 'analysis', {
         method: 'POST',
         body,
         csrfToken,
       }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: analyticsKeys.saved(orgId, projectId) }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<SavedAnalysisDto[]>(
+        analyticsKeys.saved(orgId, projectId),
+        (current) =>
+          current ? [saved, ...current.filter((item) => item.id !== saved.id)] : [saved],
+      );
+      void queryClient.invalidateQueries({ queryKey: analyticsKeys.saved(orgId, projectId) });
+    },
   });
 }
 
@@ -277,8 +299,9 @@ export function useSaveDashboard(orgId: string, projectId: string, csrfToken: st
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id?: string; body: SaveDashboardRequest }) =>
-      apiFetch<DashboardDto>(
+      entity<DashboardDto>(
         id ? `${base(orgId, projectId)}/dashboards/${id}` : `${base(orgId, projectId)}/dashboards`,
+        'dashboard',
         { method: id ? 'PUT' : 'POST', body, csrfToken },
       ),
     onSuccess: (saved) => {
@@ -320,7 +343,7 @@ export function useUpdateAnomaly(orgId: string, projectId: string, csrfToken: st
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: AnomalyDto['status'] }) =>
-      apiFetch<AnomalyDto>(`${base(orgId, projectId)}/anomalies/${id}`, {
+      entity<AnomalyDto>(`${base(orgId, projectId)}/anomalies/${id}`, 'anomaly', {
         method: 'PATCH',
         body: { status },
         csrfToken,

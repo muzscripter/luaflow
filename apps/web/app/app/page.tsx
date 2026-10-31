@@ -4,8 +4,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { FullPageLoading } from '@/components/app/auth-gate';
 import { ErrorState } from '@/components/states';
-import { useMe, useOrgs } from '@/lib/queries';
+import { resolveAppLanding } from '@/lib/app-landing';
+import { isApiError, useMe, useOrgs } from '@/lib/queries';
 
+/**
+ * Post-login gate. One studio opens that studio's Home (Command Center). Several studios
+ * open the picker. Prior redesigns of `/app/[org]` looked unchanged because this always
+ * sent everyone to `/app/studios` first.
+ */
 export default function AppIndex() {
   const me = useMe();
   const orgs = useOrgs();
@@ -15,21 +21,28 @@ export default function AppIndex() {
     if (!orgs.data || !me.data) {
       return;
     }
-    if (orgs.data.length === 0) {
-      router.replace(me.data.user.onboarded ? '/app/new' : '/app/welcome');
-      return;
-    }
-    // Signing in lands on the studio list, so you pick where to go rather than being dropped
-    // into the last studio you had open.
-    router.replace('/app/studios');
+    const first = orgs.data[0]?.org;
+    router.replace(
+      resolveAppLanding({
+        orgCount: orgs.data.length,
+        ...(first ? { singleSlug: first.slug } : {}),
+        onboarded: me.data.user.onboarded,
+      }),
+    );
   }, [orgs.data, me.data, router]);
 
   if (orgs.isError) {
     return (
       <div className="mx-auto max-w-md p-8">
-        <ErrorState title="Your workspaces could not be loaded">{orgs.error.message}</ErrorState>
+        <ErrorState
+          title="Your workspaces could not be loaded"
+          requestId={isApiError(orgs.error) ? orgs.error.body.requestId : undefined}
+          onRetry={() => void orgs.refetch()}
+        >
+          {orgs.error.message}
+        </ErrorState>
       </div>
     );
   }
-  return <FullPageLoading label="Opening your studios…" />;
+  return <FullPageLoading label="Opening your workspace…" />;
 }

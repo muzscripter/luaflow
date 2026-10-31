@@ -1,0 +1,15 @@
+{
+  "id": "rb-an-006",
+  "version": 1,
+  "category": "analytics",
+  "difficulty": "easy",
+  "title": "Not statistically significant",
+  "prompt": "If a Roblox Analytics Query data point status is NotStatisticallySignificant, should a dashboard show it as a hard KPI regression without qualification?\nAnswer YES or NO.",
+  "grader": {
+    "type": "exact_answer",
+    "answer": "no",
+    "normalize": "trim_lower"
+  },
+  "tags": ["data-quality"],
+  "created": "2026-10-28"
+}

@@ -74,7 +74,29 @@ describe('two-step sign-in', () => {
       enabled: true,
       recoveryCodesRemaining: 10,
       available: true,
+      pendingSetup: false,
     });
+  });
+
+  it('reports pending setup until confirm, and keeps MFA off until then', async () => {
+    const address = `mfa-${randomUUID()}@example.com`;
+    const issued = await identity.signup(
+      { email: address, password, displayName: 'MFA User' },
+      request,
+    );
+    expect(await mfa.status(issued.user.id)).toMatchObject({
+      enabled: false,
+      pendingSetup: false,
+      available: true,
+    });
+    await mfa.beginEnrollment(issued.user.id, address);
+    expect(await mfa.status(issued.user.id)).toMatchObject({
+      enabled: false,
+      pendingSetup: true,
+    });
+    expect(await mfa.isEnabled(issued.user.id)).toBe(false);
+    const login = await identity.login({ email: address, password }, request);
+    expect('mfaRequired' in login).toBe(false);
   });
 
   it('rejects a wrong confirmation code and keeps MFA off', async () => {
@@ -89,6 +111,7 @@ describe('two-step sign-in', () => {
       'validation_failed',
     );
     expect(await mfa.isEnabled(issued.user.id)).toBe(false);
+    expect((await mfa.status(issued.user.id)).pendingSetup).toBe(true);
   });
 
   it('requires a code after the password, and a code works only once', async () => {
@@ -146,6 +169,18 @@ describe('two-step sign-in', () => {
     );
   });
 
+  it('expires a pending two-step sign-in after three minutes', async () => {
+    const { address, secret } = await enrolledUser();
+    const pending = await identity.login({ email: address, password }, request);
+    if (!('mfaRequired' in pending)) throw new Error('expected a challenge');
+    expect(pending.expiresAt.getTime() - now.getTime()).toBe(3 * 60_000);
+    now = new Date(now.getTime() + 3 * 60_000 + 1_000);
+    await expectAppError(
+      identity.completeMfaLogin(pending.challengeToken, totpCode(secret, totpStep(now)), request),
+      'unauthenticated',
+    );
+  });
+
   it('accepts each recovery code once', async () => {
     const { address, user, codes } = await enrolledUser();
     const recovery = codes[0] ?? '';
@@ -186,7 +221,11 @@ describe('two-step sign-in', () => {
       { email: `mfa-${randomUUID()}@example.com`, password, displayName: 'No KMS' },
       request,
     );
-    expect((await bare.status(issued.user.id)).available).toBe(false);
+    expect(await bare.status(issued.user.id)).toMatchObject({
+      available: false,
+      enabled: false,
+      pendingSetup: false,
+    });
     await expectAppError(
       bare.beginEnrollment(issued.user.id, issued.user.email),
       'provider_unavailable',

@@ -2,35 +2,21 @@ import type {
   InputHTMLAttributes,
   LabelHTMLAttributes,
   ReactNode,
-  SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { fieldControl } from './field-control';
 
-const control =
-  'w-full rounded-md bg-bg-subtle px-3 text-sm text-fg hairline placeholder:text-fg-3 transition-shadow focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-accent),0_0_0_3px_color-mix(in_srgb,var(--color-accent)_18%,transparent)] aria-[invalid=true]:shadow-[inset_0_0_0_1px_var(--color-danger)] disabled:opacity-60';
+export { Select } from './select';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(control, 'h-9', className)} {...props} />;
-}
-
-export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <span className={cn('relative block', className)}>
-      <select className={cn(control, 'h-9 appearance-none pr-8')} {...props} />
-      <ChevronDown
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-fg-3"
-      />
-    </span>
-  );
+  return <input className={cn(fieldControl, 'h-9', className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={cn(control, 'min-h-24 py-2 font-mono text-xs leading-5', className)}
+      className={cn(fieldControl, 'min-h-24 py-2 font-mono text-xs leading-5', className)}
       {...props}
     />
   );
@@ -45,20 +31,30 @@ export function Field({
   htmlFor,
   hint,
   error,
+  required,
   children,
 }: {
   label: string;
   htmlFor: string;
   hint?: ReactNode;
   error?: string | undefined;
+  /** Shows a clear required marker next to the label (no browser tooltip). */
+  required?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={htmlFor}>{label}</Label>
+      <Label htmlFor={htmlFor}>
+        {label}
+        {required ? (
+          <span className="ml-1 font-normal text-fg-3" aria-hidden>
+            (required)
+          </span>
+        ) : null}
+      </Label>
       {children}
       {error ? (
-        <p id={`${htmlFor}-error`} className="text-xs text-danger">
+        <p id={`${htmlFor}-error`} role="alert" className="text-xs text-danger">
           {error}
         </p>
       ) : hint ? (

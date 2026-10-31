@@ -12,7 +12,7 @@ import { LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { ToggleGroup } from '@/components/dash';
+import { ToggleGroup } from '@/components/dash/toggle-group';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/field';
@@ -29,6 +29,7 @@ export const SORT_LABEL: Record<MarketSort, string> = {
   drop: 'Players lost',
   popularity: 'Players now',
   visits: 'Visits',
+  'visits-gain': 'Visits gained',
   engagement: 'Like ratio',
   newest: 'Newest',
   discovered: 'Recently discovered',
@@ -40,6 +41,7 @@ const FILTER_LABELS: Record<string, (v: string) => string> = {
   q: (v) => `“${v}”`,
   genre: (v) => v,
   subgenre: (v) => v,
+  tag: (v) => `Theme: ${v}`,
   creator: (v) => `Creator: ${v}`,
   momentum: (v) =>
     v
@@ -598,7 +600,7 @@ function Filters({
           </div>
         </div>
         <div>
-          <p className="mb-1 text-xs text-fg-2">First discovered by ShipLua</p>
+          <p className="mb-1 text-xs text-fg-2">First discovered by shipLua</p>
           <div className="space-y-1.5">
             <Commit
               type="date"

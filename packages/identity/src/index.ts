@@ -1,8 +1,12 @@
+export { AccountErasureService, type EraseAccountInput } from './account-erasure.service.js';
+export type { GrantedConnectionRevoker } from './account-erasure.service.js';
 export {
   IdentityService,
   type IdentityServiceOptions,
   type AuthenticatedSession,
   type IssuedSession,
+  type LoginAlertNotifier,
+  type NewSignIn,
   type PendingMfa,
   type SignupGate,
 } from './identity.service.js';
@@ -28,10 +32,10 @@ export {
   type SocialSignInOptions,
 } from './social.service.js';
 export {
-  GoogleSignIn,
   OidcError,
   RobloxSignIn,
   type ExternalProfile,
   type IdentityProviderPort,
   type OidcClientOptions,
 } from './oidc.js';
+export { PasskeyService, type PasskeyOptions } from './passkey.service.js';

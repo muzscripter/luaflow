@@ -68,6 +68,10 @@ const ACTION_ROLES = {
   'liveops.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
   /** Plan advertising campaigns and record their spend and results by hand. */
   'campaign.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'ANALYST'],
+  /** Read experience funding budgets, spend, and revenue comparison. */
+  'funding.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
+  /** Allocate funding budgets and record spend for an experience (not payouts). */
+  'funding.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
   /** Set or remove the signing secret for Roblox analytics alert webhooks. */
   'analytics.webhook.manage': ['OWNER', 'ADMIN'],
   /** Create or revoke SDK ingest keys and change analytics settings for an experience. */

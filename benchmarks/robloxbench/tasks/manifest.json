@@ -1,0 +1,200 @@
+{
+  "suite": "robloxbench",
+  "version": "0.1.0",
+  "taskCount": 32,
+  "categories": ["luau_scripting", "api_qa", "bug_fix", "security", "analytics"],
+  "tasks": [
+    {
+      "id": "rb-luau-001",
+      "category": "luau_scripting",
+      "difficulty": "easy",
+      "title": "Clamp a number to a range"
+    },
+    {
+      "id": "rb-luau-002",
+      "category": "luau_scripting",
+      "difficulty": "easy",
+      "title": "Deep-ish table length of array part"
+    },
+    {
+      "id": "rb-luau-003",
+      "category": "luau_scripting",
+      "difficulty": "medium",
+      "title": "Format playtime as Hh Mm"
+    },
+    {
+      "id": "rb-luau-004",
+      "category": "luau_scripting",
+      "difficulty": "medium",
+      "title": "Weighted random pick"
+    },
+    {
+      "id": "rb-luau-005",
+      "category": "luau_scripting",
+      "difficulty": "medium",
+      "title": "Debounce by key"
+    },
+    {
+      "id": "rb-luau-006",
+      "category": "luau_scripting",
+      "difficulty": "hard",
+      "title": "Serialize a flat attribute map"
+    },
+    {
+      "id": "rb-luau-007",
+      "category": "luau_scripting",
+      "difficulty": "easy",
+      "title": "Safe percentage"
+    },
+    {
+      "id": "rb-luau-008",
+      "category": "luau_scripting",
+      "difficulty": "medium",
+      "title": "Leaderboard top-N"
+    },
+    {
+      "id": "rb-api-001",
+      "category": "api_qa",
+      "difficulty": "easy",
+      "title": "Open Cloud auth header"
+    },
+    {
+      "id": "rb-api-002",
+      "category": "api_qa",
+      "difficulty": "easy",
+      "title": "OAuth access token lifetime"
+    },
+    {
+      "id": "rb-api-003",
+      "category": "api_qa",
+      "difficulty": "medium",
+      "title": "Refresh token single-use"
+    },
+    {
+      "id": "rb-api-004",
+      "category": "api_qa",
+      "difficulty": "medium",
+      "title": "Analytics Query API nature"
+    },
+    {
+      "id": "rb-api-005",
+      "category": "api_qa",
+      "difficulty": "medium",
+      "title": "Webhook signature scheme"
+    },
+    {
+      "id": "rb-api-006",
+      "category": "api_qa",
+      "difficulty": "hard",
+      "title": "Place file download API"
+    },
+    {
+      "id": "rb-api-007",
+      "category": "api_qa",
+      "difficulty": "easy",
+      "title": "PKCE for Roblox OAuth"
+    },
+    {
+      "id": "rb-bug-001",
+      "category": "bug_fix",
+      "difficulty": "easy",
+      "title": "Off-by-one in level XP"
+    },
+    {
+      "id": "rb-bug-002",
+      "category": "bug_fix",
+      "difficulty": "medium",
+      "title": "Nil-unsafe inventory merge"
+    },
+    {
+      "id": "rb-bug-003",
+      "category": "bug_fix",
+      "difficulty": "medium",
+      "title": "Remote spam window never resets"
+    },
+    {
+      "id": "rb-bug-004",
+      "category": "bug_fix",
+      "difficulty": "hard",
+      "title": "Session lock double-acquire"
+    },
+    {
+      "id": "rb-bug-005",
+      "category": "bug_fix",
+      "difficulty": "easy",
+      "title": "Coin grant uses wrong currency key"
+    },
+    {
+      "id": "rb-sec-001",
+      "category": "security",
+      "difficulty": "easy",
+      "title": "Trust client cash RemoteEvent?"
+    },
+    {
+      "id": "rb-sec-002",
+      "category": "security",
+      "difficulty": "medium",
+      "title": "DataStore key scoping"
+    },
+    {
+      "id": "rb-sec-003",
+      "category": "security",
+      "difficulty": "medium",
+      "title": "Identify the vulnerability"
+    },
+    {
+      "id": "rb-sec-004",
+      "category": "security",
+      "difficulty": "hard",
+      "title": "Secure purchase grant checklist"
+    },
+    {
+      "id": "rb-sec-005",
+      "category": "security",
+      "difficulty": "medium",
+      "title": "Filter string for chat commands"
+    },
+    {
+      "id": "rb-sec-006",
+      "category": "security",
+      "difficulty": "easy",
+      "title": "ModuleScripts on client"
+    },
+    {
+      "id": "rb-an-001",
+      "category": "analytics",
+      "difficulty": "easy",
+      "title": "Highest crash place version"
+    },
+    {
+      "id": "rb-an-002",
+      "category": "analytics",
+      "difficulty": "medium",
+      "title": "Ignore projected points?"
+    },
+    {
+      "id": "rb-an-003",
+      "category": "analytics",
+      "difficulty": "medium",
+      "title": "Memory by server age"
+    },
+    {
+      "id": "rb-an-004",
+      "category": "analytics",
+      "difficulty": "hard",
+      "title": "Correlate OOM and memory"
+    },
+    {
+      "id": "rb-an-005",
+      "category": "analytics",
+      "difficulty": "medium",
+      "title": "Peak CCU read"
+    },
+    {
+      "id": "rb-an-006",
+      "category": "analytics",
+      "difficulty": "easy",
+      "title": "Not statistically significant"
+    }
+  ]
+}

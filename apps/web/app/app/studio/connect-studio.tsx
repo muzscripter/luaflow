@@ -11,16 +11,15 @@ import { Wordmark } from '@/components/brand';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { CodeInput } from '@/components/ui/code-input';
-import { Field } from '@/components/ui/field';
+import { Field, Select } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatStudioCode } from '@/lib/studio';
 import { keys, useMe, useOrgs } from '@/lib/queries';
 
-const selectClass = 'h-9 w-full rounded-md bg-bg-subtle px-2 text-sm text-fg hairline';
 /** Select value for "add the open game as a new experience". */
 const ADD_NEW = 'add-new';
 
-/** Approves a sign-in code shown by the ShipLua plugin in Roblox Studio. */
+/** Approves a sign-in code shown by the shipLua plugin in Roblox Studio. */
 export function ConnectStudio() {
   const params = useSearchParams();
   const me = useMe();
@@ -128,7 +127,7 @@ export function ConnectStudio() {
                 Studio is connected
               </h1>
               <p className="text-sm text-fg-2">
-                Go back to Roblox Studio. The ShipLua panel now works on {done.project} in{' '}
+                Go back to Roblox Studio. The shipLua panel now works on {done.project} in{' '}
                 {done.workspace}. You can disconnect it any time from Settings.
               </p>
               <Button asChild>
@@ -139,14 +138,14 @@ export function ConnectStudio() {
             <>
               <p className="text-2xs font-medium text-fg-3">Roblox Studio</p>
               <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight">
-                Connect the ShipLua plugin
+                Connect the shipLua plugin
               </h1>
               <p className="mt-2 text-sm text-fg-2">
                 Enter the code shown in Studio and choose which experience the plugin works on. It
                 can then check scripts and ask the assistant as you.
               </p>
               {orgs.data && allowed.length === 0 ? (
-                <p className="mt-8 text-sm text-warn">
+                <p className="mt-8 text-sm text-status-warn">
                   {orgs.data.length === 0
                     ? 'Create a workspace first, then come back to this page.'
                     : 'Your role cannot connect Studio. Ask an owner or admin to change it.'}
@@ -194,9 +193,8 @@ export function ConnectStudio() {
                   ) : null}
                   {allowed.length > 1 ? (
                     <Field label="Workspace" htmlFor="studio-org">
-                      <select
+                      <Select
                         id="studio-org"
-                        className={selectClass}
                         value={org?.org.id ?? ''}
                         onChange={(event) => {
                           setOrgId(event.target.value);
@@ -208,7 +206,7 @@ export function ConnectStudio() {
                             {item.org.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </Field>
                   ) : null}
                   {projects.data && active.length === 0 && !canAdd ? (
@@ -224,9 +222,8 @@ export function ConnectStudio() {
                     </p>
                   ) : (
                     <Field label="Experience" htmlFor="studio-project">
-                      <select
+                      <Select
                         id="studio-project"
-                        className={selectClass}
                         value={choice ?? ''}
                         onChange={(event) => setProjectId(event.target.value)}
                         disabled={!projects.data}
@@ -239,7 +236,7 @@ export function ConnectStudio() {
                             {p.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </Field>
                   )}
                   {openGame?.match ? (
@@ -248,7 +245,7 @@ export function ConnectStudio() {
                     </p>
                   ) : adding ? (
                     <p className="text-xs text-fg-3">
-                      ShipLua adds {gameName} to {org?.org.name} and connects Studio to it.
+                      shipLua adds {gameName} to {org?.org.name} and connects Studio to it.
                     </p>
                   ) : pairing.data && !pairing.data.universeId ? (
                     <p className="text-xs text-fg-3">
@@ -257,6 +254,13 @@ export function ConnectStudio() {
                     </p>
                   ) : null}
                   <FormError message={actionError} />
+                  {approve.error instanceof ApiError &&
+                  approve.error.body.code === 'plan_limit_reached' &&
+                  org ? (
+                    <Button asChild variant="secondary" size="sm">
+                      <Link href={`/app/${org.org.slug}/billing`}>Upgrade to add more games</Link>
+                    </Button>
+                  ) : null}
                   <div className="flex gap-2">
                     <Button
                       type="submit"
@@ -280,7 +284,7 @@ export function ConnectStudio() {
                     </Button>
                   </div>
                   <p className="text-xs text-fg-3">
-                    Only connect a code you started yourself. ShipLua never asks for your Roblox
+                    Only connect a code you started yourself. shipLua never asks for your Roblox
                     password or cookie.
                   </p>
                 </form>

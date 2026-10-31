@@ -2,14 +2,16 @@
 
 import type { AnalyticsAccessRowDto, ConnectionDto } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link2, Loader2, LogIn } from 'lucide-react';
+import { Link2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
+
 import { useConnections } from '@/lib/queries';
 import { useExperience } from './experience-context';
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
 const usable = (c: ConnectionDto) => c.status === 'ACTIVE' || c.status === 'DEGRADED';
 
@@ -41,16 +43,8 @@ export function ConnectRobloxAction({
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['orgs', org.id] }),
   });
-  const signIn = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: { projectId: project.id, returnTo: href('integration') },
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
-  });
-
+  const reconnect =
+    row?.state === 'missing_permission' && row.connection?.method !== 'ROBLOX_API_KEY';
   if (row?.state === 'connected') return null;
   if (row?.state === 'needs_universe') {
     return (
@@ -62,14 +56,14 @@ export function ConnectRobloxAction({
   if (!can('connection.create')) {
     return <p className="text-xs text-fg-3">An owner or admin connects Roblox for the studio.</p>;
   }
-  const error = link.error ?? signIn.error;
+  const error = link.error;
   return (
     <div className="flex flex-col items-start gap-2">
       <div className="flex flex-wrap gap-2">
         {existing ? (
           <Button
             size={size}
-            variant="primary"
+            variant={reconnect ? 'secondary' : 'primary'}
             disabled={link.isPending}
             onClick={() => link.mutate(existing.id)}
           >
@@ -81,19 +75,19 @@ export function ConnectRobloxAction({
             Use {existing.robloxOwner?.name ? `@${existing.robloxOwner.name}` : existing.label}
           </Button>
         ) : null}
-        <Button
+        <RobloxConnectButton
+          projectId={project.id}
+          returnTo={href('integration')}
           size={size}
-          variant={existing ? 'secondary' : 'primary'}
-          disabled={signIn.isPending || signIn.isSuccess}
-          onClick={() => signIn.mutate()}
-        >
-          {signIn.isPending || signIn.isSuccess ? (
-            <Loader2 className="animate-spin" aria-hidden />
-          ) : (
-            <LogIn aria-hidden />
-          )}
-          {existing ? 'Use a different Roblox account' : 'Connect with Roblox'}
-        </Button>
+          variant={!existing || reconnect ? 'primary' : 'secondary'}
+          label={
+            reconnect
+              ? 'Reconnect and select this game'
+              : existing
+                ? 'Use a different Roblox account'
+                : 'Connect with Roblox'
+          }
+        />
       </div>
       <FormError
         message={error ? (error instanceof ApiError ? error.body.message : 'Try again.') : null}

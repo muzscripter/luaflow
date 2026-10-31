@@ -1,7 +1,7 @@
 import type { InsightMetricId } from '@luaflow/contracts';
 import type { PlaybookTopicId } from './topics.js';
 
-/** One idea from the playbook, in ShipLua's words. */
+/** One idea from the playbook, in shipLua's words. */
 export interface PlaybookEntry {
   /** Stable id, used in AI citations ("playbook:<id>"). */
   id: string;

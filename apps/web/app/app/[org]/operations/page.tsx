@@ -12,15 +12,18 @@ import { AgentCards } from '@/components/ops/agent-cards';
 import { AgentCreator } from '@/components/ops/agent-creator';
 import { RunList } from '@/components/ops/run-list';
 import { RunView } from '@/components/ops/run-view';
+import { ScheduledPanel } from '@/components/ops/scheduled-panel';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Skeleton } from '@/components/ui/misc';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { useAgentRuns, useAgents } from '@/lib/agents';
-import { cn } from '@/lib/cn';
 
 const TABS = [
   { value: 'agents', label: 'Agents' },
+  { value: 'scheduled', label: 'Scheduled' },
   { value: 'runs', label: 'Runs' },
   { value: 'approvals', label: 'Approvals' },
   { value: 'chat', label: 'Assistant' },
@@ -33,7 +36,8 @@ function OperationsView() {
   const pathname = usePathname();
   const params = useSearchParams();
   // Old links to the Ask tab open the assistant.
-  const requested = params.get('tab') === 'ask' ? 'chat' : params.get('tab');
+  const raw = params.get('tab');
+  const requested = raw === 'ask' ? 'chat' : raw;
   const tab: Tab = TABS.find((t) => t.value === requested)?.value ?? 'agents';
   const runId = params.get('run') ?? undefined;
   const chat = params.get('c') ?? undefined;
@@ -59,56 +63,35 @@ function OperationsView() {
     <>
       <PageHeader
         title="Agents and approvals"
-        description="Agents and an assistant that read your studio and say what needs a person. They can propose tasks and plans; nothing happens until someone approves it."
-        actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
-        meta={
-          agents.data?.model && provider === 'anthropic' ? (
-            <span className="font-mono">Runs on {agents.data.model}</span>
-          ) : null
+        description={
+          <>
+            Agents and an assistant that read your studio and say what needs a person. They can
+            propose tasks and plans; nothing happens until someone approves it.
+          </>
         }
+        help={{
+          title: 'Agents and approvals',
+          body: 'Agents read what you allow and propose changes. A person approves every task or plan before it exists. Scheduled runs live on the Scheduled tab.',
+          href: '/docs/agents',
+        }}
+        actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
       />
       <PageBody className="space-y-4">
         {provider === 'off' ? <AiUnavailable reason="server" /> : null}
-        <div
-          role="tablist"
-          aria-label="Section"
-          className="inline-flex h-9 rounded-md bg-bg-subtle p-0.5 hairline"
-        >
-          {TABS.map((option) => {
-            const count =
-              option.value === 'approvals' && pending.length > 0 ? pending.length : null;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="tab"
-                aria-selected={tab === option.value}
-                onClick={() => go({ tab: option.value, run: null, c: null })}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-[5px] px-3 text-sm text-fg-3 hover:text-fg',
-                  tab === option.value && 'bg-surface-3 text-fg',
-                )}
-              >
-                {option.label}
-                {count ? (
-                  <span className="rounded-sm bg-accent/[0.15] px-1 font-mono text-2xs text-fg tabular-nums">
-                    {count}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          tabs={TABS.map((option) => ({
+            ...option,
+            count: option.value === 'approvals' ? pending.length : null,
+          }))}
+          value={tab}
+          onChange={(next) => go({ tab: next, run: null, c: null })}
+        />
 
         {tab === 'agents' ? (
           <QueryState query={agents} loading={<Skeleton className="h-48 w-full" />}>
             {({ items }) =>
               items.length === 0 ? (
-                <EmptyState
-                  icon={Bot}
-                  title="No agents yet"
-                  action={can('agent.manage') ? <AgentCreator /> : undefined}
-                >
+                <EmptyState icon={Bot} title="No agents yet">
                   An agent reads what you allow, on the schedule you pick, acting with your role and
                   never more. Start with a studio watcher or an update guard.
                 </EmptyState>
@@ -122,6 +105,8 @@ function OperationsView() {
             }
           </QueryState>
         ) : null}
+
+        {tab === 'scheduled' ? <ScheduledPanel /> : null}
 
         {tab === 'runs' ? (
           runId ? (
@@ -149,14 +134,22 @@ function OperationsView() {
               accepts or dismisses them.
             </EmptyState>
           ) : (
-            <section className="rounded-lg bg-surface p-4 hairline">
-              <p className="mb-3 text-xs text-fg-3">
-                {can('task.write')
-                  ? 'Accept a proposal to add it to the board as your task, or dismiss it.'
-                  : 'Someone who can create tasks decides on these.'}
-              </p>
+            <CollapsiblePanel
+              foldKey={`lf:proposals-folded:${org.id}:approvals`}
+              title={
+                <span className="inline-flex items-center gap-2">
+                  Proposed by AI
+                  <span className="text-fg-3 tabular-nums">{pending.length}</span>
+                </span>
+              }
+              description={
+                can('task.write')
+                  ? 'Accept a proposal to add it to the board as your task, or dismiss it. Minimize a card to keep the list short.'
+                  : 'Someone who can create tasks decides on these.'
+              }
+            >
               <DraftList items={pending} />
-            </section>
+            </CollapsiblePanel>
           )
         ) : null}
 

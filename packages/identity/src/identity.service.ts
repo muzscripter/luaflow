@@ -1,6 +1,7 @@
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
+  MFA_CHALLENGE_TTL_MS,
   type LoginRequest,
   type SessionSummary,
   type SignupRequest,
@@ -8,6 +9,7 @@ import {
 import {
   isUniqueViolation,
   type DatabaseClient,
+  type Prisma,
   type TransactionClient,
   type User,
 } from '@luaflow/db';
@@ -20,6 +22,7 @@ import {
   validatePasswordStrength,
   verifyPasswordOrDummy,
 } from '@luaflow/security';
+import { banSubjects, deviceKeyFromId, findActiveBan, type BanKind } from './access-ban.js';
 import { systemClock, type Clock } from './clock.js';
 import { toSessionSummary } from './mappers.js';
 import type { SecondFactor } from './mfa.service.js';
@@ -35,7 +38,19 @@ export interface IdentityServiceOptions {
   mfaChallengeTtlMs?: number;
   /** Decides whether a new account may be created (invite-only sign-up, referrals). */
   signupGate?: SignupGate;
+  /** Told after a sign-in from a browser and network this account has not used before. */
+  loginAlerts?: LoginAlertNotifier;
   clock?: Clock;
+}
+
+export interface NewSignIn {
+  at: Date;
+  ipAddress: string | null;
+  userAgent: string | null;
+}
+
+export interface LoginAlertNotifier {
+  newDevice(user: User, signIn: NewSignIn): Promise<void>;
 }
 
 /**
@@ -102,6 +117,7 @@ export class IdentityService {
         { path: 'password', message: strength.reason },
       ]);
     }
+    await this.assertSignupAllowed(input.email, request);
     const passwordHash = await hashPassword(input.password);
     const userId = uuidv7();
     try {
@@ -142,6 +158,7 @@ export class IdentityService {
   }
 
   async login(input: LoginRequest, request: RequestMeta): Promise<IssuedSession | PendingMfa> {
+    await this.assertNetworkAllowed(request);
     const now = this.clock();
     const user = await this.db.user.findUnique({
       where: { email: input.email },
@@ -238,7 +255,9 @@ export class IdentityService {
   private async issueMfaChallenge(user: User, request: RequestMeta): Promise<PendingMfa> {
     const now = this.clock();
     const token = generateToken(32);
-    const expiresAt = new Date(now.getTime() + (this.options.mfaChallengeTtlMs ?? 5 * 60_000));
+    const expiresAt = new Date(
+      now.getTime() + (this.options.mfaChallengeTtlMs ?? MFA_CHALLENGE_TTL_MS),
+    );
     await this.db.$transaction(async (tx) => {
       // The password was right, so the failure counter resets here as for a full login.
       await tx.user.update({
@@ -272,7 +291,8 @@ export class IdentityService {
     request: RequestMeta,
     mfaMethod: string | null,
   ): Promise<IssuedSession> {
-    return this.db.$transaction(async (tx) => {
+    await this.assertNetworkAllowed(request);
+    const issued = await this.db.$transaction(async (tx) => {
       const fresh = await tx.user.update({
         where: { id: userId },
         data: { failedLoginCount: 0, lockedUntil: null },
@@ -280,6 +300,10 @@ export class IdentityService {
       if (fresh.deletedAt !== null || fresh.status !== 'ACTIVE') {
         throw new AppError('unauthenticated', INVALID_CREDENTIALS);
       }
+      if (await findActiveBan(tx, this.clock(), [{ kind: 'ACCOUNT', subject: userId }])) {
+        throw new AppError('unauthenticated', INVALID_CREDENTIALS);
+      }
+      const newDevice = await this.isNewDevice(tx, userId, request);
       const issued = await this.createSession(tx, fresh, request, mfaMethod !== null);
       await this.audit.record(
         {
@@ -292,18 +316,50 @@ export class IdentityService {
         },
         tx,
       );
-      return issued;
+      return { issued, newDevice };
     });
+    if (issued.newDevice && this.options.loginAlerts) {
+      // Best effort: a mail outage must not block sign-in.
+      this.options.loginAlerts
+        .newDevice(issued.issued.user, {
+          at: this.clock(),
+          ipAddress: request.ipAddress ?? null,
+          userAgent: request.userAgent?.slice(0, 200) ?? null,
+        })
+        .catch(() => undefined);
+    }
+    return issued.issued;
   }
 
   /**
-   * Signs in a user who proved who they are with Roblox or Google. Accounts with a second factor
+   * True when the account has signed in before, but never from this browser nor this network.
+   * The very first sign-in is not "new": there is nothing to compare it with.
+   */
+  private async isNewDevice(
+    tx: TransactionClient,
+    userId: string,
+    request: RequestMeta,
+  ): Promise<boolean> {
+    const previous = await tx.session.count({ where: { userId } });
+    if (previous === 0) return false;
+    const deviceKey = deviceKeyFromId(request.deviceId);
+    const known: Prisma.SessionWhereInput[] = [];
+    if (deviceKey) known.push({ deviceKey });
+    if (request.ipAddress) known.push({ ipAddress: request.ipAddress });
+    if (known.length === 0) return false;
+    const seen = await tx.session.count({ where: { userId, OR: known } });
+    return seen === 0;
+  }
+
+  /**
+   * Signs in a user who proved who they are with Roblox. Accounts with a second factor
    * still get a challenge first, exactly as after a password.
    */
   async signInVerifiedUser(
     userId: string,
     request: RequestMeta,
   ): Promise<IssuedSession | PendingMfa> {
+    await this.assertNetworkAllowed(request);
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (!user || user.deletedAt !== null || user.status !== 'ACTIVE') {
       throw new AppError('unauthenticated', 'This account cannot sign in.');
@@ -316,7 +372,15 @@ export class IdentityService {
   }
 
   /**
-   * Creates an account without a password, linked to a Roblox or Google identity, and signs it
+   * Signs in a user who proved who they are with a passkey. The passkey checked user
+   * verification (PIN or biometrics) on the device, so it counts as a second factor too.
+   */
+  async signInWithPasskey(userId: string, request: RequestMeta): Promise<IssuedSession> {
+    return this.completeLogin(userId, request, 'passkey');
+  }
+
+  /**
+   * Creates an account without a password, linked to a Roblox identity, and signs it
    * in. A duplicate email is a conflict; a duplicate identity is "identity_in_use".
    */
   async createLinkedAccount(
@@ -324,11 +388,12 @@ export class IdentityService {
       email: string;
       displayName: string;
       emailVerified: boolean;
-      identity: { provider: 'ROBLOX' | 'GOOGLE'; subject: string; label: string | null };
+      identity: { provider: 'ROBLOX'; subject: string; label: string | null };
       accessCode?: string | null;
     },
     request: RequestMeta,
   ): Promise<IssuedSession> {
+    await this.assertSignupAllowed(input.email, request);
     const now = this.clock();
     const userId = uuidv7();
     try {
@@ -374,7 +439,7 @@ export class IdentityService {
         throw new AppError('conflict', 'An account with this email already exists.');
       }
       if (isUniqueViolation(error, 'subject')) {
-        throw new AppError('conflict', 'That account is already connected to a ShipLua user.', [
+        throw new AppError('conflict', 'That account is already connected to a shipLua user.', [
           { path: 'identity', message: 'identity_in_use' },
         ]);
       }
@@ -383,7 +448,10 @@ export class IdentityService {
   }
 
   /** Resolves a cookie token to an active session, or null. Never throws for bad tokens. */
-  async authenticate(token: string | undefined): Promise<AuthenticatedSession | null> {
+  async authenticate(
+    token: string | undefined,
+    request: RequestMeta = {},
+  ): Promise<AuthenticatedSession | null> {
     if (!token || token.length < 32 || token.length > 128) {
       return null;
     }
@@ -405,6 +473,23 @@ export class IdentityService {
     }
     const { user } = session;
     if (user.deletedAt !== null || user.status !== 'ACTIVE') {
+      return null;
+    }
+    const banned = await findActiveBan(
+      this.db,
+      now,
+      banSubjects({
+        userId: user.id,
+        ips: [request.ipAddress, session.ipAddress],
+        deviceIds: [request.deviceId],
+        deviceKeys: [session.deviceKey],
+      }),
+    );
+    if (banned) {
+      await this.db.session.updateMany({
+        where: { id: session.id, revokedAt: null },
+        data: { revokedAt: now, revokedReason: 'access_ban' },
+      });
       return null;
     }
     if (now.getTime() - session.lastSeenAt.getTime() > LAST_SEEN_WRITE_INTERVAL_MS) {
@@ -510,9 +595,40 @@ export class IdentityService {
         expiresAt,
         ipAddress: request.ipAddress ?? null,
         userAgent: request.userAgent?.slice(0, 512) ?? null,
+        deviceKey: deviceKeyFromId(request.deviceId),
         mfaVerifiedAt: mfaVerified ? now : null,
       },
     });
     return { user, sessionId: session.id, token, csrfToken: deriveCsrfToken(token), expiresAt };
+  }
+
+  /** IP and browser bans. Account bans stay on the same message as a wrong password. */
+  private async assertNetworkAllowed(request: RequestMeta): Promise<void> {
+    const kind = await this.networkBan(request);
+    if (kind === 'IP') {
+      throw new AppError('forbidden', 'Sign-in from this network is not allowed.');
+    }
+    if (kind === 'DEVICE') {
+      throw new AppError('forbidden', 'Sign-in from this browser is not allowed.');
+    }
+  }
+
+  private async assertSignupAllowed(email: string, request: RequestMeta): Promise<void> {
+    await this.assertNetworkAllowed(request);
+    const banned = await findActiveBan(this.db, this.clock(), banSubjects({ email }));
+    if (banned) {
+      throw new AppError('forbidden', 'An account cannot be created for this email.');
+    }
+  }
+
+  private async networkBan(
+    request: RequestMeta,
+  ): Promise<Extract<BanKind, 'IP' | 'DEVICE'> | null> {
+    const banned = await findActiveBan(
+      this.db,
+      this.clock(),
+      banSubjects({ ips: [request.ipAddress], deviceIds: [request.deviceId] }),
+    );
+    return banned?.kind === 'IP' || banned?.kind === 'DEVICE' ? banned.kind : null;
   }
 }

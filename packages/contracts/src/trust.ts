@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { IdSchema } from './common.js';
 
 // Trust and feedback: in-app reports from signed-in people, the public list of known issues, and
-// announcements. Known issues and announcements are written by the ShipLua team (platform admins).
+// announcements. Known issues and announcements are written by the shipLua team (platform admins).
 
 const PlainLine = (max: number, message: string) =>
   z
@@ -292,13 +292,18 @@ export const TrustIdParamsSchema = z.object({ id: IdSchema }).strict();
 export const InboxKindSchema = z.enum([
   'WELCOME',
   'ANNOUNCEMENT',
-  'CHANGELOG',
   'REPORT',
   'INVITATION',
   /** A task someone else assigned to you, in one of your studios. */
   'ASSIGNED',
   /** A game number moved far from its usual range, with what happened around it. */
   'ALERT',
+  /** Credits or a plan the team or a gift added. */
+  'GIFT',
+  /** A note from the shipLua team to this person. */
+  'ADMIN',
+  /** shipLua found a game: in Roblox Studio, through an AI tool, or from a Roblox connection. */
+  'GAME',
 ]);
 export type InboxKindDto = z.infer<typeof InboxKindSchema>;
 
@@ -371,3 +376,21 @@ export const InboxMarkRequestSchema = z
     message: 'Say whether to mark read or archived',
   });
 export type InboxMarkRequest = z.infer<typeof InboxMarkRequestSchema>;
+
+/** Product release notes. Read state is separate from the inbox so it does not affect the badge. */
+export const WhatsNewItemSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  changes: z.array(z.object({ tag: z.string(), text: z.string() })),
+  createdAt: z.iso.datetime(),
+  read: z.boolean(),
+});
+export type WhatsNewItem = z.infer<typeof WhatsNewItemSchema>;
+
+export const WhatsNewResponseSchema = z.object({
+  items: z.array(WhatsNewItemSchema),
+  unread: z.number().int().nonnegative(),
+});
+export type WhatsNewResponse = z.infer<typeof WhatsNewResponseSchema>;

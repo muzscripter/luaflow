@@ -1,4 +1,10 @@
 import {
+  assertMarketEntitled,
+  finderUsesAdvanced,
+  marketUnlock,
+  type BillingService,
+} from '@luaflow/billing';
+import {
   MarketCompareQuerySchema,
   MarketDiscoverQuerySchema,
   MarketFinderQuerySchema,
@@ -8,6 +14,7 @@ import {
   MarketRobloxSearchQuerySchema,
   MarketStudioParamsSchema,
   MarketStudiosQuerySchema,
+  MarketUnlockQuerySchema,
   TrackMarketGameRequestSchema,
   type MarketCompareResponse,
   type MarketDiscoverQuery,
@@ -22,14 +29,16 @@ import {
   type MarketOpportunitiesResponse,
   type MarketQuery,
   type MarketResponse,
+  type MarketTrendInsights,
   type MarketRobloxSearchQuery,
   type MarketRobloxSearchResponse,
   type MarketStudioDetailDto,
   type MarketStudiosQuery,
   type MarketStudiosResponse,
+  type MarketUnlockDto,
+  type MarketUnlockQuery,
   type TrackMarketGameRequest,
 } from '@luaflow/contracts';
-import type { BillingService } from '@luaflow/billing';
 import type { MarketDiscoveryService, MarketLookupService, MarketService } from '@luaflow/market';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
@@ -43,6 +52,7 @@ import { limitOpportunities } from './opportunity-limit.js';
 /**
  * Market: public numbers for tracked Roblox games. Global data, not tied to a studio, so any
  * signed-in person can read it; nothing here reads or reveals a studio's own analytics.
+ * Plan locks are enforced here — locked scores and series never leave the server.
  */
 @Controller('market')
 export class MarketController {
@@ -89,6 +99,11 @@ export class MarketController {
     return this.lookup.search(query.q);
   }
 
+  @Get('trend-insights')
+  trendInsights(@Auth() _auth: RequestAuth): Promise<MarketTrendInsights> {
+    return this.market.trendInsights();
+  }
+
   @Get('discover')
   discover(
     @Auth() _auth: RequestAuth,
@@ -98,10 +113,14 @@ export class MarketController {
   }
 
   @Get('finder')
-  finder(
-    @Auth() _auth: RequestAuth,
+  async finder(
+    @Auth() auth: RequestAuth,
     @Query(new ZodValidationPipe(MarketFinderQuerySchema)) query: MarketFinderQuery,
   ): Promise<MarketFinderResponse> {
+    const { limits } = await this.billing.limitsForUser(auth.user.id);
+    if (finderUsesAdvanced(query) && !limits.marketFinderAdvanced) {
+      assertMarketEntitled(limits, 'market.finder.advanced');
+    }
     return this.discovery.finder(query);
   }
 
@@ -127,19 +146,61 @@ export class MarketController {
     return limitOpportunities(result, limits.marketOpportunities);
   }
 
-  @Get('intel/:universeId')
-  intel(
+  /** Access screen copy for a locked Market feature (no sensitive rows). */
+  @Get('unlock')
+  unlock(
     @Auth() _auth: RequestAuth,
+    @Query(new ZodValidationPipe(MarketUnlockQuerySchema)) query: MarketUnlockQuery,
+  ): MarketUnlockDto {
+    return marketUnlock(query.feature);
+  }
+
+  @Get('intel/:universeId')
+  async intel(
+    @Auth() auth: RequestAuth,
     @Param(new ZodValidationPipe(MarketGameParamsSchema)) params: { universeId: string },
   ): Promise<MarketIntelDto> {
-    return this.discovery.intel(params.universeId);
+    const [{ limits }, full] = await Promise.all([
+      this.billing.limitsForUser(auth.user.id),
+      this.discovery.intel(params.universeId),
+    ]);
+    if (limits.marketIntelFull) return { ...full, locked: null };
+    // Summary only: strip fields that would leak paid intel (hourly, scores, peers, charts, estimates).
+    return {
+      ...full,
+      hourly: [],
+      parts: [],
+      confidence: null,
+      reasons: [],
+      similar: [],
+      similarSource: 'none',
+      charts: [],
+      profile: {
+        robloxUrl: full.profile.robloxUrl,
+        communityUrl: full.profile.communityUrl,
+        communityMembers: null,
+        links: [],
+        passes: null,
+        profiledAt: full.profile.profiledAt,
+        estimates: {
+          visitMinutes: null,
+          visitBasis: null,
+          visitsPerDay: null,
+          favoritesPer1kVisits: null,
+          topEarningRank: null,
+        },
+      },
+      locked: { depth: 'summary', unlock: marketUnlock('market.intel.full') },
+    };
   }
 
   @Get('compare')
-  compare(
-    @Auth() _auth: RequestAuth,
+  async compare(
+    @Auth() auth: RequestAuth,
     @Query(new ZodValidationPipe(MarketCompareQuerySchema)) query: { ids: string[] },
   ): Promise<MarketCompareResponse> {
+    const { limits } = await this.billing.limitsForUser(auth.user.id);
+    assertMarketEntitled(limits, 'market.compare', { compareCount: query.ids.length });
     return this.discovery.compare(query.ids);
   }
 

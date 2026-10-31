@@ -1,5 +1,7 @@
--- Talks to the ShipLua API with HttpService. Studio asks you to allow the domain the first time.
+-- Talks to the shipLua API with HttpService. Studio asks you to allow the domain the first time.
 local HttpService = game:GetService("HttpService")
+
+local Config = require(script.Parent.Config)
 
 local Api = {}
 Api.__index = Api
@@ -26,9 +28,9 @@ local function messageFrom(status: number, body: any): string
 		return body.message
 	end
 	if status == 0 then
-		return "ShipLua could not be reached. Check your internet connection and that Studio may use HTTP for this plugin."
+		return "shipLua could not be reached. Check your internet connection and that Studio may use HTTP for this plugin."
 	end
-	return "ShipLua answered with an error (" .. tostring(status) .. ")."
+	return "shipLua answered with an error (" .. tostring(status) .. ")."
 end
 
 -- method: "GET" | "POST" | "DELETE". `raw` sends the body as a gzip-compressed octet stream.
@@ -37,6 +39,8 @@ function Api:request(method: string, path: string, body: any?, raw: boolean?): R
 	local token = self.getToken()
 	if token then
 		headers.Authorization = "Bearer " .. token
+		-- Lets the dashboard show which plugin version each Studio runs.
+		headers["x-shiplua-plugin"] = Config.version
 	end
 	local options: { [string]: any } = {
 		Url = self.baseUrl .. "/v1" .. path,
@@ -59,7 +63,7 @@ function Api:request(method: string, path: string, body: any?, raw: boolean?): R
 	if not sent then
 		local text = tostring(result)
 		if string.find(text, "Http requests", 1, true) or string.find(text, "permission", 1, true) then
-			return { ok = false, status = 0, body = nil, message = "Allow HTTP requests for the ShipLua plugin when Studio asks, then try again." }
+			return { ok = false, status = 0, body = nil, message = "Allow HTTP requests for the shipLua plugin when Studio asks, then try again." }
 		end
 		return { ok = false, status = 0, body = nil, message = messageFrom(0, nil) }
 	end

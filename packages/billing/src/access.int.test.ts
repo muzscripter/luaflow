@@ -2,7 +2,7 @@ import { AuditLogService } from '@luaflow/audit-log';
 import { AppError } from '@luaflow/contracts';
 import { createPrismaClient, withTenant } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccessService, INVITE_ONLY_FLAG, REFERRAL_RULES } from './access.js';
 import { PlatformOpsService } from './admin-ops.service.js';
 import { PlatformAdminService, type PlatformAdmin } from './admin.service.js';
@@ -32,6 +32,7 @@ const fakeStripe: StripePort = {
   createCheckoutSession: () =>
     Promise.resolve({ id: 'cs_1', url: 'https://checkout.stripe.com/x' }),
   createPortalSession: () => Promise.resolve({ url: 'https://billing.stripe.com/x' }),
+  changeSubscriptionPlan: () => Promise.reject(new Error('not used here')),
   cancelSubscription: ({ subscription, atPeriodEnd }) => {
     stripeCalls.push(`cancel:${subscription}:${atPeriodEnd}`);
     return Promise.resolve({
@@ -62,6 +63,14 @@ const adminService = new PlatformAdminService(db, audit, credits, {
   clock,
 });
 const admin: PlatformAdmin = { userId: uuidv7(), email: 'admin@shiplua.test' };
+
+beforeEach(async () => {
+  await db.featureFlag.upsert({
+    where: { key: INVITE_ONLY_FLAG },
+    create: { key: INVITE_ONLY_FLAG, enabled: false },
+    update: { enabled: false },
+  });
+});
 
 afterEach(async () => {
   await db.featureFlag.deleteMany({ where: { key: INVITE_ONLY_FLAG } });
@@ -125,22 +134,27 @@ describe('Invite-only sign-up', () => {
     expect(await errorCode(signUp(email(), 'INV-NOPE-NOPE'))).toBe('validation_failed');
   });
 
-  it('needs an invite, a referral code or a studio invitation while it is on', async () => {
+  it('requires an unused invite and refuses studio-invitation bypasses', async () => {
     await adminService.setInviteOnly(admin, { enabled: true, reason: 'Closed beta for now' });
     const blocked = email();
     expect(await errorCode(signUp(blocked, null))).toBe('forbidden');
     // The refused account was rolled back with the transaction.
     expect(await db.user.findUnique({ where: { email: blocked } })).toBeNull();
 
-    const { code, link } = await adminService.createAccessInvite(admin, {
-      label: 'Two testers',
+    const { id, code, link } = await adminService.createAccessInvite(admin, {
+      label: 'One tester',
       email: null,
-      maxUses: 2,
+      maxUses: 1,
       expiresInDays: 7,
     });
+    expect(code).toMatch(/^INV-[A-HJ-NP-Z2-9]{32}$/);
+    // The preview shown to admins must not reduce the unknown part below 128 bits.
+    const invite = await db.accessInvite.findUniqueOrThrow({ where: { id } });
+    const disclosed = invite.prefix.replace(/^INV-/, '').length;
+    expect((code.slice(4).length - disclosed) * 5).toBeGreaterThanOrEqual(128);
+    expect(code.length).toBeLessThanOrEqual(40);
     expect(link).toBe(`http://app.test/signup?invite=${code}`);
     expect(await errorCode(signUp(email(), code.toLowerCase()))).toBe('ok');
-    expect(await errorCode(signUp(email(), code))).toBe('ok');
     expect(await errorCode(signUp(email(), code))).toBe('validation_failed');
 
     // An invite for one email works only for that email.
@@ -164,7 +178,7 @@ describe('Invite-only sign-up', () => {
     await adminService.revokeAccessInvite(admin, revoked.id);
     expect(await errorCode(signUp(email(), revoked.code))).toBe('validation_failed');
 
-    // People a studio invited by email can always join.
+    // A studio invitation alone does not authorize a new account.
     const invitedEmail = email();
     const inviter = await signUp(
       email(),
@@ -189,7 +203,124 @@ describe('Invite-only sign-up', () => {
         expiresAt: new Date(now.getTime() + 86_400_000),
       },
     });
-    expect(await errorCode(signUp(invitedEmail, null))).toBe('ok');
+    expect(await errorCode(signUp(invitedEmail, null))).toBe('forbidden');
+  });
+});
+
+describe('Single-use invite enforcement', () => {
+  const invite = () =>
+    adminService.createAccessInvite(admin, {
+      label: 'Single use',
+      email: null,
+      maxUses: 1,
+      expiresInDays: 1,
+    });
+
+  it('defaults to invite-only when no flag exists', async () => {
+    await db.featureFlag.deleteMany({ where: { key: INVITE_ONLY_FLAG } });
+    expect(await access.inviteOnly()).toBe(true);
+    expect(await errorCode(signUp(email(), null))).toBe('forbidden');
+    expect(await errorCode(signUp(email(), '   '))).toBe('forbidden');
+  });
+
+  it('rejects expired codes and preserves them on transaction rollback', async () => {
+    const issued = await invite();
+    const target = email();
+    await expect(
+      db.$transaction(async (tx) => {
+        const userId = uuidv7();
+        await tx.user.create({ data: { id: userId, email: target, displayName: 'Rollback' } });
+        await access.admit(tx, { userId, email: target, code: issued.code });
+        throw new Error('abort');
+      }),
+    ).rejects.toThrow('abort');
+    expect((await db.accessInvite.findUniqueOrThrow({ where: { id: issued.id } })).uses).toBe(0);
+    expect(await db.accessInviteUse.count({ where: { inviteId: issued.id } })).toBe(0);
+    expect(await errorCode(signUp(target, issued.code))).toBe('ok');
+    const expired = await invite();
+    now = new Date(now.getTime() + 86_400_000);
+    expect(await errorCode(signUp(email(), expired.code))).toBe('validation_failed');
+  });
+
+  it('admits exactly maxUses concurrent signups', async () => {
+    const issued = await invite();
+    await db.accessInvite.update({ where: { id: issued.id }, data: { maxUses: 2 } });
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => signUp(email(), issued.code)).map(errorCode),
+    );
+    expect(results.filter((result) => result === 'ok')).toHaveLength(2);
+    expect(results.filter((result) => result === 'validation_failed')).toHaveLength(3);
+    expect(await db.accessInviteUse.count({ where: { inviteId: issued.id } })).toBe(2);
+    expect((await db.accessInvite.findUniqueOrThrow({ where: { id: issued.id } })).uses).toBe(2);
+  });
+
+  it('referral codes cannot bypass invite-only signup', async () => {
+    const owner = await signUp(email(), null);
+    const referral = await referrals.ensureCode(owner);
+    await adminService.setInviteOnly(admin, { enabled: true, reason: 'Closed beta' });
+    const target = email();
+    expect(await errorCode(signUp(target, referral.code))).toBe('validation_failed');
+    expect(await db.user.findUnique({ where: { email: target } })).toBeNull();
+  });
+});
+
+describe('Invite credit and studio options', () => {
+  it('grants included credits once, even when two owned studios open billing concurrently', async () => {
+    const issued = await adminService.createAccessInvite(admin, {
+      label: 'Credit invite',
+      email: null,
+      maxUses: 1,
+      expiresInDays: null,
+      credits: 250,
+    });
+    const userId = await signUp(email(), issued.code);
+    const first = await ownedStudio(userId);
+    const second = await ownedStudio(userId);
+    const balances = await Promise.all([promo(first.id), promo(second.id)]);
+    expect(balances.reduce((a, b) => a + b, 0)).toBe(250);
+    expect(
+      (await Promise.all([promo(first.id), promo(second.id)])).reduce((a, b) => a + b, 0),
+    ).toBe(250);
+    const use = await db.accessInviteUse.findUniqueOrThrow({ where: { userId } });
+    const bucket = await withTenant(db, use.creditsOrgId!, (tx) =>
+      tx.creditBucket.findUniqueOrThrow({
+        where: { orgId_source: { orgId: use.creditsOrgId!, source: `signup-invite:${use.id}` } },
+      }),
+    );
+    expect(bucket.expiresAt).toEqual(new Date(now.getTime() + 90 * 86400000));
+  });
+
+  it('joins only the optional target studio with its configured role and credits', async () => {
+    const owner = await signUp(email(), null);
+    const target = await ownedStudio(owner);
+    const issued = await adminService.createAccessInvite(admin, {
+      label: 'Analyst invite',
+      email: null,
+      maxUses: 1,
+      expiresInDays: 7,
+      credits: 75,
+      orgId: target.id,
+      role: 'ANALYST',
+    });
+    const userId = await signUp(email(), issued.code);
+    expect(
+      (
+        await db.membership.findUniqueOrThrow({
+          where: { orgId_userId: { orgId: target.id, userId } },
+        })
+      ).role,
+    ).toBe('ANALYST');
+    expect(await promo(target.id)).toBe(75);
+    const own = await ownedStudio(userId);
+    expect(await promo(own.id)).toBe(0);
+    const accountOnly = await adminService.createAccessInvite(admin, {
+      label: 'Account only',
+      email: null,
+      maxUses: 1,
+      expiresInDays: null,
+    });
+    const accountUser = await signUp(email(), accountOnly.code);
+    expect(await db.membership.count({ where: { userId: accountUser } })).toBe(0);
   });
 });
 
@@ -201,8 +332,7 @@ describe('Referrals', () => {
     expect(mine.code).toMatch(/^REF-[A-Z2-9]{6}$/);
     expect((await referrals.ensureCode(referrerId)).code).toBe(mine.code);
 
-    // A referral code also gets someone past invite-only.
-    await adminService.setInviteOnly(admin, { enabled: true, reason: 'Closed beta for now' });
+    // Referral rewards remain available during explicitly open registration.
     const referredId = await signUp(email(), mine.code!.toLowerCase().replace('-', ' '));
     const referredStudio = await ownedStudio(referredId);
     expect((await referrals.mine(referrerId)).counts).toEqual({
@@ -371,15 +501,16 @@ describe('Admin account controls', () => {
 });
 
 describe('Beta waitlist and defaults', () => {
+  const ownerEmail = `owner-${uuidv7()}@shiplua.test`;
   const ops = new PlatformOpsService(db, audit, {
-    admins: ['owner@shiplua.test'],
+    admins: [ownerEmail],
     appUrl: 'http://app.test',
     clock,
   });
   const gate = new AccessService(db, {
     clock,
     defaultInviteOnly: true,
-    admins: ['owner@shiplua.test'],
+    admins: [ownerEmail],
   });
   async function signUpThrough(email: string, code: string | null): Promise<string> {
     const userId = uuidv7();
@@ -391,9 +522,11 @@ describe('Beta waitlist and defaults', () => {
   }
 
   it('is invite-only by default until an admin flips the switch, except for platform admins', async () => {
+    // No switch set yet: the configured default decides.
+    await db.featureFlag.deleteMany({ where: { key: INVITE_ONLY_FLAG } });
     expect(await gate.inviteOnly()).toBe(true);
     expect(await errorCode(signUpThrough(email(), null))).toBe('forbidden');
-    expect(await errorCode(signUpThrough('owner@shiplua.test', null))).toBe('ok');
+    expect(await errorCode(signUpThrough(ownerEmail, null))).toBe('ok');
     await adminService.setInviteOnly(admin, { enabled: false, reason: 'Public launch day' });
     expect(await gate.inviteOnly()).toBe(false);
     expect(await errorCode(signUpThrough(email(), null))).toBe('ok');
@@ -420,7 +553,9 @@ describe('Beta waitlist and defaults', () => {
     expect(await errorCode(signUpThrough(asked, code))).toBe('ok');
     expect(await errorCode(signUpThrough(email(), code))).toBe('validation_failed');
     expect(
-      await errorCode(ops.decideAccessRequest(admin, waiting[0]!.id, { approve: false, expiresInDays: 7 })),
+      await errorCode(
+        ops.decideAccessRequest(admin, waiting[0]!.id, { approve: false, expiresInDays: 7 }),
+      ),
     ).toBe('conflict');
   });
 
@@ -433,7 +568,9 @@ describe('Beta waitlist and defaults', () => {
     const fresh = email();
     await ops.requestAccess({ email: fresh, name: 'Declined' });
     const row = (await ops.listAccessRequests()).find((r) => r.email === fresh)!;
-    expect(await ops.decideAccessRequest(admin, row.id, { approve: false, expiresInDays: 7 })).toBeNull();
+    expect(
+      await ops.decideAccessRequest(admin, row.id, { approve: false, expiresInDays: 7 }),
+    ).toBeNull();
     expect((await ops.listAccessRequests()).find((r) => r.id === row.id)?.status).toBe('DECLINED');
   });
 });

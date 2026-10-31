@@ -47,7 +47,7 @@ const FIRST_SEEN = new Set<SdkMetricId>(['sdk.new_users', 'sdk.returning_users']
 /**
  * Explore, realtime, funnels, retention, distributions and product performance for one
  * experience. Roblox metrics are read from the metric_observations cache; SDK metrics are
- * computed from ShipLua's own events and player rollups. Every query is scoped to the member's
+ * computed from shipLua's own events and player rollups. Every query is scoped to the member's
  * org (RLS and explicit org_id) and the experience.
  */
 export class AnalyticsQueryService {
@@ -179,8 +179,8 @@ export class AnalyticsQueryService {
     const notes: string[] = [];
     if (q.granularity === 'hour') notes.push('Roblox metrics are daily; showing days.');
     if (q.split !== 'none') notes.push('Roblox metrics cannot be split here; showing the total.');
-    if (q.filters.length > 0) notes.push('Filters apply to ShipLua SDK metrics only.');
-    if (q.segmentId) notes.push('Segments apply to ShipLua SDK metrics only.');
+    if (q.filters.length > 0) notes.push('Filters apply to shipLua SDK metrics only.');
+    if (q.segmentId) notes.push('Segments apply to shipLua SDK metrics only.');
     if (q.environment === 'TEST') notes.push('Roblox metrics count live players only.');
     const current = await robloxSeries(tx, orgId, projectId, id, metric.label, q.from, q.to);
     let compare: SeriesDto[] | null = null;

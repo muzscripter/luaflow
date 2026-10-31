@@ -6,12 +6,9 @@ import { PageHeader } from '@/components/site/prose';
 import { IssueStatus } from '@/components/trust/issue-parts';
 import { ANNOUNCEMENT_LEVEL_LABEL, ISSUE_AREA_LABEL } from '@/lib/trust-labels';
 import { getPublicStatus } from '@/lib/status';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Status and known issues',
-  description:
-    'Problems the ShipLua team has confirmed, what we are doing about them, and workarounds.',
-};
+export const metadata: Metadata = pageMetadata('status');
 
 export const revalidate = 30;
 
@@ -30,14 +27,14 @@ export default async function StatusPage() {
       <PageHeader
         eyebrow="Status"
         title="Status and known issues"
-        lead="Problems the ShipLua team has confirmed, what we are doing about them, and what to do in the meantime. The team updates this page by hand."
+        lead="Problems the shipLua team has confirmed, what we are doing about them, and what to do in the meantime. The team updates this page by hand."
       />
 
       {!status ? (
         <div className="mt-12 max-w-3xl rounded-xl bg-surface px-6 py-10 text-center hairline">
           <p className="text-[15px] text-fg">The status list could not be loaded just now.</p>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-fg-3">
-            That can mean ShipLua is having trouble. Try again in a minute, or{' '}
+            That can mean shipLua is having trouble. Try again in a minute, or{' '}
             <Link href="/contact" className="text-fg underline underline-offset-4">
               contact us
             </Link>

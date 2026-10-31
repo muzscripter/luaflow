@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader, Prose } from '@/components/site/prose';
+import { pageMetadata } from '@/lib/page-meta';
 
-export const metadata: Metadata = {
-  title: 'Terms of service',
-  description: 'The terms for using ShipLua during early access.',
-};
+export const metadata: Metadata = pageMetadata('terms');
 
 export default function TermsPage() {
   return (
@@ -13,20 +11,20 @@ export default function TermsPage() {
       <PageHeader
         eyebrow="Legal"
         title="Terms of service"
-        lead="The terms for using ShipLua during early access. Last updated 27 October 2026."
+        lead="The terms for using shipLua during early access. Last updated 27 October 2026."
       />
       <Prose className="mt-10">
         <h2>Early access</h2>
         <p>
-          ShipLua is in early access and free to use. Features may change, and some are still being
+          shipLua is in early access and free to use. Features may change, and some are still being
           built. The service is provided as is, without guarantees that it is free of errors or
           always available.
         </p>
 
         <h2>Your data and your game</h2>
         <p>
-          Your studio owns its data and its game content. ShipLua uses them only to run the service
-          for you, as described in the <Link href="/privacy">privacy policy</Link>. ShipLua never
+          Your studio owns its data and its game content. shipLua uses them only to run the service
+          for you, as described in the <Link href="/privacy">privacy policy</Link>. shipLua never
           asks for your Roblox password or cookie, and its AI agents only read and propose: changes
           need a person in your studio to approve them.
         </p>
@@ -36,7 +34,7 @@ export default function TermsPage() {
           <li>Only upload code and connect experiences you have the right to use.</li>
           <li>Do not attack, overload or try to get around the security of the service.</li>
           <li>Do not scrape or try to access another studio&rsquo;s workspace.</li>
-          <li>Do not use ShipLua for anything that breaks Roblox&rsquo;s terms or the law.</li>
+          <li>Do not use shipLua for anything that breaks Roblox&rsquo;s terms or the law.</li>
         </ul>
         <p>We may suspend accounts that abuse the service.</p>
 

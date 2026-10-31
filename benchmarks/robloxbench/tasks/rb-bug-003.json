@@ -1,0 +1,23 @@
+{
+  "id": "rb-bug-003",
+  "version": 1,
+  "category": "bug_fix",
+  "difficulty": "medium",
+  "title": "Remote spam window never resets",
+  "prompt": "Fix createRateLimiter(limit, windowSeconds) so counts reset after the window.\nReturn FULL corrected module source only.",
+  "context": {
+    "files": {
+      "solution.luau": "local M = {}\nfunction M.createRateLimiter(limit, windowSeconds)\n  local count = 0\n  local windowStart = 0\n  return function(now)\n    count += 1 -- bug: never resets window\n    return count <= limit\n  end\nend\nreturn M\n",
+      "tests.luau": "local solution = require(\"./solution\")\nlocal allow = solution.createRateLimiter(2, 5)\nassert(allow(0) == true)\nassert(allow(1) == true)\nassert(allow(2) == false)\nassert(allow(5) == true)\nprint(\"ok\")\n"
+    }
+  },
+  "grader": {
+    "type": "luau_tests",
+    "entrypoint": "tests.luau",
+    "timeoutMs": 5000,
+    "solutionPath": "solution.luau",
+    "runtime": "luau"
+  },
+  "tags": ["bugfix", "security"],
+  "created": "2026-10-28"
+}

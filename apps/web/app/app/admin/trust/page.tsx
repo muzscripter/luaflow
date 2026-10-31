@@ -38,7 +38,7 @@ import {
 
 type View = 'open' | 'closed' | 'all';
 
-/** The ShipLua team's inbox for bug reports, plus known issues and announcements. */
+/** The shipLua team's inbox for bug reports, plus known issues and announcements. */
 export default function TrustAdminPage() {
   const isAdmin = useIsTrustAdmin();
   const [view, setView] = useState<View>('open');
@@ -49,14 +49,14 @@ export default function TrustAdminPage() {
       <PageHeader
         crumbs={[{ label: 'Dashboard', href: '/app' }]}
         title="Reports and status"
-        description="Bug reports and feedback from members, the public known-issues list, and announcements. Only the ShipLua team can see this page."
+        description="Bug reports and feedback from members, the public known-issues list, and announcements. Only the shipLua team can see this page."
       />
       <PageBody className="space-y-8">
         <QueryState query={isAdmin}>
           {(allowed) =>
             !allowed ? (
               <EmptyState title="Not found">
-                This page is for the ShipLua team.{' '}
+                This page is for the shipLua team.{' '}
                 <Link href="/app" className="text-fg underline underline-offset-4">
                   Back to the dashboard
                 </Link>

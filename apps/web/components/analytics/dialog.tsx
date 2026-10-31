@@ -1,13 +1,10 @@
 'use client';
 
-import { Loader2, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
-import { Button } from '@/components/ui/button';
+import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/field';
-import { ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
+import { errorMessage } from '@/lib/api-errors';
 import { formText } from '@/lib/form';
 
 /** The app's dialog frame (as in New experience), for analytics forms. */
@@ -29,47 +26,24 @@ export function AnalyticsDialog({
   children: ReactNode;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content
-          className={cn(
-            'fixed top-[8vh] left-1/2 z-50 max-h-[84vh] w-[calc(100vw-2rem)] -translate-x-1/2 overflow-y-auto rounded-lg bg-surface p-6 shadow-pop hairline',
-            wide ? 'max-w-2xl' : 'max-w-md',
-          )}
-        >
-          <Dialog.Title className="font-display text-lg font-semibold tracking-tight">
-            {title}
-          </Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-fg-2">{description}</Dialog.Description>
-          <Dialog.Close className="absolute top-4 right-4 rounded-md p-1 text-fg-3 hover:text-fg">
-            <X className="size-4" aria-hidden />
-            <span className="sr-only">Close</span>
-          </Dialog.Close>
-          {children}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <DialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      trigger={trigger}
+      title={title}
+      description={description}
+      size={wide ? 'lg' : 'sm'}
+    >
+      {children}
+    </DialogShell>
   );
 }
 
 export function DialogActions({ pending, submitLabel }: { pending: boolean; submitLabel: string }) {
-  return (
-    <div className="flex justify-end gap-2 pt-2">
-      <Dialog.Close asChild>
-        <Button variant="ghost">Cancel</Button>
-      </Dialog.Close>
-      <Button type="submit" variant="primary" disabled={pending}>
-        {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-        {submitLabel}
-      </Button>
-    </div>
-  );
+  return <DialogFooter pending={pending} submitLabel={submitLabel} className="mt-0 pt-2" />;
 }
 
-export const errorText = (error: unknown) =>
-  error instanceof ApiError ? error.body.message : 'Something went wrong. Try again.';
+export const errorText = (error: unknown) => errorMessage(error);
 
 /** Name and visibility for a saved query or funnel. */
 export function SaveDialog({

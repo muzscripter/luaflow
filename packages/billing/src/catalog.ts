@@ -19,8 +19,25 @@ export interface PlanDefinition {
 
 /** Limits the server enforces per plan. null means no limit. */
 export interface PlanLimits {
-  /** How many Market opportunities (ranked best first) a member can see. */
+  /** Games across all studios the account owns (archived ones count until deleted). */
+  maxGames: number | null;
+  /** Studios the account may own. */
+  maxStudios: number | null;
+  /** How many Market opportunities (ranked best first) a member can see in full. */
   marketOpportunities: number | null;
+  /** Full intel (hourly, similar, charts, profile). Summary intel stays on every plan. */
+  marketIntelFull: boolean;
+  /** How many games may be compared at once; null means the API max (4). */
+  marketCompareSlots: number | null;
+  /** Momentum / opportunity / growth-range finder filters. */
+  marketFinderAdvanced: boolean;
+  /**
+   * Free AI-review runs that skip the studio AI credit hold (one credit = one review).
+   * Configurable server default overlays FREE; paid plans use monthly AI credits instead.
+   */
+  freeAuditCredits: number;
+  /** When demo overlay is on, hard cap on hosted AI jobs for the studio (null = no demo cap). */
+  demoAiJobCap: number | null;
 }
 
 /** Order of plans from smallest to largest, for "the higher of" comparisons. */
@@ -44,8 +61,22 @@ export const PLANS: readonly PlanDefinition[] = [
     priceUsdMonthly: 0,
     monthlyCredits: 200,
     summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
-    highlights: ['200 AI credits a month', 'Top 3 Market opportunities', 'Studio plugin and MCP'],
-    limits: { marketOpportunities: 3 },
+    highlights: [
+      '200 AI credits a month',
+      'Top 3 Market opportunities',
+      '2 free AI code reviews',
+      'Studio plugin and MCP',
+    ],
+    limits: {
+      maxGames: 1,
+      maxStudios: 1,
+      marketOpportunities: 3,
+      marketIntelFull: false,
+      marketCompareSlots: 2,
+      marketFinderAdvanced: false,
+      freeAuditCredits: 2,
+      demoAiJobCap: null,
+    },
   },
   {
     id: 'CREATOR',
@@ -56,9 +87,19 @@ export const PLANS: readonly PlanDefinition[] = [
     highlights: [
       '1,000 AI credits a month',
       'Top 25 Market opportunities',
+      'Advanced Market filters',
       'Everything in Individual',
     ],
-    limits: { marketOpportunities: 25 },
+    limits: {
+      maxGames: 5,
+      maxStudios: 3,
+      marketOpportunities: 25,
+      marketIntelFull: false,
+      marketCompareSlots: 4,
+      marketFinderAdvanced: true,
+      freeAuditCredits: 0,
+      demoAiJobCap: null,
+    },
   },
   {
     id: 'STUDIO',
@@ -69,9 +110,19 @@ export const PLANS: readonly PlanDefinition[] = [
     highlights: [
       '3,000 AI credits a month',
       'Every Market opportunity',
+      'Full Market intelligence',
       'Scheduled agents for the team',
     ],
-    limits: { marketOpportunities: null },
+    limits: {
+      maxGames: null,
+      maxStudios: null,
+      marketOpportunities: null,
+      marketIntelFull: true,
+      marketCompareSlots: null,
+      marketFinderAdvanced: true,
+      freeAuditCredits: 0,
+      demoAiJobCap: null,
+    },
   },
   {
     id: 'STUDIO_PRO',
@@ -82,11 +133,27 @@ export const PLANS: readonly PlanDefinition[] = [
     highlights: [
       '8,000 AI credits a month',
       'Every Market opportunity',
+      'Full Market intelligence',
       'Priority support from the team',
     ],
-    limits: { marketOpportunities: null },
+    limits: {
+      maxGames: null,
+      maxStudios: null,
+      marketOpportunities: null,
+      marketIntelFull: true,
+      marketCompareSlots: null,
+      marketFinderAdvanced: true,
+      freeAuditCredits: 0,
+      demoAiJobCap: null,
+    },
   },
 ];
+
+/** Default free AI-review runs granted to eligible (Individual) studios; overridable by env. */
+export const DEFAULT_FREE_AUDIT_CREDITS = 2;
+
+/** How many locked opportunity teasers (name/genre/icon only) may accompany a truncated page. */
+export const MARKET_LOCKED_PREVIEW_COUNT = 5;
 
 export const PAID_PLANS = PLANS.filter((plan) => plan.priceUsdMonthly > 0);
 

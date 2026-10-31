@@ -75,7 +75,7 @@ export function FiltersEditor({
         <div
           // Remount when a row's content shifts, so the uncontrolled values input stays in step.
           key={`${index}:${filter.values.join(',')}`}
-          className="flex flex-wrap items-center gap-2 [&_input]:h-8 [&_input]:text-xs [&_select]:h-8 [&_select]:text-xs"
+          className="flex flex-wrap items-center gap-2 [&_input]:h-8 [&_input]:text-xs [&_.field-select]:h-8 [&_.field-select]:text-xs"
         >
           <Select
             aria-label={`Filter ${index + 1} dimension`}

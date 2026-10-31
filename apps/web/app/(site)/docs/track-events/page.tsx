@@ -55,13 +55,15 @@ export default function TrackEvents() {
         <h2>What each page uses</h2>
         <ul>
           <li>
-            <strong>Realtime, Engagement, Distributions</strong>: sessions (automatic).
+            <strong>Realtime, Engagement, Player spread</strong>: sessions (automatic).
           </li>
           <li>
             <strong>Monetization</strong>: game passes (automatic) and developer products.
           </li>
           <li>
-            <strong>Funnels</strong>: any two to ten events in order, such as tutorial steps.
+            <Link href="/docs/funnels">Funnels</Link>: any two to ten events in order, such as
+            tutorial steps. <Link href="/docs/saved-funnels">Save one</Link> to open the same steps
+            again.
           </li>
           <li>
             <strong>Health</strong>: errors with <code>TrackErrors = true</code>, server FPS and
@@ -71,7 +73,7 @@ export default function TrackEvents() {
 
         <Callout title="Check what arrives">
           The <strong>Live events</strong> tab on Realtime shows events within seconds, including
-          test events from Studio, and the SDK status tab lists anything ShipLua refused and why.
+          test events from Studio, and the SDK status tab lists anything shipLua refused and why.
         </Callout>
         <p>
           Next: <Link href="/docs/ab-testing">A/B testing</Link>.
