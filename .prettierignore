@@ -4,3 +4,4 @@ coverage
 pnpm-lock.yaml
 **/generated/**
 **/migrations/**
+docs/agents-brain/design/

@@ -3,8 +3,8 @@
 import { EVENT_CATEGORIES, type SdkStatusDto } from '@luaflow/contracts';
 import Link from 'next/link';
 import { ChartSkeleton } from '@/components/analytics/chart-card';
-import { KpiCard, KpiRow } from '@/components/analytics/kpi-card';
-import { Provenance } from '@/components/analytics/provenance';
+import { Kpi, KpiRow } from '@/components/dash/kpi';
+import { Provenance, SourceBadge } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
@@ -98,23 +98,28 @@ function SdkStatusView({ data, projectId }: { data: SdkStatusDto; projectId: str
           </Link>
         </Button>
       </section>
-      <KpiRow source="sdk">
-        <KpiCard label="Events today (UTC)" value={formatNumber(data.eventsToday)} />
-        <KpiCard label="Total events sent yesterday" value={formatNumber(data.eventsYesterday)} />
-        <KpiCard
+      <KpiRow
+        label="SDK"
+        footer={
+          <>
+            Source <SourceBadge source="sdk" />
+          </>
+        }
+      >
+        <Kpi label="Events today (UTC)" value={formatNumber(data.eventsToday)} />
+        <Kpi label="Total events sent yesterday" value={formatNumber(data.eventsYesterday)} />
+        <Kpi
           label="SDK version"
           value={data.sdkVersion ?? '—'}
           hint={
             outdated
-              ? `Latest is ${data.latestSdkVersion}`
+              ? `Update available: ${data.latestSdkVersion}`
               : data.sdkVersion
                 ? 'Up to date'
                 : 'Shown after the first batch'
           }
-          change={outdated ? 'Update available' : null}
-          changeTone="neutral"
         />
-        <KpiCard
+        <Kpi
           label="Last event"
           value={data.lastEventAt ? timeAgo(data.lastEventAt) : 'None yet'}
           hint={

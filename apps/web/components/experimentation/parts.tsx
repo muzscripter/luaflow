@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { DialogFooter, DialogOverlay, DialogShell } from '@/components/ui/dialog';
 import type { ReactNode } from 'react';
@@ -130,8 +130,7 @@ export function ConfirmDialog({
         </div>
       ) : null}
       <DialogFooter cancelLabel="Keep as is">
-        <Button variant={danger ? 'danger' : 'primary'} disabled={pending} onClick={onConfirm}>
-          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+        <Button variant={danger ? 'danger' : 'primary'} loading={pending} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </DialogFooter>
