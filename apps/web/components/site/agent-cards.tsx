@@ -65,7 +65,7 @@ function AgentCard({
 function ClaudeTerminal() {
   return (
     <div className="w-full max-w-[290px] rounded-xl bg-[#2a120b]/80 p-4 font-mono text-[11px] leading-5 text-white/85 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)]">
-      <p className="text-white/50">$ claude</p>
+      <p className="text-white/60">$ claude</p>
       <p className="mt-2">&gt; did Update 41 help retention?</p>
       <p className="mt-2 text-white/60">
         shiplua · get_release_impact <span className="text-[#7fdca4]">✓</span>
@@ -202,7 +202,7 @@ export function AgentWays() {
         surface="radial-gradient(100% 80% at 30% 0%, #1d3fd6, #05060f)"
       >
         <div className="w-full rounded-lg bg-black/40 p-4 font-mono text-xs leading-6 ring-1 ring-white/10">
-          <p className="text-white/50">Terminal</p>
+          <p className="text-white/60">Terminal</p>
           <p className="text-white">$ shiplua chat</p>
           <a href="#cli-install" className="text-blue-300 underline underline-offset-4">
             Install the CLI
@@ -227,7 +227,7 @@ export function AgentWays() {
             >
               Get the Studio plugin
             </Link>
-            <p className="text-[10px] text-white/40">Illustrative plugin panel</p>
+            <p className="text-[11px] text-white/60">Illustrative plugin panel</p>
           </div>
         </div>
       </AgentCard>
