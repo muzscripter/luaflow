@@ -12,9 +12,13 @@ import { useOrg } from './org-context';
 
 const clock = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', hour12: false });
 
+/** Sum of the known counts; `partial` when some game's count is missing, so the total is a floor. */
 const sumOf = (values: readonly (number | null)[]) => {
   const known = values.filter((v): v is number => v !== null);
-  return known.length === 0 ? null : known.reduce((a, b) => a + b, 0);
+  return {
+    value: known.length === 0 ? null : known.reduce((a, b) => a + b, 0),
+    partial: known.length > 0 && known.length < values.length,
+  };
 };
 
 /**
@@ -35,10 +39,10 @@ export function HomeRealtime({ projects }: { projects: readonly ProjectDto[] }) 
   const failed = live.isError && !live.data;
   const first = projects[0];
 
-  const rows: { label: string; value: number | null }[] = [
-    { label: 'Players now', value: sumOf(items.map((i) => i.playing)) },
-    { label: 'Visits, all time', value: sumOf(items.map((i) => i.visits)) },
-    { label: 'Favorites', value: sumOf(items.map((i) => i.favorites)) },
+  const rows: { label: string; value: number | null; partial: boolean }[] = [
+    { label: 'Players now', ...sumOf(items.map((i) => i.playing)) },
+    { label: 'Visits, all time', ...sumOf(items.map((i) => i.visits)) },
+    { label: 'Favorites', ...sumOf(items.map((i) => i.favorites)) },
   ];
 
   return (
@@ -81,7 +85,18 @@ export function HomeRealtime({ projects }: { projects: readonly ProjectDto[] }) 
               >
                 <dt className="text-fg-2">{row.label}</dt>
                 <dd className="font-mono text-fg tabular-nums">
-                  {live.isPending ? '…' : row.value === null ? '—' : formatNumber(row.value)}
+                  {live.isPending ? (
+                    '…'
+                  ) : row.value === null ? (
+                    '—'
+                  ) : row.partial ? (
+                    <span title="Some games’ counts are missing, so this is at least the total">
+                      ≥ {formatNumber(row.value)}
+                      <span className="sr-only"> (some games missing)</span>
+                    </span>
+                  ) : (
+                    formatNumber(row.value)
+                  )}
                 </dd>
               </div>
             ))}

@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { RUN_STATUS_LABEL } from '@/components/ops/labels';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -654,11 +654,23 @@ const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
 
 function Attention({ items }: { items: AttentionItemDto[] }) {
   const { href } = useOrg();
+  // Attention items are not in the Inbox, so the overflow opens here rather than linking away.
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, ROWS);
   return (
     <Section
       title="Needs attention"
       action={
-        items.length > ROWS ? <SectionLink href={href('/inbox')}>View all</SectionLink> : null
+        items.length > ROWS ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="inline-flex items-center gap-1 text-xs text-fg-3 hover:text-fg focus-visible:text-fg"
+          >
+            {expanded ? 'Show fewer' : `Show all ${items.length}`}
+          </button>
+        ) : null
       }
     >
       {items.length === 0 ? (
@@ -668,7 +680,7 @@ function Attention({ items }: { items: AttentionItemDto[] }) {
         </p>
       ) : (
         <ul className="divide-y divide-line">
-          {items.slice(0, ROWS).map((item) => (
+          {shown.map((item) => (
             <li key={`${item.kind}:${JSON.stringify(item.target)}`}>
               <Link
                 href={targetHref(item, href)}
