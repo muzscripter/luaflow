@@ -24,14 +24,6 @@ function Feature({ title, detail }: { title: string; detail?: string }): ReactNo
   );
 }
 
-/** "every plan" or "Pro and up", from the plan whose hosted-AI terms first include `shiplua chat`. */
-function cliPlansLabel(catalog: BillingCatalogDto): string {
-  const row = catalog.aiBenefits?.find((benefit) => benefit.key === 'cli_chat');
-  const index = catalog.plans.findIndex((plan) => row?.values[plan.id] === 'Included');
-  if (index === 0) return 'every plan';
-  return `${catalog.plans[index]?.name ?? 'Pro'} and up`;
-}
-
 /**
  * The compare table: the server's grouped rows, or the AI table alone from an older API.
  * true / false render as a check / a dash with words for screen readers.
@@ -70,7 +62,7 @@ function CompareCell({ value }: { value: string | boolean }): ReactNode {
   return <>{value}</>;
 }
 
-const everyPlan = (cliPlans: string): ReactNode[] => [
+const everyPlan: ReactNode[] = [
   <Feature
     key="analytics"
     title="Game analytics"
@@ -84,7 +76,7 @@ const everyPlan = (cliPlans: string): ReactNode[] => [
   <Feature
     key="studio"
     title="Studio plugin and hosted MCP"
-    detail={`Claude Code, Codex and Cursor read your game through shipLua. The shipLua CLI and shiplua chat are on ${cliPlans}`}
+    detail="Claude Code, Codex and Cursor read your game through shipLua. The shipLua CLI and shiplua chat work on every plan with your own AI key"
   />,
   <Feature
     key="team"
@@ -93,7 +85,7 @@ const everyPlan = (cliPlans: string): ReactNode[] => [
   />,
 ];
 
-const faq = (cliPlans: string): { q: string; a: string }[] => [
+const faq: { q: string; a: string }[] = [
   {
     q: 'What is a credit?',
     a: 'One credit is about one US cent of AI use. Each answer, plan, review or agent run holds a few credits while it works, then you pay only what it used and the rest comes back. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
@@ -112,7 +104,7 @@ const faq = (cliPlans: string): { q: string; a: string }[] => [
   },
   {
     q: 'Can I bring my own AI subscription?',
-    a: `Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. On ${cliPlans}, shiplua chat can also run on your own AI key.`,
+    a: `Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. On every plan, shiplua chat can also run on your own AI key.`,
   },
 ];
 
@@ -120,7 +112,6 @@ export default async function PricingPage() {
   const catalog = await loadPricingCatalog();
   const featuredId = 'CREATOR';
   const livePrices = catalog.plans.some((plan) => plan.purchasable);
-  const cliPlans = cliPlansLabel(catalog);
   const sections = comparisonSections(catalog);
 
   return (
@@ -257,7 +248,7 @@ export default async function PricingPage() {
             On every plan, including Individual
           </h2>
           <ul className="mt-8 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-            {everyPlan(cliPlans).map((item, index) => (
+            {everyPlan.map((item, index) => (
               <li
                 key={index}
                 className="rounded-2xl bg-white/[0.02] p-5 text-sm ring-1 ring-white/[0.06]"
@@ -276,7 +267,7 @@ export default async function PricingPage() {
             Questions
           </h2>
           <div className="mt-8 divide-y divide-white/[0.06] rounded-2xl ring-1 ring-white/[0.06]">
-            {faq(cliPlans).map((item) => (
+            {faq.map((item) => (
               <details
                 key={item.q}
                 className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden"
