@@ -4,6 +4,7 @@ import { AgentWays } from '@/components/site/agent-cards';
 import { LiquidLink } from '@/components/glossy/liquid-button';
 import { BenchmarkSection } from '@/components/site/benchmark-section';
 import { BRAND_BUTTON } from '@/components/site/cta';
+import { CliPreviewVideo } from '@/components/site/cli-preview-video';
 import { Faq } from '@/components/site/faq';
 import { LazyBrainDemo } from '@/components/site/lazy-brain-demo';
 import { FeatureCategories } from '@/components/site/feature-categories';
@@ -287,6 +288,7 @@ export default async function HomePage() {
             Your game agent, right in your terminal
           </h2>
           <AgentWays />
+          <CliPreviewVideo />
           <div
             id="cli-install"
             className="mt-12 grid scroll-mt-24 grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14"
