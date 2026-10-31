@@ -14,7 +14,6 @@ import {
   FilterBar,
   Kpi,
   KpiRow,
-  MetricCard,
   PercentileBar,
   Skeleton,
   TrendChart,
@@ -276,7 +275,7 @@ export function MetricKpis({
         };
         if (bench && median !== undefined) {
           return (
-            <MetricCard
+            <Kpi
               key={id}
               {...tile}
               own={summary.value}
