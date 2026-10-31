@@ -91,9 +91,17 @@ const WINDOW_COLUMNS: Record<
 const DAY_FALLBACK_WEIGHT = 0.5;
 
 /**
- * SQL for growth over a window. For the 7-day window a game without a comparable week falls
- * back to its last 24 hours against the 24 before, at half weight, so games growing right now
- * rank from their second day instead of waiting two weeks. Null where neither exists.
+ * The week counts as comparable from this coverage on, the same line `opportunityScore` and
+ * `momentumOf` use, so a game's rank and its classification read the same comparison.
+ */
+const WEEK_BASIS_COVERAGE = MIN_COVERAGE / 2;
+const weekReady = Prisma.sql`(prior_7 IS NOT NULL AND avg_7 IS NOT NULL AND coverage_7 >= ${WEEK_BASIS_COVERAGE})`;
+
+/**
+ * SQL for growth over a window. For the 7-day window a game without a comparable week (too few
+ * readings in either week) falls back to its last 24 hours against the 24 before, at half
+ * weight, so games growing right now rank from their second day instead of waiting two weeks.
+ * Growth, gain, average and prior all switch together. Null where neither exists.
  */
 function growthSql(window: MarketWindow): {
   growth: Prisma.Sql;
@@ -106,15 +114,24 @@ function growthSql(window: MarketWindow): {
   if (window !== '7d') return { growth, gain, avg };
   const day = WINDOW_COLUMNS['24h'];
   return {
-    growth: Prisma.sql`COALESCE(${growth}, ${DAY_FALLBACK_WEIGHT} * ln((${day.avg} + ${SHRINK}) / (${day.prior} + ${SHRINK})))`,
-    gain: Prisma.sql`COALESCE(${gain}, (${day.avg} - ${day.prior}))`,
-    avg: Prisma.sql`COALESCE(${avg}, ${day.avg})`,
+    growth: Prisma.sql`(CASE WHEN ${weekReady} THEN ${growth} ELSE ${DAY_FALLBACK_WEIGHT} * ln((${day.avg} + ${SHRINK}) / (${day.prior} + ${SHRINK})) END)`,
+    gain: Prisma.sql`(CASE WHEN ${weekReady} THEN ${gain} ELSE (${day.avg} - ${day.prior}) END)`,
+    avg: Prisma.sql`(CASE WHEN ${weekReady} THEN ${avg} ELSE ${day.avg} END)`,
   };
 }
 
 function priorSql(window: MarketWindow): Prisma.Sql {
   const { prior } = WINDOW_COLUMNS[window];
-  return window === '7d' ? Prisma.sql`COALESCE(${prior}, ${WINDOW_COLUMNS['24h'].prior})` : prior;
+  return window === '7d'
+    ? Prisma.sql`(CASE WHEN ${weekReady} THEN ${prior} ELSE ${WINDOW_COLUMNS['24h'].prior} END)`
+    : prior;
+}
+
+/** A card's change over the selected window, with the same day fallback as the 7-day SQL. */
+function windowChange(card: MarketCardDto, window: MarketWindow): number | null {
+  if (window === '24h') return card.change1;
+  if (window === '30d') return card.change30;
+  return card.change7 ?? card.change1;
 }
 
 const toNumber = (v: bigint | null) => (v === null ? null : Number(v));
@@ -377,7 +394,8 @@ export class MarketDiscoveryService {
         const have = new Set(games.map((g) => g.universeId));
         // Chart games top the row up only while they are not known to be flat or shrinking:
         // a big steady game on Roblox's chart is not "trending" here.
-        const notShrinking = (c: MarketCardDto) => (c.change7 ?? c.change1 ?? 1) > 0;
+        // Unknown change (no readings yet) is let through, as before.
+        const notShrinking = (c: MarketCardDto) => (windowChange(c, query.window) ?? 1) > 0;
         const added = extra
           .filter((u) => !have.has(u.universeId))
           .map((u) => cardDto(u, now))
