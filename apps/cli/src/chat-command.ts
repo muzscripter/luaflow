@@ -124,8 +124,27 @@ async function chatLoop(input: {
   status: CliAiStatusDto;
 }): Promise<number> {
   const { config, remote, bridge, rl, view, paint, status } = input;
-  const ask = async (prompt: string, signal?: AbortSignal) =>
-    rl ? rl.question(prompt, signal ? { signal } : {}) : '';
+  // Ctrl+C: stops the running reply; when idle, ends the open question (a plain question
+  // then counts as "no"; at the prompt shipLua asks before quitting).
+  let running: AbortController | null = null;
+  let waiting: AbortController | null = null;
+  rl?.on('SIGINT', () => {
+    if (running) running.abort();
+    else if (waiting) waiting.abort();
+  });
+  const ask = async (prompt: string, signal?: AbortSignal): Promise<string> => {
+    if (!rl) return '';
+    if (signal) return rl.question(prompt, { signal });
+    waiting = new AbortController();
+    try {
+      return await rl.question(prompt, { signal: waiting.signal });
+    } catch {
+      say('');
+      return '';
+    } finally {
+      waiting = null;
+    }
+  };
   const hostedModel = modelName(status.hostedModel);
   if (view.fancy) {
     const detail =
@@ -210,13 +229,6 @@ async function chatLoop(input: {
     say(`shipLua chat · ${backend.label} · ${tools.length} tools. Type /exit to leave.`);
   }
 
-  // Ctrl+C: stops the running reply; when idle, ends the open question and asks before quitting.
-  let running: AbortController | null = null;
-  let waiting: AbortController | null = null;
-  rl?.on('SIGINT', () => {
-    if (running) running.abort();
-    else if (waiting) waiting.abort();
-  });
   const modeText = () =>
     [
       backend.mode === 'credits' ? 'shipLua credits' : backend.label,
@@ -333,6 +345,7 @@ async function chatLoop(input: {
         if (!rl) return 1;
         continue;
       }
+      running = null;
       const answer = rl
         ? (await ask('Out of shipLua credits. Switch to your own key? [y/N] ')).trim()
         : '';

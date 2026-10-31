@@ -65,6 +65,8 @@ async function startBridge(
   config: CliConfig,
   remote: Remote,
   knownLatest?: string,
+  /** Off in the agent: there the person answers the update prompt instead. */
+  autoUpdate = true,
 ): Promise<{
   bridge: Bridge;
   code: string;
@@ -112,8 +114,10 @@ async function startBridge(
       // Offline or the site is down: try again later.
     }
   };
-  setTimeout(() => void check(), 30_000).unref();
-  setInterval(() => void check(), UPDATE_CHECK_MS).unref();
+  if (autoUpdate) {
+    setTimeout(() => void check(), 30_000).unref();
+    setInterval(() => void check(), UPDATE_CHECK_MS).unref();
+  }
   const close = () =>
     new Promise<void>((resolve) => {
       if (!server) return resolve();
@@ -199,7 +203,7 @@ async function main(argv: string[]): Promise<number> {
           {
             // Started only when chat runs its own agent loop, not before handing off to an AI CLI.
             tools: async () => {
-              started = await startBridge(config, remote, latest);
+              started = await startBridge(config, remote, latest, false);
               if (started.listening) {
                 say(`Studio: shipLua panel › Agent › Connect AI tools, code ${started.code}`);
               }
