@@ -35,6 +35,9 @@ export type Decision = 'apply' | 'skip';
 /** Asks the person about one staged change. */
 export type Gate = (preview: Preview, signal?: AbortSignal) => Promise<Decision>;
 
+/** Thrown by an undo step whose change never landed: it is dropped, not kept for another try. */
+export class NothingToUndo extends Error {}
+
 /** Applied changes this session, newest last. */
 export class UndoStack {
   private readonly steps: UndoStep[] = [];
@@ -59,7 +62,7 @@ export class UndoStack {
     try {
       return { label: step.label, result: await step.run() };
     } catch (error) {
-      this.steps.push(step);
+      if (!(error instanceof NothingToUndo)) this.steps.push(step);
       throw error;
     }
   }

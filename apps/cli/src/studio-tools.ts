@@ -1,7 +1,7 @@
 import type { Bridge } from './bridge.js';
 import { applyEdit, lineDiff, touchesRobux } from './edits.js';
 import { optInt, optStr, str, ToolError, type LocalTool } from './mcp-stdio.js';
-import type { Staged, UndoStep } from './staging.js';
+import { NothingToUndo, type Staged, type UndoStep } from './staging.js';
 
 /**
  * Tools that work in the place open in Roblox Studio, through the shipLua plugin. Reading is
@@ -330,7 +330,8 @@ export async function stageProposal(
           `+ ${String(change.value)}`,
         );
         const back = old === null ? null : restore(old, change.value);
-        if (back === null) undoable = false;
+        // A rename moves the path the reverse change would target: Ctrl+Z in Studio only.
+        if (back === null || change.property === 'Name') undoable = false;
         else reverse.push({ ...change, value: back });
         break;
       }
@@ -346,15 +347,32 @@ export async function stageProposal(
   else if (bridge.state().mode === 'manual')
     notes.push('The shipLua panel in Studio asks again (manual mode).');
   if (!undoable) notes.push('Part of this can only be undone with Ctrl+Z in Studio.');
+  // The plugin may still be waiting for the person in Studio: undo checks the batch landed first.
+  let batchId: string | null = null;
+  const landed = async () => {
+    if (!batchId) return;
+    const now = (await read('change_status', { batchId })) as { status?: string };
+    if (now.status === 'applied') return;
+    if (now.status === 'waiting' || now.status === 'waiting_for_approval') {
+      throw new ToolError(
+        'That change is still waiting for your OK in Studio. Reject it there instead, or /undo once it is applied.',
+      );
+    }
+    throw new NothingToUndo(
+      `That change was never applied (${now.status ?? 'unknown'}), so there is nothing to undo.`,
+    );
+  };
   const undo: UndoStep | null =
     undoable && reverse.length > 0
       ? {
           label: `Undo "${summary}"`,
-          run: () =>
-            propose(bridge, {
+          run: async () => {
+            await landed();
+            return propose(bridge, {
               summary: `Undo: ${summary}`.slice(0, 200),
               changes: [...reverse].reverse(),
-            }),
+            });
+          },
         }
       : null;
   return {
@@ -366,7 +384,12 @@ export async function stageProposal(
       raw: [],
       note: notes.length ? notes.join(' ') : null,
     },
-    apply: () => propose(bridge, { summary, changes }),
+    apply: async () => {
+      const result = await propose(bridge, { summary, changes });
+      const id = (result as { batchId?: unknown } | null)?.batchId;
+      batchId = typeof id === 'string' ? id : null;
+      return result;
+    },
     undo,
   };
 }

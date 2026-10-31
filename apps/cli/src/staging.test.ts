@@ -193,6 +193,33 @@ describe('plugin proposals in the terminal', () => {
     ]);
   });
 
+  it('undoes only a batch Studio applied, and never a rename', async () => {
+    const calls = bridge.call as ReturnType<typeof vi.fn>;
+    calls.mockResolvedValueOnce({ batchId: 'b1', status: 'waiting_for_approval' });
+    const waiting = vi.fn((tool: string) =>
+      Promise.resolve(
+        tool === 'change_status' ? { status: 'waiting' } : { properties: { Anchored: 'false' } },
+      ),
+    );
+    const staged = await stageProposal(
+      bridge,
+      'Anchor',
+      [{ op: 'set_property', path: 'Workspace.Part', property: 'Anchored', value: true }],
+      waiting,
+    );
+    await staged.apply();
+    const sentBefore = calls.mock.calls.length;
+    await expect(staged.undo!.run()).rejects.toThrow('still waiting');
+    expect(calls.mock.calls.length).toBe(sentBefore);
+    const rename = await stageProposal(
+      bridge,
+      'Rename',
+      [{ op: 'set_property', path: 'Workspace.Part', property: 'Name', value: 'Platform' }],
+      read,
+    );
+    expect(rename.undo).toBeNull();
+  });
+
   it('has no terminal undo for deletes', async () => {
     const staged = await stageProposal(
       bridge,
