@@ -93,7 +93,7 @@ import {
   ProjectsService,
   type GameLookup,
 } from '@luaflow/projects';
-import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
+import { AgentTokenService, CliLoginService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
 import { InboxService, TrustService, postInboxNotice } from '@luaflow/trust';
@@ -150,6 +150,7 @@ import {
   MARKET_WATCH,
   LIVE_STATS,
   AGENT_TOKENS,
+  CLI_LOGIN,
   CLI_CHAT,
   AGENTS,
   CREDITS,
@@ -916,6 +917,15 @@ class CoreModule {
             }),
         },
         {
+          provide: CLI_LOGIN,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new CliLoginService(deps.db, audit, orgs, {
+              webBaseUrl: deps.config.appUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
           provide: MCP,
           inject: [
             WORK,
@@ -1330,6 +1340,7 @@ class CoreModule {
         MARKET_LOOKUP,
         LIVE_STATS,
         AGENT_TOKENS,
+        CLI_LOGIN,
         AGENTS,
         CREDITS,
         BILLING,
