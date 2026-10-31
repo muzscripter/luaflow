@@ -61,8 +61,8 @@ const STANDOUT: (Feature & { code?: string })[] = [
   },
   {
     icon: Bot,
-    title: 'Brain asks first',
-    body: 'Ask Brain, or Claude Code, Codex and Cursor through the shipLua MCP server, to read your numbers and draft the event, tasks or plan. Drafts wait in Approvals; nothing is created or changed until you say yes.',
+    title: 'AI agents that ask first',
+    body: 'Ask the built-in agent, or Claude Code, Codex and Cursor through the shipLua MCP server, to read your numbers and draft the event, tasks or plan. Drafts wait in Approvals; nothing is created or changed until you say yes.',
   },
 ];
 
@@ -155,7 +155,7 @@ export default function FeaturesPage() {
         wide
         eyebrow="Features"
         title="Know what works. Ship more of it."
-        lead="Roblox analytics, experiments and live ops in one workspace, with Brain doing the busywork and wait for your OK."
+        lead="Roblox analytics, experiments and live ops in one workspace, with AI agents that do the busywork and wait for your OK."
       />
 
       <section aria-labelledby="standout" className="mt-16">
@@ -181,7 +181,7 @@ export default function FeaturesPage() {
                   {code}
                 </code>
               ) : null}
-              {needs ? <p className="mt-auto pt-4 text-xs text-fg-4">{needs}</p> : null}
+              {needs ? <p className="mt-auto pt-4 text-xs text-fg-2">{needs}</p> : null}
             </li>
           ))}
         </ul>
@@ -206,7 +206,7 @@ export default function FeaturesPage() {
                     <p className="mt-3 text-sm font-medium text-fg">{title}</p>
                     <p className="mt-1.5 flex-1 text-[13px] leading-5 text-fg-3">{body}</p>
                     {needs ? (
-                      <p className="mt-auto pt-3 font-mono text-2xs text-fg-4">{needs}</p>
+                      <p className="mt-auto pt-3 font-mono text-2xs text-fg-2">{needs}</p>
                     ) : null}
                   </li>
                 ))}
@@ -226,7 +226,7 @@ export default function FeaturesPage() {
           <Button asChild size="lg" className={BRAND_BUTTON}>
             <Link href="/signup">Get started</Link>
           </Button>
-          <Button asChild size="lg" variant="secondary">
+          <Button asChild size="lg" variant="secondary" className="min-h-11">
             <Link href="/docs">Read the docs</Link>
           </Button>
         </div>

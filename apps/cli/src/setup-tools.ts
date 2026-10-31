@@ -186,7 +186,7 @@ export function setupTools(
     }
     if (!bridge.connected) {
       throw new ToolError(
-        'No project files here and the shipLua plugin is not connected. Connect it (Studio › shipLua › Brain › Connect AI tools), run this from your Rojo project folder, or follow the copy-paste steps in the shipLua plugin (Funnels tab).',
+        'No project files here and the shipLua plugin is not connected. Connect it (Studio › shipLua › Agent › Connect AI tools), run this from your Rojo project folder, or follow the copy-paste steps in the shipLua plugin (Funnels tab).',
       );
     }
     return 'studio';

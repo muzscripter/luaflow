@@ -55,7 +55,7 @@ export default function DocsHome() {
         </p>
 
         <Callout title="Let the assistant walk you through it">
-          Inside shipLua, open <Link href="/docs/agents">Brain</Link> and ask “Help me set up the
+          Inside shipLua, open <Link href="/docs/agents">Agent</Link> and ask “Help me set up the
           shipLua SDK for this experience”. It checks what is connected, tells you the next step and
           drafts tasks for anything left. It never changes your game or publishes anything on its
           own.

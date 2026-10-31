@@ -225,7 +225,7 @@ export function PlaybookPage() {
       actions={
         <div className="flex flex-wrap gap-2">
           <AskAiButton question={FILL} projectId={project.id} children="Fill in with AI" />
-          <AskAiButton question={ASK} projectId={project.id} children="Ask Brain" />
+          <AskAiButton question={ASK} projectId={project.id} children="Ask the agent" />
         </div>
       }
     >

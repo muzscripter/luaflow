@@ -93,7 +93,7 @@ export default function UpdatePlanner() {
           </li>
           <li>Review it on the same page or in Approvals. Untick steps you don’t want, accept.</li>
           <li>
-            Want it every week? Make a scheduled Brain on <strong>Brain and approvals</strong> that
+            Want it every week? Make a scheduled agent on <strong>Agents and approvals</strong> that
             can read “Update timing” and propose plans.
           </li>
         </ol>

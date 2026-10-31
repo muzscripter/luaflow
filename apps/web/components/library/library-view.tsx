@@ -73,7 +73,7 @@ export function LibraryView({ embedded = false }: { embedded?: boolean }) {
           description="Specs, plans, reports and other docs, your conversations and the experiences you work on. Drag a doc into a chat to hand it to the AI."
           help={{
             title: 'Library',
-            body: 'Docs, conversations and experiences Brain can read. Drag a doc into a chat to attach it.',
+            body: 'Docs, conversations and experiences the agent can read. Drag a doc into a chat to attach it.',
             href: '/docs/ai-tools',
           }}
         />

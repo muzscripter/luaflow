@@ -47,7 +47,7 @@ const EVERY_PLAN: ReactNode[] = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: 'What is a credit?',
-    a: 'One credit is about one US cent of AI use. Each answer, plan, review or Brain run holds a few credits while it works, then you pay only what it used and the rest comes back. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
+    a: 'One credit is about one US cent of AI use. Each answer, plan, review or agent run holds a few credits while it works, then you pay only what it used and the rest comes back. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
   },
   {
     q: 'How does the 7-day trial work?',
@@ -147,7 +147,10 @@ export default async function PricingPage() {
         <WaitlistForm catalog={catalog} />
 
         {catalog.aiBenefits?.length ? (
-          <section aria-labelledby="ai-benefits" className="mx-auto mt-20 max-w-5xl">
+          <section
+            aria-labelledby="ai-benefits"
+            className="mx-auto mt-20 max-w-5xl overflow-hidden"
+          >
             <h2
               id="ai-benefits"
               className="text-center font-display text-2xl font-semibold tracking-tight"
@@ -157,7 +160,7 @@ export default async function PricingPage() {
             <div className="mt-8 overflow-x-auto rounded-2xl ring-1 ring-white/[0.06]">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-white/[0.06] text-xs text-fg-3">
+                  <tr className="border-b border-white/[0.06] text-xs text-fg-2">
                     <th scope="col" className="px-5 py-3 font-medium">
                       <span className="sr-only">Benefit</span>
                     </th>

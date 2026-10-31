@@ -30,7 +30,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Your studio&rsquo;s work:</strong> experiences, tasks, releases, code review
-            results and findings, Brain runs and approvals.
+            results and findings, agent runs and approvals.
           </li>
           <li>
             <strong>Uploaded place files:</strong> scanned in memory and not kept. Only the audit

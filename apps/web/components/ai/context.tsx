@@ -117,7 +117,7 @@ export function ContextUsage({
           <div className="mt-3 border-t border-line pt-3">
             <p className="font-medium text-fg">Studio allowance</p>
             <p className="mt-1 text-fg-3">
-              Shared by every member and Brain, and separate from the context window.
+              Shared by every member and agent, and separate from the context window.
             </p>
             <UsageRing
               used={usage.runsToday}

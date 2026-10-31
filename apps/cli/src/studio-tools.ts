@@ -213,7 +213,7 @@ export function studioTools(
           cliUpdate: cliUpdate(),
           note: state.connected
             ? 'Changes go through propose_changes; the person approves them in the shipLua panel unless their mode says otherwise.'
-            : 'Not connected: in Studio open the shipLua panel › Brain › Connect AI tools and enter the code "shiplua bridge" shows.',
+            : 'Not connected: in Studio open the shipLua panel › Agent › Connect AI tools and enter the code "shiplua bridge" shows.',
         });
       },
     },

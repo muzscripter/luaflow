@@ -1737,7 +1737,7 @@ function AiTab({ csrfToken }: { csrfToken: string }) {
           ))}
         </ul>
       </Panel>
-      <Panel title="Failed Brain runs, last 7 days">
+      <Panel title="Failed agent runs, last 7 days">
         <ul className="space-y-2 text-sm">
           {ai.data.failedRuns.length === 0 ? <li className="text-fg-3">None.</li> : null}
           {ai.data.failedRuns.map((run) => (

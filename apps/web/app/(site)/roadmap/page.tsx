@@ -12,7 +12,7 @@ const PHASES = [
     id: 'early-access',
     status: 'Available in early access',
     title: 'The studio foundations',
-    body: 'Code reviews, studio workspaces, release planning and supervised Brain. Explore the product today and help shape what ships next.',
+    body: 'Code reviews, studio workspaces, release planning and supervised AI agents. Explore the product today and help shape what ships next.',
     href: '/features',
     link: 'Explore features',
   },
@@ -117,7 +117,7 @@ export default function RoadmapPage() {
           year or committed quarterly delivery dates. These are planned goals; the source sets a
           launch target of November 25, 2026 for Phase 1.
         </p>
-        <p className="mt-2 text-xs text-fg-3">
+        <p className="mt-2 text-xs text-fg-2">
           Source: docs/ai-gameops-roadmap.md, section 5 · Phased implementation plan.
         </p>
         <ol className="mt-6 divide-y divide-line border-y border-line">
@@ -125,7 +125,7 @@ export default function RoadmapPage() {
             <li key={item.quarter} className="grid gap-4 py-6 md:grid-cols-[220px_1fr]">
               <div>
                 <h3 className="text-lg font-medium text-accent">{item.quarter}</h3>
-                <p className="mt-2 text-xs text-fg-3">{item.source} · Planned</p>
+                <p className="mt-2 text-xs text-fg-2">{item.source} · Planned</p>
               </div>
               <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-fg-2">
                 {item.goals.map((goal) => (

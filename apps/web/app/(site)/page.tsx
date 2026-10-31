@@ -4,6 +4,7 @@ import { AgentWays } from '@/components/site/agent-cards';
 import { LiquidLink } from '@/components/glossy/liquid-button';
 import { BenchmarkSection } from '@/components/site/benchmark-section';
 import { BRAND_BUTTON } from '@/components/site/cta';
+import { CliPreviewVideo } from '@/components/site/cli-preview-video';
 import { Faq } from '@/components/site/faq';
 import { LazyBrainDemo } from '@/components/site/lazy-brain-demo';
 import { FeatureCategories } from '@/components/site/feature-categories';
@@ -18,7 +19,7 @@ import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game'
 import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { ProductTour, type TourTab } from '@/components/site/product-tour';
 import { ReleaseBoard } from '@/components/site/release-board';
-import { DemoDataBadge } from '@/components/states/demo-data-badge';
+import { DemoCaption } from '@/components/site/demo-caption';
 import { Button } from '@/components/ui/button';
 import { formatNumber } from '@/lib/format';
 import { getExampleGames } from '@/lib/example-games';
@@ -36,7 +37,7 @@ const PRINCIPLES = [
   {
     icon: UserCheck,
     title: 'People approve every change',
-    body: 'Brain reads and proposes. Owners and admins decide; roles cover the rest of the team.',
+    body: 'Agents read and propose. Owners and admins decide; roles cover the rest of the team.',
   },
   {
     icon: Lock,
@@ -53,8 +54,8 @@ const FAQ = [
       <>
         Passwords use Argon2id; sessions are random HttpOnly tokens with only a hash stored; CSRF
         checks run on every change; workspace owners and admins need two-factor when the key service
-        is available. Brain only reads and drafts — a person must approve anything that changes
-        work. More on the{' '}
+        is available. Agents only read and draft — a person must approve anything that changes work.
+        More on the{' '}
         <Link className="text-fg underline underline-offset-4" href="/security">
           security model
         </Link>
@@ -158,7 +159,7 @@ export default async function HomePage() {
       label: 'Operate',
       status: 'Available',
       title: 'Ship updates and events on time.',
-      body: 'Tasks, owners and blockers for each update, a LiveOps calendar for events, and Brain to draft the busywork. Nothing moves until a person approves it.',
+      body: 'Tasks, owners and blockers for each update, a LiveOps calendar for events, and agents that draft the busywork. Nothing moves until a person approves it.',
       panel: <ReleaseBoard />,
     },
   ];
@@ -182,7 +183,7 @@ export default async function HomePage() {
                 <ArrowRight />
               </Link>
             </Button>
-            <LiquidLink href="/#what" className="h-10 rounded-lg px-4 text-[14px]">
+            <LiquidLink href="/#what" className="h-11 rounded-lg px-4 text-[14px]">
               <Play className="size-4" aria-hidden />
               See how it works
             </LiquidLink>
@@ -195,12 +196,11 @@ export default async function HomePage() {
               <WorkspacePreview game={heroGame} />
             </div>
           </div>
-          <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-center text-xs text-fg-3">
-            <DemoDataBadge />
+          <DemoCaption>
             {heroSource
               ? `${heroGame.name} public counts are live from Roblox; analytics in the frame are illustrative.`
               : 'The studio, game and numbers in the frame are fictional.'}
-          </p>
+          </DemoCaption>
         </div>
       </section>
 
@@ -237,6 +237,7 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal">
             <ProductTour tabs={tabs} />
+            <DemoCaption />
           </div>
         </div>
       </section>
@@ -268,9 +269,7 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal">
             <RevenuePreview />
-            <p className="mt-3 flex justify-center">
-              <DemoDataBadge />
-            </p>
+            <DemoCaption />
           </div>
         </div>
       </section>
@@ -287,6 +286,7 @@ export default async function HomePage() {
             Your game agent, right in your terminal
           </h2>
           <AgentWays />
+          <CliPreviewVideo />
           <div
             id="cli-install"
             className="mt-12 grid scroll-mt-24 grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14"
@@ -342,7 +342,7 @@ export default async function HomePage() {
                   <pre className="mt-3 overflow-x-auto font-mono text-[13px] leading-7 text-fg-2">
                     <code>
                       {
-                        '# Install\ncurl -fsSL https://shiplua.com/cli/install.sh | sh\nexport PATH="$HOME/.shiplua/bin:$PATH"\n\n# Sign in at shiplua.com, then create a personal token\n# Settings → Studio → AI tools\nexport SHIPLUA_TOKEN="your-personal-token"\n\n# Start chat, then enter its code in the Studio plugin\nshiplua chat'
+                        '# Install\ncurl -fsSL https://shiplua.com/cli/install.sh | sh\nexport PATH="$HOME/.shiplua/bin:$PATH"\n\n# Start the agent. The first time it prints a link:\n# approve it on shiplua.com and you are signed in\nshiplua'
                       }
                     </code>
                   </pre>
@@ -353,7 +353,7 @@ export default async function HomePage() {
                     <pre className="mt-3 overflow-x-auto font-mono text-xs leading-7 text-fg-2">
                       <code>
                         {
-                          'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1\n\n# Open a new PowerShell window after install\n# Sign in at shiplua.com and create a personal token\n# Settings → Studio → AI tools\n$env:SHIPLUA_TOKEN="your-personal-token"\nshiplua chat'
+                          'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1\n\n# Open a new PowerShell window after install, then\n# approve the sign-in link it prints the first time\nshiplua'
                         }
                       </code>
                     </pre>
@@ -369,7 +369,7 @@ export default async function HomePage() {
       <section id="permissions" className="scroll-mt-14">
         <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 md:py-28">
           <div className="site-reveal mb-10 flex flex-wrap items-end justify-between gap-4">
-            <h2 className="t-hero-2 max-w-[16ch]">People decide. Brain proposes.</h2>
+            <h2 className="t-hero-2 max-w-[16ch]">People decide. Agents propose.</h2>
             <Link
               href="/security"
               className="inline-flex items-center gap-1 text-sm text-fg-2 transition-colors hover:text-fg"
@@ -414,11 +414,11 @@ export default async function HomePage() {
                 Create a workspace <ArrowRight />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="ghost">
+            <Button asChild size="lg" variant="ghost" className="min-h-11">
               <Link href="/contact">Talk to us</Link>
             </Button>
           </div>
-          <p className="mt-6 text-xs text-fg-3">No card, no Roblox password.</p>
+          <p className="mt-6 text-xs text-fg-2">No card, no Roblox password.</p>
         </div>
       </section>
     </>

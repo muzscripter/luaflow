@@ -1,4 +1,5 @@
 import {
+  type LucideIcon,
   Bell,
   CalendarRange,
   Check,
@@ -26,9 +27,9 @@ import {
   Sparkles,
   Activity,
 } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { CountUp, type CountFormat } from '@/components/site/fx/count-up';
 import { cn } from '@/lib/cn';
+import { Delta, Kpi } from './delta';
 import { GameIcon, type PreviewGame } from './game';
 
 /*
@@ -44,7 +45,7 @@ const STUDIO_NAV: { label: string; icon: Icon; count?: number }[] = [
   { label: 'Home', icon: LayoutGrid },
   { label: 'Inbox', icon: Inbox, count: 2 },
   { label: 'My tasks', icon: CircleUser },
-  { label: 'Brain', icon: Send },
+  { label: 'Agent', icon: Send },
 ];
 
 const WORKSPACE_NAV: { label: string; icon: Icon }[] = [
@@ -75,39 +76,46 @@ const METRICS: {
   value: number;
   format: CountFormat;
   delta: string;
-  good: boolean;
+  down?: boolean;
+  goodDirection: 'up' | 'down';
+  icon: LucideIcon;
   trend: number[];
 }[] = [
   {
     label: 'Daily active users',
     value: 5_830_000,
     format: 'compact',
-    delta: '+18%',
-    good: true,
+    delta: '18%',
+    goodDirection: 'up',
+    icon: CircleUser,
     trend: DAU,
   },
   {
     label: 'Day 1 retention',
     value: 38.2,
     format: 'percent',
-    delta: '+1.4',
-    good: true,
+    delta: '1.4',
+    goodDirection: 'up',
+    icon: Repeat,
     trend: [36.4, 36.9, 36.5, 37.1, 36.8, 37.6, 38, 38.2],
   },
   {
     label: 'Average session length',
     value: 31,
     format: 'minutes',
-    delta: '+4%',
-    good: true,
+    delta: '4%',
+    goodDirection: 'up',
+    icon: Activity,
     trend: [29, 30, 29.5, 30.4, 30, 31, 31],
   },
   {
     label: 'Crash rate',
     value: 0.3,
     format: 'percent',
-    delta: '−0.2',
-    good: true,
+    delta: '0.2',
+    down: true,
+    goodDirection: 'down',
+    icon: Activity,
     trend: [0.52, 0.5, 0.49, 0.5, 0.38, 0.32, 0.3],
   },
 ];
@@ -170,7 +178,7 @@ function NavRow({
     >
       <ItemIcon className="size-3.5 shrink-0" />
       <span className="flex-1 truncate">{label}</span>
-      {count ? <span className="font-mono text-2xs text-fg-3">{count}</span> : null}
+      {count ? <span className="font-mono text-2xs text-fg-2">{count}</span> : null}
     </li>
   );
 }
@@ -234,8 +242,8 @@ function ToolCall({ name, detail, delay }: { name: string; detail: string; delay
       )}
     >
       <Check className="size-3 shrink-0 text-ok" aria-hidden />
-      <span className="shrink-0 font-mono text-[10.5px] text-fg-2">{name}</span>
-      <span className="min-w-0 truncate text-2xs text-fg-4">{detail}</span>
+      <span className="shrink-0 font-mono text-[11px] text-fg-2">{name}</span>
+      <span className="min-w-0 truncate text-2xs text-fg-2">{detail}</span>
     </li>
   );
 }
@@ -286,7 +294,7 @@ function AgentPanel({ game }: { game: PreviewGame }) {
             Waiting for approval
           </p>
           <p className="mt-1.5 text-fg">Schedule &ldquo;Halloween Hunt&rdquo; with the update</p>
-          <p className="mt-1 text-2xs leading-4 text-fg-3">
+          <p className="mt-1 text-2xs leading-4 text-fg-2">
             1 event and 3 tasks. Nothing is created until you approve.
           </p>
           <div aria-hidden className="mt-2.5 flex gap-1.5">
@@ -299,7 +307,7 @@ function AgentPanel({ game }: { game: PreviewGame }) {
           </div>
         </div>
       </div>
-      <div className="m-3 mt-0 flex h-8 items-center rounded-md bg-bg px-2.5 text-2xs text-fg-4 hairline">
+      <div className="m-3 mt-0 flex h-8 items-center rounded-md bg-bg px-2.5 text-2xs text-fg-2 hairline">
         Ask about your game
       </div>
     </aside>
@@ -323,7 +331,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
         </span>
         <ChevronRight className="size-3 text-fg-4" aria-hidden />
         <span className="truncate text-fg">Game home</span>
-        <span className="ml-auto hidden h-6 w-52 items-center gap-2 rounded-md bg-bg px-2 text-2xs text-fg-4 hairline lg:flex">
+        <span className="ml-auto hidden h-6 w-52 items-center gap-2 rounded-md bg-bg px-2 text-2xs text-fg-2 hairline lg:flex">
           <Search className="size-3" aria-hidden />
           Search or jump to…
           <kbd className="ml-auto font-mono">⌘K</kbd>
@@ -331,7 +339,6 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
         <Bell className="hidden size-3.5 text-fg-3 sm:block" aria-hidden />
         <Sparkles className="hidden size-3.5 text-[#6f8dff] sm:block" aria-hidden />
         <Maximize2 className="hidden size-3.5 text-fg-3 sm:block" aria-hidden />
-        <DemoDataBadge />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[188px_minmax(0,1fr)] xl:grid-cols-[188px_minmax(0,1fr)_256px]">
@@ -342,13 +349,13 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
               <NavRow key={item.label} {...item} />
             ))}
           </ul>
-          <p className="mt-4 px-2 pb-1 text-2xs text-fg-4">Workspace</p>
+          <p className="mt-4 px-2 pb-1 text-2xs text-fg-2">Workspace</p>
           <ul className="space-y-px">
             {WORKSPACE_NAV.map((item) => (
               <NavRow key={item.label} {...item} />
             ))}
           </ul>
-          <p className="mt-4 px-2 pb-1 text-2xs text-fg-4">Games</p>
+          <p className="mt-4 px-2 pb-1 text-2xs text-fg-2">Games</p>
           <div className="flex h-7 items-center gap-2 px-2 text-[12.5px] text-fg-2">
             <GameIcon game={game} />
             <span className="truncate">{game.name}</span>
@@ -368,7 +375,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
               <p className="truncate text-[17px] font-semibold tracking-[-0.02em] text-fg">
                 {game.name}
               </p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-2xs text-fg-3">
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-2xs text-fg-2">
                 {game.playing !== null ? (
                   <span className="flex items-center gap-1.5">
                     <span aria-hidden className="size-1.5 rounded-full bg-ok" />
@@ -420,7 +427,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
           </div>
 
           <div className="px-4 pt-3">
-            <div className="grid grid-cols-2 overflow-hidden rounded-lg hairline sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 overflow-hidden rounded-lg hairline sm:grid-cols-4 sm:gap-0">
               {METRICS.map((metric, index) => (
                 <div
                   key={metric.label}
@@ -431,20 +438,24 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
                     index === 0 && 'shadow-[inset_0_-2px_0_#2f5bff]',
                   )}
                 >
-                  <p className="truncate text-[10.5px] text-fg-3">{metric.label}</p>
-                  <p className="mt-0.5 flex items-baseline gap-1">
+                  <Kpi
+                    icon={metric.icon}
+                    label={metric.label}
+                    delta={
+                      <Delta
+                        value={metric.delta}
+                        direction={metric.down ? 'down' : 'up'}
+                        goodDirection={metric.goodDirection}
+                      />
+                    }
+                  >
                     <CountUp
                       value={metric.value}
                       format={metric.format}
                       delay={450 + index * 90}
                       className="text-[15px] font-medium text-fg tabular-nums"
                     />
-                    <span
-                      className={cn('text-[9.5px]', metric.good ? 'text-ok' : 'text-status-warn')}
-                    >
-                      {metric.delta}
-                    </span>
-                  </p>
+                  </Kpi>
                   <Sparkline values={metric.trend} />
                 </div>
               ))}
@@ -454,7 +465,7 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
           <div className="px-4 pt-3">
             <div className="flex items-baseline gap-2 text-2xs">
               <span className="text-[12.5px] text-fg-2">Daily active users</span>
-              <span className="truncate text-fg-4">Unique players each day</span>
+              <span className="hidden truncate text-fg-4 sm:inline">Unique players each day</span>
               <span className="ml-auto flex items-center gap-1.5 text-fg-3">
                 <span aria-hidden className="h-px w-3 border-t border-dashed border-fg-3" />
                 Update 41
@@ -466,21 +477,21 @@ export function WorkspacePreview({ game }: { game: PreviewGame }) {
           <div className="grid grid-cols-1 gap-3 px-4 pt-1 pb-4 sm:grid-cols-2">
             <section className="rounded-lg p-3 hairline">
               <h3 className="flex items-center justify-between text-xs text-fg-2">
-                Updates <span className="text-2xs text-fg-4">All updates</span>
+                Updates <span className="text-2xs text-fg-2">All updates</span>
               </h3>
               <ul className="mt-2 space-y-1.5 text-[12px]">
                 {RELEASES.map((release) => (
                   <li key={release.name} className="flex items-center gap-2">
                     <Rocket className="size-3 shrink-0 text-fg-3" aria-hidden />
                     <span className="truncate text-fg-2">{release.name}</span>
-                    <span className="ml-auto shrink-0 text-2xs text-fg-4">{release.when}</span>
+                    <span className="ml-auto shrink-0 text-2xs text-fg-2">{release.when}</span>
                   </li>
                 ))}
               </ul>
             </section>
             <section className="rounded-lg p-3 hairline">
               <h3 className="flex items-center justify-between text-xs text-fg-2">
-                Health <span className="text-2xs text-fg-4">Open Health</span>
+                Health <span className="text-2xs text-fg-2">Open Health</span>
               </h3>
               <ul className="mt-2 space-y-1.5 text-[12px]">
                 {HEALTH.map((alert) => (

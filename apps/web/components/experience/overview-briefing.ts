@@ -65,7 +65,7 @@ export function buildOverviewBriefing({
       actions: [
         { id: 'attention', label: 'Open item', href: attentionHref(top, gameHref, orgHref) },
         { id: 'ask', label: 'Ask Brain', href: aiHref },
-        { id: 'ops', label: 'Brain and approvals', href: orgHref('/operations') },
+        { id: 'ops', label: 'Agents and approvals', href: orgHref('/operations') },
       ],
     };
   }

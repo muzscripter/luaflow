@@ -30,11 +30,12 @@ export const DOCS_NAV = [
   },
   {
     group: 'Run the studio',
-    items: [{ href: '/docs/agents', label: 'Brain' }],
+    items: [{ href: '/docs/agents', label: 'Agents' }],
   },
   {
     group: 'Tools',
     items: [
+      { href: '/docs/cli', label: 'CLI reference' },
       { href: '/docs/ai-tools', label: 'AI, MCP and editors' },
       { href: '/docs/ai-setup', label: 'Use your own AI tool' },
     ],

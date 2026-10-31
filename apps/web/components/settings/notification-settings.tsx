@@ -12,11 +12,11 @@ const OPTIONS: { key: keyof NotificationPrefsDto; label: string; description: st
   {
     key: 'approvals',
     label: 'Something is waiting for my approval',
-    description: 'Tasks, plans and updates Brain or the assistant proposed.',
+    description: 'Tasks, plans and updates an agent or the assistant proposed.',
   },
   {
     key: 'agentResults',
-    label: 'A scheduled Brain found something',
+    label: 'A scheduled agent found something',
     description: 'Only runs that end with findings or proposals, not quiet ones.',
   },
   {

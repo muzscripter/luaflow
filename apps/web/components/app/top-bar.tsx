@@ -14,6 +14,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { CreditsMeter } from '@/components/billing/credits-meter';
 import { GameIcon } from '@/components/experience/game-icon';
 import { experienceSectionLabel } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
@@ -119,6 +120,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             <span className="sr-only">Search and commands</span>
           </button>
         </Hint>
+        <CreditsMeter />
         <NotificationCenter className={barButton} />
         {can('agent.run.create') ? (
           <>
@@ -127,7 +129,11 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
               <Sparkles aria-hidden className="size-4 text-brand" />
               <span className="sr-only">Ask shipLua</span>
             </Link>
-            <Hint label={aiOpen ? 'Close Brain' : 'Ask shipLua'} shortcut={`${mod}J`} side="bottom">
+            <Hint
+              label={aiOpen ? 'Close the agent' : 'Ask shipLua'}
+              shortcut={`${mod}J`}
+              side="bottom"
+            >
               <button
                 type="button"
                 onClick={toggleAi}

@@ -1,21 +1,12 @@
 import Link from 'next/link';
-import {
-  ArrowRight,
-  BarChart3,
-  Brain,
-  CalendarRange,
-  Compass,
-  Code2,
-  Coins,
-  Megaphone,
-} from 'lucide-react';
+import { ArrowRight, BarChart3, Brain, CalendarRange, Code2, Coins, Megaphone } from 'lucide-react';
 
 const CATEGORIES = [
   {
     name: 'Intelligence',
     icon: Brain,
     title: 'Know where to look next.',
-    body: 'Ask your studio a question, investigate with Brain, and review their proposals. Explore the Brain concept below.',
+    body: 'Ask your studio a question, investigate with agents, and review their proposals. Explore the Brain concept below.',
     href: '/#brain',
     link: 'Explore Brain',
   },
@@ -44,14 +35,6 @@ const CATEGORIES = [
     link: 'See the tools',
   },
   {
-    name: 'Marketplace',
-    icon: Compass,
-    title: 'See what’s moving on Roblox.',
-    body: 'Market discovery, charts, game comparisons, studio profiles and tracked games. Public stats and observed growth stay distinct from estimates.',
-    href: '/#market',
-    link: 'Explore Market',
-  },
-  {
     name: 'Monetization',
     icon: Coins,
     title: 'Protect the purchase flow.',
@@ -63,7 +46,7 @@ const CATEGORIES = [
     name: 'Developer Tools',
     icon: Code2,
     title: 'Build with fewer blind spots.',
-    body: 'Code reviews, place and Rojo analysis, the Studio plugin, Luau SDK, MCP tools and scheduled Brain runs.',
+    body: 'Code reviews, place and Rojo analysis, the Studio plugin, Luau SDK, MCP tools and scheduled agents.',
     href: '/docs/first-audit',
     link: 'Explore code reviews',
   },
@@ -99,7 +82,16 @@ export function FeatureCategories() {
           </article>
         ))}
       </div>
-      <div className="mt-6 rounded-lg border border-line p-5 text-sm leading-7 text-fg-3">
+      <p className="mt-6">
+        <Link
+          href="/features"
+          className="inline-flex min-h-11 items-center gap-2 text-sm text-fg-2 hover:text-fg"
+        >
+          See all tools
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </p>
+      <div className="mt-2 rounded-lg border border-line p-5 text-sm leading-7 text-fg-3">
         <p className="font-medium text-fg">
           Read the signal → investigate the cause → plan the work → ship → compare again.
         </p>

@@ -366,7 +366,7 @@ function Answer({ run, project }: { run: AssistantRunDto; project: ProjectDto })
   if (run.status !== 'SUCCEEDED' || !run.output) {
     return (
       <ErrorState title="The assistant could not answer">
-        {run.errorMessage ?? 'Something went wrong. Try again.'}
+        {run.errorMessage ?? 'The assistant stopped before it answered. Try again.'}
       </ErrorState>
     );
   }

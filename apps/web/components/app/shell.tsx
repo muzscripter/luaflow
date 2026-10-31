@@ -1,5 +1,6 @@
 'use client';
 
+import { CreditLimitPrompt } from '@/components/billing/credits-meter';
 import { PendingBetaNotice } from '@/components/billing/pending-beta-notice';
 import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
@@ -154,6 +155,7 @@ function Frame({ children }: { children: ReactNode }) {
         >
           <div aria-hidden className="app-aura" />
           <TopBar onOpenMenu={() => setMobileOpen(true)} />
+          <CreditLimitPrompt />
           {layout.focus ? null : (
             <>
               <PendingBetaNotice />
@@ -173,7 +175,7 @@ function Frame({ children }: { children: ReactNode }) {
             className="relative hidden shrink-0 border-l border-line lg:block"
           >
             <ResizeHandle
-              label="Brain panel width"
+              label="Agent panel width"
               side="left"
               width={aiWidth}
               min={AI_MIN}

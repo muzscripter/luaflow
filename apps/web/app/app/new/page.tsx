@@ -16,6 +16,7 @@ import { startPath } from '@/lib/onboarding';
 import { keys, useMe, useOrgs } from '@/lib/queries';
 import { roleLabel } from '@/lib/roles';
 import { slugify } from '@/lib/slug';
+import { errorMessage } from '@/lib/api-errors';
 
 /**
  * Step 2 of 2: join the studio that invited you, or start your own. No plan or card is asked
@@ -106,9 +107,7 @@ function Invites() {
       await queryClient.invalidateQueries({ queryKey: keys.orgs });
       router.replace(`/app/${joined.org.slug}`);
     } catch (caught) {
-      setError(
-        caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.',
-      );
+      setError(errorMessage(caught));
       setJoining(null);
     }
   }
@@ -220,7 +219,7 @@ function CreateStudioForm() {
         setFieldErrors(details);
         setError(Object.keys(details).length ? null : caught.body.message);
       } else {
-        setError('Something went wrong. Try again.');
+        setError(errorMessage(caught));
       }
       setPending(false);
     }

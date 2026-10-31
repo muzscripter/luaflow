@@ -197,7 +197,7 @@ function ShipLuaActivity() {
   if (loading) {
     return (
       <div className="flex flex-wrap gap-2" role="status" aria-label="Loading shipLua activity">
-        <StatusLivePill label="Checking Brain" tone="accent" pulse />
+        <StatusLivePill label="Checking agents" tone="accent" pulse />
       </div>
     );
   }
@@ -238,7 +238,7 @@ function ShipLuaActivity() {
           href={href('/operations')}
           className="ml-auto text-2xs text-fg-3 underline-offset-2 hover:text-fg hover:underline focus-visible:text-fg"
         >
-          Brain and approvals
+          Agents and approvals
         </Link>
       </div>
       {empty ? (

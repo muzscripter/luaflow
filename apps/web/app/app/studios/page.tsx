@@ -5,7 +5,6 @@ import { ArrowRight, ArrowUpRight, Gamepad2, Plus, Users } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { LogoMark } from '@/components/brand';
-import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
 import { QueryState } from '@/components/app/query-state';
 import { StudioIcon } from '@/components/app/studio-icon';
@@ -13,6 +12,7 @@ import { ThemeToggleButton } from '@/components/app/theme-switch';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
+import { SoftGlow } from '@/components/ui/soft-glow';
 import { useOrgs, useProjects } from '@/lib/queries';
 import { roleLabel } from '@/lib/roles';
 
@@ -26,7 +26,7 @@ export default function StudiosPage() {
   const orgs = useOrgs();
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
-      <AppWaves className="h-[560px]" />
+      <SoftGlow className="h-[560px]" strength={12} />
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
         <Link
           href="/"
@@ -54,7 +54,7 @@ export default function StudiosPage() {
           Your studios
         </h1>
         <p className="mt-2 max-w-xl text-sm text-fg-2">
-          Open a studio to reach Home — tasks, Market, Brain and live game numbers. Each studio has
+          Open a studio to reach Home — tasks, Market, Agent and live game numbers. Each studio has
           its own games, team and billing.
         </p>
         <div className="mt-8">

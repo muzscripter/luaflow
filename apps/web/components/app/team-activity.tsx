@@ -53,14 +53,16 @@ const DESCRIBE: Record<string, string> = {
   'liveops_event.updated': 'updated a LiveOps event',
   'liveops_event.deleted': 'deleted a LiveOps event',
   'liveops_event.reminded': 'sent a LiveOps reminder',
-  'agent.created': 'created a scheduled Brain',
-  'agent.updated': 'updated a scheduled Brain',
-  'agent.deleted': 'deleted a scheduled Brain',
-  'agent_run.requested': 'started a Brain run',
-  'agent_run.finished': 'finished a Brain run',
-  'agent_tool.denied': 'was stopped from using a Brain tool',
+  'agent.created': 'created an agent',
+  'agent.updated': 'updated an agent',
+  'agent.deleted': 'deleted an agent',
+  'agent_run.requested': 'started an agent run',
+  'agent_run.finished': 'finished an agent run',
+  'agent_tool.denied': 'was stopped from using an agent tool',
   'agent_token.created': 'created an AI tool token',
   'agent_token.revoked': 'revoked an AI tool token',
+  'cli.login_approved': 'signed in the shipLua CLI',
+  'cli.login_denied': 'turned down a shipLua CLI sign-in',
   'task_draft.created': 'proposed a task',
   'task_draft.accepted': 'accepted a proposed task',
   'task_draft.dismissed': 'dismissed a proposed task',
@@ -103,7 +105,7 @@ const TAB_PREFIXES: Record<Exclude<Tab, 'all' | 'problems'>, string[]> = {
   ],
   team: ['org.'],
   connections: ['connection.', 'studio.'],
-  ai: ['agent.', 'agent_run.', 'agent_tool.', 'agent_token.', 'billing.'],
+  ai: ['agent.', 'agent_run.', 'agent_tool.', 'agent_token.', 'cli.', 'billing.'],
 };
 
 function inTab(entry: AuditLogEntry, tab: Tab): boolean {
@@ -118,7 +120,7 @@ const TAB_LABELS: { value: Tab; label: string }[] = [
   { value: 'games', label: 'Games' },
   { value: 'team', label: 'Members' },
   { value: 'connections', label: 'Roblox and Studio' },
-  { value: 'ai', label: 'Brain' },
+  { value: 'ai', label: 'Agents' },
   { value: 'problems', label: 'Failed or denied' },
 ];
 
@@ -217,7 +219,7 @@ export function TeamActivity() {
                     className="w-48 [&_.field-select]:h-8 [&_.field-select]:text-[13px]"
                   >
                     <option value="everyone">Everyone</option>
-                    <option value="agents">Brain and shipLua</option>
+                    <option value="agents">Agents and shipLua</option>
                     {(members.data ?? []).map((m) => (
                       <option key={m.userId} value={m.userId}>
                         {m.displayName}
@@ -268,7 +270,7 @@ function actorName(entry: AuditLogEntry, names: Map<string, string>) {
     return 'shipLua';
   }
   if (entry.actorType === 'AGENT') {
-    return 'Brain';
+    return 'Agent';
   }
   return (entry.actorUserId && names.get(entry.actorUserId)) ?? 'A former member';
 }

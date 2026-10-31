@@ -52,7 +52,7 @@ export default function MemberProfilePage() {
       <PageBody className="max-w-4xl space-y-6">
         <Panel
           title="Studio activity"
-          description={`What they did in ${org.name}: tasks, comments, updates, LiveOps events, docs and Brain messages.`}
+          description={`What they did in ${org.name}: tasks, comments, updates, LiveOps events, docs and agent messages.`}
         >
           <QueryState query={contributions} permission="see this person's activity">
             {(data) => <ContributionHeatmap data={data} />}

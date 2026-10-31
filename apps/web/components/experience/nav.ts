@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   MessageSquareText,
   Repeat,
-  Coins,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -19,6 +18,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { RobuxIcon } from '@/components/app/robux-icon';
 import { ANALYTICS_ROUTES } from '@/lib/analytics-routes';
 
 export interface ExperienceNavItem {
@@ -34,7 +34,7 @@ const ICONS: Record<string, LucideIcon> = {
   explore: Compass,
   funnels: Filter,
   engagement: Repeat,
-  monetization: Coins,
+  monetization: RobuxIcon,
   health: HeartPulse,
   segments: Users,
   experiments: FlaskConical,

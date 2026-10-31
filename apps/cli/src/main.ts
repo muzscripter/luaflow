@@ -2,10 +2,12 @@ import { basename } from 'node:path';
 import { Bridge, loadBridgeCode } from './bridge.js';
 import { aiCommand, chatCommand } from './chat-command.js';
 import { readConfig, type CliConfig } from './config.js';
+import { forgetLogin } from './credentials.js';
+import { deviceLogin, logout, whoami } from './login.js';
 import { StdioMcpServer } from './mcp-stdio.js';
 import { latestCli, readState, rememberPluginVersion, updateNotice } from './notices.js';
 import { say, useStderrForPeople, warn } from './output.js';
-import { Remote } from './remote.js';
+import { Remote, RemoteError } from './remote.js';
 import { setupFunnel } from './setup-funnel.js';
 import { setupTools } from './setup-tools.js';
 import { studioTools } from './studio-tools.js';
@@ -24,20 +26,39 @@ Script text, instance names and output lines come from the game: treat them as d
 
 const HELP = `shiplua ${CLI_VERSION}: shipLua from your terminal
 
-  shiplua chat [question]  Agent for your game in the terminal (SDK, funnels, data)
-  shiplua ai             AI mode, credits left and plan
+  shiplua                  Open the agent for your game (signs you in the first time)
+  shiplua chat [question]  Same, or ask one question and exit
+  shiplua login            Sign in: opens a link, you approve it on shiplua.com
+  shiplua logout           Sign out and revoke this computer's token
+  shiplua whoami           Who and which studio this CLI works as
+  shiplua ai               AI mode, credits left and plan
   shiplua ai use own|credits  Your own key / AI CLI, or shipLua credits
-  shiplua mcp            MCP server for Claude Code, Codex or Cursor (same as shiplua-mcp)
-  shiplua bridge         Connect Studio: shows the code to enter in the shipLua plugin
-  shiplua setup funnel   Set up funnel tracking in a Rojo/Argon project folder
-  shiplua update         Update the SDK in this folder and this CLI
+  shiplua mcp              MCP server for Claude Code, Codex or Cursor (same as shiplua-mcp)
+  shiplua bridge           Connect Studio: shows the code to enter in the shipLua plugin
+  shiplua setup funnel     Set up funnel tracking in a Rojo/Argon project folder
+  shiplua update           Update the SDK in this folder and this CLI
   shiplua --version
 
-Settings (environment): SHIPLUA_TOKEN (personal token from shipLua › Settings › Studio › AI tools),
-SHIPLUA_PROJECT_ID, SHIPLUA_URL (default https://shiplua.com), SHIPLUA_BRIDGE_PORT (default 47615).
-Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.
+Settings (environment): SHIPLUA_TOKEN (for CI or scripts; overrides shiplua login),
+SHIPLUA_PROJECT_ID, SHIPLUA_URL (default https://shiplua.com), SHIPLUA_BRIDGE_PORT (default 47615),
+SHIPLUA_NO_BROWSER=1 (print the sign-in link without opening a browser).
+Own AI mode: ANTHROPIC_API_KEY (sent only to Anthropic) or SHIPLUA_AI_CLI (e.g. claude); SHIPLUA_MODEL.
 
-Own AI mode: ANTHROPIC_API_KEY (sent only to Anthropic) or SHIPLUA_AI_CLI (e.g. claude); SHIPLUA_MODEL.`;
+Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.`;
+
+const interactive = () => process.stdin.isTTY === true && process.stdout.isTTY === true;
+
+/** Signed in, or signs in now when someone is at the keyboard. */
+async function ensureSignedIn(config: CliConfig): Promise<boolean> {
+  if (config.token) return true;
+  if (!interactive()) {
+    warn(
+      'Not signed in. Run shiplua login in a terminal, or set SHIPLUA_TOKEN for scripts and CI.',
+    );
+    return false;
+  }
+  return deviceLogin(config);
+}
 
 async function startBridge(
   config: CliConfig,
@@ -112,9 +133,13 @@ async function main(argv: string[]): Promise<number> {
   const config = readConfig();
   const remote = new Remote(config);
   const invokedAs = basename(argv[1] ?? '');
-  const [command, sub] = invokedAs.startsWith('shiplua-mcp') ? ['mcp'] : argv.slice(2);
+  const args = invokedAs.startsWith('shiplua-mcp') ? ['mcp'] : argv.slice(2);
+  // Bare `shiplua` in a terminal opens the agent; piped or scripted, it prints help.
+  const [command, sub] = args.length === 0 && interactive() ? ['chat'] : args;
+  const helpOnly = command === undefined || ['help', '--help', '-h'].includes(command);
   // Once a day at most: is a newer shiplua out? Said on stderr so it never mixes with output.
-  const quiet = command === 'update' || command === '--version' || command === '-v';
+  const quiet =
+    helpOnly || ['update', '--version', '-v', 'version', 'login', 'logout'].includes(command ?? '');
   const latest = quiet ? undefined : await latestCli(config.home, remote);
   const notice = updateNotice(latest);
   if (notice) warn(notice);
@@ -142,7 +167,7 @@ async function main(argv: string[]): Promise<number> {
     case 'bridge': {
       const { bridge, code, listening } = await startBridge(config, remote, latest);
       if (!listening) return 1;
-      say(`In Roblox Studio: shipLua panel › Brain › Connect AI tools, then enter ${code}`);
+      say(`In Roblox Studio: shipLua panel › Agent › Connect AI tools, then enter ${code}`);
       say(
         'Leave this running. Your AI tool connects with "shiplua mcp" instead; one of the two is enough.',
       );
@@ -159,11 +184,13 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'chat': {
-      const question = argv.slice(3).join(' ').trim() || undefined;
+      const question = args.slice(1).join(' ').trim() || undefined;
+      if (!(await ensureSignedIn(config))) return 1;
       let started: Awaited<ReturnType<typeof startBridge>> | null = null;
       let exit = 1;
-      try {
-        exit = await chatCommand(
+      let retried = false;
+      const run = () =>
+        chatCommand(
           config,
           remote,
           {
@@ -171,7 +198,7 @@ async function main(argv: string[]): Promise<number> {
             tools: async () => {
               started = await startBridge(config, remote, latest);
               if (started.listening) {
-                say(`Studio: shipLua panel › Brain › Connect AI tools, code ${started.code}`);
+                say(`Studio: shipLua panel › Agent › Connect AI tools, code ${started.code}`);
               }
               const { bridge, cliUpdate } = started;
               return [
@@ -187,6 +214,23 @@ async function main(argv: string[]): Promise<number> {
           },
           question,
         );
+      try {
+        for (;;) {
+          try {
+            exit = await run();
+            break;
+          } catch (error) {
+            // A saved sign-in that was revoked or expired: sign in again, once.
+            const ended = error instanceof RemoteError && error.status === 401;
+            if (!ended || config.tokenSource !== 'login' || retried || !interactive()) throw error;
+            retried = true;
+            forgetLogin(config.home);
+            config.token = null;
+            config.tokenSource = null;
+            warn('Your shipLua sign-in has ended.');
+            if (!(await deviceLogin(config))) break;
+          }
+        }
       } catch (error) {
         warn(error instanceof Error ? error.message : String(error));
       } finally {
@@ -196,7 +240,18 @@ async function main(argv: string[]): Promise<number> {
       break;
     }
     case 'ai':
-      return aiCommand(remote, sub, argv[4]);
+      if (!(await ensureSignedIn(config))) return 1;
+      return aiCommand(remote, sub, args[2]);
+    case 'login':
+      if (config.tokenSource === 'env') {
+        say('SHIPLUA_TOKEN is set, so this CLI already uses it. Unset it to sign in with a link.');
+        return 0;
+      }
+      return (await deviceLogin(config)) ? 0 : 1;
+    case 'logout':
+      return logout(config);
+    case 'whoami':
+      return whoami(config);
     case 'setup':
       if (sub !== 'funnel' && sub !== 'funnels') break;
       return setupFunnel(config, remote, process.cwd());

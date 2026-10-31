@@ -43,7 +43,7 @@ export default function ResearchPage() {
             experiments, remote configs, stability signals and advertising readiness checks.
           </li>
           <li>
-            Brain: questions and investigations with tool context, proposals and approval controls.
+            Agents: questions and investigations with tool context, proposals and approval controls.
           </li>
           <li>
             Studio context: tasks, releases, LiveOps plans and manually entered ad and creator

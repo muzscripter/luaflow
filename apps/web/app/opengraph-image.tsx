@@ -35,7 +35,7 @@ export default function OpenGraphImage() {
           Analytics and live ops for Roblox games
         </div>
         <div style={{ fontSize: 28, lineHeight: 1.4, color: '#a1a1aa' }}>
-          Players, updates and Brain in one workspace. Every change waits for you.
+          Players, updates and AI agents in one workspace. Every change waits for you.
         </div>
       </div>
     </div>,

@@ -48,6 +48,7 @@ import { citeStructured, resolveCitations } from './citations.js';
 import { contextWindowFor } from './context-window.js';
 import { CONVERSATION_FINISH_TOOL_SPEC, type AgentModel } from './model-port.js';
 import { ModelRoster } from './model-roster.js';
+import { planAllowsModel, type HostedModelAccess } from './model-access.js';
 import { buildConversationPrompt, buildPrompt, type GameMemoryLine } from './prompt.js';
 import { clip, runAgentLoop, type RunnerCaps, type RunnerTool, type StepRecord } from './runner.js';
 import { dueBefore } from './schedules.js';
@@ -83,6 +84,11 @@ export interface AgentsServiceOptions {
   model: AgentModel | null;
   /** Models members may pick per conversation; defaults to just `model`. */
   roster?: ModelRoster;
+  /**
+   * The studio's hosted-model entitlement (effective plan, staff/beta exemption), read again when
+   * queued work starts. Required: there is no silent fallback to Free when it is missing or fails.
+   */
+  modelAccessForOrg: (orgId: string) => Promise<HostedModelAccess>;
   /** The shared tool set (same as the MCP server). */
   tools: Tool[];
   scheduler: AgentScheduler;
@@ -177,6 +183,7 @@ export class AgentsService {
   private readonly clock: () => Date;
   private readonly model: AgentModel | null;
   private readonly roster: ModelRoster;
+  private readonly modelAccessForOrg: (orgId: string) => Promise<HostedModelAccess>;
   private readonly tools: Tool[];
   private readonly scheduler: AgentScheduler;
   private readonly drafts: AgentDrafts;
@@ -192,6 +199,7 @@ export class AgentsService {
     private readonly authorizer: AgentsAuthorizer,
     options: AgentsServiceOptions,
   ) {
+    this.modelAccessForOrg = options.modelAccessForOrg;
     this.clock = options.clock ?? (() => new Date());
     this.model = options.model;
     this.roster =
@@ -221,21 +229,69 @@ export class AgentsService {
   /** The models a member may pick, as configured on this server. */
   async models(ctx: MembershipContext): Promise<AiModelsDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
-    const serverDefault = this.roster.defaultId;
-    const picked = await this.memberDefaultModel(ctx);
-    const defaultModel = picked ?? serverDefault;
+    const orgId = ctx.org.id;
+    const available = await this.allowedModels(orgId);
+    const serverDefault = available.find((m) => m.isDefault)?.id ?? available[0]?.id ?? null;
+    const saved = await this.savedDefaultModel(ctx);
+    const defaultModel = available.some((m) => m.id === saved) ? saved : serverDefault;
     return {
       provider: this.provider,
       defaultModel,
       serverDefaultModel: serverDefault,
-      models: this.roster
-        .options()
-        .map((option) => ({ ...option, isDefault: option.id === defaultModel })),
+      models: available.map((option) => ({ ...option, isDefault: option.id === defaultModel })),
+      planNotice: await this.planNotice(ctx, available, saved),
     };
+  }
+
+  /**
+   * Tells the member, before their next run, when the plan moves their saved default, one of
+   * their conversations or the studio's scheduled agents to another model. Null when nothing moves.
+   */
+  private async planNotice(
+    ctx: MembershipContext,
+    available: { id: string; label: string; isDefault: boolean }[],
+    saved: string | null,
+  ): Promise<string | null> {
+    const orgId = ctx.org.id;
+    const fallback = available.find((m) => m.isDefault) ?? available[0];
+    if (!fallback) return null;
+    const blocked = this.roster
+      .options()
+      .filter((m) => !available.some((a) => a.id === m.id))
+      .map((m) => m.id);
+    if (blocked.length === 0) return null;
+    const label = (id: string) => this.roster.options().find((m) => m.id === id)?.label ?? id;
+    const moved: string[] = [];
+    if (saved && blocked.includes(saved)) moved.push(`your saved default (${label(saved)})`);
+    const conversations = await withTenant(this.db, orgId, (tx) =>
+      tx.conversation.count({
+        where: { orgId, userId: ctx.membership.userId, model: { in: blocked } },
+      }),
+    );
+    if (conversations > 0) {
+      moved.push(
+        conversations === 1
+          ? 'one of your conversations'
+          : `${conversations} of your conversations`,
+      );
+    }
+    const serverDefault = this.roster.defaultId;
+    if (serverDefault && blocked.includes(serverDefault)) moved.push('scheduled agents');
+    if (moved.length === 0) return null;
+    const included = available.map((m) => m.label).join(' and ');
+    return `Your plan includes ${included}. From the next run, ${moved.join(', ')} will use ${fallback.label} instead.`;
   }
 
   /** The member's own default model in this studio, when it is still on the allow-list. */
   private async memberDefaultModel(ctx: MembershipContext): Promise<string | null> {
+    const model = await this.savedDefaultModel(ctx);
+    return model && (await this.allowedModels(ctx.org.id)).some((m) => m.id === model)
+      ? model
+      : null;
+  }
+
+  /** The member's saved default, if the server still runs it (whatever the plan allows). */
+  private async savedDefaultModel(ctx: MembershipContext): Promise<string | null> {
     const orgId = ctx.org.id;
     const row = await withTenant(this.db, orgId, (tx) =>
       tx.memberPreference.findUnique({
@@ -546,6 +602,19 @@ export class AgentsService {
         thinkingEffort = effort;
       }
     }
+    let allowed: Awaited<ReturnType<AgentsService['allowedModels']>>;
+    try {
+      allowed = await this.allowedModels(orgId);
+    } catch (error) {
+      // Never run on a guessed plan: retry, and fail the run only on the last attempt.
+      const message = error instanceof AppError ? error.message : FAILED_UNEXPECTEDLY;
+      if (!options.lastAttempt) throw new ModelUnavailableError(message);
+      await this.finish(orgId, run, { status: 'FAILED', errorMessage: message });
+      return;
+    }
+    if (!allowed.some((m) => m.id === model?.model)) {
+      model = allowed[0] ? this.roster.modelFor(allowed[0].id) : null;
+    }
     if (!model) {
       await this.finish(orgId, run, { status: 'FAILED', errorMessage: NOT_SET_UP });
       return;
@@ -854,6 +923,7 @@ export class AgentsService {
     const [summary] = await withTenant(this.db, orgId, (tx) =>
       this.conversationSummaries(tx, orgId, [conversation]),
     );
+    const allowedModels = await this.allowedModels(orgId);
     const runById = new Map(runs.map((run) => [run.id, run]));
     const docLink = (doc: (typeof docs)[number]) => ({
       id: doc.id,
@@ -939,7 +1009,10 @@ export class AgentsService {
         outputTokens: runs.reduce((sum, run) => sum + (run.outputTokens ?? 0), 0),
         lastPromptTokens: last?.peakInputTokens ?? null,
         contextWindow: contextWindowFor(model),
-        nextModel: this.roster.modelFor(conversation.model)?.model ?? null,
+        nextModel:
+          allowedModels.find((m) => m.id === conversation.model)?.id ??
+          allowedModels[0]?.id ??
+          null,
         runsToday,
         runsPerDay: this.maxRunsPerDay,
       },
@@ -964,7 +1037,7 @@ export class AgentsService {
     const model = input.model ?? (await this.memberDefaultModel(ctx));
     const run = await withTenant(this.db, orgId, async (tx) => {
       const links = await this.checkConversationLinks(tx, orgId, input);
-      this.checkModel(input.model);
+      await this.checkModel(ctx, input.model);
       const conversation = await tx.conversation.create({
         data: {
           id: uuidv7(),
@@ -1065,7 +1138,7 @@ export class AgentsService {
     await withTenant(this.db, orgId, async (tx) => {
       const conversation = await this.ownConversation(tx, ctx, conversationId);
       await this.checkConversationLinks(tx, orgId, input);
-      if (input.model) this.checkModel(input.model);
+      if (input.model) await this.checkModel(ctx, input.model);
       await tx.conversation.update({
         where: { id: conversation.id },
         data: {
@@ -1360,11 +1433,32 @@ export class AgentsService {
     return this.getConversation(ctx, conversationId);
   }
 
-  private checkModel(model: string | null | undefined): void {
+  /** Roster models this studio may run on hosted credits. Fails loudly if the plan can't be read. */
+  private async allowedModels(orgId: string) {
+    let access: HostedModelAccess;
+    try {
+      access = await this.modelAccessForOrg(orgId);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError(
+        'provider_unavailable',
+        'Could not check which models your plan includes. Try again in a moment.',
+      );
+    }
+    return this.roster.options().filter((m) => planAllowsModel(access, m));
+  }
+
+  private async checkModel(
+    ctx: MembershipContext,
+    model: string | null | undefined,
+  ): Promise<void> {
     if (model && !this.roster.allows(model)) {
       throw new AppError('validation_failed', 'That model is not available on this server.', [
         { path: 'model', message: 'Unknown model' },
       ]);
+    }
+    if (model && !(await this.allowedModels(ctx.org.id)).some((m) => m.id === model)) {
+      throw new AppError('plan_limit_reached', 'Upgrade your plan to use this hosted model.');
     }
   }
 

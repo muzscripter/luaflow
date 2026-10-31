@@ -65,7 +65,7 @@ function AgentCard({
 function ClaudeTerminal() {
   return (
     <div className="w-full max-w-[290px] rounded-xl bg-[#2a120b]/80 p-4 font-mono text-[11px] leading-5 text-white/85 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)]">
-      <p className="text-white/50">$ claude</p>
+      <p className="text-white/60">$ claude</p>
       <p className="mt-2">&gt; did Update 41 help retention?</p>
       <p className="mt-2 text-white/60">
         shiplua · get_release_impact <span className="text-[#7fdca4]">✓</span>
@@ -81,17 +81,17 @@ function CodexDraft() {
     <div className="w-full max-w-[290px] rounded-xl bg-white p-4 text-[12px] text-[#111113] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)]">
       <p className="font-semibold">Fix trade window on mobile</p>
       <p className="mt-1 text-[11px] text-[#6b6b73]">TradeUI.client.lua · draft task</p>
-      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand">
+      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand">
         <span aria-hidden className="size-1.5 rounded-full bg-brand" />
         From 14 player reports
       </span>
-      <div className="mt-3 space-y-0.5 rounded-md bg-[#f5f5f6] p-2 font-mono text-[10px] leading-4">
+      <div className="mt-3 space-y-0.5 rounded-md bg-[#f5f5f6] p-2 font-mono text-[11px] leading-4">
         <p className="text-[#c0262d]">- frame.Size = UDim2.fromOffset(640, 420)</p>
         <p className="text-[#13795b]">+ frame.Size = UDim2.fromScale(0.9, 0.7)</p>
       </div>
       <div className="mt-3 flex items-center justify-between">
-        <span className="font-mono text-[10px] text-[#6b6b73]">shiplua · draft_task</span>
-        <span className="rounded-md bg-[#111113] px-2 py-1 text-[10px] font-medium text-white">
+        <span className="font-mono text-[11px] text-[#6b6b73]">shiplua · draft_task</span>
+        <span className="rounded-md bg-[#111113] px-2 py-1 text-[11px] font-medium text-white">
           Awaiting
         </span>
       </div>
@@ -181,7 +181,7 @@ export function AgentCards() {
             Connect your agent <ArrowRight />
           </Link>
         </Button>
-        <p className="text-xs text-fg-3">
+        <p className="text-xs text-fg-2">
           Works through the shipLua MCP server. Settings &rsaquo; AI tools gives you the one-line
           setup for each agent, and tokens can be revoked at any time.
         </p>
@@ -202,7 +202,7 @@ export function AgentWays() {
         surface="radial-gradient(100% 80% at 30% 0%, #1d3fd6, #05060f)"
       >
         <div className="w-full rounded-lg bg-black/40 p-4 font-mono text-xs leading-6 ring-1 ring-white/10">
-          <p className="text-white/50">Terminal</p>
+          <p className="text-white/60">Terminal</p>
           <p className="text-white">$ shiplua chat</p>
           <a href="#cli-install" className="text-blue-300 underline underline-offset-4">
             Install the CLI
@@ -227,7 +227,7 @@ export function AgentWays() {
             >
               Get the Studio plugin
             </Link>
-            <p className="text-[10px] text-white/40">Illustrative plugin panel</p>
+            <p className="text-[11px] text-white/60">Illustrative plugin panel</p>
           </div>
         </div>
       </AgentCard>

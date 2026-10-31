@@ -812,7 +812,7 @@ agent = Agent.new({
 	end,
 	report = reportActivity,
 	handlers = agentHandlers,
-	-- A change is waiting: bring the panel up on the Brain tab.
+	-- A change is waiting: bring the panel up on the Agent tab.
 	onWaiting = function()
 		tab = "agent"
 		widget.Enabled = true
@@ -1333,7 +1333,7 @@ local function renderHome()
 		{ id = "ask", label = "Ask" },
 		{ id = "fix", label = "Fix" },
 		{ id = "grow", label = "Grow" },
-		{ id = "agent", label = if waiting > 0 then "Brain " .. waiting else "Brain" },
+		{ id = "agent", label = if waiting > 0 then "Agent " .. waiting else "Agent" },
 	}, tab, function(id)
 		tab = id
 		errorText = nil

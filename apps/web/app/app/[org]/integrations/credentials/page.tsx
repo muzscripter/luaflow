@@ -60,7 +60,7 @@ const SERVICES: Record<
   },
   ai: {
     name: 'Hosted AI (Anthropic API)',
-    purpose: 'Brain, AI plans, reviews and Studio fix suggestions.',
+    purpose: 'The Agent, AI plans, reviews and Studio fix suggestions.',
     cost: 'Paid per use, billed by Anthropic to the shipLua account. Studios pay with credits.',
     missing: 'Set ANTHROPIC_API_KEY. Coding agents connected through MCP still work without it.',
   },
@@ -189,7 +189,7 @@ export default function CredentialsPage() {
                 <ErrorState title="Couldn’t load tokens">{errorMessage(tokens.error)}</ErrorState>
               ) : tokens.data.items.filter((t) => t.status === 'ACTIVE').length === 0 ? (
                 <EmptyState icon={KeyRound} title="No active tokens" className="m-4">
-                  Create one on the Brain page when you connect Claude Code, Codex or Cursor.
+                  Create one on the Agent page when you connect Claude Code, Codex or Cursor.
                 </EmptyState>
               ) : (
                 <ul className="divide-y divide-line">

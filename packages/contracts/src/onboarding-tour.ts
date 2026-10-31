@@ -15,8 +15,8 @@ export const ONBOARDING_TOUR = [
   },
   {
     id: 'agent',
-    title: 'Brain, with your own AI',
-    body: 'Use your own Claude key in the plugin, or connect Claude Code, Codex or Cursor. Brain reads your place and proposes changes; nothing changes until you approve.',
+    title: 'Agent mode, with your own AI',
+    body: 'Use your own Claude key in the plugin, or connect Claude Code, Codex or Cursor. The agent reads your place and proposes changes; nothing changes until you approve.',
   },
   {
     id: 'funnels',
