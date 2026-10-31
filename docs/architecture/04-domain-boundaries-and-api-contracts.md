@@ -55,6 +55,14 @@ Game teams: an owner or admin can limit any other member to chosen games (`game_
 ¹ Admins cannot grant or remove OWNER and cannot change their own role. An org always keeps at least one OWNER.
 ² Never the member who requested the run, for production-class capabilities. Approvals are human-only; an `AGENT` actor can never decide.
 
+Every action also has a risk class in `@luaflow/policy` (`riskOf`, `packages/policy/src/risk.ts`):
+
+- `read`: looks only. Agents run these on their own.
+- `write`: changes shipLua's own records (tasks, notes, plans, drafts). Agents do this only through their fixed tools; anything that becomes real work is a proposal a person accepts.
+- `approval`: touches a live game, money, player data, publishing, people or access (for example `experiment.launch`, `remote_config.publish`, `billing.manage`, `campaign.manage`, `connection.create`, `studio.connect`, every `member.*` change and `agent.approval.decide.*`). `authorize()` denies these to every `agent` and `system` actor with `actor_not_human`.
+
+Deciding on a proposal (accept or dismiss a task draft) checks `agent.approval.decide.development` plus what accepting does (`task.write`, and `release.manage` / `liveops.manage` for plans). A member's "always allow" setting never auto-accepts a proposal whose effects include an `approval` action. The Approvals inbox (`GET /orgs/:orgId/approvals`, `/approvals/:draftId/trail`) shows the same lists.
+
 The policy engine is a pure function over a typed `Action` union. Unknown actions are denied. Decisions carry a machine-readable reason (`role_insufficient`, `not_member`, `self_approval`, `last_owner`, `plan_limit`, ...) that is logged on denial.
 
 ## 3. HTTP API conventions
