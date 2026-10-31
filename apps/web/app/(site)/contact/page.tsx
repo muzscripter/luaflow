@@ -20,6 +20,13 @@ export default function ContactPage() {
           Tell us about your studio and your game. A person reads every message and replies by
           email, usually within two working days.
         </p>
+        <p className="mt-6 text-sm text-fg-2">
+          Or email{' '}
+          <a href="mailto:support@shiplua.com" className="text-fg underline underline-offset-4">
+            support@shiplua.com
+          </a>
+          .
+        </p>
         <dl className="mt-10 divide-y divide-line border-y border-line">
           {DETAILS.map(([title, body]) => (
             <div key={title} className="py-4">
