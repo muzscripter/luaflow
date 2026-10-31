@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowRight, Brain, ChevronRight } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states/demo-data-badge';
+import { DemoCaption } from '@/components/site/demo-caption';
 import { cn } from '@/lib/cn';
 
 export const BRAIN_STEPS = [
@@ -65,7 +65,6 @@ export function BrainDemo() {
           <span className="flex items-center gap-2 text-sm font-medium">
             <Brain className="size-4 text-brand" aria-hidden /> Brain / Harbor Tycoon
           </span>
-          <DemoDataBadge />
         </div>
         <div className="grid md:grid-cols-[220px_minmax(0,1fr)]">
           <div
@@ -86,7 +85,7 @@ export function BrainDemo() {
                     : 'text-fg-3 hover:bg-surface hover:text-fg',
                 )}
               >
-                <span className="font-mono text-xs text-fg-3">0{index + 1}</span>
+                <span className="font-mono text-xs text-fg-2">0{index + 1}</span>
                 {item.label}
               </button>
             ))}
@@ -97,7 +96,7 @@ export function BrainDemo() {
             aria-atomic="true"
             className="min-w-0 p-5 sm:p-8"
           >
-            <p className="text-xs text-fg-3">
+            <p className="text-xs text-fg-2">
               Interactive concept preview · fictional studio · no live game connected
             </p>
             <div className="my-6 rounded-lg bg-surface p-5 hairline">
@@ -106,7 +105,7 @@ export function BrainDemo() {
             </div>
             <h3 className="text-xl font-medium">{selected.title}</h3>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-fg-2">{selected.body}</p>
-            <p className="mt-5 border-t border-line pt-4 text-xs leading-6 text-fg-3">
+            <p className="mt-5 border-t border-line pt-4 text-xs leading-6 text-fg-2">
               {selected.detail}
             </p>
             <button
@@ -120,6 +119,7 @@ export function BrainDemo() {
           </div>
         </div>
       </div>
+      <DemoCaption />
       <div className="mt-10 grid gap-6 md:grid-cols-[1fr_1.2fr]">
         <h3 className="text-xl font-medium">How it gets better</h3>
         <div className="space-y-4 text-sm leading-7 text-fg-3">

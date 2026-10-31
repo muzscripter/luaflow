@@ -25,9 +25,9 @@
   --color-line: #222226;
   --color-line-strong: #2e2e33;
   --color-fg: #f4f4f5;
-  --color-fg-2: #a1a1aa;
-  --color-fg-3: #71717a;
-  --color-fg-4: #52525b;
+  --color-fg-2: #c8c8d0;
+  --color-fg-3: #a3a3ad;
+  --color-fg-4: #8b8b96;
   --color-accent: #93a4f4;
   /* Ring on a picked card: neutral, so it never reads as brand or warning. */
   --color-selected-ring: #e4e4ec;
@@ -1043,6 +1043,15 @@ html[data-palette='classic'] {
   --color-line: #dfe3ee;
   --color-line-strong: #c9cfdd;
 }
+/* Classic: the two-step notice reads as information (blue), not as a warning (beige). */
+html[data-palette='classic'] .mfa-banner {
+  border-color: color-mix(in srgb, var(--color-sev-low) 25%, transparent);
+  background: color-mix(in srgb, var(--color-sev-low) 10%, transparent);
+}
+html[data-palette='classic'] .mfa-banner svg {
+  color: var(--color-sev-low);
+}
+
 html[data-palette='classic'] .btn-primary {
   background-color: #2f5bff;
   color: #fff;

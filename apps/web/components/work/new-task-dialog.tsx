@@ -4,12 +4,14 @@ import type { CreateTaskRequest, TaskPriorityDto, TaskStatusDto } from '@luaflow
 import { Plus } from 'lucide-react';
 import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { FormError } from '@/components/app/form-error';
+import { FormError, type FormErrorValue } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { Kbd } from '@/components/ui/misc';
+import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
+import { friendlyError } from '@/lib/api-errors';
 import { formText } from '@/lib/form';
 import { PRIORITY_LABEL, PRIORITY_ORDER, STATUS_LABEL, useWorkMutations } from '@/lib/work';
 import { useWorkLookups } from './task-parts';
@@ -45,7 +47,8 @@ export function NewTaskDialog({
   const lookups = useWorkLookups();
   const { createTask } = useWorkMutations(org.id, csrfToken);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const [error, setError] = useState<FormErrorValue | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const allowed = can('task.write');
 
@@ -98,6 +101,7 @@ export function NewTaskDialog({
         ...(labels.length ? { labels } : {}),
       });
       setOpen(false);
+      toast.success('Task created');
       onCreated?.(task.number);
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -105,9 +109,11 @@ export function NewTaskDialog({
           (caught.body.details ?? []).map((d) => [d.path, d.message]),
         );
         setFieldErrors(details);
-        setError(Object.keys(details).length ? null : caught.body.message);
+        setError(Object.keys(details).length ? null : friendlyError(caught));
       } else {
-        setError('The task was not saved. Check your connection and try again.');
+        setError(
+          friendlyError(caught, 'The task was not saved. Check your connection and try again.'),
+        );
       }
     }
   }
@@ -232,7 +238,7 @@ export function NewTaskDialog({
           >
             <Input id="task-labels" name="labels" placeholder="combat, vfx" />
           </Field>
-          <FormError message={error} />
+          <FormError error={error} />
         </div>
         <DialogFooter pending={createTask.isPending} submitLabel="Create task" />
       </form>

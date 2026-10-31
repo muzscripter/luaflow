@@ -323,7 +323,7 @@ function BoardEmpty() {
               Browse Market
             </Link>
           </Button>
-          <Button size="sm" variant="primary" onClick={() => shell.setAiOpen(true)}>
+          <Button size="sm" variant="secondary" onClick={() => shell.setAiOpen(true)}>
             <Sparkles aria-hidden className="size-3.5" />
             Ask shipLua
           </Button>
@@ -368,7 +368,7 @@ function QuickActions({ customize }: { customize?: ReactNode }) {
           }
         />
       ) : null}
-      <Button size="sm" variant="primary" onClick={() => shell.setAiOpen(true)}>
+      <Button size="sm" variant="secondary" onClick={() => shell.setAiOpen(true)}>
         <Sparkles aria-hidden />
         Ask shipLua
       </Button>

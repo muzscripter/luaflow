@@ -23,7 +23,7 @@ function Frame({
       <figcaption className="flex h-10 items-center justify-between gap-3 border-b border-line px-4">
         <span className="truncate text-[13px] text-fg">{title}</span>
         {meta ? (
-          <span className="hidden shrink-0 font-mono text-2xs text-fg-3 sm:inline">{meta}</span>
+          <span className="hidden shrink-0 font-mono text-2xs text-fg-2 sm:inline">{meta}</span>
         ) : null}
       </figcaption>
       {children}
@@ -64,7 +64,7 @@ export function RemoteTrace() {
               className="mt-1.5 size-[9px] rounded-full bg-surface ring-1 ring-fg-3"
             />
             <div className="min-w-0">
-              <p className="text-2xs text-fg-3">{step.at}</p>
+              <p className="text-2xs text-fg-2">{step.at}</p>
               <p className="mt-0.5 truncate font-mono text-xs text-fg">{step.code}</p>
               <p className={cn('mt-0.5 text-xs', step.tone)}>{step.note}</p>
             </div>
@@ -94,7 +94,7 @@ export function DataSaveReport() {
     <Frame title="Data stores · 4 calls in 3 scripts" meta="reliability">
       <div className="scrollbar-thin overflow-x-auto">
         <table className="w-full min-w-[440px] text-left text-xs">
-          <thead className="text-2xs text-fg-3">
+          <thead className="text-2xs text-fg-2">
             <tr className="border-b border-line">
               <th className="px-4 py-2 font-medium">Call</th>
               <th className="px-4 py-2 font-medium">Where</th>
@@ -187,7 +187,7 @@ export function MemoryByAge() {
         </div>
         <div className="mt-2 flex gap-2">
           {bars.map(([label]) => (
-            <span key={label} className="flex-1 text-center font-mono text-2xs text-fg-3">
+            <span key={label} className="flex-1 text-center font-mono text-2xs text-fg-2">
               {label}
             </span>
           ))}
@@ -214,7 +214,7 @@ export function PluginDock() {
       <div className="space-y-3 p-3">
         <div>
           <p className="font-medium text-fg">Pet Tycoon</p>
-          <p className="text-xs text-fg-3">Northwind Studio · Alex</p>
+          <p className="text-xs text-fg-2">Northwind Studio · Alex</p>
         </div>
         <div className="flex gap-1">
           <span className="rounded-[4px] bg-fg px-2 py-1 text-xs text-bg">Check scripts</span>
@@ -222,7 +222,7 @@ export function PluginDock() {
         </div>
         <div className="rounded-md bg-[#2a2a2e] p-2.5">
           <p className="text-xs font-medium text-fg">3 problems found</p>
-          <p className="text-2xs text-fg-3">
+          <p className="text-2xs text-fg-2">
             48 scripts checked · 1 new · 2 fixed since last check
           </p>
         </div>
