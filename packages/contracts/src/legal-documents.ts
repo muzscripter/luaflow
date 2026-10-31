@@ -123,7 +123,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           '**Render** (United States): hosts the website, API, database and job queue.',
           '**Roblox:** the official APIs you connect, and Roblox sign-in.',
           '**Anthropic:** AI features, as described above.',
-          '**Brevo:** sends our emails, so it receives your email address and the email’s content.',
+          '**Namecheap (Private Email):** hosts our mailboxes and sends our emails, so it receives your email address and the content of emails we send you or you send us.',
           '**Stripe:** payments, if you buy a plan or credits.',
           '**Sentry:** error reports, only when error reporting is turned on.',
         ),
