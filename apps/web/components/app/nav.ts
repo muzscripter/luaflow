@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BookOpen,
   Bot,
   Cable,
@@ -16,6 +17,7 @@ import {
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
+import { RobuxIcon } from './robux-icon';
 
 export interface NavItem {
   path: string;
@@ -43,6 +45,14 @@ export const NAV_TOP: NavItem[] = [
  * which replaces this one while you are inside the game; the games are listed by name above.
  */
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    // Studio-wide analytics. Monetization is revenue, kept apart from Plan and billing.
+    label: 'Analytics',
+    items: [
+      { path: '/analytics', label: 'Insights', icon: BarChart3 },
+      { path: '/monetization', label: 'Monetization', icon: RobuxIcon },
+    ],
+  },
   {
     label: 'Workspace',
     items: [
