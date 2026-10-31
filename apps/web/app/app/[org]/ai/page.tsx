@@ -38,9 +38,9 @@ function Workspace() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2 sm:px-6">
-        <h1 className="sr-only">Agent</h1>
+        <h1 className="sr-only">Chat</h1>
         <SegmentedTabs
-          label="Agent"
+          label="Chat"
           tabs={[
             { value: 'chat', label: 'Chat' },
             { value: 'library', label: 'Library' },
@@ -54,7 +54,7 @@ function Workspace() {
         />
         <FeatureHelp
           help={{
-            title: 'Agent',
+            title: 'Chat',
             body: 'Asks about this studio and drafts plans for you to accept. It does not change a game on its own. The Library tab holds the docs and chats it can read.',
             href: '/docs/ai-tools',
           }}

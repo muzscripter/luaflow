@@ -15,6 +15,7 @@ export * from './studio-fixes.js';
 export * from './site.js';
 export * from './work.js';
 export * from './agents.js';
+export * from './agent-team.js';
 export * from './experience-candidates.js';
 export * from './work-sessions.js';
 export * from './conversations.js';

@@ -29,6 +29,7 @@ export async function searchStudio(
           where: {
             orgId,
             userId: ctx.membership.userId,
+            agentId: null,
             OR: [{ title: text }, { messages: { some: { text } } }],
             ...optionalGameWhere(ctx),
           },

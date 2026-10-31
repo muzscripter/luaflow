@@ -30,7 +30,7 @@ export default function RulesPage() {
           }
           return (
             <section key={category} aria-labelledby={`cat-${category}`}>
-              <h2 id={`cat-${category}`} className="text-2xs font-medium text-fg-3">
+              <h2 id={`cat-${category}`} className="text-2xs font-medium text-fg-2">
                 {CATEGORY_LABEL[category] ?? category} · {inCategory.length}
               </h2>
               <ul className="mt-4 divide-y divide-line border-y border-line">
@@ -38,7 +38,7 @@ export default function RulesPage() {
                   <li key={rule.id} id={rule.id} className="scroll-mt-20 py-5">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <h3 className="text-sm font-medium text-fg">{rule.title}</h3>
-                      <code className="font-mono text-2xs text-fg-3">
+                      <code className="font-mono text-2xs text-fg-2">
                         {rule.id}@{rule.version}
                       </code>
                     </div>
