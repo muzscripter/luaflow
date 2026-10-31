@@ -45,7 +45,7 @@ function Tile({
           )}
         </span>
         <span className="mt-3 block truncate text-sm font-medium text-fg">{game.name}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-3">
+        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-2">
           <span aria-hidden className="size-1.5 rounded-full bg-ok" />
           {formatCompact(game.playing)} playing now
         </span>
