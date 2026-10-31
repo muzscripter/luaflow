@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { CopyBlock } from '@/components/ui/copy-field';
 import { Select } from '@/components/ui/field';
 import { Panel, StatusDot, Tag } from '@/components/ui/misc';
 import { errorMessage, useToast } from '@/components/ui/toaster';
@@ -73,20 +74,25 @@ export function WaitlistTab({ csrfToken }: { csrfToken: string }) {
     queryFn: async () =>
       (await apiFetch<{ items: AccessRequestRow[] }>('/admin/access/requests')).items,
   });
+  const [manualLink, setManualLink] = useState<string | null>(null);
   const decide = useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
-      apiFetch<{ approved: boolean; emailed: boolean }>(`/admin/access/requests/${id}/decision`, {
-        method: 'POST',
-        body: { approve, expiresInDays: 14 },
-        csrfToken,
-      }),
+      apiFetch<{ approved: boolean; emailed: boolean; link?: string }>(
+        `/admin/access/requests/${id}/decision`,
+        {
+          method: 'POST',
+          body: { approve, expiresInDays: 14 },
+          csrfToken,
+        },
+      ),
     onSuccess: (result) => {
+      setManualLink(result.link ?? null);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'access-requests'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'access'] });
       if (result.approved && !result.emailed) {
         toast.warning(
           'Approved, but the invite email didn’t send',
-          'Email isn’t set up. Find the invite under Sign-up access and share it by hand.',
+          'Copy the invite link below and send it to them yourself. It is shown only now.',
         );
       } else if (result.approved) {
         toast.success('Invite sent', 'It only works for that email, once, for 14 days.');
@@ -100,6 +106,14 @@ export function WaitlistTab({ csrfToken }: { csrfToken: string }) {
 
   return (
     <div className="space-y-6">
+      {manualLink ? (
+        <Panel
+          title="Invite link to send by hand"
+          description="The email didn’t go out. This link works once, only for the approved address, for 14 days. It isn’t stored, so copy it now."
+        >
+          <CopyBlock value={manualLink} label="Copy invite link" />
+        </Panel>
+      ) : null}
       <Panel
         title={`Waiting (${pending.length})`}
         description="People who asked for access from the sign-up page. Approving emails them an invite bound to their address."

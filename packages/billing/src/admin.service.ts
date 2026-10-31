@@ -35,6 +35,8 @@ export interface AdminOptions {
   appUrl?: string;
   /** Inbox notes for gifts, plan changes and messages to a person. */
   notices?: NoticePoster | null;
+  /** Sign-up default until the invite-only switch is set (REGISTRATION); same as AccessService. */
+  defaultInviteOnly?: boolean;
   clock?: () => Date;
 }
 
@@ -50,6 +52,7 @@ export class PlatformAdminService {
   private readonly prices: Partial<Record<Exclude<BillingPlan, 'FREE'>, string>>;
   private readonly notices: NoticePoster | null;
   private readonly appUrl: string;
+  private readonly defaultInviteOnly: boolean;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -63,6 +66,7 @@ export class PlatformAdminService {
     this.prices = options.prices ?? {};
     this.notices = options.notices ?? null;
     this.appUrl = options.appUrl ?? '';
+    this.defaultInviteOnly = options.defaultInviteOnly ?? true;
   }
 
   /**
@@ -1139,7 +1143,8 @@ export class PlatformAdminService {
       users.find((user) => user.id === id)?.email ?? 'Deleted account';
     const now = this.clock();
     return {
-      inviteOnly: flag?.enabled ?? true,
+      // Shows what sign-up enforces: the switch once set, else the configured default.
+      inviteOnly: flag?.enabled ?? this.defaultInviteOnly,
       invites: invites.map((invite) => ({
         id: invite.id,
         prefix: invite.prefix,

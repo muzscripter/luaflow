@@ -497,7 +497,7 @@ export class AdminController {
     @Param(idParams) params: { id: string },
     @Body(new ZodValidationPipe(AdminAccessRequestDecisionSchema)) body: AdminAccessRequestDecision,
     @Meta() meta: RequestMeta,
-  ): Promise<{ approved: boolean; emailed: boolean }> {
+  ): Promise<{ approved: boolean; emailed: boolean; link?: string }> {
     const admin = await this.as(auth);
     const invite = await this.ops.decideAccessRequest(admin, params.id, body, meta);
     if (!invite) return { approved: false, emailed: false };
@@ -512,7 +512,9 @@ export class AdminController {
       )
       .then(() => true)
       .catch(() => false);
-    return { approved: true, emailed };
+    // Only the code's hash is stored, so when the email can't go out the admin who approved gets
+    // the link once, to send by hand; otherwise the approved person could never get in.
+    return emailed ? { approved: true, emailed } : { approved: true, emailed, link: invite.link };
   }
 
   @Get('integrations')

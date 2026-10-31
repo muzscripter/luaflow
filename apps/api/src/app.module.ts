@@ -386,6 +386,7 @@ class CoreModule {
               prices: deps.config.billing.stripe?.prices ?? {},
               appUrl: deps.config.appUrl,
               notices: postInboxNotice,
+              defaultInviteOnly: deps.config.registration === 'invite',
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },

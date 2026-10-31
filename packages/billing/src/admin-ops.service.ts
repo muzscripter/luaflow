@@ -94,8 +94,9 @@ export class PlatformOpsService {
   }
 
   /**
-   * Approving creates a one-use invite bound to the request's email. The code is returned once
-   * so the caller can email it; only its hash is stored.
+   * Approving creates a one-use invite bound to the request's email. The link is returned once
+   * so the caller can email it (or hand it to the admin when email fails); only its hash is
+   * stored.
    */
   async decideAccessRequest(
     admin: PlatformAdmin,
@@ -107,14 +108,20 @@ export class PlatformOpsService {
     return this.db.$transaction(async (tx) => {
       const row = await tx.accessRequest.findUnique({ where: { id } });
       if (!row) throw new AppError('not_found', 'Request not found.');
-      if (row.status !== 'PENDING') {
+      // Claim the request while it is still PENDING, so two admins answering at once can't both
+      // approve it (two invites) or approve one that the other declined.
+      const claimed = await tx.accessRequest.updateMany({
+        where: { id, status: 'PENDING' },
+        data: {
+          status: input.approve ? 'APPROVED' : 'DECLINED',
+          decidedById: admin.userId,
+          decidedAt: now,
+        },
+      });
+      if (claimed.count !== 1) {
         throw new AppError('conflict', 'This request was already answered.');
       }
       if (!input.approve) {
-        await tx.accessRequest.update({
-          where: { id },
-          data: { status: 'DECLINED', decidedById: admin.userId, decidedAt: now },
-        });
         await this.audit.record(
           {
             actor: { type: 'USER', userId: admin.userId },
@@ -144,10 +151,7 @@ export class PlatformOpsService {
           createdAt: now,
         },
       });
-      await tx.accessRequest.update({
-        where: { id },
-        data: { status: 'APPROVED', inviteId, decidedById: admin.userId, decidedAt: now },
-      });
+      await tx.accessRequest.update({ where: { id }, data: { inviteId } });
       await this.audit.record(
         {
           actor: { type: 'USER', userId: admin.userId },
@@ -159,7 +163,9 @@ export class PlatformOpsService {
         },
         tx,
       );
-      const link = `${this.appUrl}/signup?invite=${encodeURIComponent(code)}&email=${encodeURIComponent(row.email)}`;
+      // Fragment only, like every other invite link (#106): the code never reaches a query string,
+      // server or CDN logs, or a Referer header. The invite is bound to this email server-side.
+      const link = `${this.appUrl}/signup#invite=${encodeURIComponent(code)}`;
       return { email: row.email, name: row.name, link, expiresAt };
     });
   }

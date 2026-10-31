@@ -86,8 +86,7 @@ export class AccessService {
       ]);
     }
     if (!inviteOnly) return;
-    if (this.admins.has(input.email.toLowerCase())) return;
-
+    // Platform admins (PLATFORM_ADMIN_EMAILS) can always create their own account.
     if (this.admins.has(input.email.toLowerCase())) return;
 
     throw new AppError('forbidden', 'shipLua is invite-only right now. Enter your invite code.', [

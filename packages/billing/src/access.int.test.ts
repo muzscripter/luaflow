@@ -545,7 +545,11 @@ describe('Beta waitlist and defaults', () => {
       expiresInDays: 7,
     });
     expect(invite?.email).toBe(asked);
-    const code = new URL(invite!.link).searchParams.get('invite')!;
+    // The code travels in the fragment only, and the email is not in the link at all.
+    const url = new URL(invite!.link);
+    expect(url.search).toBe('');
+    expect(invite!.link).not.toContain(encodeURIComponent(asked));
+    const code = decodeURIComponent(url.hash.replace(/^#invite=/, ''));
     expect(code).toMatch(/^INV-/);
 
     // Someone else holding the code gets nowhere; the right email gets in exactly once.
@@ -557,6 +561,20 @@ describe('Beta waitlist and defaults', () => {
         ops.decideAccessRequest(admin, waiting[0]!.id, { approve: false, expiresInDays: 7 }),
       ),
     ).toBe('conflict');
+  });
+
+  it('lets only one of two concurrent decisions on a request win', async () => {
+    const asked = email();
+    await ops.requestAccess({ email: asked, name: 'Racer' });
+    const row = (await ops.listAccessRequests()).find((r) => r.email === asked)!;
+    const results = await Promise.allSettled([
+      ops.decideAccessRequest(admin, row.id, { approve: true, expiresInDays: 7 }),
+      ops.decideAccessRequest(admin, row.id, { approve: false, expiresInDays: 7 }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const invites = await db.accessInvite.count({ where: { email: asked } });
+    const status = (await ops.listAccessRequests()).find((r) => r.id === row.id)?.status;
+    expect(invites).toBe(status === 'APPROVED' ? 1 : 0);
   });
 
   it('declines quietly and never says whether an email already has an account', async () => {
