@@ -22,6 +22,22 @@ Thierry gave it in chat. The files live in `.claude/agents/`.
 The Grok Bot chat called "hi" was a one-off PC cleanup chat, not a shipLua agent, so it is not
 ported.
 
+## Who owns what (cloud setup, 2026-10-31)
+
+Mika runs in the coordinator thread. Each big job has its own cloud worker thread, and the worker
+calls the agents listed for it. Agents report to the worker; the worker reports to Mika; Mika tells
+Thierry.
+
+| Where                       | Agents it uses                         | Responsibility                                    |
+| --------------------------- | -------------------------------------- | ------------------------------------------------- |
+| Mika (coordinator thread)   | Overseer, PR Reviewer, Backlog         | Merges, final sign-off, backlog, 2-hour PR check  |
+| Worker: CLI link sign-in    | Planner, Designer, Design Reviewer, QA | CLI P1 and the next CLI stages from the #156 plan |
+| Worker: freemium + CLI docs | PR Reviewer, QA                        | #191 and #190 fixes                               |
+| Worker: Agents tab MVP      | Designer, Design Reviewer, QA          | Agents tab rev 7 and D7 naming                    |
+| Worker: UX queue            | UX Lead, Design Reviewer, QA           | T1-T5, tokens, D1-D6, D8                          |
+| After each batch ships      | Improver, Feature Pruner               | Upgrade ideas and weak-feature audit for Thierry  |
+| Only when Thierry asks      | Researcher                             | Thierry said not to use it for now                |
+
 ## How to run them
 
 - Start Claude Code in this repo as Mika: `claude --agent mika`. Mika then hands work to the
