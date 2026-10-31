@@ -20,4 +20,10 @@ describe('friendlyAnswerText', () => {
     expect(out).toContain('spawn straight into the world');
     expect(out).not.toContain('instant-spawn');
   });
+
+  it('leaves ordinary words that are also one-word ids alone', () => {
+    const text = 'This is a multiplayer game with a collection of pets.';
+    expect(friendlyAnswerText(text, null)).toBe(text);
+    expect(friendlyAnswerText('Answer `multiplayer` first.', null)).not.toContain('`multiplayer`');
+  });
 });

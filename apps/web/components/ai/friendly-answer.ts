@@ -8,11 +8,18 @@ const CHECKLIST_ID = new Map<string, string>([
   ...PLAYBOOK_CHECKLIST.map((item) => [item.id, item.question] as const),
 ]);
 
-/** Replace raw checklist ids the model sometimes echoes (e.g. instant-spawn). */
+/**
+ * Replace raw checklist ids the model sometimes echoes (e.g. instant-spawn). A hyphenated id is
+ * never an ordinary word, so it is replaced anywhere; a one-word id (multiplayer, collection) is
+ * replaced only when written as code, so prose like "a multiplayer game" stays as it is.
+ */
 function friendlyChecklistIds(text: string): string {
   let out = text;
   for (const [id, question] of CHECKLIST_ID) {
-    const re = new RegExp(`\\b${id.replace(/-/g, '\\-')}\\b`, 'g');
+    const escaped = id.replace(/[-]/g, '\\-');
+    const re = id.includes('-')
+      ? new RegExp(`\`?\\b${escaped}\\b\`?`, 'g')
+      : new RegExp(`\`${escaped}\``, 'g');
     out = out.replace(re, () => `"${question}"`);
   }
   return out;
