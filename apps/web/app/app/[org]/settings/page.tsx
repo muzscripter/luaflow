@@ -41,7 +41,6 @@ import { formText } from '@/lib/form';
 const TABS = [
   { value: 'account', label: 'Account' },
   { value: 'studio', label: 'Studio' },
-  { value: 'billing', label: 'Billing' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
 ] as const;

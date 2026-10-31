@@ -53,6 +53,8 @@ export function useConversation(orgId: string, id: string | undefined) {
       // The answer just landed: the sidebar's title and spinner should change with it.
       if (was?.answering && !conversation.answering) {
         void queryClient.invalidateQueries({ queryKey: ['orgs', orgId, 'conversations', 'list'] });
+        // A finished run spent credits: refresh the header meter now instead of waiting a minute.
+        void queryClient.invalidateQueries({ queryKey: ['orgs', orgId, 'header-credits'] });
       }
       return conversation;
     },

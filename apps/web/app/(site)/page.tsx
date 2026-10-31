@@ -4,6 +4,7 @@ import { AgentWays } from '@/components/site/agent-cards';
 import { LiquidLink } from '@/components/glossy/liquid-button';
 import { BenchmarkSection } from '@/components/site/benchmark-section';
 import { BRAND_BUTTON } from '@/components/site/cta';
+import { CliPreviewVideo } from '@/components/site/cli-preview-video';
 import { Faq } from '@/components/site/faq';
 import { LazyBrainDemo } from '@/components/site/lazy-brain-demo';
 import { FeatureCategories } from '@/components/site/feature-categories';
@@ -287,6 +288,7 @@ export default async function HomePage() {
             Your game agent, right in your terminal
           </h2>
           <AgentWays />
+          <CliPreviewVideo />
           <div
             id="cli-install"
             className="mt-12 grid scroll-mt-24 grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14"
@@ -342,7 +344,7 @@ export default async function HomePage() {
                   <pre className="mt-3 overflow-x-auto font-mono text-[13px] leading-7 text-fg-2">
                     <code>
                       {
-                        '# Install\ncurl -fsSL https://shiplua.com/cli/install.sh | sh\nexport PATH="$HOME/.shiplua/bin:$PATH"\n\n# Sign in at shiplua.com, then create a personal token\n# Settings → Studio → AI tools\nexport SHIPLUA_TOKEN="your-personal-token"\n\n# Start chat, then enter its code in the Studio plugin\nshiplua chat'
+                        '# Install\ncurl -fsSL https://shiplua.com/cli/install.sh | sh\nexport PATH="$HOME/.shiplua/bin:$PATH"\n\n# Start the agent. The first time it prints a link:\n# approve it on shiplua.com and you are signed in\nshiplua'
                       }
                     </code>
                   </pre>
@@ -353,7 +355,7 @@ export default async function HomePage() {
                     <pre className="mt-3 overflow-x-auto font-mono text-xs leading-7 text-fg-2">
                       <code>
                         {
-                          'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1\n\n# Open a new PowerShell window after install\n# Sign in at shiplua.com and create a personal token\n# Settings → Studio → AI tools\n$env:SHIPLUA_TOKEN="your-personal-token"\nshiplua chat'
+                          'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1\n\n# Open a new PowerShell window after install, then\n# approve the sign-in link it prints the first time\nshiplua'
                         }
                       </code>
                     </pre>
