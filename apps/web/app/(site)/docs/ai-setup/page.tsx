@@ -23,6 +23,7 @@ const CURSOR = `{
 }`;
 
 const TOKEN = `# Only for funnel setup in project files and saving to your dashboard from the CLI:
+shiplua login                         # approve the link it prints; or for CI:
 export SHIPLUA_TOKEN=shiplua_...      # Settings > Studio > AI tools
 export SHIPLUA_PROJECT_ID=...         # when your studio has more than one game`;
 

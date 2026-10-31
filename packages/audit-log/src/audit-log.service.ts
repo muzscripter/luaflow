@@ -90,6 +90,8 @@ export const AUDIT_ACTIONS = [
   'funding_spend.deleted',
   'agent_token.created',
   'agent_token.revoked',
+  'cli.login_approved',
+  'cli.login_denied',
   'task_draft.created',
   'task_draft.accepted',
   'task_draft.dismissed',
