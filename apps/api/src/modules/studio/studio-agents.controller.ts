@@ -80,24 +80,16 @@ export class StudioAgentsController {
     const agent = team.agents.find((item) => item.id === params.agentId);
     if (!agent) throw new AppError('not_found', 'Agent not found.');
     if (!agent.conversationId) return { messages: [] };
-    const chat = await this.agents.getConversation(ctx, agent.conversationId);
+    const lines = await this.agents.recentChat(ctx, agent.conversationId, MESSAGES);
     return {
-      messages: chat.messages
-        .filter((message) => !message.rewound)
-        .slice(-MESSAGES)
-        .map((message) => {
-          const fromYou = message.role === 'USER' && message.sender === null;
-          return {
-            id: message.id,
-            from: message.sender?.name ?? (message.role === 'ASSISTANT' ? agent.name : 'you'),
-            fromYou,
-            text:
-              message.text.length > TEXT_CHARS
-                ? `${message.text.slice(0, TEXT_CHARS - 1)}…`
-                : message.text,
-            at: message.createdAt,
-          };
-        }),
+      messages: lines.map((line) => ({
+        id: line.id,
+        // As on the Agents page: an answer is this Agent's; a question is yours or the sender's.
+        from: line.role === 'ASSISTANT' ? agent.name : (line.senderName ?? 'you'),
+        fromYou: line.role === 'USER' && line.senderName === null,
+        text: line.text.length > TEXT_CHARS ? `${line.text.slice(0, TEXT_CHARS - 1)}…` : line.text,
+        at: line.createdAt.toISOString(),
+      })),
     };
   }
 

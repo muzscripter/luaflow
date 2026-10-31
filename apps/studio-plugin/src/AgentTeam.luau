@@ -79,7 +79,7 @@ function AgentTeam:countNew()
 	local seen = self.ctx.seen()
 	for _, agent in self.team.agents do
 		local preview = agent.preview
-		if preview and newer(preview.at, seen[agent.id]) and preview.from ~= "you" then
+		if preview and newer(preview.at, seen[agent.id]) then
 			self:fetch(agent.id)
 			local count = 0
 			for _, line in self.messages[agent.id] or {} do
