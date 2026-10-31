@@ -113,7 +113,7 @@ function badgeLabel(state: Badge): string {
 }
 
 function badgeClass(state: Badge): string {
-  return state === 'live' ? 'font-mono text-2xs text-ok' : 'font-mono text-2xs text-fg-3';
+  return state === 'live' ? 'font-mono text-2xs text-ok' : 'font-mono text-2xs text-fg-2';
 }
 
 function resolveItem(
@@ -160,7 +160,7 @@ export default async function SecurityPage() {
       <div className="mt-14 space-y-12">
         {CONTROLS.map((group) => (
           <section key={group.area} aria-labelledby={`sec-${group.area}`}>
-            <h2 id={`sec-${group.area}`} className="text-2xs font-medium text-fg-3">
+            <h2 id={`sec-${group.area}`} className="text-2xs font-medium text-fg-2">
               {group.area}
             </h2>
             <dl className="mt-4 divide-y divide-line border-y border-line">

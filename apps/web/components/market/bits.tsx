@@ -2,6 +2,7 @@
 
 import type { MarketCardDto, MarketMomentum } from '@luaflow/contracts';
 import { Gamepad2 } from 'lucide-react';
+import { useState } from 'react';
 import { DeltaBadge } from '@/components/dash/delta-badge';
 import { cn } from '@/lib/cn';
 import { formatCompact } from '@/lib/format';
@@ -41,7 +42,7 @@ export function Growth({
       <span className={cn('text-fg-3', className)}>—</span>
     );
   }
-  return <DeltaBadge value={value} digits={0} className={className} />;
+  return <DeltaBadge value={value} better="higher" digits={0} className={className} />;
 }
 
 const MOMENTUM_TONE: Record<MarketMomentum, string> = {
@@ -84,7 +85,11 @@ export function GameImage({
   className?: string;
   wide?: boolean;
 }) {
-  const src = wide ? (game.thumbnailUrl ?? game.iconUrl) : (game.iconUrl ?? game.thumbnailUrl);
+  // A stored URL can still fail to load (expired or blocked on Roblox's side); a failed load
+  // moves on to the next image instead of leaving the card blank.
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const order = wide ? [game.thumbnailUrl, game.iconUrl] : [game.iconUrl, game.thumbnailUrl];
+  const src = order.find((u): u is string => !!u && !failed.includes(u));
   if (!src) {
     return (
       <div
@@ -97,11 +102,17 @@ export function GameImage({
   }
   return (
     <img
+      key={src}
       src={src}
       alt=""
       loading="lazy"
       decoding="async"
-      className={cn('object-cover', wide && !game.thumbnailUrl && 'object-contain p-6', className)}
+      onError={() => setFailed((f) => [...f, src])}
+      className={cn(
+        'object-cover',
+        wide && src !== game.thumbnailUrl && 'object-contain p-6',
+        className,
+      )}
     />
   );
 }

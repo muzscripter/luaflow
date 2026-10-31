@@ -18,6 +18,7 @@ import { keys } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
 import { setSessionHint } from '@/lib/session-hint';
+import { errorMessage } from '@/lib/api-errors';
 
 export function SignupForm() {
   const router = useRouter();
@@ -58,7 +59,7 @@ export function SignupForm() {
         setFieldErrors(details);
         setError(Object.keys(details).length > 0 ? null : caught.body.message);
       } else {
-        setError('Something went wrong. Try again.');
+        setError(errorMessage(caught));
       }
       setPending(false);
     }

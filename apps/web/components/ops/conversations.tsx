@@ -49,6 +49,7 @@ import { combineStarter, starterReserve } from '@/lib/message-limit';
 import { PromptInput } from '@/components/ai/prompt-input';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
+import { ModelPlanNotice } from '@/components/ai/model-plan-notice';
 import { ModelSelector } from '@/components/ai/model-selector';
 import { ThinkingSelector } from '@/components/ai/thinking-selector';
 import { Suggestion, SuggestionCard, Suggestions } from '@/components/ai/suggestion';
@@ -622,6 +623,7 @@ function NewConversation({
                 </>
               }
             />
+            <ModelPlanNotice orgId={org.id} />
             <FormError message={errorText(start.error)} />
             <OrchestratorStrip
               selectedId={specialist?.id ?? null}
@@ -974,6 +976,7 @@ function Thread({
 
       <div className="space-y-2 border-t border-line px-3 py-3 sm:px-6">
         <div className="mx-auto max-w-2xl space-y-2">
+          <ModelPlanNotice orgId={org.id} />
           {can('agent.run.create') ? (
             <Composer
               attach

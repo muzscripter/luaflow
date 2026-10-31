@@ -44,9 +44,18 @@ const balance = (orgId: string) =>
   });
 
 describe('CreditsService', () => {
-  it('grants the free allowance, holds credits and charges the measured cost', async () => {
+  it('grants 200 Free credits without a card or subscription, holds and charges usage', async () => {
     const orgId = await studio();
     expect((await balance(orgId)).MONTHLY).toBe(200);
+    const account = await withTenant(db, orgId, (tx) =>
+      tx.billingAccount.findUniqueOrThrow({ where: { orgId } }),
+    );
+    expect(account).toMatchObject({
+      plan: 'FREE',
+      status: 'NONE',
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+    });
 
     await withTenant(db, orgId, (tx) =>
       credits.reserve(tx, orgId, { purpose: 'conversation', refId: 'run-1' }),

@@ -27,6 +27,7 @@ import { keys, useInvitations, useMe, useMembers } from '@/lib/queries';
 import { formText } from '@/lib/form';
 import { ROLES, roleLabel } from '@/lib/roles';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { errorMessage } from '@/lib/api-errors';
 
 const label = roleLabel;
 
@@ -117,7 +118,7 @@ function MemberRow({ member }: { member: MemberDto }) {
           </p>
           {error ? (
             <p role="alert" className="mt-1 text-xs text-danger">
-              {error instanceof ApiError ? error.body.message : 'Something went wrong.'}
+              {errorMessage(error)}
             </p>
           ) : null}
         </div>

@@ -27,7 +27,7 @@ import {
 } from '@luaflow/health';
 import { FixService, ReviewService, createReviewModel } from '@luaflow/review';
 import { AppError } from '@luaflow/contracts';
-import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
+import { assertRestrictedDatabaseRole, createPrismaClient, withTenant } from '@luaflow/db';
 import {
   BullMqTransport,
   JOBS,
@@ -220,6 +220,8 @@ async function main() {
   const agents = new AgentsService(db, new AuditLogService(db), policy, {
     model: agentModel,
     roster: createModelRoster(agentSettings, config.nodeEnv, agentModel),
+    modelAccessForOrg: (orgId) =>
+      withTenant(db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
     tools: buildTools(
       {
         work,
