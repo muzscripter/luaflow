@@ -4,6 +4,7 @@
  * (onboarding and the AI tools page), in the docs and in the Studio plugin (a Luau copy in
  * apps/studio-plugin/src/Help.luau; a test keeps them equal).
  */
+import { WINDOWS_SECURITY_HELP } from './windows-security-help.js';
 
 export type AiPathId = 'own_tool' | 'shiplua_chat';
 
@@ -14,8 +15,8 @@ export interface AiPath {
   does: string;
   /** What it costs and whose usage it uses. */
   cost: string;
-  /** Not ready yet: shown, but marked as coming. */
-  comingSoon?: string;
+  /** Where it runs and how to switch, when that needs saying. */
+  where?: string;
 }
 
 export const AI_PATHS: readonly AiPath[] = [
@@ -29,9 +30,9 @@ export const AI_PATHS: readonly AiPath[] = [
     id: 'shiplua_chat',
     title: 'Use the shipLua assistant',
     does: 'Chat with Claude about your game and let it propose changes, with your own Anthropic API key or shipLua credits.',
-    cost: 'Your own key: Anthropic bills you for what you use. shipLua credits: included with Pro and the beta.',
-    comingSoon:
-      'Today it runs inside Studio (shipLua panel › Agent) with your own key. `shiplua chat` in your terminal, and shipLua credits, are coming soon.',
+    cost: 'Your own key: Anthropic bills you for what you use. shipLua credits: what your plan includes (see Pricing).',
+    where:
+      'In Studio (shipLua panel › Agent) with your own key, or in your terminal with `shiplua chat`. Switch between your own key and credits with `shiplua ai use own` or `shiplua ai use credits`.',
   },
 ] as const;
 
@@ -113,11 +114,11 @@ export const INSTALL_REQUIREMENTS: readonly HelpItem[] = [
 
 export const INSTALL_TROUBLESHOOTING: readonly HelpItem[] = [
   {
-    title: 'Windows Security blocked the install',
+    title: WINDOWS_SECURITY_HELP.title,
     steps: [
-      'Nothing harmful happened: Windows Security stops commands that download a script and run it straight from memory (`irm … | iex`), whatever the script does.',
-      'Use the two-step install instead: the first command saves the installer and prints nothing, the second runs it. You can open the saved file in Notepad first.',
-      'Keep Windows Security on; it does not need changing for this.',
+      'Use the two-step install: the first command saves the installer and prints nothing, the second runs it.',
+      WINDOWS_SECURITY_HELP.intro,
+      ...WINDOWS_SECURITY_HELP.steps,
     ],
   },
   {

@@ -15,6 +15,19 @@ describe('loadConfig', () => {
     expect(config.isProduction).toBe(false);
   });
 
+  it('turns Sentry on only with a valid DSN', () => {
+    expect(loadConfig(base).sentry).toEqual({ dsn: undefined, release: undefined });
+    expect(loadConfig({ ...base, SENTRY_DSN: '  ' }).sentry.dsn).toBeUndefined();
+    expect(
+      loadConfig({
+        ...base,
+        SENTRY_DSN: 'https://key@o1.ingest.sentry.io/2',
+        RENDER_GIT_COMMIT: 'abc123',
+      }).sentry,
+    ).toEqual({ dsn: 'https://key@o1.ingest.sentry.io/2', release: 'abc123' });
+    expect(() => loadConfig({ ...base, SENTRY_DSN: 'not a url' })).toThrow(/SENTRY_DSN/);
+  });
+
   it('treats blank values as unset', () => {
     const config = loadConfig({
       ...base,

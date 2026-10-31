@@ -30,11 +30,13 @@ Help.REQUIREMENTS = {
 
 Help.TROUBLESHOOTING = {
 	{
-		title = "Windows Security blocked the install",
+		title = "Blocked by Windows Security?",
 		steps = {
-			"Nothing harmful happened: Windows Security stops commands that download a script and run it straight from memory (`irm … | iex`), whatever the script does.",
-			"Use the two-step install instead: the first command saves the installer and prints nothing, the second runs it. You can open the saved file in Notepad first.",
-			"Keep Windows Security on; it does not need changing for this.",
+			"Use the two-step install: the first command saves the installer and prints nothing, the second runs it.",
+			"This can be a false positive. Keep Windows Security turned on.",
+			"Open Protection history in Windows Security and note the detection name.",
+			"Update security definitions, then retry the official download.",
+			"Still blocked? Stop and contact shipLua support with the detection name.",
 		},
 	},
 	{

@@ -1,6 +1,0 @@
-# winget manifest (version). See ShipLua.ShipLua.installer.yaml for how to submit.
-PackageIdentifier: ShipLua.ShipLua
-PackageVersion: VERSION
-DefaultLocale: en-US
-ManifestType: version
-ManifestVersion: 1.6.0

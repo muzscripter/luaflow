@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateCapabilities, parseScopeString } from './capabilities.js';
+import { evaluateCapabilities, GROUP_GAME_HINT, parseScopeString } from './capabilities.js';
 
 const byCapability = (results: ReturnType<typeof evaluateCapabilities>) =>
   Object.fromEntries(results.map((r) => [r.capability, r.state]));
@@ -83,5 +83,27 @@ describe('capability discovery', () => {
     expect(parseScopeString('universe-analytics:read')).toEqual([
       { scope: 'universe.analytics:read', universeId: null },
     ]);
+  });
+});
+
+describe('group games', () => {
+  const base = {
+    method: 'ROBLOX_OAUTH' as const,
+    universeId: '7',
+    scopes: parseScopeString('universe.analytics:read'),
+    grantedUniverses: ['8'],
+    universe: { ok: true as const, displayName: 'Group game' },
+  };
+
+  it('tells people to authorize with group permission when a group game is not selected', () => {
+    const results = evaluateCapabilities({ ...base, ownerKind: 'group' });
+    const analytics = results.find((r) => r.capability === 'ANALYTICS_READ');
+    expect(analytics?.state).toBe('MISSING_SCOPE');
+    expect(analytics?.detail).toContain(GROUP_GAME_HINT);
+  });
+
+  it('leaves the hint off for games a person owns', () => {
+    const results = evaluateCapabilities({ ...base, ownerKind: 'user' });
+    expect(results.every((r) => !r.detail?.includes(GROUP_GAME_HINT))).toBe(true);
   });
 });

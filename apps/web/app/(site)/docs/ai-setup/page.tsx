@@ -7,18 +7,21 @@ import {
   localMcpSnippets,
 } from '@luaflow/contracts';
 import { CodeBlock } from '@/components/site/code-block';
+import { CopyCodeBlock } from '@/components/site/copy-code-block';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
+import { WindowsSecurityHelp } from '@/components/site/windows-security-help';
 
 export const metadata: Metadata = { title: 'Use your own AI tool' };
 
-const MAC_INSTALL = `curl -fsSL https://shiplua.com/cli/install.sh | sh`;
+const INSTALL_MAC = `curl -fsSL https://shiplua.com/cli/install.sh | sh`;
 
-const WINDOWS_INSTALL = cliInstallCommands('https://shiplua.com').windows.both;
+const INSTALL_WINDOWS = cliInstallCommands('https://shiplua.com').windows.both;
 
 const UNIX_SNIPPETS = localMcpSnippets('unix');
 const WINDOWS_SNIPPETS = localMcpSnippets('windows');
 
 const TOKEN = `# Only for funnel setup in project files and saving to your dashboard from the CLI:
+shiplua login                         # approve the link it prints; or for CI:
 export SHIPLUA_TOKEN=shiplua_...      # Settings > Studio > AI tools
 export SHIPLUA_PROJECT_ID=...         # when your studio has more than one game`;
 
@@ -40,7 +43,7 @@ export default function AiSetup() {
           {AI_PATHS.map((path) => (
             <li key={path.id}>
               <strong>{path.title}.</strong> {path.does} {path.cost}
-              {path.comingSoon ? <> {path.comingSoon}</> : null}
+              {path.where ? <> {path.where}</> : null}
             </li>
           ))}
         </ul>
@@ -87,12 +90,13 @@ export default function AiSetup() {
           It needs Node.js 20 or newer (<code>node -v</code> shows yours; get it from{' '}
           <a href="https://nodejs.org">nodejs.org</a>).
         </p>
-        <CodeBlock label="macOS or Linux (Terminal)" code={MAC_INSTALL} />
-        <CodeBlock label="Windows (PowerShell)" code={WINDOWS_INSTALL} />
+        <CopyCodeBlock label="macOS or Linux" code={INSTALL_MAC} />
+        <CopyCodeBlock label="Windows (PowerShell)" code={INSTALL_WINDOWS} />
         <p>
           {WINDOWS_INSTALL_NOTE} Something not working? See{' '}
           <Link href="/docs/install-help">Install help</Link>.
         </p>
+        <WindowsSecurityHelp />
 
         <h2>2. Add it to your AI tool</h2>
         <p>On macOS and Linux:</p>

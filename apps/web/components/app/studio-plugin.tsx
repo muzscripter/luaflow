@@ -1,8 +1,9 @@
 'use client';
 
-import type { StudioPreferencesDto, StudioTokenDto } from '@luaflow/contracts';
+import { isNewerVersion, type StudioPreferencesDto, type StudioTokenDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, MonitorSmartphone, Unplug } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
@@ -20,7 +21,7 @@ const prefsKey = (orgId: string) => ['orgs', orgId, 'studio-preferences'] as con
 /** The server writes last use at most every five minutes, so "active" allows for that. */
 const ACTIVE_MS = 12 * 60_000;
 
-function useStudioSessions(orgId: string) {
+export function useStudioSessions(orgId: string) {
   return useQuery({
     queryKey: studioKey(orgId),
     queryFn: async () =>
@@ -97,6 +98,7 @@ function SessionList({ items }: { items: StudioTokenDto[] }) {
                   ? `used ${timeAgo(item.lastUsedAt)}`
                   : `connected ${timeAgo(item.createdAt)}`}
               </p>
+              <PluginVersion item={item} />
             </div>
             {item.isMine || can('studio.manage') ? (
               <Button
@@ -116,6 +118,32 @@ function SessionList({ items }: { items: StudioTokenDto[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** "Installed 0.8.x · Latest 0.8.y" with an Update badge and download link when behind. */
+function PluginVersion({ item }: { item: StudioTokenDto }) {
+  const { pluginVersion: installed, latestPluginVersion: latest } = item;
+  if (!installed) {
+    return <p className="truncate text-xs text-fg-3">Plugin version: Unknown</p>;
+  }
+  const behind = isNewerVersion(latest, installed);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-3">
+      <span>
+        Installed {installed} · Latest {latest}
+      </span>
+      {behind ? (
+        <>
+          <Tag>Update</Tag>
+          <a href="/download#download" className="text-accent hover:underline">
+            Download
+          </a>
+        </>
+      ) : (
+        <span className="text-ok">Up to date</span>
+      )}
+    </p>
   );
 }
 
@@ -163,17 +191,25 @@ function AutoSwitch() {
 }
 
 function InstallPanel({ collapsed }: { collapsed: boolean }) {
+  const { href } = useOrg();
   const [open, setOpen] = useState(false);
   const shown = !collapsed || open;
   return (
     <Panel
       title="Install the plugin"
-      description="Check scripts and ask the assistant from a panel inside Roblox Studio."
+      description={
+        <>
+          Check scripts and ask the assistant from a panel inside Roblox Studio.{' '}
+          <Link href={href('/download#download')} className="underline underline-offset-4">
+            Open the download page
+          </Link>
+        </>
+      }
       actions={
         collapsed ? (
           <Button variant="ghost" size="sm" onClick={() => setOpen((value) => !value)}>
             <ChevronRight aria-hidden className={cn('transition-transform', open && 'rotate-90')} />
-            {open ? 'Hide steps' : 'Install on another computer'}
+            {open ? 'Hide steps' : 'Download'}
           </Button>
         ) : null
       }

@@ -171,7 +171,7 @@ export async function updateCli(
     return {
       component: 'cli',
       status: 'manual',
-      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? windowsReinstall(config.site) : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
+      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? `irm ${config.site}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1` : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
     };
   }
   const file = await remote.download(versions.cli.url);
@@ -193,12 +193,6 @@ export async function updateCli(
   };
 }
 
-/** Two steps on Windows (download, then run), never `irm | iex`, which Windows Security blocks. */
-export function windowsReinstall(site: string): string {
-  const file = '$env:TEMP\\shiplua-install.ps1';
-  return `irm ${site}/cli/install.ps1 -OutFile ${file}, then: powershell -ExecutionPolicy Bypass -File ${file}`;
-}
-
 export function pluginLine(versions: Versions, installed: string | null): UpdateLine {
   if (installed && !isNewer(versions.plugin.version, installed)) {
     return {
@@ -207,9 +201,16 @@ export function pluginLine(versions: Versions, installed: string | null): Update
       message: `Studio plugin ${installed} is the latest.`,
     };
   }
+  if (!installed) {
+    return {
+      component: 'plugin',
+      status: 'manual',
+      message: `Studio plugin: the latest is ${versions.plugin.version}. Your version shows at the bottom of the shipLua panel (connect Studio with "shiplua bridge" once and this check knows it). If it is older, install it from ${versions.plugin.download}, then restart Roblox Studio.`,
+    };
+  }
   return {
     component: 'plugin',
     status: 'manual',
-    message: `${installed ? `Studio plugin ${installed} → ${versions.plugin.version}` : `Studio plugin ${versions.plugin.version}`}: install it from ${versions.plugin.download} (or run ${process.platform === 'win32' ? versions.plugin.windows : versions.plugin.mac}), then restart Roblox Studio.`,
+    message: `Studio plugin ${installed} → ${versions.plugin.version}: install it from ${versions.plugin.download} (or run ${process.platform === 'win32' ? versions.plugin.windows : versions.plugin.mac}), then restart Roblox Studio.`,
   };
 }

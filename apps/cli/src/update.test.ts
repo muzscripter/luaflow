@@ -13,7 +13,7 @@ const versions: Versions = {
     version: '0.8.0',
     download: 'https://shiplua.com/studio/ShipLua.rbxmx',
     windows:
-      'irm https://shiplua.com/studio/install.ps1 -OutFile $env:TEMP\\shiplua-studio-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-studio-install.ps1',
+      'irm https://shiplua.com/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1',
     mac: 'curl -fsSL https://shiplua.com/studio/install.sh | sh',
   },
   sdk: { version: '0.3.0', files: 'https://shiplua.com/sdk/shiplua-sdk.json' },
@@ -66,8 +66,12 @@ describe('shiplua update', () => {
     const config: CliConfig = {
       site: 'https://shiplua.com',
       token: null,
+      tokenSource: null,
       projectId: null,
       bridgePort: 47615,
+      anthropicKey: null,
+      aiCli: null,
+      model: 'claude-opus-5-5',
       home,
     };
     const current = await updateCli(
@@ -91,5 +95,7 @@ describe('shiplua update', () => {
 
     expect(pluginLine(versions, '0.7.0').message).toContain('restart Roblox Studio');
     expect(pluginLine(versions, '0.8.0').status).toBe('current');
+    // Unknown version (Studio never connected): no "reinstall", just how to compare.
+    expect(pluginLine(versions, null).message).toContain('bottom of the shipLua panel');
   });
 });

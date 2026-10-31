@@ -13,6 +13,7 @@ export function toUserDto(user: User): UserDto {
     startWith: user.startWith,
     productNews: user.productNews,
     onboarded: user.onboardedAt !== null,
+    aiImprovementOptIn: user.aiImprovementOptIn,
   };
 }
 

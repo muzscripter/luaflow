@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { STUDIO_PLUGIN_TEMPLATE } from './generated/studio-plugin';
 
 const SAFE_ORIGIN = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
@@ -30,6 +31,14 @@ export function pluginFile(apiBase: string, siteBase = ''): string {
   ).replace('__SHIPLUA_SITE_BASE__', safeOrigin(siteBase, ''));
 }
 
+/** The plugin file exactly as this deployment serves it: the download and its checksum share this. */
+export function servedPlugin(request: Request): string {
+  const site = publicOrigin(request);
+  return pluginFile(process.env.NEXT_PUBLIC_API_ORIGIN ?? site, site);
+}
+
+export const sha256Hex = (text: string) => createHash('sha256').update(text).digest('hex');
+
 // Older builds were called LuaFlow, and browsers save repeat downloads as "shipLua (1)".
 // Two copies in the folder load twice, so the installers remove them first.
 const OLD_PLUGIN_FILES = ['LuaFlow.rbxmx', 'LuaFlow.rbxm', 'ShipLua.rbxm'];
@@ -37,8 +46,6 @@ const OLD_PLUGIN_FILES = ['LuaFlow.rbxmx', 'LuaFlow.rbxm', 'ShipLua.rbxm'];
 export function windowsInstaller(origin: string): string {
   return `# Installs the shipLua plugin for Roblox Studio on Windows.
 $ErrorActionPreference = 'Stop'
-function Stop-Install([string]$message) { Write-Host ''; Write-Host $message -ForegroundColor Yellow; exit 1 }
-Write-Host 'Installing the shipLua plugin for Roblox Studio...'
 $dir = Join-Path $env:LOCALAPPDATA 'Roblox\\Plugins'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 foreach ($name in @(${OLD_PLUGIN_FILES.map((name) => `'${name}'`).join(', ')})) {
@@ -47,9 +54,8 @@ foreach ($name in @(${OLD_PLUGIN_FILES.map((name) => `'${name}'`).join(', ')})) 
 }
 Get-ChildItem -LiteralPath $dir -Filter 'ShipLua (*).rbxmx' | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force; Write-Host "Removed duplicate $($_.Name)" }
 $part = Join-Path $dir 'ShipLua.rbxmx.download'
-Write-Host '  Downloading from ${origin}'
-try { Invoke-WebRequest -UseBasicParsing -Uri '${origin}/studio/ShipLua.rbxmx' -OutFile $part } catch { Stop-Install 'The download did not finish. Check your internet connection (or proxy) and run the two install commands again.' }
-if ((Get-Item -LiteralPath $part).Length -eq 0) { Remove-Item -LiteralPath $part -Force; Stop-Install 'The download was empty. Run the two install commands again.' }
+Invoke-WebRequest -UseBasicParsing -Uri '${origin}/studio/ShipLua.rbxmx' -OutFile $part
+if ((Get-Item -LiteralPath $part).Length -eq 0) { Remove-Item -LiteralPath $part -Force; throw 'The download was empty. Try again.' }
 Move-Item -LiteralPath $part -Destination (Join-Path $dir 'ShipLua.rbxmx') -Force
 Write-Host 'shipLua is installed.'
 Write-Host 'Restart Roblox Studio: close every Studio window, then open it again. The shipLua panel opens by itself the first time; later, find it under Plugins > Open shipLua.'

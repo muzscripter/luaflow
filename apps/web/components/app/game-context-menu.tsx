@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProjectDto } from '@luaflow/contracts';
+import { gameDisplayName, type ProjectDto, type ProjectsLiveResponse } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, Cable, Copy, ExternalLink, Settings } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -34,6 +34,13 @@ export function GameContextMenu({
   const queryClient = useQueryClient();
   const base = href(`/experiences/${project.id}`);
   const archived = project.status === 'ARCHIVED';
+  // Roblox's name from the live numbers already loaded for the list, instead of "Universe <id>".
+  const name = gameDisplayName(
+    project,
+    queryClient
+      .getQueryData<ProjectsLiveResponse>(['orgs', org.id, 'projects', 'live'])
+      ?.items.find((item) => item.projectId === project.id)?.name,
+  );
   const setStatus = useMutation({
     mutationFn: (status: 'ACTIVE' | 'ARCHIVED') =>
       apiFetch(`/orgs/${org.id}/projects/${project.id}`, {
@@ -44,11 +51,11 @@ export function GameContextMenu({
     onSuccess: async (_, status) => {
       await queryClient.invalidateQueries({ queryKey: ['orgs', org.id] });
       if (status === 'ACTIVE') {
-        toast({ title: `${project.name} restored`, tone: 'success' });
+        toast({ title: `${name} restored`, tone: 'success' });
         return;
       }
       toast({
-        title: `${project.name} archived`,
+        title: `${name} archived`,
         description: 'Find it under Archived on Experiences to restore it.',
         undo: () => setStatus.mutate('ACTIVE'),
       });
@@ -66,9 +73,9 @@ export function GameContextMenu({
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className={menuContent} aria-label={`${project.name} actions`}>
+        <ContextMenu.Content className={menuContent} aria-label={`${name} actions`}>
           <ContextMenu.Label className="truncate px-2 py-1.5 text-2xs font-medium text-fg-3">
-            {project.name}
+            {name}
           </ContextMenu.Label>
           <ContextMenu.Item className={menuItem} onSelect={() => router.push(base)}>
             <ExternalLink aria-hidden className="size-3.5" />
@@ -107,7 +114,7 @@ export function GameContextMenu({
                 onSelect={() => {
                   if (archived) return setStatus.mutate('ACTIVE');
                   void confirm({
-                    title: `Archive ${project.name}?`,
+                    title: `Archive ${name}?`,
                     description: 'It leaves your lists. History is kept and you can restore it.',
                     confirmLabel: 'Archive',
                     tone: 'danger',

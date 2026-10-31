@@ -124,7 +124,7 @@ export function ConnectAiStep({ origin = 'https://shiplua.com' }: { origin?: str
         </div>
       ) : (
         <div className="rounded-lg bg-bg-subtle p-3 text-fg-2 hairline">
-          <p>{AI_PATHS.find((p) => p.id === 'shiplua_chat')?.comingSoon}</p>
+          <p>{AI_PATHS.find((p) => p.id === 'shiplua_chat')?.where}</p>
           <p className="mt-2 text-xs text-fg-3">
             Your key stays in Studio’s plugin settings on your computer and goes only to Anthropic.
           </p>

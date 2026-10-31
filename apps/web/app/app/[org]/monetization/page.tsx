@@ -1,7 +1,7 @@
 'use client';
 
-import { Coins } from 'lucide-react';
 import { useOrg } from '@/components/app/org-context';
+import { RobuxIcon } from '@/components/app/robux-icon';
 import { MonetizationTable } from '@/components/app/monetization-table';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
@@ -29,7 +29,7 @@ export default function MonetizationPage() {
               (p) => p.status === 'ACTIVE' && p.lastAudit?.status === 'SUCCEEDED',
             );
             return audited.length === 0 ? (
-              <EmptyState icon={Coins} title="No reviewed experiences">
+              <EmptyState icon={RobuxIcon} title="No reviewed experiences">
                 Run a code review from the Studio plugin to see which developer products and game
                 passes your scripts use and whether purchases are handled safely.
               </EmptyState>

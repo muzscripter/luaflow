@@ -51,7 +51,13 @@ export interface DiscoveryInput {
   grantedUniverses: readonly string[] | 'all' | null;
   /** Result of reading the universe with this connection. */
   universe: { ok: true; displayName: string } | { ok: false; detail: string };
+  /** Who owns the experience on Roblox, when known. Group games need group permission. */
+  ownerKind?: 'user' | 'group' | null;
 }
+
+/** Shown when a group-owned game is not selected or lacks a scope. */
+export const GROUP_GAME_HINT =
+  'This is a group game: authorize with an account that has group permission and select it on Roblox’s screen.';
 
 /**
  * Open Cloud has spelled the analytics read scope both ways: `universe.analytics:read` on OAuth
@@ -96,7 +102,10 @@ export function evaluateCapabilities(input: DiscoveryInput): CapabilityResult[] 
       return {
         capability: rule.capability,
         state: 'MISSING_SCOPE',
-        detail: 'This experience was not selected when the connection was authorized.',
+        detail: withGroupHint(
+          input,
+          'This experience was not selected when the connection was authorized.',
+        ),
       };
     }
     if (rule.scope === null) {
@@ -108,11 +117,15 @@ export function evaluateCapabilities(input: DiscoveryInput): CapabilityResult[] 
       return {
         capability: rule.capability,
         state: 'MISSING_SCOPE',
-        detail: `Needs the ${rule.scope} scope for this experience.`,
+        detail: withGroupHint(input, `Needs the ${rule.scope} scope for this experience.`),
       };
     }
     return { capability: rule.capability, state: 'AVAILABLE', detail: null };
   });
+}
+
+function withGroupHint(input: DiscoveryInput, detail: string): string {
+  return input.ownerKind === 'group' ? `${detail} ${GROUP_GAME_HINT}` : detail;
 }
 
 /** Splits an OAuth `scope` string into grants (OAuth grants are not universe-limited here). */

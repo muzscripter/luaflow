@@ -1,17 +1,20 @@
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { type Better, deltaDirection, deltaLabel, deltaTone, formatDelta } from './delta';
 
 const TONE = {
-  ok: 'text-ok',
-  danger: 'text-danger',
-  neutral: 'text-fg-3',
+  ok: 'bg-ok/12 text-ok',
+  danger: 'bg-danger/12 text-danger',
+  neutral: 'bg-fg/8 text-fg-3',
 } as const;
 
 export interface DeltaBadgeProps {
   /** Change as a fraction (0.12 = +12%). Null renders nothing: no base, no claim. */
   value: number | null | undefined;
-  /** Which direction is good. `neither` keeps the badge grey. */
+  /**
+   * Which direction is good. Defaults to `neither` (grey): pass it only when the change is clearly
+   * good or bad for this metric (see metric-meta).
+   */
   better?: Better;
   /** Compared period for the accessible text, e.g. "prior 7 days". */
   period?: string;
@@ -19,10 +22,10 @@ export interface DeltaBadgeProps {
   className?: string;
 }
 
-/** "+12%" with an arrow, green or red by whether the change is good. */
+/** A change chip: arrow and "+12%", grey unless `better` says which way is good. */
 export function DeltaBadge({
   value,
-  better = 'higher',
+  better = 'neither',
   period,
   digits = 1,
   className,
@@ -31,11 +34,12 @@ export function DeltaBadge({
     return null;
   }
   const direction = deltaDirection(value);
-  const Icon = direction === 'up' ? ArrowUpRight : direction === 'down' ? ArrowDownRight : Minus;
+  const Icon = direction === 'up' ? ArrowUp : direction === 'down' ? ArrowDown : Minus;
   return (
     <span
+      title={period ? `vs ${period}` : undefined}
       className={cn(
-        'inline-flex items-center gap-0.5 text-2xs font-medium tabular-nums',
+        'inline-flex items-center gap-0.5 rounded px-1 py-px text-2xs font-semibold tabular-nums',
         TONE[deltaTone(value, better)],
         className,
       )}

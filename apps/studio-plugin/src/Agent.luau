@@ -235,10 +235,10 @@ function Agent:render(body: Instance, siteBase: string)
 	local card = Ui.card(body, if state.connected then Ui.C.ok else nil)
 	if not state.running then
 		Ui.text(card, "1. Install the shipLua CLI, then run \"shiplua bridge\" (or add shiplua-mcp to your AI tool).", { size = 12, dim = true })
-		Ui.text(card, "Windows (PowerShell). " .. Config.windowsInstallNote, { size = 11, dim = true })
-		local windows = Ui.copyable(card, Config.windowsCliInstall(siteBase), true)
-		windows.MultiLine = true
-		windows.AutomaticSize = Enum.AutomaticSize.Y
+		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
+		Ui.copyable(card, "irm " .. siteBase .. "/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1", true)
+		Ui.copyable(card, "powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1", true)
+		Ui.text(card, "Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.", { size = 12, dim = true })
 		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })
 		Ui.copyable(card, "curl -fsSL " .. siteBase .. "/cli/install.sh | sh", true)
 		Ui.text(card, "2. Enter the bridge code it shows:", { size = 12, dim = true })

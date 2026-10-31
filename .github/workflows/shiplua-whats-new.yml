@@ -1,0 +1,143 @@
+name: shipLua what's new
+
+# Drafts a weekly "What's new" announcement from the pull requests merged into ops-combined, and
+# shows it in the run summary. It posts to the Discord announcements channel only when the person
+# running it ticks "post"; otherwise nothing leaves GitHub. Run it from the Actions tab (people
+# with write access only). The webhook URL lives only in the DISCORD_ANNOUNCE_WEBHOOK_URL secret
+# and is never printed; without it posting is skipped quietly.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Look back this many days
+        required: true
+        default: '7'
+        type: string
+      intro:
+        description: Optional first line (plain words)
+        required: false
+        type: string
+      post:
+        description: Post the draft to Discord (leave off to only preview it)
+        required: true
+        default: false
+        type: boolean
+
+permissions: {}
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    # Read merged pull requests; nothing else.
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Draft, preview and optionally post
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_ANNOUNCE_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          DAYS: ${{ inputs.days }}
+          INTRO: ${{ inputs.intro }}
+          POST: ${{ inputs.post }}
+        run: |
+          set -euo pipefail
+          if ! [[ "${DAYS}" =~ ^[0-9]{1,2}$ ]] || [ "${DAYS}" -lt 1 ]; then
+            echo "::error::days must be a number from 1 to 99."
+            exit 1
+          fi
+          since="$(date -u -d "${DAYS} days ago" +%Y-%m-%d)"
+          query="repo:${REPO} is:pr is:merged base:ops-combined merged:>=${since}"
+          # Search returns at most 100 per page (and 1,000 in all); read every page so later
+          # pages are not dropped, and refuse to draft from a partial list.
+          prs='{"items":[]}'
+          total=0
+          for page in $(seq 1 10); do
+            body="$(curl -s --fail --max-time 20 -G \
+              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+              -H 'Accept: application/vnd.github+json' \
+              --data-urlencode "q=${query}" \
+              --data-urlencode 'per_page=100' \
+              --data-urlencode "page=${page}" \
+              --data-urlencode 'sort=updated' \
+              "https://api.github.com/search/issues")" || {
+              echo "::error::Could not read merged pull requests from GitHub."
+              exit 1
+            }
+            total="$(jq '.total_count // 0' <<< "${body}")"
+            prs="$(jq -c --argjson more "${body}" '.items += ($more.items // [])' <<< "${prs}")"
+            [ "$(jq '.items | length' <<< "${body}")" -lt 100 ] && break
+          done
+          if [ "$(jq '.items | length' <<< "${prs}")" -lt "${total}" ]; then
+            echo "::error::More merged pull requests than GitHub search returns; use fewer days."
+            exit 1
+          fi
+
+          # Player- and studio-facing changes only: drop CI, chores, tests, docs, style, bots and
+          # anything labelled internal. Conventional-commit prefixes become plain sentences.
+          draft="$(jq -r --arg intro "${INTRO}" --arg since "${since}" '
+            def clean:
+              sub("^\\[[^]]*\\]\\s*"; "")
+              | sub("^[a-z]+(\\([^)]*\\))?!?:\\s*"; "")
+              | sub("\\s*\\(#[0-9]+\\)$"; "")
+              | (.[0:1] | ascii_upcase) + .[1:];
+            [ .items[]
+              | select(.user.type != "Bot")
+              | select(([.labels[].name] | index("internal")) | not)
+              | select(.title | test("^(ci|chore|test|tests|docs|style|build|refactor)(\\(|:|!)"; "i") | not)
+              | .title | clean ]
+            | unique
+            | if length == 0 then empty else
+                ( (if $intro != "" then [$intro, ""] else [] end)
+                  + ["Here is what changed in shipLua since \($since):", ""]
+                  + map("• " + .)
+                ) | join("\n")
+              end
+          ' <<< "${prs}")"
+
+          if [ -z "${draft}" ]; then
+            echo "No player-facing changes were merged since ${since}; nothing to draft."
+            echo "No player-facing changes were merged since ${since}." >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          {
+            echo "## What's new draft"
+            echo
+            echo "Edit freely before sharing. Posted to Discord: ${POST}."
+            echo
+            echo '```text'
+            printf '%s\n' "${draft}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          if [ "${POST}" != "true" ]; then
+            echo "Preview only; see the run summary. Re-run with post ticked to send it."
+            exit 0
+          fi
+          if [ -z "${DISCORD_WEBHOOK_URL}" ]; then
+            echo "DISCORD_ANNOUNCE_WEBHOOK_URL is not set; skipping."
+            exit 0
+          fi
+          payload="$(jq -n --arg text "${draft}" '
+            def trimmed($max):
+              if length > $max then .[0:$max] + "…" else . end;
+            {
+              username: "shipLua",
+              allowed_mentions: { parse: [] },
+              embeds: [{
+                title: "What’s new in shipLua",
+                description: ($text | trimmed(3500)),
+                color: 5793266,
+                timestamp: (now | todate)
+              }]
+            }')"
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            -H 'Content-Type: application/json' --data "${payload}" \
+            "${DISCORD_WEBHOOK_URL}")" || code="000"
+          if [ "${code}" -lt 200 ] || [ "${code}" -ge 300 ]; then
+            echo "::error::Discord webhook responded ${code}; announcement not posted."
+            exit 1
+          fi
+          echo "Posted the What's new announcement to Discord."
