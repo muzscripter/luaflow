@@ -355,7 +355,7 @@ Global `:focus-visible` → 2px `{colors.accent}` outline, 2px offset. Do not re
 - **Base unit:** 4px (Tailwind `--spacing`). Prefer Tailwind spacing that maps to `{spacing.*}`.
 - **Spacing scale in use:** `gap-0.5` (2) label to value · `gap-1.5` (6) label to input · `gap-2` (8) inline controls · `gap-3` (12) button rows, list items · `space-y-3` rows in a card · `space-y-4` (16) form fields, card padding `p-4` · `space-y-6` (24) between cards · `py-3` list rows with `divide-y divide-line`.
 - **App:** Linear-like inset panel in a darker frame; sidebar + content; compact control rows.
-- **Marketing:** Max content ~1200px header; full-bleed atmospheric hero (aurora, no grain); one job per section.
+- **Marketing:** Max content ~1200px header; full-bleed atmospheric hero (aurora with subtle grain and waves); one job per section.
 - **Whitespace:** Prefer empty zinc over extra cards. If removing a border/shadow/radius does not hurt interaction, remove it.
 - **No card-for-card’s-sake** on marketing heroes; cards are for interactive containers.
 
