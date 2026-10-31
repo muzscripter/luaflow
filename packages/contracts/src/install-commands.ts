@@ -1,6 +1,6 @@
 /**
  * How people install shipLua on Windows: download the script to a file, then run that file.
- * Never `irm … | iex`: Windows Security flags download-and-run-in-memory as a threat even when
+ * Never pipe the download into Invoke-Expression: Windows Security flags download-and-run-in-memory as a threat even when
  * the script is clean, and blocks it with "Access is denied". Two steps avoid that pattern; the
  * first one prints nothing, which the UI says so nobody thinks it failed.
  */
