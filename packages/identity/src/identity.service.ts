@@ -141,7 +141,11 @@ export class IdentityService {
         await this.options.policies.recordAcceptances(
           tx,
           user.id,
-          { termsVersion: input.termsVersion, dataUseVersion: input.dataUseVersion },
+          {
+            termsVersion: input.termsVersion,
+            dataUseVersion: input.dataUseVersion,
+            ageConfirmed: input.ageConfirmed,
+          },
           request,
         );
         const issued = await this.createSession(tx, user, request);
@@ -404,6 +408,7 @@ export class IdentityService {
       accessCode?: string | null;
       termsVersion: string;
       dataUseVersion: string;
+      ageConfirmed: true;
     },
     request: RequestMeta,
   ): Promise<IssuedSession> {
@@ -437,7 +442,11 @@ export class IdentityService {
         await this.options.policies.recordAcceptances(
           tx,
           user.id,
-          { termsVersion: input.termsVersion, dataUseVersion: input.dataUseVersion },
+          {
+            termsVersion: input.termsVersion,
+            dataUseVersion: input.dataUseVersion,
+            ageConfirmed: input.ageConfirmed,
+          },
           request,
         );
         const issued = await this.createSession(tx, user, request);

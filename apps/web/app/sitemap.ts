@@ -14,6 +14,8 @@ const PAGES = [
   '/privacy',
   '/data-use',
   '/terms',
+  '/refunds',
+  '/cookies',
   '/status',
   '/research/robloxbench',
 ];

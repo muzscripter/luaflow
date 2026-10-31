@@ -10,6 +10,7 @@ import { PASSWORD, WEB_ORIGIN, startTestApp, uniqueEmail, type TestApp } from '.
 const policyVersions = {
   termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
   dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+  ageConfirmed: true as const,
 };
 
 describe('proxy trust hops', () => {

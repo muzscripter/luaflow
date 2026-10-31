@@ -1116,7 +1116,7 @@ local function renderReport(parent: Instance)
 
 	if review then
 		Ui.section(parent, "AI review")
-		local head = Ui.card(parent, Ui.ACCENT)
+		local head = Ui.card(parent, Ui.C.brand)
 		if review.status == "QUEUED" or review.status == "RUNNING" then
 			Ui.progress(head, "Reading the riskiest scripts. This usually takes a minute or two.")
 		elseif review.status == "FAILED" then
@@ -1150,7 +1150,7 @@ end
 
 local function renderAnswer(parent: Instance)
 	local output = answer.output
-	local top = Ui.card(parent, Ui.ACCENT)
+	local top = Ui.card(parent, Ui.C.brand)
 	Ui.text(top, output.headline, { bold = true, size = 15 })
 	Ui.text(top, output.summary, { size = 13 })
 	if answer.isMock then
@@ -1299,7 +1299,7 @@ local function renderFixes(current: Link)
 		Ui.notice(body, "error", fix.errorMessage or "The suggestions failed.")
 		return
 	end
-	local head = Ui.card(body, Ui.ACCENT)
+	local head = Ui.card(body, Ui.C.brand)
 	if fix.summary then
 		Ui.text(head, fix.summary, { size = 13 })
 	end
@@ -1454,6 +1454,17 @@ render = function()
 end
 
 render()
+-- Light or dark: follow the Studio theme, like Studio's own panels.
+local themeConnection = Ui.onThemeChanged(function()
+	body.BackgroundColor3 = Ui.C.bg
+	body.ScrollBarImageColor3 = Ui.C.lineStrong
+	render()
+end)
+plugin.Unloading:Connect(function()
+	if themeConnection then
+		themeConnection:Disconnect()
+	end
+end)
 task.spawn(checkSignedIn)
 task.spawn(function()
 	while true do

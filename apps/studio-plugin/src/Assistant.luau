@@ -307,8 +307,7 @@ function Assistant:render(body: Instance)
 		elseif entry.kind == "error" then
 			Ui.notice(body, "error", entry.text)
 		else
-			local card = Ui.card(body, if entry.kind == "user" then Ui.C.brand else nil)
-			Ui.text(card, entry.text, { size = 13 })
+			Ui.bubble(body, if entry.kind == "user" then "user" else "assistant", entry.text)
 		end
 	end
 	if self.busy then
