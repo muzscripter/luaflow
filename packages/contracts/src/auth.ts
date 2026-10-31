@@ -25,6 +25,8 @@ export const SignupRequestSchema = z
     termsVersion: z.string().trim().min(1).max(32),
     /** Current Data Use Policy version the member accepts. */
     dataUseVersion: z.string().trim().min(1).max(32),
+    /** The member confirms they are 13 or older (with a guardian's permission if under 18). */
+    ageConfirmed: z.literal(true, { error: 'Confirm you are 13 or older to continue.' }),
   })
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
@@ -211,6 +213,8 @@ export const FinishSignupRequestSchema = z
     accessCode: AccessCodeSchema.optional(),
     termsVersion: z.string().trim().min(1).max(32),
     dataUseVersion: z.string().trim().min(1).max(32),
+    /** The member confirms they are 13 or older (with a guardian's permission if under 18). */
+    ageConfirmed: z.literal(true, { error: 'Confirm you are 13 or older to continue.' }),
   })
   .strict();
 export type FinishSignupRequest = z.infer<typeof FinishSignupRequestSchema>;

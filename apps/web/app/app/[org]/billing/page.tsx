@@ -298,7 +298,10 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
         <p className="mt-3 text-sm text-fg-3">Switch or cancel plans from Manage payment.</p>
       ) : (
         <p className="mt-3 text-xs text-fg-3">
-          Plans renew every month until you cancel, and you can cancel any time from Manage payment.
+          Plans renew every month until you cancel.{' '}
+          {data.canManage
+            ? 'You can cancel any time from Manage payment.'
+            : 'Only a studio owner can cancel, so ask yours if you need to.'}{' '}
           A trial is charged at the plan’s monthly price when it ends unless you cancel first.
           Prices are in US dollars plus any sales tax. See the{' '}
           <Link href="/refunds" className="underline underline-offset-4 hover:text-fg">

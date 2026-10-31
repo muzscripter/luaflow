@@ -22,6 +22,7 @@ const identity = new IdentityService(db, audit, {
 const acceptance = {
   termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
   dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+  ageConfirmed: true as const,
 };
 const request = { ipAddress: '203.0.113.9', userAgent: 'vitest', requestId: 'req-social' };
 

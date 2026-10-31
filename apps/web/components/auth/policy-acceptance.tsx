@@ -17,12 +17,14 @@ export function useCurrentPolicies() {
 export function policyVersionsFrom(data: CurrentPoliciesDto | undefined): {
   termsVersion: string;
   dataUseVersion: string;
+  /** Sent only after the checkbox (13+ and the policies) is ticked; callers check it first. */
+  ageConfirmed: true;
 } | null {
   if (!data) return null;
   const termsVersion = data.documents.find((d) => d.kind === 'TERMS')?.version;
   const dataUseVersion = data.documents.find((d) => d.kind === 'DATA_USE')?.version;
   if (!termsVersion || !dataUseVersion) return null;
-  return { termsVersion, dataUseVersion };
+  return { termsVersion, dataUseVersion, ageConfirmed: true };
 }
 
 /**

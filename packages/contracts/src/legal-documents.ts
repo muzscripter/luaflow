@@ -208,7 +208,7 @@ export const COOKIE_POLICY: LegalDocument = {
         ul(
           '**`__Host-lf_session`** (strictly necessary): keeps you signed in. HttpOnly, Secure, first-party. Lasts until you sign out or the session expires.',
           '**`__Host-lf_oauth`** and **`__Host-lf_signup`** (strictly necessary): carry a Roblox sign-in or sign-up that is in progress, so the reply from Roblox can be checked. HttpOnly, Secure, first-party. Deleted after 15 minutes or less.',
-          '**`lf-theme`** (preference): remembers light or dark mode so the dashboard opens in the theme you picked. First-party, kept for a year, set only when you use the dashboard.',
+          '**`lf-theme`** (preference): remembers your theme setting (dark unless you change it) so the dashboard opens in it without a flash. First-party, kept for a year, set only when you use the dashboard.',
         ),
       ],
     },

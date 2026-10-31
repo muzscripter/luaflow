@@ -133,6 +133,7 @@ export async function signup(t: TestApp, email = uniqueEmail()): Promise<Client>
       displayName: 'E2E User',
       termsVersion,
       dataUseVersion,
+      ageConfirmed: true,
     },
   });
   if (response.statusCode !== 201) {
