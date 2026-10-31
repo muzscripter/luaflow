@@ -10,8 +10,9 @@ export interface Probe {
 /**
  * Runs inside the page (serialised by page.evaluate), so it must not use anything from outside.
  * Rules, kept simple on purpose:
- * - interactive elements: visible links, buttons and fields; two of them overlap when their boxes
- *   share more than 4 px² and neither contains the other. Fixed/sticky layers are compared only
+ * - interactive elements: visible links, buttons and fields; two of them overlap when the parts
+ *   of their boxes on screen (after clipping and scrolling parents) share more than 4 px² and
+ *   neither contains the other. Fixed/sticky layers are compared only
  *   with their own layer, since a pinned bar always sits over scrolled content.
  * - text spill: an element with its own text whose content is wider than its box while its
  *   overflow is `visible` (ellipsis, clipped and scrolling boxes are intentional).
@@ -62,13 +63,46 @@ export function pageProbe(): Probe {
     .slice(0, 3)
     .map((w) => `${label(w.el)} right=${Math.round(w.right)}`);
 
+  // Screen-reader-only elements (sr-only: clipped to nothing) are meant to be invisible.
+  const srOnly = (el: Element): boolean => {
+    const st = getComputedStyle(el);
+    return (
+      /inset\(50%\)/.test(st.clipPath) || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(st.clip)
+    );
+  };
+  // The part of a box that is actually on screen: ancestors that clip or scroll cut it down, so a
+  // row scrolled under a list's edge does not count as lying on top of what is below the list.
+  const shown = (el: Element): DOMRect | null => {
+    const r = el.getBoundingClientRect();
+    let left = r.left;
+    let top = r.top;
+    let right = r.right;
+    let bottom = r.bottom;
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const st = getComputedStyle(n);
+      if (st.overflowX === 'visible' && st.overflowY === 'visible') continue;
+      const c = n.getBoundingClientRect();
+      left = Math.max(left, c.left);
+      top = Math.max(top, c.top);
+      right = Math.min(right, c.right);
+      bottom = Math.min(bottom, c.bottom);
+      if (st.position === 'fixed') break;
+    }
+    return right - left > 2 && bottom - top > 2
+      ? new DOMRect(left, top, right - left, bottom - top)
+      : null;
+  };
+
   const sel =
     'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=link],[role=menuitem],[role=switch],[role=checkbox]';
   const items = Array.from(document.body.querySelectorAll(sel))
-    .filter((el) => visible(el) && !el.closest('[aria-hidden=true],[inert]'))
-    .map((el) => ({ el, rect: el.getBoundingClientRect(), layer: layer(el) }))
+    .filter((el) => visible(el) && !srOnly(el) && !el.closest('[aria-hidden=true],[inert]'))
+    .map((el) => ({ el, rect: shown(el), layer: layer(el) }))
     // Skip-links and screen-reader-only controls are meant to be off screen or tiny.
-    .filter(({ rect }) => rect.bottom > -1 && rect.right > -1);
+    .filter(
+      (item): item is { el: Element; rect: DOMRect; layer: Element | null } =>
+        item.rect !== null && item.rect.bottom > -1 && item.rect.right > -1,
+    );
 
   const overlaps: string[] = [];
   for (let i = 0; i < items.length && overlaps.length < 8; i++) {
