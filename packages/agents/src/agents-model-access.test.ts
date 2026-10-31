@@ -11,7 +11,12 @@ const { tx } = vi.hoisted(() => ({
   tx: {
     memberPreference: { findUnique: vi.fn() },
     agentRun: { updateMany: vi.fn().mockResolvedValue({ count: 1 }), findFirst: vi.fn() },
-    conversation: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+    conversation: {
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      count: vi.fn().mockResolvedValue(0),
+    },
   },
 }));
 vi.mock('@luaflow/db', async (original) => ({
@@ -22,7 +27,7 @@ const haiku = 'claude-haiku-5-5';
 const sonnet = 'claude-sonnet-5-5';
 const opus = 'claude-opus-5-5';
 const ctx = { org: { id: 'org' }, membership: { userId: 'user' } } as MembershipContext;
-function setup(plan: BillingPlanId) {
+function setup(plan: BillingPlanId, unrestricted = false, fail = false) {
   const model = (id: string): AgentModel => ({
     provider: 'anthropic',
     model: id,
@@ -37,7 +42,8 @@ function setup(plan: BillingPlanId) {
     {
       model: preferred,
       roster: new ModelRoster(preferred, [opus, sonnet, haiku], model),
-      planForOrg: () => Promise.resolve(plan),
+      modelAccessForOrg: () =>
+        fail ? Promise.reject(new Error('db down')) : Promise.resolve({ plan, unrestricted }),
       tools: [],
       scheduler: { scheduleRun: vi.fn() },
       drafts: { listDraftsByRun: vi.fn(), listDraftsByRuns: vi.fn() },
@@ -58,6 +64,27 @@ describe('agent model selection by plan', () => {
     expect(result.models.map((m) => m.id)).toEqual(ids);
     expect(result.defaultModel).toBe(ids[0]);
     expect(result.serverDefaultModel).toBe(ids[0]);
+  });
+  it('keeps every model for staff and beta-tester studios on Free', async () => {
+    tx.memberPreference.findUnique.mockResolvedValue({ defaultModel: opus });
+    const result = await setup('FREE', true).models(ctx);
+    expect(result.models.map((m) => m.id)).toEqual([opus, sonnet, haiku]);
+    expect(result.defaultModel).toBe(opus);
+    expect(result.planNotice).toBeNull();
+  });
+  it('tells the member before a saved model or conversation switches', async () => {
+    tx.memberPreference.findUnique.mockResolvedValue({ defaultModel: opus });
+    tx.conversation.count.mockResolvedValueOnce(2);
+    const { planNotice } = await setup('FREE').models(ctx);
+    expect(planNotice).toContain('Your plan includes Claude Haiku 5.5');
+    expect(planNotice).toContain('your saved default (Claude Opus 5.5)');
+    expect(planNotice).toContain('2 of your conversations');
+    expect(planNotice).toContain('scheduled agents');
+  });
+  it('fails loudly instead of assuming Free when the plan cannot be read', async () => {
+    await expect(setup('STUDIO', false, true).models(ctx)).rejects.toMatchObject({
+      code: 'provider_unavailable',
+    });
   });
   it('rejects a disallowed explicit model before creating a conversation', async () => {
     tx.conversation.create.mockClear();

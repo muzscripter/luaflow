@@ -29,7 +29,6 @@ import {
   BillingService,
   CliAiService,
   CreditsService,
-  effectivePlan,
   FreeAuditService,
   StaffAccess,
   PlatformAdminService,
@@ -472,6 +471,8 @@ class CoreModule {
                 deps.config.nodeEnv,
                 model,
               ),
+              modelAccessForOrg: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
             });
             return { access, chat };
           },
@@ -1202,10 +1203,8 @@ class CoreModule {
             service = new AgentsService(deps.db, audit, orgs, {
               model,
               roster: createModelRoster(settings, deps.config.nodeEnv, model),
-              planForOrg: (orgId) =>
-                withTenant(deps.db, orgId, async (tx) =>
-                  effectivePlan(await credits.lock(tx, orgId), deps.clock?.() ?? new Date()),
-                ),
+              modelAccessForOrg: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               tools: buildTools(
                 {
                   work,

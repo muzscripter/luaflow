@@ -10,7 +10,7 @@ import type { MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import type { AgentModel } from './model-port.js';
 import type { ModelRoster } from './model-roster.js';
-import { planAllowsModel } from './model-access.js';
+import { planAllowsModel, type HostedModelAccess } from './model-access.js';
 
 /** The slice of the billing meter a chat turn uses (CreditsService implements it). */
 export interface CliChatMeter {
@@ -53,7 +53,10 @@ export interface CliChatDeps {
   access: { status(ctx: MembershipContext): Promise<CliAiStatusDto> };
   meter: CliChatMeter;
   model: AgentModel | null;
-  roster?: ModelRoster;
+  /** The hosted models; chat runs on `model` when the plan includes it, else the first it does. */
+  roster: ModelRoster;
+  /** Same entitlement read as AgentsService; errors propagate, never a guessed plan. */
+  modelAccessForOrg: (orgId: string) => Promise<HostedModelAccess>;
 }
 
 const SYSTEM = `You are shipLua chat, an agent in the terminal of a Roblox developer, working on their game.
@@ -85,11 +88,11 @@ export class CliChatService {
       throw new AppError('plan_limit_reached', status.access.reason ?? 'shiplua chat is off.');
     }
     let model = this.deps.model;
-    if (model && !planAllowsModel(status.plan.id, model.model, model.isMock)) {
-      const allowed = this.deps.roster
-        ?.options()
-        .find((m) => planAllowsModel(status.plan.id, m.id, m.provider === 'mock'));
-      model = allowed ? this.deps.roster!.modelFor(allowed.id) : null;
+    if (model && !model.isMock) {
+      const access = await this.deps.modelAccessForOrg(ctx.org.id);
+      const allowed = this.deps.roster.options().filter((m) => planAllowsModel(access, m));
+      const pick = allowed.find((m) => m.id === model?.model) ?? allowed[0];
+      model = pick ? this.deps.roster.modelFor(pick.id) : null;
     }
     if (!model) {
       throw new AppError(

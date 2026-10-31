@@ -18,13 +18,11 @@ describe('credit and plan limit upgrade prompt', () => {
     );
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ error: { code, message: 'Limit reached' } }), {
-            status: 402,
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code, message: 'Limit reached' } }), {
+          status: 402,
+        }),
+      ),
     );
     return dispatchEvent;
   }

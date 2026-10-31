@@ -15,7 +15,8 @@ export function CreditsMeter() {
   const summary = useQuery({
     queryKey: creditKey(org.id),
     queryFn: () => apiFetch<CliAiStatusDto>(`/orgs/${org.id}/ai-mode`),
-    refetchInterval: 15_000,
+    // Refreshed after every finished answer (lib/conversations.ts); this is the slow backstop.
+    refetchInterval: 60_000,
   });
   const credits = summary.data?.credits;
   const label = credits

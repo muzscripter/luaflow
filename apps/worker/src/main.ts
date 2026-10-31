@@ -15,7 +15,7 @@ import {
   segmentQueryFilter,
 } from '@luaflow/analytics';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
-import { CreditsService, ReferralService, StaffAccess, effectivePlan } from '@luaflow/billing';
+import { CreditsService, ReferralService, StaffAccess } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
@@ -218,8 +218,8 @@ async function main() {
   const agents = new AgentsService(db, new AuditLogService(db), policy, {
     model: agentModel,
     roster: createModelRoster(agentSettings, config.nodeEnv, agentModel),
-    planForOrg: (orgId) =>
-      withTenant(db, orgId, async (tx) => effectivePlan(await credits.lock(tx, orgId), new Date())),
+    modelAccessForOrg: (orgId) =>
+      withTenant(db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
     tools: buildTools(
       {
         work,

@@ -15,7 +15,7 @@ const question = {
   messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'Hello' }] }],
   tools: [],
 };
-function setup(mode: 'own' | 'credits') {
+function setup(mode: 'own' | 'credits', unrestricted = false) {
   const status: CliAiStatusDto = {
     mode,
     plan: { id: 'FREE', name: 'Individual' },
@@ -32,15 +32,13 @@ function setup(mode: 'own' | 'credits') {
     model: id,
     provider: 'anthropic',
     isMock: false,
-    step: vi
-      .fn()
-      .mockResolvedValue({
-        model: id,
-        content: [],
-        inputTokens: 0,
-        outputTokens: 0,
-        stopReason: 'end_turn',
-      }),
+    step: vi.fn().mockResolvedValue({
+      model: id,
+      content: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      stopReason: 'end_turn',
+    }),
   });
   const opus = model('claude-opus-5-5');
   const haiku = model('claude-haiku-5-5');
@@ -56,15 +54,21 @@ function setup(mode: 'own' | 'credits') {
     meter,
     model: opus,
     roster: new ModelRoster(opus, [opus.model, haiku.model], () => haiku),
+    modelAccessForOrg: () => Promise.resolve({ plan: 'FREE' as const, unrestricted }),
   });
   return { service, opus, haiku, meter };
 }
 describe('CLI hosted model access', () => {
-  it('uses Haiku for a Free beta tester even when the server default is Opus', async () => {
+  it('uses Haiku on Free even when the server default is Opus', async () => {
     const { service, opus, haiku } = setup('credits');
     expect((await service.turn(ctx, question)).model).toBe(haiku.model);
     expect(opus.step).not.toHaveBeenCalled();
     expect(haiku.step).toHaveBeenCalledOnce();
+  });
+  it('keeps every model for staff and beta-tester studios', async () => {
+    const { service, opus, haiku } = setup('credits', true);
+    expect((await service.turn(ctx, question)).model).toBe(opus.model);
+    expect(haiku.step).not.toHaveBeenCalled();
   });
   it('does not let own-key mode unlock a server-funded call', async () => {
     const { service, meter, opus } = setup('own');
