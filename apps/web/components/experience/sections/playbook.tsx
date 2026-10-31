@@ -13,7 +13,7 @@ import {
   type PlaybookCheckItem,
 } from '@luaflow/playbook';
 import { Bot, ChevronDown, ScanSearch, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { GameMemoryPanel } from '@/components/playbook/game-memory';
 import { PityCalculator } from '@/components/playbook/pity-calculator';
@@ -331,14 +331,13 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
     return trait !== 'NO' && trait !== 'NOT_A_FIT';
   };
   const hiddenCount = PLAYBOOK_CHECKLIST.filter((item) => !fits(item)).length;
-  const checklistProgress = useMemo(() => {
+  const checklistProgress = (() => {
     const applicable = PLAYBOOK_CHECKLIST.filter((item) => fits(item));
     const na = applicable.filter((item) => data.answers[item.id] === 'NOT_A_FIT').length;
     const active = applicable.filter((item) => data.answers[item.id] !== 'NOT_A_FIT');
     const done = active.filter((item) => data.answers[item.id] === 'YES').length;
     return { done, total: active.length, na };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fits() derives from data.answers
-  }, [data.answers]);
+  })();
   const suggested = (itemId: string, trait: boolean) => {
     const item = suggestion.get(itemId);
     return item && !data.answers[itemId] ? (
