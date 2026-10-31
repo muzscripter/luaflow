@@ -18,12 +18,13 @@ import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
 import { formText } from '@/lib/form';
 import { useMe } from '@/lib/queries';
+import { errorMessage } from '@/lib/api-errors';
 
 const MFA_KEY = ['mfa'] as const;
 
 function errorText(caught: unknown) {
   if (!(caught instanceof ApiError)) {
-    return 'Something went wrong. Try again.';
+    return errorMessage(caught);
   }
   const detail = caught.body.details?.[0]?.message;
   return detail && detail !== caught.body.message ? detail : caught.body.message;

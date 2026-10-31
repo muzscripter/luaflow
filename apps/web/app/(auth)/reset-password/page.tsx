@@ -11,6 +11,7 @@ import { Field, Input } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
 import { useFragmentToken } from '@/lib/fragment-token';
+import { errorMessage } from '@/lib/api-errors';
 
 export default function ResetPasswordPage() {
   const token = useFragmentToken();
@@ -41,7 +42,7 @@ export default function ResetPasswordPage() {
         setFieldError(detail?.message);
         setError(detail ? null : caught.body.message);
       } else {
-        setError('Something went wrong.');
+        setError(errorMessage(caught));
       }
     } finally {
       setPending(false);

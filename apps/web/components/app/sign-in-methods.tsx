@@ -12,9 +12,10 @@ import { oauthErrorMessage, PROVIDER_MARK, PROVIDER_NAME } from '@/components/au
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/misc';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { timeAgo } from '@/lib/format';
+import { errorMessage } from '@/lib/api-errors';
 
 /** Settings panel: connect or disconnect Roblox sign-in for this account. */
 export function SignInMethodsPanel() {
@@ -135,5 +136,5 @@ export function SignInMethodsPanel() {
 }
 
 function message(caught: unknown) {
-  return caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.';
+  return errorMessage(caught);
 }

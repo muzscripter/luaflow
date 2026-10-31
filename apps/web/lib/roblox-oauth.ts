@@ -23,7 +23,7 @@ export const CONNECTION_ERROR_MESSAGES: Record<string, string> = {
 
 export function connectionErrorMessage(code: string | null): string | null {
   if (!code) return null;
-  return CONNECTION_ERROR_MESSAGES[code] ?? 'Something went wrong while connecting. Try again.';
+  return CONNECTION_ERROR_MESSAGES[code] ?? 'Could not finish connecting. Try again.';
 }
 
 export type GameConnectStatus = 'connected' | 'missing_analytics' | 'not_selected';
