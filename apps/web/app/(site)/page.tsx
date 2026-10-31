@@ -11,7 +11,7 @@ import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game'
 import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { DemoCaption } from '@/components/site/demo-caption';
 import { AgentConversations } from '@/components/site/agent-conversations';
-import { CliPreviewVideo } from '@/components/site/cli-preview-video';
+import { CliTerminal } from '@/components/site/cli-terminal';
 import { LogoCloud } from '@/components/site/logo-cloud';
 import { Button } from '@/components/ui/button';
 import { getExampleGames } from '@/lib/example-games';
@@ -231,7 +231,7 @@ export default async function HomePage() {
               <DemoCaption>Example conversations. The game and numbers are examples.</DemoCaption>
             </div>
           </div>
-          <CliPreviewVideo />
+          <CliTerminal />
         </div>
         <LogoCloud />
       </section>
