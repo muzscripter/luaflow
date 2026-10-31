@@ -47,7 +47,9 @@ const FAQ = [
       <>
         Yes. shipLua reads your game through Roblox’s official sign-in and the API keys you approve,
         and never asks for your Roblox password or cookie. Agents can look and draft, but nothing
-        changes in your game or studio until someone on your team approves it. More on the{' '}
+        changes in your game or studio until someone on your team approves it, unless you turn on
+        auto-apply in the Studio plugin. Code that touches purchases always waits for a person. More
+        on the{' '}
         <Link className="text-fg underline underline-offset-4" href="/security">
           security model
         </Link>

@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
  * test, a person accepts it, it runs, and the result comes back with a verdict. Tool names are the
  * real ones (message_agent, get_funnel, get_experiment_ideas, plan_experiment, propose_experiment,
  * get_experiment_results, draft_task). Results are frequentist (lift, 95% interval, p-value,
- * guardrails) and only appear once the test ends, as in the product. Game and numbers are examples.
+ * guardrails); the demo reads them at the planned end. Game and numbers are examples.
  */
 
 type AgentId = 'brain' | 'analyst' | 'growth';
@@ -305,7 +305,7 @@ function EventView({
             {accepted ? (
               <span className="inline-flex items-center gap-1.5 text-xs text-ok">
                 <Check className="size-3.5" aria-hidden />
-                Accepted by you. Agents can’t start a test on their own.
+                You accepted the draft, then started it from Experiments. Agents can’t do either.
               </span>
             ) : (
               <>
@@ -314,7 +314,7 @@ function EventView({
                   onClick={onAccept}
                   className="min-h-9 rounded-md bg-brand px-3 text-xs font-medium text-white shadow-[0_0_0_4px_rgb(47_91_255/0.18)] hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none motion-safe:animate-pulse"
                 >
-                  Accept and start
+                  Accept draft
                 </button>
                 <span className="min-h-9 rounded-md px-3 text-xs leading-9 text-fg-4">Dismiss</span>
                 <span className="text-2xs text-fg-4">Your turn: agents only draft.</span>
@@ -342,7 +342,7 @@ function EventView({
             />
           </div>
           <p className="mt-2 text-2xs text-fg-4">
-            Results unlock when the test ends, so nobody stops it on a lucky day.
+            Decide at the planned end: stopping on an early win makes false wins likely.
           </p>
         </Card>
       );
@@ -357,12 +357,12 @@ function EventView({
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-4">
             <Fact label="Lift" value="+2.1 pts" />
             <Fact label="95% interval" value="+1.2 to +3.0" />
-            <Fact label="p-value" value="0.0004" />
+            <Fact label="p-value" value="<0.001" />
             <Fact label="Guardrails" value="Both held" />
           </dl>
           <p className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-ok/10 px-2 py-1 text-xs text-ok">
             <Check className="size-3.5" aria-hidden />
-            Verdict: ship the trade prompt
+            Verdict: Variant better
           </p>
         </Card>
       );
