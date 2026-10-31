@@ -61,9 +61,13 @@ describe('systemStatusItems', () => {
 
   it('asks to reconnect a broken Roblox connection but ignores demo ones', () => {
     expect(systemStatusItems({ connections: [connection('EXPIRED', true)] })).toEqual([]);
-    const [item] = systemStatusItems({ connections: [connection('REVOKED')] });
+    const [item] = systemStatusItems({ connections: [connection('EXPIRED')] });
     expect(item?.tone).toBe('danger');
     expect(item?.text).toBe('Roblox needs reconnecting');
+  });
+
+  it('ignores a connection the person disconnected', () => {
+    expect(systemStatusItems({ connections: [connection('REVOKED')] })).toEqual([]);
   });
 
   it('names games on an old SDK', () => {

@@ -36,7 +36,8 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-const BROKEN: readonly ConnectionDto['status'][] = ['EXPIRED', 'REVOKED', 'ERROR'];
+// REVOKED is a connection the person removed on purpose; it stays listed but needs nothing.
+const BROKEN: readonly ConnectionDto['status'][] = ['EXPIRED', 'ERROR'];
 
 /**
  * Everything the status strip could say, from data the dashboard already reads: Studio plugins
