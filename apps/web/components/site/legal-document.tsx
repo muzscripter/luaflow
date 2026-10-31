@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 import { PageHeader, Prose } from '@/components/site/prose';
 
-/** Renders `**bold**`, `` `code` `` and `[label](/path)` from the shared legal text. */
+/** Renders `**bold**`, `` `code` `` and `[label](/path)` or `[label](mailto:…@shiplua.com)` from the shared legal text. */
 function inline(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(\/[a-z-]*\))/g);
+  const parts = text.split(
+    /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:\/[a-z-]*|mailto:[a-z]+@shiplua\.com)\))/g,
+  );
   return parts.map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return <strong key={index}>{part.slice(2, -2)}</strong>;
@@ -14,7 +16,14 @@ function inline(text: string): ReactNode[] {
     if (part.startsWith('`') && part.endsWith('`')) {
       return <code key={index}>{part.slice(1, -1)}</code>;
     }
-    const link = /^\[([^\]]+)\]\((\/[a-z-]*)\)$/.exec(part);
+    const link = /^\[([^\]]+)\]\((\/[a-z-]*|mailto:[a-z]+@shiplua\.com)\)$/.exec(part);
+    if (link?.[2]?.startsWith('mailto:')) {
+      return (
+        <a key={index} href={link[2]}>
+          {link[1]}
+        </a>
+      );
+    }
     if (link) {
       return (
         <Link key={index} href={link[2] ?? '/'}>

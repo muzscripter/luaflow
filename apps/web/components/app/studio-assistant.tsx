@@ -129,7 +129,7 @@ export function StudioAssistant({ project }: { project: ProjectDto }) {
         ) : !selected ? (
           <EmptyState icon={Sparkles} title="No answers yet">
             Pick a question above. Answers are built from this game’s profile, player feedback and
-            latest audit, and saved here.
+            latest code review, and saved here.
           </EmptyState>
         ) : (
           <Answer run={selected} project={project} />

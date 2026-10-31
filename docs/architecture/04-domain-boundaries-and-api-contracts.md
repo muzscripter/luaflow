@@ -72,7 +72,7 @@ The policy engine is a pure function over a typed `Action` union. Unknown action
 - CSRF: every unsafe method must carry an `Origin` header on the allow-list and `content-type: application/json` (cross-origin JSON forces a CORS preflight that the allow-list rejects). Authenticated unsafe requests additionally need `x-csrf-token` matching the session's token (synchronizer token, returned by login and `/auth/me`).
 - Tenant routes: `/v1/orgs/:orgId/...`. IDs are UUIDs and validated as such.
 - Errors: `{ "error": { "code": "string", "message": "string", "requestId": "string", "details"?: [...] } }`.
-  Codes: `validation_failed` (400), `unauthenticated` (401), `csrf_failed` (403), `forbidden` (403), `not_found` (404), `conflict` (409), `rate_limited` (429), `plan_limit_reached` (402), `provider_unavailable` (503), `internal` (500).
+  Codes: `validation_failed` (400), `unauthenticated` (401), `csrf_failed` (403), `forbidden` (403), `mfa_required` (403, owner or admin without two-step where `MFA_REQUIRE_PRIVILEGED` is on), `not_found` (404), `conflict` (409), `rate_limited` (429), `plan_limit_reached` (402), `provider_unavailable` (503), `internal` (500).
 - Pagination: cursor-based, `?cursor=&limit=` (limit ≤ 100), response `{ items, nextCursor }`.
 - Idempotency: `Idempotency-Key` header accepted on POSTs that enqueue work.
 - Contracts are zod schemas in `packages/contracts`; the API validates input with them and the web app imports the same types.

@@ -10,6 +10,7 @@ const CODE_FALLBACK: Record<ErrorCode, string> = {
   unauthenticated: 'Sign in again to continue.',
   csrf_failed: 'This page went stale. Refresh and try again.',
   forbidden: 'You do not have permission to do that.',
+  mfa_required: 'Turn on two-factor authentication in Settings to continue.',
   not_found: 'That item was not found.',
   conflict: 'Something changed. Refresh and try again.',
   payload_too_large: 'That file or payload is too large.',
@@ -95,6 +96,8 @@ function titleFor(code: ErrorCode): string {
     case 'forbidden':
     case 'csrf_failed':
       return 'Not allowed';
+    case 'mfa_required':
+      return 'Two-factor authentication needed';
     case 'not_found':
       return 'Not found';
     case 'rate_limited':

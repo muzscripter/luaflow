@@ -288,7 +288,7 @@ export function studioTools(
       name: 'lint_place',
       title: 'Check the place',
       description:
-        "Runs shipLua's Guardian check on the open place's scripts (data loss, purchase handling, remote abuse, leaks) and returns the findings, most serious first. Needs the plugin to be signed in to shipLua.",
+        "Runs shipLua's code review on the open place's scripts (data loss, purchase handling, remote abuse, leaks) and returns the findings, most serious first. Needs the plugin to be signed in to shipLua.",
       inputSchema: objectSchema({}),
       readOnly: true,
       run: () => bridge.call('lint', {}, 90_000),
