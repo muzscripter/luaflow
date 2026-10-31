@@ -1,9 +1,13 @@
 'use client';
 
-import { ListChecks, Search } from 'lucide-react';
+import type { TaskSummaryDto } from '@luaflow/contracts';
+import { Eraser, ListChecks, Search } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useMemo } from 'react';
 import { useOrg } from '@/components/app/org-context';
+import { menuContent, menuItem } from '@/components/app/sidebar';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { QueryState } from '@/components/app/query-state';
 import { EmptyState } from '@/components/states';
@@ -16,7 +20,10 @@ import { TaskDrafts } from '@/components/work/task-drafts';
 import { TaskSheet } from '@/components/work/task-sheet';
 import { useWorkLookups } from '@/components/work/task-parts';
 import { cn } from '@/lib/cn';
-import { useTasks } from '@/lib/work';
+import { useDeleteTasksWithUndo, useTasks } from '@/lib/work';
+
+/** Done and canceled tasks older than this leave the list unless someone asks to see them. */
+const OLD_DONE_DAYS = 7;
 
 const VIEWS = [
   { value: 'list', label: 'List' },
@@ -24,7 +31,9 @@ const VIEWS = [
 ] as const;
 
 function TasksView() {
-  const { org } = useOrg();
+  const { org, csrfToken, can } = useOrg();
+  const confirm = useConfirm();
+  const deleteMany = useDeleteTasksWithUndo(org.id, csrfToken);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -35,18 +44,48 @@ function TasksView() {
   const projectId = params.get('experience') ?? undefined;
   const q = params.get('q') ?? '';
   const openNumber = Number(params.get('task')) || undefined;
+  const showOld = params.get('old') === '1';
 
   const tasks = useTasks(org.id, { assignee, releaseId, projectId });
+  const { recent, old } = useMemo(() => {
+    const cutoff = Date.now() - OLD_DONE_DAYS * 86_400_000;
+    const recent: TaskSummaryDto[] = [];
+    const old: TaskSummaryDto[] = [];
+    for (const task of tasks.data ?? []) {
+      const closed = task.status === 'DONE' || task.status === 'CANCELED';
+      const at = Date.parse(task.completedAt ?? task.updatedAt);
+      // The open task in the sheet stays in the list so it never vanishes under the reader.
+      if (closed && at < cutoff && task.number !== openNumber) old.push(task);
+      else recent.push(task);
+    }
+    return { recent, old };
+  }, [tasks.data, openNumber]);
   const visible = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    if (!needle) return tasks.data ?? [];
-    return (tasks.data ?? []).filter(
+    const pool = showOld ? [...recent, ...old] : recent;
+    if (!needle) return pool;
+    return pool.filter(
       (task) =>
         task.title.toLowerCase().includes(needle) ||
         String(task.number) === needle.replace(/^[a-z]+-/, '') ||
         task.labels.some((label) => label.includes(needle)),
     );
-  }, [tasks.data, q]);
+  }, [recent, old, showOld, q]);
+  const done = (tasks.data ?? []).filter((task) => task.status === 'DONE');
+  const canceled = (tasks.data ?? []).filter((task) => task.status === 'CANCELED');
+
+  async function clear(list: TaskSummaryDto[], what: string) {
+    const ok = await confirm({
+      title: `Delete ${list.length} ${what} ${list.length === 1 ? 'task' : 'tasks'}?`,
+      description: filteredBy
+        ? 'Only tasks that match the current filters are deleted. You get a few seconds to undo.'
+        : 'You get a few seconds to undo.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (ok)
+      deleteMany(list, `Deleted ${list.length} ${what} ${list.length === 1 ? 'task' : 'tasks'}`);
+  }
 
   function setParam(name: string, value: string | null | undefined) {
     const next = new URLSearchParams(params.toString());
@@ -56,7 +95,8 @@ function TasksView() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
-  const filtered = Boolean(assignee || releaseId || projectId || q);
+  const filteredBy = Boolean(assignee || releaseId || projectId);
+  const filtered = Boolean(filteredBy || q);
 
   return (
     <>
@@ -69,13 +109,45 @@ function TasksView() {
         }}
         description="Everything the studio is working on, across every experience and update."
         actions={
-          <NewTaskDialog
-            defaults={{
-              ...(releaseId && releaseId !== 'none' ? { releaseId } : {}),
-              ...(projectId ? { projectId } : {}),
-            }}
-            onCreated={(number) => setParam('task', String(number))}
-          />
+          <div className="flex items-center gap-2">
+            {can('task.delete') && (done.length > 0 || canceled.length > 0) ? (
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm text-fg-2 hairline hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
+                  <Eraser aria-hidden className="size-3.5" />
+                  Clear
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content align="end" sideOffset={6} className={menuContent}>
+                    <DropdownMenu.Item
+                      className={menuItem}
+                      disabled={done.length === 0}
+                      onSelect={() => void clear(done, 'done')}
+                    >
+                      Delete done tasks
+                      <span className="ml-auto text-2xs text-fg-3 tabular-nums">{done.length}</span>
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      className={menuItem}
+                      disabled={canceled.length === 0}
+                      onSelect={() => void clear(canceled, 'canceled')}
+                    >
+                      Delete canceled tasks
+                      <span className="ml-auto text-2xs text-fg-3 tabular-nums">
+                        {canceled.length}
+                      </span>
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            ) : null}
+            <NewTaskDialog
+              defaults={{
+                ...(releaseId && releaseId !== 'none' ? { releaseId } : {}),
+                ...(projectId ? { projectId } : {}),
+              }}
+              onCreated={(number) => setParam('task', String(number))}
+            />
+          </div>
         }
       />
       <PageBody className="space-y-4">
@@ -184,6 +256,20 @@ function TasksView() {
             )
           }
         </QueryState>
+        {old.length > 0 ? (
+          <p className="text-center text-xs text-fg-3">
+            {showOld
+              ? `Showing ${old.length} closed ${old.length === 1 ? 'task' : 'tasks'} older than ${OLD_DONE_DAYS} days. `
+              : `${old.length} done or canceled ${old.length === 1 ? 'task' : 'tasks'} older than ${OLD_DONE_DAYS} days ${old.length === 1 ? 'is' : 'are'} hidden. `}
+            <button
+              type="button"
+              onClick={() => setParam('old', showOld ? null : '1')}
+              className="text-fg-2 underline underline-offset-4 hover:text-fg"
+            >
+              {showOld ? 'Hide them' : 'Show them'}
+            </button>
+          </p>
+        ) : null}
       </PageBody>
       <TaskSheet number={openNumber} onClose={() => setParam('task', null)} />
     </>
