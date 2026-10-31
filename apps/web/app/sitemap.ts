@@ -17,7 +17,6 @@ const PAGES = [
   '/refunds',
   '/cookies',
   '/status',
-  '/research/robloxbench',
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
