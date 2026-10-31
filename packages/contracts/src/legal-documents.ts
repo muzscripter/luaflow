@@ -20,9 +20,6 @@ export type LegalDocument = {
   sections: LegalSection[];
 };
 
-export const LEGAL_DRAFT_NOTICE =
-  'DRAFT for lawyer review. This is a plain-language draft that describes what shipLua does today. It has not been reviewed by a lawyer and may change before launch.';
-
 const UPDATED = 'Last updated 31 October 2026';
 
 const p = (text: string): LegalBlock => ({ p: text });
@@ -158,7 +155,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Deleting your account and your rights',
       blocks: [
         p(
-          'You can delete your account in **Settings › Account**. That removes your passwords, passkeys, two-step setup, sessions, Roblox sign-in link and memberships, revokes your tokens and the Roblox grants you created, and replaces your email and name with placeholders. Workspaces where you were the only member are closed at once and no one can open them. Permanently erasing a closed workspace’s content is not automatic yet: email [support@shiplua.com](mailto:support@shiplua.com) and we will do it. Activity log and acceptance records stay, as described above.',
+          'You can change your email or password in **Settings › Account**. A new email only takes effect after you open the link we send to it, and we tell your old address. You can delete your account there too. That removes your passwords, passkeys, two-step setup, sessions, Roblox sign-in link and memberships, revokes your tokens and the Roblox grants you created, and replaces your email and name with placeholders. Workspaces where you were the only member are closed at once and no one can open them. Permanently erasing a closed workspace’s content is not automatic yet: email [support@shiplua.com](mailto:support@shiplua.com) and we will do it. Activity log and acceptance records stay, as described above.',
         ),
         p(
           'Wherever you live, you can ask us for a copy of your data, to correct it, to delete it, or to stop a use you object to, by emailing [support@shiplua.com](mailto:support@shiplua.com) or through the [contact page](/contact). We answer within 30 days. If you are in the EU or UK, we rely on our contract with you to run the service, on our legitimate interest to keep it secure, and on your consent for the optional AI improvement setting, and you can complain to your local data protection authority.',
@@ -558,12 +555,11 @@ export const DATA_USE_POLICY: LegalDocument = {
 };
 
 /**
- * The exact text stored in `policy_documents.body` (its SHA-256 is the content hash). Starts with
- * the draft notice while the text is a draft, which is how the API reports `draft: true`.
+ * The exact text stored in `policy_documents.body` (its SHA-256 is the content hash). Older stored
+ * versions start with "DRAFT", which is how the API reports `draft: true` for them.
  */
-export function legalDocumentMarkdown(doc: LegalDocument, draft = true): string {
+export function legalDocumentMarkdown(doc: LegalDocument): string {
   const lines: string[] = [];
-  if (draft) lines.push(LEGAL_DRAFT_NOTICE, '');
   lines.push(`# ${doc.title}`, '', doc.updated, '', doc.summary);
   for (const section of doc.sections) {
     lines.push('', `## ${section.heading}`);
