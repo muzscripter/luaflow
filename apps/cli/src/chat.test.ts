@@ -267,3 +267,33 @@ describe('creditsBackend', () => {
     });
   });
 });
+
+describe('creditsBackend continuation', () => {
+  it('sends the server token back with tool results only', async () => {
+    const sent: (string | null | undefined)[] = [];
+    const reply = (continuation: string | null) => ({
+      content: [],
+      stopReason: 'end_turn',
+      model: 'm',
+      usage: { inputTokens: 0, outputTokens: 0 },
+      credits: { used: 0, available: 10 },
+      messages: { used: 1, limit: 30, resetsAt: '2026-12-01T00:00:00Z' },
+      continuation,
+    });
+    const replies = [reply('tok-1'), reply(null), reply(null)];
+    const remote = {
+      chatTurn: (_m: unknown, _t: unknown, _s: unknown, continuation?: string | null) => {
+        sent.push(continuation);
+        return Promise.resolve(replies.shift());
+      },
+    } as unknown as Remote;
+    const backend = creditsBackend(remote);
+    await backend.turn([{ role: 'user', content: [{ type: 'text', text: 'hi' }] }], []);
+    await backend.turn(
+      [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }] }],
+      [],
+    );
+    await backend.turn([{ role: 'user', content: [{ type: 'text', text: 'next' }] }], []);
+    expect(sent).toEqual([null, 'tok-1', null]);
+  });
+});

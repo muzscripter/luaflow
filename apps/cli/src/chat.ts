@@ -47,11 +47,18 @@ export interface Backend {
 
 /** Credits mode: the shipLua server runs the model with its own keys and charges credits. */
 export function creditsBackend(remote: Remote): Backend {
+  // The server's proof that the next tool results continue its last reply, so they are not
+  // counted as a new message. Sent only with tool results, never with something typed.
+  let continuation: string | null = null;
   return {
     label: 'shipLua credits',
     mode: 'credits',
     async turn(messages, tools, signal) {
-      const reply = await remote.chatTurn(messages, tools, signal);
+      const last = messages[messages.length - 1];
+      const toolStep =
+        last?.role === 'user' && last.content.every((block) => block.type === 'tool_result');
+      const reply = await remote.chatTurn(messages, tools, signal, toolStep ? continuation : null);
+      continuation = reply.continuation ?? null;
       return {
         content: reply.content,
         model: reply.model,
