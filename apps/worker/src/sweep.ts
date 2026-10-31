@@ -6,26 +6,78 @@ export interface ReviewSweeper {
   eraseExpired(orgId: string, now: Date): Promise<number>;
 }
 
+/** Fails agent runs that no worker will ever finish (AgentsService.failStuckRuns). */
+export interface RunSweeper {
+  failStuckRuns(orgId: string, now: Date): Promise<number>;
+}
+
 const DAY_MS = 86_400_000;
+
+/**
+ * A queued job nobody claimed after this long had its queue message lost (Redis restarted, the
+ * send failed) and is sent again. Short, because a person is usually waiting on it.
+ */
+export const LOST_JOB_AFTER_MS = 2 * 60_000;
+/** Jobs still queued this long after re-sends, or running this long, are given up on. */
+const STUCK_QUEUED_MS = 20 * 60_000;
+const STUCK_RUNNING_MS = 30 * 60_000;
 
 export interface SweepResult {
   sessions: number;
   userTokens: number;
   mfaChallenges: number;
   resentJobs: number;
+  stuckJobs: number;
+  stuckRuns: number;
   reviewSourcesErased: number;
+}
+
+/** Visits every live workspace; job_runs is tenant-scoped (RLS), so work goes one at a time. */
+async function forEachOrg(db: DatabaseClient, visit: (orgId: string) => Promise<void>) {
+  let cursor: string | undefined;
+  for (;;) {
+    const orgs = await db.organization.findMany({
+      where: { deletedAt: null },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: 500,
+      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+    });
+    for (const org of orgs) {
+      await visit(org.id);
+    }
+    if (orgs.length < 500) {
+      return;
+    }
+    cursor = orgs.at(-1)?.id;
+  }
+}
+
+/** Re-sends jobs whose queue message was lost. Cheap enough to run every couple of minutes. */
+export async function resendLostJobs<D extends JobDefinitions>(
+  db: DatabaseClient,
+  jobRuns: JobRunsService<D>,
+  now: Date = new Date(),
+): Promise<number> {
+  const staleBefore = new Date(now.getTime() - LOST_JOB_AFTER_MS);
+  let resent = 0;
+  await forEachOrg(db, async (orgId) => {
+    resent += await jobRuns.resendStale(orgId, staleBefore);
+  });
+  return resent;
 }
 
 /**
  * Periodic housekeeping: removes dead credentials-adjacent rows (expired sessions, used or
- * expired one-time tokens), erases scripts held for AI reviews that never ran, and re-sends
- * jobs whose first delivery was lost.
+ * expired one-time tokens), erases scripts held for AI reviews that never ran, re-sends jobs
+ * whose delivery was lost, and fails the ones nothing will finish so nobody waits on them.
  */
 export async function sweep<D extends JobDefinitions>(
   db: DatabaseClient,
   jobRuns: JobRunsService<D>,
   reviews: ReviewSweeper | null = null,
   now: Date = new Date(),
+  runs: RunSweeper | null = null,
 ): Promise<SweepResult> {
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
   const sessions = await db.session.deleteMany({
@@ -41,35 +93,32 @@ export async function sweep<D extends JobDefinitions>(
     where: { expiresAt: { lt: new Date(now.getTime() - DAY_MS) } },
   });
 
-  // job_runs is tenant-scoped (RLS), so stale runs are found one workspace at a time.
-  const staleBefore = new Date(now.getTime() - 10 * 60_000);
+  const staleBefore = new Date(now.getTime() - LOST_JOB_AFTER_MS);
   let resentJobs = 0;
+  let stuckJobs = 0;
+  let stuckRuns = 0;
   let reviewSourcesErased = 0;
-  let cursor: string | undefined;
-  for (;;) {
-    const orgs = await db.organization.findMany({
-      where: { deletedAt: null },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-      take: 500,
-      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+  await forEachOrg(db, async (orgId) => {
+    // Runs are failed before jobs are re-sent, so a run given up on is not sent once more.
+    if (runs) {
+      stuckRuns += await runs.failStuckRuns(orgId, now);
+    }
+    stuckJobs += await jobRuns.failStuck(orgId, now, {
+      queuedFor: STUCK_QUEUED_MS,
+      runningFor: STUCK_RUNNING_MS,
     });
-    for (const org of orgs) {
-      resentJobs += await jobRuns.resendStale(org.id, staleBefore);
-      if (reviews) {
-        reviewSourcesErased += await reviews.eraseExpired(org.id, now);
-      }
+    resentJobs += await jobRuns.resendStale(orgId, staleBefore);
+    if (reviews) {
+      reviewSourcesErased += await reviews.eraseExpired(orgId, now);
     }
-    if (orgs.length < 500) {
-      break;
-    }
-    cursor = orgs.at(-1)?.id;
-  }
+  });
   return {
     sessions: sessions.count,
     userTokens: userTokens.count,
     mfaChallenges: mfaChallenges.count,
     resentJobs,
+    stuckJobs,
+    stuckRuns,
     reviewSourcesErased,
   };
 }
