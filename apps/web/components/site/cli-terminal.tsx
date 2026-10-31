@@ -138,7 +138,7 @@ const SCRIPT: Step[] = [
   ),
   blank,
   { kind: 'type', text: '/cr' },
-  dim('153 credits left · 33 used this month · resets 2026-12-01 · Pro plan', 300),
+  dim('153 credits left · 33 used this month · cap 5,000 · resets 2026-12-01 · Pro plan', 300),
   blank,
 ];
 
