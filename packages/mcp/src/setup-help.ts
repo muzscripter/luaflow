@@ -113,7 +113,7 @@ export function setupHelpTool(appUrl: string): Tool {
           },
           steps: [
             'Install it (Node.js 20 or newer), then add shiplua-mcp to the AI tool, e.g. "claude mcp add shiplua-studio -- shiplua-mcp" or "codex mcp add shiplua-studio -- shiplua-mcp".',
-            'In Studio: shipLua panel › Agent › Connect AI tools, and enter the code the CLI shows. Every change waits for approval in the panel unless the member picks another mode.',
+            'In Studio: shipLua panel › Agents › Connect AI tools, and enter the code the CLI shows. Every change waits for approval in the panel unless the member picks another mode.',
             'In a Rojo or Argon project folder, "shiplua setup funnel" sets up funnel tracking in the files; "shiplua update" updates the SDK and the CLI.',
           ],
         },

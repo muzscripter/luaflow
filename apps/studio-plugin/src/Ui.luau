@@ -459,6 +459,49 @@ function Ui.diff(parent: Instance, lines: { DiffLine }): Frame
 	return frame
 end
 
+-- A row of small rounded suggestions under a message, like "Check this place".
+function Ui.chips(parent: Instance): Frame
+	local row = Ui.row(parent)
+	local layout = row:FindFirstChildOfClass("UIListLayout")
+	if layout then
+		layout.Padding = UDim.new(0, 6)
+	end
+	return row
+end
+
+function Ui.chip(parent: Instance, text: string, onClick: () -> ()): TextButton
+	local button = Instance.new("TextButton")
+	button.AutoButtonColor = true
+	button.Size = UDim2.new(0, 0, 0, 24)
+	button.AutomaticSize = Enum.AutomaticSize.X
+	button.Text = text
+	button.TextSize = 13
+	button.Font = Enum.Font.Gotham
+	button.BackgroundColor3 = C.surface
+	button.TextColor3 = C.fg
+	button.BorderSizePixel = 0
+	button.LayoutOrder = nextOrder()
+	corner(button, 12)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.Parent = button
+	Ui.glow(button, C.lineStrong, 0)
+	button.Activated:Connect(onClick)
+	button.Parent = parent
+	return button
+end
+
+-- A quiet line of activity inside a reply: "● Read 42 scripts".
+function Ui.step(parent: Instance, text: string, color: Color3?): TextLabel
+	local label = Ui.text(parent, "● " .. text, { size = 12, dim = true })
+	label.RichText = false
+	if color then
+		label.TextColor3 = color
+	end
+	return label
+end
+
 export type BubbleRole = "user" | "assistant"
 
 -- One chat message. The person's own messages sit on the right in a filled bubble; shipLua's
