@@ -40,11 +40,11 @@ export const TEMPLATES: {
   },
   {
     template: 'AUDIT_ON_UPLOAD',
-    label: 'Audit reviewer',
+    label: 'Code review reader',
     pitch: 'After each code review, explains the serious findings and which have no task yet.',
     icon: ShieldCheck,
     defaults: {
-      name: 'Audit reviewer',
+      name: 'Code review reader',
       reads: ['list_experiences', 'list_findings', 'list_tasks'],
       schedule: 'NONE',
     },
@@ -144,7 +144,7 @@ export const SCHEDULE_LABEL: Record<AgentScheduleDto, string> = {
 export const TRIGGER_LABEL: Record<AgentTriggerDto, string> = {
   MANUAL: 'Run by hand',
   SCHEDULE: 'On schedule',
-  AUDIT_UPLOAD: 'After an audit',
+  AUDIT_UPLOAD: 'After a code review',
   QUESTION: 'Question',
 };
 

@@ -1,5 +1,6 @@
-import { AlertTriangle, Inbox, Lock, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Inbox, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { AccessState } from '@/components/app/access-state';
 import { Button } from '@/components/ui/button';
 import { ErrorReference } from './error-reference';
 import { InlineEmpty } from '@/components/dash/empty';
@@ -120,16 +121,7 @@ export function ErrorState({
   );
 }
 
+/** Kept for existing callers; a role denial is one reason of `AccessState`. */
 export function PermissionDeniedState({ action }: { action: string }) {
-  return (
-    <div role="alert" className="flex gap-3 rounded-lg bg-surface p-5 hairline">
-      <Lock className="mt-0.5 size-4 shrink-0 text-fg-3" aria-hidden />
-      <div>
-        <h2 className="text-sm font-medium">You don’t have access</h2>
-        <p className="mt-1 text-sm text-fg-2">
-          Your role doesn’t allow you to {action}. Ask an owner or admin.
-        </p>
-      </div>
-    </div>
-  );
+  return <AccessState reason="role" action={action} />;
 }

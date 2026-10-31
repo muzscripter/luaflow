@@ -26,6 +26,7 @@ interface TeamAgent {
   kind: string;
   isPrimary: boolean;
   conversationId: string | null;
+  working: boolean;
   preview: { text: string; from: string } | null;
 }
 interface Team {
@@ -106,14 +107,19 @@ describe('Agents page', () => {
       },
     );
     expect(sent.statusCode, sent.body).toBe(202);
+    // Brain's message and the teammate's run are written together, so the preview first shows
+    // Brain's line while the teammate works, then the teammate's reply. Wait for the reply to
+    // finish instead of catching whichever line is newest at that moment.
     const after = await eventually(
       async () => (await call(t, owner, 'GET', base)).json<Team>(),
-      (value) => Boolean(value.agents.find((agent) => agent.id === retentionId)?.preview),
+      (value) => {
+        const agent = value.agents.find((item) => item.id === retentionId);
+        return Boolean(agent?.preview) && agent?.working === false;
+      },
     );
     const tutorial = after.agents.find((agent) => agent.id === retentionId)!;
     expect(tutorial.name).toBe('Tutorial Agent');
     expect(tutorial.conversationId).not.toBeNull();
-    expect(tutorial.preview?.from).toBe('Brain');
     const received = (
       await call(t, owner, 'GET', `/v1/orgs/${orgId}/conversations/${tutorial.conversationId}`)
     ).json<{ conversation: { messages: Message[] } }>().conversation.messages;
@@ -121,6 +127,9 @@ describe('Agents page', () => {
       role: 'USER',
       sender: { agentId: brain.id, name: 'Brain' },
     });
+    // The teammate answered Brain in that chat, so the newest line is its own.
+    expect(received.at(-1)).toMatchObject({ role: 'ASSISTANT' });
+    expect(tutorial.preview?.from).toBe('Tutorial Agent');
 
     // Agent chats stay off the general chat list.
     const general = (await call(t, owner, 'GET', `/v1/orgs/${orgId}/conversations`)).json<{

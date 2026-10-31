@@ -57,4 +57,12 @@ describe('friendlyError', () => {
     expect(errorMessage(null)).not.toMatch(/null|undefined/i);
     expect(errorMessage({ body: { message: null } })).not.toMatch(/null|undefined/i);
   });
+
+  it('names the two-step gate instead of a role problem', () => {
+    const error = new ApiError(403, { code: 'mfa_required', message: 'undefined' });
+    expect(friendlyError(error)).toEqual({
+      title: 'Two-factor authentication needed',
+      description: 'Turn on two-factor authentication in Settings to continue.',
+    });
+  });
 });
