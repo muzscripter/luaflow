@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import type { BillingCatalogDto, PlanComparisonSectionDto } from '@luaflow/contracts';
+import { Check } from 'lucide-react';
 import { PricingTier } from '@/components/glossy/pricing-tier';
 import { WaitlistForm } from './waitlist-form';
 import { loadPricingCatalog } from '@/lib/pricing-catalog';
+import { cn } from '@/lib/cn';
 
 export const metadata: Metadata = {
   title: 'Pricing',
@@ -21,7 +24,45 @@ function Feature({ title, detail }: { title: string; detail?: string }): ReactNo
   );
 }
 
-const EVERY_PLAN: ReactNode[] = [
+/**
+ * The compare table: the server's grouped rows, or the AI table alone from an older API.
+ * true / false render as a check / a dash with words for screen readers.
+ */
+function comparisonSections(catalog: BillingCatalogDto): PlanComparisonSectionDto[] {
+  if (catalog.comparison?.length) return catalog.comparison;
+  return catalog.aiBenefits?.length
+    ? [
+        {
+          title: 'AI',
+          rows: catalog.aiBenefits.map(({ key, label, values }) => ({ key, label, values })),
+        },
+      ]
+    : [];
+}
+
+function CompareCell({ value }: { value: string | boolean }): ReactNode {
+  if (value === true) {
+    return (
+      <>
+        <Check aria-hidden className="mx-auto size-4 text-[var(--color-brand,#2f5bff)]" />
+        <span className="sr-only">Included</span>
+      </>
+    );
+  }
+  if (value === false) {
+    return (
+      <>
+        <span aria-hidden className="text-fg-3">
+          —
+        </span>
+        <span className="sr-only">Not included</span>
+      </>
+    );
+  }
+  return <>{value}</>;
+}
+
+const everyPlan: ReactNode[] = [
   <Feature
     key="analytics"
     title="Game analytics"
@@ -35,7 +76,7 @@ const EVERY_PLAN: ReactNode[] = [
   <Feature
     key="studio"
     title="Studio plugin and MCP"
-    detail="Claude Code, Codex and Cursor read your game through shipLua"
+    detail="Claude Code, Codex and Cursor read your game through shipLua. shiplua chat works on every plan with your own AI key"
   />,
   <Feature
     key="team"
@@ -44,7 +85,7 @@ const EVERY_PLAN: ReactNode[] = [
   />,
 ];
 
-const FAQ: { q: string; a: string }[] = [
+const faq: { q: string; a: string }[] = [
   {
     q: 'What is a credit?',
     a: 'One credit is about one US cent of AI use. A run holds a few credits while it works and returns what it did not use. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
@@ -63,7 +104,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Can I bring my own AI subscription?',
-    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits.',
+    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. shiplua chat can also run on your own AI key, on every plan.',
   },
 ];
 
@@ -71,6 +112,7 @@ export default async function PricingPage() {
   const catalog = await loadPricingCatalog();
   const featuredId = 'CREATOR';
   const livePrices = catalog.plans.some((plan) => plan.purchasable);
+  const sections = comparisonSections(catalog);
 
   return (
     <div className="relative isolate overflow-hidden">
@@ -89,12 +131,16 @@ export default async function PricingPage() {
         </div>
 
         <div className="mt-16 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {catalog.plans.map((plan) => {
+          {catalog.plans.map((plan, index) => {
             const paid = plan.priceUsdMonthly > 0;
-            const market =
+            const below = index > 0 ? catalog.plans[index - 1] : undefined;
+            // Older APIs send no keyLimits; fall back to the two limits every catalog has.
+            const keyLimits = plan.keyLimits ?? [
+              `${plan.monthlyCredits.toLocaleString('en-US')} AI credits a month`,
               plan.limits.marketOpportunities === null
                 ? 'Every Market opportunity'
-                : `Top ${plan.limits.marketOpportunities} Market opportunities`;
+                : `Top ${plan.limits.marketOpportunities} Market opportunities`,
+            ];
             return (
               <PricingTier
                 key={plan.id}
@@ -111,26 +157,9 @@ export default async function PricingPage() {
                     : { label: 'Create a workspace', href: '/signup' }
                 }
                 note={paid ? 'No charge until billing is live.' : 'No card needed.'}
-                features={[
-                  <Feature
-                    key="credits"
-                    title={`${plan.monthlyCredits.toLocaleString('en-US')} AI credits a month`}
-                  />,
-                  <Feature key="market" title={market} />,
-                  ...plan.highlights
-                    .filter(
-                      (h) =>
-                        !h.toLowerCase().includes('credit') &&
-                        !h.toLowerCase().includes('market opportunity'),
-                    )
-                    .slice(0, 2)
-                    .map((h) => <Feature key={h} title={h} />),
-                  paid ? (
-                    <Feature key="all" title="Everything in Individual" />
-                  ) : (
-                    <Feature key="all" title="Every core feature" detail="See the list below" />
-                  ),
-                ]}
+                keyLimits={keyLimits}
+                addsLabel={below ? `Everything in ${below.name}, plus` : 'Includes'}
+                adds={plan.highlights.filter((line) => !/^Everything in /.test(line))}
               />
             );
           })}
@@ -138,45 +167,69 @@ export default async function PricingPage() {
 
         <WaitlistForm catalog={catalog} />
 
-        {catalog.aiBenefits?.length ? (
+        {sections.length > 0 ? (
           <section
-            aria-labelledby="ai-benefits"
+            aria-labelledby="compare-plans"
             className="mx-auto mt-20 max-w-5xl overflow-hidden"
           >
             <h2
-              id="ai-benefits"
+              id="compare-plans"
               className="text-center font-display text-2xl font-semibold tracking-tight"
             >
-              AI in your terminal and through shipLua
+              Compare plans
             </h2>
             <div className="mt-8 overflow-x-auto rounded-2xl ring-1 ring-white/[0.06]">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.06] text-xs text-fg-2">
                     <th scope="col" className="px-5 py-3 font-medium">
-                      <span className="sr-only">Benefit</span>
+                      <span className="sr-only">Feature</span>
                     </th>
                     {catalog.plans.map((plan) => (
-                      <th key={plan.id} scope="col" className="px-4 py-3 font-medium">
+                      <th
+                        key={plan.id}
+                        scope="col"
+                        className={cn(
+                          'px-4 py-3 text-center font-medium',
+                          plan.id === featuredId && 'bg-white/[0.02] text-fg',
+                        )}
+                      >
                         {plan.name}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
-                  {catalog.aiBenefits.map((row) => (
-                    <tr key={row.key}>
-                      <th scope="row" className="px-5 py-4 align-top font-normal">
-                        <Feature title={row.label} detail={row.detail} />
+                {sections.map((section) => (
+                  <tbody key={section.title} className="divide-y divide-white/[0.06]">
+                    <tr>
+                      <th
+                        scope="colgroup"
+                        colSpan={catalog.plans.length + 1}
+                        className="px-5 pt-6 pb-2 text-2xs font-medium tracking-wider text-fg-3 uppercase"
+                      >
+                        {section.title}
                       </th>
-                      {catalog.plans.map((plan) => (
-                        <td key={plan.id} className="px-4 py-4 align-top text-fg-2">
-                          {row.values[plan.id]}
-                        </td>
-                      ))}
                     </tr>
-                  ))}
-                </tbody>
+                    {section.rows.map((row) => (
+                      <tr key={row.key}>
+                        <th scope="row" className="px-5 py-3 font-normal text-fg">
+                          {row.label}
+                        </th>
+                        {catalog.plans.map((plan) => (
+                          <td
+                            key={plan.id}
+                            className={cn(
+                              'px-4 py-3 text-center text-fg-2 tabular-nums',
+                              plan.id === featuredId && 'bg-white/[0.02]',
+                            )}
+                          >
+                            <CompareCell value={row.values[plan.id] ?? false} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
               </table>
             </div>
           </section>
@@ -190,7 +243,7 @@ export default async function PricingPage() {
             On every plan, including Individual
           </h2>
           <ul className="mt-8 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-            {EVERY_PLAN.map((item, index) => (
+            {everyPlan.map((item, index) => (
               <li
                 key={index}
                 className="rounded-2xl bg-white/[0.02] p-5 text-sm ring-1 ring-white/[0.06]"
@@ -209,7 +262,7 @@ export default async function PricingPage() {
             Questions
           </h2>
           <div className="mt-8 divide-y divide-white/[0.06] rounded-2xl ring-1 ring-white/[0.06]">
-            {FAQ.map((item) => (
+            {faq.map((item) => (
               <details
                 key={item.q}
                 className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden"
