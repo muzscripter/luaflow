@@ -126,6 +126,27 @@ export const ResetPasswordRequestSchema = z
   .strict();
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
 
+/** Changing the password while signed in: the current one is always required. */
+export const ChangePasswordRequestSchema = z
+  .object({ currentPassword: PasswordInputSchema, newPassword: PasswordInputSchema })
+  .strict();
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
+/** Accounts with a password must give it; Roblox-only accounts have none to give. */
+export const ChangeEmailRequestSchema = z
+  .object({ newEmail: EmailSchema, password: PasswordInputSchema.optional() })
+  .strict();
+export type ChangeEmailRequest = z.infer<typeof ChangeEmailRequestSchema>;
+
+export const ChangeEmailResponseSchema = z.object({ validForSeconds: z.number().int() }).strict();
+export type ChangeEmailResponse = z.infer<typeof ChangeEmailResponseSchema>;
+
+export const ConfirmEmailChangeRequestSchema = z.object({ token: EmailTokenSchema }).strict();
+export type ConfirmEmailChangeRequest = z.infer<typeof ConfirmEmailChangeRequestSchema>;
+
+export const ConfirmEmailChangeResponseSchema = z.object({ email: z.string() }).strict();
+export type ConfirmEmailChangeResponse = z.infer<typeof ConfirmEmailChangeResponseSchema>;
+
 /** A pending two-step sign-in must be finished within this time, or it starts over. */
 export const MFA_CHALLENGE_TTL_MS = 3 * 60_000;
 
