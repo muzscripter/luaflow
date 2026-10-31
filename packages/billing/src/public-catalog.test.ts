@@ -42,7 +42,6 @@ describe('buildPublicCatalog', () => {
         'Advanced Market filters',
         'Full Market intelligence',
         'Scheduled agents',
-        'shipLua CLI and shiplua chat',
         'Priority support',
       ],
       CREATOR: ['Full Market intelligence', 'Scheduled agents', 'Priority support'],
@@ -94,9 +93,9 @@ describe('buildPublicCatalog', () => {
 
   it('follows AI_PLAN_TERMS for the credits and CLI rows', () => {
     const free = buildPublicCatalog({
-      aiTerms: { FREE: { cliChat: true, monthlyCredits: 250 } },
+      aiTerms: { FREE: { cliChat: false, monthlyCredits: 250 } },
     }).plans.find((plan) => plan.id === 'FREE');
     expect(free?.keyLimits).toContain('250 AI credits a month');
-    expect(free?.notIncluded).not.toContain('shipLua CLI and shiplua chat');
+    expect(free?.notIncluded).toContain('shiplua chat on shipLua credits');
   });
 });

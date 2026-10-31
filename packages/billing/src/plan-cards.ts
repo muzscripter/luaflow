@@ -32,9 +32,9 @@ const COMPARED_FEATURES: readonly { label: string; has: Has }[] = [
   { label: 'Advanced Market filters', has: (plan) => plan.limits.marketFinderAdvanced },
   { label: 'Full Market intelligence', has: (plan) => plan.limits.marketIntelFull },
   { label: 'Scheduled agents', has: (plan) => plan.extras.scheduledAgents },
-  // Same switch as the server gate for `shiplua chat` (cliAccess).
+  // Same switch as the server gate for hosted `shiplua chat` (cliAccess). Own keys work on every plan.
   {
-    label: 'shipLua CLI and shiplua chat',
+    label: 'shiplua chat on shipLua credits',
     has: (plan, aiTerms) => aiTermsFor(plan.id, aiTerms).cliChat,
   },
   { label: 'Priority support', has: (plan) => plan.extras.prioritySupport },

@@ -75,7 +75,10 @@ export const PLANS: readonly PlanDefinition[] = [
     priceUsdMonthly: 0,
     monthlyCredits: 200,
     summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
-    highlights: ['2 free AI code reviews', 'Studio plugin with your own AI key'],
+    highlights: [
+      '2 free AI code reviews',
+      'Studio plugin, shipLua CLI and shiplua chat with your own AI key',
+    ],
     limits: {
       maxGames: 1,
       maxStudios: 1,
@@ -95,7 +98,7 @@ export const PLANS: readonly PlanDefinition[] = [
     monthlyCredits: 1_000,
     summary: 'For a solo developer who uses the assistant most days.',
     highlights: [
-      'shipLua CLI and shiplua chat, on your own AI key or shipLua credits',
+      'Haiku and Sonnet on shipLua credits',
       'Advanced Market filters to find rising games first',
       'Everything in Individual',
     ],

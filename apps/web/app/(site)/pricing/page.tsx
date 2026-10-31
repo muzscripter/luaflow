@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import type { BillingCatalogDto } from '@luaflow/contracts';
 import { PricingTier } from '@/components/glossy/pricing-tier';
 import { WaitlistForm } from './waitlist-form';
 import { loadPricingCatalog } from '@/lib/pricing-catalog';
@@ -22,14 +21,7 @@ function Feature({ title, detail }: { title: string; detail?: string }): ReactNo
   );
 }
 
-/** "Pro and up", from the plan whose hosted-AI terms first include `shiplua chat`. */
-function cliPlansLabel(catalog: BillingCatalogDto): string {
-  const row = catalog.aiBenefits?.find((benefit) => benefit.key === 'cli_chat');
-  const lowest = catalog.plans.find((plan) => row?.values[plan.id] === 'Included');
-  return `${lowest?.name ?? 'Pro'} and up`;
-}
-
-const everyPlan = (cliPlans: string): ReactNode[] => [
+const EVERY_PLAN: ReactNode[] = [
   <Feature
     key="analytics"
     title="Game analytics"
@@ -43,7 +35,7 @@ const everyPlan = (cliPlans: string): ReactNode[] => [
   <Feature
     key="studio"
     title="Studio plugin and hosted MCP"
-    detail={`Claude Code, Codex and Cursor read your game through shipLua. The shipLua CLI and shiplua chat are on ${cliPlans}`}
+    detail="Claude Code, Codex and Cursor read your game through shipLua. The shipLua CLI and shiplua chat work with your own AI key"
   />,
   <Feature
     key="team"
@@ -52,7 +44,7 @@ const everyPlan = (cliPlans: string): ReactNode[] => [
   />,
 ];
 
-const faq = (cliPlans: string): { q: string; a: string }[] => [
+const FAQ: { q: string; a: string }[] = [
   {
     q: 'What is a credit?',
     a: 'One credit is about one US cent of AI use. Each answer, plan, review or agent run holds a few credits while it works, then you pay only what it used and the rest comes back. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
@@ -71,7 +63,7 @@ const faq = (cliPlans: string): { q: string; a: string }[] => [
   },
   {
     q: 'Can I bring my own AI subscription?',
-    a: `Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. On ${cliPlans}, shiplua chat can also run on your own AI key.`,
+    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. shiplua chat can also run on your own AI key, on every plan.',
   },
 ];
 
@@ -79,7 +71,6 @@ export default async function PricingPage() {
   const catalog = await loadPricingCatalog();
   const featuredId = 'CREATOR';
   const livePrices = catalog.plans.some((plan) => plan.purchasable);
-  const cliPlans = cliPlansLabel(catalog);
 
   return (
     <div className="relative isolate overflow-hidden">
@@ -201,7 +192,7 @@ export default async function PricingPage() {
             On every plan, including Individual
           </h2>
           <ul className="mt-8 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-            {everyPlan(cliPlans).map((item, index) => (
+            {EVERY_PLAN.map((item, index) => (
               <li
                 key={index}
                 className="rounded-2xl bg-white/[0.02] p-5 text-sm ring-1 ring-white/[0.06]"
@@ -220,7 +211,7 @@ export default async function PricingPage() {
             Questions
           </h2>
           <div className="mt-8 divide-y divide-white/[0.06] rounded-2xl ring-1 ring-white/[0.06]">
-            {faq(cliPlans).map((item) => (
+            {FAQ.map((item) => (
               <details
                 key={item.q}
                 className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden"
