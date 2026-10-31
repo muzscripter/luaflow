@@ -32,6 +32,8 @@ export interface Turn {
   outputTokens: number;
   /** Credits left after the turn; null when credits were not used. */
   creditsLeft: number | null;
+  /** Hosted chat messages left this month; null with your own key (never counted). */
+  messagesLeft?: number | null;
 }
 
 export interface Backend {
@@ -54,6 +56,10 @@ export function creditsBackend(remote: Remote): Backend {
         inputTokens: reply.usage.inputTokens,
         outputTokens: reply.usage.outputTokens,
         creditsLeft: reply.credits.available,
+        // Older servers send no message count.
+        messagesLeft: reply.messages
+          ? Math.max(0, reply.messages.limit - reply.messages.used)
+          : null,
       };
     },
   };
@@ -121,17 +127,25 @@ export function anthropicBackend(
 }
 
 /** The line shown after every run: mode, model, tokens used and credits left. */
+export const messagesLeft = (left: number) =>
+  `${left.toLocaleString('en-US')} ${left === 1 ? 'message' : 'messages'} left this month`;
+
 export function statusLine(input: {
   label: string;
   model: string;
   tokens: number;
   creditsLeft: number | null;
+  messagesLeft?: number | null;
 }): string {
   const credits =
     input.creditsLeft === null
       ? 'no credits used'
       : `${input.creditsLeft.toLocaleString('en-US')} credits left`;
-  return `[${input.label} · ${input.model} · ${input.tokens.toLocaleString('en-US')} tokens · ${credits}]`;
+  const messages =
+    input.messagesLeft === undefined || input.messagesLeft === null
+      ? ''
+      : ` · ${messagesLeft(input.messagesLeft)}`;
+  return `[${input.label} · ${input.model} · ${input.tokens.toLocaleString('en-US')} tokens${messages} · ${credits}]`;
 }
 
 /** The studio's shipLua MCP tools as local ones; a local tool with the same name wins. */
@@ -163,6 +177,7 @@ export interface RunResult {
   tokens: number;
   model: string;
   creditsLeft: number | null;
+  messagesLeft: number | null;
 }
 
 /**
@@ -179,7 +194,7 @@ export async function runAgent(
 ): Promise<RunResult> {
   const specs = toolSpecs(tools);
   const byName = new Map(tools.map((t) => [t.name, t]));
-  const result: RunResult = { tokens: 0, model: '', creditsLeft: null };
+  const result: RunResult = { tokens: 0, model: '', creditsLeft: null, messagesLeft: null };
   for (let step = 0; step < MAX_STEPS; step++) {
     stopIfCancelled(signal);
     const turn = await backend.turn(messages, specs, signal);
@@ -187,6 +202,7 @@ export async function runAgent(
     result.tokens += turn.inputTokens + turn.outputTokens;
     result.model = turn.model;
     result.creditsLeft = turn.creditsLeft;
+    result.messagesLeft = turn.messagesLeft ?? null;
     messages.push({ role: 'assistant', content: turn.content });
     const calls = turn.content.filter((b) => b.type === 'tool_use');
     for (const block of turn.content) if (block.type === 'text' && block.text) onText(block.text);

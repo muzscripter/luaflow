@@ -27,6 +27,7 @@ function setup(mode: 'own' | 'credits', unrestricted = false) {
       periodEnd: '2026-11-01T00:00:00Z',
     },
     hostedModel: 'claude-opus-5-5',
+    messages: { used: 0, limit: 30, resetsAt: '2026-11-01T00:00:00Z' },
   };
   const model = (id: string): AgentModel => ({
     model: id,
@@ -48,15 +49,24 @@ function setup(mode: 'own' | 'credits', unrestricted = false) {
     release: vi.fn(),
     available: vi.fn().mockResolvedValue(200),
   };
+  const claim = {
+    periodStart: new Date('2026-10-01T00:00:00Z'),
+    messages: { used: 1, limit: 30, resetsAt: '2026-11-01T00:00:00Z' },
+  };
+  const access = {
+    status: vi.fn().mockResolvedValue(status),
+    claimMessage: vi.fn().mockResolvedValue(claim),
+    refundMessage: vi.fn().mockResolvedValue(undefined),
+  };
   const service = new CliChatService({} as DatabaseClient, {
     authorizer: { assertAllowed: vi.fn() },
-    access: { status: vi.fn().mockResolvedValue(status) },
+    access,
     meter,
     model: opus,
     roster: new ModelRoster(opus, [opus.model, haiku.model], () => haiku),
     modelAccessForOrg: () => Promise.resolve({ plan: 'FREE' as const, unrestricted }),
   });
-  return { service, opus, haiku, meter };
+  return { service, opus, haiku, meter, access };
 }
 describe('CLI hosted model access', () => {
   it('uses Haiku on Free even when the server default is Opus', async () => {
@@ -75,5 +85,54 @@ describe('CLI hosted model access', () => {
     await expect(service.turn(ctx, question)).rejects.toMatchObject({ code: 'validation_failed' });
     expect(meter.reserve).not.toHaveBeenCalled();
     expect(opus.step).not.toHaveBeenCalled();
+  });
+});
+
+describe('CLI message allowance', () => {
+  const toolResult = {
+    messages: [
+      ...question.messages,
+      { role: 'assistant' as const, content: [{ type: 'text' as const, text: 'Checking.' }] },
+      {
+        role: 'user' as const,
+        content: [{ type: 'tool_result' as const, tool_use_id: 't1', content: 'ok' }],
+      },
+    ],
+    tools: [],
+  };
+
+  it('counts what the person types, not the tool steps that answer it', async () => {
+    const { service, access } = setup('credits');
+    const reply = await service.turn(ctx, question);
+    expect(access.claimMessage).toHaveBeenCalledOnce();
+    expect(reply.messages).toEqual({ used: 1, limit: 30, resetsAt: '2026-11-01T00:00:00Z' });
+    await service.turn(ctx, toolResult);
+    expect(access.claimMessage).toHaveBeenCalledOnce();
+  });
+
+  it('gives the message back when the model call fails', async () => {
+    const { service, access, haiku, meter } = setup('credits');
+    vi.mocked(haiku.step).mockRejectedValueOnce(new Error('network'));
+    await expect(service.turn(ctx, question)).rejects.toThrow('network');
+    expect(meter.release).toHaveBeenCalledOnce();
+    expect(access.refundMessage).toHaveBeenCalledOnce();
+  });
+
+  it('stops before any credit is held when the allowance is used up', async () => {
+    const { service, access, meter, haiku } = setup('credits');
+    access.claimMessage.mockRejectedValueOnce(
+      Object.assign(new Error("You've used all 30 hosted chat messages"), {
+        code: 'plan_limit_reached',
+      }),
+    );
+    await expect(service.turn(ctx, question)).rejects.toMatchObject({ code: 'plan_limit_reached' });
+    expect(meter.reserve).not.toHaveBeenCalled();
+    expect(haiku.step).not.toHaveBeenCalled();
+  });
+
+  it('never counts own-key chat', async () => {
+    const { service, access } = setup('own');
+    await expect(service.turn(ctx, question)).rejects.toMatchObject({ code: 'validation_failed' });
+    expect(access.claimMessage).not.toHaveBeenCalled();
   });
 });

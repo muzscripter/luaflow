@@ -10,8 +10,17 @@ describe('aiTermsFor', () => {
       cliChat: true,
       setupCredits: 50,
       hardSpendCap: 500,
+      cliMessages: 30,
     });
     expect(aiTermsFor('CREATOR')).toMatchObject({ cliChat: true, setupCredits: 0 });
+  });
+
+  it('caps hosted chat messages on every plan, higher on bigger plans', () => {
+    const limits = (['FREE', 'CREATOR', 'STUDIO', 'STUDIO_PRO'] as const).map(
+      (plan) => aiTermsFor(plan).cliMessages,
+    );
+    expect(limits).toEqual([30, 300, 1_000, 3_000]);
+    expect(aiTermsFor('FREE', { FREE: { cliMessages: 5 } }).cliMessages).toBe(5);
   });
 
   it('takes overrides per plan', () => {

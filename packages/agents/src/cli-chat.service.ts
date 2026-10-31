@@ -4,6 +4,7 @@ import {
   type CliAiStatusDto,
   type CliChatRequest,
   type CliChatResponseDto,
+  type CliMessagesDto,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
@@ -46,11 +47,31 @@ export interface CliChatMeter {
   available(tx: TransactionClient, orgId: string): Promise<number>;
 }
 
+/** A counted chat message (see CliAiService.claimMessage in @luaflow/billing). */
+export interface MessageClaim {
+  periodStart: Date;
+  messages: CliMessagesDto;
+}
+
+/**
+ * A request starts a new message when the person typed something: its last turn is theirs and
+ * holds text. A turn of only tool results continues the reply already counted.
+ */
+export function startsNewMessage(request: CliChatRequest): boolean {
+  const last = request.messages[request.messages.length - 1];
+  return last?.role === 'user' && last.content.some((block) => block.type === 'text');
+}
+
 export interface CliChatDeps {
   authorizer: {
     assertAllowed(ctx: MembershipContext, action: 'assistant.run'): Promise<void>;
   };
-  access: { status(ctx: MembershipContext): Promise<CliAiStatusDto> };
+  access: {
+    status(ctx: MembershipContext): Promise<CliAiStatusDto>;
+    /** Counts one typed message against the plan's allowance, or refuses (402) with the reason. */
+    claimMessage(ctx: MembershipContext): Promise<MessageClaim>;
+    refundMessage(ctx: MembershipContext, claim: MessageClaim): Promise<void>;
+  };
   meter: CliChatMeter;
   model: AgentModel | null;
   /** The hosted models; chat runs on `model` when the plan includes it, else the first it does. */
@@ -103,9 +124,18 @@ export class CliChatService {
     const orgId = ctx.org.id;
     const actorUserId = ctx.membership.userId;
     const refId = uuidv7();
-    await withTenant(this.db, orgId, (tx) =>
-      this.deps.meter.reserve(tx, orgId, { purpose: 'cli_chat', refId, actorUserId }),
-    );
+    const claim = startsNewMessage(request) ? await this.deps.access.claimMessage(ctx) : null;
+    const giveBack = async () => {
+      if (claim) await this.deps.access.refundMessage(ctx, claim);
+    };
+    try {
+      await withTenant(this.db, orgId, (tx) =>
+        this.deps.meter.reserve(tx, orgId, { purpose: 'cli_chat', refId, actorUserId }),
+      );
+    } catch (error) {
+      await giveBack();
+      throw error;
+    }
     let result;
     try {
       result = await model.step({
@@ -118,6 +148,7 @@ export class CliChatService {
       await withTenant(this.db, orgId, (tx) =>
         this.deps.meter.release(tx, orgId, 'cli_chat', refId, 'The AI turn failed'),
       );
+      await giveBack();
       if (error instanceof ModelUnavailableError || error instanceof ModelRejectedError) {
         throw new AppError('provider_unavailable', error.message);
       }
@@ -147,6 +178,7 @@ export class CliChatService {
       model: result.model,
       usage: { inputTokens, outputTokens },
       credits,
+      messages: claim?.messages ?? status.messages,
     };
   }
 }
