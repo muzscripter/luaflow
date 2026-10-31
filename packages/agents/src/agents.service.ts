@@ -794,13 +794,24 @@ export class AgentsService {
         take: 100,
       }),
     );
+    let failed = 0;
     for (const run of stuck) {
+      // A worker may have claimed or finished the run since it was read. Take it only while it is
+      // exactly as read; a changed status or start time means someone else owns it now.
+      const taken = await withTenant(this.db, orgId, (tx) =>
+        tx.agentRun.updateMany({
+          where: { orgId, id: run.id, status: run.status, startedAt: run.startedAt },
+          data: { status: 'FAILED' },
+        }),
+      );
+      if (taken.count !== 1) continue;
       await this.finish(orgId, run, {
         status: 'FAILED',
         errorMessage: run.status === 'QUEUED' ? STUCK_QUEUED : STUCK_RUNNING,
       });
+      failed += 1;
     }
-    return stuck.length;
+    return failed;
   }
 
   // ───────────── Conversations ─────────────

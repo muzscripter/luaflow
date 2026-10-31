@@ -64,9 +64,9 @@ describe('maintenance sweep', () => {
           data: {
             id: randomUUID(),
             orgId: org.id,
-            type: 'connections.discover',
+            type: 'agent.run',
             idempotencyKey: randomUUID(),
-            payload: { connectionId: randomUUID() },
+            payload: { runId: randomUUID() },
             maxAttempts: 4,
             status,
             queuedAt,
@@ -80,6 +80,21 @@ describe('maintenance sweep', () => {
     const givenUp = await row('QUEUED', minutesAgo(25), null);
     const dead = await row('RUNNING', minutesAgo(40), minutesAgo(35));
     const working = await row('RUNNING', minutesAgo(5), minutesAgo(4));
+    // A health report's job is re-sent but never failed here: HealthService owns that record.
+    const report = await withTenant(db, org.id, (tx) =>
+      tx.jobRun.create({
+        data: {
+          id: randomUUID(),
+          orgId: org.id,
+          type: 'health.refresh',
+          idempotencyKey: randomUUID(),
+          payload: { reportId: randomUUID() },
+          maxAttempts: 4,
+          status: 'QUEUED',
+          queuedAt: minutesAgo(25),
+        },
+      }),
+    );
 
     // The two-minute tick re-sends what was lost and leaves the rest alone.
     const resent = await resendLostJobs(db, jobRuns, now);
@@ -100,5 +115,7 @@ describe('maintenance sweep', () => {
     expect(await status(lost.id)).toBe('QUEUED');
     expect(await status(fresh.id)).toBe('QUEUED');
     expect(await status(working.id)).toBe('RUNNING');
+    expect(await status(report.id)).toBe('QUEUED');
+    expect(sentIds).toContain(report.id);
   }, 30_000);
 });

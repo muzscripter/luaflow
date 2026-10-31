@@ -99,14 +99,17 @@ export async function sweep<D extends JobDefinitions>(
   let stuckRuns = 0;
   let reviewSourcesErased = 0;
   await forEachOrg(db, async (orgId) => {
-    // Runs are failed before jobs are re-sent, so a run given up on is not sent once more.
+    // Agent runs are closed first, then their transport rows, so a run given up on is neither
+    // left answering nor sent once more. Other job types keep their own records open until their
+    // service closes them, so their rows are only re-sent, never failed here.
     if (runs) {
       stuckRuns += await runs.failStuckRuns(orgId, now);
+      stuckJobs += await jobRuns.failStuck(orgId, now, {
+        queuedFor: STUCK_QUEUED_MS,
+        runningFor: STUCK_RUNNING_MS,
+        types: ['agent.run'],
+      });
     }
-    stuckJobs += await jobRuns.failStuck(orgId, now, {
-      queuedFor: STUCK_QUEUED_MS,
-      runningFor: STUCK_RUNNING_MS,
-    });
     resentJobs += await jobRuns.resendStale(orgId, staleBefore);
     if (reviews) {
       reviewSourcesErased += await reviews.eraseExpired(orgId, now);
