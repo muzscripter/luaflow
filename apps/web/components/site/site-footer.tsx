@@ -6,7 +6,6 @@ const COLUMNS = [
     title: 'Product',
     links: [
       { href: '/features', label: 'Features' },
-      { href: '/#brain', label: 'Brain demo' },
       { href: '/research', label: 'Intelligence Lab' },
       { href: '/market', label: 'Market' },
       { href: '/research/robloxbench', label: 'RobloxBench' },

@@ -57,8 +57,8 @@ export default function ResearchPage() {
         </ul>
         <p>
           Brain is the flagship direction for bringing these tools together. The{' '}
-          <Link href="/#brain">homepage demo</Link> uses fictional example data to show the intended
-          workflow. It does not read a connected game.
+          <Link href="/#cli">agent demo on the homepage</Link> uses fictional example data to show
+          the intended workflow. It does not read a connected game.
         </p>
         <h2 id="active">Active research</h2>
         <p>
@@ -124,8 +124,8 @@ export default function ResearchPage() {
         ))}
       </div>
       <div className="mt-10 flex flex-wrap gap-6 text-sm text-fg-2">
-        <Link href="/#brain" className="underline underline-offset-4">
-          Explore the Brain demo
+        <Link href="/#cli" className="underline underline-offset-4">
+          See the agent demo
         </Link>
         <Link href="/research/robloxbench" className="underline underline-offset-4">
           Open RobloxBench
