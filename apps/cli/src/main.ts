@@ -11,6 +11,7 @@ import { Remote, RemoteError } from './remote.js';
 import { setupFunnel } from './setup-funnel.js';
 import { setupTools } from './setup-tools.js';
 import { studioTools } from './studio-tools.js';
+import { colourWanted } from './tui.js';
 import { isNewer, pluginLine, updateCli, updateSdk } from './update.js';
 import { CLI_VERSION } from './version.js';
 
@@ -142,7 +143,9 @@ async function main(argv: string[]): Promise<number> {
     helpOnly || ['update', '--version', '-v', 'version', 'login', 'logout'].includes(command ?? '');
   const latest = quiet ? undefined : await latestCli(config.home, remote);
   const notice = updateNotice(latest);
-  if (notice) warn(notice);
+  // In a terminal the agent asks about the update itself (with Yes / No / Skip).
+  const agentAsks = command === 'chat' && interactive();
+  if (notice && !agentAsks) warn(notice);
   switch (command) {
     case 'mcp': {
       useStderrForPeople();
@@ -213,6 +216,14 @@ async function main(argv: string[]): Promise<number> {
             },
           },
           question,
+          process.stdin.isTTY === true,
+          {
+            fancy: agentAsks,
+            colour: colourWanted(process.stdout),
+            width: () => Math.min(process.stdout.columns || 80, 120),
+            self: argv[1] ?? '',
+            ...(latest ? { latest } : {}),
+          },
         );
       try {
         for (;;) {
