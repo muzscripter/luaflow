@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { AuditLogService } from '@luaflow/audit-log';
-import { AppError, type IdentityProviderId } from '@luaflow/contracts';
+import { AppError, SEEDED_POLICY_VERSIONS, type IdentityProviderId } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { IdentityService } from './identity.service.js';
 import type { ExternalProfile, IdentityProviderPort } from './oidc.js';
+import { PolicyService } from './policy.service.js';
 import { SocialSignInError, SocialSignInService, type SocialResult } from './social.service.js';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -16,7 +17,12 @@ const audit = new AuditLogService(db);
 const identity = new IdentityService(db, audit, {
   sessionTtlDays: 30,
   sessionIdleTimeoutHours: 24,
+  policies: new PolicyService(db, audit),
 });
+const acceptance = {
+  termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+  dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+};
 const request = { ipAddress: '203.0.113.9', userAgent: 'vitest', requestId: 'req-social' };
 
 /** Fake provider: the "code" is the profile to return, so each test picks who signs in. */
@@ -77,7 +83,7 @@ async function robloxOnlyUser() {
   if (result.kind !== 'needs_email') throw new Error('expected needs_email');
   return social.finishSignup(
     result.ticket,
-    { email: `r-${randomUUID()}@example.com`, displayName: 'Builder' },
+    { email: `r-${randomUUID()}@example.com`, displayName: 'Builder', ...acceptance },
     request,
   );
 }
@@ -133,7 +139,7 @@ describe('SocialSignInService', () => {
 
     const issued = await social.finishSignup(
       result.ticket,
-      { email: `r-${randomUUID()}@example.com`, displayName: 'Builder' },
+      { email: `r-${randomUUID()}@example.com`, displayName: 'Builder', ...acceptance },
       request,
     );
     expect(issued.user.emailVerifiedAt).toBeNull();
@@ -149,13 +155,18 @@ describe('SocialSignInService', () => {
         email: `taken-${randomUUID()}@example.com`,
         password: 'a perfectly fine passphrase',
         displayName: 'Taken',
+        ...acceptance,
       },
       request,
     );
     const result = await signInWith(roblox, robloxProfile());
     if (result.kind !== 'needs_email') throw new Error('expected needs_email');
     const error = await rejection(
-      social.finishSignup(result.ticket, { email: taken.user.email, displayName: 'X' }, request),
+      social.finishSignup(
+        result.ticket,
+        { email: taken.user.email, displayName: 'X', ...acceptance },
+        request,
+      ),
     );
     expect((error as AppError).code).toBe('validation_failed');
     expect((error as AppError).message.toLowerCase()).not.toMatch(
@@ -171,6 +182,7 @@ describe('SocialSignInService', () => {
         email: `own-${randomUUID()}@example.com`,
         password: 'a perfectly fine passphrase',
         displayName: 'Owner',
+        ...acceptance,
       },
       request,
     );

@@ -1,9 +1,10 @@
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { AuditLogService } from '@luaflow/audit-log';
-import { AppError } from '@luaflow/contracts';
+import { AppError, SEEDED_POLICY_VERSIONS } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
 import { afterAll, describe, expect, it } from 'vitest';
+import { PolicyService } from './policy.service.js';
 import { IdentityService } from './identity.service.js';
 import { PasskeyService } from './passkey.service.js';
 
@@ -21,8 +22,13 @@ const audit = new AuditLogService(db);
 const identity = new IdentityService(db, audit, {
   sessionTtlDays: 30,
   sessionIdleTimeoutHours: 24,
+  policies: new PolicyService(db, new AuditLogService(db)),
 });
 const passkeys = new PasskeyService(db, audit, identity, { origin });
+const acceptance = {
+  termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+  dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+};
 const request = { ipAddress: '203.0.113.9', userAgent: 'vitest', requestId: 'req-passkey' };
 
 const b64url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
@@ -107,7 +113,7 @@ class FakeAuthenticator {
 async function member() {
   const email = `pk-${randomUUID()}@example.com`;
   const { user } = await identity.signup(
-    { email, password: 'a perfectly fine passphrase', displayName: 'Passkey User' },
+    { email, password: 'a perfectly fine passphrase', displayName: 'Passkey User', ...acceptance },
     request,
   );
   return user;

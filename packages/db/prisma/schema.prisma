@@ -34,6 +34,11 @@ model User {
   startWith        String?    @map("start_with") @db.VarChar(32)
   productNews      Boolean    @default(false) @map("product_news")
   onboardedAt      DateTime?  @map("onboarded_at") @db.Timestamptz(3)
+  /// Separate from ToS: opt-in to contribute Brain investigations to AI improvement. Default off.
+  aiImprovementOptIn        Boolean   @default(false) @map("ai_improvement_opt_in")
+  aiImprovementOptInAt      DateTime? @map("ai_improvement_opt_in_at") @db.Timestamptz(3)
+  /// Purpose/version of the AI-improvement consent text when last opted in.
+  aiImprovementConsentVersion String? @map("ai_improvement_consent_version") @db.VarChar(32)
 
   password          PasswordCredential?
   sessions          Session[]
@@ -64,10 +69,56 @@ model User {
   gameAccessLimits  GameAccessLimit[]
   projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
   inboxMessages     InboxMessage[]
+  policyAcceptances PolicyAcceptance[]
 
   @@unique([email])
   @@unique([username])
   @@map("users")
+}
+
+/// Versioned legal document (Terms of Service or Data Use Policy). Rows are immutable once published.
+enum PolicyKind {
+  TERMS
+  DATA_USE
+}
+
+model PolicyDocument {
+  id          String     @id @db.Uuid
+  kind        PolicyKind
+  version     String     @db.VarChar(32)
+  /// SHA-256 hex of the body bytes (utf8).
+  contentHash String     @map("content_hash") @db.Char(64)
+  title       String     @db.VarChar(200)
+  body        String     @db.Text
+  /// When this version became the required current document for its kind.
+  effectiveAt DateTime   @map("effective_at") @db.Timestamptz(3)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  acceptances PolicyAcceptance[]
+
+  @@unique([kind, version])
+  @@index([kind, effectiveAt(sort: Desc)])
+  @@map("policy_documents")
+}
+
+/// Append-only proof that a user accepted a specific policy version.
+model PolicyAcceptance {
+  id          String     @id @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  documentId  String     @map("document_id") @db.Uuid
+  kind        PolicyKind
+  version     String     @db.VarChar(32)
+  contentHash String     @map("content_hash") @db.Char(64)
+  acceptedAt  DateTime   @map("accepted_at") @db.Timestamptz(3)
+  /// SHA-256 of peppered client IP; raw IP is not stored on this row.
+  ipHash      String?    @map("ip_hash") @db.Char(64)
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document PolicyDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@index([userId, kind, acceptedAt(sort: Desc)])
+  @@index([documentId])
+  @@map("policy_acceptances")
 }
 
 model PasswordCredential {

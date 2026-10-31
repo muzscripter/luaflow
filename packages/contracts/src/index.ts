@@ -1,6 +1,7 @@
 export * from './common.js';
 export * from './errors.js';
 export * from './auth.js';
+export * from './policies.js';
 export * from './orgs.js';
 export * from './audit-log.js';
 export * from './projects.js';
@@ -46,3 +47,4 @@ export * from './experimentation.js';
 export * from './segment-from-funnel.js';
 export * from './market.js';
 export * from './market-discovery.js';
+export * from './legal-documents.js';

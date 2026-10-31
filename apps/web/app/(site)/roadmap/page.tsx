@@ -29,7 +29,7 @@ const PHASES = [
     status: 'Available with collected data',
     title: 'Market trend insights',
     body: 'Top tracked experiences, observed players and lifetime visits, rising weekly averages and genre comparisons from stored Roblox observations. Missing history stays unavailable.',
-    href: '/#market',
+    href: '/market',
     link: 'Preview Market',
   },
 ];

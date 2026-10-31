@@ -13,7 +13,7 @@ import { useSessionName } from './use-session-name';
 /** Primary links shown in the centred bar (~5). */
 const PRIMARY = [
   { href: '/features', label: 'Features' },
-  { href: '/#market', label: 'Market' },
+  { href: '/market', label: 'Market' },
   { href: '/experiences', label: 'Experiences' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
