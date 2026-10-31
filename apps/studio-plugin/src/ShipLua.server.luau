@@ -1703,6 +1703,13 @@ local function renderHome()
 			funnels:render(body)
 		end
 	elseif tab == "agent" then
+		if #assistant.messages > 0 then
+			-- A change from the chat brought us here: the chat goes on after it is approved.
+			Ui.button(body, "← Back to the chat", function()
+				tab = "assistant"
+				render()
+			end)
+		end
 		agent:render(body, Config.siteBase)
 	elseif tab == "assistant" then
 		assistant:render(body, true)
