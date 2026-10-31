@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart as RBarChart,
   CartesianGrid,
+  Cell,
   Tooltip,
   type TooltipContentProps,
   XAxis,
@@ -43,7 +44,15 @@ export interface BarChartProps {
   /** Width reserved for category labels in horizontal mode. */
   categoryWidth?: number;
   label?: string;
+  /**
+   * Spend style for one daily series: bars are grey, and only the last bar (today) and the hovered
+   * bar are blue. Today also gets an outline. The x-axis shows the first date and "Today".
+   */
+  highlightLast?: boolean;
 }
+
+const MUTED_BAR = 'var(--color-chart-muted)';
+const HIGHLIGHT_BAR = 'var(--color-brand)';
 
 /** Columns or horizontal bars, grouped or stacked, in the chart palette. */
 export function BarChart({
@@ -58,10 +67,12 @@ export function BarChart({
   categoryFormat = (c) => c,
   categoryWidth = 96,
   label,
+  highlightLast = false,
 }: BarChartProps) {
   const animate = useChartAnimation();
   const content = useMemo(() => payloadTooltip(format, categoryFormat), [format, categoryFormat]);
   const horizontal = orientation === 'horizontal';
+  const [hovered, setHovered] = useState<number | null>(null);
   const valueAxis = {
     ...axisProps,
     type: 'number' as const,
@@ -82,6 +93,15 @@ export function BarChart({
         barCategoryGap="24%"
         barGap={2}
         title={label}
+        {...(highlightLast
+          ? {
+              onMouseMove: (state: { activeTooltipIndex?: number | string | null }) => {
+                const index = Number(state.activeTooltipIndex);
+                setHovered(Number.isInteger(index) ? index : null);
+              },
+              onMouseLeave: () => setHovered(null),
+            }
+          : {})}
       >
         <CartesianGrid {...gridProps} vertical={horizontal} horizontal={!horizontal} />
         {horizontal ? (
@@ -91,23 +111,62 @@ export function BarChart({
           </>
         ) : (
           <>
-            <XAxis {...categoryAxis} minTickGap={12} />
-            <YAxis {...valueAxis} width={40} />
+            {highlightLast ? (
+              <XAxis
+                {...categoryAxis}
+                interval={0}
+                tickFormatter={(v: string, i: number) =>
+                  i === 0 ? categoryFormat(String(v)) : i === data.length - 1 ? 'Today' : ''
+                }
+                tick={{ ...axisProps.tick, fontFamily: 'var(--font-mono)' }}
+              />
+            ) : (
+              <XAxis {...categoryAxis} minTickGap={12} />
+            )}
+            <YAxis {...valueAxis} width={40} tickCount={3} />
           </>
         )}
-        <Tooltip content={(props: TooltipContentProps) => content(props)} cursor={barCursor} />
-        {series.map((s, i) => (
-          <Bar
-            key={s.key}
-            dataKey={s.key}
-            name={s.label}
-            fill={seriesColor(i, s.color)}
-            maxBarSize={28}
-            radius={stacked ? 0 : horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0]}
-            isAnimationActive={animate}
-            {...(stacked ? { stackId: 'stack' } : {})}
-          />
-        ))}
+        <Tooltip
+          content={(props: TooltipContentProps) => content(props)}
+          cursor={highlightLast ? false : barCursor}
+        />
+        {series.map((s, i) =>
+          highlightLast ? (
+            <Bar
+              key={s.key}
+              dataKey={s.key}
+              name={s.label}
+              fill={MUTED_BAR}
+              maxBarSize={28}
+              radius={[4, 4, 0, 0]}
+              isAnimationActive={animate}
+            >
+              {data.map((_, index) =>
+                index === data.length - 1 ? (
+                  <Cell
+                    key={index}
+                    fill={HIGHLIGHT_BAR}
+                    stroke="var(--color-fg-3)"
+                    strokeWidth={1}
+                  />
+                ) : (
+                  <Cell key={index} fill={index === hovered ? HIGHLIGHT_BAR : MUTED_BAR} />
+                ),
+              )}
+            </Bar>
+          ) : (
+            <Bar
+              key={s.key}
+              dataKey={s.key}
+              name={s.label}
+              fill={seriesColor(i, s.color)}
+              maxBarSize={28}
+              radius={stacked ? 0 : horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0]}
+              isAnimationActive={animate}
+              {...(stacked ? { stackId: 'stack' } : {})}
+            />
+          ),
+        )}
       </RBarChart>
     </ChartContainer>
   );

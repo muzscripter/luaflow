@@ -22,6 +22,7 @@ const RESERVED_SLUGS = new Set([
   'shiplua',
   'status',
   'studio',
+  'cli',
   'invitations',
 ]);
 

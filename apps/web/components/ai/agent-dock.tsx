@@ -48,7 +48,7 @@ export function useAgentPanelAvailable(): boolean {
   const { org, can } = useOrg();
   const pathname = usePathname();
   const models = useAiModels(org.id);
-  const onAiPage = /^\/app\/[^/]+\/ai$/.test(pathname);
+  const onAiPage = /^\/app\/[^/]+\/(ai|agents)$/.test(pathname);
   return !onAiPage && can('agent.run.create') && models.data?.provider !== 'off';
 }
 

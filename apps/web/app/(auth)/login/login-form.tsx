@@ -17,6 +17,7 @@ import { keys, useMe } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
 import { setSessionHint } from '@/lib/session-hint';
+import { errorMessage } from '@/lib/api-errors';
 
 export function LoginForm() {
   const router = useRouter();
@@ -49,7 +50,7 @@ export function LoginForm() {
   }
 
   function fail(caught: unknown) {
-    setError(caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.');
+    setError(errorMessage(caught));
     setPending(false);
   }
 
@@ -201,9 +202,7 @@ function SecondFactorStep({
         onRestart(caught.body.message);
         return;
       }
-      setError(
-        caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.',
-      );
+      setError(errorMessage(caught));
       setPending(false);
     }
   }

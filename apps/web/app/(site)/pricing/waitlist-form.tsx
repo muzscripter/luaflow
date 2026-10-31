@@ -5,6 +5,7 @@ import { Check, Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 const PLANS: { id: WaitlistPlan; label: string }[] = [
   { id: 'CREATOR', label: 'Pro' },
@@ -33,9 +34,19 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
       const next = planFromHash(window.location.hash);
       if (next) setPlan(next);
     };
+    // A plan button always preselects its plan, even when the hash is already the same.
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest('a[href^="#waitlist-"]');
+      const next = link ? planFromHash(link.getAttribute('href') ?? '') : null;
+      if (next) setPlan(next);
+    };
     apply();
     window.addEventListener('hashchange', apply);
-    return () => window.removeEventListener('hashchange', apply);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('hashchange', apply);
+      document.removeEventListener('click', onClick);
+    };
   }, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,9 +81,7 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
       setError(
         caught instanceof ApiError && caught.status === 429
           ? 'Too many signups from this network. Try again in an hour.'
-          : caught instanceof ApiError
-            ? caught.message
-            : 'Something went wrong. Try again.',
+          : errorMessage(caught),
       );
     } finally {
       setPending(false);

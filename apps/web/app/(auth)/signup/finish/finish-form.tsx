@@ -9,6 +9,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
+import {
+  PolicyAcceptanceField,
+  policyVersionsFrom,
+  useCurrentPolicies,
+} from '@/components/auth/policy-acceptance';
 import { PROVIDER_NAME } from '@/components/auth/social-sign-in';
 import { Button } from '@/components/ui/button';
 import { AccessCodeField, forgetInviteCode } from '@/components/auth/access-code-field';
@@ -17,12 +22,14 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 /** New social users provide their account details and invite code here. */
 export function FinishSignupForm() {
   const router = useRouter();
   const params = useSearchParams();
   const queryClient = useQueryClient();
+  const policies = useCurrentPolicies();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -39,6 +46,12 @@ export function FinishSignupForm() {
     setPending(true);
     setError(null);
     setFieldErrors({});
+    const versions = policyVersionsFrom(policies.data);
+    if (!versions || form.get('acceptPolicies') !== 'yes') {
+      setError('Accept the Terms and Data Use Policy to create an account.');
+      setPending(false);
+      return;
+    }
     // One field takes both: a beta code is kept for Billing, anything else is the invite code.
     const code = splitSignupCode(formText(form, 'accessCode'));
     rememberBetaCode(code.betaCode);
@@ -49,6 +62,7 @@ export function FinishSignupForm() {
           displayName: formText(form, 'displayName'),
           email: formText(form, 'email'),
           ...(code.accessCode ? { accessCode: code.accessCode } : {}),
+          ...versions,
         },
       });
       forgetInviteCode();
@@ -62,7 +76,7 @@ export function FinishSignupForm() {
         setFieldErrors(details);
         setError(Object.keys(details).length > 0 ? null : caught.body.message);
       } else {
-        setError('Something went wrong. Try again.');
+        setError(errorMessage(caught));
       }
       setPending(false);
     }
@@ -119,7 +133,17 @@ export function FinishSignupForm() {
           />
         </Field>
         <AccessCodeField error={fieldErrors.accessCode} />
-        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
+        <PolicyAcceptanceField
+          error={fieldErrors.termsVersion ?? fieldErrors.dataUseVersion}
+          disabled={pending}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={pending || policies.isPending || !policies.data}
+        >
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Creating account…' : 'Create account'}
         </Button>
