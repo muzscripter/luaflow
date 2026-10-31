@@ -31,6 +31,7 @@ const COLUMNS = [
       { href: '/security', label: 'Security model' },
       { href: '/docs/data-handling', label: 'Data handling' },
       { href: '/privacy', label: 'Privacy policy' },
+      { href: '/data-use', label: 'Data use' },
       { href: '/terms', label: 'Terms of service' },
       { href: '/status', label: 'Status' },
       { href: '/changelog', label: 'Changelog' },

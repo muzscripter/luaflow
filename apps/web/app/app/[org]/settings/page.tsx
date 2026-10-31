@@ -29,6 +29,7 @@ import { Panel } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { AgentPersona } from '@/components/settings/agent-persona';
 import { AiDefaults } from '@/components/settings/ai-defaults';
+import { AiImprovementSettings } from '@/components/settings/ai-improvement';
 import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
 import { DeleteAccount } from '@/components/settings/delete-account';
@@ -99,6 +100,7 @@ function SettingsView() {
           {tab === 'ai' ? (
             <>
               <AiToolsPanel />
+              <AiImprovementSettings />
               <AiDefaults />
               <AgentPersona />
               <PlanSettingsPanel />

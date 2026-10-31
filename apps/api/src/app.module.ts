@@ -52,6 +52,7 @@ import {
   AccountErasureService,
   IdentityService,
   MfaService,
+  PolicyService,
   RobloxSignIn,
   SocialSignInService,
   PasskeyService,
@@ -127,6 +128,7 @@ import {
 } from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
+import { PolicyGuard } from './common/policy.guard.js';
 import { LiveEvents } from './common/live-events.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
@@ -182,6 +184,7 @@ import {
   CONNECTIONS,
   DATABASE,
   IDENTITY,
+  POLICIES,
   SOCIAL,
   PASSKEYS,
   LOGGER,
@@ -490,14 +493,31 @@ class CoreModule {
             ),
         },
         {
+          provide: POLICIES,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new PolicyService(deps.db, audit, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              ...(deps.config.policyIpHashPepper
+                ? { ipHashPepper: deps.config.policyIpHashPepper }
+                : {}),
+            }),
+        },
+        {
           provide: IDENTITY,
-          inject: [AUDIT_LOG, MFA, ACCESS],
-          useFactory: (audit: AuditLogService, mfa: MfaService, access: AccessService) =>
+          inject: [AUDIT_LOG, MFA, ACCESS, POLICIES],
+          useFactory: (
+            audit: AuditLogService,
+            mfa: MfaService,
+            access: AccessService,
+            policies: PolicyService,
+          ) =>
             new IdentityService(deps.db, audit, {
               sessionTtlDays: deps.config.session.ttlDays,
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
               signupGate: access,
+              policies,
               loginAlerts: new MailLoginAlertNotifier(deps.mailer, deps.config.appUrl),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -1307,6 +1327,7 @@ class CoreModule {
         AUDIT_LOG,
         SYSTEM_LOG,
         IDENTITY,
+        POLICIES,
         MFA,
         SOCIAL,
         PASSKEYS,
@@ -1401,6 +1422,7 @@ export class AppModule {
       ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_GUARD, useClass: PolicyGuard },
         { provide: APP_GUARD, useClass: GameAccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],
