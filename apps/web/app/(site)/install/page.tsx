@@ -2,17 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CopyCodeBlock } from '@/components/site/copy-code-block';
 import { PageHeader, Prose } from '@/components/site/prose';
+import { cliCommands } from '@/lib/cli-install';
+import { siteUrl } from '@/lib/site-url';
 
 export const metadata: Metadata = {
   title: 'Install the CLI',
   description: 'Install the shipLua CLI, sign in, and connect Roblox Studio.',
 };
 
-const MAC = 'curl -fsSL https://shiplua.com/cli/install.sh | sh';
-const WINDOWS =
-  'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1; if ($?) { powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1 }';
-
 export default function InstallPage() {
+  const { mac, windows } = cliCommands(siteUrl());
   return (
     <div className="mx-auto min-w-0 max-w-5xl px-4 py-16 sm:px-6 md:py-24">
       <PageHeader
@@ -26,8 +25,8 @@ export default function InstallPage() {
           You need <a href="https://nodejs.org/">Node.js 20 or newer</a>. Run the command for your
           system in a terminal.
         </p>
-        <CopyCodeBlock label="macOS / Linux" code={MAC} />
-        <CopyCodeBlock label="Windows · PowerShell" code={WINDOWS} />
+        <CopyCodeBlock label="macOS / Linux" code={mac} />
+        <CopyCodeBlock label="Windows · PowerShell" code={windows} />
         <p>
           The installer checks the download checksum and adds <code>shiplua</code> and{' '}
           <code>shiplua-mcp</code> in <code>~/.shiplua/bin</code>. On macOS and Linux, follow its
@@ -46,8 +45,8 @@ export default function InstallPage() {
 
         <h2>3. Connect Studio</h2>
         <p>
-          Install the shipLua Studio plugin from your workspace&rsquo;s Studio settings, open your
-          place, then run:
+          <Link href="/download">Download the shipLua Studio plugin</Link> (or install it from your
+          workspace&rsquo;s Studio settings), open your place, then run:
         </p>
         <CopyCodeBlock label="Start the local Studio bridge" code="shiplua bridge" />
         <ol>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CopyCodeBlock } from '@/components/site/copy-code-block';
 import { PageHeader, Prose } from '@/components/site/prose';
+import { DEFAULT_SITE_URL } from '@/lib/site-url';
 
 export const metadata: Metadata = {
   title: 'CLI reference',
@@ -125,7 +126,7 @@ export default function CliReferencePage() {
               <code>SHIPLUA_URL</code>
             </dt>
             <dd>
-              Site origin. Default: <code>https://shiplua.com</code>.
+              Site origin. Default: <code>{DEFAULT_SITE_URL}</code>.
             </dd>
           </div>
           <div>
