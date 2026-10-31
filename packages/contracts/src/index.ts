@@ -46,3 +46,4 @@ export * from './game-memory.js';
 export * from './experimentation.js';
 export * from './market.js';
 export * from './market-discovery.js';
+export * from './legal-documents.js';

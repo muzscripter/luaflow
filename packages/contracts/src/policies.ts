@@ -9,15 +9,15 @@ export type PolicyKind = z.infer<typeof PolicyKindSchema>;
  * at sign-up after reading GET /auth/policies/current.
  */
 export const SEEDED_POLICY_VERSIONS = {
-  TERMS: '2026-10-28.draft.1',
-  DATA_USE: '2026-10-28.draft.1',
+  TERMS: '2026-10-31.draft.2',
+  DATA_USE: '2026-10-31.draft.2',
 } as const;
 
 /** Purpose/version tag stored with AI-improvement opt-in. */
 export const AI_IMPROVEMENT_CONSENT_VERSION = '2026-10-28.1';
 
 export const DRAFT_POLICY_BANNER =
-  'DRAFT — for lawyer review. Not final legal terms; counsel must approve before launch.';
+  'DRAFT for lawyer review. Not final legal terms; a lawyer must review them before launch.';
 
 export const PolicyDocumentSchema = z.object({
   id: IdSchema,
