@@ -75,8 +75,8 @@ const everyPlan: ReactNode[] = [
   />,
   <Feature
     key="studio"
-    title="Studio plugin and hosted MCP"
-    detail="Claude Code, Codex and Cursor read your game through shipLua. The shipLua CLI and shiplua chat work on every plan with your own AI key"
+    title="Studio plugin and MCP"
+    detail="Claude Code, Codex and Cursor read your game through shipLua. shiplua chat works on every plan with your own AI key"
   />,
   <Feature
     key="team"
@@ -88,19 +88,19 @@ const everyPlan: ReactNode[] = [
 const faq: { q: string; a: string }[] = [
   {
     q: 'What is a credit?',
-    a: 'One credit is about one US cent of AI use. Each answer, plan, review or agent run holds a few credits while it works, then you pay only what it used and the rest comes back. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
+    a: 'One credit is about one US cent of AI use. A run holds a few credits while it works and returns what it did not use. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
   },
   {
     q: 'How does the 7-day trial work?',
-    a: 'Each studio can try one paid plan free for 7 days, once. A card is needed to start it so one person can’t start endless trials, and the trial includes 300 credits. Cancel before day 7 from Plan and billing and nothing is charged.',
+    a: 'Each studio can try one paid plan free for 7 days, once, with 300 credits. A card is needed to start it. Cancel before day 7 and nothing is charged.',
   },
   {
     q: 'Why is everything in early access?',
-    a: 'We’re building shipLua with a small group of studios. New accounts may need an invite code, and free limits are kept small while we watch costs. Paid plans are not open to buy yet. Join the waitlist and nothing is charged before billing is live. A limited demo is separate from early access when it is turned on.',
+    a: 'We’re building shipLua with a small group of studios, so new accounts may need an invite code and free limits are small. Paid plans are not open yet; join the waitlist and nothing is charged.',
   },
   {
     q: 'What happens when I run out of credits?',
-    a: 'AI features pause until your included credits reset on your plan’s monthly date. Owners can buy a pack (1,000 for $10 or 3,000 for $27, valid a year) or set a monthly spending limit so a busy week can’t surprise them. Individual studios also get a small free AI review allowance shown in the Audit workflow.',
+    a: 'AI features pause until your credits reset on your plan’s monthly date. Owners can buy a pack (1,000 for $10 or 3,000 for $27, valid a year) or set a monthly spending limit.',
   },
   {
     q: 'Can I bring my own AI subscription?',
@@ -126,8 +126,7 @@ export default async function PricingPage() {
           <h1 className="t-hero">Start free. Pay when the AI earns it.</h1>
           <p className="t-lead mx-auto mt-5 max-w-[56ch]">
             Analytics, tasks, LiveOps and the Studio plugin are on every plan. Plans differ in how
-            much hosted AI you get each month. Paid plans open from the waitlist, with a 7-day trial
-            once billing is live.
+            much hosted AI you get each month.
           </p>
         </div>
 
@@ -166,12 +165,7 @@ export default async function PricingPage() {
           })}
         </div>
 
-        {!livePrices ? (
-          <p className="mt-6 text-center text-sm text-fg-3">
-            Card checkout is not open yet. Join the waitlist for a paid plan, or create a free
-            workspace to use Individual limits now.
-          </p>
-        ) : null}
+        <WaitlistForm catalog={catalog} />
 
         {sections.length > 0 ? (
           <section
@@ -241,8 +235,6 @@ export default async function PricingPage() {
           </section>
         ) : null}
 
-        <WaitlistForm catalog={catalog} />
-
         <section aria-labelledby="every-plan" className="mx-auto mt-20 max-w-4xl">
           <h2
             id="every-plan"
@@ -288,10 +280,10 @@ export default async function PricingPage() {
         </section>
 
         <p className="mt-10 text-center text-xs text-fg-2">
-          Prices in US dollars per studio. Nothing is charged automatically during early access.
-          {catalog?.demoEnabled
-            ? ' A limited demo is available separately from early access.'
-            : null}
+          Prices in US dollars per studio. Early access: nothing is charged automatically, and card
+          checkout{livePrices ? ' is open for some plans' : ' is not open yet'}. A 7-day trial
+          starts once billing is live.
+          {catalog?.demoEnabled ? ' A limited demo is available separately.' : null}
         </p>
       </div>
     </div>

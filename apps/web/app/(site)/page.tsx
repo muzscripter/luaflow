@@ -52,10 +52,8 @@ const FAQ = [
     q: 'Is shipLua safe to connect to my studio?',
     a: (
       <>
-        Passwords use Argon2id; sessions are random HttpOnly tokens with only a hash stored; CSRF
-        checks run on every change; workspace owners and admins need two-factor when the key service
-        is available. Agents only read and draft — a person must approve anything that changes work.
-        More on the{' '}
+        Passwords use Argon2id, sessions are stored hashed and every change is CSRF-checked. Agents
+        only read and draft; a person approves anything that changes work. More on the{' '}
         <Link className="text-fg underline underline-offset-4" href="/security">
           security model
         </Link>
@@ -65,15 +63,14 @@ const FAQ = [
   },
   {
     q: 'What Roblox data does shipLua access?',
-    a: 'Official OAuth 2.0 (identity) and scoped Open Cloud API keys with read-only scopes you approve — analytics, products and similar. shipLua never asks for, sees or stores your Roblox password or .ROBLOSECURITY cookie. Tokens are envelope-encrypted and deleted when you disconnect.',
+    a: 'Roblox OAuth for sign-in and read-only Open Cloud API keys you approve. shipLua never sees your Roblox password or cookie. Tokens are encrypted and deleted when you disconnect.',
   },
   {
     q: 'Does using shipLua comply with Roblox’s terms?',
     a: (
       <>
-        shipLua uses Roblox’s published OAuth and Open Cloud APIs only, never cookie-only endpoints.
-        Our terms require you not to use shipLua for anything that breaks Roblox’s terms or the law.
-        See{' '}
+        shipLua uses only Roblox’s published OAuth and Open Cloud APIs, and our terms forbid
+        anything that breaks Roblox’s rules. See{' '}
         <Link className="text-fg underline underline-offset-4" href="/terms">
           terms of service
         </Link>
@@ -85,9 +82,8 @@ const FAQ = [
     q: 'Who can see my studio’s data?',
     a: (
       <>
-        Only members of your studio, according to their role. Workspaces are isolated in application
-        code and again by PostgreSQL row-level security. We do not sell your data or use it for
-        advertising. Details in the{' '}
+        Only members of your studio, by role. Workspaces are isolated in code and in the database.
+        We never sell your data. Details in the{' '}
         <Link className="text-fg underline underline-offset-4" href="/privacy">
           privacy policy
         </Link>
@@ -99,12 +95,12 @@ const FAQ = [
     q: 'Can I delete my data?',
     a: (
       <>
-        Self-service deletion of accounts and studios is in development. Until then, ask through the{' '}
+        Ask through the{' '}
         <Link className="text-fg underline underline-offset-4" href="/contact">
           contact page
         </Link>{' '}
-        and we will delete your account or studio, except activity log entries kept for security.
-        See{' '}
+        and we will delete your account or studio, except security log entries. Self-service
+        deletion is coming. See{' '}
         <Link className="text-fg underline underline-offset-4" href="/docs/data-handling">
           data handling
         </Link>
