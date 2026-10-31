@@ -15,6 +15,7 @@ function me(overrides: Partial<AuthResponse> = {}, emailVerified = false): AuthR
       startWith: null,
       productNews: false,
       onboarded: true,
+      aiImprovementOptIn: false,
     },
     csrfToken: 'csrf',
     mfaEnabled: false,

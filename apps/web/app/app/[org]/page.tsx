@@ -62,7 +62,7 @@ import {
   useCommandCenter,
   useTasks,
 } from '@/lib/work';
-import { UpdateNotice } from '@/components/app/update-notice';
+import { SystemStatusStrip } from '@/components/app/system-status';
 import { GetStartedCard } from '@/components/onboarding/get-started-card';
 
 /** Cards that sit in the main column vs the right rail. Order within each column follows prefs. */
@@ -261,7 +261,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       />
       <PageBody width="wide" className="space-y-6">
         <SetupChecklist hasReleases={data.releases.length > 0} />
-        <UpdateNotice />
+        <SystemStatusStrip />
         {active.length === 0 ? <GetStartedCard /> : null}
         {active.length === 0 ? <SamplePreview /> : null}
         {empty ? null : (

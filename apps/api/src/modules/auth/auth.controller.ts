@@ -1,6 +1,7 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import {
+  AcceptPoliciesRequestSchema,
   DeleteAccountRequestSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
@@ -10,8 +11,12 @@ import {
   ResetPasswordRequestSchema,
   SessionParamsSchema,
   SignupRequestSchema,
+  UpdateAiImprovementRequestSchema,
   VerifyEmailRequestSchema,
+  type AcceptPoliciesRequest,
+  type AiImprovementPrefsDto,
   type AuthResponse,
+  type CurrentPoliciesDto,
   type DeleteAccountRequest,
   type ForgotPasswordRequest,
   type LoginRequest,
@@ -21,6 +26,7 @@ import {
   type MfaEnrollment,
   type MfaLoginRequest,
   type MfaStatus,
+  type PolicyAcceptanceStatusDto,
   type RecoveryCodes,
   type ResendVerificationResponse,
   type ResetPasswordRequest,
@@ -28,6 +34,7 @@ import {
   type MyReferralDto,
   type SignupMode,
   type SignupRequest,
+  type UpdateAiImprovementRequest,
   type VerifyEmailRequest,
 } from '@luaflow/contracts';
 import {
@@ -36,10 +43,22 @@ import {
   type AccountErasureService,
   type IdentityService,
   type MfaService,
+  type PolicyService,
 } from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
 import type { AccessService, ReferralService } from '@luaflow/billing';
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Res,
+} from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyReply } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
@@ -53,6 +72,7 @@ import {
   IDENTITY,
   LOGGER,
   MFA,
+  POLICIES,
   REFERRALS,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -62,6 +82,7 @@ import { authRateLimit, signupRateLimit } from './auth-rate-limit.js';
 export class AuthController {
   constructor(
     @Inject(IDENTITY) private readonly identity: IdentityService,
+    @Inject(POLICIES) private readonly policies: PolicyService,
     @Inject(CONFIG) private readonly config: AppConfig,
     @Inject(ACCOUNT_EMAIL) private readonly accountEmail: AccountEmailService,
     @Inject(LOGGER) private readonly logger: Logger,
@@ -76,6 +97,44 @@ export class AuthController {
   @Get('signup-mode')
   async signupMode(): Promise<SignupMode> {
     return { inviteOnly: await this.access.inviteOnly() };
+  }
+
+  /** Current Terms of Service and Data Use Policy (including DRAFT banner for lawyer review). */
+  @Public()
+  @Get('policies/current')
+  currentPolicies(): Promise<CurrentPoliciesDto> {
+    return this.policies.current();
+  }
+
+  @Get('policies/status')
+  policyStatus(@Auth() auth: RequestAuth): Promise<PolicyAcceptanceStatusDto> {
+    return this.policies.status(auth.user.id);
+  }
+
+  @Post('policies/accept')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: authRateLimit })
+  acceptPolicies(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(AcceptPoliciesRequestSchema)) body: AcceptPoliciesRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<PolicyAcceptanceStatusDto> {
+    return this.policies.accept(auth.user.id, body, meta);
+  }
+
+  @Get('ai-improvement')
+  aiImprovement(@Auth() auth: RequestAuth): Promise<AiImprovementPrefsDto> {
+    return this.policies.aiImprovementPrefs(auth.user.id);
+  }
+
+  @Patch('ai-improvement')
+  @HttpCode(200)
+  updateAiImprovement(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(UpdateAiImprovementRequestSchema)) body: UpdateAiImprovementRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<AiImprovementPrefsDto> {
+    return this.policies.setAiImprovementOptIn(auth.user.id, body.optedIn, meta);
   }
 
   @Get('referral')
@@ -231,9 +290,10 @@ export class AuthController {
     const platformAdmin =
       auth.user.emailVerifiedAt !== null &&
       this.config.platformAdmins.includes(auth.user.email.toLowerCase());
-    const [mfaEnabled, privilegedMfaRequired] = await Promise.all([
+    const [mfaEnabled, privilegedMfaRequired, needsPolicyAcceptance] = await Promise.all([
       this.mfa.isEnabled(auth.user.id),
       this.mfa.holdsPrivilegedRole(auth.user.id),
+      this.policies.needsAcceptance(auth.user.id),
     ]);
     return {
       user: toUserDto(auth.user),
@@ -243,6 +303,7 @@ export class AuthController {
       mfaEnabled,
       privilegedMfaRequired,
       privilegedMfaEnforced: this.config.mfaRequirePrivileged,
+      needsPolicyAcceptance,
     };
   }
 
