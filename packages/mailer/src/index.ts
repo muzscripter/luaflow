@@ -18,5 +18,7 @@ export {
   invitationEmail,
   newSignInEmail,
   passwordResetEmail,
+  emailChangeEmail,
+  accountChangedEmail,
   verificationEmail,
 } from './templates.js';

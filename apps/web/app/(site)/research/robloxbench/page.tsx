@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { PageHeader, Prose } from '@/components/site/prose';
 import {
   formatPassRate,
@@ -20,7 +21,14 @@ const CATEGORY_BLURBS: Record<string, string> = {
   analytics: 'Reason over synthetic Analytics Query–shaped samples — never invented live KPIs.',
 };
 
+/**
+ * Hidden until the benchmark has a real dataset and published runs to examine (muz, 2026-10-31).
+ * Flip this to bring the page and its links back.
+ */
+const ROBLOXBENCH_PUBLIC = false;
+
 export default function RobloxBenchPage() {
+  if (!ROBLOXBENCH_PUBLIC) notFound();
   const board = getRobloxBenchLeaderboard();
   const manifest = getRobloxBenchManifest();
   const runs = [...board.runs].sort((a, b) => b.score - a.score || a.model.localeCompare(b.model));
