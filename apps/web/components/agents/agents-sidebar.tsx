@@ -40,7 +40,7 @@ export function AgentsSidebar({
     onOpen(agent, event.metaKey || event.ctrlKey || event.shiftKey);
 
   return (
-    <nav aria-label="Agents" className="flex min-h-0 flex-col gap-3 p-3">
+    <nav aria-label="Agents" className="flex min-h-0 w-full min-w-0 flex-col gap-3 p-3">
       <div className="flex items-center gap-1.5">
         {searching ? (
           <label className="flex h-8 flex-1 items-center gap-1.5 rounded-md bg-surface-2 px-2 hairline">
@@ -162,7 +162,7 @@ export function AgentsSidebar({
           </ul>
         )}
       </div>
-      <p className="px-1 text-[11px] leading-4 text-fg-4">
+      <p className="hidden px-1 text-[11px] leading-4 text-fg-4 md:block">
         Tip: Ctrl or ⌘ click an Agent to open its chat beside the others (up to 4).
       </p>
     </nav>

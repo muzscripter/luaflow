@@ -107,7 +107,12 @@ function AgentsPage() {
             <ArrowLeft aria-hidden /> Agents
           </Button>
         ) : null}
-        <p className="flex-1 truncate text-sm text-fg-2">
+        <p
+          className={cn(
+            'min-w-0 flex-1 truncate text-sm text-fg-2',
+            panes.length > 0 ? 'max-md:invisible' : 'max-sm:basis-full',
+          )}
+        >
           {panes.length > 0 ? (
             <>
               <button type="button" className="hover:text-fg" onClick={() => show([])}>
@@ -179,7 +184,7 @@ function AgentsPage() {
       <div className="flex min-h-0 flex-1">
         <aside
           className={cn(
-            'w-full shrink-0 border-line md:flex md:w-64 md:border-r',
+            'min-h-0 w-full shrink-0 overflow-hidden border-line md:flex md:w-64 md:border-r',
             panes.length > 0 ? 'hidden' : 'flex',
           )}
         >
