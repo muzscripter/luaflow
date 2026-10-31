@@ -15,6 +15,8 @@ const ROUTES = [
   { slug: 'home', path: '/' },
   { slug: 'login', path: '/login' },
   { slug: 'pricing', path: '/pricing' },
+  { slug: 'install', path: '/install' },
+  { slug: 'cli', path: '/docs/cli' },
   { slug: 'market', path: '/#market' },
 ] as const;
 
