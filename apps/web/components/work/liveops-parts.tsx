@@ -5,8 +5,10 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { LockedAction } from '@/components/app/access-state';
 import { FormError, type FormErrorValue } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
+import { useSetupGate } from '@/components/app/setup-gate';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toaster';
@@ -32,6 +34,7 @@ export function NewEventDialog({
   onCreated?: (id: string) => void;
 }) {
   const { org, csrfToken, can } = useOrg();
+  const gate = useSetupGate();
   const me = useMe().data?.user.id ?? '';
   const lookups = useWorkLookups();
   const { create } = useEventMutations(org.id, csrfToken);
@@ -40,6 +43,11 @@ export function NewEventDialog({
   const [error, setError] = useState<FormErrorValue | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   if (!can('liveops.manage')) return null;
+  if (gate.blocked) {
+    return (
+      <LockedAction label="New event" why="Turn on two-factor authentication in Settings first." />
+    );
+  }
   const start = defaultStart();
   const end = new Date(start.getTime() + 2 * 86_400_000);
 
