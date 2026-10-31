@@ -18,6 +18,7 @@ import {
   type PreparedUpload,
 } from '@/lib/upload';
 import { useOrg } from './org-context';
+import { errorMessage } from '@/lib/api-errors';
 
 type State =
   | { kind: 'idle' }
@@ -93,7 +94,7 @@ export function UploadAudit({
       setState({
         kind: 'error',
         title: 'The code review didn’t complete',
-        message: error instanceof ApiError ? error.body.message : 'Something went wrong.',
+        message: errorMessage(error),
         requestId: error instanceof ApiError ? error.body.requestId : undefined,
       });
     }

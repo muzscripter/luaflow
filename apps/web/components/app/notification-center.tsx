@@ -11,7 +11,7 @@ import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { inboxKeys, useInboxUnread, useSdkUpdates } from '@/lib/inbox';
-import { PLUGIN_DOWNLOAD } from './update-notice';
+import { PLUGIN_DOWNLOAD } from '@/lib/system-status';
 
 const SHOWN = 6;
 

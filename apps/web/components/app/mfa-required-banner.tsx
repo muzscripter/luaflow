@@ -22,7 +22,7 @@ export function MfaRequiredBanner() {
   }
   const onSettings = pathname.includes('/settings');
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-status-warn/20 bg-status-warn/[0.06] px-4 py-2 text-xs sm:px-6 lg:px-8">
+    <div className="mfa-banner flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-status-warn/20 bg-status-warn/[0.06] px-4 py-2 text-xs sm:px-6 lg:px-8">
       <ShieldAlert className="size-3.5 shrink-0 text-status-warn" aria-hidden />
       <span className="text-fg-2">
         Two-step sign-in is required for workspace owners and admins before you can change this

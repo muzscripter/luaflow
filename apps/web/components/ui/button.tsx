@@ -1,6 +1,9 @@
+'use client';
+
 import { cva, type VariantProps } from 'class-variance-authority';
+import { Loader2 } from 'lucide-react';
 import { Slot } from 'radix-ui';
-import type { ButtonHTMLAttributes } from 'react';
+import { useCallback, useRef, type ButtonHTMLAttributes, type Ref } from 'react';
 import { cn } from '@/lib/cn';
 
 export const buttonVariants = cva(
@@ -32,15 +35,68 @@ export const buttonVariants = cva(
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+  /**
+   * Work is running: the spinner sits before the label, the button stays the same width, and
+   * clicks are ignored (aria-disabled, not the disabled look). Ignored with `asChild`.
+   */
+  loading?: boolean;
 }
 
-export function Button({ className, variant, size, asChild = false, type, ...props }: ButtonProps) {
-  const Component = asChild ? Slot.Root : 'button';
+export function Button({
+  className,
+  variant,
+  size,
+  asChild = false,
+  loading = false,
+  type,
+  children,
+  ref,
+  style,
+  onClick,
+  ...props
+}: ButtonProps) {
+  const node = useRef<HTMLButtonElement | null>(null);
+  // Width measured while idle. Loading pins it and drops the side padding to make room for the
+  // spinner, so the button never changes size.
+  const lockedWidth = useRef<number | null>(null);
+  const setRef = useCallback(
+    (element: HTMLButtonElement | null) => {
+      node.current = element;
+      if (typeof ref === 'function') ref(element);
+      else if (ref) ref.current = element;
+    },
+    [ref],
+  );
+  if (asChild) {
+    return (
+      <Slot.Root
+        className={cn(buttonVariants({ variant, size }), className)}
+        {...(style ? { style } : {})}
+        {...(onClick ? { onClick } : {})}
+        {...props}
+      >
+        {children}
+      </Slot.Root>
+    );
+  }
+  if (!loading) lockedWidth.current = node.current?.offsetWidth ?? null;
   return (
-    <Component
-      className={cn(buttonVariants({ variant, size }), className)}
-      {...(asChild ? {} : { type: type ?? 'button' })}
+    <button
+      ref={setRef}
+      className={cn(
+        buttonVariants({ variant, size }),
+        loading && 'pointer-events-none px-0',
+        className,
+      )}
+      type={type ?? 'button'}
+      style={loading && lockedWidth.current ? { width: lockedWidth.current, ...style } : style}
+      onClick={loading ? (event) => event.preventDefault() : onClick}
+      {...(loading ? { 'aria-disabled': true } : {})}
       {...props}
-    />
+    >
+      {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
+      {children}
+    </button>
   );
 }

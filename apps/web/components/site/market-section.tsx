@@ -39,16 +39,16 @@ export async function MarketSection() {
               <ul className="divide-y divide-line">
                 {insights.top.slice(0, 4).map((game, index) => (
                   <li key={game.universeId} className="flex items-center gap-3 px-4 py-4">
-                    <span className="font-mono text-xs text-fg-3">{index + 1}</span>
+                    <span className="font-mono text-xs text-fg-2">{index + 1}</span>
                     <span className="min-w-0 flex-1 truncate text-sm">
                       {game.name}
-                      <span className="block text-xs text-fg-3">
+                      <span className="block text-xs text-fg-2">
                         {game.genre ?? 'Genre unavailable'}
                       </span>
                     </span>
                     <span className="text-right text-sm text-fg-2 tabular-nums">
                       <CountUp value={game.playing ?? 0} format="compact" /> playing
-                      <span className="block text-xs text-fg-3">
+                      <span className="block text-xs text-fg-2">
                         {game.visits === null
                           ? 'Visits unavailable'
                           : `${formatNumber(game.visits)} lifetime visits`}
@@ -63,7 +63,7 @@ export async function MarketSection() {
                 history; we never substitute sample numbers here.
               </p>
             )}
-            <p className="border-t border-line px-4 py-3 text-xs text-fg-3">
+            <p className="border-t border-line px-4 py-3 text-xs text-fg-2">
               Tracked experiences only · player readings within the past hour
               {insights?.observedAt
                 ? ` · Latest collection ${new Date(insights.observedAt).toISOString().replace('T', ' ').slice(0, 16)} UTC`
@@ -115,7 +115,7 @@ export async function MarketSection() {
               Sign in
             </Link>
           </div>
-          <p className="mt-4 text-xs leading-5 text-fg-4">
+          <p className="mt-4 text-xs leading-5 text-fg-2">
             Search, trending and compare are free with any account. Public numbers only: no revenue
             or retention for other studios&rsquo; games.
           </p>

@@ -36,7 +36,7 @@ export function InsightFeedback({ signal }: { signal: InsightSignalDto }) {
         disabled={rate.isPending}
         onClick={() => answer(true)}
       >
-        <ThumbsUp aria-hidden />
+        <ThumbsUp aria-hidden className={cn(current === true && 'fill-current')} />
       </Button>
       <Button
         size="sm"
@@ -47,7 +47,7 @@ export function InsightFeedback({ signal }: { signal: InsightSignalDto }) {
         disabled={rate.isPending}
         onClick={() => answer(false)}
       >
-        <ThumbsDown aria-hidden />
+        <ThumbsDown aria-hidden className={cn(current === false && 'fill-current')} />
       </Button>
     </div>
   );

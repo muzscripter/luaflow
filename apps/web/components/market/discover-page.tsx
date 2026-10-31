@@ -207,7 +207,7 @@ function DiscoverBody({
         ] as const
       ).map((key) => {
         const s = byKey.get(key);
-        if (key === 'fastest' && s && s.games.length === 0) return null;
+        if (s && s.games.length === 0) return null;
         return s ? (
           <Row
             key={key}

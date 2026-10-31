@@ -21,7 +21,7 @@ const prefsKey = (orgId: string) => ['orgs', orgId, 'studio-preferences'] as con
 /** The server writes last use at most every five minutes, so "active" allows for that. */
 const ACTIVE_MS = 12 * 60_000;
 
-function useStudioSessions(orgId: string) {
+export function useStudioSessions(orgId: string) {
   return useQuery({
     queryKey: studioKey(orgId),
     queryFn: async () =>

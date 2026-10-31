@@ -1,5 +1,4 @@
 import { ChevronDown, Sparkles } from 'lucide-react';
-import { DemoDataBadge } from '@/components/states/demo-data-badge';
 import { CountUp } from '@/components/site/fx/count-up';
 import { cn } from '@/lib/cn';
 
@@ -44,15 +43,12 @@ export function FunnelPreview() {
             <ChevronDown className="size-3" aria-hidden />
           </span>
         ))}
-        <span className="ml-auto">
-          <DemoDataBadge />
-        </span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]">
         <table className="w-full text-[12.5px]">
           <thead>
-            <tr className="border-b border-line text-left text-2xs text-fg-4">
+            <tr className="border-b border-line text-left text-2xs text-fg-2">
               <th className="px-4 py-2 font-normal">Step</th>
               <th className="hidden px-2 py-2 font-normal sm:table-cell">Players</th>
               <th className="w-[38%] px-2 py-2 font-normal">Converted</th>
@@ -68,7 +64,7 @@ export function FunnelPreview() {
               >
                 <td className="px-4 py-2.5">
                   <span className="flex items-center gap-2 text-fg-2">
-                    <span className="w-3 font-mono text-2xs text-fg-4">{index + 1}</span>
+                    <span className="w-3 font-mono text-2xs text-fg-2">{index + 1}</span>
                     <span className="truncate">{row.name}</span>
                   </span>
                 </td>
@@ -91,7 +87,7 @@ export function FunnelPreview() {
                     </span>
                   </span>
                 </td>
-                <td className="hidden px-4 py-2.5 text-right font-mono text-2xs text-fg-3 md:table-cell">
+                <td className="hidden px-4 py-2.5 text-right font-mono text-2xs text-fg-2 md:table-cell">
                   {row.median}
                 </td>
               </tr>
@@ -101,7 +97,7 @@ export function FunnelPreview() {
 
         {step && before ? (
           <aside className="border-t border-line bg-bg-subtle/50 p-4 lg:border-t-0 lg:border-l">
-            <p className="text-2xs text-fg-4">Step {SELECTED + 1}</p>
+            <p className="text-2xs text-fg-2">Step {SELECTED + 1}</p>
             <p className="mt-1 text-[13px] text-fg">{step.name}</p>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-2xs">
               <div>

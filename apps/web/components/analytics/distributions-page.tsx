@@ -15,13 +15,12 @@ import {
   DateRangeSelect,
 } from '@/components/analytics/date-range-select';
 import { AnalyticsEmpty } from '@/components/analytics/empty-reason';
-import { KpiCard, KpiRow } from '@/components/analytics/kpi-card';
-import { AnalyticsPageShell } from '@/components/analytics/page-shell';
+import { Kpi, KpiRow } from '@/components/dash/kpi';
 import { PillGroup } from '@/components/analytics/pill-group';
-import { Provenance } from '@/components/analytics/provenance';
+import { Provenance, SourceBadge } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
 import { ChartTable, TimeChart } from '@/components/analytics/time-chart';
-import { DeltaBadge, computeDelta, type Better } from '@/components/dash';
+import { computeDelta, type Better } from '@/components/dash';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { Select } from '@/components/ui/field';
@@ -105,12 +104,33 @@ const PRESETS: readonly {
   { value: 'level', label: 'Level reached', metric: 'level', scope: 'lifetime' },
 ];
 
-/** How a value spreads across players: presets, a histogram and its percentiles. */
-export function DistributionsPage({ projectId }: { orgSlug: string; projectId: string }) {
+export const DEFAULT_SPREAD_PRESET = 'playtime';
+export const isSpreadPreset = (value: string | null): value is string =>
+  PRESETS.some((p) => p.value === value);
+
+/** What Player spread measures, for the Explore header. */
+export const SPREAD_INFO =
+  'The share of players in each bucket of a value, from shipLua SDK events. All time adds up each player’s whole history in the range; per day counts one value for every day a player played.';
+
+/**
+ * How a value spreads across players: presets, a histogram and its percentiles. It is the Player
+ * spread chart type of Explore; the page keeps the chosen preset in the URL.
+ */
+export function DistributionsPanel({
+  projectId,
+  preset: initialPreset,
+  onPreset,
+}: {
+  projectId: string;
+  /** The preset the page opened with. */
+  preset: string;
+  onPreset: (value: string) => void;
+}) {
   const { org, csrfToken } = useOrg();
   const id = useId();
-  const [metric, setMetric] = useState<DistributionMetric>('playtime_seconds');
-  const [scope, setScope] = useState<DistributionQuery['scope']>('lifetime');
+  const start = PRESETS.find((p) => p.value === initialPreset) ?? PRESETS[0]!;
+  const [metric, setMetric] = useState<DistributionMetric>(start.metric);
+  const [scope, setScope] = useState<DistributionQuery['scope']>(start.scope);
   const [buckets, setBuckets] = useState(DEFAULT_BUCKETS);
   const [range, setRange] = useState<DateRangeState>(() => defaultRange('30d'));
   const [customize, setCustomize] = useState(false);
@@ -127,13 +147,10 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
     if (!next) return;
     setMetric(next.metric);
     setScope(next.scope);
+    onPreset(value);
   };
   return (
-    <AnalyticsPageShell
-      projectId={projectId}
-      title="Player spread"
-      info="The share of players in each bucket of a value, from shipLua SDK events. All time adds up each player’s whole history in the range; per day counts one value for every day a player played."
-    >
+    <>
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium text-fg-2">Show</span>
         <PillGroup label="Presets" options={PRESETS} value={preset} onChange={applyPreset} />
@@ -208,7 +225,7 @@ export function DistributionsPage({ projectId }: { orgSlug: string; projectId: s
           )
         }
       </QueryState>
-    </AnalyticsPageShell>
+    </>
   );
 }
 
@@ -240,23 +257,29 @@ function DistributionView({
   const fmt = (v: number | null) => formatMetricValue(meta.unit, v);
   return (
     <div className="space-y-4">
-      <KpiRow source="sdk" className="lg:grid-cols-6">
-        <KpiCard
+      <KpiRow
+        label="Distribution"
+        minTileWidth="7rem"
+        footer={
+          <>
+            Source <SourceBadge source="sdk" />
+          </>
+        }
+      >
+        <Kpi
           label="Median"
           value={fmt(pct.p50)}
-          delta={
-            <DeltaBadge
-              value={scope === 'per_day' ? computeDelta(pct.p50, previous?.percentiles.p50) : null}
-              better={meta.better}
-              period="previous period"
-            />
-          }
+          delta={{
+            value: scope === 'per_day' ? computeDelta(pct.p50, previous?.percentiles.p50) : null,
+            better: meta.better,
+            period: 'previous period',
+          }}
         />
-        <KpiCard label="Mean" value={fmt(data.mean)} />
-        <KpiCard label="p25" value={fmt(pct.p25)} />
-        <KpiCard label="p75" value={fmt(pct.p75)} />
-        <KpiCard label="p90" value={fmt(pct.p90)} />
-        <KpiCard label="p99" value={fmt(pct.p99)} />
+        <Kpi label="Mean" value={fmt(data.mean)} />
+        <Kpi label="p25" value={fmt(pct.p25)} />
+        <Kpi label="p75" value={fmt(pct.p75)} />
+        <Kpi label="p90" value={fmt(pct.p90)} />
+        <Kpi label="p99" value={fmt(pct.p99)} />
       </KpiRow>
       <ChartCard
         title={`${meta.label} per player`}

@@ -1,14 +1,15 @@
 import { ArrowRight, ArrowUpRight, Eye, Lock, Play, UserCheck } from 'lucide-react';
 import Link from 'next/link';
+import { AgentWays } from '@/components/site/agent-cards';
 import { LiquidLink } from '@/components/glossy/liquid-button';
-import { BenchmarkSection } from '@/components/site/benchmark-section';
 import { BRAND_BUTTON } from '@/components/site/cta';
+import { CliPreviewVideo } from '@/components/site/cli-preview-video';
 import { Faq } from '@/components/site/faq';
 import { LazyBrainDemo } from '@/components/site/lazy-brain-demo';
 import { FeatureCategories } from '@/components/site/feature-categories';
 import { LogoCloud } from '@/components/site/logo-cloud';
 import { LaunchCountdown } from '@/components/site/launch-countdown';
-import { MarketSection } from '@/components/site/market-section';
+import { RecentAdditions } from '@/components/site/recent-additions';
 import { UseCases } from '@/components/site/use-cases';
 import { RevenuePreview } from '@/components/site/preview/revenue-preview';
 import { ExperimentPreview } from '@/components/site/preview/experiment-preview';
@@ -17,7 +18,7 @@ import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game'
 import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { ProductTour, type TourTab } from '@/components/site/product-tour';
 import { ReleaseBoard } from '@/components/site/release-board';
-import { DemoDataBadge } from '@/components/states/demo-data-badge';
+import { DemoCaption } from '@/components/site/demo-caption';
 import { Button } from '@/components/ui/button';
 import { formatNumber } from '@/lib/format';
 import { getExampleGames } from '@/lib/example-games';
@@ -50,10 +51,8 @@ const FAQ = [
     q: 'Is shipLua safe to connect to my studio?',
     a: (
       <>
-        Passwords use Argon2id; sessions are random HttpOnly tokens with only a hash stored; CSRF
-        checks run on every change; workspace owners and admins need two-factor when the key service
-        is available. Agents only read and draft — a person must approve anything that changes work.
-        More on the{' '}
+        Passwords use Argon2id, sessions are stored hashed and every change is CSRF-checked. Agents
+        only read and draft; a person approves anything that changes work. More on the{' '}
         <Link className="text-fg underline underline-offset-4" href="/security">
           security model
         </Link>
@@ -63,15 +62,14 @@ const FAQ = [
   },
   {
     q: 'What Roblox data does shipLua access?',
-    a: 'Official OAuth 2.0 (identity) and scoped Open Cloud API keys with read-only scopes you approve — analytics, products and similar. shipLua never asks for, sees or stores your Roblox password or .ROBLOSECURITY cookie. Tokens are envelope-encrypted and deleted when you disconnect.',
+    a: 'Roblox OAuth for sign-in and read-only Open Cloud API keys you approve. shipLua never sees your Roblox password or cookie. Tokens are encrypted and deleted when you disconnect.',
   },
   {
     q: 'Does using shipLua comply with Roblox’s terms?',
     a: (
       <>
-        shipLua uses Roblox’s published OAuth and Open Cloud APIs only, never cookie-only endpoints.
-        Our terms require you not to use shipLua for anything that breaks Roblox’s terms or the law.
-        See{' '}
+        shipLua uses only Roblox’s published OAuth and Open Cloud APIs, and our terms forbid
+        anything that breaks Roblox’s rules. See{' '}
         <Link className="text-fg underline underline-offset-4" href="/terms">
           terms of service
         </Link>
@@ -83,9 +81,8 @@ const FAQ = [
     q: 'Who can see my studio’s data?',
     a: (
       <>
-        Only members of your studio, according to their role. Workspaces are isolated in application
-        code and again by PostgreSQL row-level security. We do not sell your data or use it for
-        advertising. Details in the{' '}
+        Only members of your studio, by role. Workspaces are isolated in code and in the database.
+        We never sell your data. Details in the{' '}
         <Link className="text-fg underline underline-offset-4" href="/privacy">
           privacy policy
         </Link>
@@ -97,12 +94,12 @@ const FAQ = [
     q: 'Can I delete my data?',
     a: (
       <>
-        Self-service deletion of accounts and studios is in development. Until then, ask through the{' '}
+        Ask through the{' '}
         <Link className="text-fg underline underline-offset-4" href="/contact">
           contact page
         </Link>{' '}
-        and we will delete your account or studio, except activity log entries kept for security.
-        See{' '}
+        and we will delete your account or studio, except security log entries. Self-service
+        deletion is coming. See{' '}
         <Link className="text-fg underline underline-offset-4" href="/docs/data-handling">
           data handling
         </Link>
@@ -181,7 +178,7 @@ export default async function HomePage() {
                 <ArrowRight />
               </Link>
             </Button>
-            <LiquidLink href="/#what" className="h-10 rounded-lg px-4 text-[14px]">
+            <LiquidLink href="/#what" className="h-11 rounded-lg px-4 text-[14px]">
               <Play className="size-4" aria-hidden />
               See how it works
             </LiquidLink>
@@ -194,14 +191,102 @@ export default async function HomePage() {
               <WorkspacePreview game={heroGame} />
             </div>
           </div>
-          <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-center text-xs text-fg-3">
-            <DemoDataBadge />
+          <DemoCaption>
             {heroSource
               ? `${heroGame.name} public counts are live from Roblox; analytics in the frame are illustrative.`
               : 'The studio, game and numbers in the frame are fictional.'}
-          </p>
+          </DemoCaption>
         </div>
       </section>
+
+      {/* CLI */}
+      <section id="cli" aria-labelledby="cli-title" className="scroll-mt-14">
+        <div className="site-reveal mx-auto max-w-[1200px] px-4 pt-20 pb-16 sm:px-6 md:pt-24">
+          <p className="t-eyebrow text-brand">shipLua agent</p>
+          <h2 id="cli-title" className="t-hero-2 mt-3 max-w-[24ch]">
+            Your game agent, right in your terminal
+          </h2>
+          <AgentWays />
+          <CliPreviewVideo />
+          <div
+            id="cli-install"
+            className="mt-12 grid scroll-mt-24 grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14"
+          >
+            <div>
+              <h3 className="text-xl font-semibold tracking-tight">Start with the shipLua CLI</h3>
+              <p className="t-lead mt-4 max-w-[46ch]">
+                The CLI is available on every plan. Chat uses shipLua credits and depends on your
+                plan; or bring your own Anthropic API key.
+              </p>
+              <p className="mt-4 text-sm leading-6 text-fg-3">
+                When <code>shiplua chat</code> runs the shipLua agent, it starts a bridge: enter the
+                code it prints in the shipLua plugin under Agent → Connect AI tools. If chat hands
+                off to another AI tool, connect that tool through shipLua MCP instead.
+              </p>
+              <p className="mt-4 text-sm leading-6 text-fg-3">
+                For a standalone Studio connection, run <code>shiplua bridge</code> and enter its
+                code in the same plugin panel. Stop it before starting chat or MCP, which use the
+                same port.
+              </p>
+              <Button asChild size="lg" className={`mt-8 ${BRAND_BUTTON}`}>
+                <Link href="/download">
+                  Get the Studio plugin <ArrowRight aria-hidden />
+                </Link>
+              </Button>
+              <details className="site-glass mt-6 p-4 text-sm">
+                <summary className="cursor-pointer font-medium">Bring your own key</summary>
+                <p className="mt-3 leading-6 text-fg-3">
+                  Set your Anthropic key locally, then switch chat to your own key. Requests go
+                  directly to Anthropic; this mode uses no shipLua credits.
+                </p>
+                <pre className="mt-3 overflow-x-auto font-mono text-xs leading-6 text-fg-2">
+                  <code>
+                    {
+                      'export ANTHROPIC_API_KEY="your-anthropic-key"\nshiplua ai use own\nshiplua chat'
+                    }
+                  </code>
+                </pre>
+                <p className="mt-2 text-xs text-fg-3">
+                  macOS / Linux syntax. In PowerShell, use
+                  $env:ANTHROPIC_API_KEY="your-anthropic-key".
+                </p>
+              </details>
+            </div>
+            <div className="site-bezel min-w-0">
+              <div className="site-bezel-inner overflow-hidden">
+                <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3">
+                  <span aria-hidden className="size-2 rounded-full bg-brand" />
+                  <p className="text-xs text-fg-3">Install the CLI · Node.js 20+</p>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-sm font-medium text-fg">macOS / Linux</p>
+                  <pre className="mt-3 overflow-x-auto font-mono text-[13px] leading-7 text-fg-2">
+                    <code>
+                      {
+                        '# Install\ncurl -fsSL https://shiplua.com/cli/install.sh | sh\nexport PATH="$HOME/.shiplua/bin:$PATH"\n\n# Start the agent. The first time it prints a link:\n# approve it on shiplua.com and you are signed in\nshiplua'
+                      }
+                    </code>
+                  </pre>
+                  <details className="mt-5 border-t border-white/10 pt-4">
+                    <summary className="cursor-pointer text-sm font-medium text-fg">
+                      Windows (PowerShell)
+                    </summary>
+                    <pre className="mt-3 overflow-x-auto font-mono text-xs leading-7 text-fg-2">
+                      <code>
+                        {
+                          'irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1\n\n# Open a new PowerShell window after install, then\n# approve the sign-in link it prints the first time\nshiplua'
+                        }
+                      </code>
+                    </pre>
+                  </details>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <RecentAdditions />
 
       <FeatureCategories />
       <LazyBrainDemo />
@@ -236,6 +321,7 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal">
             <ProductTour tabs={tabs} />
+            <DemoCaption />
           </div>
         </div>
       </section>
@@ -267,16 +353,10 @@ export default async function HomePage() {
           </div>
           <div className="site-reveal">
             <RevenuePreview />
-            <p className="mt-3 flex justify-center">
-              <DemoDataBadge />
-            </p>
+            <DemoCaption />
           </div>
         </div>
       </section>
-
-      <MarketSection />
-
-      <BenchmarkSection />
 
       {/* Principles */}
       <section id="permissions" className="scroll-mt-14">
@@ -327,11 +407,11 @@ export default async function HomePage() {
                 Create a workspace <ArrowRight />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="ghost">
+            <Button asChild size="lg" variant="ghost" className="min-h-11">
               <Link href="/contact">Talk to us</Link>
             </Button>
           </div>
-          <p className="mt-6 text-xs text-fg-3">No card, no Roblox password.</p>
+          <p className="mt-6 text-xs text-fg-2">No card, no Roblox password.</p>
         </div>
       </section>
     </>

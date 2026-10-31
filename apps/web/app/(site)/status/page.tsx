@@ -50,7 +50,7 @@ export default async function StatusPage() {
               </h2>
               {status.announcements.map((item) => (
                 <article key={item.id} className="rounded-xl bg-surface p-5 hairline">
-                  <p className="text-xs font-medium text-fg-3">
+                  <p className="text-xs font-medium text-fg-2">
                     {ANNOUNCEMENT_LEVEL_LABEL[item.level]}
                   </p>
                   <h3 className="mt-1 text-[15px] font-medium text-fg">{item.title}</h3>
@@ -126,7 +126,7 @@ export default async function StatusPage() {
               </Link>
             </div>
           </section>
-          <p className="text-xs text-fg-4">Updated {formatUtc(status.updatedAt)}</p>
+          <p className="text-xs text-fg-2">Updated {formatUtc(status.updatedAt)}</p>
         </div>
       )}
     </div>
@@ -139,7 +139,7 @@ function IssueCard({ issue }: { issue: KnownIssueDto }) {
     <li className="rounded-xl bg-surface p-5 hairline">
       <div className="flex flex-wrap items-center gap-2">
         <IssueStatus status={issue.status} />
-        <span className="text-xs text-fg-3">{ISSUE_AREA_LABEL[issue.area]}</span>
+        <span className="text-xs text-fg-2">{ISSUE_AREA_LABEL[issue.area]}</span>
       </div>
       <h3 className="mt-2 text-[15px] font-medium text-fg">{issue.title}</h3>
       <p className="mt-1 text-sm leading-6 text-fg-2">{issue.summary}</p>
@@ -149,7 +149,7 @@ function IssueCard({ issue }: { issue: KnownIssueDto }) {
           {issue.workaround}
         </p>
       ) : null}
-      <p className="mt-3 text-xs text-fg-3">
+      <p className="mt-3 text-xs text-fg-2">
         {resolved && issue.resolvedAt
           ? `Fixed ${formatUtc(issue.resolvedAt)}`
           : `Updated ${formatUtc(issue.updatedAt)}`}

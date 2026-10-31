@@ -53,21 +53,27 @@ export function GetStartedCard() {
         <Button size="sm" variant="ghost" onClick={hide}>
           Don’t show again
         </Button>
-        <ConnectGameDialog />
+        <ConnectGameDialog variant="secondary" />
       </div>
     </section>
   );
 }
 
 /** Only the connect step, in a dialog: used for the first game and for every game after it. */
-export function ConnectGameDialog({ label = 'Add your first game' }: { label?: string }) {
+export function ConnectGameDialog({
+  label = 'Add your first game',
+  variant = 'primary',
+}: {
+  label?: string;
+  variant?: 'primary' | 'secondary';
+}) {
   const [open, setOpen] = useState(false);
   return (
     <DialogShell
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <Button size="sm" variant="primary">
+        <Button size="sm" variant={variant}>
           <Plus aria-hidden />
           {label}
         </Button>
