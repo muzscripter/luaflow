@@ -47,38 +47,38 @@ function TasksView() {
   const showOld = params.get('old') === '1';
 
   const tasks = useTasks(org.id, { assignee, releaseId, projectId });
-  const { recent, old } = useMemo(() => {
-    const cutoff = Date.now() - OLD_DONE_DAYS * 86_400_000;
-    const recent: TaskSummaryDto[] = [];
-    const old: TaskSummaryDto[] = [];
-    for (const task of tasks.data ?? []) {
-      const closed = task.status === 'DONE' || task.status === 'CANCELED';
-      const at = Date.parse(task.completedAt ?? task.updatedAt);
-      // The open task in the sheet stays in the list so it never vanishes under the reader.
-      if (closed && at < cutoff && task.number !== openNumber) old.push(task);
-      else recent.push(task);
-    }
-    return { recent, old };
-  }, [tasks.data, openNumber]);
-  const visible = useMemo(() => {
+  // Search applies to the list and to the Clear actions, so a delete never reaches past it.
+  const searched = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const pool = showOld ? [...recent, ...old] : recent;
-    if (!needle) return pool;
-    return pool.filter(
+    if (!needle) return tasks.data ?? [];
+    return (tasks.data ?? []).filter(
       (task) =>
         task.title.toLowerCase().includes(needle) ||
         String(task.number) === needle.replace(/^[a-z]+-/, '') ||
         task.labels.some((label) => label.includes(needle)),
     );
-  }, [recent, old, showOld, q]);
-  const done = (tasks.data ?? []).filter((task) => task.status === 'DONE');
-  const canceled = (tasks.data ?? []).filter((task) => task.status === 'CANCELED');
+  }, [tasks.data, q]);
+  const old = useMemo(() => {
+    const cutoff = Date.now() - OLD_DONE_DAYS * 86_400_000;
+    return searched.filter((task) => {
+      const closed = task.status === 'DONE' || task.status === 'CANCELED';
+      const at = Date.parse(task.completedAt ?? task.updatedAt);
+      // The open task in the sheet stays in the list so it never vanishes under the reader.
+      return closed && at < cutoff && task.number !== openNumber;
+    });
+  }, [searched, openNumber]);
+  const visible = useMemo(() => {
+    const hidden = new Set(old.map((task) => task.id));
+    return showOld ? searched : searched.filter((task) => !hidden.has(task.id));
+  }, [searched, old, showOld]);
+  const done = searched.filter((task) => task.status === 'DONE');
+  const canceled = searched.filter((task) => task.status === 'CANCELED');
 
   async function clear(list: TaskSummaryDto[], what: string) {
     const ok = await confirm({
       title: `Delete ${list.length} ${what} ${list.length === 1 ? 'task' : 'tasks'}?`,
-      description: filteredBy
-        ? 'Only tasks that match the current filters are deleted. You get a few seconds to undo.'
+      description: filtered
+        ? 'Only tasks that match the current filters and search are deleted. You get a few seconds to undo.'
         : 'You get a few seconds to undo.',
       confirmLabel: 'Delete',
       tone: 'danger',
@@ -95,8 +95,7 @@ function TasksView() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
-  const filteredBy = Boolean(assignee || releaseId || projectId);
-  const filtered = Boolean(filteredBy || q);
+  const filtered = Boolean(assignee || releaseId || projectId || q);
 
   return (
     <>
