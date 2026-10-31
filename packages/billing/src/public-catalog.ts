@@ -2,8 +2,6 @@ import { CREDIT_PACKS, type BillingCatalogDto, type CreditPackId } from '@luaflo
 import type { BillingPlan } from '@luaflow/db';
 import {
   DEFAULT_FREE_AUDIT_CREDITS,
-  notIncluded,
-  planKeyLimits,
   PLANS,
   PROMO_CREDIT_VALIDITY_DAYS,
   PURCHASED_CREDIT_VALIDITY_DAYS,
@@ -12,6 +10,7 @@ import {
   TRIAL_DAYS,
 } from './catalog.js';
 import { aiBenefitRows, aiTermsFor, type AiTermsOverrides } from './ai-access.js';
+import { notIncluded, planKeyLimits } from './plan-cards.js';
 import { entitlementsForPlan } from './entitlements.js';
 import { HOLD_CREDITS } from './pricing.js';
 
@@ -49,8 +48,8 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
         monthlyCredits: aiTermsFor(plan.id, options.aiTerms).monthlyCredits,
         summary: plan.summary,
         highlights: [...plan.highlights],
-        keyLimits: planKeyLimits(plan.id),
-        notIncluded: notIncluded(plan.id),
+        keyLimits: planKeyLimits(plan.id, options.aiTerms),
+        notIncluded: notIncluded(plan.id, options.aiTerms),
         limits: { ...resolved.limits },
         purchasable: plan.id !== 'FREE' && purchasable[plan.id] === true,
       };

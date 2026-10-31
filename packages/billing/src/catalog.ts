@@ -14,19 +14,20 @@ export interface PlanDefinition {
   summary: string;
   /**
    * What the plan is for, benefit first, in the words shown on the plan cards. Limits (games,
-   * credits, Market opportunities) are not repeated here; `planKeyLimits` words them the same
+   * credits, Market opportunities) are not repeated here; `planKeyLimits` (plan-cards.ts) words them the same
    * way for every plan.
    */
   highlights: readonly string[];
   limits: PlanLimits;
-  /** Plan features the cards compare that no server limit covers (yet). */
+  /**
+   * Plan features the cards compare that no server limit covers (yet). The CLI row reads
+   * `cliChat` from the hosted-AI terms instead (ai-access.ts).
+   */
   extras: PlanExtras;
 }
 
 export interface PlanExtras {
   scheduledAgents: boolean;
-  /** The shipLua CLI and `shiplua chat`. Keep equal to `cliChat` in the hosted-AI terms. */
-  cli: boolean;
   prioritySupport: boolean;
 }
 
@@ -85,7 +86,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 2,
       demoAiJobCap: null,
     },
-    extras: { scheduledAgents: false, cli: false, prioritySupport: false },
+    extras: { scheduledAgents: false, prioritySupport: false },
   },
   {
     id: 'CREATOR',
@@ -108,7 +109,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
-    extras: { scheduledAgents: false, cli: true, prioritySupport: false },
+    extras: { scheduledAgents: false, prioritySupport: false },
   },
   {
     id: 'STUDIO',
@@ -131,7 +132,7 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
-    extras: { scheduledAgents: true, cli: true, prioritySupport: false },
+    extras: { scheduledAgents: true, prioritySupport: false },
   },
   {
     id: 'STUDIO_PRO',
@@ -155,46 +156,9 @@ export const PLANS: readonly PlanDefinition[] = [
       freeAuditCredits: 0,
       demoAiJobCap: null,
     },
-    extras: { scheduledAgents: true, cli: true, prioritySupport: true },
+    extras: { scheduledAgents: true, prioritySupport: true },
   },
 ];
-
-/** The limits every plan card lists, worded the same way and in the same order on every plan. */
-export function planKeyLimits(id: BillingPlan): string[] {
-  const { limits, monthlyCredits } = planById(id);
-  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-  const scope =
-    limits.maxGames === null && limits.maxStudios === null
-      ? 'Unlimited games and studios'
-      : limits.maxStudios === 1
-        ? `${plural(limits.maxGames ?? 0, 'game')}, 1 studio`
-        : `${plural(limits.maxGames ?? 0, 'game')} across up to ${plural(limits.maxStudios ?? 0, 'studio')}`;
-  return [
-    scope,
-    `${monthlyCredits.toLocaleString('en-US')} AI credits a month`,
-    limits.marketOpportunities === null
-      ? 'Every Market opportunity'
-      : `Top ${limits.marketOpportunities} Market opportunities`,
-  ];
-}
-
-/** Rows the plan cards compare. A plan lists the ones it lacks but a bigger plan has. */
-const COMPARED_FEATURES: readonly { label: string; has: (plan: PlanDefinition) => boolean }[] = [
-  { label: 'Advanced Market filters', has: (plan) => plan.limits.marketFinderAdvanced },
-  { label: 'Full Market intelligence', has: (plan) => plan.limits.marketIntelFull },
-  { label: 'Scheduled agents', has: (plan) => plan.extras.scheduledAgents },
-  { label: 'shipLua CLI and shiplua chat', has: (plan) => plan.extras.cli },
-  { label: 'Priority support', has: (plan) => plan.extras.prioritySupport },
-];
-
-/** What this plan does not include that a higher plan does, in card order. */
-export function notIncluded(id: BillingPlan): string[] {
-  const plan = planById(id);
-  const higher = PLANS.filter((other) => PLAN_RANK[other.id] > PLAN_RANK[id]);
-  return COMPARED_FEATURES.filter(
-    (feature) => !feature.has(plan) && higher.some((other) => feature.has(other)),
-  ).map((feature) => feature.label);
-}
 
 /** Default free AI-review runs granted to eligible (Individual) studios; overridable by env. */
 export const DEFAULT_FREE_AUDIT_CREDITS = 2;

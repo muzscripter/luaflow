@@ -39,11 +39,10 @@ import {
   TOP_UP_PACKS,
   TRIAL_CREDITS,
   TRIAL_DAYS,
-  notIncluded,
-  planKeyLimits,
   planById,
   type PlanLimits,
 } from './catalog.js';
+import { notIncluded, planKeyLimits } from './plan-cards.js';
 import {
   activeComp,
   addMonths,
@@ -202,8 +201,8 @@ export class BillingService {
           monthlyCredits: plan.monthlyCredits,
           summary: plan.summary,
           highlights: [...plan.highlights],
-          keyLimits: planKeyLimits(plan.id),
-          notIncluded: notIncluded(plan.id),
+          keyLimits: planKeyLimits(plan.id, this.options.aiTerms),
+          notIncluded: notIncluded(plan.id, this.options.aiTerms),
           limits: { ...resolved.limits },
           purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
         };

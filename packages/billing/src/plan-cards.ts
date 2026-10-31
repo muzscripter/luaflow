@@ -1,0 +1,50 @@
+import type { BillingPlan } from '@luaflow/db';
+import { aiTermsFor, type AiTermsOverrides } from './ai-access.js';
+import { PLAN_RANK, PLANS, planById, type PlanDefinition } from './catalog.js';
+
+/**
+ * The limits every plan card lists, worded the same way and in the same order on every plan.
+ * Credits come from the hosted-AI terms, so AI_PLAN_TERMS changes the cards too.
+ */
+export function planKeyLimits(id: BillingPlan, aiTerms: AiTermsOverrides = {}): string[] {
+  const { limits } = planById(id);
+  const { monthlyCredits } = aiTermsFor(id, aiTerms);
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  const scope =
+    limits.maxGames === null && limits.maxStudios === null
+      ? 'Unlimited games and studios'
+      : limits.maxStudios === 1
+        ? `${plural(limits.maxGames ?? 0, 'game')}, 1 studio`
+        : `${plural(limits.maxGames ?? 0, 'game')} across up to ${plural(limits.maxStudios ?? 0, 'studio')}`;
+  return [
+    scope,
+    `${monthlyCredits.toLocaleString('en-US')} AI credits a month`,
+    limits.marketOpportunities === null
+      ? 'Every Market opportunity'
+      : `Top ${limits.marketOpportunities} Market opportunities`,
+  ];
+}
+
+type Has = (plan: PlanDefinition, aiTerms: AiTermsOverrides) => boolean;
+
+/** Rows the plan cards compare. A plan lists the ones it lacks but a bigger plan has. */
+const COMPARED_FEATURES: readonly { label: string; has: Has }[] = [
+  { label: 'Advanced Market filters', has: (plan) => plan.limits.marketFinderAdvanced },
+  { label: 'Full Market intelligence', has: (plan) => plan.limits.marketIntelFull },
+  { label: 'Scheduled agents', has: (plan) => plan.extras.scheduledAgents },
+  // Same switch as the server gate for `shiplua chat` (cliAccess).
+  {
+    label: 'shipLua CLI and shiplua chat',
+    has: (plan, aiTerms) => aiTermsFor(plan.id, aiTerms).cliChat,
+  },
+  { label: 'Priority support', has: (plan) => plan.extras.prioritySupport },
+];
+
+/** What this plan does not include that a higher plan does, in card order. */
+export function notIncluded(id: BillingPlan, aiTerms: AiTermsOverrides = {}): string[] {
+  const plan = planById(id);
+  const higher = PLANS.filter((other) => PLAN_RANK[other.id] > PLAN_RANK[id]);
+  return COMPARED_FEATURES.filter(
+    (feature) => !feature.has(plan, aiTerms) && higher.some((other) => feature.has(other, aiTerms)),
+  ).map((feature) => feature.label);
+}

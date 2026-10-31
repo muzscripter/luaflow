@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FREE_AUDIT_CREDITS, notIncluded, PLANS, TOP_UP_PACKS } from './catalog.js';
+import { DEFAULT_FREE_AUDIT_CREDITS, PLANS, TOP_UP_PACKS } from './catalog.js';
+import { notIncluded } from './plan-cards.js';
 import { HOLD_CREDITS } from './pricing.js';
 import { buildPublicCatalog } from './public-catalog.js';
 
@@ -89,5 +90,13 @@ describe('buildPublicCatalog', () => {
         ),
       ).toBe(false);
     }
+  });
+
+  it('follows AI_PLAN_TERMS for the credits and CLI rows', () => {
+    const free = buildPublicCatalog({
+      aiTerms: { FREE: { cliChat: true, monthlyCredits: 250 } },
+    }).plans.find((plan) => plan.id === 'FREE');
+    expect(free?.keyLimits).toContain('250 AI credits a month');
+    expect(free?.notIncluded).not.toContain('shipLua CLI and shiplua chat');
   });
 });
