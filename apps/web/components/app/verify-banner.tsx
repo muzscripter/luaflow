@@ -87,11 +87,12 @@ export function VerifyEmailBanner() {
   return (
     <div className="flex items-center gap-2 border-b border-accent/20 bg-accent/[0.06] px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-8">
       <MailWarning className="size-3.5 shrink-0 text-accent" aria-hidden />
-      <p className="min-w-0 flex-1 truncate text-fg-2">
+      <p className="min-w-0 flex-1 text-fg-2">
         {deliveryOff ? (
           <>
             <span className="sm:hidden">
-              <span className="text-fg">{user.email}</span> isn’t confirmed. Email is off.
+              <span className="block truncate text-fg">{user.email}</span>
+              isn’t confirmed. Email is off.
             </span>
             <span className="hidden sm:inline">
               <span className="text-fg">{user.email}</span> isn’t confirmed, and shipLua can’t send
@@ -101,7 +102,8 @@ export function VerifyEmailBanner() {
         ) : (
           <>
             <span className="sm:hidden">
-              Confirm <span className="text-fg">{user.email}</span>
+              Confirm your email
+              <span className="block truncate text-fg">{user.email}</span>
             </span>
             <span className="hidden sm:inline">
               Confirm your email. We sent a link to <span className="text-fg">{user.email}</span>.

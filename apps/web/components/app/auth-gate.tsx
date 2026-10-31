@@ -17,6 +17,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (me.data === null) {
       // Keep the query too, so links such as /app/studio?code=… survive signing in.
       router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
+      return;
+    }
+    if (me.data?.needsPolicyAcceptance) {
+      // Come back here afterwards (for example /app/cli?code=… while approving a CLI sign-in).
+      router.replace(
+        `/accept-policies?next=${encodeURIComponent(pathname + window.location.search)}`,
+      );
     }
   }, [me.data, pathname, router]);
 
@@ -36,7 +43,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (!me.data) {
+  if (!me.data || me.data.needsPolicyAcceptance) {
     return isTransient(me.failureReason) ? (
       <FullPageLoading label="Busy right now, retrying…" />
     ) : (

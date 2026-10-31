@@ -7,6 +7,8 @@ import {
   type TrendsDto,
   type CreateReleaseRequest,
   type AcceptTaskDraftRequest,
+  type ApprovalTrailDto,
+  type ApprovalsDto,
   type CreateTaskCommentRequest,
   type CreateTaskDraft,
   type CreateTaskRequest,
@@ -61,6 +63,7 @@ import {
 } from '@luaflow/orgs';
 import { roleCan, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
+import { DECIDE_ACTION, draftActions, draftRisk, mayAutoAccept } from './approvals.js';
 import { addDays, fromDateString, resolveToday, toDateString } from './dates.js';
 import {
   buildAttention,
@@ -94,6 +97,12 @@ const MAX_BLOCKERS = 50;
 /** Pending drafts per studio; stops a runaway tool from flooding the review queue. */
 const MAX_PENDING_DRAFTS = 100;
 const DRAFT_NOT_FOUND = 'That draft was not found or was already handled.';
+/** Audit actions shown in a proposal's trail. */
+const TRAIL_EVENT: Record<string, 'proposed' | 'approved' | 'rejected'> = {
+  'task_draft.created': 'proposed',
+  'task_draft.accepted': 'approved',
+  'task_draft.dismissed': 'rejected',
+};
 const RANK_STEP = 1024;
 
 const PRIORITY_ORDER: Record<TaskPriorityDto, number> = {
@@ -629,6 +638,92 @@ export class WorkService {
     });
   }
 
+  /**
+   * The Approvals inbox: proposals waiting for a person, and those decided in the last 30 days,
+   * each with the policy actions approving it needs.
+   */
+  async listApprovals(ctx: MembershipContext): Promise<ApprovalsDto> {
+    await this.authorizer.assertAllowed(ctx, 'task.read');
+    const orgId = ctx.org.id;
+    const since = new Date(this.clock().getTime() - 30 * 86_400_000);
+    return withTenant(this.db, orgId, async (tx) => {
+      const [pending, decided] = await Promise.all([
+        tx.taskDraft.findMany({
+          where: { orgId, status: 'PENDING', ...optionalGameWhere(ctx) },
+          orderBy: { createdAt: 'desc' },
+          take: MAX_PENDING_DRAFTS,
+        }),
+        tx.taskDraft.findMany({
+          where: {
+            orgId,
+            status: { in: ['ACCEPTED', 'DISMISSED'] },
+            decidedAt: { gte: since },
+            ...optionalGameWhere(ctx),
+          },
+          orderBy: { decidedAt: 'desc' },
+          take: 50,
+        }),
+      ]);
+      const item = (draft: TaskDraftDto) => ({
+        draft,
+        requires: draftActions(draft.kind, draft.payload),
+        risk: draftRisk(draft.kind, draft.payload),
+      });
+      return {
+        awaiting: (await this.draftDtos(tx, orgId, pending)).map(item),
+        done: (await this.draftDtos(tx, orgId, decided)).map(item),
+      };
+    });
+  }
+
+  /**
+   * The audit log rows about one proposal: who proposed it through which tool, and who decided.
+   * Only the event, the member's name and the time; never IPs, request ids or raw metadata.
+   */
+  async draftTrail(ctx: MembershipContext, draftId: string): Promise<ApprovalTrailDto> {
+    await this.authorizer.assertAllowed(ctx, 'task.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const draft = await tx.taskDraft.findFirst({
+        where: { id: draftId, orgId, ...optionalGameWhere(ctx) },
+        select: { id: true },
+      });
+      if (!draft) throw new AppError('not_found', 'That proposal was not found.');
+      const rows = await tx.auditLog.findMany({
+        where: {
+          orgId,
+          targetType: 'task_draft',
+          targetId: draft.id,
+          action: { in: Object.keys(TRAIL_EVENT) },
+        },
+        orderBy: { createdAt: 'asc' },
+        take: 20,
+        select: { id: true, action: true, actorUserId: true, metadata: true, createdAt: true },
+      });
+      const userIds = [...new Set(rows.map((r) => r.actorUserId).filter((v) => v !== null))];
+      const users = await tx.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, displayName: true },
+      });
+      const names = new Map(users.map((u) => [u.id, u.displayName]));
+      return {
+        items: rows.map((row) => {
+          const via =
+            row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+              ? (row.metadata as Record<string, unknown>).via
+              : undefined;
+          return {
+            id: row.id,
+            event: TRAIL_EVENT[row.action]!,
+            actor: (row.actorUserId && names.get(row.actorUserId)) || 'A former member',
+            via: via === 'agent' || via === 'mcp' || via === 'always_allow' ? via : null,
+            at: row.createdAt.toISOString(),
+          };
+        }),
+      };
+    });
+  }
+
   /** An AI tool proposes changes to one task. Nothing changes until a person accepts. */
   async proposeTaskUpdate(
     ctx: MembershipContext,
@@ -822,6 +917,8 @@ export class WorkService {
   ): Promise<TaskDraftDto> {
     const runId = origin.agentRunId;
     if (!settings.autoAccept || !runId) return draft;
+    // "Always allow" never covers what the policy keeps behind a person's explicit approval.
+    if (!mayAutoAccept(draft.kind, draft.payload)) return draft;
     const own = await withTenant(this.db, ctx.org.id, (tx) =>
       tx.agentRun.findFirst({
         where: {
@@ -863,15 +960,10 @@ export class WorkService {
       }),
     );
     if (!peek) throw new AppError('not_found', DRAFT_NOT_FOUND);
-    // A plan makes a release or an event too, so it needs that permission as well.
-    if (peek.kind === 'RELEASE_PLAN') {
-      await this.authorizer.assertAllowed(ctx, 'release.manage', {}, request);
-      // A game update with a lead-up event creates that event as well.
-      if (hasPreUpdateEvent(peek.payload)) {
-        await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
-      }
-    } else if (peek.kind === 'EVENT_PLAN') {
-      await this.authorizer.assertAllowed(ctx, 'liveops.manage', {}, request);
+    // Deciding is a human-only approval; a plan makes a release or an event too, so it needs
+    // that permission as well. The list comes from the policy, not from the UI.
+    for (const action of draftActions(peek.kind, peek.payload)) {
+      await this.authorizer.assertAllowed(ctx, action, {}, request);
     }
     return withTenant(this.db, orgId, async (tx) => {
       const draft = await this.lockPendingDraft(tx, orgId, draftId);
@@ -1076,6 +1168,7 @@ export class WorkService {
   }
 
   async dismissDraft(ctx: MembershipContext, draftId: string, request: RequestMeta): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, DECIDE_ACTION, {}, request);
     await this.authorizer.assertAllowed(ctx, 'task.write', {}, request);
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
@@ -2594,15 +2687,6 @@ function assertUpdateDetails(update: UpdateDetails, now: Date): void {
       [{ path: 'update.preUpdateEvent.endsAt', message: 'End it at or before releaseAt' }],
     );
   }
-}
-
-function hasPreUpdateEvent(payload: unknown): boolean {
-  const parsed = TaskDraftPayloadSchema.safeParse(payload);
-  return (
-    parsed.success &&
-    parsed.data.kind === 'RELEASE_PLAN' &&
-    parsed.data.plan.update?.preUpdateEvent !== undefined
-  );
 }
 
 /** The release text keeps when it goes live, why then, and the codes, so nothing is lost. */
