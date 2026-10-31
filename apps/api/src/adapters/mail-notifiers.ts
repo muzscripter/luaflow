@@ -115,14 +115,17 @@ export class MailAccountChangeNotifier implements AccountChangeNotifier {
   accountChanged(
     to: string,
     user: { displayName: string },
-    change: { kind: 'password' } | { kind: 'email'; newEmail: string },
+    change:
+      | { kind: 'password' }
+      | { kind: 'email'; newEmail: string }
+      | { kind: 'email_requested'; newEmail: string },
   ) {
     return this.mailer.send(
       accountChangedEmail({
         to,
         name: user.displayName,
         change: change.kind,
-        ...(change.kind === 'email' ? { newEmail: change.newEmail } : {}),
+        ...(change.kind === 'password' ? {} : { newEmail: change.newEmail }),
         url: `${this.appUrl}/forgot-password`,
       }),
     );

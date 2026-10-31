@@ -212,4 +212,86 @@ describe('changing password and email while signed in', () => {
     const newToken = lastMailToken(t, 'email_change', second);
     expect((await post('/v1/auth/email/change/confirm', { token: newToken })).statusCode).toBe(200);
   });
+
+  it('counts wrong current passwords toward the sign-in lockout', async () => {
+    const user = await signup(t);
+    for (let i = 0; i < 4; i++) {
+      const wrong = await call(t, user, 'POST', '/v1/auth/password/change', {
+        currentPassword: `wrong ${i}`,
+        newPassword: 'a brand new passphrase',
+      });
+      expect(wrong.statusCode).toBe(400);
+    }
+    const fifth = await call(t, user, 'POST', '/v1/auth/email/change', {
+      newEmail: uniqueEmail(),
+      password: 'wrong again',
+    });
+    expect(fifth.statusCode).toBe(429);
+    // Locked now, even with the right password, here and at sign-in.
+    const right = await call(t, user, 'POST', '/v1/auth/password/change', {
+      currentPassword: PASSWORD,
+      newPassword: 'a brand new passphrase',
+    });
+    expect(right.statusCode).toBe(429);
+    expect(
+      (await post('/v1/auth/login', { email: user.email, password: PASSWORD })).statusCode,
+    ).toBe(401);
+    expect(await auditActions(user.userId)).toContain('auth.login.locked');
+  });
+
+  it('asks an account without a password to sign in again before moving its email', async () => {
+    const user = await signup(t);
+    await t.db.passwordCredential.delete({ where: { userId: user.userId } });
+    const fresh = await call(t, user, 'POST', '/v1/auth/email/change', { newEmail: uniqueEmail() });
+    expect(fresh.statusCode).toBe(202);
+
+    await t.db.userToken.updateMany({
+      where: { userId: user.userId, purpose: 'EMAIL_CHANGE' },
+      data: { createdAt: new Date(Date.now() - 5 * 60_000) },
+    });
+    await t.db.session.updateMany({
+      where: { userId: user.userId },
+      data: { createdAt: new Date(Date.now() - 20 * 60_000) },
+    });
+    const stale = await call(t, user, 'POST', '/v1/auth/email/change', { newEmail: uniqueEmail() });
+    expect(stale.statusCode).toBe(403);
+    expect(stale.json<{ error: { message: string } }>().error.message).toMatch(/sign in again/);
+  });
+
+  it('tells the current address at request time, and a password change or reset cancels the link', async () => {
+    const user = await signup(t);
+    const newEmail = uniqueEmail();
+    await call(t, user, 'POST', '/v1/auth/email/change', { newEmail, password: PASSWORD });
+    await waitForMail(user.email, 'account_change');
+    expect(t.mailer.last(user.email, 'account_change')?.subject).toMatch(/asked to change/);
+    await waitForMail(newEmail, 'email_change');
+    const token = lastMailToken(t, 'email_change', newEmail);
+
+    const changed = await call(t, user, 'POST', '/v1/auth/password/change', {
+      currentPassword: PASSWORD,
+      newPassword: 'owner took it back',
+    });
+    expect(changed.statusCode).toBe(204);
+    expect((await post('/v1/auth/email/change/confirm', { token })).statusCode).toBe(400);
+
+    // The same through a password reset from the sign-in page.
+    const other = await signup(t);
+    const otherNew = uniqueEmail();
+    await call(t, other, 'POST', '/v1/auth/email/change', {
+      newEmail: otherNew,
+      password: PASSWORD,
+    });
+    await waitForMail(otherNew, 'email_change');
+    const otherToken = lastMailToken(t, 'email_change', otherNew);
+    await post('/v1/auth/password/forgot', { email: other.email });
+    await waitForMail(other.email, 'password_reset');
+    const reset = lastMailToken(t, 'password_reset', other.email);
+    expect(
+      (await post('/v1/auth/password/reset', { token: reset, password: 'owner reset it now' }))
+        .statusCode,
+    ).toBe(204);
+    expect((await post('/v1/auth/email/change/confirm', { token: otherToken })).statusCode).toBe(
+      400,
+    );
+  });
 });

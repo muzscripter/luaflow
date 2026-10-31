@@ -109,24 +109,35 @@ export function emailChangeEmail(input: {
 export function accountChangedEmail(input: {
   to: string;
   name: string;
-  change: 'password' | 'email';
+  change: 'password' | 'email' | 'email_requested';
   newEmail?: string;
   url: string;
 }) {
-  const what =
-    input.change === 'password'
-      ? 'The password for your shipLua account was changed.'
-      : `The email for your shipLua account was changed to ${input.newEmail ?? 'a new address'}. Emails will go there from now on.`;
+  const address = input.newEmail ?? 'a new address';
+  const copy = {
+    password: {
+      subject: 'Your shipLua password was changed',
+      what: 'The password for your shipLua account was changed. Other devices were signed out.',
+    },
+    email: {
+      subject: 'Your shipLua email was changed',
+      what: `The email for your shipLua account was changed to ${address}. Emails will go there from now on.`,
+    },
+    email_requested: {
+      subject: 'Someone asked to change your shipLua email',
+      what: `Someone signed in to your shipLua account asked to change its email to ${address}. It changes only if the link sent there is opened within an hour.`,
+    },
+  }[input.change];
   return message(
     'account_change',
     input.to,
-    input.change === 'password'
-      ? 'Your shipLua password was changed'
-      : 'Your shipLua email was changed',
+    copy.subject,
     `Account change, ${input.name}`,
     [
-      what,
-      `If this was not you, reset your password now and email support@shiplua.com so we can secure the account.`,
+      copy.what,
+      input.change === 'email_requested'
+        ? 'If this was not you, reset your password now. That cancels the change. Then email support@shiplua.com so we can secure the account.'
+        : 'If this was not you, reset your password now and email support@shiplua.com so we can secure the account.',
     ],
     { label: 'Reset password', url: input.url },
   );

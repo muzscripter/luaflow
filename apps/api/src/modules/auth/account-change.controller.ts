@@ -53,7 +53,12 @@ export class AccountChangeController {
     @Meta() meta: RequestMeta,
   ): Promise<ChangeEmailResponse> {
     return this.changes.requestEmailChange(
-      { userId: auth.user.id, newEmail: body.newEmail, password: body.password },
+      {
+        userId: auth.user.id,
+        sessionId: auth.sessionId,
+        newEmail: body.newEmail,
+        password: body.password,
+      },
       meta,
     );
   }

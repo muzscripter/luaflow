@@ -86,6 +86,9 @@ function ChangeEmail({ hasPassword }: { hasPassword: boolean }) {
       <p className="text-sm text-fg-2">
         We send a link to the new address. Your email changes only after you open it, and we tell
         your current address when it does.
+        {hasPassword
+          ? null
+          : ' Because this account signs in with Roblox, you need to have signed in within the last 15 minutes.'}
       </p>
       <Field label="New email" htmlFor="new-email">
         <Input id="new-email" name="newEmail" type="email" autoComplete="email" required />
