@@ -7,6 +7,7 @@ const PAGES = [
   '/features',
   '/pricing',
   '/experiences',
+  '/market',
   '/security',
   '/changelog',
   '/contact',
