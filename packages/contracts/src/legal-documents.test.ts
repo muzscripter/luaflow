@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  COOKIE_POLICY,
   DATA_USE_POLICY,
   LEGAL_DRAFT_NOTICE,
   PRIVACY_POLICY,
+  REFUND_POLICY,
   TERMS_OF_SERVICE,
   legalDocumentMarkdown,
 } from './legal-documents.js';
@@ -33,14 +35,26 @@ describe('legal documents', () => {
   );
 
   it('marks every stored copy as a draft until a lawyer has reviewed it', () => {
-    for (const doc of [TERMS_OF_SERVICE, DATA_USE_POLICY, PRIVACY_POLICY]) {
+    for (const doc of [
+      TERMS_OF_SERVICE,
+      DATA_USE_POLICY,
+      PRIVACY_POLICY,
+      COOKIE_POLICY,
+      REFUND_POLICY,
+    ]) {
       expect(legalDocumentMarkdown(doc).startsWith('DRAFT')).toBe(true);
     }
     expect(LEGAL_DRAFT_NOTICE).toMatch(/lawyer/);
   });
 
   it('only links to shipLua pages and shipLua addresses, with balanced inline markup', () => {
-    for (const doc of [TERMS_OF_SERVICE, DATA_USE_POLICY, PRIVACY_POLICY]) {
+    for (const doc of [
+      TERMS_OF_SERVICE,
+      DATA_USE_POLICY,
+      PRIVACY_POLICY,
+      COOKIE_POLICY,
+      REFUND_POLICY,
+    ]) {
       const text = legalDocumentMarkdown(doc);
       for (const [, href] of text.matchAll(/\]\(([^)]*)\)/g)) {
         expect(href).toMatch(/^(\/[a-z-]*|mailto:[a-z]+@shiplua\.com)$/);

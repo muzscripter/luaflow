@@ -2,6 +2,7 @@
 
 import type { BillingOverviewDto, GiftCodeDto, MeterPurposeDto } from '@luaflow/contracts';
 import { Check, Gift } from 'lucide-react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { pendingBetaCode, clearPendingBetaCode } from '@/components/auth/beta-code-field';
@@ -295,7 +296,17 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
       </ul>
       {subscribed && data.canManage ? (
         <p className="mt-3 text-sm text-fg-3">Switch or cancel plans from Manage payment.</p>
-      ) : null}
+      ) : (
+        <p className="mt-3 text-xs text-fg-3">
+          Plans renew every month until you cancel, and you can cancel any time from Manage payment.
+          A trial is charged at the plan’s monthly price when it ends unless you cancel first.
+          Prices are in US dollars plus any sales tax. See the{' '}
+          <Link href="/refunds" className="underline underline-offset-4 hover:text-fg">
+            refund and cancellation policy
+          </Link>
+          .
+        </p>
+      )}
       <div className="mt-3">
         <FormError message={errorText(checkout.error)} />
       </div>
