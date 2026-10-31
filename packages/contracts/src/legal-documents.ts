@@ -55,7 +55,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           '**Roblox sign-in:** if you sign in with Roblox, we receive your Roblox user ID, username, display name and avatar (the `openid` and `profile` scopes). We never ask for, see or store your Roblox password or `.ROBLOSECURITY` cookie.',
           '**Roblox data connections:** the OAuth tokens or Open Cloud API keys you approve, encrypted with a key bound to your workspace. With them we read only what you granted: your experiences, developer products and game passes, and Analytics Query API metrics such as daily users, retention, session length, crash rate, revenue and payer conversion.',
           '**Your studio’s work:** experiences, tasks, releases and updates, notes and docs, experiments, remote configs, funnels, AI conversations, agent runs, approvals and decisions.',
-          '**Scripts and place files:** a place file you upload, or the scripts the Studio plugin sends, is read in memory to run checks and is not kept. We save the results: file name, hash, size, counts, and findings with a few lines of code around each one (patterns that look like credentials are masked first).',
+          '**Scripts and place files:** a place file you upload, or the scripts the Studio plugin sends, is read in memory to run checks and is not kept. We save the results: file name, hash, size, counts, and findings with a few lines of code around each one (patterns that look like credentials are masked first). AI fix suggestions also keep each proposed edit: the exact original lines it would replace and the new code.',
           '**Player data from your game:** only if you install the shipLua SDK. See "Players in your game" below.',
           '**Billing:** if you buy a plan or credits, Stripe handles your card. We store the Stripe customer and subscription IDs, your plan, invoice status and your credit balance. We never see your full card number.',
           '**Waitlist, access requests and messages:** the email, name and text you send on the request-access, pricing waitlist or contact forms, and problem reports you send from the app (with the page and browser they came from).',
@@ -74,7 +74,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         ul(
           'Each player is stored as a pseudonymous key: a keyed hash of their Roblox user ID that is different in every experience. We never store the raw Roblox user ID, username or display name, so the same player cannot be linked across games through shipLua.',
           'Along with that key we store the event names and properties the developer chooses to send (up to 20 per event), purchases, the player’s platform (such as desktop or mobile) and two-letter country code, and the place, version and a hashed server ID.',
-          'Raw events are deleted after 90 days by default (the developer can choose 7 to 400 days). Daily totals are kept while the experience exists in shipLua.',
+          'Raw events are deleted after 90 days. Daily totals are kept while the experience exists in shipLua.',
           'Players can send feedback through a form the developer adds. The note is stored with a short pseudonymous code, names of players in the server are replaced before it is sent, and it is deleted after 30 days by default (the developer can choose 7 to 365 days).',
         ),
         p(
@@ -136,7 +136,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Cookies and browser storage',
       blocks: [
         p(
-          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure). Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. Your browser’s local storage remembers small preferences such as theme and dismissed tips. There are no advertising or tracking cookies and no third-party analytics scripts.',
+          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure). Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips. There are no advertising or tracking cookies and no third-party analytics scripts.',
         ),
       ],
     },
@@ -147,7 +147,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           '**Account and workspace data:** while the account or workspace exists.',
           '**Roblox connections:** until you disconnect. We then ask Roblox to revoke the grant and destroy the stored tokens. You can also remove shipLua under Authorized apps in your Roblox security settings.',
           '**Uploaded place files:** not kept.',
-          '**Raw game events:** 90 days by default (7 to 400). **Player feedback:** 30 days by default (7 to 365).',
+          '**Raw game events:** 90 days. **Player feedback:** 30 days by default (7 to 365).',
           '**Expired sign-in sessions and email links:** removed about a week after they expire.',
           '**Activity log and terms acceptance records:** kept as security and legal records. The activity log is append-only: the database refuses edits and deletions.',
           '**Database backups** made by our host can hold copies for a short time after deletion.',
@@ -305,7 +305,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       heading: 'Suspension and ending',
       blocks: [
         p(
-          'You can stop using shipLua and delete your account at any time in Settings. We may suspend or close accounts that break these terms or put the service or other people at risk, and we will tell you why unless the law or safety stops us. If we shut shipLua down, we will give at least 30 days’ notice so you can export what you need.',
+          'You can stop using shipLua and delete your account at any time in Settings. We may suspend or close accounts that break these terms or put the service or other people at risk, and we will tell you why unless the law or safety stops us. If we shut shipLua down, we will give at least 30 days’ notice so you can ask us for a copy of your data.',
         ),
       ],
     },
@@ -392,7 +392,7 @@ export const DATA_USE_POLICY: LegalDocument = {
         ul(
           'shipLua processes player data from the SDK and feedback form only for the developer who installed it, to show that developer their analytics.',
           'Players are pseudonymous: a keyed hash of the Roblox user ID that differs per experience. Raw Roblox IDs and names are not stored.',
-          'Raw events and player feedback are deleted on the schedule the developer sets (90 and 30 days by default).',
+          'Raw events are deleted after 90 days. Player feedback is deleted after 30 days by default, or on the schedule the developer sets (7 to 365 days).',
           'We never use player data for advertising, to profile individual players, or for any other customer.',
         ),
       ],
@@ -401,7 +401,7 @@ export const DATA_USE_POLICY: LegalDocument = {
       heading: 'Scripts and place files',
       blocks: [
         p(
-          'Uploaded place files and scripts sent from the Studio plugin are read in memory and not kept; only the findings and short masked excerpts are saved. Scripts sent for AI review or fix suggestions are encrypted until the job runs and erased when it ends.',
+          'Uploaded place files and scripts sent from the Studio plugin are read in memory and not kept; only the findings and short masked excerpts are saved, plus, for AI fix suggestions, each proposed edit with the original lines it replaces. Scripts sent for AI review or fix suggestions are encrypted until the job runs and erased when it ends.',
         ),
       ],
     },

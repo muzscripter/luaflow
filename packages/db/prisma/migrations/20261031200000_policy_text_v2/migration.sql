@@ -8,7 +8,7 @@ INSERT INTO "policy_documents" ("id", "kind", "version", "content_hash", "title"
   '0196a8c0-4000-7000-8000-00000000a001',
   'TERMS',
   '2026-10-31.draft.2',
-  '058b163718ba96a18b382ac629348488b18a6db41e5395e0b665b37da3977185',
+  'e17c5d0d9659bc870a3e6bd1f3dffad807f1a4525a5c7df539503d35566f6f0a',
   'Terms of service (DRAFT)',
   $$DRAFT for lawyer review. This is a plain-language draft that describes what shipLua does today. It has not been reviewed by a lawyer and may change before launch.
 
@@ -79,7 +79,7 @@ The Individual plan is free. Paid plans may not be open to everyone yet; when yo
 
 ## Suspension and ending
 
-You can stop using shipLua and delete your account at any time in Settings. We may suspend or close accounts that break these terms or put the service or other people at risk, and we will tell you why unless the law or safety stops us. If we shut shipLua down, we will give at least 30 days’ notice so you can export what you need.
+You can stop using shipLua and delete your account at any time in Settings. We may suspend or close accounts that break these terms or put the service or other people at risk, and we will tell you why unless the law or safety stops us. If we shut shipLua down, we will give at least 30 days’ notice so you can ask us for a copy of your data.
 
 ## No warranty
 
@@ -109,7 +109,7 @@ $$,
   '0196a8c0-4000-7000-8000-00000000a002',
   'DATA_USE',
   '2026-10-31.draft.2',
-  '890b75fbc1991f9da1f5a02226c2365d4c258ec2c62b1cc74169e4547882294f',
+  '086bb9a86ffc4d7dc9b3bff4c58885f9d0dd5e82e9e4a303312f3f66bd23855b',
   'Data Use Policy (DRAFT)',
   $$DRAFT for lawyer review. This is a plain-language draft that describes what shipLua does today. It has not been reviewed by a lawyer and may change before launch.
 
@@ -137,12 +137,12 @@ We do not sell your data, share it for advertising, or show it to other studios.
 
 - shipLua processes player data from the SDK and feedback form only for the developer who installed it, to show that developer their analytics.
 - Players are pseudonymous: a keyed hash of the Roblox user ID that differs per experience. Raw Roblox IDs and names are not stored.
-- Raw events and player feedback are deleted on the schedule the developer sets (90 and 30 days by default).
+- Raw events are deleted after 90 days. Player feedback is deleted after 30 days by default, or on the schedule the developer sets (7 to 365 days).
 - We never use player data for advertising, to profile individual players, or for any other customer.
 
 ## Scripts and place files
 
-Uploaded place files and scripts sent from the Studio plugin are read in memory and not kept; only the findings and short masked excerpts are saved. Scripts sent for AI review or fix suggestions are encrypted until the job runs and erased when it ends.
+Uploaded place files and scripts sent from the Studio plugin are read in memory and not kept; only the findings and short masked excerpts are saved, plus, for AI fix suggestions, each proposed edit with the original lines it replaces. Scripts sent for AI review or fix suggestions are encrypted until the job runs and erased when it ends.
 
 ## AI
 
