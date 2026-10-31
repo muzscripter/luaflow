@@ -25,9 +25,24 @@ async function seedSession(request: APIRequestContext): Promise<{
 }> {
   const email = `playbook-${randomUUID()}@example.com`;
   const password = 'PlaybookTest1!Playbook';
+  // Sign-up accepts the current Terms and Data Use Policy and the 13+ check, as the form does.
+  const policies = await request.get(`${API}/auth/policies/current`);
+  expect(policies.ok(), await policies.text()).toBeTruthy();
+  const { documents } = (await policies.json()) as {
+    documents: { kind: 'TERMS' | 'DATA_USE'; version: string }[];
+  };
+  const version = (kind: 'TERMS' | 'DATA_USE') =>
+    documents.find((d) => d.kind === kind)?.version ?? '';
   const signup = await request.post(`${API}/auth/signup`, {
     headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
-    data: { email, password, displayName: 'Playbook QA' },
+    data: {
+      email,
+      password,
+      displayName: 'Playbook QA',
+      termsVersion: version('TERMS'),
+      dataUseVersion: version('DATA_USE'),
+      ageConfirmed: true,
+    },
   });
   expect(signup.ok(), await signup.text()).toBeTruthy();
   const auth = (await signup.json()) as { csrfToken: string };
