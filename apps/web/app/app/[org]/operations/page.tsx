@@ -3,7 +3,7 @@
 import { Bot, ListChecks, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { AiUnavailable } from '@/components/ai/ai-unavailable';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -15,28 +15,30 @@ import { RunView } from '@/components/ops/run-view';
 import { ScheduledPanel } from '@/components/ops/scheduled-panel';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Skeleton } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
+import { useTaskDrafts } from '@/components/work/task-drafts';
 import { useAgentRuns, useAgents } from '@/lib/agents';
 
 const TABS = [
   { value: 'agents', label: 'Agents' },
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'runs', label: 'Runs' },
-  { value: 'approvals', label: 'Approvals' },
   { value: 'chat', label: 'Chat' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
 function OperationsView() {
-  const { org, can, href } = useOrg();
+  const { org, href } = useOrg();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   // Old links to the Ask tab open the assistant.
   const raw = params.get('tab');
+  // Approvals moved to the Inbox; old links land there.
+  useEffect(() => {
+    if (raw === 'approvals') router.replace(href('/inbox'));
+  }, [raw]);
   const requested = raw === 'ask' ? 'chat' : raw;
   const tab: Tab = TABS.find((t) => t.value === requested)?.value ?? 'agents';
   const runId = params.get('run') ?? undefined;
@@ -71,18 +73,25 @@ function OperationsView() {
         }
         help={{
           title: 'Approvals and runs',
-          body: 'Agents read what you allow and propose changes. A person approves every task or plan before it exists. Scheduled runs live on the Scheduled tab.',
+          body: 'Agents read what you allow and propose changes. A person approves every task or plan in the Inbox before it exists. Scheduled runs live on the Scheduled tab.',
           href: '/docs/agents',
         }}
-        actions={<AgentCreator onCreated={() => go({ tab: 'agents' })} />}
+        actions={
+          <>
+            <Button asChild size="sm" variant="secondary">
+              <Link href={href('/inbox')}>
+                <ListChecks aria-hidden />
+                Approvals{pending.length > 0 ? ` (${pending.length})` : ''}
+              </Link>
+            </Button>
+            <AgentCreator onCreated={() => go({ tab: 'agents' })} />
+          </>
+        }
       />
       <PageBody className="space-y-4">
         {provider === 'off' ? <AiUnavailable reason="server" /> : null}
         <SegmentedTabs
-          tabs={TABS.map((option) => ({
-            ...option,
-            count: option.value === 'approvals' ? pending.length : null,
-          }))}
+          tabs={TABS}
           value={tab}
           onChange={(next) => go({ tab: next, run: null, c: null })}
         />
@@ -99,7 +108,7 @@ function OperationsView() {
                 <AgentCards
                   agents={items}
                   onOpenRun={openRun}
-                  onOpenApprovals={() => go({ tab: 'approvals' })}
+                  onOpenApprovals={() => router.push(href('/inbox'))}
                 />
               )
             }
@@ -124,32 +133,6 @@ function OperationsView() {
                 )
               }
             </QueryState>
-          )
-        ) : null}
-
-        {tab === 'approvals' ? (
-          pending.length === 0 ? (
-            <EmptyState icon={ListChecks} title="Nothing waiting for you">
-              Tasks an agent or an AI tool proposes land here until someone who can create tasks
-              accepts or dismisses them.
-            </EmptyState>
-          ) : (
-            <CollapsiblePanel
-              foldKey={`lf:proposals-folded:${org.id}:approvals`}
-              title={
-                <span className="inline-flex items-center gap-2">
-                  Proposed by AI
-                  <span className="text-fg-3 tabular-nums">{pending.length}</span>
-                </span>
-              }
-              description={
-                can('task.write')
-                  ? 'Accept a proposal to add it to the board as your task, or dismiss it. Minimize a card to keep the list short.'
-                  : 'Someone who can create tasks decides on these.'
-              }
-            >
-              <DraftList items={pending} />
-            </CollapsiblePanel>
           )
         ) : null}
 
