@@ -1,11 +1,12 @@
 'use client';
 
+import { AccessState } from '@/components/app/access-state';
 import type { AuditReportDto } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileUp, FolderUp, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { ErrorState, PermissionDeniedState } from '@/components/states';
+import { ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiUpload } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -63,7 +64,7 @@ export function UploadAudit({
   }
 
   if (!can('audit.run')) {
-    return <PermissionDeniedState action="run code reviews" />;
+    return <AccessState reason="role" action="run code reviews" />;
   }
 
   async function send(prepare: () => Promise<PreparedUpload> | PreparedUpload) {

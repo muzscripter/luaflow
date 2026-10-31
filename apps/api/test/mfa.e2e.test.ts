@@ -149,14 +149,34 @@ describe('two-step sign-in API', () => {
       const owner = await signup(gated);
       const orgId = await createOrg(gated, owner);
       const me = await call(gated, owner, 'GET', '/v1/auth/me');
-      expect(me.json()).toMatchObject({ mfaEnabled: false, privilegedMfaRequired: true });
+      expect(me.json()).toMatchObject({
+        mfaEnabled: false,
+        privilegedMfaRequired: true,
+        privilegedMfaEnforced: true,
+      });
       const blocked = await call(gated, owner, 'PATCH', `/v1/orgs/${orgId}`, {
         name: 'Renamed',
       });
       expect(blocked.statusCode).toBe(403);
       expect(blocked.json()).toMatchObject({
-        error: { code: 'forbidden', message: expect.stringMatching(/two-step/i) },
+        error: { code: 'mfa_required', message: expect.stringMatching(/two-step/i) },
       });
+      // Reads are gated the same way: still 403, with the distinct code and no data.
+      for (const path of [`/v1/orgs/${orgId}/projects`, `/v1/orgs/${orgId}/members`]) {
+        const read = await call(gated, owner, 'GET', path);
+        expect(read.statusCode).toBe(403);
+        expect(read.json()).toEqual({
+          error: {
+            code: 'mfa_required',
+            message: expect.any(String),
+            requestId: expect.any(String),
+          },
+        });
+      }
+      // Membership is checked first: a stranger still gets 404, not the two-step hint.
+      const stranger = await signup(gated);
+      const strangerRead = await call(gated, stranger, 'GET', `/v1/orgs/${orgId}/projects`);
+      expect(strangerRead.statusCode).toBe(404);
 
       const { key } = await enroll(owner, gated);
       expect((await call(gated, owner, 'GET', '/v1/auth/me')).json()).toMatchObject({
@@ -167,6 +187,7 @@ describe('two-step sign-in API', () => {
         (await call(gated, owner, 'PATCH', `/v1/orgs/${orgId}`, { name: 'Renamed Studio' }))
           .statusCode,
       ).toBe(200);
+      expect((await call(gated, owner, 'GET', `/v1/orgs/${orgId}/projects`)).statusCode).toBe(200);
 
       const refuseOff = await call(gated, owner, 'POST', '/v1/auth/mfa/disable', {
         password: PASSWORD,
@@ -176,5 +197,15 @@ describe('two-step sign-in API', () => {
     } finally {
       await gated.close();
     }
+  });
+
+  it('reports the gate as off when the server does not require two-step', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    expect((await call(t, owner, 'GET', '/v1/auth/me')).json()).toMatchObject({
+      mfaEnabled: false,
+      privilegedMfaEnforced: false,
+    });
+    expect((await call(t, owner, 'GET', `/v1/orgs/${orgId}/projects`)).statusCode).toBe(200);
   });
 });
