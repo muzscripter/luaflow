@@ -70,7 +70,7 @@ export function buildPublicCatalog(options: PublicCatalogOptions = {}): BillingC
     },
     holdEstimates: { ...HOLD_CREDITS },
     aiBenefits: aiBenefitRows(options.aiTerms),
-    comparison: planComparison(options.aiTerms),
+    comparison: planComparison(options.aiTerms, freeAuditAllowance),
     freeAuditAllowance,
     demoEnabled: options.demoEnabled === true,
     earlyAccess: true,

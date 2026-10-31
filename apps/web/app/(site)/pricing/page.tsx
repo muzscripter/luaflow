@@ -104,7 +104,7 @@ const faq: { q: string; a: string }[] = [
   },
   {
     q: 'Can I bring my own AI subscription?',
-    a: `Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. On every plan, shiplua chat can also run on your own AI key.`,
+    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. shiplua chat can also run on your own AI key, on every plan.',
   },
 ];
 

@@ -31,6 +31,10 @@ describe('buildPublicCatalog', () => {
     expect(catalog.demoEnabled).toBe(true);
     expect(catalog.freeAuditAllowance).toBe(5);
     expect(catalog.plans.find((plan) => plan.id === 'FREE')?.limits.freeAuditCredits).toBe(5);
+    const reviews = catalog.comparison
+      ?.flatMap((section) => section.rows)
+      .find((row) => row.key === 'free_reviews');
+    expect(reviews?.values.FREE).toBe('5');
   });
 
   it('lists what each plan lacks against higher plans, from the plan config', () => {
@@ -97,7 +101,7 @@ describe('buildPublicCatalog', () => {
     });
     const free = catalog.plans.find((plan) => plan.id === 'FREE');
     expect(free?.keyLimits).toContain('250 AI credits a month');
-    expect(free?.notIncluded).toContain('shipLua CLI and shiplua chat');
+    expect(free?.notIncluded).toContain('shiplua chat on shipLua credits');
     const rows = catalog.comparison?.flatMap((section) => section.rows) ?? [];
     expect(rows.find((row) => row.key === 'credits')?.values.FREE).toBe('250');
     expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe('With your own key');

@@ -32,9 +32,9 @@ const COMPARED_FEATURES: readonly { label: string; has: Has }[] = [
   { label: 'Advanced Market filters', has: (plan) => plan.limits.marketFinderAdvanced },
   { label: 'Full Market intelligence', has: (plan) => plan.limits.marketIntelFull },
   { label: 'Scheduled agents', has: (plan) => plan.extras.scheduledAgents },
-  // Same switch as the server gate for `shiplua chat` (cliAccess).
+  // Same switch as the server gate for hosted `shiplua chat` (cliAccess). Own keys work on every plan.
   {
-    label: 'shipLua CLI and shiplua chat',
+    label: 'shiplua chat on shipLua credits',
     has: (plan, aiTerms) => aiTermsFor(plan.id, aiTerms).cliChat,
   },
   { label: 'Priority support', has: (plan) => plan.extras.prioritySupport },
@@ -60,7 +60,11 @@ const perPlan = (value: (plan: PlanDefinition) => Value): Record<BillingPlan, Va
  * dash in one place instead of a list on each card. Built from the same limits, extras and
  * hosted-AI terms the server enforces, so AI_PLAN_TERMS changes it too.
  */
-export function planComparison(aiTerms: AiTermsOverrides = {}): { title: string; rows: Row[] }[] {
+export function planComparison(
+  aiTerms: AiTermsOverrides = {},
+  /** FREE_AUDIT_ALLOWANCE: the server's free AI-review runs on Individual, over the catalog default. */
+  freeAuditAllowance?: number,
+): { title: string; rows: Row[] }[] {
   const ai = Object.fromEntries(aiBenefitRows(aiTerms).map((row) => [row.key, row]));
   const fromAi = (key: string, label?: string): Row[] => {
     const row = ai[key];
@@ -125,9 +129,13 @@ export function planComparison(aiTerms: AiTermsOverrides = {}): { title: string;
         {
           key: 'free_reviews',
           label: 'Free AI code reviews',
-          values: perPlan(({ limits }) =>
-            limits.freeAuditCredits > 0 ? String(limits.freeAuditCredits) : false,
-          ),
+          values: perPlan(({ id, limits }) => {
+            const runs =
+              id === 'FREE'
+                ? (freeAuditAllowance ?? limits.freeAuditCredits)
+                : limits.freeAuditCredits;
+            return runs > 0 ? String(runs) : false;
+          }),
         },
       ],
     },
