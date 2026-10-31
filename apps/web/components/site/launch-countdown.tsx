@@ -1,10 +1,10 @@
 'use client';
 
-import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getLaunchCountdown, LAUNCH_DATE, LAUNCH_LABEL } from '@/lib/launch';
 
+/** One line: the launch date and the time left, with a link to the roadmap. */
 export function LaunchCountdown() {
   // A stable first render keeps server HTML and hydration identical, even across a second boundary.
   const [remaining, setRemaining] = useState<ReturnType<typeof getLaunchCountdown> | null>(null);
@@ -22,38 +22,24 @@ export function LaunchCountdown() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const pad = (value: number) => String(value).padStart(2, '0');
+
   return (
-    <div className="mt-8 max-w-xl border-y border-line py-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <p className="text-fg-2">
-          {remaining?.launched ? 'Launched' : 'Launching'}{' '}
-          <time dateTime={LAUNCH_DATE} className="font-medium text-fg">
-            {LAUNCH_LABEL}
-          </time>
-          <span className="ml-1 text-xs text-fg-2">00:00 UTC</span>
-        </p>
-        <Link href="/roadmap" className="inline-flex items-center gap-1 text-accent hover:text-fg">
-          Roadmap <ArrowUpRight className="size-3.5" aria-hidden />
-        </Link>
-      </div>
-      <div role="timer" aria-label="Time until launch" aria-live="off" className="mt-4">
-        {remaining?.launched ? (
-          <p className="flex min-h-14 items-center text-lg font-medium text-accent">
-            Welcome to shipLua.
-          </p>
-        ) : (
-          <dl className="grid grid-cols-4 gap-3">
-            {(['days', 'hours', 'minutes', 'seconds'] as const).map((unit) => (
-              <div key={unit} className="min-w-0">
-                <dt className="text-xs text-fg-2 capitalize">{unit}</dt>
-                <dd className="mt-1 font-mono text-2xl text-fg tabular-nums">
-                  {remaining ? String(remaining[unit]).padStart(2, '0') : '--'}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
-    </div>
+    <p className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-fg-2">
+      <span>
+        {remaining?.launched ? 'Launched' : 'Launching'}{' '}
+        <time dateTime={LAUNCH_DATE} className="font-medium text-fg">
+          {LAUNCH_LABEL}
+        </time>
+      </span>
+      {remaining && !remaining.launched ? (
+        <span role="timer" aria-label="Time until launch" className="font-mono tabular-nums">
+          · {remaining.days}d {pad(remaining.hours)}h {pad(remaining.minutes)}m
+        </span>
+      ) : null}
+      <Link href="/roadmap" className="hidden text-accent hover:text-fg sm:inline">
+        Roadmap
+      </Link>
+    </p>
   );
 }

@@ -238,7 +238,7 @@ function ShipLuaActivity() {
           href={href('/operations')}
           className="ml-auto text-2xs text-fg-3 underline-offset-2 hover:text-fg hover:underline focus-visible:text-fg"
         >
-          Agents and approvals
+          Approvals and runs
         </Link>
       </div>
       {empty ? (

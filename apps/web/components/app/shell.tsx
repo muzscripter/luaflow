@@ -80,8 +80,8 @@ function Frame({ children }: { children: ReactNode }) {
   const returnFocus = useReturnFocus(mobileOpen);
   const layout = useShellLayout();
   const agentAvailable = useAgentPanelAvailable();
-  // The AI workspace and inbox fill the panel exactly, so their composers stay in view.
-  const fill = /^\/app\/[^/]+\/(ai|inbox)$/.test(usePathname());
+  // The AI workspace, Agents and inbox fill the panel exactly, so their composers stay in view.
+  const fill = /^\/app\/[^/]+\/(ai|agents|inbox)$/.test(usePathname());
   const showAgent = agentAvailable && layout.aiOpen && !layout.focus;
   // Saved widths come from whatever screen they were set on: fit them to this one so the page
   // always keeps at least PAGE_MIN.
