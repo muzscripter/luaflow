@@ -258,9 +258,9 @@ const EnvSchema = z.object({
   PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
 
   // Who may create an account when the admin "invite-only" switch has never been set:
-  // "invite" needs an invite code (or a studio invitation), "open" lets anyone sign up.
-  // Defaults to invite in production and open elsewhere. The admin switch overrides it.
-  REGISTRATION: z.enum(['invite', 'open']).optional(),
+  // "invite" (default) needs an invite code, "open" lets anyone sign up. The admin switch
+  // overrides it once set. Platform admins can always create their own account.
+  REGISTRATION: z.enum(['invite', 'open']).default('invite'),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -602,6 +602,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
         : null,
     },
     platformAdmins: Object.freeze(env.PLATFORM_ADMIN_EMAILS.map((email) => email.toLowerCase())),
-    registration: env.REGISTRATION ?? (env.NODE_ENV === 'production' ? 'invite' : 'open'),
+    registration: env.REGISTRATION,
   };
 }

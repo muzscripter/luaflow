@@ -114,6 +114,19 @@ export async function analyticsAccess(
         },
       },
     });
+    // Last successful metrics read per experience, so "connected" also says how fresh the data is.
+    const syncs = await tx.jobRun.findMany({
+      where: {
+        orgId,
+        type: 'health.refresh',
+        status: 'SUCCEEDED',
+        projectId: { in: projects.map((project) => project.id) },
+      },
+      orderBy: { finishedAt: 'desc' },
+      distinct: ['projectId'],
+      select: { projectId: true, finishedAt: true },
+    });
+    const lastSync = new Map(syncs.map((run) => [run.projectId, run.finishedAt]));
     return projects.map((project) => {
       const owner: Owner =
         project.robloxOwnerKind === 'user' || project.robloxOwnerKind === 'group'
@@ -180,6 +193,7 @@ export async function analyticsAccess(
             }
           : null,
         checkedAt: pick?.checkedAt.toISOString() ?? null,
+        lastSyncAt: lastSync.get(project.id)?.toISOString() ?? null,
       };
     });
   });
