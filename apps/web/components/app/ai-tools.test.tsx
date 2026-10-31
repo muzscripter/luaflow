@@ -68,6 +68,7 @@ vi.mock('@/components/app/two-step', () => ({ TwoStepSignIn: () => null }));
 vi.mock('@/components/ui/segmented-tabs', () => ({ SegmentedTabs: () => null }));
 vi.mock('@/components/settings/agent-persona', () => ({ AgentPersona: () => null }));
 vi.mock('@/components/settings/ai-defaults', () => ({ AiDefaults: () => null }));
+vi.mock('@/components/settings/ai-improvement', () => ({ AiImprovementSettings: () => null }));
 vi.mock('@/components/settings/plan-settings', () => ({ PlanSettingsPanel: () => null }));
 vi.mock('@/components/settings/notification-settings', () => ({
   NotificationSettings: () => null,

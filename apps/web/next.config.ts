@@ -16,9 +16,8 @@ const config: NextConfig = {
   // Releases were renamed Updates; old links and bookmarks keep working.
   async redirects() {
     return [
-      // Short links people type: the dashboard, and the Market page of their studio.
+      // Short link people type: the dashboard. /market is the public Market page.
       { source: '/dashboard', destination: '/app', permanent: false },
-      { source: '/market', destination: '/app/market', permanent: false },
       { source: '/app/:org/releases', destination: '/app/:org/updates', permanent: true },
       // One name for the feature: Agents. Old Brain and Assistant links land on it.
       { source: '/brain', destination: '/app', permanent: false },

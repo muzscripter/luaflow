@@ -6,10 +6,8 @@ import { fileURLToPath } from 'node:url';
 /**
  * Public routes to capture for PR attachment.
  *
- * `/market` is not a standalone public page (in-app Market lives at
- * `/app/:org/market`). The public Market surface is the homepage section
- * `#market` (site nav "Market" → `/#market`). We hit `/#market` and name
- * the artifact `market`.
+ * `/market` is the public Market overview (site nav "Market"); the in-app
+ * Market lives at `/app/:org/market`.
  */
 const ROUTES = [
   { slug: 'home', path: '/' },
@@ -17,7 +15,7 @@ const ROUTES = [
   { slug: 'pricing', path: '/pricing' },
   { slug: 'install', path: '/install' },
   { slug: 'cli', path: '/docs/cli' },
-  { slug: 'market', path: '/#market' },
+  { slug: 'market', path: '/market' },
 ] as const;
 
 const ARTIFACT_DIR = path.join(

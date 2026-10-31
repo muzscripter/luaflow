@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { AuditLogService } from '@luaflow/audit-log';
-import { AppError } from '@luaflow/contracts';
+import { AppError, SEEDED_POLICY_VERSIONS } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import { hashToken } from '@luaflow/security';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { IdentityService } from './identity.service.js';
+import { PolicyService } from './policy.service.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -14,15 +15,21 @@ const db = createPrismaClient({ databaseUrl });
 const audit = new AuditLogService(db);
 let now = new Date('2026-10-26T12:00:00Z');
 const clock = () => now;
+const policies = new PolicyService(db, audit, { clock, ipHashPepper: 'test-pepper' });
 const service = new IdentityService(db, audit, {
   sessionTtlDays: 30,
   sessionIdleTimeoutHours: 24,
   maxFailedLogins: 3,
   lockoutMinutes: 15,
+  policies,
   clock,
 });
 const request = { ipAddress: '203.0.113.7', userAgent: 'vitest', requestId: 'req-1' };
 const password = 'a perfectly fine passphrase';
+const acceptance = {
+  termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+  dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+};
 
 const email = () => `user-${randomUUID()}@example.com`;
 async function loginSession(input: { email: string; password: string }, meta: typeof request) {
@@ -33,7 +40,7 @@ async function loginSession(input: { email: string; password: string }, meta: ty
   return result;
 }
 const signup = (address = email()) =>
-  service.signup({ email: address, password, displayName: 'Test User' }, request);
+  service.signup({ email: address, password, displayName: 'Test User', ...acceptance }, request);
 
 beforeEach(() => {
   now = new Date('2026-10-26T12:00:00Z');
@@ -72,9 +79,21 @@ describe('signup', () => {
 
   it('rejects weak passwords', async () => {
     await expectAppError(
-      service.signup({ email: email(), password: 'short', displayName: 'X' }, request),
+      service.signup(
+        { email: email(), password: 'short', displayName: 'X', ...acceptance },
+        request,
+      ),
       'validation_failed',
     );
+  });
+
+  it('records policy acceptance proof with an IP hash', async () => {
+    const issued = await signup();
+    const rows = await db.policyAcceptance.findMany({ where: { userId: issued.user.id } });
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.ipHash?.length === 64)).toBe(true);
+    expect(rows.every((row) => row.ipHash && !row.ipHash.includes('203'))).toBe(true);
+    expect(await policies.needsAcceptance(issued.user.id)).toBe(false);
   });
 
   it('rejects duplicate emails without confirming the address is taken', async () => {
@@ -90,6 +109,7 @@ describe('signup', () => {
       sessionTtlDays: 30,
       sessionIdleTimeoutHours: 24,
       clock,
+      policies,
       signupGate: {
         admit: async (tx, input) => {
           await tx.auditLog.count({ where: { targetId: input.userId } });
@@ -100,7 +120,10 @@ describe('signup', () => {
     const taken = email();
     await signup(taken);
     const attempt = (address: string, accessCode?: string) =>
-      gated.signup({ email: address, password, displayName: 'X', accessCode }, request);
+      gated.signup(
+        { email: address, password, displayName: 'X', accessCode, ...acceptance },
+        request,
+      );
     const fresh = await expectAppError(attempt(email()), 'forbidden');
     const existing = await expectAppError(attempt(taken), 'forbidden');
     expect(existing.message).toBe(fresh.message);

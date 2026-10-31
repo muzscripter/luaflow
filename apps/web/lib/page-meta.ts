@@ -18,7 +18,7 @@ export const PREVIEW_PAGES = {
   terms: {
     kicker: 'Legal',
     title: 'Terms of service',
-    description: 'The terms for using shipLua during early access.',
+    description: 'The rules for using shipLua during its invite-only beta.',
     path: '/terms',
   },
   privacy: {

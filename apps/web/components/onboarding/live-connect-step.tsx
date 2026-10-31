@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useStudioTokens } from '@/components/app/add-from-studio';
 import { useOrg } from '@/components/app/org-context';
-import { PLUGIN_DOWNLOAD } from '@/components/app/update-notice';
+import { PLUGIN_DOWNLOAD } from '@/lib/system-status';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { apiFetch } from '@/lib/api';
