@@ -451,8 +451,8 @@ class CoreModule {
         },
         {
           provide: CLI_CHAT,
-          inject: [ORGS, CREDITS],
-          useFactory: (orgs: OrgsService, credits: CreditsService) => {
+          inject: [ORGS, CREDITS, MFA],
+          useFactory: (orgs: OrgsService, credits: CreditsService, mfa: MfaService) => {
             const model =
               deps.agentModel !== undefined
                 ? deps.agentModel
@@ -464,6 +464,11 @@ class CoreModule {
               aiTerms: deps.config.billing.aiTerms,
               hostedModel: model?.model ?? null,
               ...(deps.clock ? { clock: deps.clock } : {}),
+              features: {
+                twoStepEnabled: (userId) => mfa.isEnabled(userId),
+                twoStepRequired: deps.config.mfaRequirePrivileged,
+                games: (orgId) => accountLimits(limitsRef).games(orgId),
+              },
             });
             const chat = new CliChatService(deps.db, {
               authorizer: orgs,

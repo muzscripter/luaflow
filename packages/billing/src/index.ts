@@ -17,3 +17,4 @@ export * from './roblox-oauth-users.js';
 export * from './ai-access.js';
 export * from './plan-cards.js';
 export * from './cli-ai.js';
+export * from './cli-features.js';

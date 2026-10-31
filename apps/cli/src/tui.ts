@@ -126,13 +126,21 @@ export const rule = (width: number, paint: Paint) => paint.dim('─'.repeat(Math
  * `promptBottom` draws the rule and status bar there and puts the cursor back. After Enter,
  * `clearBelow` wipes them so they don't stay in the scrollback.
  */
+/** Free lines kept under the input line: the rule and status bar, or the "/" menu. */
+export const BELOW_ROWS = 8;
+
 export function promptTop(width: number, paint: Paint): string {
-  return `${rule(width, paint)}\n\n\n\x1b[2A\r`;
+  return `${rule(width, paint)}\n${'\n'.repeat(BELOW_ROWS)}\x1b[${BELOW_ROWS}A\r`;
 }
 export function promptBottom(width: number, status: string, paint: Paint): string {
   return `\x1b7\n${rule(width, paint)}\n${status}\x1b8`;
 }
 export const clearBelow = '\x1b[J';
+
+/** Redraws what sits under the input line (status bar or "/" menu) and puts the cursor back. */
+export function belowPrompt(lines: string[]): string {
+  return `\x1b7\n\x1b[J${lines.slice(0, BELOW_ROWS).join('\n')}\x1b8`;
+}
 
 export interface CreditState {
   available: number;
@@ -157,4 +165,88 @@ export function creditWarning(credits: CreditState): string | null {
     return `Running low: ${available.toLocaleString('en-US')} shipLua credits left this month.`;
   }
   return null;
+}
+
+/** Where a tool runs, as the live tool view names it. */
+export type ToolSource = 'Studio' | 'Plugin' | 'shipLua';
+
+/** The argument worth showing next to a tool's name: a path, a query or a summary. */
+export function toolDetail(args: Record<string, unknown>): string {
+  for (const key of ['path', 'scriptPath', 'file_path', 'query', 'summary', 'name', 'action']) {
+    const value = args[key];
+    if (typeof value === 'string' && value) return value.replace(/\s+/g, ' ').slice(0, 60);
+  }
+  for (const value of Object.values(args)) {
+    if (
+      typeof value === 'string' &&
+      value &&
+      value.length <= 60 &&
+      !/^[0-9a-f-]{20,}$/i.test(value)
+    ) {
+      return value;
+    }
+  }
+  return '';
+}
+
+/** "● Studio script_read  ServerScriptService.Coins" while it runs. */
+export function toolStart(
+  source: ToolSource,
+  name: string,
+  detail: string,
+  paint: Paint,
+  mark = '●',
+): string {
+  const shown = source === 'Studio' && name.startsWith('roblox_') ? name.slice(7) : name;
+  return `${paint.accent(mark)} ${paint.strong(source)} ${paint.dim(shown)}${detail ? ` ${paint.dim(detail)}` : ''}`;
+}
+
+/** "  ⎿ 120 lines" when it worked, the message in coral when it did not. */
+export function toolEnd(ok: boolean, text: string, paint: Paint): string | null {
+  if (ok && !text) return null;
+  return ok
+    ? `  ${paint.dim('⎿')} ${paint.dim(text)}`
+    : `  ${paint.dim('⎿')} ${paint.danger(text.slice(0, 200))}`;
+}
+
+export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
+const MAX_DIFF_LINES = 80;
+
+/** A staged change: header, coloured diff (or raw arguments), and its notes. */
+export function previewLines(
+  preview: {
+    title: string;
+    target: string;
+    source: string;
+    diff: string[];
+    raw: string[];
+    note: string | null;
+  },
+  paint: Paint,
+): string[] {
+  const out = [`${paint.accent('●')} ${paint.strong(preview.title)} ${paint.dim(preview.target)}`];
+  const body = preview.diff.length > 0 ? preview.diff : preview.raw;
+  for (const line of body.slice(0, MAX_DIFF_LINES)) {
+    if (preview.diff.length === 0) out.push(`  ${paint.dim(line)}`);
+    else if (line.startsWith('+ ')) out.push(paint.ok(line));
+    else if (line.startsWith('- ')) out.push(paint.danger(line));
+    else out.push(paint.dim(line));
+  }
+  if (body.length > MAX_DIFF_LINES) {
+    out.push(paint.dim(`  … ${body.length - MAX_DIFF_LINES} more lines`));
+  }
+  if (preview.note) out.push(`  ${paint.warn('●')} ${preview.note}`);
+  return out;
+}
+
+export function approvalQuestion(source: string, paint: Paint): string {
+  const where =
+    source === 'Studio' ? 'Studio' : source === 'Plugin' ? 'Studio (shipLua plugin)' : source;
+  return `  ${paint.strong(`Apply to ${where}?`)} ${paint.accent('[a]')} apply  ${paint.dim('[s] skip · /undo reverts it later')} `;
+}
+
+/** a / apply / y / yes → apply; anything else (Enter included) skips. */
+export function readDecision(answer: string): 'apply' | 'skip' {
+  return /^(a|apply|y|yes)$/i.test(answer.trim()) ? 'apply' : 'skip';
 }
