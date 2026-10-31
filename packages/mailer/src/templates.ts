@@ -85,6 +85,53 @@ export function passwordResetEmail(input: {
   );
 }
 
+export function emailChangeEmail(input: {
+  to: string;
+  name: string;
+  url: string;
+  validForMs: number;
+}) {
+  const minutes = Math.round(input.validForMs / 60_000);
+  return message(
+    'email_change',
+    input.to,
+    'Confirm your new email for shipLua',
+    `Confirm your new email, ${input.name}`,
+    [
+      `Someone asked to move a shipLua account to ${input.to}. If it was you, confirm below. The link works once and expires in ${minutes} minutes.`,
+      'If you did not ask for this, ignore this email; nothing changes.',
+    ],
+    { label: 'Confirm new email', url: input.url },
+  );
+}
+
+/** Sent to the old address after a password or email change, so a takeover is noticed. */
+export function accountChangedEmail(input: {
+  to: string;
+  name: string;
+  change: 'password' | 'email';
+  newEmail?: string;
+  url: string;
+}) {
+  const what =
+    input.change === 'password'
+      ? 'The password for your shipLua account was changed.'
+      : `The email for your shipLua account was changed to ${input.newEmail ?? 'a new address'}. Emails will go there from now on.`;
+  return message(
+    'account_change',
+    input.to,
+    input.change === 'password'
+      ? 'Your shipLua password was changed'
+      : 'Your shipLua email was changed',
+    `Account change, ${input.name}`,
+    [
+      what,
+      `If this was not you, reset your password now and email support@shiplua.com so we can secure the account.`,
+    ],
+    { label: 'Reset password', url: input.url },
+  );
+}
+
 export function newSignInEmail(input: {
   to: string;
   name: string;
