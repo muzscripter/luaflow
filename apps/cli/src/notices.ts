@@ -20,6 +20,8 @@ export interface CliState {
   latestCli?: string;
   /** The plugin version the bridge last saw, e.g. "0.8.1". */
   pluginVersion?: string;
+  /** A CLI version the person chose to skip in the agent's update prompt. */
+  skippedCli?: string;
 }
 
 const file = (home: string) => join(home, 'state.json');
