@@ -94,6 +94,8 @@ export function AgentsDemo() {
       setAccepted(true);
       setDay(RUN_DAYS);
       setShown(SCRIPT.length);
+      // Replay still works: it steps through the run when the visitor asks for it.
+      setStarted(true);
       return;
     }
     const observer = new IntersectionObserver(
