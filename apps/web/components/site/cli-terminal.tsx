@@ -38,18 +38,18 @@ const tool = (name: string): Step => ({
     { text: '● ', tone: 'accent' },
     { text: name, tone: 'dim' },
   ],
-  wait: 700,
+  wait: 350,
 });
-const say = (text: string, wait = 900): Step => ({ kind: 'line', line: [{ text }], wait });
-const usage = (text: string): Step => ({ kind: 'line', line: [{ text, tone: 'dim' }], wait: 500 });
-const blank: Step = { kind: 'line', line: [], wait: 200 };
+const say = (text: string, wait = 500): Step => ({ kind: 'line', line: [{ text }], wait });
+const usage = (text: string): Step => ({ kind: 'line', line: [{ text, tone: 'dim' }], wait: 250 });
+const blank: Step = { kind: 'line', line: [], wait: 120 };
 
 const SCRIPT: Step[] = [
   { kind: 'type', text: 'How did last week’s update do?' },
   tool('get_release_impact'),
   say(
     'Update 41 lifted day 1 retention from 36.8% to 38.2%. Robux per daily player is up 11%, and the crash rate held at 0.3%.',
-    1100,
+    650,
   ),
   usage('Haiku 5.5 · 1,240 tokens · 12 credits used · 174 left this month'),
   blank,
@@ -58,14 +58,14 @@ const SCRIPT: Step[] = [
   tool('draft_event_plan'),
   say(
     'Players peak on Saturdays, so ship on Friday afternoon. I drafted a Halloween plan with three tasks. It waits in shipLua for your OK.',
-    1100,
+    650,
   ),
   usage('Haiku 5.5 · 2,860 tokens · 21 credits used · 153 left this month'),
   blank,
 ];
 
-const TYPE_MS = 38;
-const END_PAUSE_MS = 5000;
+const TYPE_MS = 18;
+const END_PAUSE_MS = 3500;
 
 /** Every line the script writes, for reduced motion and screen readers. */
 function finalLines(): Line[] {
@@ -122,13 +122,13 @@ export function CliTerminal() {
         setTyped(step.text.slice(0, n));
         if (n < step.text.length) later(TYPE_MS, tick);
         else
-          later(600, () => {
+          later(300, () => {
             setTyped('');
             setLines((current) => [...current, [{ text: '> ', tone: 'dim' }, { text: step.text }]]);
             run(index + 1);
           });
       };
-      later(900, tick);
+      later(450, tick);
     };
 
     const observer = new IntersectionObserver(

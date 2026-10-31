@@ -47,9 +47,13 @@ export function Alert({ className, variant = 'default', title, children, ...prop
       />
       <div className="min-w-0 [&_p]:my-0">
         {title ? (
-          <p className={cn('font-medium', variant === 'warning' ? 'text-status-warn' : 'text-fg')}>
+          // A div, not a p: prose wrappers add margins to every p, which pushed the title below
+          // the icon.
+          <div
+            className={cn('font-medium', variant === 'warning' ? 'text-status-warn' : 'text-fg')}
+          >
             {title}
-          </p>
+          </div>
         ) : null}
         <div className={cn(title && 'mt-1')}>{children}</div>
       </div>

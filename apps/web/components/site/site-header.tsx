@@ -23,7 +23,6 @@ const PRIMARY = [
 const MORE = [
   { href: '/security', label: 'Security' },
   { href: '/research', label: 'Intelligence Lab' },
-  { href: '/research/robloxbench', label: 'RobloxBench' },
   { href: '/docs/ai-tools', label: 'AI, MCP and editors' },
   { href: '/roadmap', label: 'Roadmap' },
   { href: '/contact', label: 'Contact' },
@@ -31,9 +30,15 @@ const MORE = [
 
 const ALL = [...PRIMARY, ...MORE];
 
-function linkActive(pathname: string, href: string): boolean {
+function matches(pathname: string, href: string): boolean {
   if (href.includes('#')) return false;
   return pathname === href || pathname.startsWith(href + '/');
+}
+
+/** Only the most specific matching item is active, so /docs/ai-tools never lights up Docs too. */
+function linkActive(pathname: string, href: string): boolean {
+  if (!matches(pathname, href)) return false;
+  return !ALL.some((item) => item.href.length > href.length && matches(pathname, item.href));
 }
 
 /** One box for every desktop nav item, link or the More trigger, so labels share a baseline. */

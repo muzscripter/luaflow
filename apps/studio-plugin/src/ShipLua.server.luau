@@ -77,9 +77,50 @@ if plugin:GetSetting(SETTING_OPENED) ~= true then
 	widget.Enabled = true
 end
 
+-- One chat, like Claude in Studio: a top bar (Agents, the chat's title, settings, New), a quiet
+-- line with the game, the messages, and the input bar pinned at the bottom. Signed out, the
+-- messages area fills the panel.
+local TOP_HEIGHT = 36
+local CONTEXT_HEIGHT = 20
+local INPUT_HEIGHT = 84
+
+local root = Instance.new("Frame")
+root.Size = UDim2.fromScale(1, 1)
+root.BackgroundColor3 = Ui.C.bg
+root.BorderSizePixel = 0
+root.Parent = widget
+
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, TOP_HEIGHT)
+topBar.BackgroundTransparency = 1
+topBar.Parent = root
+do
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = topBar
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.Parent = topBar
+end
+
+local contextLine = Instance.new("TextLabel")
+contextLine.Position = UDim2.new(0, 10, 0, TOP_HEIGHT)
+contextLine.Size = UDim2.new(1, -20, 0, CONTEXT_HEIGHT)
+contextLine.BackgroundTransparency = 1
+contextLine.TextXAlignment = Enum.TextXAlignment.Left
+contextLine.TextTruncate = Enum.TextTruncate.AtEnd
+contextLine.TextSize = 12
+contextLine.Font = Enum.Font.Gotham
+contextLine.Text = ""
+contextLine.Parent = root
+
 local body = Instance.new("ScrollingFrame")
 body.Size = UDim2.fromScale(1, 1)
-body.BackgroundColor3 = Ui.C.bg
+body.BackgroundTransparency = 1
 body.BorderSizePixel = 0
 body.ScrollBarThickness = 6
 body.ScrollBarImageColor3 = Ui.C.lineStrong
@@ -91,12 +132,98 @@ layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Padding = UDim.new(0, 10)
 layout.Parent = body
 local padding = Instance.new("UIPadding")
-padding.PaddingLeft = UDim.new(0, 12)
-padding.PaddingRight = UDim.new(0, 16)
-padding.PaddingTop = UDim.new(0, 12)
+padding.PaddingLeft = UDim.new(0, 10)
+padding.PaddingRight = UDim.new(0, 14)
+padding.PaddingTop = UDim.new(0, 10)
 padding.PaddingBottom = UDim.new(0, 12)
 padding.Parent = body
-body.Parent = widget
+body.Parent = root
+
+-- The input bar keeps its instances across redraws, so a half-typed message is never lost.
+local inputBar = Instance.new("Frame")
+inputBar.AnchorPoint = Vector2.new(0, 1)
+inputBar.Position = UDim2.fromScale(0, 1)
+inputBar.Size = UDim2.new(1, 0, 0, INPUT_HEIGHT)
+inputBar.BackgroundTransparency = 1
+inputBar.Parent = root
+
+local inputField = Instance.new("Frame")
+inputField.Position = UDim2.new(0, 8, 0, 4)
+inputField.Size = UDim2.new(1, -16, 0, 52)
+inputField.BorderSizePixel = 0
+inputField.Parent = inputBar
+do
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0, 6)
+	round.Parent = inputField
+end
+
+local inputBox = Instance.new("TextBox")
+inputBox.Position = UDim2.new(0, 10, 0, 6)
+inputBox.Size = UDim2.new(1, -46, 1, -12)
+inputBox.BackgroundTransparency = 1
+inputBox.ClearTextOnFocus = false
+inputBox.MultiLine = false
+inputBox.TextWrapped = true
+inputBox.TextXAlignment = Enum.TextXAlignment.Left
+inputBox.TextYAlignment = Enum.TextYAlignment.Top
+inputBox.PlaceholderText = "Ask shipLua, or type / for commands"
+inputBox.Text = ""
+inputBox.TextSize = 14
+inputBox.Font = Enum.Font.Gotham
+inputBox.Parent = inputField
+
+local sendButton = Instance.new("TextButton")
+sendButton.AnchorPoint = Vector2.new(1, 0.5)
+sendButton.Position = UDim2.new(1, -8, 0.5, 0)
+sendButton.Size = UDim2.new(0, 24, 0, 24)
+sendButton.Text = "↑"
+sendButton.TextSize = 14
+sendButton.Font = Enum.Font.GothamBold
+sendButton.BorderSizePixel = 0
+sendButton.AutoButtonColor = true
+sendButton.Parent = inputField
+do
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = sendButton
+end
+
+local inputHint = Instance.new("TextLabel")
+inputHint.Position = UDim2.new(0, 10, 0, 60)
+inputHint.Size = UDim2.new(1, -20, 0, 18)
+inputHint.BackgroundTransparency = 1
+inputHint.TextXAlignment = Enum.TextXAlignment.Left
+inputHint.TextTruncate = Enum.TextTruncate.AtEnd
+inputHint.TextSize = 12
+inputHint.Font = Enum.Font.Gotham
+inputHint.Text = ""
+inputHint.Parent = inputBar
+
+-- Colours of the parts that live across redraws; called on start and when the theme changes.
+local function paintChrome()
+	root.BackgroundColor3 = Ui.C.bg
+	body.ScrollBarImageColor3 = Ui.C.lineStrong
+	contextLine.TextColor3 = Ui.C.fg2
+	inputField.BackgroundColor3 = Ui.C.input
+	inputBox.TextColor3 = Ui.C.fg
+	inputBox.PlaceholderColor3 = Ui.C.fg3
+	sendButton.BackgroundColor3 = Ui.C.brand
+	sendButton.TextColor3 = Ui.C.onBrand
+	inputHint.TextColor3 = Ui.C.fg2
+end
+paintChrome()
+
+-- Shows the top bar and input bar only when signed in; signed out the messages fill the panel.
+local function layoutChrome(chat: boolean)
+	topBar.Visible = chat
+	contextLine.Visible = chat
+	inputBar.Visible = chat
+	local top = if chat then TOP_HEIGHT + CONTEXT_HEIGHT else 0
+	local bottom = if chat then INPUT_HEIGHT else 0
+	body.Position = UDim2.new(0, 0, 0, top)
+	body.Size = UDim2.new(1, 0, 1, -(top + bottom))
+end
 
 -- ───────────── State ─────────────
 
@@ -113,7 +240,8 @@ type Link = {
 
 local link: Link? = nil
 local view = "loading" -- loading | signedOut | pairing | home
-local tab = "check" -- check | ask | fix | grow | agent
+local tab = "home" -- home | check | ask | fix | grow | agent | assistant | settings | help
+local lastQuestion: string? = nil
 local growTab = "funnels" -- funnels | tests
 local busy = false
 local status: string? = nil
@@ -1330,59 +1458,255 @@ local function openFunnels()
 	render()
 end
 
+-- What each command and starter chip opens. "home" is the welcome message only.
+local SECTIONS: { [string]: string } = {
+	home = "",
+	check = "Check this place",
+	fix = "Fix problems",
+	grow = "Set up funnels",
+	tests = "Draft an A/B test",
+	ask = "Ask about my game",
+	assistant = "",
+	agent = "Agents and AI tools",
+	settings = "Settings",
+	help = "Commands",
+}
+
+local COMMANDS = {
+	{ name = "/check", tab = "check", detail = "Check this place for bugs that lose data or money" },
+	{ name = "/fix", tab = "fix", detail = "Fix a crash or metric drop shipLua measured" },
+	{ name = "/funnels", tab = "grow", detail = "Set up funnels" },
+	{ name = "/abtest", tab = "tests", detail = "Draft an A/B test" },
+	{ name = "/ask", tab = "ask", detail = "Plan an update, read feedback, earn more" },
+	{ name = "/agents", tab = "agent", detail = "Your AI tools and changes waiting for you" },
+	{ name = "/settings", tab = "settings", detail = "Your key, AI review, sign out" },
+	{ name = "/help", tab = "help", detail = "This list" },
+}
+
+local function open(section: string)
+	if section == "tests" then
+		tab = "grow"
+		growTab = "tests"
+	elseif section == "grow" then
+		tab = "grow"
+		growTab = "funnels"
+	else
+		tab = section
+	end
+	errorText = nil
+	render()
+end
+
+-- What the person typed in the input bar: a /command, or a question for the assistant.
+local function submit(raw: string)
+	local text = string.gsub(raw, "^%s+", "")
+	text = string.gsub(text, "%s+$", "")
+	if text == "" then
+		return
+	end
+	if string.sub(text, 1, 1) ~= "/" and (if assistant.key ~= "" then assistant.busy else busy) then
+		-- Still answering the last message: keep what they typed so they can send it after.
+		setError("Still working on your last message. Send this one when it finishes.")
+		return
+	end
+	inputBox.Text = ""
+	errorText = nil
+	if string.sub(text, 1, 1) == "/" then
+		local name = string.lower(string.match(text, "^(/%S+)") or text)
+		for _, command in COMMANDS do
+			if command.name == name then
+				open(command.tab)
+				return
+			end
+		end
+		open("help")
+		return
+	end
+	local current = link
+	if not current then
+		return
+	end
+	if assistant.key ~= "" then
+		tab = "assistant"
+		render()
+		task.spawn(function()
+			assistant:send(text)
+		end)
+	elseif string.find(string.lower(text), "funnel", 1, true) then
+		-- Funnels are set up here, not described: open the setup flow.
+		openFunnels()
+	elseif current.canAsk and #text >= 3 then
+		tab = "ask"
+		lastQuestion = text
+		render()
+		task.spawn(ask, "QUESTION", text)
+	else
+		errorText = "Your role cannot ask the assistant. Ask an owner or admin."
+		render()
+	end
+end
+
+inputBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		submit(inputBox.Text)
+	end
+end)
+sendButton.Activated:Connect(function()
+	submit(inputBox.Text)
+end)
+
+local function renderTopBar(current: Link)
+	Ui.clear(topBar)
+	local waiting = agent:waiting()
+	local agents = Ui.button(topBar, if waiting > 0 then "Agents " .. waiting else "Agents", function()
+		open(if tab == "agent" then "home" else "agent")
+	end, { width = 64, primary = tab == "agent" })
+	agents.TextSize = 13
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, -190, 0, 20)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.TextSize = 13
+	title.Font = Enum.Font.GothamMedium
+	title.TextColor3 = Ui.C.fg
+	title.Text = if SECTIONS[tab] and SECTIONS[tab] ~= "" then SECTIONS[tab] elseif tab == "assistant" then "Chat" else "New chat"
+	title.LayoutOrder = 2
+	title.Parent = topBar
+	local settingsButton = Ui.button(topBar, "⚙", function()
+		open(if tab == "settings" then "home" else "settings")
+	end, { width = 28 })
+	settingsButton.LayoutOrder = 3
+	local newButton = Ui.button(topBar, "New", function()
+		if not assistant.busy then
+			assistant:reset()
+		end
+		answer = nil
+		lastQuestion = nil
+		open("home")
+	end, { width = 52, primary = true })
+	newButton.LayoutOrder = 4
+	agents.LayoutOrder = 1
+	contextLine.Text = "● " .. current.project.name .. " · " .. current.org.name .. " · " .. current.user.displayName
+	inputHint.Text = (if assistant.key ~= "" then "Your key · " .. assistant.model else "shipLua") .. "  ·  / for commands  ·  Enter to send"
+end
+
+local function welcome(current: Link)
+	local reply = Ui.list(body, 6)
+	Ui.text(reply, "Hi " .. current.user.displayName .. ". I can check this place, fix what I find, and set up funnels and A/B tests. What should we do?", { size = 13 })
+	local chips = Ui.chips(reply)
+	for _, item in { { "Check this place", "check" }, { "Fix problems", "fix" }, { "Set up funnels", "grow" }, { "Draft an A/B test", "tests" }, { "Ask about my game", "ask" } } do
+		Ui.chip(chips, item[1], function()
+			open(item[2])
+		end)
+	end
+end
+
+local function renderCheck(current: Link)
+	if not current.canAudit then
+		Ui.text(body, "Your role can view results but not run checks. Ask an owner or admin.", { dim = true })
+		return
+	end
+	if not report and not busy then
+		Ui.text(body, "I read the scripts and remotes in the open place. Nothing is changed, and the source is not kept after the check.", { size = 13 })
+		Ui.button(body, "Check this place", runAudit, { primary = true, width = 140 })
+	end
+	if status then
+		if busy then
+			Ui.progress(body, status)
+		else
+			Ui.step(body, status)
+		end
+	end
+	if report then
+		renderReport(body)
+		Ui.button(body, "Check again", runAudit, { width = 110 })
+	end
+end
+
+local function renderAsk(current: Link)
+	if not current.canAsk then
+		Ui.text(body, "Your role cannot ask the assistant. Ask an owner or admin.", { dim = true })
+		return
+	end
+	if not answer and not busy then
+		Ui.text(body, "Ask anything below, or pick one:", { size = 13 })
+		local chips = Ui.chips(body)
+		for _, item in TASKS do
+			Ui.chip(chips, item.label, function()
+				lastQuestion = item.label
+				task.spawn(ask, item.id)
+			end)
+		end
+	end
+	if status then
+		if busy then
+			Ui.progress(body, status)
+		else
+			Ui.step(body, status)
+		end
+	end
+	if answer then
+		renderAnswer(body)
+	end
+	Ui.text(body, "For a full update plan with the best time to ship, open Update plans for this game on the shipLua website.", { size = 11, dim = true })
+end
+
+local function renderSettings(current: Link)
+	assistant:renderSettings(body)
+	if current.canReview then
+		local card = Ui.card(body)
+		Ui.text(card, "AI review of scripts", { bold = true })
+		Ui.text(card, "When on, a check also sends the riskiest server scripts to Claude with secrets masked, kept encrypted until the review ends, then erased.", { size = 12, dim = true })
+		Ui.button(card, if aiReview then "AI review: on" else "AI review: off", function()
+			aiReview = not aiReview
+			plugin:SetSetting(SETTING_AI_REVIEW, aiReview)
+			render()
+		end, { primary = aiReview, width = 120 })
+	end
+	local card = Ui.card(body)
+	Ui.text(card, "Full history, team and settings", { bold = true })
+	Ui.copyable(card, current.dashboardUrl)
+	local actions = Ui.row(card)
+	Ui.button(actions, "Take the tour", function()
+		tour:start()
+	end, { width = 110 })
+	Ui.button(actions, "Install help", openHelp, { width = 110 })
+	Ui.button(actions, "Sign out of this Studio", signOut, { width = 170, danger = true })
+end
+
+local function renderHelp()
+	Ui.text(body, "Type one of these in the box below:", { size = 13 })
+	local card = Ui.card(body)
+	for _, command in COMMANDS do
+		local row = Ui.row(card)
+		local name = Ui.text(row, command.name, { mono = true, size = 12, color = Ui.C.accent })
+		name.Size = UDim2.new(0, 80, 0, 0)
+		local detail = Ui.text(row, command.detail, { size = 12 })
+		detail.Size = UDim2.new(1, -90, 0, 0)
+	end
+	-- What the shipLua CLI needs, and fixes for what usually goes wrong.
+	Ui.button(body, "Install help", openHelp)
+end
+
 local function renderHome()
 	local current = link :: Link
-	Ui.header(body, current.project.name, current.org.name .. " · " .. current.user.displayName)
+	renderTopBar(current)
 	renderPlaceStatus()
-
-	local waiting = agent:waiting()
-	Ui.tabs(body, {
-		{ id = "check", label = "Check" },
-		{ id = "ask", label = "Ask" },
-		{ id = "fix", label = "Fix" },
-		{ id = "grow", label = "Grow" },
-		{ id = "agent", label = if waiting > 0 then "Agent " .. waiting else "Agent" },
-	}, tab, function(id)
-		tab = id
-		errorText = nil
-		render()
-	end)
-
+	if tab == "home" then
+		welcome(current)
+		return
+	end
+	-- The command or chip that opened this section, shown as the person's own message.
+	local said = if tab == "ask" and lastQuestion then lastQuestion elseif tab == "grow" and growTab == "tests" then SECTIONS.tests else SECTIONS[tab]
+	if said and said ~= "" then
+		Ui.bubble(body, "user", said)
+	end
 	if tab == "check" then
-		if not current.canAudit then
-			Ui.text(body, "Your role can view results but not run checks. Ask an owner or admin.", { dim = true })
-		else
-			Ui.button(body, if busy then "Working…" else "Check this place", runAudit, { primary = true })
-			Ui.text(body, "Reads scripts and remotes from the open place. Nothing is changed, and the source is not kept after the check.", { size = 12, dim = true })
-			if current.canReview then
-				Ui.button(body, if aiReview then "AI review: on" else "AI review: off", function()
-					aiReview = not aiReview
-					plugin:SetSetting(SETTING_AI_REVIEW, aiReview)
-					render()
-				end, { primary = aiReview })
-				Ui.text(body, "When on, the riskiest server scripts are also sent to Claude with secrets masked, kept encrypted until the review ends, then erased.", { size = 12, dim = true })
-			end
-		end
-		if status then
-			if busy then
-				Ui.progress(body, status)
-			else
-				Ui.text(body, status, { dim = true })
-			end
-		end
-		if report then
-			renderReport(body)
-		end
+		renderCheck(current)
 	elseif tab == "fix" then
 		renderFixes(current)
 	elseif tab == "grow" then
-		Ui.tabs(body, {
-			{ id = "funnels", label = "Funnels" },
-			{ id = "tests", label = "A/B tests" },
-		}, growTab, function(id)
-			growTab = id
-			render()
-		end)
 		guide:render(body)
 		if growTab == "tests" then
 			tests:render(body)
@@ -1390,54 +1714,28 @@ local function renderHome()
 			funnels:render(body)
 		end
 	elseif tab == "agent" then
-		assistant:render(body)
-		agent:render(body, Config.siteBase)
-	else
-		if not current.canAsk then
-			Ui.text(body, "Your role cannot ask the assistant. Ask an owner or admin.", { dim = true })
-		else
-			Ui.button(body, "Set up funnels", openFunnels, { primary = true })
-			for _, item in TASKS do
-				Ui.button(body, item.label, function()
-					task.spawn(ask, item.id)
-				end)
-			end
-			local box = Ui.input(body, "Or ask anything about your game…", true)
-			Ui.button(body, "Ask", function()
-				local question = box.Text
-				if string.find(string.lower(question), "funnel", 1, true) then
-					-- Funnels are set up here, not described: open the setup flow.
-					openFunnels()
-				elseif #question >= 3 then
-					task.spawn(ask, "QUESTION", question)
-				end
+		if #assistant.messages > 0 then
+			-- A change from the chat brought us here: the chat goes on after it is approved.
+			Ui.button(body, "← Back to the chat", function()
+				tab = "assistant"
+				render()
 			end)
 		end
-		if status then
-			if busy then
-				Ui.progress(body, status)
-			else
-				Ui.text(body, status, { dim = true })
-			end
-		end
-		if answer then
-			renderAnswer(body)
-		end
-		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update plans for this game on the shipLua website.", { size = 11, dim = true })
+		agent:render(body, Config.siteBase)
+	elseif tab == "assistant" then
+		assistant:render(body, true)
+	elseif tab == "settings" then
+		renderSettings(current)
+	elseif tab == "help" then
+		renderHelp()
+	else
+		renderAsk(current)
 	end
-
-	local footer = Ui.list(body, 4)
-	Ui.text(footer, "Full history, team and settings:", { size = 12, dim = true })
-	Ui.copyable(footer, current.dashboardUrl)
-	Ui.button(footer, "Sign out of this Studio", signOut)
-	Ui.button(footer, "Take the tour", function()
-		tour:start()
-	end)
-	Ui.button(footer, "Install help", openHelp)
 end
 
 render = function()
 	Ui.clear(body)
+	layoutChrome(view == "home" and link ~= nil and not tour.open)
 	if update then
 		renderUpdate()
 	end
@@ -1473,8 +1771,7 @@ end
 render()
 -- Light or dark: follow the Studio theme, like Studio's own panels.
 local themeConnection = Ui.onThemeChanged(function()
-	body.BackgroundColor3 = Ui.C.bg
-	body.ScrollBarImageColor3 = Ui.C.lineStrong
+	paintChrome()
 	render()
 end)
 plugin.Unloading:Connect(function()
