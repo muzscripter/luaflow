@@ -85,7 +85,7 @@ const EVENT_TEXT: Record<ApprovalTrailEntryDto['event'], string> = {
 function viaText(entry: ApprovalTrailEntryDto): string {
   if (entry.event === 'proposed') {
     return entry.via === 'agent'
-      ? ` by a shipLua agent acting for ${entry.actor}`
+      ? ` by an agent acting for ${entry.actor}`
       : ` by ${entry.actor}’s AI tool`;
   }
   return entry.via === 'always_allow'

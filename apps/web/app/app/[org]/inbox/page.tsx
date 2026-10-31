@@ -7,7 +7,7 @@ import { Suspense, useEffect, useRef } from 'react';
 import { FeatureHelp } from '@/components/app/feature-help';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
-import { PLUGIN_DOWNLOAD } from '@/components/app/update-notice';
+import { PLUGIN_DOWNLOAD } from '@/lib/system-status';
 import { ApprovalDetail } from '@/components/inbox/approval-detail';
 import { ListSection, ProposalRow, UpdateRow } from '@/components/inbox/inbox-rows';
 import { ListSkeleton, Message, MessageRow } from '@/components/inbox/message-parts';

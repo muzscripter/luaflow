@@ -197,23 +197,7 @@ export class SocialSignInService {
         await this.link(user.id, provider, profile, input.request, next);
         return this.signIn(user.id, input.request, next);
       }
-      try {
-        const issued = await this.identity.createLinkedAccount(
-          {
-            email: profile.email,
-            displayName: profile.name ?? profile.email.split('@')[0] ?? 'New member',
-            emailVerified: true,
-            identity: { provider, subject: profile.subject, label: profile.label },
-          },
-          input.request,
-        );
-        return { kind: 'signed_in', issued, next };
-      } catch (error) {
-        // Invite-only signup continues on the form so the user can supply a code.
-        if (!(error instanceof AppError) || error.code !== 'forbidden') {
-          throw this.conflictToSignInError(error, next);
-        }
-      }
+      // New accounts always finish on the form so they accept ToS + Data Use (and any invite).
     }
 
     // New identities must complete the signup form, including the invite gate.
@@ -254,6 +238,8 @@ export class SocialSignInService {
         emailVerified: false,
         identity: { provider: 'ROBLOX', subject: row.subject, label: row.label },
         accessCode: body.accessCode ?? null,
+        termsVersion: body.termsVersion,
+        dataUseVersion: body.dataUseVersion,
       },
       request,
     );

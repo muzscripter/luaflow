@@ -4,6 +4,9 @@ import { redactDeep, uuidv7 } from '@luaflow/security';
 
 export const AUDIT_ACTIONS = [
   'auth.signup',
+  'auth.policy.accepted',
+  'auth.ai_improvement.opted_in',
+  'auth.ai_improvement.opted_out',
   'auth.login.succeeded',
   'auth.login.failed',
   'auth.login.locked',
@@ -98,6 +101,10 @@ export const AUDIT_ACTIONS = [
   'agent.created',
   'agent.updated',
   'agent.deleted',
+  'agent.renamed',
+  'agent.message.sent',
+  'agents.stopped_all',
+  'agents.resumed',
   'agent_run.requested',
   'agent_run.finished',
   'agent_answer.rated',
