@@ -39,11 +39,11 @@ describe('legal documents', () => {
     expect(LEGAL_DRAFT_NOTICE).toMatch(/lawyer/);
   });
 
-  it('only links to shipLua pages, with balanced inline markup', () => {
+  it('only links to shipLua pages and shipLua addresses, with balanced inline markup', () => {
     for (const doc of [TERMS_OF_SERVICE, DATA_USE_POLICY, PRIVACY_POLICY]) {
       const text = legalDocumentMarkdown(doc);
       for (const [, href] of text.matchAll(/\]\(([^)]*)\)/g)) {
-        expect(href).toMatch(/^\/[a-z-]*$/);
+        expect(href).toMatch(/^(\/[a-z-]*|mailto:[a-z]+@shiplua\.com)$/);
       }
       for (const line of text.split('\n')) {
         expect((line.match(/\*\*/g) ?? []).length % 2).toBe(0);
