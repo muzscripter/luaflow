@@ -36,10 +36,11 @@ const TABS: Tab[] = [
         text: 'The biggest drop is between “Hatched a first pet” and “Joined a trade”: 58,100 to 22,900. Players who never open the trading board leave there. On mobile it is two menus deep.',
       },
       { from: 'you', text: 'Set up a test for a trade prompt after the first hatch.' },
-      { from: 'tool', name: 'draft_task', note: 'A/B test: trade prompt after first hatch' },
+      { from: 'tool', name: 'propose_experiment', note: 'Trade prompt after first hatch · 50/50' },
+      { from: 'tool', name: 'draft_task', note: 'Add the trade prompt behind the test' },
       {
         from: 'approve',
-        text: 'Drafted a task and an A/B test with half of new players. Nothing ships until you approve it.',
+        text: 'Drafted an A/B test with half of new players and a task to build it. Nothing ships until you approve it.',
       },
     ],
   },
@@ -49,19 +50,20 @@ const TABS: Tab[] = [
     where: 'Roblox Studio · Agent tab',
     lines: [
       { from: 'you', text: 'Check the scripts I have open for anything risky.' },
-      { from: 'tool', name: 'list_findings', note: 'ServerScriptService · 3 scripts' },
+      { from: 'tool', name: 'lint_place', note: 'ServerScriptService · 3 scripts' },
       {
         from: 'agent',
-        text: 'PurchaseHandler grants the item before ProcessReceipt returns. If the server stops in between, a player can lose Robux. Data saves look fine.',
+        text: 'PurchaseHandler returns PurchaseGranted before the grant and the save finish. If the server stops in between, a player pays and never gets the item. Data saves look fine.',
       },
       { from: 'you', text: 'Fix it.' },
+      { from: 'tool', name: 'propose_changes', note: 'PurchaseHandler · 1 change' },
       {
         from: 'agent',
-        text: 'Here is the change: grant the item, save, then return PurchaseGranted. It is one ChangeHistory step, so Ctrl+Z undoes it.',
+        text: 'The change grants the item, saves, and only then returns PurchaseGranted. It is one ChangeHistory step, so Ctrl+Z undoes it.',
       },
       {
         from: 'approve',
-        text: 'Purchase code always waits for a person. Review the diff, then Accept or Reject.',
+        text: 'Purchase code always waits for a person. Review the change, then Approve or Reject.',
       },
     ],
   },
