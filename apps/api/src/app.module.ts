@@ -53,6 +53,7 @@ import {
   AccountErasureService,
   IdentityService,
   MfaService,
+  PolicyService,
   RobloxSignIn,
   SocialSignInService,
   PasskeyService,
@@ -94,7 +95,7 @@ import {
   ProjectsService,
   type GameLookup,
 } from '@luaflow/projects';
-import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
+import { AgentTokenService, CliLoginService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
 import { InboxService, TrustService, postInboxNotice } from '@luaflow/trust';
@@ -128,6 +129,7 @@ import {
 } from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
+import { PolicyGuard } from './common/policy.guard.js';
 import { LiveEvents } from './common/live-events.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
@@ -151,6 +153,7 @@ import {
   MARKET_WATCH,
   LIVE_STATS,
   AGENT_TOKENS,
+  CLI_LOGIN,
   CLI_CHAT,
   AGENTS,
   CREDITS,
@@ -184,6 +187,7 @@ import {
   CONNECTIONS,
   DATABASE,
   IDENTITY,
+  POLICIES,
   SOCIAL,
   PASSKEYS,
   LOGGER,
@@ -485,6 +489,13 @@ class CoreModule {
               access,
               meter: credits,
               model,
+              roster: createModelRoster(
+                { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                deps.config.nodeEnv,
+                model,
+              ),
+              modelAccessForOrg: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
             });
             return { access, chat };
           },
@@ -501,14 +512,31 @@ class CoreModule {
             ),
         },
         {
+          provide: POLICIES,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new PolicyService(deps.db, audit, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              ...(deps.config.policyIpHashPepper
+                ? { ipHashPepper: deps.config.policyIpHashPepper }
+                : {}),
+            }),
+        },
+        {
           provide: IDENTITY,
-          inject: [AUDIT_LOG, MFA, ACCESS],
-          useFactory: (audit: AuditLogService, mfa: MfaService, access: AccessService) =>
+          inject: [AUDIT_LOG, MFA, ACCESS, POLICIES],
+          useFactory: (
+            audit: AuditLogService,
+            mfa: MfaService,
+            access: AccessService,
+            policies: PolicyService,
+          ) =>
             new IdentityService(deps.db, audit, {
               sessionTtlDays: deps.config.session.ttlDays,
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
               signupGate: access,
+              policies,
               loginAlerts: new MailLoginAlertNotifier(deps.mailer, deps.config.appUrl),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
@@ -928,6 +956,15 @@ class CoreModule {
             }),
         },
         {
+          provide: CLI_LOGIN,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new CliLoginService(deps.db, audit, orgs, {
+              webBaseUrl: deps.config.appUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
           provide: MCP,
           inject: [
             WORK,
@@ -1215,6 +1252,8 @@ class CoreModule {
             service = new AgentsService(deps.db, audit, orgs, {
               model,
               roster: createModelRoster(settings, deps.config.nodeEnv, model),
+              modelAccessForOrg: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               tools: buildTools(
                 {
                   work,
@@ -1307,6 +1346,7 @@ class CoreModule {
         AUDIT_LOG,
         SYSTEM_LOG,
         IDENTITY,
+        POLICIES,
         MFA,
         SOCIAL,
         PASSKEYS,
@@ -1340,6 +1380,7 @@ class CoreModule {
         MARKET_LOOKUP,
         LIVE_STATS,
         AGENT_TOKENS,
+        CLI_LOGIN,
         AGENTS,
         CREDITS,
         BILLING,
@@ -1402,6 +1443,7 @@ export class AppModule {
       ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_GUARD, useClass: PolicyGuard },
         { provide: APP_GUARD, useClass: GameAccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

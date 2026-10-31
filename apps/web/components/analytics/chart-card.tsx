@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { SoftGlow } from '@/components/ui/soft-glow';
 import { Skeleton } from '@/components/ui/misc';
 import { cn } from '@/lib/cn';
 
@@ -74,11 +75,9 @@ export function ChartSkeleton({
       className={cn('rounded-lg bg-surface p-4 hairline', className)}
     >
       <Skeleton className="h-3 w-32" />
-      <div
-        aria-hidden
-        className="mt-4 animate-pulse rounded-md bg-surface-3/60"
-        style={{ height }}
-      />
+      <div aria-hidden className="relative isolate mt-4 rounded-md" style={{ height }}>
+        <SoftGlow at="center" />
+      </div>
     </div>
   );
 }

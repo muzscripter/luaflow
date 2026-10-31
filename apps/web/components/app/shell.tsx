@@ -1,5 +1,6 @@
 'use client';
 
+import { CreditLimitPrompt } from '@/components/billing/credits-meter';
 import { PendingBetaNotice } from '@/components/billing/pending-beta-notice';
 import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
@@ -7,6 +8,7 @@ import { Dialog, Tooltip } from 'radix-ui';
 import { DialogOverlay } from '@/components/ui/dialog';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
+import { SetupBanner } from '@/components/app/setup-banner';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
 import { ReportProblemDialog } from '@/components/trust/report-problem';
 import { OnboardingTour } from './onboarding-tour';
@@ -28,8 +30,6 @@ import {
 } from './shell-layout';
 import { SidebarContents } from './sidebar';
 import { TopBar, TrailProvider } from './top-bar';
-import { MfaRequiredBanner } from './mfa-required-banner';
-import { VerifyEmailBanner } from './verify-banner';
 import { DesktopHint } from './desktop-hint';
 import { useRecentlyViewedRecorder } from '@/lib/use-recently-viewed';
 import { useReturnFocus } from '@/lib/use-return-focus';
@@ -79,8 +79,8 @@ function Frame({ children }: { children: ReactNode }) {
   const returnFocus = useReturnFocus(mobileOpen);
   const layout = useShellLayout();
   const agentAvailable = useAgentPanelAvailable();
-  // The AI workspace and inbox fill the panel exactly, so their composers stay in view.
-  const fill = /^\/app\/[^/]+\/(ai|inbox)$/.test(usePathname());
+  // The AI workspace, Agents and inbox fill the panel exactly, so their composers stay in view.
+  const fill = /^\/app\/[^/]+\/(ai|agents|inbox)$/.test(usePathname());
   const showAgent = agentAvailable && layout.aiOpen && !layout.focus;
   // Saved widths come from whatever screen they were set on: fit them to this one so the page
   // always keeps at least PAGE_MIN.
@@ -154,11 +154,11 @@ function Frame({ children }: { children: ReactNode }) {
         >
           <div aria-hidden className="app-aura" />
           <TopBar onOpenMenu={() => setMobileOpen(true)} />
+          <CreditLimitPrompt />
           {layout.focus ? null : (
             <>
               <PendingBetaNotice />
-              <VerifyEmailBanner />
-              <MfaRequiredBanner />
+              <SetupBanner />
               <AnnouncementBanner />
               <DesktopHint />
             </>

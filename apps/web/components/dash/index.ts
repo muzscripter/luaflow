@@ -9,8 +9,7 @@ export { Skeleton } from './skeleton';
 export { Hint } from './hint';
 
 export { CardSeparator, DashCard } from './card';
-export { Kpi, KpiRow, TENTATIVE_HINT, type KpiProps } from './kpi';
-export { MetricCard, type MetricCardProps, type MetricPercentile } from './metric-card';
+export { Kpi, KpiRow, TENTATIVE_HINT, type KpiPercentile, type KpiProps } from './kpi';
 export { DeltaBadge, type DeltaBadgeProps } from './delta-badge';
 export {
   type Better,

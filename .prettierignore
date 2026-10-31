@@ -4,5 +4,4 @@ coverage
 pnpm-lock.yaml
 **/generated/**
 **/migrations/**
-# Design mockups from another tool; not code we format.
-docs/agents-brain/design
+docs/agents-brain/design/

@@ -31,6 +31,10 @@ export const SignupRequestSchema = z
     displayName: DisplayNameSchema,
     /** An invite or referral code; required while sign-up is invite-only. */
     accessCode: AccessCodeSchema.optional(),
+    /** Current Terms of Service version the member accepts (from GET /auth/policies/current). */
+    termsVersion: z.string().trim().min(1).max(32),
+    /** Current Data Use Policy version the member accepts. */
+    dataUseVersion: z.string().trim().min(1).max(32),
   })
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
@@ -64,6 +68,8 @@ export const UserDtoSchema = z.object({
   startWith: z.string().nullable(),
   productNews: z.boolean(),
   onboarded: z.boolean(),
+  /** Separate from ToS: member opted in to AI-improvement data use. Default false. */
+  aiImprovementOptIn: z.boolean(),
 });
 export type UserDto = z.infer<typeof UserDtoSchema>;
 
@@ -81,6 +87,16 @@ export const AuthResponseSchema = z.object({
    * required before privileged workspace actions. Named apart from login's `mfaRequired`.
    */
   privilegedMfaRequired: z.boolean().optional(),
+  /**
+   * On /auth/me only: this server blocks studio data for owners and admins until two-step is on
+   * (their requests fail with `mfa_required`), so the web app can skip those calls.
+   */
+  privilegedMfaEnforced: z.boolean().optional(),
+  /**
+   * On /auth/me only: true when Terms or Data Use Policy version changed since last acceptance.
+   * The app should send the member to re-accept before normal use.
+   */
+  needsPolicyAcceptance: z.boolean().optional(),
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
@@ -203,6 +219,8 @@ export const FinishSignupRequestSchema = z
     email: EmailSchema,
     displayName: DisplayNameSchema,
     accessCode: AccessCodeSchema.optional(),
+    termsVersion: z.string().trim().min(1).max(32),
+    dataUseVersion: z.string().trim().min(1).max(32),
   })
   .strict();
 export type FinishSignupRequest = z.infer<typeof FinishSignupRequestSchema>;

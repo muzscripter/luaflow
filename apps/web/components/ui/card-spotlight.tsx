@@ -7,9 +7,7 @@
  * - Colours come from theme tokens (bg-surface, border-line, --spotlight) instead of bg-black and
  *   neutral-800, because this project replaces Tailwind's palette and the card has to work in
  *   light mode too.
- * - The source fills the spotlight with an animated dot canvas (three.js). That read as grain on
- *   the dashboard, so the spotlight is a plain soft glow that follows the pointer, with a faint
- *   ring at the edge. No canvas, nothing to load, and reduced motion only drops the fade.
+ * - The source's dot canvas is dropped: the hover is a soft spotlight only.
  * - Keyboard focus inside the card lights it like a hover.
  */
 
@@ -37,11 +35,11 @@ export const CardSpotlight = ({
     mouseY.set(clientY - top);
   }
 
-  const glow = useMotionTemplate`
+  const maskImage = useMotionTemplate`
             radial-gradient(
               ${radius}px circle at ${mouseX}px ${mouseY}px,
-              ${color},
-              transparent 70%
+              white,
+              transparent 80%
             )
           `;
   return (
@@ -54,10 +52,12 @@ export const CardSpotlight = ({
       {...props}
     >
       <motion.div
-        aria-hidden
-        className="pointer-events-none absolute -inset-px z-0 rounded-[inherit] opacity-0 transition duration-300 motion-reduce:transition-none group-hover/spotlight:opacity-100 group-focus-within/spotlight:opacity-100"
-        style={{ backgroundImage: glow }}
-      />
+        className="pointer-events-none absolute -inset-px z-0 rounded-[inherit] opacity-0 transition duration-300 group-hover/spotlight:opacity-100"
+        style={{
+          backgroundColor: color,
+          maskImage,
+        }}
+      ></motion.div>
       {children}
     </div>
   );

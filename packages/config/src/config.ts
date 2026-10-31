@@ -63,6 +63,8 @@ const EnvSchema = z.object({
     .min(1)
     .max(24 * 30)
     .default(24 * 7),
+  // Optional pepper mixed into SHA-256 of client IPs on policy-acceptance proof rows.
+  POLICY_IP_HASH_PEPPER: z.string().max(128).optional(),
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
   /** BullMQ jobs each worker process runs at once, across every queue. Keep low on Starter. */
@@ -273,6 +275,8 @@ export interface AppConfig {
   redisUrl: string | undefined;
   webOrigins: readonly string[];
   session: { cookieSecure: boolean; ttlDays: number; idleTimeoutHours: number };
+  /** Pepper for hashing client IPs on policy-acceptance rows (never log this). */
+  policyIpHashPepper: string | undefined;
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
   /** Max concurrent BullMQ jobs per worker process (each queue shares this cap). */
   workerConcurrency: number;
@@ -531,6 +535,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       ttlDays: env.SESSION_TTL_DAYS,
       idleTimeoutHours: env.SESSION_IDLE_TIMEOUT_HOURS,
     },
+    policyIpHashPepper: env.POLICY_IP_HASH_PEPPER,
     rateLimits: {
       loginPerMinute: env.LOGIN_RATE_LIMIT_PER_MINUTE,
       globalPerMinute: env.GLOBAL_RATE_LIMIT_PER_MINUTE,

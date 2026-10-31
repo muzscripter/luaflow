@@ -15,6 +15,7 @@ import { Field, Select } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatStudioCode } from '@/lib/studio';
 import { keys, useMe, useOrgs } from '@/lib/queries';
+import { errorMessage } from '@/lib/api-errors';
 
 /** Select value for "add the open game as a new experience". */
 const ADD_NEW = 'add-new';
@@ -97,12 +98,7 @@ export function ConnectStudio() {
     }
   }
 
-  const lookupError =
-    pairing.error instanceof ApiError
-      ? pairing.error.body.message
-      : pairing.error
-        ? 'Something went wrong.'
-        : null;
+  const lookupError = pairing.error ? errorMessage(pairing.error) : null;
   const actionError =
     approve.error instanceof ApiError
       ? approve.error.body.message

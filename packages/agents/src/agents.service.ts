@@ -15,6 +15,9 @@ import {
   type StartConversationRequest,
   type UpdateConversationRequest,
   type AgentDto,
+  type AgentTeamDto,
+  type CreateTeamAgentRequest,
+  type UpdateTeamAgentRequest,
   type AgentRunDetailDto,
   type AgentRunDto,
   type AgentRunListQuery,
@@ -48,8 +51,26 @@ import { citeStructured, resolveCitations } from './citations.js';
 import { contextWindowFor } from './context-window.js';
 import { CONVERSATION_FINISH_TOOL_SPEC, type AgentModel } from './model-port.js';
 import { ModelRoster } from './model-roster.js';
+import { planAllowsModel, type HostedModelAccess } from './model-access.js';
 import { buildConversationPrompt, buildPrompt, type GameMemoryLine } from './prompt.js';
-import { clip, runAgentLoop, type RunnerCaps, type RunnerTool, type StepRecord } from './runner.js';
+import {
+  STOPPED_MESSAGE,
+  clip,
+  runAgentLoop,
+  type RunnerCaps,
+  type RunnerTool,
+  type StepRecord,
+} from './runner.js';
+import {
+  BRAIN_DEFAULTS,
+  MAX_AGENT_HOPS,
+  MAX_MESSAGES_PER_ANSWER,
+  MAX_TEAMMATES_IN_PROMPT,
+  MESSAGE_AGENT_TOOL,
+  MessageAgentInputSchema,
+  messageAgentInputSchema,
+  teamPreview,
+} from './team.js';
 import { dueBefore } from './schedules.js';
 
 /** Policy enforcement point (OrgsService in the API, PolicyAuthorizer in the worker). */
@@ -83,6 +104,11 @@ export interface AgentsServiceOptions {
   model: AgentModel | null;
   /** Models members may pick per conversation; defaults to just `model`. */
   roster?: ModelRoster;
+  /**
+   * The studio's hosted-model entitlement (effective plan, staff/beta exemption), read again when
+   * queued work starts. Required: there is no silent fallback to Free when it is missing or fails.
+   */
+  modelAccessForOrg: (orgId: string) => Promise<HostedModelAccess>;
   /** The shared tool set (same as the MCP server). */
   tools: Tool[];
   scheduler: AgentScheduler;
@@ -131,6 +157,9 @@ export interface AgentMeter {
   ): Promise<void>;
 }
 
+/** Agents per studio on the Agents page, temporary ones included. */
+const MAX_TEAM_AGENTS = 50;
+
 const meterPurpose = (run: { conversationId: string | null }) =>
   run.conversationId ? ('conversation' as const) : ('agent_run' as const);
 
@@ -177,6 +206,7 @@ export class AgentsService {
   private readonly clock: () => Date;
   private readonly model: AgentModel | null;
   private readonly roster: ModelRoster;
+  private readonly modelAccessForOrg: (orgId: string) => Promise<HostedModelAccess>;
   private readonly tools: Tool[];
   private readonly scheduler: AgentScheduler;
   private readonly drafts: AgentDrafts;
@@ -192,6 +222,7 @@ export class AgentsService {
     private readonly authorizer: AgentsAuthorizer,
     options: AgentsServiceOptions,
   ) {
+    this.modelAccessForOrg = options.modelAccessForOrg;
     this.clock = options.clock ?? (() => new Date());
     this.model = options.model;
     this.roster =
@@ -221,21 +252,69 @@ export class AgentsService {
   /** The models a member may pick, as configured on this server. */
   async models(ctx: MembershipContext): Promise<AiModelsDto> {
     await this.authorizer.assertAllowed(ctx, 'agent.read');
-    const serverDefault = this.roster.defaultId;
-    const picked = await this.memberDefaultModel(ctx);
-    const defaultModel = picked ?? serverDefault;
+    const orgId = ctx.org.id;
+    const available = await this.allowedModels(orgId);
+    const serverDefault = available.find((m) => m.isDefault)?.id ?? available[0]?.id ?? null;
+    const saved = await this.savedDefaultModel(ctx);
+    const defaultModel = available.some((m) => m.id === saved) ? saved : serverDefault;
     return {
       provider: this.provider,
       defaultModel,
       serverDefaultModel: serverDefault,
-      models: this.roster
-        .options()
-        .map((option) => ({ ...option, isDefault: option.id === defaultModel })),
+      models: available.map((option) => ({ ...option, isDefault: option.id === defaultModel })),
+      planNotice: await this.planNotice(ctx, available, saved),
     };
+  }
+
+  /**
+   * Tells the member, before their next run, when the plan moves their saved default, one of
+   * their conversations or the studio's scheduled agents to another model. Null when nothing moves.
+   */
+  private async planNotice(
+    ctx: MembershipContext,
+    available: { id: string; label: string; isDefault: boolean }[],
+    saved: string | null,
+  ): Promise<string | null> {
+    const orgId = ctx.org.id;
+    const fallback = available.find((m) => m.isDefault) ?? available[0];
+    if (!fallback) return null;
+    const blocked = this.roster
+      .options()
+      .filter((m) => !available.some((a) => a.id === m.id))
+      .map((m) => m.id);
+    if (blocked.length === 0) return null;
+    const label = (id: string) => this.roster.options().find((m) => m.id === id)?.label ?? id;
+    const moved: string[] = [];
+    if (saved && blocked.includes(saved)) moved.push(`your saved default (${label(saved)})`);
+    const conversations = await withTenant(this.db, orgId, (tx) =>
+      tx.conversation.count({
+        where: { orgId, userId: ctx.membership.userId, model: { in: blocked } },
+      }),
+    );
+    if (conversations > 0) {
+      moved.push(
+        conversations === 1
+          ? 'one of your conversations'
+          : `${conversations} of your conversations`,
+      );
+    }
+    const serverDefault = this.roster.defaultId;
+    if (serverDefault && blocked.includes(serverDefault)) moved.push('scheduled agents');
+    if (moved.length === 0) return null;
+    const included = available.map((m) => m.label).join(' and ');
+    return `Your plan includes ${included}. From the next run, ${moved.join(', ')} will use ${fallback.label} instead.`;
   }
 
   /** The member's own default model in this studio, when it is still on the allow-list. */
   private async memberDefaultModel(ctx: MembershipContext): Promise<string | null> {
+    const model = await this.savedDefaultModel(ctx);
+    return model && (await this.allowedModels(ctx.org.id)).some((m) => m.id === model)
+      ? model
+      : null;
+  }
+
+  /** The member's saved default, if the server still runs it (whatever the plan allows). */
+  private async savedDefaultModel(ctx: MembershipContext): Promise<string | null> {
     const orgId = ctx.org.id;
     const row = await withTenant(this.db, orgId, (tx) =>
       tx.memberPreference.findUnique({
@@ -389,6 +468,10 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
     const orgId = ctx.org.id;
     await withTenant(this.db, orgId, async (tx) => {
+      // Its chats go with it; docs and tasks they made stay and only lose the link back.
+      const chats = { orgId, conversation: { agentId } };
+      await tx.doc.updateMany({ where: chats, data: { conversationId: null } });
+      await tx.task.updateMany({ where: chats, data: { conversationId: null } });
       const { count } = await tx.agent.deleteMany({
         where: { orgId, id: agentId, ...optionalGameWhere(ctx) },
       });
@@ -532,6 +615,10 @@ export class AgentsService {
     if (!run) {
       return; // already finished or deleted
     }
+    if (await this.isStopped(orgId)) {
+      await this.finish(orgId, run, { status: 'FAILED', errorMessage: STOPPED_MESSAGE });
+      return;
+    }
     let thinkingEffort: 'low' | 'medium' | 'high' | 'max' | undefined;
     if (run.conversationId) {
       const picked = await withTenant(this.db, orgId, (tx) =>
@@ -545,6 +632,19 @@ export class AgentsService {
       if (effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'max') {
         thinkingEffort = effort;
       }
+    }
+    let allowed: Awaited<ReturnType<AgentsService['allowedModels']>>;
+    try {
+      allowed = await this.allowedModels(orgId);
+    } catch (error) {
+      // Never run on a guessed plan: retry, and fail the run only on the last attempt.
+      const message = error instanceof AppError ? error.message : FAILED_UNEXPECTEDLY;
+      if (!options.lastAttempt) throw new ModelUnavailableError(message);
+      await this.finish(orgId, run, { status: 'FAILED', errorMessage: message });
+      return;
+    }
+    if (!allowed.some((m) => m.id === model?.model)) {
+      model = allowed[0] ? this.roster.modelFor(allowed[0].id) : null;
     }
     if (!model) {
       await this.finish(orgId, run, { status: 'FAILED', errorMessage: NOT_SET_UP });
@@ -618,7 +718,33 @@ export class AgentsService {
       run: (args) => tool.run(caller, args),
       ...(tool.draft ? {} : { cite: citeStructured }),
     }));
-    const actions = new Map(offered.map((tool) => [tool.name, tool.action] as const));
+    const actions = new Map<string, Action>(offered.map((tool) => [tool.name, tool.action]));
+    // On the Agents page an Agent can message its teammates, which starts their answer as the
+    // same member. Capped per answer and per chain so two Agents can't ping-pong forever.
+    const team = turn && agent ? await this.teammates(ctx, agent.id) : [];
+    if (turn && agent && team.length > 0 && turn.hops < MAX_AGENT_HOPS) {
+      let sent = 0;
+      tools.push({
+        name: MESSAGE_AGENT_TOOL,
+        description:
+          'Send a short message to another Agent in this studio. It answers in its own chat, which the member can open. Use it to hand off work that fits that Agent better.',
+        inputSchema: messageAgentInputSchema(),
+        input: MessageAgentInputSchema,
+        run: async (args) => {
+          if (sent >= MAX_MESSAGES_PER_ANSWER) {
+            return {
+              sent: false,
+              reason: `At most ${MAX_MESSAGES_PER_ANSWER} messages per answer.`,
+            };
+          }
+          const input = MessageAgentInputSchema.parse(args);
+          const result = await this.deliverAgentMessage(ctx, agent, input, turn.hops + 1);
+          if (result.sent) sent++;
+          return result;
+        },
+      });
+      actions.set(MESSAGE_AGENT_TOOL, 'agent.run.create');
+    }
     const gate = (tool: RunnerTool) => {
       const decision = authorize({
         actor: { type: 'agent', agentRunId: run.id, onBehalfOfUserId: run.actorId },
@@ -649,6 +775,19 @@ export class AgentsService {
           caps,
           memory,
           attachments: turn.attachments,
+          ...(agent
+            ? {
+                agent: {
+                  id: agent.id,
+                  name: agent.name,
+                  kind: agent.kind,
+                  role: agent.role,
+                  instructions: agent.instructions,
+                },
+                team: turn.hops < MAX_AGENT_HOPS ? team : [],
+                from: turn.from,
+              }
+            : {}),
         })
       : buildPrompt({
           orgName: org.name,
@@ -718,6 +857,7 @@ export class AgentsService {
             : {}),
         caps: this.caps,
         onStep,
+        stopped: () => this.isStopped(orgId),
       });
       const usage = {
         model: result.model,
@@ -778,6 +918,8 @@ export class AgentsService {
     const where: Prisma.ConversationWhereInput = {
       orgId,
       userId: ctx.membership.userId,
+      // Chats with a named Agent live on the Agents page.
+      agentId: null,
       archivedAt: query.view === 'archived' ? { not: null } : null,
       ...optionalGameWhere(ctx),
     };
@@ -854,6 +996,7 @@ export class AgentsService {
     const [summary] = await withTenant(this.db, orgId, (tx) =>
       this.conversationSummaries(tx, orgId, [conversation]),
     );
+    const allowedModels = await this.allowedModels(orgId);
     const runById = new Map(runs.map((run) => [run.id, run]));
     const docLink = (doc: (typeof docs)[number]) => ({
       id: doc.id,
@@ -894,6 +1037,9 @@ export class AgentsService {
           id: message.id,
           role: message.role,
           text: message.text,
+          sender: message.senderName
+            ? { agentId: message.senderAgentId, name: message.senderName }
+            : null,
           run: run
             ? {
                 id: run.id,
@@ -939,7 +1085,10 @@ export class AgentsService {
         outputTokens: runs.reduce((sum, run) => sum + (run.outputTokens ?? 0), 0),
         lastPromptTokens: last?.peakInputTokens ?? null,
         contextWindow: contextWindowFor(model),
-        nextModel: this.roster.modelFor(conversation.model)?.model ?? null,
+        nextModel:
+          allowedModels.find((m) => m.id === conversation.model)?.id ??
+          allowedModels[0]?.id ??
+          null,
         runsToday,
         runsPerDay: this.maxRunsPerDay,
       },
@@ -964,7 +1113,7 @@ export class AgentsService {
     const model = input.model ?? (await this.memberDefaultModel(ctx));
     const run = await withTenant(this.db, orgId, async (tx) => {
       const links = await this.checkConversationLinks(tx, orgId, input);
-      this.checkModel(input.model);
+      await this.checkModel(ctx, input.model);
       const conversation = await tx.conversation.create({
         data: {
           id: uuidv7(),
@@ -1038,6 +1187,12 @@ export class AgentsService {
       if (busy > 0) {
         throw new AppError('conflict', 'Wait for the answer before sending another message.');
       }
+      const agent = conversation.agentId
+        ? await tx.agent.findFirst({ where: { orgId, id: conversation.agentId } })
+        : null;
+      if (agent && !agent.enabled) {
+        throw new AppError('conflict', `${agent.name} is paused. Turn it on to chat.`);
+      }
       return this.addTurn(
         tx,
         ctx,
@@ -1046,6 +1201,7 @@ export class AgentsService {
         input.text,
         request,
         input.docIds,
+        { agent },
       );
     });
     await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
@@ -1065,7 +1221,7 @@ export class AgentsService {
     await withTenant(this.db, orgId, async (tx) => {
       const conversation = await this.ownConversation(tx, ctx, conversationId);
       await this.checkConversationLinks(tx, orgId, input);
-      if (input.model) this.checkModel(input.model);
+      if (input.model) await this.checkModel(ctx, input.model);
       await tx.conversation.update({
         where: { id: conversation.id },
         data: {
@@ -1360,11 +1516,32 @@ export class AgentsService {
     return this.getConversation(ctx, conversationId);
   }
 
-  private checkModel(model: string | null | undefined): void {
+  /** Roster models this studio may run on hosted credits. Fails loudly if the plan can't be read. */
+  private async allowedModels(orgId: string) {
+    let access: HostedModelAccess;
+    try {
+      access = await this.modelAccessForOrg(orgId);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError(
+        'provider_unavailable',
+        'Could not check which models your plan includes. Try again in a moment.',
+      );
+    }
+    return this.roster.options().filter((m) => planAllowsModel(access, m));
+  }
+
+  private async checkModel(
+    ctx: MembershipContext,
+    model: string | null | undefined,
+  ): Promise<void> {
     if (model && !this.roster.allows(model)) {
       throw new AppError('validation_failed', 'That model is not available on this server.', [
         { path: 'model', message: 'Unknown model' },
       ]);
+    }
+    if (model && !(await this.allowedModels(ctx.org.id)).some((m) => m.id === model)) {
+      throw new AppError('plan_limit_reached', 'Upgrade your plan to use this hosted model.');
     }
   }
 
@@ -1395,6 +1572,7 @@ export class AgentsService {
     text: string,
     request: RequestMeta,
     docIds: string[] = [],
+    team: { agent?: Agent | null; sender?: { agentId: string; name: string; hops: number } } = {},
   ): Promise<AgentRun> {
     const orgId = ctx.org.id;
     if (docIds.length > 0) {
@@ -1423,7 +1601,7 @@ export class AgentsService {
     }
     const run = await this.createRun(tx, {
       orgId,
-      agent: null,
+      agent: team.agent ?? null,
       projectId,
       trigger: 'QUESTION',
       question: clip(text, 1000),
@@ -1442,6 +1620,13 @@ export class AgentsService {
         text,
         runId: run.id,
         docIds: [...new Set(docIds)],
+        ...(team.sender
+          ? {
+              senderAgentId: team.sender.agentId,
+              senderName: team.sender.name,
+              hops: team.sender.hops,
+            }
+          : {}),
       },
     });
     // Writing in an archived conversation brings it back to the list.
@@ -1593,6 +1778,425 @@ export class AgentsService {
     });
   }
 
+  // ───────────── Agents page (team) ─────────────
+
+  private async isStopped(orgId: string): Promise<boolean> {
+    const row = await withTenant(this.db, orgId, (tx) =>
+      tx.agentStop.findUnique({ where: { orgId }, select: { orgId: true } }),
+    );
+    return row !== null;
+  }
+
+  private mayDo(ctx: MembershipContext, action: Action): boolean {
+    return authorize({
+      actor: { type: 'user', userId: ctx.membership.userId },
+      role: ctx.membership.role,
+      action,
+    }).allow;
+  }
+
+  /** The other Agents a run may message: on, and visible to the member it acts for. */
+  private async teammates(ctx: MembershipContext, selfId: string) {
+    const orgId = ctx.org.id;
+    const rows = await withTenant(this.db, orgId, (tx) =>
+      tx.agent.findMany({
+        where: { orgId, enabled: true, id: { not: selfId }, ...optionalGameWhere(ctx) },
+        orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
+        take: MAX_TEAMMATES_IN_PROMPT,
+        select: { id: true, name: true, kind: true, role: true },
+      }),
+    );
+    return rows;
+  }
+
+  /**
+   * Everything the Agents page needs: every Agent with the member's latest line of chat, and
+   * whether "Stop all Agents" is on. The first manager to open it gets the default coordinator.
+   */
+  async team(ctx: MembershipContext, request: RequestMeta): Promise<AgentTeamDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    const userId = ctx.membership.userId;
+    const canManage = this.mayDo(ctx, 'agent.manage');
+    return withTenant(this.db, orgId, async (tx) => {
+      if (canManage) {
+        // Two tabs opening the page at once must not make two Brains.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-team:${orgId}`}))`;
+      }
+      if (canManage && (await tx.agent.count({ where: { orgId, kind: 'COORDINATOR' } })) === 0) {
+        await this.createTeamAgentIn(
+          tx,
+          ctx,
+          {
+            name: BRAIN_DEFAULTS.name,
+            kind: 'COORDINATOR',
+            role: BRAIN_DEFAULTS.role,
+            instructions: BRAIN_DEFAULTS.instructions,
+            reads: [...AGENT_READ_TOOL_NAMES],
+          },
+          request,
+          true,
+        );
+      }
+      const [agents, stop] = await Promise.all([
+        tx.agent.findMany({
+          where: { orgId, ...optionalGameWhere(ctx) },
+          orderBy: [{ isPrimary: 'desc' }, { kind: 'asc' }, { createdAt: 'asc' }],
+          take: 200,
+        }),
+        tx.agentStop.findUnique({ where: { orgId } }),
+      ]);
+      const chats = await tx.conversation.findMany({
+        where: { orgId, userId, agentId: { in: agents.map((agent) => agent.id) } },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, agentId: true },
+      });
+      const chatByAgent = new Map<string, string>();
+      for (const chat of chats) {
+        if (chat.agentId && !chatByAgent.has(chat.agentId)) chatByAgent.set(chat.agentId, chat.id);
+      }
+      const chatIds = [...chatByAgent.values()];
+      const [latest, busy] = await Promise.all([
+        chatIds.length
+          ? tx.conversationMessage.findMany({
+              where: { orgId, conversationId: { in: chatIds }, rewoundAt: null },
+              orderBy: { createdAt: 'desc' },
+              distinct: ['conversationId'],
+              select: {
+                conversationId: true,
+                role: true,
+                text: true,
+                senderName: true,
+                createdAt: true,
+              },
+            })
+          : [],
+        chatIds.length
+          ? tx.agentRun.findMany({
+              where: {
+                orgId,
+                conversationId: { in: chatIds },
+                status: { in: ['QUEUED', 'RUNNING'] },
+              },
+              select: { conversationId: true },
+            })
+          : [],
+      ]);
+      const latestByChat = new Map(latest.map((row) => [row.conversationId, row]));
+      const busyChats = new Set(busy.map((row) => row.conversationId));
+      const stoppedBy = stop
+        ? stop.stoppedById === userId
+          ? 'you'
+          : ((
+              await tx.user.findUnique({
+                where: { id: stop.stoppedById },
+                select: { displayName: true },
+              })
+            )?.displayName ?? 'a member')
+        : null;
+      return {
+        canManage,
+        canChat: this.mayDo(ctx, 'agent.run.create'),
+        stopped: stop
+          ? { at: stop.stoppedAt.toISOString(), byYou: stop.stoppedById === userId, by: stoppedBy! }
+          : null,
+        agents: agents.map((agent) => {
+          const conversationId = chatByAgent.get(agent.id) ?? null;
+          const last = conversationId ? latestByChat.get(conversationId) : undefined;
+          return {
+            id: agent.id,
+            name: agent.name,
+            kind: agent.kind,
+            role: agent.role,
+            isPrimary: agent.isPrimary,
+            enabled: agent.enabled,
+            reads: agent.reads.filter((name): name is (typeof AGENT_READ_TOOL_NAMES)[number] =>
+              (AGENT_READ_TOOL_NAMES as readonly string[]).includes(name),
+            ),
+            instructions: agent.instructions,
+            conversationId,
+            working: conversationId ? busyChats.has(conversationId) : false,
+            preview: last
+              ? {
+                  text: teamPreview(last.text),
+                  from: last.role === 'ASSISTANT' ? agent.name : (last.senderName ?? 'you'),
+                  at: last.createdAt.toISOString(),
+                }
+              : null,
+          };
+        }),
+      };
+    });
+  }
+
+  private async createTeamAgentIn(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    input: CreateTeamAgentRequest,
+    request: RequestMeta,
+    isPrimary = false,
+  ): Promise<Agent> {
+    const orgId = ctx.org.id;
+    const agent = await tx.agent.create({
+      data: {
+        id: uuidv7(),
+        orgId,
+        name: input.name,
+        template: 'CUSTOM',
+        kind: input.kind,
+        role: input.role?.trim() || null,
+        isPrimary,
+        instructions: input.instructions,
+        reads: input.reads,
+        canPropose: false,
+        schedule: 'NONE',
+        createdById: ctx.membership.userId,
+      },
+    });
+    await this.audit.record(
+      {
+        orgId,
+        actor: { type: 'USER', userId: ctx.membership.userId },
+        action: 'agent.created',
+        targetType: 'agent',
+        targetId: agent.id,
+        metadata: { kind: input.kind, template: 'CUSTOM' },
+        request,
+      },
+      tx,
+    );
+    return agent;
+  }
+
+  async createTeamAgent(
+    ctx: MembershipContext,
+    input: CreateTeamAgentRequest,
+    request: RequestMeta,
+  ): Promise<{ id: string }> {
+    await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      if ((await tx.agent.count({ where: { orgId } })) >= MAX_TEAM_AGENTS) {
+        throw new AppError(
+          'plan_limit_reached',
+          `A studio can have up to ${MAX_TEAM_AGENTS} Agents.`,
+        );
+      }
+      const primary =
+        input.kind === 'COORDINATOR' &&
+        (await tx.agent.count({ where: { orgId, kind: 'COORDINATOR' } })) === 0;
+      const agent = await this.createTeamAgentIn(tx, ctx, input, request, primary);
+      return { id: agent.id };
+    });
+  }
+
+  /** Rename, change the role or tools, pause or resume, or star as the primary coordinator. */
+  async updateTeamAgent(
+    ctx: MembershipContext,
+    agentId: string,
+    patch: UpdateTeamAgentRequest,
+    request: RequestMeta,
+  ): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const agent = await tx.agent.findFirst({
+        where: { orgId, id: agentId, ...optionalGameWhere(ctx) },
+      });
+      if (!agent) throw new AppError('not_found', AGENT_NOT_FOUND);
+      if (patch.isPrimary && agent.kind !== 'COORDINATOR') {
+        throw new AppError('validation_failed', 'Only a coordinator can be the primary one.', [
+          { path: 'isPrimary', message: 'Not a coordinator' },
+        ]);
+      }
+      if (patch.isPrimary) {
+        await tx.agent.updateMany({
+          where: { orgId, isPrimary: true },
+          data: { isPrimary: false },
+        });
+      }
+      await tx.agent.update({
+        where: { id: agent.id },
+        data: {
+          ...(patch.name !== undefined ? { name: patch.name } : {}),
+          ...(patch.role !== undefined ? { role: patch.role.trim() || null } : {}),
+          ...(patch.instructions !== undefined ? { instructions: patch.instructions } : {}),
+          ...(patch.reads !== undefined ? { reads: patch.reads } : {}),
+          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+          ...(patch.isPrimary ? { isPrimary: true } : {}),
+        },
+      });
+      const renamed = patch.name !== undefined && patch.name !== agent.name;
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: renamed ? 'agent.renamed' : 'agent.updated',
+          targetType: 'agent',
+          targetId: agent.id,
+          metadata: { fields: Object.keys(patch).join(',') },
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
+  /** The member's chat with one Agent; made the first time they open it. */
+  async openAgentChat(
+    ctx: MembershipContext,
+    agentId: string,
+  ): Promise<{ conversationId: string }> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    const userId = ctx.membership.userId;
+    return withTenant(this.db, orgId, async (tx) => {
+      const agent = await tx.agent.findFirst({
+        where: { orgId, id: agentId, ...optionalGameWhere(ctx) },
+      });
+      if (!agent) throw new AppError('not_found', AGENT_NOT_FOUND);
+      return { conversationId: (await this.agentChat(tx, orgId, agent, userId)).id };
+    });
+  }
+
+  private async agentChat(tx: TransactionClient, orgId: string, agent: Agent, userId: string) {
+    // One chat per member and Agent; the lock keeps two tabs from making two.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${agent.id}:${userId}`}))`;
+    const found = await tx.conversation.findFirst({
+      where: { orgId, agentId: agent.id, userId },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (found) return found;
+    return tx.conversation.create({
+      data: {
+        id: uuidv7(),
+        orgId,
+        userId,
+        agentId: agent.id,
+        title: clip(agent.name, 80),
+        titleSource: 'MANUAL',
+        projectId: agent.projectId,
+      },
+    });
+  }
+
+  /**
+   * An Agent's message to a teammate: it lands in the receiver's chat with the same member,
+   * labelled with the sender's name from the database (never from model text), and starts the
+   * receiver's answer. Returns a tool result the sending model reads.
+   */
+  private async deliverAgentMessage(
+    ctx: MembershipContext,
+    from: Agent,
+    input: { agentId: string; message: string },
+    hops: number,
+  ): Promise<{ sent: boolean; reason?: string; to?: string }> {
+    const orgId = ctx.org.id;
+    if (input.agentId === from.id) return { sent: false, reason: 'You cannot message yourself.' };
+    try {
+      const { run, to } = await withTenant(this.db, orgId, async (tx) => {
+        const to = await tx.agent.findFirst({
+          where: { orgId, id: input.agentId, ...optionalGameWhere(ctx) },
+        });
+        if (!to) throw new AppError('not_found', 'There is no Agent with that agentId.');
+        if (!to.enabled) throw new AppError('conflict', `${to.name} is paused.`);
+        const chat = await this.agentChat(tx, orgId, to, ctx.membership.userId);
+        await tx.$executeRaw`SELECT 1 FROM conversations WHERE id = ${chat.id}::uuid FOR UPDATE`;
+        const busy = await tx.agentRun.count({
+          where: { orgId, conversationId: chat.id, status: { in: ['QUEUED', 'RUNNING'] } },
+        });
+        if (busy > 0) throw new AppError('conflict', `${to.name} is busy; try again later.`);
+        const run = await this.addTurn(
+          tx,
+          ctx,
+          chat.id,
+          chat.projectId,
+          input.message,
+          { userAgent: 'shipLua agent' },
+          [],
+          { agent: to, sender: { agentId: from.id, name: from.name, hops } },
+        );
+        await this.audit.record(
+          {
+            orgId,
+            actor: { type: 'SYSTEM' },
+            action: 'agent.message.sent',
+            targetType: 'agent',
+            targetId: to.id,
+            metadata: { from: from.id, hops, onBehalfOf: ctx.membership.userId },
+          },
+          tx,
+        );
+        return { run, to };
+      });
+      await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
+      return { sent: true, to: to.name };
+    } catch (error) {
+      if (error instanceof AppError) return { sent: false, reason: error.message };
+      throw error;
+    }
+  }
+
+  /** "Stop all Agents": ends running work at its next step, drops queued work, keeps Approvals. */
+  async stopAll(ctx: MembershipContext, request: RequestMeta): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
+    const orgId = ctx.org.id;
+    const queued = await withTenant(this.db, orgId, async (tx) => {
+      await tx.agentStop.upsert({
+        where: { orgId },
+        create: { orgId, stoppedById: ctx.membership.userId },
+        update: {},
+      });
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'agents.stopped_all',
+          targetType: 'org',
+          targetId: orgId,
+          request,
+        },
+        tx,
+      );
+      return tx.agentRun.findMany({ where: { orgId, status: 'QUEUED' } });
+    });
+    // Each queued run gets its credit hold back; running ones stop themselves before their
+    // next model step.
+    for (const run of queued) {
+      // Claim it first: a worker that picked it up meanwhile keeps it and stops at its next step,
+      // so a running answer never loses its credit hold.
+      const { count } = await withTenant(this.db, orgId, (tx) =>
+        tx.agentRun.updateMany({
+          where: { orgId, id: run.id, status: 'QUEUED' },
+          data: { status: 'FAILED' },
+        }),
+      );
+      if (count === 1) {
+        await this.finish(orgId, run, { status: 'FAILED', errorMessage: STOPPED_MESSAGE });
+      }
+    }
+  }
+
+  async resumeAll(ctx: MembershipContext, request: RequestMeta): Promise<void> {
+    await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
+    const orgId = ctx.org.id;
+    await withTenant(this.db, orgId, async (tx) => {
+      const { count } = await tx.agentStop.deleteMany({ where: { orgId } });
+      if (count === 0) return;
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'agents.resumed',
+          targetType: 'org',
+          targetId: orgId,
+          request,
+        },
+        tx,
+      );
+    });
+  }
+
   // ───────────── Triggers ─────────────
 
   /** Starts every scheduled agent whose period has passed. Called from the worker's timer. */
@@ -1619,6 +2223,10 @@ export class AgentsService {
 
   private async runDueSchedulesFor(orgId: string, now: Date): Promise<number> {
     if (!this.model) {
+      return 0;
+    }
+    // "Stop all Agents" also pauses schedules; skip quietly so other studios still run.
+    if (await this.isStopped(orgId)) {
       return 0;
     }
     const started: AgentRun[] = [];
@@ -1660,7 +2268,11 @@ export class AgentsService {
             }),
           );
         } catch (error) {
-          if (error instanceof AppError && error.code === 'plan_limit_reached') {
+          // Out of runs, or Agents stopped meanwhile: skip, never fail the sweep for other studios.
+          if (
+            error instanceof AppError &&
+            (error.code === 'plan_limit_reached' || error.code === 'conflict')
+          ) {
             break; // this studio is at its daily cap; try again next period
           }
           throw error;
@@ -1675,7 +2287,7 @@ export class AgentsService {
 
   /** Starts every enabled audit agent that watches this experience. Called after an audit run. */
   async onAuditFinished(orgId: string, projectId: string): Promise<number> {
-    if (!this.model) {
+    if (!this.model || (await this.isStopped(orgId))) {
       return 0;
     }
     const started: AgentRun[] = [];
@@ -1704,7 +2316,11 @@ export class AgentsService {
             }),
           );
         } catch (error) {
-          if (error instanceof AppError && error.code === 'plan_limit_reached') {
+          // Out of runs, or Agents stopped meanwhile: skip, never fail the sweep for other studios.
+          if (
+            error instanceof AppError &&
+            (error.code === 'plan_limit_reached' || error.code === 'conflict')
+          ) {
             break;
           }
           throw error;
@@ -1761,6 +2377,12 @@ export class AgentsService {
     },
   ): Promise<AgentRun> {
     const now = this.clock();
+    if (await tx.agentStop.findUnique({ where: { orgId: input.orgId } })) {
+      throw new AppError(
+        'conflict',
+        'Agents are stopped in this studio. Turn them back on to start new work.',
+      );
+    }
     if ((await this.runsToday(tx, input.orgId)) >= this.maxRunsPerDay) {
       throw new AppError(
         'plan_limit_reached',
@@ -1936,7 +2558,13 @@ export class AgentsService {
           ...(event ? [{ label: 'LiveOps event', ...event }] : []),
         ],
         notes: conversation.notes,
-        history: window.map((message) => ({ role: message.role, text: message.text })),
+        history: window.map((message) => ({
+          role: message.role,
+          text: message.text,
+          from: message.senderName,
+        })),
+        from: current?.senderName ?? null,
+        hops: current?.hops ?? 0,
         compacted: before.length - window.length,
         message: current?.text ?? run.question ?? '',
         attachments,
