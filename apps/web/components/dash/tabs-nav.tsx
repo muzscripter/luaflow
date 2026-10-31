@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 
 export interface TabsNavItem {
@@ -32,9 +33,31 @@ export function TabsNav({
   className?: string;
 }) {
   const pathname = usePathname();
+  const row = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState(false);
+  // Fade the right edge while more tabs are hidden past it (same as SegmentedTabs).
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return undefined;
+    const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [items.length]);
   return (
     <nav aria-label={label} className={cn('border-b border-line', className)}>
-      <ul className="scrollbar-thin -mb-px flex gap-4 overflow-x-auto">
+      <ul
+        ref={row}
+        className={cn(
+          'scrollbar-thin -mb-px flex gap-4 overflow-x-auto',
+          more && '[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]',
+        )}
+      >
         {items.map((item) => {
           const active = isActive(pathname, item);
           return (

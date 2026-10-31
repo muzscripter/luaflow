@@ -5,11 +5,13 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { FormError } from '@/components/app/form-error';
+import { FormError, type FormErrorValue } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
+import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
+import { friendlyError } from '@/lib/api-errors';
 import { cn } from '@/lib/cn';
 import { formText } from '@/lib/form';
 import { useMe } from '@/lib/queries';
@@ -33,8 +35,9 @@ export function NewEventDialog({
   const me = useMe().data?.user.id ?? '';
   const lookups = useWorkLookups();
   const { create } = useEventMutations(org.id, csrfToken);
+  const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormErrorValue | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   if (!can('liveops.manage')) return null;
   const start = defaultStart();
@@ -65,6 +68,7 @@ export function NewEventDialog({
         remindBeforeMinutes: reminder ? Number(reminder) : null,
       });
       setOpen(false);
+      toast.success('Event created');
       onCreated?.(created.id);
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -72,9 +76,11 @@ export function NewEventDialog({
           (caught.body.details ?? []).map((d) => [d.path, d.message]),
         );
         setFieldErrors(details);
-        setError(Object.keys(details).length ? null : caught.body.message);
+        setError(Object.keys(details).length ? null : friendlyError(caught));
       } else {
-        setError('The event was not saved. Check your connection and try again.');
+        setError(
+          friendlyError(caught, 'The event was not saved. Check your connection and try again.'),
+        );
       }
     }
   }
@@ -175,7 +181,7 @@ export function NewEventDialog({
               className="font-sans text-sm leading-6"
             />
           </Field>
-          <FormError message={error} />
+          <FormError error={error} />
         </div>
         <DialogFooter pending={create.isPending} submitLabel="Create event" />
       </form>

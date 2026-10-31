@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { SoftGlow } from '@/components/ui/soft-glow';
 
 /**
  * TrendChart in its own chunk: recharts loads when a chart first renders, not with the page.
@@ -8,5 +9,9 @@ import dynamic from 'next/dynamic';
  */
 export const LazyTrendChart = dynamic(() => import('./trend-chart').then((m) => m.TrendChart), {
   ssr: false,
-  loading: () => <div className="h-56 w-full animate-pulse rounded-md bg-surface-2" aria-hidden />,
+  loading: () => (
+    <div className="relative isolate h-56 w-full rounded-md" aria-hidden>
+      <SoftGlow at="center" />
+    </div>
+  ),
 });

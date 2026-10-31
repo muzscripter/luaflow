@@ -20,6 +20,7 @@ function AgentCard({
   caption,
   surface,
   tone = 'light',
+  compact = false,
   children,
 }: {
   logo: string;
@@ -28,10 +29,11 @@ function AgentCard({
   surface: string;
   /** Text colour over the surface: light on dark or saturated surfaces, dark on pale ones. */
   tone?: 'light' | 'dark';
+  compact?: boolean;
   children: ReactNode;
 }) {
   return (
-    <TiltCard className="aspect-[7/10] w-full">
+    <TiltCard className={cn('w-full', compact ? 'min-h-[340px]' : 'aspect-[7/10]')}>
       <div className="absolute inset-0" style={{ background: surface }} />
       <div className="absolute inset-0 flex items-center justify-center px-7 pb-28">{children}</div>
       <div
@@ -42,7 +44,9 @@ function AgentCard({
       >
         <span className="flex items-center gap-2.5">
           {/* Brand marks from svgl; decorative next to the written name. */}
-          <img loading="lazy" decoding="async" src={logo} alt="" className="size-6" />
+          {logo ? (
+            <img loading="lazy" decoding="async" src={logo} alt="" className="size-6" />
+          ) : null}
           <span className="text-lg font-semibold tracking-[-0.02em]">{name}</span>
         </span>
         <span
@@ -61,7 +65,7 @@ function AgentCard({
 function ClaudeTerminal() {
   return (
     <div className="w-full max-w-[290px] rounded-xl bg-[#2a120b]/80 p-4 font-mono text-[11px] leading-5 text-white/85 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)]">
-      <p className="text-white/50">$ claude</p>
+      <p className="text-white/60">$ claude</p>
       <p className="mt-2">&gt; did Update 41 help retention?</p>
       <p className="mt-2 text-white/60">
         shiplua · get_release_impact <span className="text-[#7fdca4]">✓</span>
@@ -183,5 +187,76 @@ export function AgentCards() {
         </p>
       </div>
     </section>
+  );
+}
+
+/** Compact homepage overview using the existing coding-tool card frame. */
+export function AgentWays() {
+  return (
+    <div className="site-stagger mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <AgentCard
+        compact
+        logo=""
+        name="shipLua CLI"
+        caption="Chat about your game and set up funnels from your terminal."
+        surface="radial-gradient(100% 80% at 30% 0%, #1d3fd6, #05060f)"
+      >
+        <div className="w-full rounded-lg bg-black/40 p-4 font-mono text-xs leading-6 ring-1 ring-white/10">
+          <p className="text-white/60">Terminal</p>
+          <p className="text-white">$ shiplua chat</p>
+          <a href="#cli-install" className="text-blue-300 underline underline-offset-4">
+            Install the CLI
+          </a>
+        </div>
+      </AgentCard>
+      <AgentCard
+        compact
+        logo=""
+        name="Studio plugin"
+        caption="Check scripts and ask the assistant without leaving Roblox Studio."
+        surface="radial-gradient(100% 80% at 50% 0%, #253c70, #0e0e10)"
+      >
+        <div className="w-full overflow-hidden rounded-lg bg-[#141416] text-xs ring-1 ring-white/10">
+          <div className="border-b border-white/10 px-3 py-2 text-white">shipLua · Studio</div>
+          <div className="space-y-2 p-3 text-white/70">
+            <p>Check scripts · Assistant</p>
+            <p className="rounded bg-white/5 p-2">Ask about your open place…</p>
+            <Link
+              href="/download"
+              className="inline-block text-blue-300 underline underline-offset-4"
+            >
+              Get the Studio plugin
+            </Link>
+            <p className="text-[11px] text-white/60">Illustrative plugin panel</p>
+          </div>
+        </div>
+      </AgentCard>
+      <AgentCard
+        compact
+        logo=""
+        name="Your own tools"
+        caption="Use Codex, Claude Code or Cursor with the shipLua MCP."
+        surface="radial-gradient(100% 80% at 50% 0%, #3a3a40, #0e0e10)"
+      >
+        <div className="w-full space-y-4 rounded-lg bg-black/30 p-4 ring-1 ring-white/10">
+          <div className="flex flex-wrap gap-3 text-xs text-white/85">
+            {[
+              ['openai', 'Codex'],
+              ['claude', 'Claude Code'],
+              ['cursor', 'Cursor'],
+            ].map(([logo, name]) => (
+              <span key={name} className="inline-flex items-center gap-1.5">
+                <img src={`/logos/${logo}.svg`} alt="" className="size-4" loading="lazy" />
+                {name}
+              </span>
+            ))}
+          </div>
+          <p className="font-mono text-xs text-blue-300">shiplua mcp</p>
+          <Link href="/app" className="text-xs text-blue-300 underline underline-offset-4">
+            Set up in Settings → AI tools
+          </Link>
+        </div>
+      </AgentCard>
+    </div>
   );
 }
