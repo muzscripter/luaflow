@@ -5,10 +5,10 @@ import { z } from 'zod';
 export const MESSAGE_AGENT_TOOL = 'message_agent';
 
 /**
- * How many Agent-to-Agent hops may follow one member message (A→B→A→B stops here) before a
- * member has to write again.
+ * How many Agent-to-Agent hops may follow one member message before a member has to write
+ * again. With 3 messages per answer, one member message starts at most 1 + 3 + 9 = 13 answers.
  */
-export const MAX_AGENT_HOPS = 3;
+export const MAX_AGENT_HOPS = 2;
 
 /** Messages one answer may send to other Agents. */
 export const MAX_MESSAGES_PER_ANSWER = 3;

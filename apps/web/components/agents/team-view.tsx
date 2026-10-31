@@ -122,19 +122,19 @@ export function TeamView({
           </p>
         ) : (
           <div className="overflow-x-auto rounded-lg hairline">
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full min-w-[560px] table-fixed text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-xs text-fg-3">
                   <th scope="col" className="px-4 py-2 font-normal">
                     Agent and latest message
                   </th>
-                  <th scope="col" className="px-3 py-2 font-normal">
+                  <th scope="col" className="w-36 px-3 py-2 font-normal">
                     Status
                   </th>
-                  <th scope="col" className="px-3 py-2 font-normal">
+                  <th scope="col" className="w-16 px-3 py-2 font-normal">
                     On
                   </th>
-                  <th scope="col" className="px-3 py-2 font-normal">
+                  <th scope="col" className="w-40 px-3 py-2 font-normal">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>

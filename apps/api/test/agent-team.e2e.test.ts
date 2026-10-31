@@ -1,5 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.js';
+import type { AgentsService } from '@luaflow/agents';
+import { withTenant } from '@luaflow/db';
+import { AGENTS } from '../src/common/tokens.js';
+import {
+  call,
+  createOrg,
+  lastMailToken,
+  signup,
+  startTestApp,
+  type Client,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -170,4 +181,81 @@ describe('Agents page', () => {
     expect((await call(t, owner, 'POST', `${base}/resume`)).statusCode).toBe(204);
     expect((await call(t, owner, 'GET', base)).json<Team>().stopped).toBeNull();
   });
+
+  it('keeps every route inside the studio and stop to managers', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const base = `/v1/orgs/${orgId}/agent-team`;
+    const brain = (await call(t, owner, 'GET', base)).json<Team>().agents[0]!;
+    const body = { name: 'Spy', kind: 'SPECIALIST', instructions: '', reads: READS };
+
+    const stranger = await signup(t);
+    expect((await call(t, stranger, 'POST', `${base}/agents`, body)).statusCode).toBe(404);
+    expect(
+      (await call(t, stranger, 'PATCH', `${base}/agents/${brain.id}`, { name: 'Mine' })).statusCode,
+    ).toBe(404);
+    expect((await call(t, stranger, 'POST', `${base}/stop`)).statusCode).toBe(404);
+    expect((await call(t, stranger, 'POST', `${base}/resume`)).statusCode).toBe(404);
+
+    // A manager of another studio can't reach this studio's Agent through their own studio.
+    const otherOrg = await createOrg(t, stranger);
+    const otherBase = `/v1/orgs/${otherOrg}/agent-team`;
+    expect(
+      (await call(t, stranger, 'PATCH', `${otherBase}/agents/${brain.id}`, { name: 'Mine' }))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await call(t, stranger, 'POST', `${otherBase}/agents/${brain.id}/chat`)).statusCode,
+    ).toBe(404);
+
+    const viewer = await signup(t);
+    await invite(owner, orgId, viewer, 'VIEWER');
+    const team = (await call(t, viewer, 'GET', base)).json<Team>();
+    expect(team.canManage).toBe(false);
+    expect((await call(t, viewer, 'POST', `${base}/stop`)).statusCode).toBe(403);
+    expect((await call(t, viewer, 'POST', `${base}/agents`, body)).statusCode).toBe(403);
+  });
+
+  it('skips a stopped studio in the schedule sweep and still runs the next one', async () => {
+    const scheduled = {
+      name: 'Morning watcher',
+      template: 'STUDIO_WATCHER',
+      instructions: '',
+      reads: READS,
+      canPropose: false,
+      schedule: 'DAILY',
+    };
+    const first = await signup(t);
+    const stoppedOrg = await createOrg(t, first);
+    const second = await signup(t);
+    const runningOrg = await createOrg(t, second);
+    for (const [client, orgId] of [
+      [first, stoppedOrg],
+      [second, runningOrg],
+    ] as const) {
+      const created = await call(t, client, 'POST', `/v1/orgs/${orgId}/agents`, scheduled);
+      expect(created.statusCode, created.body).toBe(201);
+    }
+    expect(
+      (await call(t, first, 'POST', `/v1/orgs/${stoppedOrg}/agent-team/stop`)).statusCode,
+    ).toBe(204);
+
+    await t.app.get<AgentsService>(AGENTS).runDueSchedules();
+    // The test client is the app role, so tenant rows are read inside withTenant.
+    const scheduledRuns = (orgId: string) =>
+      withTenant(t.db, orgId, (tx) => tx.agentRun.count({ where: { orgId, trigger: 'SCHEDULE' } }));
+    expect(await scheduledRuns(stoppedOrg)).toBe(0);
+    expect(await scheduledRuns(runningOrg)).toBe(1);
+  });
 });
+
+async function invite(owner: Client, orgId: string, invitee: Client, role: string) {
+  const response = await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, {
+    email: invitee.email,
+    role,
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  const token = lastMailToken(t, 'invitation');
+  const accepted = await call(t, invitee, 'POST', '/v1/invitations/accept', { token });
+  expect(accepted.statusCode, accepted.body).toBe(200);
+}

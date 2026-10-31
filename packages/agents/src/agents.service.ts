@@ -1725,6 +1725,10 @@ export class AgentsService {
     const userId = ctx.membership.userId;
     const canManage = this.mayDo(ctx, 'agent.manage');
     return withTenant(this.db, orgId, async (tx) => {
+      if (canManage) {
+        // Two tabs opening the page at once must not make two Brains.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-team:${orgId}`}))`;
+      }
       if (canManage && (await tx.agent.count({ where: { orgId, kind: 'COORDINATOR' } })) === 0) {
         await this.createTeamAgentIn(
           tx,
@@ -2018,17 +2022,20 @@ export class AgentsService {
           [],
           { agent: to, sender: { agentId: from.id, name: from.name, hops } },
         );
+        await this.audit.record(
+          {
+            orgId,
+            actor: { type: 'SYSTEM' },
+            action: 'agent.message.sent',
+            targetType: 'agent',
+            targetId: to.id,
+            metadata: { from: from.id, hops, onBehalfOf: ctx.membership.userId },
+          },
+          tx,
+        );
         return { run, to };
       });
       await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
-      await this.audit.record({
-        orgId,
-        actor: { type: 'SYSTEM' },
-        action: 'agent.message.sent',
-        targetType: 'agent',
-        targetId: to.id,
-        metadata: { from: from.id, hops, onBehalfOf: ctx.membership.userId },
-      });
       return { sent: true, to: to.name };
     } catch (error) {
       if (error instanceof AppError) return { sent: false, reason: error.message };
@@ -2062,7 +2069,17 @@ export class AgentsService {
     // Each queued run gets its credit hold back; running ones stop themselves before their
     // next model step.
     for (const run of queued) {
-      await this.finish(orgId, run, { status: 'FAILED', errorMessage: STOPPED_MESSAGE });
+      // Claim it first: a worker that picked it up meanwhile keeps it and stops at its next step,
+      // so a running answer never loses its credit hold.
+      const { count } = await withTenant(this.db, orgId, (tx) =>
+        tx.agentRun.updateMany({
+          where: { orgId, id: run.id, status: 'QUEUED' },
+          data: { status: 'FAILED' },
+        }),
+      );
+      if (count === 1) {
+        await this.finish(orgId, run, { status: 'FAILED', errorMessage: STOPPED_MESSAGE });
+      }
     }
   }
 
@@ -2157,7 +2174,11 @@ export class AgentsService {
             }),
           );
         } catch (error) {
-          if (error instanceof AppError && error.code === 'plan_limit_reached') {
+          // Out of runs, or Agents stopped meanwhile: skip, never fail the sweep for other studios.
+          if (
+            error instanceof AppError &&
+            (error.code === 'plan_limit_reached' || error.code === 'conflict')
+          ) {
             break; // this studio is at its daily cap; try again next period
           }
           throw error;
@@ -2172,7 +2193,7 @@ export class AgentsService {
 
   /** Starts every enabled audit agent that watches this experience. Called after an audit run. */
   async onAuditFinished(orgId: string, projectId: string): Promise<number> {
-    if (!this.model) {
+    if (!this.model || (await this.isStopped(orgId))) {
       return 0;
     }
     const started: AgentRun[] = [];
@@ -2201,7 +2222,11 @@ export class AgentsService {
             }),
           );
         } catch (error) {
-          if (error instanceof AppError && error.code === 'plan_limit_reached') {
+          // Out of runs, or Agents stopped meanwhile: skip, never fail the sweep for other studios.
+          if (
+            error instanceof AppError &&
+            (error.code === 'plan_limit_reached' || error.code === 'conflict')
+          ) {
             break;
           }
           throw error;
