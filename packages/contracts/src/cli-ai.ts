@@ -87,6 +87,8 @@ export const CliChatRequestSchema = z
       )
       .min(1)
       .max(200),
+    /** From the previous reply when it asked for tools; proves this request continues it. */
+    continuation: z.string().min(20).max(128).optional(),
     tools: z
       .array(
         z
@@ -110,4 +112,6 @@ export interface CliChatResponseDto {
   credits: { used: number; available: number };
   /** Hosted chat messages after this turn. */
   messages: CliMessagesDto;
+  /** Send back with the tool results so they continue this message instead of counting anew. */
+  continuation: string | null;
 }

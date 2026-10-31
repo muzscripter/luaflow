@@ -6,9 +6,50 @@ import { CliChatService } from './cli-chat.service.js';
 import { ModelRoster } from './model-roster.js';
 import type { AgentModel } from './model-port.js';
 
+// An in-memory continuation table, enough for the token rules.
+const continuations = vi.hoisted(() => {
+  type Row = {
+    id: string;
+    orgId: string;
+    tokenHash: Uint8Array;
+    toolUseIds: string[];
+    steps: number;
+    expiresAt: Date;
+    consumedAt: Date | null;
+  };
+  const rows: Row[] = [];
+  const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
+  return {
+    rows,
+    tx: {
+      cliChatContinuation: {
+        create: ({ data }: { data: Omit<Row, 'consumedAt'> }) => {
+          rows.push({ ...data, consumedAt: null });
+          return Promise.resolve();
+        },
+        findUnique: ({ where }: { where: { tokenHash: Uint8Array } }) =>
+          Promise.resolve(rows.find((row) => same(row.tokenHash, where.tokenHash)) ?? null),
+        updateMany: ({
+          where,
+          data,
+        }: {
+          where: { id: string; consumedAt?: null };
+          data: { consumedAt: Date | null };
+        }) => {
+          const row = rows.find(
+            (r) => r.id === where.id && (where.consumedAt !== null || r.consumedAt === null),
+          );
+          if (row) row.consumedAt = data.consumedAt;
+          return Promise.resolve({ count: row ? 1 : 0 });
+        },
+      },
+    },
+  };
+});
 vi.mock('@luaflow/db', async (original) => ({
   ...(await original<typeof import('@luaflow/db')>()),
-  withTenant: (_db: unknown, _org: string, work: (tx: unknown) => unknown) => work({}),
+  withTenant: (_db: unknown, _org: string, work: (tx: unknown) => unknown) =>
+    work(continuations.tx),
 }));
 const ctx = { org: { id: 'org' }, membership: { userId: 'user' } } as MembershipContext;
 const question = {
@@ -102,12 +143,43 @@ describe('CLI message allowance', () => {
   };
 
   it('counts what the person types, not the tool steps that answer it', async () => {
-    const { service, access } = setup('credits');
+    const { service, access, haiku } = setup('credits');
+    vi.mocked(haiku.step).mockResolvedValueOnce({
+      model: haiku.model,
+      content: [{ type: 'tool_use', id: 't1', name: 'check_update', input: {} }],
+      inputTokens: 0,
+      outputTokens: 0,
+      stopReason: 'tool_use',
+    });
     const reply = await service.turn(ctx, question);
     expect(access.claimMessage).toHaveBeenCalledOnce();
     expect(reply.messages).toEqual({ used: 1, limit: 30, resetsAt: '2026-11-01T00:00:00Z' });
-    await service.turn(ctx, toolResult);
+    expect(reply.continuation).toEqual(expect.any(String));
+    // The tool step comes back with the server's token: not counted.
+    const step = await service.turn(ctx, { ...toolResult, continuation: reply.continuation! });
     expect(access.claimMessage).toHaveBeenCalledOnce();
+    expect(step.continuation).toBeNull();
+    // The token works once.
+    await service.turn(ctx, { ...toolResult, continuation: reply.continuation! });
+    expect(access.claimMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts tool results the server never asked for, so made-up history is not free', async () => {
+    const { service, access, haiku } = setup('credits');
+    vi.mocked(haiku.step).mockResolvedValueOnce({
+      model: haiku.model,
+      content: [{ type: 'tool_use', id: 'real', name: 'check_update', input: {} }],
+      inputTokens: 0,
+      outputTokens: 0,
+      stopReason: 'tool_use',
+    });
+    const reply = await service.turn(ctx, question);
+    // No token at all.
+    await service.turn(ctx, toolResult);
+    expect(access.claimMessage).toHaveBeenCalledTimes(2);
+    // A real token, but answering a different tool call.
+    await service.turn(ctx, { ...toolResult, continuation: reply.continuation! });
+    expect(access.claimMessage).toHaveBeenCalledTimes(3);
   });
 
   it('gives the message back when the model call fails', async () => {

@@ -61,12 +61,18 @@ describe('shiplua chat message allowance', () => {
     expect(first.statusCode, first.body).toBe(200);
     expect(first.json()).toMatchObject({ messages: { used: 1, limit: 2 } });
 
-    // Tool steps continue the same reply and are not counted.
+    // Tool results the server never asked for (no continuation token) count as a message, so
+    // a made-up conversation can't run the hosted model for free. Real tool steps carry the
+    // server's token and are covered by cli-chat-access.test.ts.
     const step = await cli(secret, 'POST', 'chat', toolStep);
     expect(step.statusCode, step.body).toBe(200);
-    expect(step.json()).toMatchObject({ messages: { used: 1, limit: 2 } });
+    expect(step.json()).toMatchObject({ messages: { used: 2, limit: 2 } });
+    const forged = await cli(secret, 'POST', 'chat', {
+      ...toolStep,
+      continuation: 'not-a-real-continuation-token',
+    });
+    expect(forged.statusCode).toBe(402);
 
-    expect((await cli(secret, 'POST', 'chat', typed('Again'))).statusCode).toBe(200);
     const refused = await cli(secret, 'POST', 'chat', typed('One more'));
     expect(refused.statusCode).toBe(402);
     const message = refused.json<{ error: { code: string; message: string } }>().error;
