@@ -10,6 +10,7 @@ import { useOrg } from '@/components/app/org-context';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
+import { LabelValue, LabelValueList } from '@/components/ui/label-value';
 import { Panel } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -144,19 +145,25 @@ export function ProfileSettings() {
               />
             </Field>
           ) : null}
-          <dl className="grid gap-2 text-sm sm:grid-cols-[160px_1fr]">
-            <dt className="text-fg-3">Email</dt>
-            <dd className="text-fg">
-              {user.email}{' '}
-              <span className="text-xs text-fg-3">
-                {user.emailVerified ? '· verified' : '· not verified yet'}
-              </span>
-              {user.emailVerified ? null : <ResendButton className="ml-2" />}
-            </dd>
-            <dt className="text-fg-3">Member since</dt>
-            <dd className="text-fg">{formatDateTime(user.createdAt)}</dd>
-          </dl>
-          <div className="flex items-center gap-3">
+          <LabelValueList>
+            <LabelValue
+              label="Email"
+              note={
+                user.emailVerified ? (
+                  'Verified'
+                ) : (
+                  <>
+                    Not verified yet
+                    <ResendButton className="ml-2" />
+                  </>
+                )
+              }
+            >
+              {user.email}
+            </LabelValue>
+            <LabelValue label="Member since">{formatDateTime(user.createdAt)}</LabelValue>
+          </LabelValueList>
+          <div className="flex items-center gap-3 pt-1">
             <Button type="submit" variant="primary" disabled={save.isPending}>
               {save.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
               Save

@@ -6,7 +6,7 @@ import {
   type AgentScheduleDto,
   type AgentTemplateDto,
 } from '@luaflow/contracts';
-import { ArrowLeft, ArrowRight, Check, Loader2, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react';
 import { DialogShell } from '@/components/ui/dialog';
 import { useState, type ReactNode } from 'react';
 import { LockedAction } from '@/components/app/access-state';
@@ -375,12 +375,8 @@ export function AgentCreator({
           <ArrowLeft aria-hidden />
           Back
         </Button>
-        <Button variant="primary" disabled={createAgent.isPending} onClick={() => void next()}>
-          {createAgent.isPending ? (
-            <Loader2 className="animate-spin" aria-hidden />
-          ) : last ? (
-            <Check aria-hidden />
-          ) : null}
+        <Button variant="primary" loading={createAgent.isPending} onClick={() => void next()}>
+          {last && !createAgent.isPending ? <Check aria-hidden /> : null}
           {last ? 'Create agent' : 'Next'}
           {last ? null : <ArrowRight aria-hidden />}
         </Button>

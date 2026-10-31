@@ -152,7 +152,7 @@ describe('Invite-only sign-up', () => {
     const disclosed = invite.prefix.replace(/^INV-/, '').length;
     expect((code.slice(4).length - disclosed) * 5).toBeGreaterThanOrEqual(128);
     expect(code.length).toBeLessThanOrEqual(40);
-    expect(link).toBe(`http://app.test/signup?invite=${code}`);
+    expect(link).toBe(`http://app.test/signup#invite=${code}`);
     expect(await errorCode(signUp(email(), code.toLowerCase()))).toBe('ok');
     expect(await errorCode(signUp(email(), code))).toBe('validation_failed');
 

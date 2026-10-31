@@ -21,6 +21,9 @@ const CODE_FALLBACK: Record<ErrorCode, string> = {
   internal: 'Something went wrong on our side. Try again in a moment.',
 };
 
+/** The one catch-all line; callers pass nothing and get this. */
+export const GENERIC_ERROR = 'Something went wrong. Try again.';
+
 const BAD_LITERALS = new Set(['', 'null', 'undefined', 'NaN', '[object Object]', 'Error']);
 
 /** True when a string is safe to show a person (not empty, not a nullish literal, not JSON-ish). */
@@ -38,6 +41,8 @@ export interface FriendlyError {
   description: string;
   /** Optional next step the UI can offer (label + in-app path). */
   action?: { label: string; href: string };
+  /** The API's reference for support, when the error came from the API. */
+  requestId?: string;
 }
 
 /**
@@ -45,10 +50,7 @@ export interface FriendlyError {
  * Recognises common requirement failures (SDK not connected, Roblox not linked) and suggests a
  * setup path.
  */
-export function friendlyError(
-  error: unknown,
-  fallback = 'Something went wrong. Try again.',
-): FriendlyError {
+export function friendlyError(error: unknown, fallback = GENERIC_ERROR): FriendlyError {
   if (error instanceof ApiError) {
     const code = error.body.code;
     const raw = error.body.message;
@@ -58,6 +60,9 @@ export function friendlyError(
       title: titleFor(code),
       description,
       ...(action ? { action } : {}),
+      ...(isDisplayableMessage(error.body.requestId)
+        ? { requestId: error.body.requestId.trim() }
+        : {}),
     };
   }
   if (error instanceof Error && isDisplayableMessage(error.message)) {
@@ -80,10 +85,7 @@ export function friendlyError(
 }
 
 /** One-line description for forms and toast descriptions. */
-export function errorMessage(
-  error: unknown,
-  fallback = 'Something went wrong. Try again.',
-): string {
+export function errorMessage(error: unknown, fallback = GENERIC_ERROR): string {
   return friendlyError(error, fallback).description;
 }
 

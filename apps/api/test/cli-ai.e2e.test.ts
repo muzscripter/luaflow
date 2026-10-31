@@ -1,4 +1,3 @@
-import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
 
@@ -37,7 +36,7 @@ const question = {
 };
 
 describe('shiplua chat and the AI mode', () => {
-  it('keeps the CLI to beta testers and Pro, and charges chat turns to credits', async () => {
+  it('opens shiplua chat on every plan, and charges chat turns to credits', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const secret = await newToken(owner, orgId);
@@ -48,17 +47,11 @@ describe('shiplua chat and the AI mode', () => {
     expect(free.json()).toMatchObject({
       mode: 'credits',
       plan: { id: 'FREE' },
-      access: { allowed: false },
+      access: { allowed: true },
       credits: { hardCap: 500 },
     });
-    const refused = await cli(secret, 'POST', 'chat', question);
-    expect(refused.statusCode, refused.body).toBe(402);
 
-    // Pro: the CLI opens and a turn runs on the server's model (the labelled mock in tests).
-    await withTenant(t.db, orgId, (tx) =>
-      tx.billingAccount.update({ where: { orgId }, data: { plan: 'CREATOR', status: 'ACTIVE' } }),
-    );
-    expect((await cli(secret, 'GET', 'ai')).json()).toMatchObject({ access: { allowed: true } });
+    // Free: a turn runs on the server's model (the labelled mock in tests) and uses credits.
     const reply = await cli(secret, 'POST', 'chat', question);
     expect(reply.statusCode, reply.body).toBe(200);
     expect(reply.json()).toMatchObject({
@@ -78,6 +71,9 @@ describe('shiplua chat and the AI mode', () => {
     const secret = await newToken(owner, orgId);
 
     const set = await cli(secret, 'PUT', 'ai', { mode: 'own' });
+    expect(set.json()).toMatchObject({ plan: { id: 'FREE' }, access: { allowed: true } });
+    // Own mode must not provide a way around hosted chat's plan gate.
+    expect((await cli(secret, 'POST', 'chat', question)).statusCode).toBe(400);
     expect(set.statusCode, set.body).toBe(200);
     const dashboard = await call(t, owner, 'GET', `/v1/orgs/${orgId}/ai-mode`);
     expect(dashboard.json()).toMatchObject({ mode: 'own' });

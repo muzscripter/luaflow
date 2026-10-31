@@ -21,10 +21,20 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
   const membership = orgs.data?.find((item) => item.org.slug === slug);
   const queryClient = useQueryClient();
   // Set during render so the shell's and page's first queries already see it.
-  if (queryClient instanceof GatedQueryClient && me.data && membership) {
-    const gate = setupGateFor(me.data, membership.role);
-    queryClient.setPausedOrg(gate.blocked ? membership.org.id : null);
-  }
+  const gated = queryClient instanceof GatedQueryClient ? queryClient : null;
+  const pausedOrg =
+    me.data && membership
+      ? setupGateFor(me.data, membership.role).blocked
+        ? membership.org.id
+        : null
+      : undefined;
+  if (gated && pausedOrg !== undefined) gated.setPausedOrg(pausedOrg);
+  // Re-applied after mount (React may run effect cleanups in development) and released when you
+  // leave the studio, so pages outside it (such as the CLI sign-in) still load and show the gate.
+  useEffect(() => {
+    if (gated && pausedOrg !== undefined) gated.setPausedOrg(pausedOrg);
+  }, [gated, pausedOrg]);
+  useEffect(() => () => gated?.setPausedOrg(null), [gated]);
 
   useEffect(() => {
     if (membership) {

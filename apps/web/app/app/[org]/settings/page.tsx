@@ -43,7 +43,6 @@ import { formText } from '@/lib/form';
 const TABS = [
   { value: 'account', label: 'Account' },
   { value: 'studio', label: 'Studio' },
-  { value: 'billing', label: 'Billing' },
   { value: 'notifications', label: 'Notifications' },
   { value: 'ai', label: 'AI' },
 ] as const;
@@ -332,8 +331,11 @@ function StudioIconField() {
   );
 }
 
+const SESSIONS_SHOWN = 5;
+
 function Sessions() {
   const { csrfToken } = useOrg();
+  const [all, setAll] = useState(false);
   const sessions = useSessions();
   const queryClient = useQueryClient();
   const revoke = useMutation({
@@ -349,16 +351,25 @@ function Sessions() {
       >
         <QueryState query={sessions} loading={<LoadingState />}>
           {(items) => (
-            <ul className="divide-y divide-line">
-              {items.map((session) => (
-                <SessionRow
-                  key={session.id}
-                  session={session}
-                  pending={revoke.isPending && revoke.variables === session.id}
-                  onRevoke={() => revoke.mutate(session.id)}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-line">
+                {(all ? items : items.slice(0, SESSIONS_SHOWN)).map((session) => (
+                  <SessionRow
+                    key={session.id}
+                    session={session}
+                    pending={revoke.isPending && revoke.variables === session.id}
+                    onRevoke={() => revoke.mutate(session.id)}
+                  />
+                ))}
+              </ul>
+              {items.length > SESSIONS_SHOWN ? (
+                <div className="border-t border-line px-4 py-2">
+                  <Button variant="ghost" size="sm" onClick={() => setAll((v) => !v)}>
+                    {all ? 'Show fewer' : `Show all (${items.length})`}
+                  </Button>
+                </div>
+              ) : null}
+            </>
           )}
         </QueryState>
       </Panel>

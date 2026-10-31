@@ -105,10 +105,16 @@ export function SetupBanner() {
   return (
     <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-8">
       <Info className="size-3.5 shrink-0 text-fg-3" aria-hidden />
-      <p className="min-w-0 flex-1 truncate text-fg-2">
+      <p className="min-w-0 flex-1 text-fg-2">
         <span className="sm:hidden">
-          {needsMfa ? 'Turn on two-step sign-in' : `Confirm ${user.email}`}
-          {needsMfa && needsEmail ? ' and confirm your email' : ''}
+          {needsMfa ? (
+            `Turn on two-step sign-in${needsEmail ? ' and confirm your email' : ''}`
+          ) : (
+            <>
+              Confirm your email
+              <span className="block truncate text-fg">{user.email}</span>
+            </>
+          )}
         </span>
         <span className="hidden sm:inline">
           {needsEmail ? `${emailText} ` : ''}

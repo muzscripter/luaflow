@@ -1,5 +1,6 @@
 'use client';
 
+import { CreditLimitPrompt } from '@/components/billing/credits-meter';
 import { PendingBetaNotice } from '@/components/billing/pending-beta-notice';
 import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
@@ -78,8 +79,8 @@ function Frame({ children }: { children: ReactNode }) {
   const returnFocus = useReturnFocus(mobileOpen);
   const layout = useShellLayout();
   const agentAvailable = useAgentPanelAvailable();
-  // The AI workspace and inbox fill the panel exactly, so their composers stay in view.
-  const fill = /^\/app\/[^/]+\/(ai|inbox)$/.test(usePathname());
+  // The AI workspace, Agents and inbox fill the panel exactly, so their composers stay in view.
+  const fill = /^\/app\/[^/]+\/(ai|agents|inbox)$/.test(usePathname());
   const showAgent = agentAvailable && layout.aiOpen && !layout.focus;
   // Saved widths come from whatever screen they were set on: fit them to this one so the page
   // always keeps at least PAGE_MIN.
@@ -153,6 +154,7 @@ function Frame({ children }: { children: ReactNode }) {
         >
           <div aria-hidden className="app-aura" />
           <TopBar onOpenMenu={() => setMobileOpen(true)} />
+          <CreditLimitPrompt />
           {layout.focus ? null : (
             <>
               <PendingBetaNotice />

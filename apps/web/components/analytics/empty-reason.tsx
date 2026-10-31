@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { SoftGlow } from '@/components/ui/soft-glow';
 
 export type EmptyReason = NonNullable<QueryResultDto['meta']['emptyReason']>;
 
@@ -32,7 +33,8 @@ export function AnalyticsEmpty({
     <ReasonEmpty reason={reason} projectId={projectId} variant={variant} className={className} />
   );
   return variant === 'inline' && height ? (
-    <div style={{ minHeight: height }} className="flex items-center">
+    <div style={{ minHeight: height }} className="relative isolate flex items-center">
+      <SoftGlow at="center" />
       {body}
     </div>
   ) : (
