@@ -19,6 +19,11 @@ const config: NextConfig = {
       // Short link people type: the dashboard. /market is the public Market page.
       { source: '/dashboard', destination: '/app', permanent: false },
       { source: '/app/:org/releases', destination: '/app/:org/updates', permanent: true },
+      // One name for the feature: Agents. Old Brain and Assistant links land on it.
+      { source: '/brain', destination: '/app', permanent: false },
+      { source: '/assistant', destination: '/app', permanent: false },
+      { source: '/app/:org/brain', destination: '/app/:org/agents', permanent: true },
+      { source: '/app/:org/assistant', destination: '/app/:org/agents', permanent: true },
       {
         source: '/app/:org/releases/:releaseId',
         destination: '/app/:org/updates/:releaseId',
