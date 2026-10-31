@@ -37,7 +37,7 @@ export const USE_CASES = [
     title: 'LiveOps without a hire',
     ask: 'What should my next update be?',
     body: 'Plan events and updates in one place. The AI drafts the plan and the tasks; you say yes before anything happens.',
-    more: { href: '/docs/update-planner', label: 'See the Coordinator' },
+    more: { href: '/docs/update-planner', label: 'See update plans' },
   },
   {
     icon: ShieldCheck,

@@ -24,7 +24,7 @@ export const DOCS_NAV = [
     items: [
       { href: '/docs/ab-testing', label: 'A/B testing' },
       { href: '/docs/remote-configs', label: 'Remote configs' },
-      { href: '/docs/update-planner', label: 'Coordinator' },
+      { href: '/docs/update-planner', label: 'Update plans' },
       { href: '/docs/liveops', label: 'LiveOps' },
     ],
   },

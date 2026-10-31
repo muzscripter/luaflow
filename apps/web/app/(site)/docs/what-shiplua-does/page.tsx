@@ -84,10 +84,10 @@ export default function WhatshipLuaDoes() {
           drafts the plan. You decide what ships.
         </p>
 
-        <h2>Coordinator</h2>
+        <h2>Update plans</h2>
         <p>
-          Tell shipLua when you want to update, and the{' '}
-          <Link href="/docs/update-planner">Coordinator</Link> plans the update with you:
+          Tell shipLua when you want to update, and{' '}
+          <Link href="/docs/update-planner">Update plans</Link> plan the update with you:
         </p>
         <ul>
           <li>

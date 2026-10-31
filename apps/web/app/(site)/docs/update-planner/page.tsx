@@ -2,14 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
 
-export const metadata: Metadata = { title: 'Coordinator' };
+export const metadata: Metadata = { title: 'Update plans' };
 
 export default function UpdatePlanner() {
   return (
     <>
       <PageHeader
         eyebrow="Optimize"
-        title="Coordinator"
+        title="Update plans"
         lead="shipLua tells you what to put in your next update and when to ship it, from your own game’s numbers and players. You say yes or no."
       />
       <Prose className="mt-10">
@@ -38,7 +38,7 @@ export default function UpdatePlanner() {
         <h2>Example</h2>
         <p>
           Your day 1 retention slipped, players keep asking for a sprint toggle, and most of your
-          players are in the United States and play on Saturday evenings. The Coordinator proposes
+          players are in the United States and play on Saturday evenings. Update plans propose
           “Update 4”: fix the crash in the shop, add a sprint toggle in settings, a new map that
           fits your progression, a <code>MAP4</code> code, and a two-day countdown event. It
           suggests going live Saturday 2 PM New York time, two hours before your busiest hour. You
@@ -79,13 +79,13 @@ export default function UpdatePlanner() {
         </p>
         <p>
           No agent? The shipLua Studio plugin’s “Check this place” tells shipLua what the place
-          contains, and the Coordinator uses that instead.
+          contains, and Update plans use that instead.
         </p>
 
         <h2>Steps</h2>
         <ol>
           <li>
-            Open your game, then <strong>Coordinator</strong>.
+            Open your game, then <strong>Update plans</strong>.
           </li>
           <li>
             Press <strong>Plan the next update</strong>. The AI reads your numbers and proposes a

@@ -1415,7 +1415,7 @@ local function renderHome()
 		if answer then
 			renderAnswer(body)
 		end
-		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Coordinator for this game on the shipLua website.", { size = 11, dim = true })
+		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update plans for this game on the shipLua website.", { size = 11, dim = true })
 	end
 
 	local footer = Ui.list(body, 4)

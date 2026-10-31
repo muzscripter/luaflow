@@ -40,8 +40,8 @@ export default function DocsHome() {
             version.
           </li>
           <li>
-            <Link href="/docs/update-planner">Use the Coordinator</Link>: what to put in it, a
-            lead-up event, and when your players are on to ship it.
+            <Link href="/docs/update-planner">Use Update plans</Link>: what to put in it, a lead-up
+            event, and when your players are on to ship it.
           </li>
         </ol>
 
