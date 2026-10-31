@@ -5,6 +5,8 @@ export const ERROR_CODES = [
   'unauthenticated',
   'csrf_failed',
   'forbidden',
+  /** Owner or admin without two-step on a server that requires it (MFA_REQUIRE_PRIVILEGED). */
+  'mfa_required',
   'not_found',
   'conflict',
   'payload_too_large',
@@ -49,6 +51,7 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = Object.f
   plan_limit_reached: 402,
   csrf_failed: 403,
   forbidden: 403,
+  mfa_required: 403,
   not_found: 404,
   conflict: 409,
   payload_too_large: 413,

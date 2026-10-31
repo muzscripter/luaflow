@@ -13,7 +13,7 @@ export interface SegmentedTab<T extends string> {
 }
 
 /**
- * The pill row of tabs used across the app (Agents and approvals, audit reports). The page owns
+ * The pill row of tabs used across the app (Agents and approvals, code review reports). The page owns
  * the selected value, usually in the URL, and renders the matching panel itself.
  */
 export function SegmentedTabs<T extends string>({

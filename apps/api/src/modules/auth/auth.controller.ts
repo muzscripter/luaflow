@@ -302,6 +302,7 @@ export class AuthController {
       emailDelivery: this.config.mail.smtpUrl !== undefined || !this.config.isProduction,
       mfaEnabled,
       privilegedMfaRequired,
+      privilegedMfaEnforced: this.config.mfaRequirePrivileged,
       needsPolicyAcceptance,
     };
   }

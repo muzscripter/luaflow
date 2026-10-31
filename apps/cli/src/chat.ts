@@ -7,6 +7,23 @@ import { CLI_VERSION } from './version.js';
 export type Message = { role: 'user' | 'assistant'; content: CliChatBlock[] };
 export type ToolSpec = CliChatRequest['tools'][number];
 
+/** Thrown when the person pressed Ctrl+C during a run. */
+export class Cancelled extends Error {
+  constructor() {
+    super('Cancelled.');
+    this.name = 'Cancelled';
+  }
+}
+
+function stopIfCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new Cancelled();
+}
+
+/** A request timeout that Ctrl+C can also end. */
+export function withTimeout(ms: number, signal?: AbortSignal): AbortSignal {
+  return signal ? AbortSignal.any([AbortSignal.timeout(ms), signal]) : AbortSignal.timeout(ms);
+}
+
 /** One model turn, whichever side ran it. */
 export interface Turn {
   content: CliChatBlock[];
@@ -21,7 +38,7 @@ export interface Backend {
   /** What the status line calls this mode. */
   label: string;
   mode: AiModeDto;
-  turn(messages: Message[], tools: ToolSpec[]): Promise<Turn>;
+  turn(messages: Message[], tools: ToolSpec[], signal?: AbortSignal): Promise<Turn>;
 }
 
 /** Credits mode: the shipLua server runs the model with its own keys and charges credits. */
@@ -29,8 +46,8 @@ export function creditsBackend(remote: Remote): Backend {
   return {
     label: 'shipLua credits',
     mode: 'credits',
-    async turn(messages, tools) {
-      const reply = await remote.chatTurn(messages, tools);
+    async turn(messages, tools, signal) {
+      const reply = await remote.chatTurn(messages, tools, signal);
       return {
         content: reply.content,
         model: reply.model,
@@ -53,7 +70,7 @@ export function anthropicBackend(
   return {
     label: 'your key',
     mode: 'own',
-    async turn(messages, tools) {
+    async turn(messages, tools, signal) {
       const response = await fetcher('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -72,7 +89,7 @@ export function anthropicBackend(
           })),
           tools,
         }),
-        signal: AbortSignal.timeout(120_000),
+        signal: withTimeout(120_000, signal),
       });
       const body = (await response.json().catch(() => ({}))) as {
         model?: string;
@@ -158,12 +175,15 @@ export async function runAgent(
   messages: Message[],
   onText: (text: string) => void,
   onTool: (name: string) => void = () => undefined,
+  signal?: AbortSignal,
 ): Promise<RunResult> {
   const specs = toolSpecs(tools);
   const byName = new Map(tools.map((t) => [t.name, t]));
   const result: RunResult = { tokens: 0, model: '', creditsLeft: null };
   for (let step = 0; step < MAX_STEPS; step++) {
-    const turn = await backend.turn(messages, specs);
+    stopIfCancelled(signal);
+    const turn = await backend.turn(messages, specs, signal);
+    stopIfCancelled(signal);
     result.tokens += turn.inputTokens + turn.outputTokens;
     result.model = turn.model;
     result.creditsLeft = turn.creditsLeft;
@@ -173,6 +193,7 @@ export async function runAgent(
     if (calls.length === 0) return result;
     const results: CliChatBlock[] = [];
     for (const call of calls) {
+      stopIfCancelled(signal);
       onTool(call.name);
       const tool = byName.get(call.name);
       try {

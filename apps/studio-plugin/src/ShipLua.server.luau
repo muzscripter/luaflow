@@ -874,7 +874,7 @@ local assistantTools: { [string]: any } = {
 		run = call("logs"),
 	},
 	lint_place = {
-		description = "shipLua's Guardian check of the place's scripts; findings most serious first.",
+		description = "shipLua's code review of the place's scripts; findings most serious first.",
 		schema = objectSchema(),
 		run = call("lint"),
 	},
@@ -1423,7 +1423,7 @@ local function renderHome()
 		if answer then
 			renderAnswer(body)
 		end
-		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update planner for this game on the shipLua website.", { size = 11, dim = true })
+		Ui.text(body, "For a full update plan with the best time to ship and a lead-up event, open Update plans for this game on the shipLua website.", { size = 11, dim = true })
 	end
 
 	local footer = Ui.list(body, 4)
