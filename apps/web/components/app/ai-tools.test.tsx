@@ -76,6 +76,7 @@ vi.mock('@/components/settings/notification-settings', () => ({
   NotificationSettings: () => null,
 }));
 vi.mock('@/components/settings/delete-account', () => ({ DeleteAccount: () => null }));
+vi.mock('@/components/settings/account-credentials', () => ({ AccountCredentials: () => null }));
 vi.mock('@/components/settings/profile-settings', () => ({ ProfileSettings: () => null }));
 vi.mock('@/lib/queries', () => ({ keys: {}, useSessions: vi.fn() }));
 
