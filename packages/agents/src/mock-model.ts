@@ -2,6 +2,7 @@ import { FINISH_TOOL, type AgentModel, type StepRequest, type StepResult } from 
 
 const STEP_DELAY_MS = 450;
 const PLAN_WORDS = /\b(plan|tasks?|organi[sz]e|break (it )?down|schedule|prepare)\b/i;
+const HANDOFF_WORDS = /\b(ask|hand (it )?off|tell|message)\b/i;
 const DOC_WORDS = /\b(doc|document|spec|report|write[- ]?up|brief|save_doc)\b/i;
 
 interface Read {
@@ -36,6 +37,26 @@ export class MockAgentModel implements AgentModel {
       (finish?.input_schema.properties as Record<string, unknown> | undefined)?.notes,
     );
     const question = firstUserText(request);
+
+    // Agents page demo: hand the ask to the first teammate the prompt lists.
+    const teammate = /agentId ([0-9a-f-]{36})/.exec(request.system)?.[1];
+    if (
+      offered.has('message_agent') &&
+      !called.has('message_agent') &&
+      teammate &&
+      question.startsWith('New message from the member:') &&
+      HANDOFF_WORDS.test(latestMessage(question))
+    ) {
+      return result([
+        { type: 'text', text: 'Demo run: handing this to a teammate.' },
+        {
+          type: 'tool_use',
+          id: 'demo_message_agent',
+          name: 'message_agent',
+          input: { agentId: teammate, message: `Can you look into this? ${latestMessage(question)}`.slice(0, 2000) },
+        },
+      ]);
+    }
 
     const next = ['get_briefing', 'list_tasks'].find(
       (name) => offered.has(name) && !called.has(name),
@@ -231,4 +252,13 @@ function demoTitle(question: string): string {
     .slice(0, 7)
     .join(' ');
   return words ? `Demo: ${words}` : 'Demo conversation';
+}
+
+/** The newest message in a conversation prompt (after "New message from …:"). */
+function latestMessage(prompt: string): string {
+  const at = prompt.lastIndexOf('New message from ');
+  if (at < 0) return prompt;
+  const body = prompt.slice(at);
+  const lineEnd = body.indexOf('\n');
+  return (lineEnd < 0 ? body : body.slice(lineEnd + 1)).split('\n\n')[0]!.trim();
 }
