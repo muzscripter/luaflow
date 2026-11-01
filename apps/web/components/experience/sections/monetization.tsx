@@ -3,7 +3,7 @@
 import type { InsightMetricId } from '@luaflow/contracts';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MonetizationTable } from '@/components/app/monetization-table';
-import { GameStoreList } from '../game-store-list';
+import { GameStoreList, GameStoreStatus } from '../game-store-list';
 import {
   MoneyAtAGlance,
   MoneyIdeas,
@@ -84,7 +84,13 @@ function Monetization() {
         />
       }
       filters={
-        tab === 'revenue' ? <GameFilterBar right={<InsightsStatus data={data} />} /> : undefined
+        tab === 'revenue' ? (
+          <GameFilterBar right={<InsightsStatus data={data} />} />
+        ) : tab === 'products' ? (
+          <div className="flex justify-end">
+            <GameStoreStatus />
+          </div>
+        ) : undefined
       }
     >
       {tab === 'code' ? (

@@ -174,7 +174,7 @@ export class MockRobloxAdapter implements RobloxPort {
 function demoItem(id: string, name: string, price: number, isForSale: boolean) {
   return {
     id,
-    name: `${name} (demo)`,
+    name,
     priceInRobux: price,
     isForSale,
     managedPricing: false,
