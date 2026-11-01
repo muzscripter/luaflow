@@ -19,7 +19,6 @@ import { PinButton } from '@/components/library/pin-button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { CardSpotlight } from '@/components/ui/card-spotlight';
-import { SoftGlow } from '@/components/ui/soft-glow';
 import { SegmentedTabs, type SegmentedTab } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
 import { accessHeadline, DATA_ACCESS_LABEL } from '@/lib/connection-wording';
@@ -27,7 +26,6 @@ import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
 import { LivePulse } from '../live-pulse';
 import { NextStepBar } from '../next-step-bar';
-import { ConnectPreview } from '../previews';
 import {
   AnalyticsGate,
   GameFilterBar,
@@ -144,7 +142,7 @@ function GameHeader({ connected }: { connected: boolean }) {
                 </div>
               ) : null}
               <div className="flex items-center gap-1.5">
-                <dt className="text-fg-3">Universe</dt>
+                <dt className="text-fg-3">Game ID</dt>
                 <dd className="font-mono text-fg-2">{project.robloxUniverseId ?? 'Not linked'}</dd>
               </div>
               {project.status === 'ARCHIVED' ? (
@@ -283,8 +281,8 @@ function ConnectGame() {
   const { row } = status.analytics;
   const steps: Step[] = [
     {
-      title: 'Link the Roblox universe',
-      body: 'Tell shipLua which Roblox experience this is, so it knows whose numbers to read.',
+      title: 'Link the game on Roblox',
+      body: 'Tell shipLua which Roblox game this is, so it knows whose numbers to read.',
       done: status.universeLinked,
       action: { label: 'Open game settings', href: gameHref('settings') },
     },
@@ -321,7 +319,6 @@ function ConnectGame() {
         aria-labelledby="connect-game-title"
         className="isolate overflow-hidden rounded-xl border-0 p-6 shadow-panel sm:p-8 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-20"
       >
-        <SoftGlow className="h-56" strength={14} />
         <h2 id="connect-game-title" className="text-lg font-semibold tracking-[-0.01em]">
           Let’s get your game connected
         </h2>
@@ -370,13 +367,6 @@ function ConnectGame() {
         </ol>
       </CardSpotlight>
       <aside className="space-y-4">
-        <div className="relative overflow-hidden rounded-xl bg-bg-subtle shadow-panel">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgb(47_91_255/0.16),transparent_60%)]"
-          />
-          <ConnectPreview />
-        </div>
         <section className="rounded-xl bg-surface p-4 hairline shadow-panel">
           <h2 className="text-sm font-medium">Integration</h2>
           <p

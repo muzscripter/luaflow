@@ -44,6 +44,7 @@ function Valuation() {
     <>
       <SectionPage
         title="Valuation"
+        analyticsGated
         description="An estimate, not an appraisal or a sale price: a rough range worked out from this game’s own Robux revenue. Every number shows its inputs; change the assumptions to see how much they matter."
         actions={<InsightsStatus data={data} />}
       >

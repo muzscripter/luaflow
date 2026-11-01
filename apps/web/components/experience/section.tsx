@@ -17,6 +17,7 @@ export function SectionPage({
   filters,
   tabs,
   width = 'wide',
+  analyticsGated = false,
   children,
 }: {
   title: string;
@@ -25,6 +26,8 @@ export function SectionPage({
   filters?: ReactNode;
   tabs?: ReactNode;
   width?: 'default' | 'wide';
+  /** The page wraps its numbers in AnalyticsGate, which shows the connect step itself. */
+  analyticsGated?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -38,7 +41,7 @@ export function SectionPage({
         width={width}
       />
       <PageBody width={width} className="space-y-6">
-        <NextStepBar />
+        <NextStepBar analyticsShownBelow={analyticsGated} />
         {children}
       </PageBody>
     </>

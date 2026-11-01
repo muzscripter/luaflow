@@ -1,6 +1,7 @@
 'use client';
 
 import type { InsightMetricId } from '@luaflow/contracts';
+import { Coins } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MonetizationTable } from '@/components/app/monetization-table';
 import { GameStoreList, GameStoreStatus } from '../game-store-list';
@@ -14,9 +15,11 @@ import {
   ChartFrame,
   ComposedChart,
   formatShortDate,
+  DashCard,
   MoreFold,
   ToggleGroup,
 } from '@/components/dash';
+import { EmptyState } from '@/components/states';
 import { joinByDate, lastDays, rangeDays } from '@/lib/game-metrics';
 import { chartValue, formatMetric } from '@/lib/insights';
 import { useExperience } from '../experience-context';
@@ -30,7 +33,7 @@ import {
   useMetricWindow,
 } from '../game-metrics';
 import { PriceSimulator } from '../price-simulator';
-import { SectionPage } from '../section';
+import { ConnectAnalyticsButton, SectionPage, useAnalyticsRow } from '../section';
 
 const TABS = [
   { value: 'revenue', label: 'Overview' },
@@ -53,7 +56,9 @@ function Monetization() {
   const { project, href } = useExperience();
   const params = useSearchParams();
   const router = useRouter();
-  const { data } = useGameInsights();
+  const { data, insights, ready } = useGameInsights();
+  // Not loading, not failed, just not readable yet: one card with the one way forward.
+  const notConnected = !insights.isPending && !insights.isError && !ready;
   // "store" is the old name of the code tab, kept so earlier links still land there.
   const requested = params.get('tab') ?? '';
   const tab: Tab = ['code', 'store'].includes(requested)
@@ -64,6 +69,7 @@ function Monetization() {
   return (
     <SectionPage
       title="Monetization"
+      analyticsGated={tab === 'revenue'}
       description={
         tab === 'revenue'
           ? 'How this game earns Robux, what to fix first, and ideas worth testing.'
@@ -98,6 +104,8 @@ function Monetization() {
         <MonetizationTable projects={[project]} />
       ) : tab === 'products' ? (
         <GameStoreList />
+      ) : notConnected ? (
+        <ConnectForSales />
       ) : (
         <>
           <AnalyticsGate>
@@ -113,6 +121,25 @@ function Monetization() {
         </>
       )}
     </SectionPage>
+  );
+}
+
+/**
+ * While Roblox can't be read for this game, the overview is one card with one action instead of
+ * a page of empty panels.
+ */
+function ConnectForSales() {
+  const { row } = useAnalyticsRow();
+  return (
+    <DashCard padding="none">
+      <EmptyState
+        icon={Coins}
+        title="Connect Roblox to see sales"
+        action={<ConnectAnalyticsButton row={row} />}
+      >
+        Robux earned, who buys, your price ladder and money ideas all fill in from Roblox.
+      </EmptyState>
+    </DashCard>
   );
 }
 
