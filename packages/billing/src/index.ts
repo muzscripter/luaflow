@@ -18,3 +18,4 @@ export * from './ai-access.js';
 export * from './plan-cards.js';
 export * from './cli-ai.js';
 export * from './message-allowance.js';
+export * from './cli-features.js';

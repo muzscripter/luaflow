@@ -34,6 +34,7 @@ import { AiDefaults } from '@/components/settings/ai-defaults';
 import { AiImprovementSettings } from '@/components/settings/ai-improvement';
 import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
+import { AccountCredentials } from '@/components/settings/account-credentials';
 import { DeleteAccount } from '@/components/settings/delete-account';
 import { ProfileSettings } from '@/components/settings/profile-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
@@ -85,6 +86,7 @@ function SettingsView() {
           {tab === 'account' ? (
             <>
               <ProfileSettings />
+              <AccountCredentials />
               <SignInMethodsPanel />
               <PasskeysPanel />
               <TwoStepSignIn />

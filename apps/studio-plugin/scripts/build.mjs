@@ -23,6 +23,7 @@ const MODULES = [
   'Guide',
   'Assistant',
   'Tour',
+  'AgentTeam',
 ];
 
 function item(className, name, source, referent, children = '') {

@@ -25,6 +25,8 @@ export const SignupRequestSchema = z
     termsVersion: z.string().trim().min(1).max(32),
     /** Current Data Use Policy version the member accepts. */
     dataUseVersion: z.string().trim().min(1).max(32),
+    /** The member confirms they are 13 or older (with a guardian's permission if under 18). */
+    ageConfirmed: z.literal(true, { error: 'Confirm you are 13 or older to continue.' }),
   })
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
@@ -124,6 +126,27 @@ export const ResetPasswordRequestSchema = z
   .strict();
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
 
+/** Changing the password while signed in: the current one is always required. */
+export const ChangePasswordRequestSchema = z
+  .object({ currentPassword: PasswordInputSchema, newPassword: PasswordInputSchema })
+  .strict();
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
+/** Accounts with a password must give it; Roblox-only accounts have none to give. */
+export const ChangeEmailRequestSchema = z
+  .object({ newEmail: EmailSchema, password: PasswordInputSchema.optional() })
+  .strict();
+export type ChangeEmailRequest = z.infer<typeof ChangeEmailRequestSchema>;
+
+export const ChangeEmailResponseSchema = z.object({ validForSeconds: z.number().int() }).strict();
+export type ChangeEmailResponse = z.infer<typeof ChangeEmailResponseSchema>;
+
+export const ConfirmEmailChangeRequestSchema = z.object({ token: EmailTokenSchema }).strict();
+export type ConfirmEmailChangeRequest = z.infer<typeof ConfirmEmailChangeRequestSchema>;
+
+export const ConfirmEmailChangeResponseSchema = z.object({ email: z.string() }).strict();
+export type ConfirmEmailChangeResponse = z.infer<typeof ConfirmEmailChangeResponseSchema>;
+
 /** A pending two-step sign-in must be finished within this time, or it starts over. */
 export const MFA_CHALLENGE_TTL_MS = 3 * 60_000;
 
@@ -211,6 +234,8 @@ export const FinishSignupRequestSchema = z
     accessCode: AccessCodeSchema.optional(),
     termsVersion: z.string().trim().min(1).max(32),
     dataUseVersion: z.string().trim().min(1).max(32),
+    /** The member confirms they are 13 or older (with a guardian's permission if under 18). */
+    ageConfirmed: z.literal(true, { error: 'Confirm you are 13 or older to continue.' }),
   })
   .strict();
 export type FinishSignupRequest = z.infer<typeof FinishSignupRequestSchema>;

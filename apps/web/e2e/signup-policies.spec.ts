@@ -20,11 +20,12 @@ test.describe('signup policy acceptance', () => {
     );
   });
 
-  test('terms and data-use pages mark DRAFT for lawyer review', async ({ page }) => {
+  test('terms and data-use pages show the final text without a DRAFT notice', async ({ page }) => {
     await page.goto('/terms', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/DRAFT — for lawyer review/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Terms of service' }).first()).toBeVisible();
+    await expect(page.getByText(/DRAFT for lawyer review/i)).toHaveCount(0);
     await page.goto('/data-use', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Data Use Policy' })).toBeVisible();
-    await expect(page.getByText(/DRAFT — for lawyer review/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Data Use Policy' }).first()).toBeVisible();
+    await expect(page.getByText(/DRAFT for lawyer review/i)).toHaveCount(0);
   });
 });
