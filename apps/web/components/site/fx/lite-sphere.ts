@@ -1,6 +1,7 @@
 /**
- * Devices that should get the flat game strip instead of the WebGL sphere: reduced motion, data
- * saver, Brave (its shields slow WebGL) and low-end touch devices.
+ * Devices that should get the flat game strip instead of the WebGL sphere: data saver and very
+ * low-memory touch devices. Brave and reduced motion keep the sphere (the infinite menu should show
+ * everywhere it can run); the menu itself stops autoplay and the intro spin under reduced motion.
  */
 export function prefersLiteSphere(env: {
   reducedMotion: boolean;
@@ -10,6 +11,6 @@ export function prefersLiteSphere(env: {
   cores: number | undefined;
   memoryGb: number | undefined;
 }): boolean {
-  if (env.reducedMotion || env.saveData || env.brave) return true;
-  return env.coarse && ((env.cores ?? 8) <= 4 || (env.memoryGb ?? 8) <= 4);
+  if (env.saveData) return true;
+  return env.coarse && (env.memoryGb ?? 8) <= 2;
 }
