@@ -1231,6 +1231,8 @@ export class BillingService {
     const item = stringField(metadata, 'item');
     // Gifts have no start-now request; old checkouts without the field get nothing.
     if (!consentVersion || !item || item.startsWith('gift:')) return;
+    // An unpaid (async) completion is confirmed later by async_payment_succeeded: send once.
+    if (object.payment_status !== 'paid' && object.payment_status !== 'no_payment_required') return;
     const kind = object.mode === 'subscription' ? 'plan' : 'credits';
     const plan = PLANS.find((candidate) => candidate.id === item);
     const pack = TOP_UP_PACKS.find((candidate) => candidate.id === item);
