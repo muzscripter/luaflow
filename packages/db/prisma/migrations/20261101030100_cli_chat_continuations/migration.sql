@@ -2,7 +2,9 @@
 CREATE TABLE "cli_chat_continuations" (
     "id" UUID NOT NULL,
     "org_id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
     "token_hash" BYTEA NOT NULL,
+    "history_hash" BYTEA NOT NULL,
     "tool_use_ids" VARCHAR(100)[],
     "steps" INTEGER NOT NULL,
     "expires_at" TIMESTAMPTZ(3) NOT NULL,

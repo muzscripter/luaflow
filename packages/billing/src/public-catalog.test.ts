@@ -46,6 +46,7 @@ describe('buildPublicCatalog', () => {
         'Advanced Market filters',
         'Full Market intelligence',
         'Scheduled agents',
+        'shiplua chat on shipLua credits',
         'Priority support',
       ],
       CREATOR: ['Full Market intelligence', 'Scheduled agents', 'Priority support'],
@@ -151,7 +152,12 @@ describe('buildPublicCatalog', () => {
       STUDIO: false,
       STUDIO_PRO: true,
     });
-    expect(rows.cli_chat).toEqual({ FREE: true, CREATOR: true, STUDIO: true, STUDIO_PRO: true });
+    expect(rows.cli_chat).toEqual({
+      FREE: 'With your own key',
+      CREATOR: true,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
     expect(rows.setup_credit?.CREATOR).toBe(false);
     // Each paid plan's highlights are only what it adds, never "Everything in …".
     for (const plan of PLANS) {

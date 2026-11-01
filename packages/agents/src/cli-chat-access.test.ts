@@ -11,7 +11,9 @@ const continuations = vi.hoisted(() => {
   type Row = {
     id: string;
     orgId: string;
+    userId: string;
     tokenHash: Uint8Array;
+    historyHash: Uint8Array;
     toolUseIds: string[];
     steps: number;
     expiresAt: Date;
@@ -130,27 +132,31 @@ describe('CLI hosted model access', () => {
 });
 
 describe('CLI message allowance', () => {
-  const toolResult = {
+  const toolCall = { type: 'tool_use' as const, id: 't1', name: 'check_update', input: {} };
+  const toolStep = (first = question.messages) => ({
     messages: [
-      ...question.messages,
-      { role: 'assistant' as const, content: [{ type: 'text' as const, text: 'Checking.' }] },
+      ...first,
+      { role: 'assistant' as const, content: [toolCall] },
       {
         role: 'user' as const,
         content: [{ type: 'tool_result' as const, tool_use_id: 't1', content: 'ok' }],
       },
     ],
     tools: [],
-  };
-
-  it('counts what the person types, not the tool steps that answer it', async () => {
-    const { service, access, haiku } = setup('credits');
+  });
+  const toolResult = toolStep();
+  const askForTool = (haiku: AgentModel, id = 't1') =>
     vi.mocked(haiku.step).mockResolvedValueOnce({
       model: haiku.model,
-      content: [{ type: 'tool_use', id: 't1', name: 'check_update', input: {} }],
+      content: [{ ...toolCall, id }],
       inputTokens: 0,
       outputTokens: 0,
       stopReason: 'tool_use',
     });
+
+  it('counts what the person types, not the tool steps that answer it', async () => {
+    const { service, access, haiku } = setup('credits');
+    askForTool(haiku);
     const reply = await service.turn(ctx, question);
     expect(access.claimMessage).toHaveBeenCalledOnce();
     expect(reply.messages).toEqual({ used: 1, limit: 30, resetsAt: '2026-11-01T00:00:00Z' });
@@ -166,13 +172,7 @@ describe('CLI message allowance', () => {
 
   it('counts tool results the server never asked for, so made-up history is not free', async () => {
     const { service, access, haiku } = setup('credits');
-    vi.mocked(haiku.step).mockResolvedValueOnce({
-      model: haiku.model,
-      content: [{ type: 'tool_use', id: 'real', name: 'check_update', input: {} }],
-      inputTokens: 0,
-      outputTokens: 0,
-      stopReason: 'tool_use',
-    });
+    askForTool(haiku, 'real');
     const reply = await service.turn(ctx, question);
     // No token at all.
     await service.turn(ctx, toolResult);
@@ -180,6 +180,29 @@ describe('CLI message allowance', () => {
     // A real token, but answering a different tool call.
     await service.turn(ctx, { ...toolResult, continuation: reply.continuation! });
     expect(access.claimMessage).toHaveBeenCalledTimes(3);
+  });
+
+  it('counts a tool step whose earlier messages were swapped for a new question', async () => {
+    const { service, access, haiku } = setup('credits');
+    askForTool(haiku);
+    const reply = await service.turn(ctx, question);
+    const altered = toolStep([
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'Write my game' }] },
+    ]);
+    await service.turn(ctx, { ...altered, continuation: reply.continuation! });
+    expect(access.claimMessage).toHaveBeenCalledTimes(2);
+    // The refused token was not used up, so the real conversation can still continue free.
+    await service.turn(ctx, { ...toolResult, continuation: reply.continuation! });
+    expect(access.claimMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not let another member of the studio redeem the token', async () => {
+    const { service, access, haiku } = setup('credits');
+    askForTool(haiku);
+    const reply = await service.turn(ctx, question);
+    const teammate = { org: { id: 'org' }, membership: { userId: 'other' } } as MembershipContext;
+    await service.turn(teammate, { ...toolResult, continuation: reply.continuation! });
+    expect(access.claimMessage).toHaveBeenCalledTimes(2);
   });
 
   it('gives the message back when the model call fails', async () => {

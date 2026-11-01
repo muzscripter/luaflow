@@ -24,7 +24,7 @@ export interface AiPlanTerms {
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: true, setupCredits: 50, hardSpendCap: 500, cliMessages: 30 },
+  FREE: { cliChat: false, setupCredits: 50, hardSpendCap: 500, cliMessages: 0 },
   CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000, cliMessages: 300 },
   STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000, cliMessages: 1_000 },
   STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000, cliMessages: 3_000 },
@@ -36,6 +36,19 @@ export function aiTermsFor(plan: BillingPlan, overrides: AiTermsOverrides = {}):
     ...DEFAULTS[plan],
     ...overrides[plan],
   };
+}
+
+/**
+ * Hosted chat messages a studio gets per period. Beta testers keep the CLI on any plan, so a beta
+ * studio gets at least the Pro allowance.
+ */
+export function cliMessageLimit(
+  plan: BillingPlan,
+  betaTester: boolean,
+  overrides: AiTermsOverrides = {},
+): number {
+  const own = aiTermsFor(plan, overrides).cliMessages;
+  return betaTester ? Math.max(own, aiTermsFor('CREATOR', overrides).cliMessages) : own;
 }
 
 export interface CliAccess {
@@ -98,7 +111,10 @@ const ROWS: {
     key: 'cli_messages',
     label: 'Hosted chat messages',
     detail: 'shiplua chat messages on shipLua credits each month. Your own key is not counted.',
-    value: (t) => `${t.cliMessages.toLocaleString('en-US')} a month`,
+    value: (t) =>
+      t.cliChat && t.cliMessages > 0
+        ? `${t.cliMessages.toLocaleString('en-US')} a month`
+        : 'Not included',
   },
   {
     key: 'hosted_models',

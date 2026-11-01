@@ -8,7 +8,7 @@ import {
 import type { OrgRole } from '@luaflow/policy';
 import type { Allowance } from './account-limits.js';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
-import { aiTermsFor, cliAccess, type AiTermsOverrides } from './ai-access.js';
+import { aiTermsFor, cliAccess, cliMessageLimit, type AiTermsOverrides } from './ai-access.js';
 import type { BillingAuthorizer, BillingMemberContext } from './billing.service.js';
 import { planById } from './catalog.js';
 import { buildCliFeatures } from './cli-features.js';
@@ -81,7 +81,7 @@ export class CliAiService {
         hostedModel: this.options.hostedModel,
         messages: {
           used: await messagesUsed(tx, orgId, 'cli', account.periodStart),
-          limit: aiTermsFor(plan, this.options.aiTerms).cliMessages,
+          limit: cliMessageLimit(plan, betaTester, this.options.aiTerms),
           resetsAt: account.periodEnd.toISOString(),
         },
       };
@@ -98,7 +98,8 @@ export class CliAiService {
     return withTenant(this.db, orgId, async (tx) => {
       const account = await this.credits.lock(tx, orgId);
       const plan = effectivePlan(account, now);
-      const limit = aiTermsFor(plan, this.options.aiTerms).cliMessages;
+      const betaTester = (await tx.betaRedemption.count({ where: { orgId } })) > 0;
+      const limit = cliMessageLimit(plan, betaTester, this.options.aiTerms);
       const resetsAt = account.periodEnd.toISOString();
       if (await this.credits.isStaffStudio(tx, orgId)) {
         const used = await messagesUsed(tx, orgId, 'cli', account.periodStart);

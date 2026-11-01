@@ -36,7 +36,7 @@ const question = {
 };
 
 describe('shiplua chat and the AI mode', () => {
-  it('opens shiplua chat on every plan, and charges chat turns to credits', async () => {
+  it('keeps hosted chat off on Free, opens it on Pro, and charges chat turns to credits', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const secret = await newToken(owner, orgId);
@@ -47,11 +47,27 @@ describe('shiplua chat and the AI mode', () => {
     expect(free.json()).toMatchObject({
       mode: 'credits',
       plan: { id: 'FREE' },
-      access: { allowed: true },
+      access: { allowed: false, reason: expect.stringContaining('shiplua ai use own') },
       credits: { hardCap: 500 },
+      messages: { limit: 0 },
     });
+    const refused = await cli(secret, 'POST', 'chat', question);
+    expect(refused.statusCode).toBe(402);
+    expect(refused.json()).toMatchObject({ error: { code: 'plan_limit_reached' } });
 
-    // Free: a turn runs on the server's model (the labelled mock in tests) and uses credits.
+    const now = new Date();
+    await t.db.billingAccount.upsert({
+      where: { orgId },
+      create: {
+        orgId,
+        plan: 'CREATOR',
+        status: 'ACTIVE',
+        periodStart: now,
+        periodEnd: new Date(now.getTime() + 30 * 86_400_000),
+      },
+      update: { plan: 'CREATOR', status: 'ACTIVE' },
+    });
+    // Pro: a turn runs on the server's model (the labelled mock in tests) and uses credits.
     const reply = await cli(secret, 'POST', 'chat', question);
     expect(reply.statusCode, reply.body).toBe(200);
     expect(reply.json()).toMatchObject({

@@ -1,11 +1,13 @@
+import { issueContinuation } from '@luaflow/agents';
 import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
-  // A small allowance so the test reaches the limit quickly; production defaults are larger.
-  t = await startTestApp({ AI_PLAN_TERMS: '{"FREE":{"cliMessages":2}}' });
+  // Hosted chat on Free with a small allowance, so the test reaches the limit quickly. The
+  // production default has no hosted chat on Free (beta testers and Pro and up only).
+  t = await startTestApp({ AI_PLAN_TERMS: '{"FREE":{"cliChat":true,"cliMessages":2}}' });
 });
 afterAll(async () => {
   await t.close();
@@ -97,6 +99,49 @@ describe('shiplua chat message allowance', () => {
     const renewed = await cli(secret, 'POST', 'chat', typed('New month'));
     expect(renewed.statusCode, renewed.body).toBe(200);
     expect(renewed.json()).toMatchObject({ messages: { used: 1, limit: 2 } });
+  });
+
+  it('counts a tool step whose history or member does not match its continuation', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const secret = await newToken(owner, orgId);
+    const ownerId = (await call(t, owner, 'GET', '/v1/auth/me')).json<{ user: { id: string } }>()
+      .user.id;
+    const issue = (userId: string) =>
+      withTenant(t.db, orgId, (tx) =>
+        issueContinuation(tx, orgId, userId, toolStep.messages.slice(0, -1), ['t1'], 1, new Date()),
+      );
+    const used = async () =>
+      (await cli(secret, 'GET', 'ai')).json<{ messages: { used: number } }>().messages.used;
+
+    // The same tool results after a different question: counted, and the token is not used up.
+    const token = await issue(ownerId);
+    const altered = {
+      ...toolStep,
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Write my whole game' }] },
+        ...toolStep.messages.slice(1),
+      ],
+      continuation: token,
+    };
+    expect((await cli(secret, 'POST', 'chat', altered)).statusCode).toBe(200);
+    expect(await used()).toBe(1);
+    // The real conversation continues free with the same token.
+    expect(
+      (await cli(secret, 'POST', 'chat', { ...toolStep, continuation: token })).statusCode,
+    ).toBe(200);
+    expect(await used()).toBe(1);
+
+    // A token issued to another member of the studio is counted.
+    const teammate = await signup(t);
+    const teammateId = (await call(t, teammate, 'GET', '/v1/auth/me')).json<{
+      user: { id: string };
+    }>().user.id;
+    const theirs = await issue(teammateId);
+    expect(
+      (await cli(secret, 'POST', 'chat', { ...toolStep, continuation: theirs })).statusCode,
+    ).toBe(200);
+    expect(await used()).toBe(2);
   });
 
   it('keeps the count per studio', async () => {

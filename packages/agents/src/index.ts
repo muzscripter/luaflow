@@ -49,3 +49,4 @@ export {
 } from './runner.js';
 export { SCHEDULE_INTERVAL_MS, dueBefore, scheduleBucket } from './schedules.js';
 export { contextWindowFor } from './context-window.js';
+export { issueContinuation } from './cli-continuation.js';

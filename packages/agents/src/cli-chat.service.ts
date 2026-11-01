@@ -143,7 +143,15 @@ export class CliChatService {
     if (answered && request.continuation) {
       const token = request.continuation;
       continued = await withTenant(this.db, orgId, (tx) =>
-        consumeContinuation(tx, orgId, token, answered, new Date()),
+        consumeContinuation(
+          tx,
+          orgId,
+          actorUserId,
+          token,
+          request.messages.slice(0, -1),
+          answered,
+          new Date(),
+        ),
       );
     }
     const claim = continued ? null : await this.deps.access.claimMessage(ctx);
@@ -205,7 +213,15 @@ export class CliChatService {
     const continuation =
       toolUseIds.length > 0 && steps < MAX_STEPS_PER_MESSAGE
         ? await withTenant(this.db, orgId, (tx) =>
-            issueContinuation(tx, orgId, toolUseIds, steps, new Date()),
+            issueContinuation(
+              tx,
+              orgId,
+              actorUserId,
+              [...request.messages, { role: 'assistant', content: result.content }],
+              toolUseIds,
+              steps,
+              new Date(),
+            ),
           )
         : null;
     return {

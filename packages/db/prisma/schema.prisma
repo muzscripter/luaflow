@@ -2310,7 +2310,6 @@ model CreditLedgerEntry {
   @@map("credit_ledger")
 }
 
-/// One per settled AI job: what the provider charged and what the studio paid in credits.
 /// AI messages a studio sent per surface and billing period, for the plan's message allowance
 /// (e.g. shiplua chat on Free). One row per period; the period start is the billing account's.
 model AiMessageCount {
@@ -2331,7 +2330,12 @@ model AiMessageCount {
 model CliChatContinuation {
   id          String    @id @db.Uuid
   orgId       String    @map("org_id") @db.Uuid
+  /// The member the token was issued to; nobody else in the studio can redeem it.
+  userId      String    @map("user_id") @db.Uuid
   tokenHash   Bytes     @map("token_hash")
+  /// SHA-256 of the conversation up to and including the server's tool calls, so the earlier
+  /// messages can't be swapped for a new question.
+  historyHash Bytes     @map("history_hash")
   /// The tool_use ids the server returned; the continuation must answer exactly these.
   toolUseIds  String[]  @map("tool_use_ids") @db.VarChar(100)
   /// Model steps already taken for this message; capped so one message can't run forever.
@@ -2347,6 +2351,7 @@ model CliChatContinuation {
   @@map("cli_chat_continuations")
 }
 
+/// One per settled AI job: what the provider charged and what the studio paid in credits.
 model AiUsageEvent {
   id              String   @id @db.Uuid
   orgId           String   @map("org_id") @db.Uuid
