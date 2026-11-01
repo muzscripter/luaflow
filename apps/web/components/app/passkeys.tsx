@@ -63,7 +63,7 @@ export function PasskeysPanel() {
     <section id="passkeys" className="scroll-mt-16">
       <Panel
         title="Passkeys"
-        description="Sign in with your fingerprint, face or device PIN instead of a password. A passkey also counts as two-step sign-in."
+        description="Sign in with your fingerprint, face or device PIN instead of a password. A passkey also counts as two-step sign-in. Lost a device? Sign in with your email and password (or reset it by email) and remove its passkey here."
       >
         <FormError message={error} />
         <QueryState query={passkeys} loading={<LoadingState />}>
