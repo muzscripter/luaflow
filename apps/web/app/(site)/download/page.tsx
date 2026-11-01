@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PluginDownload } from '@/components/app/plugin-download';
 import { PageHeader } from '@/components/site/prose';
@@ -18,6 +19,13 @@ export default function DownloadPage() {
       <div className="mt-12">
         <PluginDownload />
       </div>
+      <p className="mt-10 text-sm text-fg-2">
+        Prefer a terminal or your own AI tool? The shipLua CLI is an optional second way in.{' '}
+        <Link className="text-fg underline underline-offset-4" href="/install">
+          Compare the two and see what each needs
+        </Link>
+        .
+      </p>
     </div>
   );
 }

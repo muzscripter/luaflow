@@ -8,26 +8,83 @@ local ScriptEditorService = game:GetService("ScriptEditorService")
 
 local root = script
 local Config = require(root.Config)
-local Api = require(root.Api)
-local Snapshot = require(root.Snapshot)
-local Ui = require(root.Ui)
-local Agent = require(root.Agent)
-local Assistant = require(root.Assistant)
-local Guide = require(root.Guide)
-local Tour = require(root.Tour)
-local Help = require(root.Help)
-local Changes = require(root.Changes)
-local Highlight = require(root.Highlight)
-local Funnels = require(root.Funnels)
-local PlaceTools = require(root.PlaceTools)
-local Sdk = require(root.Sdk)
-local Tests = require(root.Tests)
-local AgentTeam = require(root.AgentTeam)
 
 local SETTING_TOKEN = "ShipLuaToken"
 local SETTING_SERVER = "ShipLuaServer"
 local SETTING_OPENED = "ShipLuaOpenedOnce"
 local POLL_SECONDS = 3
+
+-- ───────────── Panel ─────────────
+
+local toolbar = plugin:CreateToolbar("shipLua")
+local toggle = toolbar:CreateButton("ShipLuaPanel", "Open the shipLua panel: check scripts, set up funnels and work with your AI tool", "", "Open shipLua")
+toggle.ClickableWhenViewportHidden = true
+
+local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 360, 600, 300, 320)
+local widget = plugin:CreateDockWidgetPluginGui("ShipLuaPanel", info)
+widget.Title = "shipLua v" .. Config.version
+widget.Name = "ShipLua"
+
+toggle.Click:Connect(function()
+	widget.Enabled = not widget.Enabled
+end)
+widget:GetPropertyChangedSignal("Enabled"):Connect(function()
+	toggle:SetActive(widget.Enabled)
+end)
+
+-- Open the panel once on the first run, so it is found even if the toolbar button is missed.
+if plugin:GetSetting(SETTING_OPENED) ~= true then
+	plugin:SetSetting(SETTING_OPENED, true)
+	widget.Enabled = true
+end
+
+-- Until the first draw, the panel says it is starting. If a module cannot load (a broken or
+-- half-written install), the reason stays on screen instead of an empty panel.
+local starting = Instance.new("TextLabel")
+starting.Name = "Starting"
+starting.Size = UDim2.fromScale(1, 1)
+starting.BackgroundTransparency = 1
+starting.TextColor3 = Color3.fromRGB(170, 170, 170)
+starting.TextSize = 14
+starting.TextWrapped = true
+starting.Text = "Starting shipLua…"
+starting.Parent = widget
+
+local modules: { [string]: any } = {}
+local loaded, loadError = pcall(function()
+	for _, name in { "Api", "Snapshot", "Ui", "Agent", "Assistant", "Guide", "Tour", "Help", "Changes", "Highlight", "Funnels", "PlaceTools", "Sdk", "Tests", "AgentTeam" } do
+		local module = root:FindFirstChild(name)
+		if not module then
+			error("the " .. name .. " part of the plugin is missing")
+		end
+		modules[name] = require(module)
+	end
+end)
+if not loaded then
+	local reason = tostring(loadError)
+	warn("[shipLua] The plugin could not start: " .. reason)
+	starting.TextXAlignment = Enum.TextXAlignment.Left
+	starting.TextYAlignment = Enum.TextYAlignment.Top
+	starting.Text = "shipLua could not start.\n\n"
+		.. reason
+		.. "\n\nReinstall the plugin with the command at " .. Config.siteBase .. "/install, then restart Studio. If it keeps happening, send this text to support@shiplua.com."
+	return
+end
+local Api = modules.Api
+local Snapshot = modules.Snapshot
+local Ui = modules.Ui
+local Agent = modules.Agent
+local Assistant = modules.Assistant
+local Guide = modules.Guide
+local Tour = modules.Tour
+local Help = modules.Help
+local Changes = modules.Changes
+local Highlight = modules.Highlight
+local Funnels = modules.Funnels
+local PlaceTools = modules.PlaceTools
+local Sdk = modules.Sdk
+local Tests = modules.Tests
+local AgentTeam = modules.AgentTeam
 
 local function server(): string
 	local saved = plugin:GetSetting(SETTING_SERVER)
@@ -54,30 +111,6 @@ local function saveToken(value: string?)
 	plugin:SetSetting(SETTING_TOKEN, value or "")
 end
 
--- ───────────── Panel ─────────────
-
-local toolbar = plugin:CreateToolbar("shipLua")
-local toggle = toolbar:CreateButton("ShipLuaPanel", "Open the shipLua panel: check scripts, set up funnels and work with your AI tool", "", "Open shipLua")
-toggle.ClickableWhenViewportHidden = true
-
-local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 360, 600, 300, 320)
-local widget = plugin:CreateDockWidgetPluginGui("ShipLuaPanel", info)
-widget.Title = "shipLua v" .. Config.version
-widget.Name = "ShipLua"
-
-toggle.Click:Connect(function()
-	widget.Enabled = not widget.Enabled
-end)
-widget:GetPropertyChangedSignal("Enabled"):Connect(function()
-	toggle:SetActive(widget.Enabled)
-end)
-
--- Open the panel once on the first run, so it is found even if the toolbar button is missed.
-if plugin:GetSetting(SETTING_OPENED) ~= true then
-	plugin:SetSetting(SETTING_OPENED, true)
-	widget.Enabled = true
-end
-
 -- One chat, laid out like Claudio's Chat page: the status bar (Agents, the chat's title, settings,
 -- New) on the panel colour, a quiet line with the game, the messages, and the input bar pinned at
 -- the bottom with the mode, the model and the usage ring under it. Signed out, the messages area
@@ -88,6 +121,7 @@ root.Size = UDim2.fromScale(1, 1)
 root.BackgroundColor3 = Ui.C.bg
 root.BorderSizePixel = 0
 root.Parent = widget
+starting:Destroy()
 
 local column = Instance.new("Frame")
 column.Name = "Content"
@@ -2246,7 +2280,7 @@ renderSection = function(current: Link)
 	end
 end
 
-render = function()
+local function draw()
 	Ui.clear(body)
 	layoutChrome(view == "home" and link ~= nil and not tour.open)
 	if update then
@@ -2280,6 +2314,23 @@ render = function()
 	elseif link then
 		renderHome()
 	end
+end
+
+-- A mistake while drawing shows on the panel with the reason, instead of leaving it blank.
+render = function()
+	local ok, problem = xpcall(draw, debug.traceback)
+	if ok then
+		return
+	end
+	warn("[shipLua] The panel could not draw: " .. tostring(problem))
+	pcall(function()
+		Ui.clear(body)
+		Ui.notice(body, "error", "Something in the shipLua panel broke. Try again, or send the text below to support@shiplua.com.")
+		codeBox(body, tostring(problem))
+		Ui.button(body, "Try again", function()
+			render()
+		end)
+	end)
 end
 
 render()

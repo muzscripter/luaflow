@@ -20,8 +20,8 @@ export default function CliReferencePage() {
       />
       <Prose className="mt-10">
         <p>
-          Start with <Link href="/install">Install the CLI</Link>. The CLI needs Node.js 20 or
-          newer. Run project commands from your Rojo or Argon project folder.
+          Start with <Link href="/install#cli">Install the CLI</Link>. The CLI needs Node.js 20 or
+          newer; that page shows how to get it. Run project commands from your Rojo or Argon project folder.
         </p>
         <p>
           The CLI comes with the Pro plan and up, and with beta access on any plan. On Individual,
@@ -31,16 +31,20 @@ export default function CliReferencePage() {
 
         <h2 id="authentication">Authentication</h2>
         <p>
-          <Link href="/login">Sign in</Link> on the website and create a personal token in{' '}
-          <strong>Settings → Studio → AI tools</strong>. Set it in the terminal where you run the
-          CLI. There is no CLI login command.
+          Run <code>shiplua</code> (or <code>shiplua login</code>). It prints a link; open it in
+          your browser and approve. The sign-in is saved on this computer and shows up in{' '}
+          <strong>Settings → Studio → AI tools</strong>, where you can revoke it.{' '}
+          <code>shiplua logout</code> signs out.
+        </p>
+        <p>
+          For CI or a shared machine, set a personal token from the same settings page instead:
         </p>
         <CopyCodeBlock label="macOS / Linux" code={'export SHIPLUA_TOKEN=shiplua_your_token'} />
         <CopyCodeBlock label="PowerShell" code={'$env:SHIPLUA_TOKEN = "shiplua_your_token"'} />
         <p>
-          Replace the example with your own token and keep it private. Chat, AI settings and saving
-          funnels need a token. The local bridge and local Studio tools over MCP do not; MCP tools
-          that read or save studio data do.
+          Keep tokens private. The local bridge and local Studio tools over MCP work signed out;
+          chat, AI settings, saving funnels and MCP tools that read or save studio data need you
+          signed in.
         </p>
 
         <h2 id="chat">shiplua chat [question]</h2>
