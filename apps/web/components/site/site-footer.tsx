@@ -10,7 +10,7 @@ const COLUMNS = [
       { href: '/market', label: 'Market' },
       { href: '/roadmap', label: 'Roadmap' },
       { href: '/docs/ai-tools', label: 'Coding agents' },
-      { href: '/experiences', label: 'Experiences' },
+      { href: '/experiences', label: 'Games' },
       { href: '/pricing', label: 'Pricing' },
     ],
   },

@@ -13,7 +13,7 @@ import { SEEDED_POLICY_VERSIONS } from './policies.js';
 
 const migration = readFileSync(
   new URL(
-    '../../db/prisma/migrations/20261101040000_policy_text_v5/migration.sql',
+    '../../db/prisma/migrations/20261101190000_policy_text_v6/migration.sql',
     import.meta.url,
   ),
   'utf8',

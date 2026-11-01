@@ -73,8 +73,8 @@ export const PREVIEW_PAGES = {
     path: '/docs',
   },
   experiences: {
-    kicker: 'Experiences',
-    title: 'Experiences',
+    kicker: 'Games',
+    title: 'Games',
     description: 'Popular Roblox games right now, with live player counts from Roblox.',
     path: '/experiences',
   },

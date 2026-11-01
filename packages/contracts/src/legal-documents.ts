@@ -50,8 +50,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         ul(
           '**Your account:** email address, display name, an optional username, and the answers you give during setup (such as your role). If you use a password we store only an Argon2id hash of it. If you use a passkey we store its public key. Two-step secrets are encrypted, and recovery codes are hashed.',
           '**Roblox sign-in:** if you sign in with Roblox, we receive your Roblox user ID, username, display name and avatar (the `openid` and `profile` scopes). We never ask for, see or store your Roblox password or `.ROBLOSECURITY` cookie.',
-          '**Roblox data connections:** the OAuth tokens or Open Cloud API keys you approve, encrypted with a key bound to your workspace. With them we read only what you granted: your experiences, developer products and game passes, and Analytics Query API metrics such as daily users, retention, session length, crash rate, revenue and payer conversion.',
-          '**Your studio’s work:** experiences, tasks, releases and updates, notes and docs, experiments, remote configs, funnels, AI conversations, agent runs, approvals and decisions.',
+          '**Roblox data connections:** the OAuth tokens or Open Cloud API keys you approve, encrypted with a key bound to your workspace. With them we read only what you granted: your games, developer products and game passes, and Analytics Query API metrics such as daily users, retention, session length, crash rate, revenue and payer conversion.',
+          '**Your studio’s work:** games, tasks, releases and updates, notes and docs, experiments, remote configs, funnels, AI conversations, agent runs, approvals and decisions.',
           '**Scripts:** the scripts the Studio plugin sends are read in memory to run checks and are not kept. We save the results: a hash, size, counts, and findings with a few lines of code around each one (patterns that look like credentials are masked first). AI fix suggestions also keep each proposed edit: the exact original lines it would replace and the new code.',
           '**Player data from your game:** only if you install the shipLua SDK. See "Players in your game" below.',
           '**Billing:** if you buy a plan or credits, Stripe handles your card. We store the Stripe customer and subscription IDs, your plan, invoice status and your credit balance. We never see your full card number.',
@@ -69,9 +69,9 @@ export const PRIVACY_POLICY: LegalDocument = {
           'When a developer installs the shipLua SDK in their game, the game server sends us gameplay events. We process this data for that developer, to show them their own analytics. We do not use it for anything else.',
         ),
         ul(
-          'Each player is stored as a pseudonymous key: a keyed hash of their Roblox user ID that is different in every experience. We never store the raw Roblox user ID, username or display name, so the same player cannot be linked across games through shipLua.',
+          'Each player is stored as a pseudonymous key: a keyed hash of their Roblox user ID that is different in every game. We never store the raw Roblox user ID, username or display name, so the same player cannot be linked across games through shipLua.',
           'Along with that key we store the event names and properties the developer chooses to send (up to 20 per event), purchases, the player’s platform (such as desktop or mobile) and two-letter country code, and the place, version and a hashed server ID.',
-          'While a workspace is open, raw events are deleted after 90 days. Daily totals are kept while the experience exists in shipLua.',
+          'While a workspace is open, raw events are deleted after 90 days. Daily totals are kept while the game exists in shipLua.',
           'Players can send feedback through a form the developer adds. The note is stored with a short pseudonymous code, names of players in the server are replaced before it is sent, and it is deleted after 30 days by default (the developer can choose 7 to 365 days).',
         ),
         p(
@@ -89,7 +89,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           'To fix problems, using error reports and the reports you send us.',
         ),
         p(
-          'We do not sell your data, share it for advertising, or show it to other studios. The Market and similar-games views use only public information about public Roblox experiences, not other customers’ private data.',
+          'We do not sell your data, share it for advertising, or show it to other studios. The Market and similar-games views use only public information about public Roblox games, not other customers’ private data.',
         ),
       ],
     },
@@ -371,7 +371,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
         p(
           'You keep ownership of your games, scripts, data and everything you put into shipLua. You give us permission to store, process and show it to your workspace, and to send it to the providers listed in the [privacy policy](/privacy) when a feature you use needs it, only to run shipLua for you. If you send us ideas or feedback, we may use them without owing you anything.',
         ),
-        p('Only connect experiences and upload code you have the right to use.'),
+        p('Only connect games and send code you have the right to use.'),
       ],
     },
     {
@@ -537,7 +537,7 @@ export const DATA_USE_POLICY: LegalDocument = {
       blocks: [
         ul(
           'shipLua processes player data from the SDK and feedback form only for the developer who installed it, to show that developer their analytics.',
-          'Players are pseudonymous: a keyed hash of the Roblox user ID that differs per experience. Raw Roblox IDs and names are not stored.',
+          'Players are pseudonymous: a keyed hash of the Roblox user ID that differs per game. Raw Roblox IDs and names are not stored.',
           'While a workspace is open, raw events are deleted after 90 days and player feedback after 30 days by default, or on the schedule the developer sets (7 to 365 days).',
           'We never use player data for advertising, to profile individual players, or for any other customer.',
         ),
@@ -552,21 +552,21 @@ export const DATA_USE_POLICY: LegalDocument = {
         ul(
           'We process player data only to provide shipLua to the developer, following the settings they choose, unless the law requires otherwise (we will tell them if it does, unless the law forbids it).',
           'Only people who need it to run shipLua can access it, and they are bound to keep it confidential.',
-          'We protect it with the measures in the [privacy policy](/privacy): encryption in transit, per-experience pseudonymous keys, workspace separation and access logging.',
+          'We protect it with the measures in the [privacy policy](/privacy): encryption in transit, per-game pseudonymous keys, workspace separation and access logging.',
           'Our sub-processors are Render (hosting, United States) and, only for features the developer uses, Anthropic (AI). We update the list on this page before adding or replacing one, and developers can object by stopping use of the SDK.',
           'We help developers answer players’ requests to see or delete their data, and with security or impact assessments where needed.',
           'We tell the developer without undue delay if we learn of a breach affecting their players’ data.',
-          'When the developer asks us at [support@shiplua.com](mailto:support@shiplua.com), we delete its player data within 30 days, except copies in short-lived backups. Removing an experience or closing a workspace hides the data but does not erase it yet. While a workspace is open, raw events expire after 90 days.',
+          'When the developer asks us at [support@shiplua.com](mailto:support@shiplua.com), we delete its player data within 30 days, except copies in short-lived backups. Removing a game or closing a workspace hides the data but does not erase it yet. While a workspace is open, raw events expire after 90 days.',
           'We give developers the information needed to show these commitments are met and answer reasonable questions about them.',
           'Transfers to the United States are covered by the safeguards described in the [privacy policy](/privacy).',
         ),
       ],
     },
     {
-      heading: 'Scripts and place files',
+      heading: 'Scripts',
       blocks: [
         p(
-          'Uploaded place files and scripts sent from the Studio plugin are read in memory and not kept; only the findings and short masked excerpts are saved, plus, for AI fix suggestions, each proposed edit with the original lines it replaces. Scripts sent for AI review or fix suggestions are encrypted until the job runs and erased when it ends.',
+          'Scripts sent from the Studio plugin are read in memory and not kept; only the findings and short masked excerpts are saved, plus, for AI fix suggestions, each proposed edit with the original lines it replaces. Scripts sent for AI review or fix suggestions are encrypted until the job runs and erased when it ends.',
         ),
       ],
     },
