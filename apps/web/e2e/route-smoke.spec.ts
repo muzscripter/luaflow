@@ -44,11 +44,12 @@ function params(seed: Seed, lesson: string): Record<string, string | null> {
     universeId: '1818',
     type: 'User',
     creatorId: '1',
-    // Need analytics data or an audit upload to exist; checked as "not found".
+    // Need analytics data, a saved funnel or an audit upload to exist; checked as "not found".
     runId: MISSING,
     configId: MISSING,
     experimentId: MISSING,
     segmentId: MISSING,
+    analysisId: MISSING,
   };
 }
 
