@@ -2,6 +2,7 @@
 
 import type { AuthResponse, PasskeyOptionsResponse } from '@luaflow/contracts';
 import { KeyRound, Loader2 } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -61,16 +62,28 @@ export function PasskeySignIn({
   }
 
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="lg"
-      className="mt-3 w-full"
-      disabled={pending}
-      onClick={() => void signIn()}
-    >
-      {pending ? <Loader2 className="animate-spin" aria-hidden /> : <KeyRound aria-hidden />}
-      Sign in with a passkey
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        size="lg"
+        className="mt-3 w-full"
+        disabled={pending}
+        onClick={() => void signIn()}
+      >
+        {pending ? <Loader2 className="animate-spin" aria-hidden /> : <KeyRound aria-hidden />}
+        Sign in with a passkey
+      </Button>
+      <details className="mt-2 text-sm text-fg-3">
+        <summary className="cursor-pointer hover:text-fg">Lost your passkey?</summary>
+        <p className="mt-2 leading-6">
+          Sign in with your email and password above, or{' '}
+          <Link href="/forgot-password" className="text-fg underline-offset-4 hover:underline">
+            reset your password by email
+          </Link>
+          . Then remove the lost passkey in Settings › Security.
+        </p>
+      </details>
+    </>
   );
 }

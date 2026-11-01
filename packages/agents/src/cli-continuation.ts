@@ -19,9 +19,17 @@ function canonical(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-/** SHA-256 of a conversation (the messages up to and including the server's tool calls). */
-export function historyHash(messages: readonly unknown[]): Uint8Array<ArrayBuffer> {
-  return new Uint8Array(createHash('sha256').update(canonical(messages)).digest());
+/**
+ * SHA-256 of a conversation: the tools offered and the messages up to and including the server's
+ * tool calls.
+ */
+export interface Conversation {
+  tools: readonly unknown[];
+  messages: readonly unknown[];
+}
+
+export function historyHash(conversation: Conversation): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(createHash('sha256').update(canonical(conversation)).digest());
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -38,7 +46,7 @@ export async function issueContinuation(
   tx: TransactionClient,
   orgId: string,
   userId: string,
-  history: readonly unknown[],
+  history: Conversation,
   toolUseIds: string[],
   steps: number,
   now: Date,
@@ -70,8 +78,8 @@ export async function consumeContinuation(
   orgId: string,
   userId: string,
   token: string,
-  /** Every message before the tool results (ending with the server's tool calls). */
-  history: readonly unknown[],
+  /** The tools and every message before the tool results (ending with the server's tool calls). */
+  history: Conversation,
   toolResultIds: string[],
   now: Date,
 ): Promise<Continuation | null> {

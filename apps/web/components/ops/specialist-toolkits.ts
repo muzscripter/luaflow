@@ -37,7 +37,13 @@ export const SPECIALIST_TOOLKITS: readonly SpecialistToolkit[] = [
     label: 'Retention',
     pitch: 'Who comes back, cohorts, and playbook fit.',
     icon: LineChart,
-    tools: ['get_retention', 'get_game_metrics', 'get_period_summary', 'get_playbook_check'],
+    tools: [
+      'get_retention',
+      'get_game_metrics',
+      'get_period_summary',
+      'get_playbook_check',
+      'search_knowledge',
+    ],
     starter: 'How is retention looking, and what should we fix first?',
   },
   {
@@ -67,7 +73,13 @@ export const SPECIALIST_TOOLKITS: readonly SpecialistToolkit[] = [
     label: 'Growth',
     pitch: 'Acquisition signals, similar games and feedback themes.',
     icon: TrendingUp,
-    tools: ['get_ad_readiness', 'compare_similar_games', 'get_player_feedback', 'get_funnel'],
+    tools: [
+      'get_ad_readiness',
+      'compare_similar_games',
+      'get_player_feedback',
+      'get_funnel',
+      'search_knowledge',
+    ],
     starter: 'What should we do about growth and new-player acquisition?',
   },
   {

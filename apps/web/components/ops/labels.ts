@@ -95,6 +95,7 @@ export const TOOL_STEP: Record<string, [string, string]> = {
   ],
   get_ad_readiness: ['Checking where new players come from', 'Checked where new players come from'],
   get_playbook: ['Looking up Roblox design advice', 'Looked up Roblox design advice'],
+  search_knowledge: ['Checking the Roblox knowledge base', 'Checked the Roblox knowledge base'],
   get_playbook_check: ['Checking what fits this game', 'Checked what fits this game'],
   get_setup_help: ['Finding setup steps', 'Found setup steps'],
   query_analytics: ['Digging into the numbers', 'Dug into the numbers'],
@@ -118,6 +119,7 @@ export const TOOL_STEP: Record<string, [string, string]> = {
   get_experiment_results: ['Reading A/B test results', 'Read A/B test results'],
   plan_experiment: ['Sizing an A/B test', 'Sized an A/B test'],
   get_experiment_ideas: ['Finding A/B tests that fit', 'Found A/B tests that fit'],
+  diagnose_game: ['Working out why, with the numbers', 'Worked out why, with the numbers'],
   get_update_timing: [
     'Checking player countries, platforms and hours to pick the best time to ship',
     'Picked the best time to ship from player countries, platforms and hours',
