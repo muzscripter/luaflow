@@ -29,7 +29,8 @@ const request = { ipAddress: '198.51.100.9', userAgent: 'vitest', requestId: 'an
 const NOW = new Date('2026-10-20T12:00:00.000Z');
 const clock = () => NOW;
 const service = new AnalyticsQueryService(db, orgs, { clock });
-const saved = new SavedAnalysesService(db, orgs);
+// Plan limits are covered in plan-limits e2e; here every funnel may be added.
+const saved = new SavedAnalysesService(db, orgs, { assertCanAdd: () => Promise.resolve() });
 const dashboards = new DashboardsService(db, orgs, { clock });
 const anomalies = new AnomaliesService(db, orgs, { clock });
 

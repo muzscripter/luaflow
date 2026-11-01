@@ -66,4 +66,5 @@ export const GAME_TEAMS = Symbol('GAME_TEAMS');
 export const LIVE_EVENTS = Symbol('LIVE_EVENTS');
 export const STUDIO_EXPERIMENTS = Symbol('STUDIO_EXPERIMENTS');
 export const CLI_CHAT = Symbol('CLI_CHAT');
+export const FEATURE_LIMITS = Symbol('FEATURE_LIMITS');
 export const CLI_LOGIN = Symbol('CLI_LOGIN');

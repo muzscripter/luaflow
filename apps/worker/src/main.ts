@@ -15,7 +15,7 @@ import {
   segmentQueryFilter,
 } from '@luaflow/analytics';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
-import { CreditsService, ReferralService, StaffAccess } from '@luaflow/billing';
+import { CreditsService, FeatureLimits, ReferralService, StaffAccess } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
@@ -232,7 +232,12 @@ async function main() {
         analytics: analyticsAgentTools({
           query: new AnalyticsQueryService(db, policy, { segments: segmentQueryFilter() }),
           anomalies: new AnomaliesService(db, policy),
-          experiments: new ExperimentsService(db, policy, new AuditLogService(db)),
+          experiments: new ExperimentsService(
+            db,
+            policy,
+            new AuditLogService(db),
+            new FeatureLimits({ overrides: config.billing.featureLimits }),
+          ),
           sdk: new SdkService(db, policy, new AuditLogService(db)),
           feedback: new GameFeedbackService(db, policy, new AuditLogService(db)),
         }),

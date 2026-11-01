@@ -26,6 +26,7 @@ import { AuditLogService, SystemLogService } from '@luaflow/audit-log';
 import {
   AccessService,
   AccountLimits,
+  FeatureLimits,
   BillingService,
   CliAiService,
   CreditsService,
@@ -154,6 +155,7 @@ import {
   AGENT_TOKENS,
   CLI_LOGIN,
   CLI_CHAT,
+  FEATURE_LIMITS,
   AGENTS,
   CREDITS,
   BILLING,
@@ -321,6 +323,12 @@ class CoreModule {
     const agentsRef: { current: AgentsService | null } = { current: null };
     // Billing reads orgs, and orgs check plan limits when a studio is created.
     const limitsRef: { current: AccountLimits | null } = { current: null };
+    // Per-plan funnel and A/B test limits, shared by every place that creates them.
+    const featureLimits = new FeatureLimits({
+      overrides: deps.config.billing.featureLimits,
+      pricingUrl: `${deps.config.appUrl}/pricing`,
+      ...(deps.clock ? { clock: deps.clock } : {}),
+    });
     return {
       module: CoreModule,
       providers: [
@@ -979,7 +987,7 @@ class CoreModule {
                   projects,
                   sdk: new SdkService(deps.db, orgs, audit),
                   saved,
-                  experiments: new ExperimentsService(deps.db, orgs, audit),
+                  experiments: new ExperimentsService(deps.db, orgs, audit, featureLimits),
                 };
                 const project = input.projectId
                   ? await projects.get(ctx, input.projectId)
@@ -999,7 +1007,7 @@ class CoreModule {
               analytics: analyticsAgentTools({
                 query,
                 anomalies,
-                experiments: new ExperimentsService(deps.db, orgs, audit),
+                experiments: new ExperimentsService(deps.db, orgs, audit, featureLimits),
                 sdk: new SdkService(deps.db, orgs, audit),
                 feedback: new GameFeedbackService(
                   deps.db,
@@ -1248,7 +1256,7 @@ class CoreModule {
                   analytics: analyticsAgentTools({
                     query,
                     anomalies,
-                    experiments: new ExperimentsService(deps.db, orgs, audit),
+                    experiments: new ExperimentsService(deps.db, orgs, audit, featureLimits),
                     sdk: new SdkService(deps.db, orgs, audit),
                     feedback: new GameFeedbackService(
                       deps.db,
@@ -1289,10 +1297,12 @@ class CoreModule {
               segments: segmentQueryFilter(deps.clock),
             }),
         },
+        { provide: FEATURE_LIMITS, useValue: featureLimits },
         {
           provide: ANALYTICS_SAVED,
-          inject: [ORGS],
-          useFactory: (orgs: OrgsService) => new SavedAnalysesService(deps.db, orgs),
+          inject: [ORGS, FEATURE_LIMITS],
+          useFactory: (orgs: OrgsService, limits: FeatureLimits) =>
+            new SavedAnalysesService(deps.db, orgs, limits),
         },
         {
           provide: ANALYTICS_DASHBOARDS,
@@ -1366,6 +1376,7 @@ class CoreModule {
         CREDITS,
         BILLING,
         CLI_CHAT,
+        FEATURE_LIMITS,
         PLATFORM_ADMIN,
         ACCOUNT_ERASURE,
         ACCESS,

@@ -56,6 +56,9 @@ export async function startTestApp(
     // Suites create many studios and games; plan-limits.e2e.test.ts turns the real limits on.
     PLAN_LIMITS_OVERRIDE:
       '{"FREE":{"games":null,"studios":null},"CREATOR":{"games":null,"studios":null}}',
+    // Same for funnel and A/B test counts; plan-limits.e2e.test.ts uses the real ones.
+    PLAN_FEATURE_LIMITS:
+      '{"FREE":{"funnels":{"max":1000,"per":"studio"},"experiments":{"max":1000,"per":"studio"}},"CREATOR":{"funnels":{"max":1000,"per":"game"},"experiments":{"max":1000,"per":"game"}}}',
     ...env,
   });
   const logs: string[] = [];
