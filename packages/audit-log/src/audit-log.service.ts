@@ -16,6 +16,9 @@ export const AUDIT_ACTIONS = [
   'auth.email.verified',
   'auth.password.reset_requested',
   'auth.password.reset',
+  'auth.password.changed',
+  'auth.email.change_requested',
+  'auth.email.changed',
   'auth.mfa.challenge_issued',
   'auth.mfa.failed',
   'auth.mfa.enabled',
@@ -173,6 +176,8 @@ export const AUDIT_ACTIONS = [
   'admin.subscription_reset',
   'admin.subscription_plan_changed',
   'admin.message_sent',
+  'admin.access_request_approved',
+  'admin.access_request_declined',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

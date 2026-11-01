@@ -17,16 +17,18 @@ export function useCurrentPolicies() {
 export function policyVersionsFrom(data: CurrentPoliciesDto | undefined): {
   termsVersion: string;
   dataUseVersion: string;
+  /** Sent only after the checkbox (13+ and the policies) is ticked; callers check it first. */
+  ageConfirmed: true;
 } | null {
   if (!data) return null;
   const termsVersion = data.documents.find((d) => d.kind === 'TERMS')?.version;
   const dataUseVersion = data.documents.find((d) => d.kind === 'DATA_USE')?.version;
   if (!termsVersion || !dataUseVersion) return null;
-  return { termsVersion, dataUseVersion };
+  return { termsVersion, dataUseVersion, ageConfirmed: true };
 }
 
 /**
- * Required checkbox affirming current Terms + Data Use Policy. Versions come from the API so a
+ * Required checkbox affirming age (13+) and current Terms + Data Use Policy. Versions come from the API so a
  * stale tab cannot accept an outdated hash silently.
  */
 export function PolicyAcceptanceField({ error, disabled }: { error?: string; disabled?: boolean }) {
@@ -48,7 +50,7 @@ export function PolicyAcceptanceField({ error, disabled }: { error?: string; dis
           aria-invalid={Boolean(error)}
         />
         <span>
-          I agree to the{' '}
+          I am 13 or older (with a parent or guardian’s permission if I am under 18). I agree to the{' '}
           <Link
             href="/terms"
             target="_blank"
@@ -63,6 +65,14 @@ export function PolicyAcceptanceField({ error, disabled }: { error?: string; dis
             className="underline underline-offset-4 hover:text-fg"
           >
             Data Use Policy
+          </Link>{' '}
+          and have read the{' '}
+          <Link
+            href="/privacy"
+            target="_blank"
+            className="underline underline-offset-4 hover:text-fg"
+          >
+            Privacy Policy
           </Link>
           . AI-improvement data sharing stays off unless I turn it on later in Settings.
         </span>

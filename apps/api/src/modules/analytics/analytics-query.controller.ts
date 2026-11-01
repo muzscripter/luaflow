@@ -26,6 +26,7 @@ import {
   type DistributionResultDto,
   type FunnelQuery,
   type FunnelResultDto,
+  type FunnelStatusDto,
   type MetricDefinitionDto,
   type ProductsResultDto,
   type QueryResultDto,
@@ -146,6 +147,17 @@ export class AnalyticsQueryController {
     @Body(new ZodValidationPipe(FunnelQuerySchema)) body: FunnelQuery,
   ): Promise<FunnelResultDto> {
     return this.analytics.funnel(await this.context(auth, params), params.projectId, body);
+  }
+
+  /** Created / receiving / active for each saved funnel, from the last week of LIVE events. */
+  @Get('funnels/status')
+  @RouteConfig(QUERY_LIMIT)
+  async funnelStatus(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+  ): Promise<{ items: FunnelStatusDto[] }> {
+    const ctx = await this.context(auth, params);
+    return { items: await this.saved.funnelStatuses(ctx, params.projectId) };
   }
 
   @Post('retention')

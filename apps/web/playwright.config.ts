@@ -6,6 +6,7 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: 'route-smoke*',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,

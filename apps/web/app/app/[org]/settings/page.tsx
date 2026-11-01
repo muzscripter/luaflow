@@ -34,6 +34,7 @@ import { AiDefaults } from '@/components/settings/ai-defaults';
 import { AiImprovementSettings } from '@/components/settings/ai-improvement';
 import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
+import { AccountCredentials } from '@/components/settings/account-credentials';
 import { DeleteAccount } from '@/components/settings/delete-account';
 import { ProfileSettings } from '@/components/settings/profile-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
@@ -49,7 +50,7 @@ const TABS = [
   { value: 'ai', label: 'AI' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
-const SECURITY_ANCHORS = ['#sign-in', '#passkeys', '#two-step', '#sessions'];
+const SECURITY_ANCHORS = ['#email-password', '#sign-in', '#passkeys', '#two-step', '#sessions'];
 
 function SettingsView() {
   const { can, org } = useOrg();
@@ -60,8 +61,8 @@ function SettingsView() {
   useEffect(() => {
     if (billingRedirect) router.replace(`/app/${org.slug}/billing${window.location.hash}`);
   }, [billingRedirect, org.slug, router]);
-  // Sign-in methods, passkeys, two-step and sessions moved from Account to Security; old links
-  // (?tab=account#two-step, #sessions) still land on them.
+  // Email and password, sign-in methods, passkeys, two-step and sessions moved from Account to
+  // Security; old links (?tab=account#two-step, #sessions) still land on them.
   const [hash, setHash] = useState('');
   useEffect(() => setHash(window.location.hash), []);
   const requested = TABS.find((t) => t.value === params.get('tab'))?.value;
@@ -106,6 +107,7 @@ function SettingsView() {
           ) : null}
           {tab === 'security' ? (
             <>
+              <AccountCredentials />
               <SignInMethodsPanel />
               <PasskeysPanel />
               <TwoStepSignIn />

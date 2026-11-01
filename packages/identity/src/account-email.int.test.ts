@@ -62,6 +62,7 @@ async function newUser() {
       displayName: 'Test User',
       termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
       dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+      ageConfirmed: true as const,
     },
     request,
   );

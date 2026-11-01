@@ -24,6 +24,12 @@ const FILTERS = [
   { value: 'ARCHIVED', label: 'Archived' },
 ] as const;
 
+export const SEGMENTS_HELP = {
+  title: 'Segments',
+  body: 'A segment is a saved rule for a group of players, from their shipLua totals and the events your game sends. Member counts are cached for 15 minutes.',
+  href: '/docs/segments',
+};
+
 export function usedByText(segment: Pick<SegmentDto, 'usedBy'>): string {
   const parts = [
     segment.usedBy.experiments ? plural(segment.usedBy.experiments, 'experiment') : null,
@@ -35,7 +41,7 @@ export function usedByText(segment: Pick<SegmentDto, 'usedBy'>): string {
 export function SegmentsPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { org, href, can } = useOrg();
-  const segments = useSegments(org.id, projectId);
+  const segments = useSegments(org.id, projectId, { includeArchived: true });
   const [filter, setFilter] = useState<'ACTIVE' | 'ARCHIVED'>('ACTIVE');
   const newHref = href(`/experiences/${projectId}/segments/new`);
   const create = can('segment.manage') ? (
@@ -52,6 +58,7 @@ export function SegmentsPage() {
       <ExpHeader
         projectId={projectId}
         title="Segments"
+        help={SEGMENTS_HELP}
         description="Groups of players defined by what they did and who they are. Target experiments and remote configs at them."
         actions={segments.data?.length ? create : null}
       />
@@ -115,8 +122,8 @@ function SegmentTable({ segments, projectId }: { segments: SegmentDto[]; project
       <thead>
         <tr>
           <th className={th}>Name</th>
-          <th className={cn(th, 'text-right')}>Size</th>
-          <th className={th}>Last estimated</th>
+          <th className={cn(th, 'text-right')}>Members</th>
+          <th className={th}>Counted</th>
           <th className={th}>Used by</th>
           <th className={th}>Updated</th>
         </tr>
@@ -150,7 +157,7 @@ function SegmentTable({ segments, projectId }: { segments: SegmentDto[]; project
                   {timeAgo(segment.lastEstimatedAt)}
                 </span>
               ) : (
-                'Never'
+                'Not yet'
               )}
             </td>
             <td className={cn(td, 'text-xs text-fg-2')}>{usedByText(segment)}</td>

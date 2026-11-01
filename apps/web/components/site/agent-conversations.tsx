@@ -13,41 +13,56 @@ type Line =
   | { from: 'you'; text: string }
   | { from: 'agent'; text: string }
   | { from: 'tool'; name: string; note: string }
-  | { from: 'approve'; text: string };
+  | { from: 'approve'; text: string }
+  | { from: 'usage'; text: string };
 
-type Tab = { id: string; label: string; where: string; lines: Line[] };
+/** `terminal` tabs draw lines the way `shiplua chat` does (apps/cli/src/tui.ts). */
+type Tab = {
+  id: string;
+  label: string;
+  where: string;
+  terminal?: boolean;
+  /** Placeholder of the input bar the surface shows under the chat. */
+  input?: string;
+  lines: Line[];
+};
 
 const TABS: Tab[] = [
   {
     id: 'cli',
     label: 'shiplua chat',
-    where: 'Terminal',
+    where: 'Terminal · shipLua credits · Haiku 5.5',
+    terminal: true,
     lines: [
       { from: 'you', text: 'How did last week’s update do?' },
-      { from: 'tool', name: 'get_release_impact', note: 'Update 41 · Trading board' },
+      { from: 'tool', name: 'get_release_impact', note: '' },
       {
         from: 'agent',
         text: 'Day 1 retention went from 36.8% to 38.2% after Update 41. Robux per daily player is up 11%. Crash rate held at 0.3%.',
       },
+      { from: 'usage', text: 'Haiku 5.5 · 1,240 tokens · 12 credits used · 174 left this month' },
       { from: 'you', text: 'Where do new players quit?' },
-      { from: 'tool', name: 'get_funnel', note: 'First session · last 7 days' },
+      { from: 'tool', name: 'get_funnel', note: '' },
       {
         from: 'agent',
         text: 'The biggest drop is between “Hatched a first pet” and “Joined a trade”: 58,100 to 22,900. Players who never open the trading board leave there. On mobile it is two menus deep.',
       },
+      { from: 'usage', text: 'Haiku 5.5 · 1,910 tokens · 16 credits used · 158 left this month' },
       { from: 'you', text: 'Set up a test for a trade prompt after the first hatch.' },
-      { from: 'tool', name: 'propose_experiment', note: 'Trade prompt after first hatch · 50/50' },
-      { from: 'tool', name: 'draft_task', note: 'Add the trade prompt behind the test' },
+      { from: 'tool', name: 'propose_experiment', note: '' },
+      { from: 'tool', name: 'draft_task', note: '' },
       {
-        from: 'approve',
-        text: 'Drafted an A/B test with half of new players and a task to build it. Nothing ships until you approve it.',
+        from: 'agent',
+        text: 'Drafted an A/B test with half of new players and a task to build it. Both wait in shipLua for your OK.',
       },
+      { from: 'usage', text: 'Haiku 5.5 · 2,860 tokens · 21 credits used · 137 left this month' },
     ],
   },
   {
     id: 'plugin',
     label: 'Studio plugin',
-    where: 'Roblox Studio · Agent tab',
+    where: 'Roblox Studio · shipLua panel',
+    input: 'Ask shipLua, or type / for commands',
     lines: [
       { from: 'you', text: 'Check the scripts I have open for anything risky.' },
       { from: 'tool', name: 'lint_place', note: 'ServerScriptService · 3 scripts' },
@@ -132,15 +147,54 @@ export function AgentConversations() {
           aria-labelledby={`agent-tab-${tab.id}`}
           ref={scroller}
           tabIndex={0}
-          className="h-[340px] space-y-3 overflow-y-auto px-5 py-4 text-sm leading-6 outline-none"
+          className={cn(
+            'h-[340px] overflow-y-auto px-5 py-4 outline-none',
+            tab.terminal
+              ? 'space-y-1.5 font-mono text-[12.5px] leading-[1.6]'
+              : 'space-y-3 text-sm leading-6',
+          )}
         >
-          {tab.lines.map((line, index) => (
-            <ChatLine key={`${tab.id}-${index}`} line={line} />
-          ))}
+          {tab.lines.map((line, index) =>
+            tab.terminal ? (
+              <TermLine key={`${tab.id}-${index}`} line={line} />
+            ) : (
+              <ChatLine key={`${tab.id}-${index}`} line={line} />
+            ),
+          )}
         </div>
+        {tab.input ? (
+          <div className="border-t border-white/10 px-4 py-3" aria-hidden>
+            <div className="flex h-9 items-center rounded-lg bg-white/[0.04] px-3 text-xs text-fg-4 hairline">
+              {tab.input}
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
+}
+
+function TermLine({ line }: { line: Line }) {
+  switch (line.from) {
+    case 'you':
+      return (
+        <p className="pt-2 text-fg first:pt-0">
+          <span className="text-fg-4">&gt; </span>
+          {line.text}
+        </p>
+      );
+    case 'tool':
+      return (
+        <p>
+          <span className="text-accent">● </span>
+          <span className="text-fg-4">{line.name}</span>
+        </p>
+      );
+    case 'usage':
+      return <p className="text-fg-4">{line.text}</p>;
+    default:
+      return <p className="text-fg-2">{line.text}</p>;
+  }
 }
 
 function ChatLine({ line }: { line: Line }) {
@@ -168,5 +222,7 @@ function ChatLine({ line }: { line: Line }) {
           {line.text}
         </p>
       );
+    case 'usage':
+      return <p className="text-xs text-fg-4">{line.text}</p>;
   }
 }

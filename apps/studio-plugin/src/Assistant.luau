@@ -271,7 +271,12 @@ function Assistant:renderSettings(body: Instance)
 	end
 end
 
-function Assistant:render(body: Instance)
+-- compact: inside the plugin's chat, where the top bar has New and the input bar sends.
+function Assistant:render(body: Instance, compact: boolean?)
+	if compact then
+		self:renderChat(body)
+		return
+	end
 	Ui.section(body, "Built-in assistant", "Claude reads this place, plans with you and proposes changes you approve.")
 	if self.settingsOpen or self.key == "" then
 		self:renderSettings(body)
@@ -307,8 +312,7 @@ function Assistant:render(body: Instance)
 		elseif entry.kind == "error" then
 			Ui.notice(body, "error", entry.text)
 		else
-			local card = Ui.card(body, if entry.kind == "user" then Ui.C.brand else nil)
-			Ui.text(card, entry.text, { size = 13 })
+			Ui.bubble(body, if entry.kind == "user" then "user" else "assistant", entry.text)
 		end
 	end
 	if self.busy then
@@ -321,6 +325,35 @@ function Assistant:render(body: Instance)
 			self:send(text)
 		end)
 	end, { primary = true })
+end
+
+-- The conversation only: bubbles for the person, plain replies, quiet tool lines, and one
+-- line under the last reply with the model and how full the conversation is.
+function Assistant:renderChat(body: Instance)
+	if self.key == "" then
+		self:renderSettings(body)
+		return
+	end
+	local from = math.max(1, #self.entries - 19)
+	for index = from, #self.entries do
+		local entry = self.entries[index]
+		if entry.kind == "tool" then
+			Ui.step(body, entry.text)
+		elseif entry.kind == "error" then
+			Ui.notice(body, "error", entry.text)
+		else
+			Ui.bubble(body, if entry.kind == "user" then "user" else "assistant", entry.text)
+		end
+	end
+	if self.busy then
+		Ui.progress(body, "Working…")
+	end
+	local window = self:window()
+	local used = self.usage.context
+	Ui.text(body, self.model .. " · " .. short(self.usage.input) .. " in, " .. short(self.usage.output) .. " out · context " .. math.floor(used / window * 100 + 0.5) .. "%", { size = 11, dim = true })
+	if used > window * 0.8 then
+		Ui.notice(body, "warning", "The conversation is nearly full. Press New to keep answers sharp.")
+	end
 end
 
 return Assistant

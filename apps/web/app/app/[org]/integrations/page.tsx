@@ -14,6 +14,7 @@ import { Suspense } from 'react';
 import { AddGameButton } from '@/components/app/add-game-wizard';
 import { ConnectionStatus, methodLabel } from '@/components/app/connections';
 import { AddableExperiences } from '@/components/app/addable-experiences';
+import { ConnectionPermissions } from '@/components/app/connection-permissions';
 import { AnalyticsAccessList } from '@/components/insights/access';
 import { useOrg } from '@/components/app/org-context';
 import { LearnMore } from '@/components/dash/hint';
@@ -248,6 +249,7 @@ function ConnectionRow({
           {connection.lastError ? (
             <p className="mt-1 text-xs text-status-warn">{connection.lastError}</p>
           ) : null}
+          <ConnectionPermissions connection={connection} />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <ConnectionStatus status={connection.status} />

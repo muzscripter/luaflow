@@ -22,6 +22,7 @@ export const DOCS_NAV = [
   {
     group: 'Optimize',
     items: [
+      { href: '/docs/segments', label: 'Segments' },
       { href: '/docs/ab-testing', label: 'A/B testing' },
       { href: '/docs/remote-configs', label: 'Remote configs' },
       { href: '/docs/update-planner', label: 'Update plans' },
@@ -38,6 +39,7 @@ export const DOCS_NAV = [
       { href: '/docs/cli', label: 'CLI reference' },
       { href: '/docs/ai-tools', label: 'AI, MCP and editors' },
       { href: '/docs/ai-setup', label: 'Use your own AI tool' },
+      { href: '/docs/install-help', label: 'Install help' },
     ],
   },
   {

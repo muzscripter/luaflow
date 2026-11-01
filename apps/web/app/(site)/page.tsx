@@ -11,7 +11,9 @@ import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game'
 import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { DemoCaption } from '@/components/site/demo-caption';
 import { AgentConversations } from '@/components/site/agent-conversations';
-import { CliPreviewVideo } from '@/components/site/cli-preview-video';
+import { AgentsDemo } from '@/components/site/agents-demo';
+import { CliTerminal } from '@/components/site/cli-terminal';
+import { MarketShowcase } from '@/components/site/market-showcase';
 import { LogoCloud } from '@/components/site/logo-cloud';
 import { Button } from '@/components/ui/button';
 import { getExampleGames } from '@/lib/example-games';
@@ -43,12 +45,31 @@ const FAQ = [
     q: 'Is shipLua safe to connect to my studio?',
     a: (
       <>
-        Passwords use Argon2id, sessions are stored hashed and every change is CSRF-checked. Agents
-        only read and draft; a person approves anything that changes work. More on the{' '}
+        Yes. shipLua reads your game through Roblox’s official sign-in and the API keys you approve,
+        and never asks for your Roblox password or cookie. Agents can look and draft, but nothing
+        changes in your game or studio until someone on your team approves it, unless you turn on
+        auto-apply in the Studio plugin. Code that touches purchases always waits for a person. More
+        on the{' '}
         <Link className="text-fg underline underline-offset-4" href="/security">
           security model
         </Link>
         .
+      </>
+    ),
+  },
+  {
+    q: 'Do I have to install the Studio plugin?',
+    a: (
+      <>
+        No. Ask from your terminal with{' '}
+        <Link className="text-fg underline underline-offset-4" href="/install">
+          shiplua chat
+        </Link>
+        , or connect the AI tool you already use (Claude Code, Codex, Cursor) to{' '}
+        <Link className="text-fg underline underline-offset-4" href="/docs/ai-tools">
+          shipLua MCP
+        </Link>
+        . The plugin is there when you want the agent inside Studio.
       </>
     ),
   },
@@ -202,6 +223,32 @@ export default async function HomePage() {
         reverse
       />
 
+      {/* Agents */}
+      <section id="agents" aria-labelledby="agents-title" className="scroll-mt-14">
+        <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
+          <div className="site-reveal grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-end lg:gap-14">
+            <div>
+              <p className="t-eyebrow text-brand">Agents</p>
+              <h2 id="agents-title" className="t-hero-2 mt-3 max-w-[16ch]">
+                Give a goal. Agents find the fix and test it.
+              </h2>
+            </div>
+            <p className="t-lead max-w-[56ch]">
+              Brain splits your goal and hands each step to the right agent. They read your numbers,
+              pick a test that fits your game, work out how long it needs, and draft it. You
+              approve, it runs, and the result comes back with a verdict. Try it: accept the draft
+              below.
+            </p>
+          </div>
+          <div className="site-reveal mt-10">
+            <AgentsDemo />
+            <DemoCaption>Example run. The game and numbers are examples.</DemoCaption>
+          </div>
+        </div>
+      </section>
+
+      <MarketShowcase />
+
       {/* Ship */}
       <section id="cli" aria-labelledby="cli-title" className="scroll-mt-14">
         <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-24">
@@ -231,7 +278,7 @@ export default async function HomePage() {
               <DemoCaption>Example conversations. The game and numbers are examples.</DemoCaption>
             </div>
           </div>
-          <CliPreviewVideo />
+          <CliTerminal />
         </div>
         <LogoCloud />
       </section>
