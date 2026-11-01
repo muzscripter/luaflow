@@ -4,6 +4,18 @@ import { doctorText, runDoctor, type DoctorDeps } from './doctor.js';
 import { addHistory, fromInput, NEWLINE_MARK, readHistory, searchHistory } from './history.js';
 import { pickChoice } from './menu.js';
 import {
+  agentResultLines,
+  compareLines,
+  gameMetrics,
+  healthLine,
+  impactLines,
+  listGames,
+  pickGame,
+  recentRelease,
+  within,
+  type Game,
+} from './game-data.js';
+import {
   loadScriptIndex,
   mentionAt,
   mentionComplete,
@@ -37,7 +49,11 @@ import { currentMargin, say, setMargin, setRecorder, setWrap, warn, withMargin }
 import { RemoteError, type Remote } from './remote.js';
 import { listSessions, loadSession, newSessionId, saveSession } from './sessions.js';
 import {
+  AGENT_ROLES,
+  agentRole,
+  AS_MESSAGE,
   completer,
+  guidedPrompt,
   helpLines,
   menuLines,
   logText,
@@ -428,6 +444,26 @@ async function chatLoop(input: {
     );
   } else {
     say(`shipLua chat · ${backend.label} · ${tools.length} tools. Type /exit to leave.`);
+  }
+
+  // The game this session works on, and its numbers against last week (no credits used).
+  let games: Game[] = [];
+  let game: Game | null = null;
+  try {
+    games = await within(listGames(remote), 4_000);
+    game = pickGame(games, config.projectId);
+  } catch {
+    // Not signed in to a studio with games, or shipLua is slow: the line is left out.
+  }
+  if (view.fancy && game) {
+    try {
+      const data = await within(gameMetrics(remote, game), 4_000);
+      const playing =
+        games.length === 1 ? ((await watching(remote).catch(() => null))?.playing ?? null) : null;
+      say(`${healthLine(data, playing, paint)} ${paint.dim('· /compare')}`);
+    } catch {
+      // No analytics yet, or slow: chat starts without the line.
+    }
   }
 
   // SHIPLUA.md: the person's notes for this game, sent with each new conversation.
@@ -889,6 +925,43 @@ async function chatLoop(input: {
     );
     return text;
   };
+  const addAgent = async (arg: string) => {
+    if (!game) {
+      say('No game in this studio yet. Add one in shipLua first.');
+      return;
+    }
+    let role = agentRole(arg);
+    if (!role) {
+      if (!rl) {
+        for (const option of AGENT_ROLES)
+          say(`  ${option.id.padEnd(16)} ${paint.dim(option.role)}`);
+        say(paint.dim('  /agent <role> adds one.'));
+        return;
+      }
+      say(
+        `${paint.accent('●')} Which Agent for ${game.name}? ${paint.dim('It runs by itself daily, only reads, and posts to the game board.')}`,
+      );
+      const picked = await menu(
+        AGENT_ROLES.map((option) => ({ label: option.name, detail: option.role })),
+      );
+      if (picked === null) return;
+      role = AGENT_ROLES[picked] ?? null;
+      if (!role) return;
+    }
+    const reason = rl
+      ? (
+          await ask(
+            `  ${paint.strong('What should it watch for?')} ${paint.dim('(Enter for the usual)')} `,
+          )
+        ).trim()
+      : '';
+    const result = await remote.callTool('create_agent', {
+      starterRole: role.id,
+      projectId: game.id,
+      why: (reason || `${role.name} for ${game.name}, added from shiplua chat`).slice(0, 300),
+    });
+    for (const line of agentResultLines(result, role.name, config.site, paint)) say(line);
+  };
   const rewind = async (arg: string) => {
     if (checkpoints.length === 0) {
       say(paint.dim('Nothing to rewind yet: send a message first.'));
@@ -1025,6 +1098,7 @@ async function chatLoop(input: {
           const pick = Number(arg);
           if (arg && Number.isInteger(pick) && games[pick - 1]) {
             config.projectId = games[pick - 1]!.id;
+            game = pickGame(await listGames(remote).catch(() => []), config.projectId);
             say(`${paint.ok('✓')} Working on ${games[pick - 1]!.name}.`);
             messages.push(
               {
@@ -1100,6 +1174,26 @@ async function chatLoop(input: {
             ),
           );
           if (past.length > 0) say(paint.dim('  /resume <number> picks one.'));
+          break;
+        }
+        case '/compare': {
+          if (!game) {
+            say('No game in this studio yet. Add one in shipLua first.');
+            break;
+          }
+          const data = await gameMetrics(remote, game);
+          for (const line of compareLines(data, paint, view.width())) say(line);
+          const release = recentRelease(await remote.callTool('list_releases', {}), game.id);
+          if (release) {
+            const impact = await remote.callTool('get_release_impact', { releaseId: release.id });
+            say('');
+            for (const line of impactLines(impact, paint)) say(line);
+          }
+          say(paint.dim('  /why <question> digs into a move, with the numbers.'));
+          break;
+        }
+        case '/agent': {
+          await addAgent(arg);
           break;
         }
         case '/rewind': {
@@ -1246,6 +1340,9 @@ async function chatLoop(input: {
           await runPlaytest(playtestSeconds(why.arg)),
         );
       }
+      if (why?.kind === 'command' && ['/setup', '/experiment', '/config'].includes(why.name)) {
+        next = guidedPrompt(why.name, why.arg, game) ?? next;
+      }
       if (why?.kind === 'command' && why.name === '/why') {
         const asked = whyPrompt(why.arg);
         if (!asked) {
@@ -1257,8 +1354,7 @@ async function chatLoop(input: {
         next = asked;
       }
       // /why and /playtest became a message for the model; every other "/" runs here.
-      const asMessage =
-        why?.kind === 'command' && (why.name === '/why' || why.name === '/playtest');
+      const asMessage = why?.kind === 'command' && AS_MESSAGE.has(why.name);
       const command = asMessage ? null : await slash(next);
       if (command === 'exit') break;
       if (command === 'done') {

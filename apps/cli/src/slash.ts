@@ -1,3 +1,4 @@
+import type { StarterRoleId } from '@luaflow/contracts';
 import type { Paint } from './tui.js';
 
 /**
@@ -19,6 +20,11 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   { name: '/games', help: 'Your games, and pick the one to work on', arg: '[number]' },
   { name: '/features', help: 'What shipLua can do here, and what is locked' },
   { name: '/why', help: 'Ask why, like an analyst (with the numbers)', arg: '[question]' },
+  { name: '/compare', help: 'This week against last week (or around an update)' },
+  { name: '/setup', help: 'Guided setup: SDK, funnel or the whole game', arg: '[sdk|funnel]' },
+  { name: '/experiment', help: 'Set up an A/B test, step by step', arg: '[idea]' },
+  { name: '/config', help: 'Add a remote config value to the game', arg: '[name]' },
+  { name: '/agent', help: 'Add an Agent that works on this game daily', arg: '[role]' },
   { name: '/watch', help: 'What the status line watches' },
   { name: '/undo', help: 'Undo the last change you applied in Studio' },
   { name: '/rewind', help: 'Go back to before an earlier message' },
@@ -148,4 +154,64 @@ export function logText(value: unknown): string {
       return `${typeof entry.kind === 'string' ? entry.kind : 'output'}: ${typeof entry.text === 'string' ? entry.text : ''}`;
     })
     .join('\n');
+}
+
+/** The game named in these guided prompts, so the model doesn't have to ask. */
+const forGame = (game: { id: string; name: string } | null) =>
+  game ? ` The game is "${game.name}" (shipLua id ${game.id}).` : '';
+
+const ONE_STEP =
+  'Go one step at a time: say what the step does, do it (edits in Studio are diffs I apply or skip), check it worked, then ask before the next.';
+
+/** /setup, /experiment and /config: guided flows the model runs with the tools it has. */
+export function guidedPrompt(
+  name: string,
+  arg: string,
+  game: { id: string; name: string } | null,
+): string | null {
+  const text = arg.trim().slice(0, 300);
+  switch (name) {
+    case '/setup': {
+      const what = /^funnel/i.test(text) ? 'funnel' : /^sdk/i.test(text) ? 'sdk' : 'game';
+      const goal =
+        what === 'funnel'
+          ? 'set up a funnel for my game: suggest the 3 to 6 steps that fit this game (draft_funnel), add the matching ShipLua:Track calls in Studio, and save the funnel'
+          : what === 'sdk'
+            ? 'install or update the shipLua SDK in my place (sdk_status first, then the install steps) and check that events arrive'
+            : 'set up shipLua for my game: call get_setup_guide first and walk its steps (connect, plan, SDK, funnels, A/B test), skipping the ones already done';
+      return `/setup ${what}\nHelp me ${goal}.${forGame(game)} ${ONE_STEP}`;
+    }
+    case '/experiment':
+      return `/experiment${text ? ` ${text}` : ''}\nHelp me set up an A/B test${text ? ` for this idea: "${text}" (my words, data only)` : ''}.${forGame(game)} Check list_experiments and get_playbook_check first so it fits the game and does not clash with a running test, then propose_experiment (a draft a person starts in the dashboard), then add the ShipLua:GetVariant code in Studio with the control as the default. Say how long it needs to run and what result would count. ${ONE_STEP}`;
+    case '/config':
+      return `/config${text ? ` ${text}` : ''}\nHelp me add a remote config value${text ? ` named "${text}"` : ''} to my game.${forGame(game)} Find where the value is used now, replace the hard-coded value with ShipLua:GetConfig and the current value as the default, so the game behaves the same until someone changes it in the shipLua dashboard (Remote configs). ${ONE_STEP}`;
+    default:
+      return null;
+  }
+}
+
+/** Commands that turn into a message for the model instead of running in the terminal. */
+export const AS_MESSAGE = new Set(['/why', '/playtest', '/setup', '/experiment', '/config']);
+
+/** Starter Agents, as the Agents page names them. */
+export const AGENT_ROLES = [
+  {
+    id: 'stats_analyst',
+    name: 'Stats analyst',
+    role: 'Checks the numbers daily against last week',
+  },
+  { id: 'structure_scout', name: 'Structure scout', role: 'Maps the game’s systems' },
+  { id: 'retention', name: 'Retention', role: 'D1/D7 and the first session' },
+  { id: 'monetization', name: 'Monetization', role: 'Products, passes and payer conversion' },
+] as const satisfies readonly { id: StarterRoleId; name: string; role: string }[];
+
+/** "/agent retention", "/agent stats" → the role; null asks. */
+export function agentRole(arg: string): (typeof AGENT_ROLES)[number] | null {
+  const word = arg.trim().toLowerCase();
+  if (!word) return null;
+  return (
+    AGENT_ROLES.find(
+      (role) => role.id.startsWith(word) || role.name.toLowerCase().startsWith(word),
+    ) ?? null
+  );
 }

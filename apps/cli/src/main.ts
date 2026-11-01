@@ -15,6 +15,7 @@ import { setupTools } from './setup-tools.js';
 import { connectStudioMcp, type StdioMcpClient } from './studio-mcp.js';
 import { studioTools } from './studio-tools.js';
 import { colourWanted, makePaint } from './tui.js';
+import { watchCommand } from './watch-command.js';
 import { isNewer, localSdk, manualInstall, pluginLine, updateCli, updateSdk } from './update.js';
 import { doctorText, runDoctor } from './doctor.js';
 import { CLI_VERSION } from './version.js';
@@ -43,6 +44,7 @@ const HELP = `shiplua ${CLI_VERSION}: shipLua from your terminal
   shiplua setup funnel     Set up funnel tracking in a Rojo/Argon project folder
   shiplua update           Update the SDK in this folder and this CLI
   shiplua doctor           Check sign-in, Studio MCP, the plugin and the SDK, with fixes
+  shiplua watch            Live view of your games: players now, DAU, D1/D7, crashes, revenue
   shiplua -c               Open the agent on your last conversation
   shiplua --version
 
@@ -206,6 +208,14 @@ async function main(argv: string[]): Promise<number> {
     }
     case 'doctor':
       return doctorCommand(config, remote);
+    case 'watch': {
+      if (!(await ensureSignedIn(config))) return 1;
+      if (!process.stdout.isTTY) {
+        say('shiplua watch needs a terminal window.');
+        return 1;
+      }
+      return watchCommand(remote, makePaint(colourWanted(process.stdout)));
+    }
     case 'chat': {
       const question = plainArgs.slice(1).join(' ').trim() || undefined;
       if (!(await ensureSignedIn(config))) return 1;
