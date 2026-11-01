@@ -83,6 +83,25 @@ export interface BenchmarkResult {
   series: { percentile: string; points: { time: string; value: number }[] }[];
 }
 
+/** A game pass or developer product as Roblox's creator list endpoints describe it. */
+export interface StoreItem {
+  id: string;
+  name: string;
+  /** Default price in Robux; null when Roblox reports none (not for sale or not priced yet). */
+  priceInRobux: number | null;
+  isForSale: boolean;
+  /** Roblox sets the price per region and over time (managed pricing). */
+  managedPricing: boolean;
+  iconAssetId: string | null;
+  updatedAt: string | null;
+}
+
+export interface StoreItemPage {
+  items: StoreItem[];
+  /** True when there were more pages than shipLua reads. */
+  truncated: boolean;
+}
+
 /** A credential for one Open Cloud call. Never logged, never returned by the API. */
 export type RobloxCredential =
   { kind: 'oauth'; accessToken: string } | { kind: 'api_key'; apiKey: string };
@@ -148,4 +167,8 @@ export interface RobloxPort {
     universeId: string,
     query: BenchmarkQuery,
   ): Promise<BenchmarkResult>;
+  /** Game passes with their configuration (beta, scope game-pass:read). Read-only. */
+  listGamePasses(credential: RobloxCredential, universeId: string): Promise<StoreItemPage>;
+  /** Developer products with their configuration (beta, scope developer-product:read). Read-only. */
+  listDeveloperProducts(credential: RobloxCredential, universeId: string): Promise<StoreItemPage>;
 }

@@ -3,6 +3,7 @@
 import type { InsightMetricId } from '@luaflow/contracts';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MonetizationTable } from '@/components/app/monetization-table';
+import { GameStoreList } from '../game-store-list';
 import {
   ChartFrame,
   ComposedChart,
@@ -35,6 +36,7 @@ import { SectionPage } from '../section';
 
 const TABS = [
   { value: 'revenue', label: 'Revenue' },
+  { value: 'products', label: 'Products' },
   { value: 'code', label: 'Purchase code' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
@@ -55,14 +57,21 @@ function Monetization() {
   const router = useRouter();
   const { data } = useGameInsights();
   // "store" is the old name of the code tab, kept so earlier links still land there.
-  const tab: Tab = ['code', 'store'].includes(params.get('tab') ?? '') ? 'code' : 'revenue';
+  const requested = params.get('tab') ?? '';
+  const tab: Tab = ['code', 'store'].includes(requested)
+    ? 'code'
+    : requested === 'products'
+      ? 'products'
+      : 'revenue';
   return (
     <SectionPage
       title="Monetization"
       description={
         tab === 'revenue'
           ? 'Robux earned and the share of players who pay, as Roblox reports them.'
-          : 'How this game’s scripts handle purchases, from its latest code review.'
+          : tab === 'products'
+            ? 'This game’s game passes and developer products on Roblox, with their prices.'
+            : 'How this game’s scripts handle purchases, from its latest code review.'
       }
       tabs={
         <ToggleGroup
@@ -71,7 +80,7 @@ function Monetization() {
           value={tab}
           onChange={(value) =>
             router.replace(
-              value === 'revenue' ? href('monetization') : `${href('monetization')}?tab=code`,
+              value === 'revenue' ? href('monetization') : `${href('monetization')}?tab=${value}`,
               { scroll: false },
             )
           }
@@ -83,6 +92,8 @@ function Monetization() {
     >
       {tab === 'code' ? (
         <MonetizationTable projects={[project]} />
+      ) : tab === 'products' ? (
+        <GameStoreList />
       ) : (
         <AnalyticsGate>
           <Revenue />

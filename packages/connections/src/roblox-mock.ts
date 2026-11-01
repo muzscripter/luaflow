@@ -10,6 +10,7 @@ import type {
   RobloxCredential,
   RobloxIdentity,
   RobloxPort,
+  StoreItemPage,
   UniverseInfo,
 } from './roblox-port.js';
 import { demoBenchmark, demoMetric } from './analytics-demo.js';
@@ -134,6 +135,29 @@ export class MockRobloxAdapter implements RobloxPort {
     return Promise.resolve(demoBenchmark(universeId, query));
   }
 
+  /** Invented passes, the same for every universe so screenshots stay stable. */
+  listGamePasses(): Promise<StoreItemPage> {
+    return Promise.resolve({
+      truncated: false,
+      items: [
+        demoItem('99887766', 'VIP', 399, true),
+        demoItem('99887767', '2x Cash', 199, true),
+        demoItem('99887768', 'Radio', 99, false),
+      ],
+    });
+  }
+
+  listDeveloperProducts(): Promise<StoreItemPage> {
+    return Promise.resolve({
+      truncated: false,
+      items: [
+        demoItem('1180042', '100 Coins', 25, true),
+        demoItem('1180043', '1,000 Coins', 199, true),
+        demoItem('1180044', 'Skip stage', 15, true),
+      ],
+    });
+  }
+
   private issue(idToken: string | null): OAuthTokens {
     const refreshToken = `mock_rt_${randomBytes(16).toString('hex')}`;
     this.liveRefreshTokens.add(refreshToken);
@@ -145,4 +169,16 @@ export class MockRobloxAdapter implements RobloxPort {
       idToken,
     };
   }
+}
+
+function demoItem(id: string, name: string, price: number, isForSale: boolean) {
+  return {
+    id,
+    name: `${name} (demo)`,
+    priceInRobux: price,
+    isForSale,
+    managedPricing: false,
+    iconAssetId: null,
+    updatedAt: '2026-10-01T00:00:00.000Z',
+  };
 }
