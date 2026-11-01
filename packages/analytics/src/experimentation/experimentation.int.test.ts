@@ -16,6 +16,7 @@ import { assign } from './assignment.js';
 import { ExperimentsService } from './experiments.service.js';
 import { RemoteConfigsService } from './remote-configs.service.js';
 import { RemoteConfigResolver } from './resolver.js';
+import { refreshStaleSegmentSizes } from './segment-size.js';
 import { segmentMembers } from './segment-sql.js';
 import { SegmentsService } from './segments.service.js';
 
@@ -293,6 +294,77 @@ describe('segments', () => {
     expect(rows.map((r) => r.action).sort()).toEqual(
       ['segment.archived', 'segment.created', 'segment.snapshot_taken', 'segment.updated'].sort(),
     );
+  });
+});
+
+describe('segment sizes', () => {
+  it('caches member counts, clears them on edit and recounts stale ones in the sweep', async () => {
+    const { ctx, orgId, projectId, member } = await workspace();
+    const [a, b] = [pk(), pk()];
+    await seedPlayers(orgId, projectId, [
+      { key: a, robux: 50 },
+      { key: b, lastSeen: 45 },
+      { key: pk() },
+    ]);
+    await seedEvents(orgId, projectId, [
+      { player: a, category: 'funnel', name: 'Tutorial:Start', at: daysAgo(2) },
+      { player: b, category: 'funnel', name: 'Tutorial:Start', at: daysAgo(3) },
+      { player: b, category: 'funnel', name: 'Tutorial:Complete', at: daysAgo(3) },
+    ]);
+    const dropped = def({
+      type: 'group',
+      op: 'and',
+      conditions: [
+        { type: 'event', category: 'funnel', name: 'Tutorial:Start', operator: 'did' },
+        { type: 'event', category: 'funnel', name: 'Tutorial:Complete', operator: 'did_not' },
+      ],
+    });
+    const segment = await segments.create(
+      ctx,
+      projectId,
+      { name: 'Dropped', description: null, definition: dropped },
+      request,
+    );
+    // A viewer can read sizes; the first read counts and stores without moving updatedAt.
+    const viewer = await member('VIEWER');
+    const first = await segments.size(viewer, projectId, segment.id);
+    expect(first).toMatchObject({ size: 1, activePlayers: 2, share: 0.5, cached: false });
+    const stored = await segments.get(ctx, projectId, segment.id);
+    expect(stored).toMatchObject({ lastSize: 1, lastActivePlayers: 2 });
+    expect(stored.updatedAt).toBe(segment.updatedAt);
+    expect(await segments.size(ctx, projectId, segment.id)).toMatchObject({
+      size: 1,
+      share: 0.5,
+      cached: true,
+    });
+    expect((await segments.size(ctx, projectId, segment.id, { refresh: true })).cached).toBe(false);
+
+    // Editing the definition clears the cache; the sweep counts it again.
+    const payers = def({
+      type: 'group',
+      op: 'and',
+      conditions: [{ type: 'condition', field: 'is_payer', operator: 'eq', value: false }],
+    });
+    await segments.update(
+      ctx,
+      projectId,
+      segment.id,
+      { name: 'Free players', description: null, definition: payers },
+      request,
+    );
+    expect((await segments.get(ctx, projectId, segment.id)).lastSize).toBeNull();
+    expect(await refreshStaleSegmentSizes(db, orgId, NOW)).toBe(1);
+    expect((await segments.get(ctx, projectId, segment.id)).lastSize).toBe(2);
+    // Fresh counts are left alone until the TTL passes.
+    expect(await refreshStaleSegmentSizes(db, orgId, NOW)).toBe(0);
+    expect(await refreshStaleSegmentSizes(db, orgId, new Date(NOW.getTime() + 16 * 60_000))).toBe(
+      1,
+    );
+
+    // Other studios cannot read the size.
+    const other = await workspace();
+    expect(await code(segments.size(other.ctx, projectId, segment.id))).toBe('not_found');
+    expect(await code(segments.size(other.ctx, other.projectId, segment.id))).toBe('not_found');
   });
 });
 

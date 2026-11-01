@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
-    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts"
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts",
+    "revoke-exposed-invites": "node scripts/revoke-exposed-invites.mjs"
   },
   "dependencies": {
     "@luaflow/audit-log": "workspace:*",

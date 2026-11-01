@@ -18,6 +18,7 @@ export {
   parseDefinition,
   type SegmentSnapshotDto,
 } from './experimentation/segments.service.js';
+export { refreshStaleSegmentSizes } from './experimentation/segment-size.js';
 export {
   ExperimentsService,
   TRANSITIONS,

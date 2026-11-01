@@ -180,7 +180,12 @@ export interface Opportunity {
   score: number;
   confidence: number;
   parts: ScorePart[];
+  /** Which comparison the growth parts use: a week against the week before, or one day. */
+  basis: '7d' | '24h';
 }
+
+/** Confidence of a score read from one day against the day before, with no comparable week. */
+export const DAY_BASIS_CONFIDENCE = 0.5;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const DAY = 86_400_000;
@@ -200,15 +205,26 @@ export const OPPORTUNITY_WEIGHTS = {
  * not a comparable week of readings: no score is ever guessed.
  */
 export function opportunityScore(s: Signals, now: Date): Opportunity | null {
-  if (s.avg7 === null || s.prior7 === null) return null;
-  const confidence = clamp01((s.coverage7 ?? 0) / MIN_COVERAGE);
-  if (confidence < 0.5 || Math.max(s.avg7, s.prior7) < SMALL_FLOOR) return null;
-  // log(3) ≈ tripling in a week scores full marks.
-  const growth = clamp01(growthScore(s.avg7, s.prior7) / Math.log(3));
-  const day = s.avg1 !== null && s.prior1 !== null ? growthScore(s.avg1, s.prior1) : null;
-  const acceleration = day === null ? 0 : clamp01(day / Math.log(1.5));
+  const weekConfidence =
+    s.avg7 !== null && s.prior7 !== null ? clamp01((s.coverage7 ?? 0) / MIN_COVERAGE) : 0;
+  const week =
+    s.avg7 !== null && s.prior7 !== null && weekConfidence >= 0.5
+      ? { current: s.avg7, prior: s.prior7 }
+      : null;
+  // Until a comparable week exists, a day against the day before stands in at half confidence.
+  const day = s.avg1 !== null && s.prior1 !== null ? { current: s.avg1, prior: s.prior1 } : null;
+  const used = week ?? day;
+  if (!used || Math.max(used.current, used.prior) < SMALL_FLOOR) return null;
+  const basis = week ? '7d' : '24h';
+  const confidence = week ? weekConfidence : DAY_BASIS_CONFIDENCE;
+  // log(3) ≈ tripling in a week scores full marks; for one day, doubling does.
+  const growth = clamp01(
+    growthScore(used.current, used.prior) / (week ? Math.log(3) : Math.log(2)),
+  );
+  const dayGrowth = week && day ? growthScore(day.current, day.prior) : null;
+  const acceleration = dayGrowth === null ? 0 : clamp01(dayGrowth / Math.log(1.5));
   // 100k average players scores no headroom; 50 scores nearly full.
-  const headroom = clamp01(1 - Math.log10(Math.max(1, s.avg7)) / 5);
+  const headroom = clamp01(1 - Math.log10(Math.max(1, used.current)) / 5);
   const ageDays = s.createdAt ? (now.getTime() - s.createdAt.getTime()) / DAY : null;
   const freshness = ageDays === null ? 0 : clamp01(1 - (ageDays - 60) / 300);
   const votes = (s.upVotes ?? 0) + (s.downVotes ?? 0);
@@ -227,17 +243,32 @@ export function opportunityScore(s: Signals, now: Date): Opportunity | null {
   }));
   const raw = parts.reduce((sum, p) => sum + p.value * p.weight, 0);
   // Shrinking games score low whatever their size.
-  const direction = s.avg7 >= s.prior7 ? 1 : 0.4;
-  return { score: Math.round(raw * direction * confidence * 1000) / 10, confidence, parts };
+  const direction = used.current >= used.prior ? 1 : 0.4;
+  return {
+    score: Math.round(raw * direction * confidence * 1000) / 10,
+    confidence,
+    parts,
+    basis,
+  };
 }
 
-/** Momentum class from week-over-week and day-over-day changes. Null without a comparable week. */
+/**
+ * Momentum class from week-over-week and day-over-day changes. Without a comparable week, one
+ * day against the day before can only say emerging, declining or established. Null otherwise.
+ */
 export function momentumOf(s: Signals): Momentum | null {
-  if (s.avg7 === null || s.prior7 === null || (s.coverage7 ?? 0) < MIN_COVERAGE / 2) return null;
+  const day = percentChange(s.avg1, s.prior1);
+  if (s.avg7 === null || s.prior7 === null || (s.coverage7 ?? 0) < MIN_COVERAGE / 2) {
+    if (day === null || s.avg1 === null || s.prior1 === null) return null;
+    if (Math.max(s.avg1, s.prior1) < SMALL_FLOOR) return null;
+    if (day <= -0.3) return 'declining';
+    if (s.avg1 >= 20_000) return 'established';
+    if (day >= 0.2) return 'emerging';
+    return null;
+  }
   const size = Math.max(s.avg7, s.prior7);
   if (size < SMALL_FLOOR) return null;
   const week = percentChange(s.avg7, s.prior7) ?? 0;
-  const day = percentChange(s.avg1, s.prior1);
   if (s.avg7 >= 300 && week >= 1.5) return 'breakout';
   if (week <= -0.2) return 'declining';
   if (week >= 0.1 && day !== null && day >= 0.1) return 'accelerating';
