@@ -57,7 +57,8 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { aiRateLimit } from '../../common/rate-limits.js';
 import { Auth, Meta } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { AGENTS, ORGS } from '../../common/tokens.js';
+import { AGENTS, ORGS, LIVE_EVENTS } from '../../common/tokens.js';
+import type { LiveEvents } from '../../common/live-events.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
@@ -79,6 +80,7 @@ export class AgentsController {
   constructor(
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(AGENTS) private readonly agents: AgentsService,
+    @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
   ) {}
 
   @Get('orgs/:orgId/agents')
@@ -103,7 +105,9 @@ export class AgentsController {
     @Meta() meta: RequestMeta,
   ): Promise<{ agent: AgentDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    return { agent: await this.agents.create(ctx, body, meta) };
+    const agent = await this.agents.create(ctx, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+    return { agent };
   }
 
   @Get('orgs/:orgId/agents/:agentId')
@@ -123,7 +127,9 @@ export class AgentsController {
     @Meta() meta: RequestMeta,
   ): Promise<{ agent: AgentDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    return { agent: await this.agents.update(ctx, params.agentId, body, meta) };
+    const agent = await this.agents.update(ctx, params.agentId, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+    return { agent };
   }
 
   @Delete('orgs/:orgId/agents/:agentId')
@@ -135,6 +141,7 @@ export class AgentsController {
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.agents.remove(ctx, params.agentId, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
   }
 
   @Post('orgs/:orgId/agents/:agentId/runs')

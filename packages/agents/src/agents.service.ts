@@ -168,6 +168,12 @@ const RUN_NOT_FOUND = 'Run not found.';
 const PROJECT_NOT_FOUND = 'Experience not found.';
 const NOT_SET_UP = 'AI operations are not set up on this server.';
 const FAILED_UNEXPECTEDLY = 'The run could not finish. Try again in a minute.';
+/** A run nobody claimed for this long is given up on; the queue message was lost. */
+const STUCK_QUEUED_MS = 20 * 60_000;
+/** A run working for this long has outlived any worker; 12 reads and an answer take minutes. */
+const STUCK_RUNNING_MS = 30 * 60_000;
+const STUCK_QUEUED = 'No worker picked this up in 20 minutes. Send it again.';
+const STUCK_RUNNING = 'The run was stopped after 30 minutes without finishing. Send it again.';
 const FORMER_MEMBER = 'Former member';
 const QUESTION_SOURCE = 'Ask your studio';
 const CONVERSATION_SOURCE = 'Assistant chat';
@@ -904,6 +910,48 @@ export class AgentsService {
         throw error;
       }
     }
+  }
+
+  /**
+   * Fails runs that will never finish on their own: queued ones no worker claimed within
+   * STUCK_QUEUED_MS, and running ones whose worker died more than STUCK_RUNNING_MS ago. Each is
+   * closed through `finish`, so the credit hold comes back and the conversation stops answering;
+   * the member sees why and can send again instead of watching "Queued" forever.
+   */
+  async failStuckRuns(orgId: string, now: Date = this.clock()): Promise<number> {
+    const queuedBefore = new Date(now.getTime() - STUCK_QUEUED_MS);
+    const runningBefore = new Date(now.getTime() - STUCK_RUNNING_MS);
+    const stuck = await withTenant(this.db, orgId, (tx) =>
+      tx.agentRun.findMany({
+        where: {
+          orgId,
+          OR: [
+            { status: 'QUEUED', createdAt: { lt: queuedBefore } },
+            { status: 'RUNNING', startedAt: { lt: runningBefore } },
+            { status: 'RUNNING', startedAt: null, createdAt: { lt: runningBefore } },
+          ],
+        },
+        take: 100,
+      }),
+    );
+    let failed = 0;
+    for (const run of stuck) {
+      // A worker may have claimed or finished the run since it was read. Take it only while it is
+      // exactly as read; a changed status or start time means someone else owns it now.
+      const taken = await withTenant(this.db, orgId, (tx) =>
+        tx.agentRun.updateMany({
+          where: { orgId, id: run.id, status: run.status, startedAt: run.startedAt },
+          data: { status: 'FAILED' },
+        }),
+      );
+      if (taken.count !== 1) continue;
+      await this.finish(orgId, run, {
+        status: 'FAILED',
+        errorMessage: run.status === 'QUEUED' ? STUCK_QUEUED : STUCK_RUNNING,
+      });
+      failed += 1;
+    }
+    return failed;
   }
 
   // ───────────── Conversations ─────────────

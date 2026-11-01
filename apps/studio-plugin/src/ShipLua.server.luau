@@ -239,7 +239,9 @@ type Link = {
 }
 
 local link: Link? = nil
-local view = "loading" -- loading | signedOut | pairing | home
+local view = "loading" -- loading | signedOut | pairing | home | offline
+-- While offline: why, and when the next try is (os.clock()).
+local offline = { message = "", retryAt = 0, tries = 0 }
 local tab = "home" -- home | check | ask | fix | grow | agent | assistant | settings | help
 local lastQuestion: string? = nil
 local growTab = "funnels" -- funnels | tests
@@ -398,24 +400,54 @@ end
 
 -- ───────────── Sign in ─────────────
 
+-- No answer, or the server itself failing (Render restarting, a deploy): the token is still
+-- good, so wait and try again instead of signing the person out.
+local function unreachable(response: any): boolean
+	return response.status == 0 or response.status >= 500
+end
+
+local function goOffline(message: string)
+	offline.tries += 1
+	offline.message = message
+	-- 5 s, 10 s, 20 s, then every 30 s.
+	offline.retryAt = os.clock() + math.min(5 * 2 ^ (offline.tries - 1), 30)
+	view = "offline"
+	render()
+end
+
 local function checkSignedIn()
 	if not token then
 		view = "signedOut"
 		render()
 		return
 	end
+	if view ~= "home" and view ~= "offline" then
+		view = "loading"
+		render()
+	end
 	local response = api:request("GET", "/studio/me")
 	if response.ok then
+		local first = view ~= "home"
+		local before = if link then HttpService:JSONEncode(link) else nil
 		link = response.body.link
-		view = "home"
-		task.spawn(reportPlace)
+		offline.tries = 0
+		if first then
+			view = "home"
+			errorText = nil
+			task.spawn(reportPlace)
+		elseif before == HttpService:JSONEncode(link) then
+			-- Nothing changed: leave the panel alone so a half-typed field keeps its text.
+			return
+		end
 	elseif response.status == 401 then
 		saveToken(nil)
+		link = nil
 		view = "signedOut"
 		errorText = response.message
+	elseif unreachable(response) then
+		goOffline(response.message)
+		return
 	else
-		-- Keep the token: the server may just be unreachable right now.
-		view = "signedOut"
 		errorText = response.message
 	end
 	render()
@@ -877,7 +909,7 @@ agentHandlers.logs = PlaceTools.logs
 agentHandlers.playtest = PlaceTools.playtest
 agentHandlers.lint = function()
 	if not link then
-		error("Sign the shipLua plugin in first: press Connect to shipLua in the panel.")
+		error("Sign the shipLua plugin in first: press Sign in in the shipLua panel.")
 	end
 	local snapshot = Snapshot.collect()
 	if snapshot.error or not snapshot.json then
@@ -932,7 +964,7 @@ local guide = Guide.new({
 
 agentHandlers.setup_guide = function()
 	if not link then
-		error("Sign the shipLua plugin in first: press Connect to shipLua in the panel. That is step 1, connecting the game.")
+		error("Sign the shipLua plugin in first: press Sign in in the shipLua panel. That is step 1, connecting the game.")
 	end
 	local data, problem = guide:fetch()
 	if not data then
@@ -1170,13 +1202,19 @@ end
 
 local function renderSignedOut()
 	header(body)
-	Ui.text(body, "Check your scripts for bugs that lose data or money, set up funnels and A/B tests, and let your own AI tool work in this place with your approval.", { dim = true })
-	Ui.button(body, if busy then "Starting…" else "Connect to shipLua", function()
+	Ui.text(body, "Sign in to shipLua", { bold = true, size = 15 })
+	Ui.text(body, "Check your scripts for bugs that lose data or money, set up funnels and A/B tests, and let your agents and AI tools work in this place with your approval.", { dim = true })
+	-- The same sign-in as the shipLua CLI: a short code you confirm on the website.
+	local steps = Ui.card(body)
+	Ui.step(steps, "1. Press Sign in. You get a short code.")
+	Ui.step(steps, "2. Open the link it shows and check it's you.")
+	Ui.step(steps, "3. Come back here. The panel signs in on its own.")
+	Ui.button(body, if busy then "Starting…" else "Sign in", function()
 		if not busy then
 			startPairing()
 		end
 	end, { primary = true })
-	Ui.text(body, "You will get a short code to enter on the shipLua website. No password goes through Studio.", { size = 12, dim = true })
+	Ui.text(body, "No password goes through Studio, and shipLua never asks for your Roblox cookie.", { size = 12, dim = true })
 
 	local advanced = Ui.list(body, 4)
 	Ui.text(advanced, "Server", { size = 12, dim = true })
@@ -1199,6 +1237,20 @@ local function renderSignedOut()
 	Ui.button(body, "Take the tour", function()
 		tour:start()
 	end)
+end
+
+local offlineCountdown: TextLabel? = nil
+
+local function renderOffline()
+	header(body)
+	local card = Ui.card(body, Ui.C.warn)
+	Ui.text(card, "Can't reach shipLua servers", { bold = true, color = Ui.C.warn })
+	Ui.text(card, offline.message, { size = 12, dim = true })
+	offlineCountdown = Ui.text(card, "", { size = 12, dim = true })
+	Ui.text(card, if link then "You're still signed in. Nothing you do here is sent until shipLua is back." else "You're still signed in.", { size = 12, dim = true })
+	Ui.button(body, "Retry now", function()
+		offline.retryAt = 0
+	end, { primary = true })
 end
 
 local function renderPairing()
@@ -1760,7 +1812,9 @@ render = function()
 	end
 	if view == "loading" then
 		header(body)
-		Ui.text(body, "Connecting…", { dim = true })
+		Ui.progress(body, "Connecting to shipLua servers…")
+	elseif view == "offline" then
+		renderOffline()
 	elseif view == "signedOut" then
 		renderSignedOut()
 	elseif view == "pairing" then
@@ -1785,14 +1839,72 @@ plugin.Unloading:Connect(function()
 	end
 end)
 task.spawn(checkSignedIn)
--- New messages from Agents show on the Agents button; look about once a minute while the
--- panel is open.
+-- Keeping up with the dashboard. A plugin cannot be sent a message, so it keeps one request
+-- open (GET /studio/live) that the server answers the moment something changes, such as an
+-- Agent edited or removed on the website, then asks again. A check every 15 s backs it up
+-- (another server instance, a lost answer), and clicking into the panel reads at once.
+local SYNC_SECONDS = 15
+local lastSync = 0
+
+local function sync()
+	if unloading or not link or view ~= "home" then
+		return
+	end
+	lastSync = os.clock()
+	checkSignedIn()
+	if view == "home" then
+		agentTeam:load()
+	end
+end
+
 task.spawn(function()
 	while not unloading do
-		task.wait(60)
-		if link and widget.Enabled and not unloading then
-			agentTeam:load()
+		task.wait(1)
+		if view == "offline" then
+			local left = math.max(0, math.ceil(offline.retryAt - os.clock()))
+			if offlineCountdown and offlineCountdown.Parent then
+				offlineCountdown.Text = if left > 0 then "Trying again in " .. left .. "s…" else "Trying again…"
+			end
+			if left == 0 then
+				checkSignedIn()
+			end
+		elseif widget.Enabled and os.clock() - lastSync >= SYNC_SECONDS then
+			sync()
 		end
+	end
+end)
+
+task.spawn(function()
+	while not unloading do
+		if not link or view ~= "home" or not widget.Enabled then
+			task.wait(2)
+			continue
+		end
+		local response = api:request("GET", "/studio/live")
+		if unloading then
+			break
+		end
+		if response.ok then
+			for _, event in (response.body and response.body.events) or {} do
+				if event.kind == "agents" then
+					agentTeam:load()
+				end
+			end
+		elseif response.status == 401 or unreachable(response) then
+			-- checkSignedIn decides between signed out and offline.
+			sync()
+			task.wait(5)
+		else
+			task.wait(SYNC_SECONDS)
+		end
+	end
+end)
+
+local lastFocus = 0
+widget.WindowFocused:Connect(function()
+	if os.clock() - lastFocus > 3 then
+		lastFocus = os.clock()
+		task.spawn(sync)
 	end
 end)
 task.spawn(function()

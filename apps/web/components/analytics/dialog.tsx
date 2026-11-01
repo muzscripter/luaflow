@@ -52,12 +52,14 @@ export function SaveDialog({
   description,
   trigger,
   defaultName = '',
+  defaultVisibility = 'STUDIO',
   onSave,
 }: {
   title: string;
   description: string;
   trigger: ReactNode;
   defaultName?: string;
+  defaultVisibility?: 'PRIVATE' | 'STUDIO';
   onSave: (input: { name: string; visibility: 'PRIVATE' | 'STUDIO' }) => Promise<unknown>;
 }) {
   const id = useId();
@@ -106,7 +108,7 @@ export function SaveDialog({
           />
         </Field>
         <Field label="Who can see it" htmlFor={`${id}-visibility`}>
-          <Select id={`${id}-visibility`} name="visibility" defaultValue="STUDIO">
+          <Select id={`${id}-visibility`} name="visibility" defaultValue={defaultVisibility}>
             <option value="STUDIO">Everyone in the studio</option>
             <option value="PRIVATE">Only me</option>
           </Select>

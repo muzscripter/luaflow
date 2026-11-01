@@ -19,3 +19,4 @@ export * from './plan-cards.js';
 export * from './cli-ai.js';
 export * from './cli-features.js';
 export { PlatformOpsService } from './admin-ops.service.js';
+export * from './exposed-invites.js';

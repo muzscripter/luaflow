@@ -1,5 +1,6 @@
 'use client';
 
+import type { MarketCadenceDto } from '@luaflow/contracts';
 import { ChevronLeft, ChevronRight, GitCompareArrows, X } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -81,16 +82,26 @@ export function MarketMeta({
   isDemo,
   tracked,
   observedAt,
+  cadence,
 }: {
   isDemo: boolean;
   tracked?: number;
   observedAt?: string | null;
+  /** How often the worker reads Roblox; shown so nobody mistakes periodic scans for live data. */
+  cadence?: MarketCadenceDto;
 }) {
   return (
     <>
       {isDemo ? <DemoDataBadge label="Sample games" /> : null}
       {tracked !== undefined ? <span>{formatNumber(tracked)} games tracked</span> : null}
-      {observedAt ? <span>Updated {timeAgo(observedAt)}</span> : null}
+      {observedAt ? <span>Last read {timeAgo(observedAt)}</span> : null}
+      {cadence ? (
+        <span
+          title={`A scan runs every ${cadence.tickMinutes} minutes. Games on Roblox's charts or with 1,000+ players are read every ${cadence.hotMinutes} minutes, quiet games every ${Math.round(cadence.coldMinutes / 60)} hours. Scores and lists update with each reading; this is scheduled, not live.`}
+        >
+          Scans every {cadence.tickMinutes} min
+        </span>
+      ) : null}
     </>
   );
 }

@@ -207,8 +207,25 @@ describe('Agents list in the Studio plugin', () => {
     expect(removed.statusCode).toBe(403);
   });
 
+  it('answers a waiting plugin as soon as an Agent changes on the dashboard', async () => {
+    const { owner, orgId, token } = await studio();
+    const builderId = await addAgent(owner, orgId, 'Builder');
+    const waiting = plugin('GET', '/v1/studio/live', token);
+    // Give the long poll a moment to start listening.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const started = Date.now();
+    await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/agent-team/agents/${builderId}`, {
+      enabled: false,
+    });
+    const answered = await waiting;
+    expect(answered.statusCode, answered.body).toBe(200);
+    expect(answered.json<{ events: { kind: string }[] }>().events[0]?.kind).toBe('agents');
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
   it('needs a signed-in plugin', async () => {
     expect((await plugin('GET', '/v1/studio/agent-team', null)).statusCode).toBe(401);
+    expect((await plugin('GET', '/v1/studio/live', null)).statusCode).toBe(401);
     expect((await plugin('POST', '/v1/studio/agent-team/stop', 'lfs_nope')).statusCode).toBe(401);
   });
 });

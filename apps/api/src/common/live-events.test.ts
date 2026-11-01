@@ -6,6 +6,21 @@ const GAME = '0190a000-0000-7000-8000-000000000002';
 const OTHER = '0190a000-0000-7000-8000-000000000003';
 
 describe('live events', () => {
+  it('sends studio-wide changes to every game listener of that studio only', () => {
+    const live = new LiveEvents(() => 1_000);
+    const seen: LiveEvent[] = [];
+    const elsewhere: LiveEvent[] = [];
+    const stop = live.subscribeWithOrg(ORG, GAME, (event) => seen.push(event));
+    live.subscribeWithOrg(OTHER, GAME, (event) => elsewhere.push(event));
+    live.publishOrg(ORG, { kind: 'agents' });
+    live.publish(ORG, GAME, { kind: 'check' });
+    expect(seen.map((event) => event.kind)).toEqual(['agents', 'check']);
+    expect(elsewhere).toEqual([]);
+    stop?.();
+    live.publishOrg(ORG, { kind: 'agents' });
+    expect(seen).toHaveLength(2);
+  });
+
   it('delivers to the experience it was published for only', () => {
     const live = new LiveEvents(() => 1_000);
     const seen: LiveEvent[] = [];
