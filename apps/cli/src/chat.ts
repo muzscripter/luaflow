@@ -1,6 +1,7 @@
 import type { AiModeDto, CliChatBlock, CliChatRequest } from '@luaflow/contracts';
 import type { CliConfig } from './config.js';
 import { ToolError, type LocalTool } from './mcp-stdio.js';
+import { readEvents } from './sse.js';
 import type { Remote, RemoteTool } from './remote.js';
 import {
   NO_TERMINAL,
@@ -61,7 +62,13 @@ export interface Backend {
   /** What the status line calls this mode. */
   label: string;
   mode: AiModeDto;
-  turn(messages: Message[], tools: ToolSpec[], signal?: AbortSignal): Promise<Turn>;
+  /** `onText` gets the answer text as it is written, when the backend can stream it. */
+  turn(
+    messages: Message[],
+    tools: ToolSpec[],
+    signal?: AbortSignal,
+    onText?: (text: string) => void,
+  ): Promise<Turn>;
 }
 
 /** Credits mode: the shipLua server runs the model with its own keys and charges credits. */
@@ -72,11 +79,15 @@ export function creditsBackend(remote: Remote): Backend {
   return {
     label: 'shipLua credits',
     mode: 'credits',
-    async turn(messages, tools, signal) {
+    async turn(messages, tools, signal, onText) {
       const last = messages[messages.length - 1];
       const toolStep =
         last?.role === 'user' && last.content.every((block) => block.type === 'tool_result');
-      const reply = await remote.chatTurn(messages, tools, signal, toolStep ? continuation : null);
+      const proof = toolStep ? continuation : null;
+      const reply =
+        onText && typeof remote.chatTurnStream === 'function'
+          ? await remote.chatTurnStream(messages, tools, onText, signal, proof)
+          : await remote.chatTurn(messages, tools, signal, proof);
       continuation = reply.continuation ?? null;
       // Staff studios are not counted; older servers don't say, so they count.
       const counted = reply.messages?.counted !== false;
@@ -114,7 +125,7 @@ export function anthropicBackend(
   return {
     label: 'your key',
     mode: 'own',
-    async turn(messages, tools, signal) {
+    async turn(messages, tools, signal, onText) {
       const response = await fetcher('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -132,9 +143,17 @@ export function anthropicBackend(
             content: m.content.filter((b) => b.type !== 'opaque'),
           })),
           tools,
+          ...(onText ? { stream: true } : {}),
         }),
         signal: withTimeout(120_000, signal),
       });
+      const streamed =
+        onText &&
+        response.ok &&
+        response.body &&
+        (response.headers.get('content-type') ?? '').includes('text/event-stream');
+      if (streamed && response.body && onText)
+        return readAnthropicStream(response.body, model, onText);
       const body = (await response.json().catch(() => ({}))) as {
         model?: string;
         content?: { type: string; text?: string; id?: string; name?: string; input?: unknown }[];
@@ -162,6 +181,71 @@ export function anthropicBackend(
       };
     },
   };
+}
+
+/** Anthropic's streamed Messages API: text goes to `onText` as it comes; the turn is rebuilt. */
+export async function readAnthropicStream(
+  body: ReadableStream<Uint8Array>,
+  model: string,
+  onText: (text: string) => void,
+): Promise<Turn> {
+  const blocks = new Map<
+    number,
+    { type: string; text: string; id?: string; name?: string; json: string }
+  >();
+  let usedModel = model;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  for await (const { event, data } of readEvents(body)) {
+    const value = data as Record<string, unknown>;
+    if (event === 'message_start') {
+      const message = value.message as
+        { model?: string; usage?: { input_tokens?: number } } | undefined;
+      usedModel = message?.model ?? usedModel;
+      inputTokens = message?.usage?.input_tokens ?? 0;
+    } else if (event === 'content_block_start') {
+      const block = value.content_block as
+        { type?: string; id?: string; name?: string } | undefined;
+      blocks.set(Number(value.index), {
+        type: block?.type ?? '',
+        text: '',
+        json: '',
+        ...(block?.id ? { id: block.id } : {}),
+        ...(block?.name ? { name: block.name } : {}),
+      });
+    } else if (event === 'content_block_delta') {
+      const block = blocks.get(Number(value.index));
+      const delta = value.delta as
+        { type?: string; text?: string; partial_json?: string } | undefined;
+      if (!block || !delta) continue;
+      if (delta.type === 'text_delta' && delta.text) {
+        block.text += delta.text;
+        onText(delta.text);
+      } else if (delta.type === 'input_json_delta' && delta.partial_json) {
+        block.json += delta.partial_json;
+      }
+    } else if (event === 'message_delta') {
+      const usage = value.usage as { output_tokens?: number } | undefined;
+      outputTokens = usage?.output_tokens ?? outputTokens;
+    } else if (event === 'error') {
+      const error = value.error as { message?: string } | undefined;
+      throw new ToolError(`Anthropic stopped the reply: ${error?.message ?? 'no details'}`);
+    }
+  }
+  const content: CliChatBlock[] = [];
+  for (const [, block] of [...blocks.entries()].sort((a, b) => a[0] - b[0])) {
+    if (block.type === 'text') content.push({ type: 'text', text: block.text });
+    if (block.type === 'tool_use' && block.id && block.name) {
+      let input: unknown;
+      try {
+        input = block.json ? JSON.parse(block.json) : {};
+      } catch {
+        throw new ToolError(`The reply was cut off inside a ${block.name} call. Try again.`);
+      }
+      content.push({ type: 'tool_use', id: block.id, name: block.name, input });
+    }
+  }
+  return { content, model: usedModel, inputTokens, outputTokens, creditsLeft: null };
 }
 
 /** The line shown after every run: mode, model, tokens used and credits left. */
@@ -245,6 +329,8 @@ export interface AgentHooks {
   onValue?: (name: string, value: unknown) => void;
   /** After each model turn, e.g. to show the credits used so far. */
   onTurn?: (turn: Turn) => void;
+  /** Answer text as the model writes it, for a live preview; the whole text still goes to onText. */
+  onDelta?: (text: string) => void;
 }
 
 /** A short line about a tool's output for the live tool view. */
@@ -316,7 +402,7 @@ export async function runAgent(
   };
   for (let step = 0; step < MAX_STEPS; step++) {
     stopIfCancelled(signal);
-    const turn = await backend.turn(messages, specs, signal);
+    const turn = await backend.turn(messages, specs, signal, hooks.onDelta);
     stopIfCancelled(signal);
     result.tokens += turn.inputTokens + turn.outputTokens;
     result.model = turn.model;

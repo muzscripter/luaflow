@@ -9,6 +9,8 @@ export interface AnthropicAgentModelOptions {
   maxTokens?: number;
   /** For tests against a local stand-in. */
   baseURL?: string;
+  /** For tests: answers requests without the network. */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -32,6 +34,7 @@ export class AnthropicAgentModel implements AgentModel {
       maxRetries: 2,
       timeout: 60_000,
       ...(options.baseURL ? { baseURL: options.baseURL } : {}),
+      ...(options.fetch ? { fetch: options.fetch } : {}),
     });
   }
 
@@ -40,7 +43,7 @@ export class AnthropicAgentModel implements AgentModel {
     const useThinking = modelSupportsThinking(this.model, 'anthropic');
     const effort = request.thinkingEffort ?? 'medium';
     try {
-      response = await this.client.messages.create({
+      const params: Anthropic.MessageCreateParamsNonStreaming = {
         model: this.model,
         max_tokens: this.maxTokens,
         // Prompt caching: the shared rules carry their own breakpoint so any run with the same
@@ -72,7 +75,16 @@ export class AnthropicAgentModel implements AgentModel {
           description: tool.description,
           input_schema: tool.input_schema as Anthropic.Tool.InputSchema,
         })),
-      });
+      };
+      if (request.onText) {
+        // Same request, streamed: text reaches the caller as it is written, and the finished
+        // message (usage included) is read the same way as a plain call.
+        const stream = this.client.messages.stream(params);
+        stream.on('text', request.onText);
+        response = await stream.finalMessage();
+      } else {
+        response = await this.client.messages.create(params);
+      }
     } catch (error) {
       throw classify(error);
     }

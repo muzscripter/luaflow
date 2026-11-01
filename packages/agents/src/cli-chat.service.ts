@@ -114,7 +114,12 @@ export class CliChatService {
     private readonly deps: CliChatDeps,
   ) {}
 
-  async turn(ctx: MembershipContext, request: CliChatRequest): Promise<CliChatResponseDto> {
+  /** `onText` streams the answer text as it is written; the returned turn is the same. */
+  async turn(
+    ctx: MembershipContext,
+    request: CliChatRequest,
+    onText?: (delta: string) => void,
+  ): Promise<CliChatResponseDto> {
     await this.deps.authorizer.assertAllowed(ctx, 'assistant.run');
     const status = await this.deps.access.status(ctx);
     if (status.mode === 'own') {
@@ -191,6 +196,7 @@ export class CliChatService {
         messages: request.messages,
         tools: request.tools,
         thinkingEffort: 'low',
+        ...(onText ? { onText } : {}),
       });
     } catch (error) {
       await withTenant(this.db, orgId, (tx) =>
