@@ -141,3 +141,4 @@ export { safeStorage } from './storage';
 export { useMediaQuery } from './use-media-query';
 export { VerdictChip } from './verdict-chip';
 export { MoreFold } from './more-fold';
+export { AnimatedNumber } from './animated-number';

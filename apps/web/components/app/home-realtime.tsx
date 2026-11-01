@@ -2,6 +2,7 @@
 
 import type { ProjectDto } from '@luaflow/contracts';
 import Link from 'next/link';
+import { AnimatedNumber } from '@/components/dash/animated-number';
 import { DashCard } from '@/components/dash/card';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
@@ -95,7 +96,7 @@ export function HomeRealtime({ projects }: { projects: readonly ProjectDto[] }) 
                       <span className="sr-only"> (some games missing)</span>
                     </span>
                   ) : (
-                    formatNumber(row.value)
+                    <AnimatedNumber value={row.value} format={(n) => formatNumber(Math.round(n))} />
                   )}
                 </dd>
               </div>

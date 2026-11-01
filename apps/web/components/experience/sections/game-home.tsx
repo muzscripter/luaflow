@@ -11,6 +11,7 @@ import { pageWidth } from '@/components/app/page-header';
 import { useLiveStats } from '@/components/app/game-cards';
 import { AnomalyList } from '@/components/analytics/anomalies-page';
 import { AdReadiness } from '@/components/insights/ads';
+import { CompetitorRadar } from '@/components/insights/competitor-radar';
 import { AlertWebhook } from '@/components/insights/alerts';
 import { WorthAsking } from '@/components/insights/experience-insights';
 import { StatusDot } from '@/components/ui/misc';
@@ -24,6 +25,7 @@ import { cn } from '@/lib/cn';
 import { accessHeadline, DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
+import { LivePulse } from '../live-pulse';
 import { NextStepBar } from '../next-step-bar';
 import { ConnectPreview } from '../previews';
 import {
@@ -214,7 +216,10 @@ function Numbers() {
           className="space-y-6"
         >
           {tab === 'overview' ? (
-            <GameOverview selected={selected} onSelect={select} kpis={KPIS} />
+            <>
+              <LivePulse height={160} />
+              <GameOverview selected={selected} onSelect={select} kpis={KPIS} />
+            </>
           ) : tab === 'analytics' ? (
             <div className="grid gap-6 xl:grid-cols-2">
               <MetricTrend
@@ -246,6 +251,7 @@ function Numbers() {
             </div>
           ) : tab === 'reports' ? (
             <>
+              <CompetitorRadar />
               <WorthAsking project={project} />
               <AdReadiness project={project} />
             </>

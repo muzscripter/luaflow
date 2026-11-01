@@ -8,7 +8,7 @@ import type {
   OpenAgentChatResponse,
   UpdateTeamAgentRequest,
 } from '@luaflow/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './api';
 import { agentKeys } from './agents';
 
@@ -32,6 +32,27 @@ export function useAgentBoard(orgId: string, projectId: string | null) {
     enabled: projectId !== null,
     refetchInterval: 30000,
   });
+}
+
+/** Boards for several games at once (Home's Morning brief). Failed reads count as no board. */
+export function useAgentBoards(orgId: string, projectIds: readonly string[], enabled: boolean) {
+  const results = useQueries({
+    queries: projectIds.map((projectId) => ({
+      queryKey: [...teamKey(orgId), 'board', projectId] as const,
+      queryFn: () => apiFetch<AgentBoardDto>(`/orgs/${orgId}/agent-team/board/${projectId}`),
+      enabled,
+      refetchInterval: 60000,
+      retry: false,
+    })),
+  });
+  return {
+    byProject: new Map(
+      results.flatMap((r, i) =>
+        r.data && projectIds[i] ? [[projectIds[i], r.data] as const] : [],
+      ),
+    ),
+    pending: enabled && results.some((r) => r.isPending),
+  };
 }
 
 export function useAgentTeamMutations(orgId: string, csrfToken: string) {
