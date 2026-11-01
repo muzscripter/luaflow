@@ -16,6 +16,7 @@ import {
   type McpProjects,
   type McpWork,
   type Tool,
+  type ToolCaller,
 } from './tools.js';
 
 export interface McpServerOptions {
@@ -219,6 +220,27 @@ export class McpServer {
       description: prompt.description,
       messages: [{ role: 'user', content: { type: 'text', text: prompt.text(args) } }],
     };
+  }
+
+  /**
+   * Runs one read-only tool for a member signed in another way (the Studio plugin's token), with
+   * the same input checks and the same per-call permission checks inside the tool. Drafting tools
+   * are never reachable this way.
+   */
+  async runRead(caller: ToolCaller, name: string, args: unknown): Promise<unknown> {
+    const tool = this.tools.find((candidate) => candidate.name === name && !candidate.draft);
+    if (!tool) throw new AppError('not_found', 'That tool is not available here.');
+    const parsed = tool.input.safeParse(args ?? {});
+    if (!parsed.success) {
+      throw new AppError(
+        'validation_failed',
+        parsed.error.issues
+          .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
+          .join('; ')
+          .slice(0, 300),
+      );
+    }
+    return tool.run(caller, parsed.data);
   }
 
   private available(principal: AgentPrincipal): Tool[] {
