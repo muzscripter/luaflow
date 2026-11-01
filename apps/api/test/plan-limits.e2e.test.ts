@@ -117,7 +117,7 @@ describe('plan limits on funnels and A/B tests', () => {
     const another = await call(t, owner, 'POST', `${base}/experiments`, test('TutorialB'));
     expect(another.statusCode).toBe(402);
     expect(another.json<{ error: { message: string } }>().error.message).toMatch(
-      /^You've used your 1 A\/B test on Individual\. Upgrade to Pro for 5 A\/B tests per game/,
+      /^You've used your 1 A\/B test on Individual\. Tests drafted in Studio count too; AI suggestions count only once you accept one\. Upgrade to Pro for 5 A\/B tests per game/,
     );
 
     // Everything else keeps working: other saved analyses, reading what exists.

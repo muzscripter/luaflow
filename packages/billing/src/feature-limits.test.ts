@@ -24,6 +24,7 @@ function txOn(plan: 'FREE' | 'CREATOR' | 'STUDIO' | 'STUDIO_PRO' | null) {
         ),
     },
     compPlan: { findUnique: () => Promise.resolve(null) },
+    $executeRaw: () => Promise.resolve(0),
   } as unknown as TransactionClient;
 }
 
@@ -78,7 +79,8 @@ describe('FeatureLimits', () => {
         count: () => Promise.resolve(50),
       }),
     ).rejects.toMatchObject({
-      message: "You've used all 50 A/B tests for this game on Enterprise.",
+      message:
+        "You've used all 50 A/B tests for this game on Enterprise. Tests drafted in Studio count too; AI suggestions count only once you accept one.",
     });
   });
 });

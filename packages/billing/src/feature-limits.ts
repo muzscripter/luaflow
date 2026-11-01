@@ -37,6 +37,12 @@ const NOUN: Record<CountedFeature, [string, string]> = {
   experiments: ['A/B test', 'A/B tests'],
 };
 
+/** What counts toward the cap, where it isn't obvious. */
+const COUNTS_NOTE: Record<CountedFeature, string> = {
+  funnels: '',
+  experiments: ' Tests drafted in Studio count too; AI suggestions count only once you accept one.',
+};
+
 const counted = (n: number, feature: CountedFeature) =>
   `${n.toLocaleString('en-US')} ${NOUN[feature][n === 1 ? 0 : 1]}`;
 
@@ -73,6 +79,10 @@ export class FeatureLimits {
       count: (per: FeatureCap['per']) => Promise<number>;
     },
   ): Promise<void> {
+    // Serialize creates of this feature per studio until the transaction ends, so two requests
+    // at once can't both see room under the cap. An advisory lock also covers studios with no
+    // billing row yet (they count as Free).
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan-limit:${input.feature}:${input.orgId}`}, 0))`;
     const plan = await this.planOf(tx, input.orgId);
     const cap = featureLimitsFor(plan, this.options.overrides)[input.feature];
     const used = await input.count(cap.per);
@@ -88,7 +98,7 @@ export class FeatureLimits {
     const scope = cap.per === 'game' ? ' for this game' : '';
     throw new AppError(
       'plan_limit_reached',
-      `You've used ${cap.max === 1 ? 'your' : 'all'} ${counted(cap.max, input.feature)}${scope} on ${planById(plan).name}.${upgrade}`,
+      `You've used ${cap.max === 1 ? 'your' : 'all'} ${counted(cap.max, input.feature)}${scope} on ${planById(plan).name}.${COUNTS_NOTE[input.feature]}${upgrade}`,
     );
   }
 }
