@@ -9,6 +9,7 @@ import {
   type SegmentDefinition,
   type SegmentDto,
   type SegmentEstimateDto,
+  type SegmentSizeDto,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Delete, Get, Inject, Param, Post, Put, Query } from '@nestjs/common';
@@ -27,6 +28,7 @@ const estimateBody = new ZodValidationPipe(
   z.object({ definition: SegmentDefinitionSchema }).strict(),
 );
 const archivedQuery = new ZodValidationPipe(ARCHIVED_QUERY);
+const sizeQuery = new ZodValidationPipe(z.object({ refresh: z.enum(['1']).optional() }).strict());
 
 type ProjectParams = { orgId: string; projectId: string };
 type SegmentParams = ProjectParams & { segmentId: string };
@@ -83,6 +85,20 @@ export class SegmentsController {
   ): Promise<{ segment: SegmentDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { segment: await this.segments.get(ctx, params.projectId, params.segmentId) };
+  }
+
+  /** Member count: cached while fresh (15 minutes), otherwise counted and cached. */
+  @Get(':segmentId/size')
+  @RouteConfig({ rateLimit: WRITE_LIMIT })
+  async size(
+    @Auth() auth: RequestAuth,
+    @Param(segmentParams) params: SegmentParams,
+    @Query(sizeQuery) query: { refresh?: '1' },
+  ): Promise<SegmentSizeDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.segments.size(ctx, params.projectId, params.segmentId, {
+      refresh: query.refresh === '1',
+    });
   }
 
   @Put(':segmentId')

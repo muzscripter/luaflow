@@ -5,6 +5,7 @@ import { Sparkles, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { cn } from '@/lib/cn';
+import { timeAgo } from '@/lib/format';
 import { WINDOW_LABEL, changeFor } from '@/lib/market';
 import { GameImage, Growth, MomentumChip, Stat, formatDay, likePct, num } from './bits';
 import { SaveButton } from './save-button';
@@ -89,8 +90,17 @@ export function GameCard({
             className={change === null ? 'col-span-3' : undefined}
           />
         </div>
+        {game.why ? (
+          <p className="line-clamp-2 text-2xs leading-snug text-fg-2" title={game.why}>
+            {game.why}
+          </p>
+        ) : null}
         <p className="mt-auto flex items-center justify-between gap-2 text-2xs text-fg-3">
-          <span className="truncate">Created {formatDay(game.createdAt)}</span>
+          <span className="truncate">
+            {game.sampledAt
+              ? `Read ${timeAgo(game.sampledAt)}`
+              : `Created ${formatDay(game.createdAt)}`}
+          </span>
           {game.opportunity !== null ? (
             <span className="shrink-0" title="Opportunity score (0-100)">
               Score <span className="font-mono text-fg-2">{Math.round(game.opportunity)}</span>

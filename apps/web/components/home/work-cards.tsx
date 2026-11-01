@@ -9,8 +9,11 @@ import type {
 import { Check, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { computeDelta, Kpi, KpiRow } from '@/components/dash';
+import { computeDelta, DashCard, Kpi, KpiRow } from '@/components/dash';
+import { BarChart } from '@/components/dash/charts/bar-chart';
+import { formatShortDate } from '@/components/dash/charts/theme';
 import { Button } from '@/components/ui/button';
 import { DraftList, useTaskDrafts } from '@/components/work/task-drafts';
 import { Avatar, StatusIcon } from '@/components/work/icons';
@@ -22,6 +25,9 @@ import { PRIORITY_LABEL, STATUS_LABEL, taskPrefix } from '@/lib/work';
 import { Section, SectionLink } from './section';
 
 /** Tasks and updates on Home: what needs a person, and what the team did. */
+
+/** Every Home list stops at five rows; the section link opens the rest. */
+const ROWS = 5;
 
 export function WorkKpis({ data }: { data: CommandCenterDto }) {
   const { href } = useOrg();
@@ -48,11 +54,6 @@ export function WorkKpis({ data }: { data: CommandCenterDto }) {
           </span>
         }
         href={href('/tasks')}
-      />
-      <Kpi
-        label="Due this week"
-        family="engagement"
-        value={formatNumber(data.counts.dueThisWeek)}
       />
       <Kpi
         label="Done in 7 days"
@@ -108,7 +109,7 @@ export function Proposals() {
     <Section
       title="Waiting for you"
       action={
-        <SectionLink href={href('/operations?tab=approvals')}>
+        <SectionLink href={href('/inbox')}>
           {pending.length > PROPOSALS_SHOWN ? `All ${pending.length} proposals` : 'All proposals'}
         </SectionLink>
       }
@@ -149,8 +150,25 @@ const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
 
 export function Attention({ items }: { items: AttentionItemDto[] }) {
   const { href } = useOrg();
+  // Attention items are not in the Inbox, so the overflow opens here rather than linking away.
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, ROWS);
   return (
-    <Section title="Needs attention">
+    <Section
+      title="Needs attention"
+      action={
+        items.length > ROWS ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="inline-flex items-center gap-1 text-xs text-fg-3 hover:text-fg focus-visible:text-fg"
+          >
+            {expanded ? 'Show fewer' : `Show all ${items.length}`}
+          </button>
+        ) : null
+      }
+    >
       {items.length === 0 ? (
         <p className="flex items-center gap-2 px-3 py-3 text-[13px] text-fg-2">
           <Check aria-hidden className="size-4 text-ok" />
@@ -158,7 +176,7 @@ export function Attention({ items }: { items: AttentionItemDto[] }) {
         </p>
       ) : (
         <ul className="divide-y divide-line">
-          {items.map((item) => (
+          {shown.map((item) => (
             <li key={`${item.kind}:${JSON.stringify(item.target)}`}>
               <Link
                 href={targetHref(item, href)}
@@ -210,7 +228,7 @@ export function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskS
         </div>
       ) : (
         <ul className="grid gap-3 p-3 sm:grid-cols-2">
-          {data.releases.map((release) => {
+          {data.releases.slice(0, ROWS).map((release) => {
             const r = release.readiness;
             return (
               <li key={release.id}>
@@ -289,7 +307,7 @@ function groupActivity(items: ActivityItemDto[]): ActivityGroup[] {
   return groups;
 }
 
-const ACTIVITY_ROWS = 6;
+const ACTIVITY_ROWS = 5;
 
 export function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
   const { org, href } = useOrg();
@@ -363,7 +381,7 @@ export function MyWork({ tasks }: { tasks: TaskSummaryDto[] }) {
         <p className="px-3 py-3 text-[13px] text-fg-3">Nothing assigned to you.</p>
       ) : (
         <ul className="divide-y divide-line">
-          {tasks.map((task) => (
+          {tasks.slice(0, ROWS).map((task) => (
             <li key={task.id}>
               <Link
                 href={href(`/tasks?task=${task.number}`)}
@@ -391,7 +409,7 @@ export function Workload({ rows }: { rows: CommandCenterDto['workload'] }) {
   return (
     <Section title="Team workload">
       <div className="space-y-3 p-3">
-        {rows.map((row) => (
+        {rows.slice(0, ROWS).map((row) => (
           <Link
             key={row.userId}
             href={href(`/tasks?assignee=${row.userId}`)}
@@ -419,5 +437,55 @@ export function Workload({ rows }: { rows: CommandCenterDto['workload'] }) {
         ))}
       </div>
     </Section>
+  );
+}
+
+/** The last `count` days ending today, as YYYY-MM-DD. */
+function daysEnding(today: string, count: number): string[] {
+  const end = Date.parse(`${today}T00:00:00Z`);
+  return Array.from({ length: count }, (_, i) =>
+    new Date(end - (count - 1 - i) * 86_400_000).toISOString().slice(0, 10),
+  );
+}
+
+/** Tasks finished per day over the last 28 days: grey bars, today and the hovered day in blue. */
+export function DoneChart({ today, done }: { today: string; done: readonly number[] }) {
+  const { href } = useOrg();
+  const days = daysEnding(today, done.length);
+  const rows = days.map((date, i) => ({ date, done: done[i] ?? 0 }));
+  return (
+    <DashCard
+      title="Tasks done per day"
+      actions={
+        <Link
+          href={href('/tasks')}
+          className="text-xs text-fg-2 underline underline-offset-4 hover:text-fg"
+        >
+          Explore
+        </Link>
+      }
+    >
+      {done.every((v) => v === 0) ? (
+        <p className="text-[13px] text-fg-2">
+          No tasks finished in the last 28 days ·{' '}
+          <Link href={href('/tasks')} className="underline underline-offset-4">
+            Open tasks
+          </Link>
+        </p>
+      ) : (
+        <>
+          <BarChart
+            data={rows}
+            categoryKey="date"
+            series={[{ key: 'done', label: 'Tasks done' }]}
+            categoryFormat={formatShortDate}
+            height={180}
+            highlightLast
+            label="Tasks done per day, last 28 days"
+          />
+          <p className="mt-2 text-2xs text-fg-3">Your tasks · last 28 days</p>
+        </>
+      )}
+    </DashCard>
   );
 }

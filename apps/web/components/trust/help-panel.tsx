@@ -130,7 +130,7 @@ export function HelpPanel() {
           What changed in shipLua, update by update.
         </HelpLink>
         <HelpLink href="/docs" title="Documentation">
-          Setup guides, the Studio plugin and the Guardian rules.
+          Setup guides, the Studio plugin and the code review rules.
         </HelpLink>
         <HelpLink href="/contact" title="Contact">
           Billing, privacy or anything that is not a bug.

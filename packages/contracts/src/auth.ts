@@ -14,6 +14,16 @@ export const AccessCodeSchema = z
 export const SignupModeSchema = z.object({ inviteOnly: z.boolean() });
 export type SignupMode = z.infer<typeof SignupModeSchema>;
 
+/** Asking to join the beta without an invite. The answer never says whether the email exists. */
+export const AccessRequestCreateSchema = z
+  .object({
+    email: EmailSchema,
+    name: DisplayNameSchema,
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export type AccessRequestCreate = z.infer<typeof AccessRequestCreateSchema>;
+
 export const SignupRequestSchema = z
   .object({
     email: EmailSchema,
@@ -21,6 +31,12 @@ export const SignupRequestSchema = z
     displayName: DisplayNameSchema,
     /** An invite or referral code; required while sign-up is invite-only. */
     accessCode: AccessCodeSchema.optional(),
+    /** Current Terms of Service version the member accepts (from GET /auth/policies/current). */
+    termsVersion: z.string().trim().min(1).max(32),
+    /** Current Data Use Policy version the member accepts. */
+    dataUseVersion: z.string().trim().min(1).max(32),
+    /** The member confirms they are 13 or older (with a guardian's permission if under 18). */
+    ageConfirmed: z.literal(true, { error: 'Confirm you are 13 or older to continue.' }),
   })
   .strict();
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;
@@ -54,6 +70,8 @@ export const UserDtoSchema = z.object({
   startWith: z.string().nullable(),
   productNews: z.boolean(),
   onboarded: z.boolean(),
+  /** Separate from ToS: member opted in to AI-improvement data use. Default false. */
+  aiImprovementOptIn: z.boolean(),
 });
 export type UserDto = z.infer<typeof UserDtoSchema>;
 
@@ -71,6 +89,16 @@ export const AuthResponseSchema = z.object({
    * required before privileged workspace actions. Named apart from login's `mfaRequired`.
    */
   privilegedMfaRequired: z.boolean().optional(),
+  /**
+   * On /auth/me only: this server blocks studio data for owners and admins until two-step is on
+   * (their requests fail with `mfa_required`), so the web app can skip those calls.
+   */
+  privilegedMfaEnforced: z.boolean().optional(),
+  /**
+   * On /auth/me only: true when Terms or Data Use Policy version changed since last acceptance.
+   * The app should send the member to re-accept before normal use.
+   */
+  needsPolicyAcceptance: z.boolean().optional(),
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
@@ -107,6 +135,27 @@ export const ResetPasswordRequestSchema = z
   .object({ token: EmailTokenSchema, password: PasswordInputSchema })
   .strict();
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
+
+/** Changing the password while signed in: the current one is always required. */
+export const ChangePasswordRequestSchema = z
+  .object({ currentPassword: PasswordInputSchema, newPassword: PasswordInputSchema })
+  .strict();
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
+/** Accounts with a password must give it; Roblox-only accounts have none to give. */
+export const ChangeEmailRequestSchema = z
+  .object({ newEmail: EmailSchema, password: PasswordInputSchema.optional() })
+  .strict();
+export type ChangeEmailRequest = z.infer<typeof ChangeEmailRequestSchema>;
+
+export const ChangeEmailResponseSchema = z.object({ validForSeconds: z.number().int() }).strict();
+export type ChangeEmailResponse = z.infer<typeof ChangeEmailResponseSchema>;
+
+export const ConfirmEmailChangeRequestSchema = z.object({ token: EmailTokenSchema }).strict();
+export type ConfirmEmailChangeRequest = z.infer<typeof ConfirmEmailChangeRequestSchema>;
+
+export const ConfirmEmailChangeResponseSchema = z.object({ email: z.string() }).strict();
+export type ConfirmEmailChangeResponse = z.infer<typeof ConfirmEmailChangeResponseSchema>;
 
 /** A pending two-step sign-in must be finished within this time, or it starts over. */
 export const MFA_CHALLENGE_TTL_MS = 3 * 60_000;
@@ -193,6 +242,10 @@ export const FinishSignupRequestSchema = z
     email: EmailSchema,
     displayName: DisplayNameSchema,
     accessCode: AccessCodeSchema.optional(),
+    termsVersion: z.string().trim().min(1).max(32),
+    dataUseVersion: z.string().trim().min(1).max(32),
+    /** The member confirms they are 13 or older (with a guardian's permission if under 18). */
+    ageConfirmed: z.literal(true, { error: 'Confirm you are 13 or older to continue.' }),
   })
   .strict();
 export type FinishSignupRequest = z.infer<typeof FinishSignupRequestSchema>;

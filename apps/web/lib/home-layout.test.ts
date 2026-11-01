@@ -22,7 +22,8 @@ describe('home-layout', () => {
       order: ['monetization', 'games', 'vitals'],
       hidden: ['games'],
     });
-    expect(cardsForQuestion(layout, 'how')).toEqual(['monetization', 'vitals']);
+    // Cards added later (realtime) append after the stored order.
+    expect(cardsForQuestion(layout, 'how')).toEqual(['monetization', 'vitals', 'realtime']);
     expect(cardsForQuestion(layout, 'queue')).toEqual(['proposals', 'runs', 'upcoming']);
   });
 

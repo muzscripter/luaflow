@@ -1,13 +1,15 @@
 'use client';
 
 import type { CommandCenterDto, ProjectDto } from '@luaflow/contracts';
-import { Inbox, Plus, Radar, Rocket, Sparkles } from 'lucide-react';
+import { CalendarClock, Inbox, Plus, Radar, Rocket, ShieldAlert, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { useShellLayout } from '@/components/app/shell-layout';
+import { InsightsCard, type InsightItem } from '@/components/dash/insights-card';
+import { HomeRealtime } from '@/components/app/home-realtime';
 import { HomeSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { SamplePreview } from '@/components/app/sample-preview';
@@ -33,6 +35,7 @@ import { QuestionSection } from '@/components/home/question-section';
 import {
   ActivityFeed,
   Attention,
+  DoneChart,
   MyWork,
   Proposals,
   Releases,
@@ -72,7 +75,7 @@ import { useScheduled } from '@/lib/library';
 import { useHomeLayout } from '@/lib/use-home-layout';
 import { useMe, useProjects, useRecentRuns } from '@/lib/queries';
 import { formatLongDay, useCommandCenter, useTasks } from '@/lib/work';
-import { UpdateNotice } from '@/components/app/update-notice';
+import { SystemStatusStrip } from '@/components/app/system-status';
 import { GetStartedCard } from '@/components/onboarding/get-started-card';
 import { formatNumber } from '@/lib/format';
 
@@ -105,6 +108,42 @@ function useLinkedCard(): HomeCardId | null {
     return () => window.removeEventListener('hashchange', read);
   }, []);
   return card;
+}
+
+/** Up to three facts from the counts on this page, each with one link. Nothing invented. */
+function insightItems(data: CommandCenterDto, href: (path?: string) => string): InsightItem[] {
+  const items: InsightItem[] = [];
+  const overdue = data.counts.overdue;
+  if (overdue > 0) {
+    items.push({
+      id: 'overdue',
+      icon: CalendarClock,
+      text: `${formatNumber(overdue)} ${overdue === 1 ? 'task is' : 'tasks are'} overdue`,
+      href: href('/tasks'),
+      linkLabel: 'View',
+    });
+  }
+  const release = data.releases.find((r) => r.targetDate);
+  if (release) {
+    items.push({
+      id: `release:${release.id}`,
+      icon: Rocket,
+      text: `${release.name} is ${release.readiness.percent}% ready`,
+      href: href(`/updates/${release.id}`),
+      linkLabel: 'View',
+    });
+  }
+  const critical = data.trends.criticalOpen.at(-1) ?? 0;
+  if (critical > 0) {
+    items.push({
+      id: 'critical',
+      icon: ShieldAlert,
+      text: `${formatNumber(critical)} critical ${critical === 1 ? 'finding is' : 'findings are'} open`,
+      href: `${href()}#reviews`,
+      linkLabel: 'Explore',
+    });
+  }
+  return items;
 }
 
 function Briefing({ data, projects }: { data: CommandCenterDto; projects: ProjectDto[] }) {
@@ -168,6 +207,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
 
   const cards: Record<HomeCardId, ReactNode> = {
     vitals: canAnalytics && linkedGames.length > 0 ? <Vitals items={vitals.items} /> : null,
+    realtime: active.length > 0 ? <HomeRealtime projects={active} /> : null,
     games: <GamesCard projects={active} />,
     monetization: <MonetizationCard projects={active} />,
     changes: canAnalytics ? <Changes signals={signals.data ?? []} /> : null,
@@ -199,6 +239,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
     conversations: <RecentConversations />,
     attention: <Attention items={data.attention} />,
     kpis: empty ? <BoardEmpty /> : <WorkKpis data={data} />,
+    done: empty ? null : <DoneChart today={data.today} done={data.trends.done} />,
     myWork: <MyWork tasks={data.myTasks} />,
     releases: <Releases data={data} tasks={tasks.data ?? []} />,
     workload: <Workload rows={data.workload} />,
@@ -262,9 +303,12 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       />
       <PageBody width="wide" className="space-y-6">
         <SetupChecklist hasReleases={data.releases.length > 0} />
-        <UpdateNotice />
+        <SystemStatusStrip />
         {active.length === 0 ? <GetStartedCard /> : null}
         {active.length === 0 ? <SamplePreview /> : null}
+        {empty ? null : (
+          <InsightsCard items={insightItems(data, href)} reportHref={href('/analytics')} />
+        )}
         <div className="space-y-3">
           {HOME_QUESTIONS.map((question) => {
             const ids = cardsForQuestion(layout, question.id);
@@ -336,7 +380,7 @@ function BoardEmpty() {
 }
 
 /** Cards that need the full width: tables and the work numbers row. */
-const WIDE = new Set<HomeCardId>(['games', 'monetization', 'kpis', 'vitals']);
+const WIDE = new Set<HomeCardId>(['games', 'monetization', 'kpis', 'vitals', 'done']);
 
 /** The things people start most, in the page header. */
 function QuickActions({ customize }: { customize?: ReactNode }) {

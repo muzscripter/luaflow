@@ -74,7 +74,7 @@ describe('next steps', () => {
     );
     expect(steps[0]?.title).toBe('Fix 2 urgent issues in Obby');
     expect(titles(steps)).toEqual(
-      expect.arrayContaining(['Run the first audit of Obby', 'Tell shipLua about Obby']),
+      expect.arrayContaining(['Run the first code review of Obby', 'Tell shipLua about Obby']),
     );
     expect(stepsFor(project, undefined, undefined, undefined, '/app/s', NOW)).toEqual([]);
   });

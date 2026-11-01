@@ -36,7 +36,7 @@ export function ScheduledPanel() {
     <div className="space-y-4">
       {scheduled.data ? (
         <p className="text-xs text-fg-3">
-          Due agents start within {scheduled.data.checkEveryMinutes} minutes. Each run reads, then
+          Due runs start within {scheduled.data.checkEveryMinutes} minutes. Each run reads, then
           proposes. Nothing changes until a person approves it. <LearnMore href="/docs/agents" />
         </p>
       ) : null}
@@ -158,7 +158,7 @@ function ScheduledRow({ item, checkEvery }: { item: ScheduledAgentDto; checkEver
           )}
         </p>
         {item.pendingProposals > 0 ? (
-          <Link href={href('/operations?tab=approvals')} className="mt-1.5 inline-block">
+          <Link href={href('/inbox')} className="mt-1.5 inline-block">
             <Tag className="bg-accent/[0.12] text-fg hover:bg-accent/20">
               {item.pendingProposals} waiting for you
             </Tag>

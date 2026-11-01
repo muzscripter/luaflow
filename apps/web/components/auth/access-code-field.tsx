@@ -2,7 +2,7 @@
 
 import type { SignupMode } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Field, Input } from '@/components/ui/field';
 import { apiFetch } from '@/lib/api';
@@ -10,20 +10,39 @@ import { pendingBetaCode } from './beta-code-field';
 
 const STORED_CODE = 'shiplua.inviteCode';
 
+/** Read an invite from the URL hash (`#invite=…`) or a legacy `?invite=` query, then clear it. */
+function takeInviteFromLocation(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const url = new URL(window.location.href);
+    const fromHash = url.hash.match(/(?:^|#|&)invite=([^&]*)/i)?.[1] ?? '';
+    const fromQuery = url.searchParams.get('invite') ?? '';
+    const raw = (fromHash || fromQuery).slice(0, 40);
+    if (!raw) return '';
+    const code = decodeURIComponent(raw).slice(0, 40);
+    url.searchParams.delete('invite');
+    // Drop only the invite from the hash; keep an empty hash out of the address bar.
+    url.hash = '';
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    window.sessionStorage.setItem(STORED_CODE, code);
+    return code;
+  } catch {
+    return '';
+  }
+}
+
 /** The invite code from the link, kept for the length of a Roblox sign-in round trip. */
 export function useInviteCode(): string {
-  const params = useSearchParams();
-  const fromLink = params.get('invite')?.slice(0, 40) ?? '';
-  const [stored, setStored] = useState('');
+  const [code, setCode] = useState('');
   useEffect(() => {
     try {
-      if (fromLink) window.sessionStorage.setItem(STORED_CODE, fromLink);
-      else setStored(window.sessionStorage.getItem(STORED_CODE) ?? '');
+      const fromLink = takeInviteFromLocation();
+      setCode(fromLink || window.sessionStorage.getItem(STORED_CODE) || '');
     } catch {
-      // Storage can be off; the code then only works on this page.
+      // Storage can be off; the code then only works if typed by hand.
     }
-  }, [fromLink]);
-  return fromLink || stored;
+  }, []);
+  return code;
 }
 
 export function forgetInviteCode() {
@@ -37,7 +56,8 @@ export function forgetInviteCode() {
 /**
  * The one code field on sign-up: an invite or referral code, or a beta code (credits, carried to
  * Billing; see splitSignupCode). Shown open when sign-up is invite-only or a code came with the
- * link; otherwise it stays behind a small link so it doesn't look required.
+ * link; otherwise it stays behind a small link so it doesn't look required. The value is sent
+ * only in the signup POST body — never left in a query string.
  */
 export function AccessCodeField({ error }: { error?: string | undefined }) {
   const invite = useInviteCode();
@@ -69,9 +89,17 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
       label="Invite or beta code"
       htmlFor="accessCode"
       hint={
-        inviteOnly
-          ? 'shipLua is invite-only for now. Use a valid, unused code from your invite. A beta code (SL-…) adds credits once your studio exists.'
-          : 'Optional. An invite or a friend’s referral code, or a beta code (SL-…) for studio credits.'
+        inviteOnly ? (
+          <>
+            shipLua is invite-only for now. Use a valid, unused code from your invite, or{' '}
+            <Link href="/request-access" className="text-fg underline underline-offset-4">
+              ask for access
+            </Link>
+            . A beta code (SL-…) adds credits once your studio exists.
+          </>
+        ) : (
+          'Optional. An invite or a friend’s referral code, or a beta code (SL-…) for studio credits.'
+        )
       }
       error={error}
     >

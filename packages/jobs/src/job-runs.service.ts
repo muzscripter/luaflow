@@ -111,6 +111,42 @@ export class JobRunsService<D extends JobDefinitions> {
     return stale.length;
   }
 
+  /**
+   * Fails runs nothing will finish: queued ones that no worker claimed within `queuedFor` ms even
+   * after re-sends, and running ones whose worker went away more than `runningFor` ms ago. Without
+   * this a lost queue message leaves the row QUEUED or RUNNING forever and whatever waits on it
+   * waits forever too. Only the given `types`: a job's own record (an agent run, a health report)
+   * must be closed by its service first, or failing the transport row would strand that record.
+   */
+  async failStuck(
+    orgId: string,
+    now: Date,
+    limits: { queuedFor: number; runningFor: number; types: readonly (keyof D & string)[] },
+  ): Promise<number> {
+    const queuedBefore = new Date(now.getTime() - limits.queuedFor);
+    const runningBefore = new Date(now.getTime() - limits.runningFor);
+    const result = await withTenant(this.db, orgId, (tx) =>
+      tx.jobRun.updateMany({
+        where: {
+          orgId,
+          type: { in: [...limits.types] },
+          OR: [
+            { status: 'QUEUED', queuedAt: { lt: queuedBefore } },
+            { status: 'RUNNING', startedAt: { lt: runningBefore } },
+            { status: 'RUNNING', startedAt: null, queuedAt: { lt: runningBefore } },
+          ],
+        },
+        data: {
+          status: 'FAILED',
+          finishedAt: now,
+          errorCode: 'stuck',
+          errorMessage: 'No worker finished this job in time.',
+        },
+      }),
+    );
+    return result.count;
+  }
+
   async get(orgId: string, jobRunId: string): Promise<JobRun | null> {
     return withTenant(this.db, orgId, (tx) =>
       tx.jobRun.findFirst({ where: { orgId, id: jobRunId } }),

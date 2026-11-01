@@ -28,6 +28,7 @@ function writeJson(key: string, value: unknown): void {
 
 export const HOME_CARDS = [
   { id: 'vitals', label: 'Key numbers this week', question: 'how' },
+  { id: 'realtime', label: 'Players right now', question: 'how' },
   { id: 'games', label: 'Games', question: 'how' },
   { id: 'monetization', label: 'Purchases in code', question: 'how' },
   { id: 'changes', label: 'Numbers that moved', question: 'changed' },
@@ -37,6 +38,7 @@ export const HOME_CARDS = [
   { id: 'conversations', label: 'Recent conversations', question: 'why' },
   { id: 'attention', label: 'Needs attention', question: 'focus' },
   { id: 'kpis', label: 'Work this week', question: 'focus' },
+  { id: 'done', label: 'Tasks done per day', question: 'focus' },
   { id: 'myWork', label: 'My work', question: 'focus' },
   { id: 'releases', label: 'Upcoming updates', question: 'focus' },
   { id: 'workload', label: 'Team workload', question: 'focus' },

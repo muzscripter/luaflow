@@ -171,6 +171,8 @@ export const ConversationMessageSchema = z.object({
   id: IdSchema,
   role: z.enum(['USER', 'ASSISTANT']),
   text: z.string(),
+  /** Set when another Agent sent this message ("Message sent from <name>"), not the member. */
+  sender: z.object({ agentId: IdSchema.nullable(), name: z.string() }).nullable(),
   /** On a member's message: the run answering it. On an answer: the run that wrote it. */
   run: ConversationRunSchema.nullable(),
   /** Proposals the answer made, waiting for a person or already decided. */

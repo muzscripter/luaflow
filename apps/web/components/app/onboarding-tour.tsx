@@ -3,6 +3,7 @@
 import { ONBOARDING_TOUR, ONBOARDING_TOUR_VERSION } from '@luaflow/contracts';
 import { DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState } from 'react';
+import { ConnectAiStep } from '@/components/onboarding/connect-ai-step';
 import { LiveConnectStep } from '@/components/onboarding/live-connect-step';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/queries';
@@ -12,6 +13,8 @@ import { shouldAutoOpen } from '@/lib/tour';
 const OPEN_EVENT = 'shiplua:tour';
 /** The tour slide the dashboard replaces with the live connect step. */
 const CONNECT_SLIDE = 'connect';
+/** The tour slide the dashboard replaces with the two-path AI setup. */
+const AI_SLIDE = 'agent';
 const SEEN_KEY = `shiplua.tour.v${ONBOARDING_TOUR_VERSION}`;
 
 /** Opens the tour from anywhere in the dashboard (Help menu). */
@@ -66,6 +69,7 @@ export function OnboardingTour() {
   const slide = ONBOARDING_TOUR[index] ?? ONBOARDING_TOUR[0];
   // On the dashboard the connect slide is the real thing: get the plugin, then wait for Studio.
   const live = slide.id === CONNECT_SLIDE && can('project.create');
+  const aiStep = slide.id === AI_SLIDE;
   const last = index === ONBOARDING_TOUR.length - 1;
 
   return (
@@ -74,12 +78,22 @@ export function OnboardingTour() {
       onOpenChange={close}
       eyebrow={`Welcome to shipLua · ${index + 1} of ${ONBOARDING_TOUR.length}`}
       title={slide.title}
-      description={live ? 'Connect a game now, or skip and add one later.' : slide.body}
+      description={
+        live
+          ? 'Connect a game now, or skip and add one later.'
+          : aiStep
+            ? 'Pick how you want to use AI. You can change it any time.'
+            : slide.body
+      }
       closeLabel="Close the tour"
     >
       {live ? (
         <div className="mt-4 max-h-[50vh] overflow-y-auto">
           <LiveConnectStep />
+        </div>
+      ) : aiStep ? (
+        <div className="mt-4 max-h-[50vh] overflow-y-auto">
+          <ConnectAiStep />
         </div>
       ) : null}
       <div className="-mx-5 -mb-5 mt-5 flex items-center justify-between gap-3 border-t border-line px-5 py-3">

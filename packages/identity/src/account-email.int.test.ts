@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { AuditLogService } from '@luaflow/audit-log';
-import { AppError } from '@luaflow/contracts';
+import { AppError, SEEDED_POLICY_VERSIONS } from '@luaflow/contracts';
 import { createPrismaClient, type User } from '@luaflow/db';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { AccountEmailService, type AccountNotifier } from './account-email.service.js';
 import { IdentityService } from './identity.service.js';
+import { PolicyService } from './policy.service.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -14,9 +15,11 @@ const db = createPrismaClient({ databaseUrl });
 const audit = new AuditLogService(db);
 let now = new Date('2026-10-26T12:00:00Z');
 const clock = () => now;
+const policies = new PolicyService(db, audit, { clock });
 const identity = new IdentityService(db, audit, {
   sessionTtlDays: 30,
   sessionIdleTimeoutHours: 24,
+  policies,
   clock,
 });
 
@@ -52,7 +55,17 @@ const password = 'a perfectly fine passphrase';
 
 async function newUser() {
   const address = `user-${randomUUID()}@example.com`;
-  return identity.signup({ email: address, password, displayName: 'Test User' }, request);
+  return identity.signup(
+    {
+      email: address,
+      password,
+      displayName: 'Test User',
+      termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+      dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+      ageConfirmed: true as const,
+    },
+    request,
+  );
 }
 
 async function expectInvalid(promise: Promise<unknown>) {

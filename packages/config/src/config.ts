@@ -63,6 +63,8 @@ const EnvSchema = z.object({
     .min(1)
     .max(24 * 30)
     .default(24 * 7),
+  // Optional pepper mixed into SHA-256 of client IPs on policy-acceptance proof rows.
+  POLICY_IP_HASH_PEPPER: z.string().max(128).optional(),
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
   /** BullMQ jobs each worker process runs at once, across every queue. Keep low on Starter. */
@@ -256,6 +258,11 @@ const EnvSchema = z.object({
 
   // Platform administrators (the shipLua team), by verified email. Empty means no /admin access.
   PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
+
+  // Who may create an account when the admin "invite-only" switch has never been set:
+  // "invite" (default) needs an invite code, "open" lets anyone sign up. The admin switch
+  // overrides it once set. Platform admins can always create their own account.
+  REGISTRATION: z.enum(['invite', 'open']).default('invite'),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -268,6 +275,8 @@ export interface AppConfig {
   redisUrl: string | undefined;
   webOrigins: readonly string[];
   session: { cookieSecure: boolean; ttlDays: number; idleTimeoutHours: number };
+  /** Pepper for hashing client IPs on policy-acceptance rows (never log this). */
+  policyIpHashPepper: string | undefined;
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
   /** Max concurrent BullMQ jobs per worker process (each queue shares this cap). */
   workerConcurrency: number;
@@ -352,6 +361,8 @@ export interface AppConfig {
   };
   /** Lower-cased emails allowed into /admin (with a verified email and MFA). */
   platformAdmins: readonly string[];
+  /** Sign-up default until an admin sets the invite-only switch. */
+  registration: 'invite' | 'open';
 }
 
 export class ConfigError extends Error {
@@ -524,6 +535,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       ttlDays: env.SESSION_TTL_DAYS,
       idleTimeoutHours: env.SESSION_IDLE_TIMEOUT_HOURS,
     },
+    policyIpHashPepper: env.POLICY_IP_HASH_PEPPER,
     rateLimits: {
       loginPerMinute: env.LOGIN_RATE_LIMIT_PER_MINUTE,
       globalPerMinute: env.GLOBAL_RATE_LIMIT_PER_MINUTE,
@@ -595,5 +607,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
         : null,
     },
     platformAdmins: Object.freeze(env.PLATFORM_ADMIN_EMAILS.map((email) => email.toLowerCase())),
+    registration: env.REGISTRATION,
   };
 }

@@ -4,6 +4,7 @@ import type {
   CliChatBlock,
   CliChatRequest,
   CliChatResponseDto,
+  CliFeaturesDto,
 } from '@luaflow/contracts';
 import type { CliConfig } from './config.js';
 import { ToolError } from './mcp-stdio.js';
@@ -133,7 +134,12 @@ export class Remote {
   }
 
   /** The `/v1/cli/*` routes: bearer token, JSON, the API's error code kept for the caller. */
-  private async cli<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
+  private async cli<T>(
+    method: 'GET' | 'PUT' | 'POST',
+    path: string,
+    body?: unknown,
+    cancel?: AbortSignal,
+  ): Promise<T> {
     const response = await this.fetcher(`${this.config.site}/v1/cli/${path}`, {
       method,
       headers: {
@@ -143,7 +149,9 @@ export class Remote {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(120_000),
+      signal: cancel
+        ? AbortSignal.any([AbortSignal.timeout(120_000), cancel])
+        : AbortSignal.timeout(120_000),
     });
     const json = (await response.json().catch(() => ({}))) as {
       error?: { code?: string; message?: string };
@@ -162,6 +170,11 @@ export class Remote {
     return this.cli('GET', 'ai');
   }
 
+  /** Every dashboard feature: open, locked (plan, two-step, role) or approved on the web. */
+  features(): Promise<CliFeaturesDto> {
+    return this.cli('GET', 'features');
+  }
+
   setAiMode(mode: AiModeDto): Promise<CliAiStatusDto> {
     return this.cli('PUT', 'ai', { mode });
   }
@@ -170,8 +183,9 @@ export class Remote {
   chatTurn(
     messages: { role: 'user' | 'assistant'; content: CliChatBlock[] }[],
     tools: CliChatRequest['tools'],
+    signal?: AbortSignal,
   ): Promise<CliChatResponseDto> {
-    return this.cli('POST', 'chat', { messages, tools });
+    return this.cli('POST', 'chat', { messages, tools }, signal);
   }
 
   /** The tools on the member's shipLua MCP server (studio data, funnels, experiments). */

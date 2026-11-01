@@ -10,6 +10,7 @@ import type { AgentModel } from './model-port.js';
 const { tx } = vi.hoisted(() => ({
   tx: {
     memberPreference: { findUnique: vi.fn() },
+    agentStop: { findUnique: vi.fn().mockResolvedValue(null) },
     agentRun: { updateMany: vi.fn().mockResolvedValue({ count: 1 }), findFirst: vi.fn() },
     conversation: {
       create: vi.fn(),

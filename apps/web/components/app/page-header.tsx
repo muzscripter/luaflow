@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { FeatureHelp, type FeatureHelpInfo } from './feature-help';
@@ -22,6 +23,7 @@ export function PageHeader({
   filters,
   width = 'default',
   help,
+  back,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -37,6 +39,8 @@ export function PageHeader({
   width?: 'default' | 'wide' | 'narrow';
   /** An (i) tooltip and a Learn more link to /docs. */
   help?: FeatureHelpInfo;
+  /** A back link for phones, where the top bar hides all but the last crumb. */
+  back?: { label: string; href: string };
 }) {
   usePageTrail(title, crumbs);
   return (
@@ -46,6 +50,15 @@ export function PageHeader({
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
+            {back ? (
+              <Link
+                href={back.href}
+                className="mb-2 inline-flex items-center gap-1 text-xs text-fg-3 hover:text-fg md:hidden"
+              >
+                <ChevronLeft aria-hidden className="size-3.5" />
+                {back.label}
+              </Link>
+            ) : null}
             <div className="flex items-center gap-1.5">
               <h1 className="truncate text-lg font-semibold tracking-[-0.015em]">{title}</h1>
               {help ? <FeatureHelp help={help} /> : null}
