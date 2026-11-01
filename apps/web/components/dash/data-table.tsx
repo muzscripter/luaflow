@@ -8,7 +8,7 @@ import {
   type SortingState,
   useTable,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, Download } from 'lucide-react';
 import {
   Fragment,
   type KeyboardEvent,
@@ -19,6 +19,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { downloadText, toCsv } from '@/lib/csv';
 import { ColumnsMenu, DensityToggle, TablePagination, TableSearch } from './data-table-controls';
 import { type DataTableColumn, dataTableFeatures } from './data-table-features';
 import { type Density, useTablePrefs } from './data-table-prefs';
@@ -186,6 +187,20 @@ export function DataTable<T extends RowData>({
 
   const ready = (stateProps.state ?? 'ready') === 'ready';
 
+  // Every row that passes the search, in the current order, with the visible data columns.
+  const exportCsv = () => {
+    const cols = table
+      .getVisibleLeafColumns()
+      .filter((c) => c.id !== '__expand' && c.accessorFn !== undefined);
+    const header = cols.map(
+      (c) =>
+        c.columnDef.meta?.label ??
+        (typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id),
+    );
+    const body = table.getPrePaginatedRowModel().rows.map((r) => cols.map((c) => r.getValue(c.id)));
+    downloadText(`${id}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(header, body));
+  };
+
   return (
     <div className={cn('min-w-0 text-[13px]', className)}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -201,6 +216,18 @@ export function DataTable<T extends RowData>({
         ) : null}
         <div className="ml-auto flex items-center gap-1.5">
           {toolbar}
+          {ready && data.length > 0 ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={exportCsv}
+              aria-label="Download as CSV"
+              title="Download as CSV"
+              className="size-7 text-fg-3"
+            >
+              <Download aria-hidden className="size-3.5" />
+            </Button>
+          ) : null}
           <ColumnsMenu columns={toggles} />
           <DensityToggle
             density={prefs.density}
