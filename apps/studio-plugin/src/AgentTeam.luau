@@ -1,6 +1,8 @@
 -- The studio's Agents, from the plugin: who they are, what each is doing, and on/off, remove and
 -- "Stop all". Creating and editing Agents stays on the website. The server checks every change
 -- (owners and admins only), so this list only hides buttons the person could not use anyway.
+local HttpService = game:GetService("HttpService")
+
 local Ui = require(script.Parent.Ui)
 
 local AgentTeam = {}
@@ -30,6 +32,10 @@ function AgentTeam.new(ctx: Context)
 	self.unread = {} :: { [string]: number }
 	self.openAgent = nil :: string?
 	self.showNew = false
+	-- What the list last drew from, to skip redraws that change nothing.
+	self.shown = nil :: string?
+	-- Said once when the chat that was open belongs to an Agent someone removed.
+	self.notice = nil :: string?
 	return self
 end
 
@@ -41,14 +47,31 @@ function AgentTeam:load()
 	local response = self.ctx.api():request("GET", "/studio/agent-team")
 	self.loading = false
 	self.loadedAt = os.clock()
+	local before = self.shown
 	if response.ok then
 		self.team = response.body
 		self.problem = nil
 		self:countNew()
+		if self.openAgent then
+			self:fetch(self.openAgent)
+		end
 	else
 		self.problem = response.message
 	end
-	self.ctx.render()
+	-- Redraw only when something the person sees changed, so a timer read does not reset
+	-- what they are doing in the panel.
+	local ok, shown = pcall(function()
+		return HttpService:JSONEncode({
+			team = self.team or false,
+			unread = self.unread,
+			problem = self.problem or false,
+			chat = (self.openAgent and self.messages[self.openAgent]) or false,
+		})
+	end)
+	self.shown = if ok then shown else nil
+	if self.shown == nil or self.shown ~= before then
+		self.ctx.render()
+	end
 end
 
 -- Runs one change, then reads the list again so it shows what the server now has.
@@ -284,7 +307,13 @@ function AgentTeam:render(body: Instance)
 				return
 			end
 		end
+		-- Removed on the website (or by another member) while its chat was open here.
 		self.openAgent = nil
+		self.notice = "That Agent was removed, so its chat is closed."
+	end
+	if self.notice then
+		Ui.notice(body, "info", self.notice)
+		self.notice = nil
 	end
 	local total, names, ids = self:newSummary()
 	if total > 0 then
