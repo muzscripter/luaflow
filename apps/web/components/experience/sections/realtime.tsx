@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { LiveEvents } from '@/components/analytics/live-events';
 import { useOrg } from '@/components/app/org-context';
 import { useLiveStats } from '@/components/app/game-cards';
-import { ChartFrame, Kpi, KpiRow } from '@/components/dash';
+import { AnimatedNumber, ChartFrame, Kpi, KpiRow } from '@/components/dash';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
 import { formatMetric } from '@/lib/insights';
@@ -51,7 +51,13 @@ export function RealtimePage() {
       <KpiRow label="Live numbers">
         <Kpi
           label="Playing now"
-          value={stats?.playing?.toLocaleString('en') ?? '—'}
+          value={
+            stats?.playing !== null && stats?.playing !== undefined ? (
+              <AnimatedNumber value={stats.playing} />
+            ) : (
+              '—'
+            )
+          }
           state={
             failed
               ? 'error'

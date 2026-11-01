@@ -9,6 +9,7 @@ import { DialogOverlay } from '@/components/ui/dialog';
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
 import { useAskBrain } from '@/components/ai/use-ask-brain';
+import { KeyboardShortcuts } from './keyboard-shortcuts';
 import { ChartAskProvider } from '@/components/dash/chart-ask';
 import { SetupBanner } from '@/components/app/setup-banner';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
@@ -192,6 +193,7 @@ function Frame({ children }: { children: ReactNode }) {
       </div>
       <RecentVisitRecorder />
       <CommandPalette />
+      <KeyboardShortcuts />
       {/* Opened by the palette's "New task", so it works with the sidebar hidden too. */}
       <NewTaskDialog hotkey={false} openEvent trigger={<span hidden />} />
       <ReportProblemDialog />

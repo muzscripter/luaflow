@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorReference } from './error-reference';
 import { InlineEmpty } from '@/components/dash/empty';
 import { cn } from '@/lib/cn';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export { DemoDataBadge } from './demo-data-badge';
 export { InlineEmpty, Unavailable as UnavailableState } from '@/components/dash/empty';
@@ -12,7 +13,7 @@ export { Skeleton } from '@/components/ui/skeleton';
 export { LoadingRegion } from './loading-region';
 
 /**
- * The single public API for data-view states: LoadingState (full-page spinner only), Skeleton in a
+ * The single public API for data-view states: LoadingState (a generic skeleton), Skeleton in a
  * LoadingRegion (areas with a known shape), EmptyState (`page` | `inline`), ErrorState and
  * UnavailableState (neutral). Every data view renders exactly one of these or its content.
  */
@@ -24,17 +25,12 @@ export function LoadingState({
   label?: string;
   className?: string;
 }) {
+  // A skeleton rather than a spinner, so the page feels like it is filling in, not waiting.
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={cn('flex items-center gap-3 p-6 text-sm text-fg-3', className)}
-    >
-      <span
-        className="size-3.5 animate-spin rounded-full border-2 border-line-strong border-t-fg"
-        aria-hidden
-      />
-      {label}
+    <div role="status" aria-live="polite" className={cn('space-y-3 p-6', className)}>
+      <span className="sr-only">{label}</span>
+      <Skeleton className="h-4 w-40" />
+      <Skeleton lines={3} className="max-w-xl" />
     </div>
   );
 }
