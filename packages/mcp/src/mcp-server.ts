@@ -9,6 +9,7 @@ import {
   type McpExperiences,
   type McpWorkLog,
   type McpMarket,
+  type McpTeam,
   type McpMemory,
   type McpPlaybook,
   type McpAnalytics,
@@ -37,6 +38,8 @@ export interface McpServerOptions {
   memory?: McpMemory;
   /** Market peers; adds compare_similar_games when present. */
   market?: McpMarket;
+  /** Lets an AI tool add starter Agents for a game (drafting tokens only). */
+  team?: McpTeam;
   /** Saves a funnel approved during funnel setup; adds save_setup_funnel when present. */
   saveSetupFunnel?: SaveSetupFunnelPort;
   /** The guided setup for a game; adds get_setup_guide when present. */
@@ -98,6 +101,7 @@ export class McpServer {
         ...(options.playbook ? { playbook: options.playbook } : {}),
         ...(options.memory ? { memory: options.memory } : {}),
         ...(options.market ? { market: options.market } : {}),
+        ...(options.team ? { team: options.team } : {}),
         ...(options.saveSetupFunnel ? { saveSetupFunnel: options.saveSetupFunnel } : {}),
         ...(options.setupGuide ? { setupGuide: options.setupGuide } : {}),
       },

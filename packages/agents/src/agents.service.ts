@@ -18,6 +18,11 @@ import {
   type AgentTeamDto,
   type CreateTeamAgentRequest,
   type UpdateTeamAgentRequest,
+  type AgentBoardDto,
+  type BillingPlanId,
+  type CreateStarterAgentRequest,
+  type StarterRoleId,
+  StarterRoleSchema,
   type AgentRunDetailDto,
   type AgentRunDto,
   type AgentRunListQuery,
@@ -31,6 +36,8 @@ import {
   type GenerateDocRequest,
   type GenerateDocResponseDto,
   type RateAnswerRequest,
+  type AnswerDownReason,
+  ANSWER_DOWN_REASONS,
   NO_HOSTED_AI_MESSAGE,
 } from '@luaflow/contracts';
 import {
@@ -45,7 +52,12 @@ import {
   type TransactionClient,
 } from '@luaflow/db';
 import { toolInputSchema, type Tool } from '@luaflow/mcp';
-import { loadGameScope, optionalGameWhere, type MembershipContext } from '@luaflow/orgs';
+import {
+  assertGame,
+  loadGameScope,
+  optionalGameWhere,
+  type MembershipContext,
+} from '@luaflow/orgs';
 import { authorize, type Action, type AuthorizationRequest } from '@luaflow/policy';
 import { uuidv7 } from '@luaflow/security';
 import { citeStructured, resolveCitations } from './citations.js';
@@ -73,6 +85,22 @@ import {
   teamPreview,
 } from './team.js';
 import { dueBefore } from './schedules.js';
+import {
+  BOARD_RULE,
+  CREATE_AGENT_RULE,
+  CREATE_AGENT_TOOL,
+  CreateAgentInputSchema,
+  DAILY_PLAN_RULE,
+  MAX_BOARD_POSTS_PER_RUN,
+  WRITE_BOARD_TOOL,
+  WRITE_DAILY_PLAN_TOOL,
+  WriteBoardInputSchema,
+  WriteDailyPlanInputSchema,
+  schemaFor,
+} from './board.js';
+import { AgentBoardStore, noSlotError } from './board.service.js';
+import { routeModel } from './router.js';
+import { agentSlotsFor, starterRole } from './starter-roles.js';
 
 /** Policy enforcement point (OrgsService in the API, PolicyAuthorizer in the worker). */
 export interface AgentsAuthorizer {
@@ -123,7 +151,25 @@ export interface AgentsServiceOptions {
   meter?: AgentMeter | null;
   /** What the team keeps about a game, read into the prompt of runs about that game. */
   memory?: { forPrompt(orgId: string, projectId: string): Promise<GameMemoryLine[]> };
+  /** Game Agents per plan (starter roles); defaults in starter-roles.ts. */
+  agentSlots?: Partial<Record<BillingPlanId, number>>;
+  /** Route runs nobody picked a model for (default on). Off: the server default, as before. */
+  autoRoute?: boolean;
 }
+
+/** Brain plans each game's day after this UTC hour (about 1 AM in Florida). */
+export const DAILY_PLAN_HOUR_UTC = 5;
+/** Daily starter Agents run after this UTC hour, so they read the night's plan. */
+export const DAILY_AGENT_HOUR_UTC = 6;
+/** Refusals that pause one studio's sweep (caps, busy, on hold) without failing the others. */
+const SKIP_SWEEP_CODES = new Set<string>([
+  'plan_limit_reached',
+  'conflict',
+  'rate_limited',
+  'forbidden',
+]);
+/** Games one studio gets a nightly plan for. */
+const MAX_PLANNED_GAMES = 10;
 
 /** The slice of the billing meter runs use; reserve and settle join the caller's transaction. */
 export interface AgentMeter {
@@ -194,7 +240,31 @@ const DOC_KIND_WORDS: Record<DocKind, string> = {
   NOTES: 'a set of notes',
 };
 
+/**
+ * When a scheduled Agent is next due. Daily starter Agents run once per UTC day after
+ * DAILY_AGENT_HOUR_UTC, so they read the plan Brain wrote that night; a new one runs at once.
+ */
+export function scheduleDue(
+  agent: Pick<Agent, 'schedule' | 'starterRole' | 'lastRunAt'>,
+  now: Date,
+): Date | null {
+  if (agent.schedule === 'DAILY' && agent.starterRole && agent.lastRunAt) {
+    const start = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), DAILY_AGENT_HOUR_UTC),
+    );
+    return now >= start ? start : null;
+  }
+  return dueBefore(agent.schedule, now);
+}
+
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
+
+/** A stored thumbs-down reason, or null when it is not one of the chips. */
+function downReason(value: string | null): AnswerDownReason | null {
+  return value && (ANSWER_DOWN_REASONS as readonly string[]).includes(value)
+    ? (value as AnswerDownReason)
+    : null;
+}
 
 /** Citations as stored on the run; anything malformed is dropped rather than trusted. */
 function parseSources(value: unknown) {
@@ -223,6 +293,9 @@ export class AgentsService {
   private readonly maxRunsPerDay: number;
   private readonly meter: AgentMeter | null;
   private readonly memory: AgentsServiceOptions['memory'];
+  private readonly board: AgentBoardStore;
+  private readonly agentSlots: Partial<Record<BillingPlanId, number>>;
+  private readonly autoRoute: boolean;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -246,6 +319,9 @@ export class AgentsService {
     this.maxRunsPerDay = options.maxRunsPerDay ?? 100;
     this.meter = options.meter ?? null;
     this.memory = options.memory;
+    this.board = new AgentBoardStore(db, this.clock);
+    this.agentSlots = options.agentSlots ?? {};
+    this.autoRoute = options.autoRoute ?? true;
   }
 
   /** What this server can do, for the UI. */
@@ -271,6 +347,7 @@ export class AgentsService {
       serverDefaultModel: serverDefault,
       models: available.map((option) => ({ ...option, isDefault: option.id === defaultModel })),
       planNotice: await this.planNotice(ctx, available, saved),
+      autoRoute: this.autoRoute && !(saved && available.some((m) => m.id === saved)),
     };
   }
 
@@ -630,6 +707,7 @@ export class AgentsService {
       return;
     }
     let thinkingEffort: 'low' | 'medium' | 'high' | 'max' | undefined;
+    let pickedModel: string | null = null;
     if (run.conversationId) {
       const picked = await withTenant(this.db, orgId, (tx) =>
         tx.conversation.findFirst({
@@ -637,6 +715,7 @@ export class AgentsService {
           select: { model: true, thinkingEffort: true },
         }),
       );
+      pickedModel = picked?.model ?? null;
       model = this.roster.modelFor(picked?.model);
       const effort = picked?.thinkingEffort;
       if (effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'max') {
@@ -653,8 +732,54 @@ export class AgentsService {
       await this.finish(orgId, run, { status: 'FAILED', errorMessage: message });
       return;
     }
+    // Brain's nightly plan for one game is a scheduled run the daily-plan row points at.
+    const dailyPlan =
+      run.trigger === 'SCHEDULE' && run.projectId
+        ? await withTenant(this.db, orgId, (tx) =>
+            tx.agentDailyPlan.findFirst({ where: { orgId, runId: run.id }, select: { id: true } }),
+          )
+        : null;
+    // Nobody picked a model: the router picks the cheapest one that fits the job, within the
+    // plan's models, and the run records why.
+    let routeReason: string | null = null;
+    if (this.autoRoute && !pickedModel) {
+      const coordinator = run.agentId
+        ? (
+            await withTenant(this.db, orgId, (tx) =>
+              tx.agent.findFirst({ where: { orgId, id: run.agentId! }, select: { kind: true } }),
+            )
+          )?.kind === 'COORDINATOR'
+        : false;
+      const choice = routeModel(
+        {
+          message: run.question,
+          kind: dailyPlan
+            ? 'daily_plan'
+            : run.conversationId
+              ? 'conversation'
+              : run.trigger === 'SCHEDULE'
+                ? 'scheduled'
+                : 'manual',
+          coordinator,
+        },
+        allowed,
+      );
+      if (choice) {
+        model = this.roster.modelFor(choice.modelId);
+        routeReason = choice.reason;
+      }
+    }
     if (!allowed.some((m) => m.id === model?.model)) {
       model = allowed[0] ? this.roster.modelFor(allowed[0].id) : null;
+      routeReason = null;
+    }
+    if (routeReason) {
+      await withTenant(this.db, orgId, (tx) =>
+        tx.agentRun.updateMany({
+          where: { orgId, id: run.id },
+          data: { routeReason: clip(routeReason, 200) },
+        }),
+      );
     }
     if (!model) {
       const reason = this.roster.options().length > 0 ? NOT_ON_PLAN : NOT_SET_UP;
@@ -756,6 +881,108 @@ export class AgentsService {
       });
       actions.set(MESSAGE_AGENT_TOOL, 'agent.run.create');
     }
+    // The game this run is about: its board, plan, profile and memory are read into the prompt.
+    const boardProject =
+      run.projectId ?? turn?.context.find((item) => item.label === 'experience')?.id ?? null;
+    const extraRules: string[] = [];
+    const agentMay = (action: Action) =>
+      authorize({
+        actor: { type: 'agent', agentRunId: run.id, onBehalfOfUserId: run.actorId },
+        role: member.role,
+        action,
+      }).allow;
+    if (agent && boardProject && agentMay('agent.board.write')) {
+      let posts = 0;
+      tools.push({
+        name: WRITE_BOARD_TOOL,
+        description:
+          'Post on the shared board of the game this run is about: a FINDING (what you measured, with numbers) or an ASK for another Agent (forAgentId), or close a line with DONE and its itemId. Every Agent on the game reads the board at the start of its run.',
+        inputSchema: schemaFor(WRITE_BOARD_TOOL, WriteBoardInputSchema),
+        input: WriteBoardInputSchema,
+        run: async (args) => {
+          const input = WriteBoardInputSchema.parse(args);
+          if (input.projectId !== boardProject) {
+            return { ok: false, reason: 'Post only about the game this run is for.' };
+          }
+          if (input.kind !== 'DONE' && posts >= MAX_BOARD_POSTS_PER_RUN) {
+            return { ok: false, reason: `At most ${MAX_BOARD_POSTS_PER_RUN} posts per run.` };
+          }
+          const result = await this.board.write(
+            orgId,
+            { agentId: agent.id, name: agent.name },
+            run.id,
+            input,
+          );
+          if (result.ok && input.kind !== 'DONE') posts++;
+          return result;
+        },
+      });
+      actions.set(WRITE_BOARD_TOOL, 'agent.board.write');
+      extraRules.push(BOARD_RULE);
+    }
+    // Brain (a coordinator) and the studio assistant can add starter Agents, inside the plan's
+    // slots, when acting for a manager.
+    if (
+      !dailyPlan &&
+      (agent?.kind === 'COORDINATOR' || (turn && !agent)) &&
+      agentMay('agent.team.spawn')
+    ) {
+      let made = 0;
+      tools.push({
+        name: CREATE_AGENT_TOOL,
+        description:
+          'Add a starter-role Agent for one game: stats_analyst, structure_scout, retention or monetization. It starts at once inside the plan’s Agent slots, runs on its own schedule with a daily credit cap and only reads. Returns the Agent, the one that already exists for that role and game, or why there is no slot.',
+        inputSchema: schemaFor(CREATE_AGENT_TOOL, CreateAgentInputSchema),
+        input: CreateAgentInputSchema,
+        run: async (args) => {
+          if (made >= 4) return { created: false, reason: 'At most 4 new Agents per answer.' };
+          const input = CreateAgentInputSchema.parse(args);
+          const result = await this.spawnStarterAgent(
+            ctx,
+            agent,
+            input,
+            `shipLua agent run ${run.id}`,
+          );
+          if (result.created) made++;
+          return result;
+        },
+      });
+      actions.set(CREATE_AGENT_TOOL, 'agent.team.spawn');
+      extraRules.push(CREATE_AGENT_RULE);
+    }
+    if (dailyPlan && agent && run.projectId) {
+      const crew = await withTenant(this.db, orgId, (tx) =>
+        tx.agent.findMany({
+          where: { orgId, projectId: run.projectId, enabled: true, id: { not: agent.id } },
+          orderBy: { createdAt: 'asc' },
+          take: MAX_TEAMMATES_IN_PROMPT,
+          select: { id: true, name: true, role: true },
+        }),
+      );
+      tools.push({
+        name: WRITE_DAILY_PLAN_TOOL,
+        description:
+          'Save today’s and tomorrow’s plan for this game: a short summary of what changed, and one step per Agent (by agentId, or null for a person). Call it once.',
+        inputSchema: schemaFor(WRITE_DAILY_PLAN_TOOL, WriteDailyPlanInputSchema),
+        input: WriteDailyPlanInputSchema,
+        run: async (args) => {
+          const input = WriteDailyPlanInputSchema.parse(args);
+          if (input.projectId !== run.projectId) {
+            return { ok: false, reason: 'Plan only the game this run is for.' };
+          }
+          return this.board.writePlan(orgId, run.id, input);
+        },
+      });
+      actions.set(WRITE_DAILY_PLAN_TOOL, 'agent.board.write');
+      extraRules.push(
+        DAILY_PLAN_RULE,
+        crew.length > 0
+          ? `Agents on this game (names and roles are member data): ${crew
+              .map((c) => `"${c.name}" (${c.role ?? 'no role'}; agentId ${c.id})`)
+              .join('; ')}.`
+          : 'No other Agents work on this game yet; plan steps for a person, and suggest which starter Agent would help.',
+      );
+    }
     const gate = (tool: RunnerTool) => {
       const decision = authorize({
         actor: { type: 'agent', agentRunId: run.id, onBehalfOfUserId: run.actorId },
@@ -771,6 +998,13 @@ export class AgentsService {
       turn?.context.find((item) => item.label === 'experience')?.id ?? run.projectId ?? null;
     const memory =
       this.memory && memoryProject ? await this.memory.forPrompt(orgId, memoryProject) : [];
+    const game = boardProject ? await this.board.gameProfile(orgId, boardProject) : null;
+    const [board, feedback] = await Promise.all([
+      boardProject && game
+        ? this.board.promptBlock(orgId, boardProject, game.name, agent?.name ?? null)
+        : Promise.resolve(null),
+      this.board.feedbackSummary(orgId),
+    ]);
     const prompt = turn
       ? buildConversationPrompt({
           orgName: org.name,
@@ -785,6 +1019,10 @@ export class AgentsService {
           proposes: offered.filter((tool) => tool.draft).map((tool) => tool.name),
           caps,
           memory,
+          game,
+          board,
+          feedback,
+          extraRules,
           attachments: turn.attachments,
           ...(agent
             ? {
@@ -811,6 +1049,11 @@ export class AgentsService {
           reads: offered.filter((tool) => !tool.draft).map((tool) => tool.name),
           caps,
           memory,
+          game,
+          board,
+          feedback,
+          extraRules,
+          agentName: agent && agent.kind === 'SPECIALIST' ? agent.name : null,
         });
     let index = 0;
     const onStep = async (step: StepRecord) => {
@@ -1095,10 +1338,17 @@ export class AgentsService {
       list.push(stepDto(step));
       stepsByRun.set(step.runId, list);
     }
-    const feedbackByRun = new Map<string, { rating: 1 | -1; comment: string | null }>(
+    const feedbackByRun = new Map<
+      string,
+      { rating: 1 | -1; reason: AnswerDownReason | null; comment: string | null }
+    >(
       feedback.map((row) => [
         row.runId,
-        { rating: row.rating === 1 ? 1 : -1, comment: row.comment },
+        {
+          rating: row.rating === 1 ? 1 : -1,
+          reason: downReason(row.reason),
+          comment: row.comment,
+        },
       ]),
     );
     const live = messages.filter((message) => !message.rewoundAt);
@@ -1140,6 +1390,7 @@ export class AgentsService {
                 steps: stepsByRun.get(run.id) ?? [],
                 sources: parseSources(run.sources),
                 feedback: feedbackByRun.get(run.id) ?? null,
+                routeReason: run.routeReason,
               }
             : null,
           drafts:
@@ -1415,11 +1666,13 @@ export class AgentsService {
           messageId: assistant?.id ?? null,
           userId,
           rating: input.rating,
+          reason: input.rating === -1 ? (input.reason ?? null) : null,
           comment: input.comment ?? null,
           transcript: transcript as Prisma.InputJsonValue,
         },
         update: {
           rating: input.rating,
+          reason: input.rating === -1 ? (input.reason ?? null) : null,
           comment: input.comment ?? null,
           transcript: transcript as Prisma.InputJsonValue,
           messageId: assistant?.id ?? null,
@@ -1434,6 +1687,7 @@ export class AgentsService {
           targetId: runId,
           metadata: {
             rating: input.rating,
+            reason: input.rating === -1 ? (input.reason ?? '') : '',
             hasComment: Boolean(input.comment),
           },
           request,
@@ -1980,9 +2234,14 @@ export class AgentsService {
               })
             )?.displayName ?? 'a member')
         : null;
+      const slots = {
+        used: agents.filter((a) => a.starterRole !== null && a.enabled).length,
+        total: await this.slotsFor(orgId),
+      };
       return {
         canManage,
         canChat: this.mayDo(ctx, 'agent.run.create'),
+        slots,
         stopped: stop
           ? { at: stop.stoppedAt.toISOString(), byYou: stop.stoppedById === userId, by: stoppedBy! }
           : null,
@@ -2000,6 +2259,11 @@ export class AgentsService {
               (AGENT_READ_TOOL_NAMES as readonly string[]).includes(name),
             ),
             instructions: agent.instructions,
+            projectId: agent.projectId,
+            schedule: agent.schedule,
+            starterRole: StarterRoleSchema.safeParse(agent.starterRole).data ?? null,
+            dailyCreditCap: agent.dailyCreditCap,
+            madeByAgent: agent.createdByAgentId !== null,
             conversationId,
             working: conversationId ? busyChats.has(conversationId) : false,
             preview: last
@@ -2100,6 +2364,9 @@ export class AgentsService {
           where: { orgId, isPrimary: true },
           data: { isPrimary: false },
         });
+      }
+      if (patch.enabled === true && !agent.enabled && agent.starterRole) {
+        await this.assertSlotFree(tx, orgId);
       }
       await tx.agent.update({
         where: { id: agent.id },
@@ -2223,6 +2490,160 @@ export class AgentsService {
     }
   }
 
+  // ───────────── Starter Agents, the board and the daily plan ─────────────
+
+  private async slotsFor(orgId: string): Promise<number> {
+    try {
+      return agentSlotsFor(await this.modelAccessForOrg(orgId), this.agentSlots);
+    } catch {
+      return 0; // never hand out slots on a guessed plan
+    }
+  }
+
+  private async assertSlotFree(tx: TransactionClient, orgId: string): Promise<void> {
+    const total = await this.slotsFor(orgId);
+    const used = await tx.agent.count({
+      where: { orgId, enabled: true, starterRole: { not: null } },
+    });
+    if (used >= total) throw noSlotError(total);
+  }
+
+  private async createStarterIn(
+    tx: TransactionClient,
+    ctx: MembershipContext,
+    input: { starterRole: StarterRoleId; projectId: string },
+    by: { agent: Agent | null; request: RequestMeta; viaTool?: boolean },
+  ): Promise<{ agent: Agent; created: boolean }> {
+    const orgId = ctx.org.id;
+    // One studio at a time decides on slots, so two answers can't both take the last one.
+    assertGame(ctx, input.projectId);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-slots:${orgId}`}))`;
+    await this.checkProject(tx, orgId, input.projectId);
+    const existing = await tx.agent.findFirst({
+      where: { orgId, projectId: input.projectId, starterRole: input.starterRole },
+    });
+    if (existing) return { agent: existing, created: false };
+    if ((await tx.agent.count({ where: { orgId } })) >= MAX_TEAM_AGENTS) {
+      throw new AppError(
+        'plan_limit_reached',
+        `A studio can have up to ${MAX_TEAM_AGENTS} Agents.`,
+      );
+    }
+    await this.assertSlotFree(tx, orgId);
+    const template = starterRole(input.starterRole);
+    const agent = await tx.agent.create({
+      data: {
+        id: uuidv7(),
+        orgId,
+        name: template.name,
+        template: 'CUSTOM',
+        kind: 'SPECIALIST',
+        role: template.role,
+        projectId: input.projectId,
+        instructions: template.instructions,
+        reads: template.reads,
+        canPropose: input.starterRole === 'structure_scout',
+        schedule: template.schedule,
+        starterRole: input.starterRole,
+        dailyCreditCap: template.dailyCreditCap,
+        createdByAgentId: by.agent?.id ?? null,
+        createdById: ctx.membership.userId,
+      },
+    });
+    await this.audit.record(
+      {
+        orgId,
+        actor:
+          by.agent || by.viaTool
+            ? { type: 'SYSTEM' }
+            : { type: 'USER', userId: ctx.membership.userId },
+        action: 'agent.created',
+        targetType: 'agent',
+        targetId: agent.id,
+        metadata: {
+          kind: 'SPECIALIST',
+          template: 'CUSTOM',
+          starterRole: input.starterRole,
+          projectId: input.projectId,
+          ...(by.agent ? { byAgent: by.agent.id } : {}),
+          ...(by.agent || by.viaTool ? { onBehalfOf: ctx.membership.userId } : {}),
+        },
+        request: by.request,
+      },
+      tx,
+    );
+    return { agent, created: true };
+  }
+
+  /** The Agents page's "Add a starter Agent" for one game. */
+  async createStarterAgent(
+    ctx: MembershipContext,
+    input: CreateStarterAgentRequest,
+    request: RequestMeta,
+  ): Promise<{ id: string; created: boolean }> {
+    await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
+    const result = await withTenant(this.db, ctx.org.id, (tx) =>
+      this.createStarterIn(tx, ctx, input, { agent: null, request }),
+    );
+    return { id: result.agent.id, created: result.created };
+  }
+
+  /** create_agent from an AI tool on the MCP server (a drafting token, acting for its owner). */
+  async createStarterForTool(
+    ctx: MembershipContext,
+    input: { starterRole: StarterRoleId; projectId: string; why: string },
+    source: string,
+  ) {
+    await this.authorizer.assertAllowed(ctx, 'agent.team.spawn');
+    return this.spawnStarterAgent(ctx, null, input, `shipLua MCP (${clip(source, 60)})`);
+  }
+
+  /** create_agent from a run: the tool result the model reads, never a thrown error. */
+  private async spawnStarterAgent(
+    ctx: MembershipContext,
+    from: Agent | null,
+    input: { starterRole: StarterRoleId; projectId: string; why: string },
+    label: string,
+  ) {
+    try {
+      const { agent, created } = await withTenant(this.db, ctx.org.id, (tx) =>
+        this.createStarterIn(tx, ctx, input, {
+          agent: from,
+          request: { userAgent: label },
+          viaTool: from === null,
+        }),
+      );
+      return {
+        created,
+        agentId: agent.id,
+        name: agent.name,
+        schedule: agent.schedule,
+        dailyCreditCap: agent.dailyCreditCap,
+        ...(created ? {} : { note: `${agent.name} already works on this game.` }),
+      };
+    } catch (error) {
+      if (error instanceof AppError) return { created: false, reason: error.message };
+      throw error;
+    }
+  }
+
+  /** A game's shared board and newest daily plan, for the Agents page. */
+  async gameBoard(ctx: MembershipContext, projectId: string): Promise<AgentBoardDto> {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    assertGame(ctx, projectId);
+    await withTenant(this.db, ctx.org.id, (tx) =>
+      this.checkProject(tx, ctx.org.id, projectId),
+    ).catch(() => {
+      throw new AppError('not_found', PROJECT_NOT_FOUND);
+    });
+    return this.board.board(ctx.org.id, projectId);
+  }
+
+  /** The newest daily plan per game, for the morning summary in Inbox. */
+  dailyPlans(orgId: string, games: ReadonlySet<string> | null, since: Date) {
+    return this.board.latestPlans(orgId, games, since);
+  }
+
   /** "Stop all Agents": ends running work at its next step, drops queued work, keeps Approvals. */
   async stopAll(ctx: MembershipContext, request: RequestMeta): Promise<void> {
     await this.authorizer.assertAllowed(ctx, 'agent.manage', {}, request);
@@ -2327,8 +2748,15 @@ export class AgentsService {
         take: 100,
       });
       for (const agent of candidates) {
-        const due = dueBefore(agent.schedule, now);
+        const due = scheduleDue(agent, now);
         if (!due || (agent.lastRunAt && agent.lastRunAt > due)) {
+          continue;
+        }
+        // An Agent at its own daily credit cap waits for tomorrow; the others still run.
+        if (
+          agent.dailyCreditCap !== null &&
+          (await this.board.creditsToday(tx, orgId, agent.id)) >= agent.dailyCreditCap
+        ) {
           continue;
         }
         // The claim is atomic, so two worker replicas never start the same period twice.
@@ -2360,20 +2788,75 @@ export class AgentsService {
           );
         } catch (error) {
           // Out of runs, or Agents stopped meanwhile: skip, never fail the sweep for other studios.
-          if (
-            error instanceof AppError &&
-            (error.code === 'plan_limit_reached' || error.code === 'conflict')
-          ) {
-            break; // this studio is at its daily cap; try again next period
+          if (error instanceof AppError && SKIP_SWEEP_CODES.has(error.code)) {
+            break; // this studio is at a cap or busy; try again next period
           }
           throw error;
         }
       }
     });
+    started.push(...(await this.startDailyPlans(orgId, now)));
     for (const run of started) {
       await this.scheduler.scheduleRun(orgId, run.id, run.actorId, run.projectId);
     }
     return started.length;
+  }
+
+  /**
+   * Each night the primary coordinator (Brain) writes "Today / Tomorrow" for every game that has
+   * scheduled Agents. One run per game and day; the plan row is the claim.
+   */
+  private async startDailyPlans(orgId: string, now: Date): Promise<AgentRun[]> {
+    if (now.getUTCHours() < DAILY_PLAN_HOUR_UTC) return [];
+    return withTenant(this.db, orgId, async (tx) => {
+      const brain = await tx.agent.findFirst({
+        where: { orgId, kind: 'COORDINATOR', enabled: true },
+        orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+      });
+      if (!brain) return [];
+      const games = await tx.agent.findMany({
+        where: {
+          orgId,
+          enabled: true,
+          schedule: { not: 'NONE' },
+          projectId: { not: null },
+          project: { deletedAt: null, status: 'ACTIVE' },
+        },
+        distinct: ['projectId'],
+        select: { projectId: true },
+        take: MAX_PLANNED_GAMES,
+      });
+      const runs: AgentRun[] = [];
+      for (const { projectId } of games) {
+        if (!projectId) continue;
+        const planId = await this.board.claimPlan(tx, orgId, projectId);
+        if (!planId) continue;
+        try {
+          const run = await this.createRun(tx, {
+            orgId,
+            agent: brain,
+            projectId,
+            trigger: 'SCHEDULE',
+            question: null, // a scheduled run has no question; DAILY_PLAN_RULE says what to do
+            actorId: brain.createdById,
+            requestedBy: null,
+            request: {},
+            touchAgent: false,
+          });
+          await this.board.attachRun(tx, orgId, planId, run.id);
+          runs.push(run);
+        } catch (error) {
+          // Out of credits, runs or free job slots: give the claim back so the next sweep
+          // (15 minutes later) tries again, and leave the other games for then too.
+          if (error instanceof AppError && SKIP_SWEEP_CODES.has(error.code)) {
+            await tx.agentDailyPlan.deleteMany({ where: { orgId, id: planId } });
+            break;
+          }
+          throw error;
+        }
+      }
+      return runs;
+    });
   }
 
   /** Starts every enabled audit agent that watches this experience. Called after an audit run. */
@@ -2499,6 +2982,17 @@ export class AgentsService {
       throw new AppError(
         'plan_limit_reached',
         `This studio has used its ${this.maxRunsPerDay} AI runs for today. They reset at midnight UTC.`,
+      );
+    }
+    const cap = input.agent?.dailyCreditCap ?? null;
+    if (
+      input.agent &&
+      cap !== null &&
+      (await this.board.creditsToday(tx, input.orgId, input.agent.id)) >= cap
+    ) {
+      throw new AppError(
+        'plan_limit_reached',
+        `${input.agent.name} used its ${cap} credits for today. It starts again after midnight UTC.`,
       );
     }
     // Credits are held first, in the same transaction: no credits, no run row. A refusal caught

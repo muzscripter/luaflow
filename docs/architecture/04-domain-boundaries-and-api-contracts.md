@@ -46,6 +46,8 @@ Game teams: an owner or admin can limit any other member to chosen games (`game_
 | recommendation.decide                                |   ✓   |   ✓   |           |    ✓    |        |
 | agent.read (agents, runs, steps)                     |   ✓   |   ✓   |     ✓     |    ✓    |   ✓    |
 | agent.manage (create, schedule, enable, delete)      |   ✓   |   ✓   |           |         |        |
+| agent.team.spawn (coordinator adds a starter Agent³) |   ✓   |   ✓   |           |         |        |
+| agent.board.write (post on a game's shared board)    |   ✓   |   ✓   |     ✓     |         |        |
 | agent.run.create (run now, ask the studio)           |   ✓   |   ✓   |     ✓     |         |        |
 | agent.approval.decide (dev environment)              |   ✓   |   ✓   |    ✓²     |         |        |
 | agent.approval.decide (production)                   |   ✓   |   ✓   |           |         |        |
@@ -54,6 +56,7 @@ Game teams: an owner or admin can limit any other member to chosen games (`game_
 
 ¹ Admins cannot grant or remove OWNER and cannot change their own role. An org always keeps at least one OWNER.
 ² Never the member who requested the run, for production-class capabilities. Approvals are human-only; an `AGENT` actor can never decide.
+³ `write` risk: only inside the plan's Agent slots, read tools only, at most a daily schedule and a per-Agent daily credit cap, acting for a manager. Members still pause or remove it (`agent.manage`).
 
 Every action also has a risk class in `@luaflow/policy` (`riskOf`, `packages/policy/src/risk.ts`):
 

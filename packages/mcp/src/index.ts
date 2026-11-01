@@ -29,6 +29,7 @@ export {
   type McpAnalytics,
   type McpInsights,
   type McpMarket,
+  type McpTeam,
   type McpMemory,
   type McpPlaybook,
   type McpProjects,

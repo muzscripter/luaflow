@@ -3,6 +3,7 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   AnswerFeedbackTranscriptSchema,
+  AnswerDownReasonSchema,
   type AdminAnswerFeedbackDto,
   type AdminAnswerFeedbackQuery,
 } from '@luaflow/contracts';
@@ -779,6 +780,7 @@ export class PlatformAdminService {
         runId: row.runId,
         conversationId: row.conversationId,
         rating: row.rating as 1 | -1,
+        reason: AnswerDownReasonSchema.safeParse(row.reason).data ?? null,
         comment: row.comment,
         model: row.run.model,
         member: row.user.displayName || row.user.email,

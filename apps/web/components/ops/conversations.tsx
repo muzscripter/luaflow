@@ -1042,7 +1042,13 @@ export function LiveSteps({ message }: { message: MessageDto }) {
       <p className="mb-2 flex flex-wrap items-center gap-x-2 text-2xs font-medium tracking-wide text-fg-3 uppercase">
         <span role="status">{statusLabel}</span>
         {message.run?.model ? (
-          <span className="font-mono font-normal normal-case text-fg-4">{message.run.model}</span>
+          <span
+            className="font-mono font-normal normal-case text-fg-4"
+            title={message.run.routeReason ? `Auto: ${message.run.routeReason}` : undefined}
+          >
+            {message.run.model}
+            {message.run.routeReason ? ' · auto' : ''}
+          </span>
         ) : null}
       </p>
       <ThinkingTrace

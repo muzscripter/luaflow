@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AnswerDownReasonSchema } from './answer-feedback.js';
 import { IdSchema } from './common.js';
 import {
   AgentConfidenceSchema,
@@ -57,6 +58,11 @@ export const AiModelsSchema = z.object({
   models: z.array(AiModelOptionSchema),
   /** Shown once when the plan moves a saved model, conversation or scheduled agent to another. */
   planNotice: z.string().nullable(),
+  /**
+   * True when nothing is picked and the router chooses per message (Haiku for lookups, Sonnet
+   * for analysis, Opus for hard multi-step work), within the plan's models.
+   */
+  autoRoute: z.boolean(),
 });
 export type AiModelsDto = z.infer<typeof AiModelsSchema>;
 
@@ -163,9 +169,12 @@ export const ConversationRunSchema = z.object({
   feedback: z
     .object({
       rating: z.union([z.literal(1), z.literal(-1)]),
+      reason: AnswerDownReasonSchema.nullable(),
       comment: z.string().nullable(),
     })
     .nullable(),
+  /** Why the router picked the model when nobody chose one, e.g. "Analysis: Sonnet". */
+  routeReason: z.string().nullable(),
 });
 export type ConversationRunDto = z.infer<typeof ConversationRunSchema>;
 
