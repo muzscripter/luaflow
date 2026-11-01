@@ -437,7 +437,9 @@ async function updateCommand(config: CliConfig, remote: Remote, self: string): P
   }
   try {
     for (const line of await updateSdk(process.cwd(), remote, versions)) {
-      say(`${line.status === 'updated' || line.status === 'current' ? paint.ok('✓') : '·'} ${line.message}`);
+      say(
+        `${line.status === 'updated' || line.status === 'current' ? paint.ok('✓') : '·'} ${line.message}`,
+      );
     }
   } catch (error) {
     warn(`· SDK: could not be updated: ${(error as Error).message}`);

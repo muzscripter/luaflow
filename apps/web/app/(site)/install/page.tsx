@@ -91,8 +91,8 @@ export default function InstallPage() {
         <CopyCodeBlock label="macOS / Linux" code={cli.mac} />
         <p>
           The installer checks the download&rsquo;s checksum and adds <code>shiplua</code> and{' '}
-          <code>shiplua-mcp</code> in <code>~/.shiplua/bin</code>. On Windows, open a new
-          terminal. On macOS and Linux, it tells you the one line that adds it to your PATH.
+          <code>shiplua-mcp</code> in <code>~/.shiplua/bin</code>. On Windows, open a new terminal.
+          On macOS and Linux, it tells you the one line that adds it to your PATH.
         </p>
 
         <p>

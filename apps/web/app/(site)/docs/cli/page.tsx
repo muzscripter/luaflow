@@ -21,7 +21,8 @@ export default function CliReferencePage() {
       <Prose className="mt-10">
         <p>
           Start with <Link href="/install#cli">Install the CLI</Link>. The CLI needs Node.js 20 or
-          newer; that page shows how to get it. Run project commands from your Rojo or Argon project folder.
+          newer; that page shows how to get it. Run project commands from your Rojo or Argon project
+          folder.
         </p>
         <p>
           The CLI comes with the Pro plan and up, and with beta access on any plan. On Individual,
@@ -36,9 +37,7 @@ export default function CliReferencePage() {
           <strong>Settings → Studio → AI tools</strong>, where you can revoke it.{' '}
           <code>shiplua logout</code> signs out.
         </p>
-        <p>
-          For CI or a shared machine, set a personal token from the same settings page instead:
-        </p>
+        <p>For CI or a shared machine, set a personal token from the same settings page instead:</p>
         <CopyCodeBlock label="macOS / Linux" code={'export SHIPLUA_TOKEN=shiplua_your_token'} />
         <CopyCodeBlock label="PowerShell" code={'$env:SHIPLUA_TOKEN = "shiplua_your_token"'} />
         <p>
