@@ -10,22 +10,22 @@ import {
 } from '../packages/contracts/dist/index.js';
 const rows = [
   [
-    '0196a8c0-4000-7000-8000-00000000a007',
+    '0196a8c0-4000-7000-8000-00000000a009',
     'TERMS',
     SEEDED_POLICY_VERSIONS.TERMS,
     'Terms of service',
     TERMS_OF_SERVICE,
   ],
   [
-    '0196a8c0-4000-7000-8000-00000000a008',
+    '0196a8c0-4000-7000-8000-00000000a00a',
     'DATA_USE',
     SEEDED_POLICY_VERSIONS.DATA_USE,
     'Data Use Policy',
     DATA_USE_POLICY,
   ],
 ];
-let sql = `-- Terms of service with the EU/UK "start now" checkout acknowledgement (2026-11-01): a refund within
--- the 14-day withdrawal period covers only the unused part. Data Use text unchanged, re-stored with it. Bodies are generated from packages/contracts/src/legal-documents.ts
+let sql = `-- Terms and Data Use say "game" instead of "experience" (2026-11-01). Data Use drops "Uploaded place files"
+-- (place upload removed in #256). Bodies are generated from packages/contracts/src/legal-documents.ts
 -- (scripts/policy-migration-sql.mjs); legal-documents.test.ts fails if this file and that source differ.
 -- Publishing a new version makes every member re-accept on their next visit.
 
@@ -37,7 +37,7 @@ sql +=
       const body = legalDocumentMarkdown(doc);
       if (body.includes('$$')) throw new Error('dollar quote in body');
       const hash = createHash('sha256').update(body, 'utf8').digest('hex');
-      return `(\n  '${id}',\n  '${kind}',\n  '${version}',\n  '${hash}',\n  '${title}',\n  $$${body}$$,\n  TIMESTAMPTZ '2026-11-01 03:00:00+00'\n)`;
+      return `(\n  '${id}',\n  '${kind}',\n  '${version}',\n  '${hash}',\n  '${title}',\n  $$${body}$$,\n  TIMESTAMPTZ '2026-11-01 19:00:00+00'\n)`;
     })
     .join(',\n') + ';\n';
 process.stdout.write(sql);

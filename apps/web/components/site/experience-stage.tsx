@@ -76,7 +76,7 @@ export function ExperienceStage({ games }: { games: ExampleGame[] }) {
             className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,var(--color-bg)_0%,color-mix(in_srgb,var(--color-bg)_70%,transparent)_45%,transparent_80%)]"
           />
           <div className="relative z-10 flex max-w-3xl flex-col items-center">
-            <p className="t-eyebrow motion-safe:animate-fade-up">Experiences</p>
+            <p className="t-eyebrow motion-safe:animate-fade-up">Games</p>
             <h1 className="t-hero relative mt-3 max-w-[16ch] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms]">
               Popular on Roblox right now
             </h1>

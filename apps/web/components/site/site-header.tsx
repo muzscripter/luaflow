@@ -14,7 +14,7 @@ import { useSessionName } from './use-session-name';
 const PRIMARY = [
   { href: '/features', label: 'Features' },
   { href: '/market', label: 'Market' },
-  { href: '/experiences', label: 'Experiences' },
+  { href: '/experiences', label: 'Games' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
 ] as const;
