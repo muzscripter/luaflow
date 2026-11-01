@@ -513,6 +513,12 @@ export const AGENT_READ_TOOLS = [
     detail: 'Players and days an A/B test needs, from recent traffic.',
   },
   {
+    name: 'diagnose_game',
+    label: 'Game diagnosis',
+    detail:
+      'Answers a why question with the math: numbers against their bars, outside causes and sized next steps.',
+  },
+  {
     name: 'get_experiment_ideas',
     label: 'Experiment ideas',
     detail: 'A/B tests drawn from playbook ideas that fit the game, with run times.',
