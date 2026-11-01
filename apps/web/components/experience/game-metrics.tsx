@@ -28,6 +28,8 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { friendlyError } from '@/lib/api-errors';
+import { FixItActions } from '@/components/states/fix-it';
 import { timeAgo } from '@/lib/format';
 import {
   canCompare,
@@ -46,6 +48,7 @@ import { chartValue, formatMetric, useInsights, useRefreshInsights } from '@/lib
 import { useReleases } from '@/lib/work';
 import { useExperience } from './experience-context';
 import { MetricMeaningTip } from '@/components/learn/metric-meaning';
+import { AccessDetail } from '@/components/insights/access';
 import { ConnectAnalyticsButton, useAnalyticsRow } from './section';
 
 /*
@@ -160,10 +163,12 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
         title="Roblox analytics"
         state="error"
         stateTitle="The numbers could not be loaded"
-        stateDetail={
-          insights.error instanceof ApiError
-            ? insights.error.body.message
-            : 'Try again in a moment.'
+        stateDetail={friendlyError(insights.error, 'Try again in a moment.').description}
+        stateAction={
+          <FixItActions
+            error={friendlyError(insights.error)}
+            onRetry={() => void insights.refetch()}
+          />
         }
       >
         {null}
@@ -178,16 +183,9 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
         stateTitle="Roblox analytics aren’t connected for this game"
         stateDetail={
           row && row.state !== 'connected' ? (
-            <span className="block space-y-2 text-left">
-              <span className="block">{row.detail}</span>
-              {row.steps.length > 0 ? (
-                <ol className="list-decimal space-y-1 pl-4">
-                  {row.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              ) : null}
-            </span>
+            <div className="text-left">
+              <AccessDetail row={row} showReconnect={false} />
+            </div>
           ) : (
             (row?.detail ?? data?.availability.detail)
           )

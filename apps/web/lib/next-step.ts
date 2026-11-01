@@ -21,7 +21,7 @@ export interface NextStepInput {
   universeLinked: boolean;
   /** Null while the access check has not answered. */
   analytics: AnalyticsAccessState | null;
-  /** Roblox's own words for a blocked connection, e.g. who has to approve. */
+  /** The connection's one-line status in plain words (accessHeadline). */
   analyticsDetail?: string | null;
   hasData: boolean;
   refreshing: boolean;
@@ -63,11 +63,10 @@ export function pickNextStep(input: NextStepInput): NextStep {
     return {
       id: `analytics-${input.analytics}`,
       text:
-        input.analytics === 'not_checked'
+        input.analyticsDetail ??
+        (input.analytics === 'not_checked'
           ? 'Checking what Roblox lets shipLua read. This takes a few seconds.'
-          : blocked && input.analyticsDetail
-            ? input.analyticsDetail
-            : 'Connect Roblox analytics so this page fills with players, retention and revenue.',
+          : 'Connect Roblox analytics so this page fills with players, retention and revenue.'),
       slug: input.analytics === 'not_checked' ? null : 'integration',
       action:
         input.analytics === 'not_checked'

@@ -7,7 +7,8 @@ import { useSetupGate } from '@/components/app/setup-gate';
 import { EmptyState, ErrorState } from '@/components/states';
 import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from '@/components/ui/skeleton';
-import { errorMessage } from '@/lib/api-errors';
+import { friendlyError } from '@/lib/api-errors';
+import { FixItActions } from '@/components/states/fix-it';
 import { cn } from '@/lib/cn';
 import { isApiError } from '@/lib/queries';
 import { isSetupGateError } from '@/lib/setup-gate';
@@ -49,13 +50,7 @@ export function QueryState<T>({
         ) : isApiError(error, 403) ? (
           <AccessState reason="role" action={permission} />
         ) : (
-          <ErrorState
-            title="This page could not be loaded"
-            requestId={isApiError(error) ? error.body.requestId : undefined}
-            onRetry={() => void query.refetch()}
-          >
-            {errorMessage(error)}
-          </ErrorState>
+          <FriendlyErrorState error={error} onRetry={() => void query.refetch()} />
         )}
       </div>
     );
@@ -123,5 +118,22 @@ export function ListSkeleton({ rows = 6, className }: { rows?: number; className
         <Skeleton key={i} className="h-10 w-full rounded-md" />
       ))}
     </LoadingRegion>
+  );
+}
+
+/**
+ * An error in plain words: what happened (title), why (the API's safe message), and a "Fix it"
+ * button when shipLua knows the fix, plus "Try again".
+ */
+export function FriendlyErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const friendly = friendlyError(error);
+  return (
+    <ErrorState
+      title={friendly.title === 'That didn’t work' ? 'This could not be loaded' : friendly.title}
+      requestId={friendly.requestId}
+      action={<FixItActions error={friendly} onRetry={onRetry} />}
+    >
+      {friendly.description}
+    </ErrorState>
   );
 }

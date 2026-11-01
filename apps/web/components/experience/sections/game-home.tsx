@@ -21,6 +21,7 @@ import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { SoftGlow } from '@/components/ui/soft-glow';
 import { SegmentedTabs, type SegmentedTab } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
+import { accessHeadline, DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
 import { NextStepBar } from '../next-step-bar';
@@ -285,7 +286,7 @@ function ConnectGame() {
       title: 'Connect Roblox analytics',
       body:
         row && row.state !== 'connected' && row.state !== 'needs_universe'
-          ? row.detail
+          ? accessHeadline(row)
           : 'Sign in with Roblox and allow analytics reading. The game owner, or a group admin for group games, approves it.',
       done: status.analytics.connected,
       action: { label: 'Connect this game', href: gameHref('integration') },
@@ -376,10 +377,14 @@ function ConnectGame() {
             role="status"
             className="mt-3 flex items-center gap-2.5 rounded-md bg-brand/[0.08] px-3 py-2 text-sm text-fg-2 ring-1 ring-brand/25"
           >
-            <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-brand" />
+            {row?.state === 'not_checked' ? (
+              <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-brand" />
+            ) : null}
             {row?.state === 'not_checked'
               ? 'Checking what Roblox lets shipLua read…'
-              : 'Waiting for Roblox analytics…'}
+              : row
+                ? DATA_ACCESS_LABEL[row.state]
+                : 'Roblox analytics not connected yet'}
           </p>
           <Link
             href={gameHref('integration')}

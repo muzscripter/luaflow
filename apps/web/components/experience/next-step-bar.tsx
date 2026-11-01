@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { accessHeadline } from '@/lib/connection-wording';
 import { average, lastDays, latestDay } from '@/lib/game-metrics';
 import { formatMetric } from '@/lib/insights';
 import { pickNextStep, type NextStep } from '@/lib/next-step';
@@ -53,7 +54,7 @@ export function useNextStep(): NextStep | null {
     return pickNextStep({
       universeLinked: status.universeLinked,
       analytics: status.analytics.row?.state ?? null,
-      analyticsDetail: status.analytics.row?.detail ?? null,
+      analyticsDetail: status.analytics.row ? accessHeadline(status.analytics.row) : null,
       hasData,
       refreshing: Boolean(data?.refreshing),
       dau: average(lastDays(dauPoints, SCORE_DAYS, end)),
@@ -88,6 +89,8 @@ export function NextStepBar({ className }: { className?: string }) {
   if (!step) return null;
   const target = step.slug === null ? null : href(step.slug);
   const here = target !== null && pathname === target;
+  // A setup step on its own page is already the page's main content.
+  if (here && step.tone === 'setup') return null;
   const Icon = step.slug === null && step.tone === 'setup' ? Loader2 : ICON[step.tone];
   return (
     <section
