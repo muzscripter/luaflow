@@ -25,6 +25,7 @@ import {
   type StudioActivity,
   type StudioExperimentSummaryDto,
   type StudioFunnelSetupQuery,
+  type ExperimentResultsDto,
 } from '@luaflow/contracts';
 import type { ProjectsService } from '@luaflow/projects';
 import {
@@ -33,7 +34,7 @@ import {
   type StudioPrincipal,
 } from '@luaflow/studio';
 import { z } from 'zod';
-import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Meta, Public } from '../../common/decorators.js';
@@ -53,6 +54,10 @@ import { buildSetupGuide, projectForUniverse, type GuideResult } from './setup-g
 import { snapshotBody } from './studio.controller.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const StudioExperimentParamsSchema = z.object({ experimentId: z.uuid() }).strict();
+/** Only starting and stopping: scheduling, cancelling and archiving stay on the website. */
+const StudioExperimentTransitionSchema = z.object({ action: z.enum(['start', 'stop']) }).strict();
 const STATUS_DAYS = 7;
 
 /**
@@ -254,6 +259,57 @@ export class StudioSetupController {
         variants: item.variants.map(({ key, name, allocation }) => ({ key, name, allocation })),
       },
       dashboardUrl: `${this.studio.link(principal).dashboardUrl}/experiments/${item.id}`,
+    };
+  }
+
+  /** Results of one test in the linked game: lift, p-values, sample ratio check, verdict. */
+  @Public()
+  @Get('experiments/:experimentId/results')
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: perBearerKey } })
+  async experimentResults(
+    @Req() request: FastifyRequest,
+    @Param(new ZodValidationPipe(StudioExperimentParamsSchema)) params: { experimentId: string },
+  ): Promise<ExperimentResultsDto> {
+    const { ctx, project } = await this.principal(request);
+    return this.experiments.results(ctx, project.id, params.experimentId);
+  }
+
+  /**
+   * Start or stop a test from Studio after the person confirms it in the panel. Same rule as the
+   * website: only roles with release rights (`experiment.launch`), audited by the service.
+   */
+  @Public()
+  @Post('experiments/:experimentId/transition')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute', keyGenerator: perBearerKey } })
+  async transitionExperiment(
+    @Req() request: FastifyRequest,
+    @Param(new ZodValidationPipe(StudioExperimentParamsSchema)) params: { experimentId: string },
+    @Body(new ZodValidationPipe(StudioExperimentTransitionSchema))
+    body: { action: 'start' | 'stop' },
+    @Meta() meta: RequestMeta,
+  ): Promise<{ experiment: StudioExperimentSummaryDto }> {
+    const { ctx, project } = await this.principal(request);
+    const item = await this.experiments.transition(
+      ctx,
+      project.id,
+      params.experimentId,
+      { action: body.action, note: 'From the Studio plugin' },
+      meta,
+    );
+    this.live.publish(ctx.org.id, project.id, {
+      kind: 'experiment',
+      detail:
+        body.action === 'start' ? 'A/B test started from Studio' : 'A/B test stopped from Studio',
+    });
+    return {
+      experiment: {
+        id: item.id,
+        key: item.key,
+        name: item.name,
+        status: item.status,
+        variants: item.variants.map(({ key, name, allocation }) => ({ key, name, allocation })),
+      },
     };
   }
 
