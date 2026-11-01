@@ -31,7 +31,11 @@ export function newSessionId(now = Date.now()): string {
 export function sessionTitle(messages: Message[]): string {
   for (const message of messages) {
     if (message.role !== 'user') continue;
-    const text = message.content.find((block) => block.type === 'text');
+    // Skips the SHIPLUA.md notes that open a conversation.
+    const text = message.content.find(
+      (block) =>
+        block.type === 'text' && !block.text.startsWith("The person's notes for this game"),
+    );
     if (text && text.type === 'text' && text.text.trim()) {
       return text.text.trim().replace(/\s+/g, ' ').slice(0, 70);
     }

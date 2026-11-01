@@ -235,6 +235,8 @@ export interface AgentHooks {
   onResult?: (name: string, ok: boolean, text: string) => void;
   /** After a tool call that worked: its whole result, for tools that draw a picture. */
   onValue?: (name: string, value: unknown) => void;
+  /** After each model turn, e.g. to show the credits used so far. */
+  onTurn?: (turn: Turn) => void;
 }
 
 /** A short line about a tool's output for the live tool view. */
@@ -306,6 +308,7 @@ export async function runAgent(
     result.messagesLeft = turn.messagesLeft ?? null;
     result.tierLabel = turn.tierLabel ?? null;
     if (turn.counted === false) result.counted = false;
+    hooks.onTurn?.(turn);
     messages.push({ role: 'assistant', content: turn.content });
     const calls = turn.content.filter((b) => b.type === 'tool_use');
     for (const block of turn.content) if (block.type === 'text' && block.text) onText(block.text);
