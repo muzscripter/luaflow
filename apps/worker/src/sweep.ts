@@ -92,6 +92,13 @@ export async function sweep<D extends JobDefinitions>(
   await db.passkeyChallenge.deleteMany({
     where: { expiresAt: { lt: new Date(now.getTime() - DAY_MS) } },
   });
+  await db.trustedDevice.deleteMany({
+    where: { OR: [{ expiresAt: { lt: weekAgo } }, { revokedAt: { lt: weekAgo } }] },
+  });
+  // Failed-login windows are minutes long; a day-old counter is dead.
+  await db.loginAttemptCounter.deleteMany({
+    where: { windowStart: { lt: new Date(now.getTime() - DAY_MS) } },
+  });
 
   const staleBefore = new Date(now.getTime() - LOST_JOB_AFTER_MS);
   let resentJobs = 0;

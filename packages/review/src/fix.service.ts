@@ -4,6 +4,9 @@ import {
   type FixProposalDto,
   type FixSignalDto,
   type FixSuggestionDto,
+  hasHostedAi,
+  NO_HOSTED_AI_MESSAGE,
+  type HostedAiAccess,
 } from '@luaflow/contracts';
 import {
   withTenant,
@@ -76,6 +79,8 @@ export interface FixServiceOptions {
   monthlyLimit?: number;
   clock?: () => Date;
   meter?: FixMeter | null;
+  /** The studio's hosted-AI tiers; a plan with none (Individual) gets no fix suggestions. */
+  hostedAi?: ((orgId: string) => Promise<HostedAiAccess>) | null;
 }
 
 export const DEFAULT_MONTHLY_FIXES = 60;
@@ -117,6 +122,9 @@ export class FixService {
       throw new AppError('conflict', 'AI fix suggestions are not set up on this server.');
     }
     const orgId = ctx.org.id;
+    if (this.options.hostedAi && !hasHostedAi(await this.options.hostedAi(orgId))) {
+      throw new AppError('plan_limit_reached', NO_HOSTED_AI_MESSAGE);
+    }
     const used = await withTenant(this.db, orgId, (tx) =>
       tx.fixSuggestion.count({ where: { orgId, createdAt: { gte: this.monthStart() } } }),
     );

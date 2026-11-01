@@ -42,6 +42,7 @@ model User {
 
   password          PasswordCredential?
   sessions          Session[]
+  trustedDevices    TrustedDevice[]
   tokens            UserToken[]
   memberships       Membership[]
   totpFactor        TotpFactor?
@@ -267,6 +268,36 @@ model MfaChallenge {
   @@unique([tokenHash])
   @@index([userId])
   @@map("mfa_challenges")
+}
+
+/// A browser that completed a sign-in. Its random token sits in the HttpOnly `__Host-lf_device`
+/// cookie; only the SHA-256 is stored. A trusted browser skips the login human check.
+model TrustedDevice {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  Bytes     @map("token_hash")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("trusted_devices")
+}
+
+/// Fixed-window failed-login counters: one `global` row and one row per hashed email (whether
+/// or not an account exists, so the human check reveals nothing about accounts).
+model LoginAttemptCounter {
+  key         String   @id @db.VarChar(80)
+  count       Int
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+
+  @@index([windowStart])
+  @@map("login_attempt_counters")
 }
 
 /// A WebAuthn credential (passkey). Only the public key is stored; the private key never leaves

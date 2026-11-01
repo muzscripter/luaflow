@@ -31,7 +31,7 @@ function Health() {
       title="Health"
       description={
         tab === 'anomalies'
-          ? 'Days where a metric moved far from what its recent history predicted. A move lines up in time with a change; it does not prove a cause.'
+          ? 'Days where a metric moved far from what its recent history predicted, and weeks where peak players fell 20% or more against the week before. A move lines up in time with a change; it does not prove a cause.'
           : 'Crash rate, memory and frame rate from Roblox. Roblox keeps these for 28 days.'
       }
       tabs={
