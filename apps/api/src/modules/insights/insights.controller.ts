@@ -9,6 +9,9 @@ import {
   SaveAnalyticsWebhookRequestSchema,
   SaveCampaignPlanRequestSchema,
   SuggestionsQuerySchema,
+  StoreQuerySchema,
+  type GameStoreDto,
+  type StoreQuery,
   type AdReadinessDto,
   type AiSuggestionDto,
   type SuggestionsQuery,
@@ -21,7 +24,12 @@ import {
   type ReleaseImpactDto,
   type SaveCampaignPlanRequest,
 } from '@luaflow/contracts';
-import type { AnalyticsWebhooksService, CampaignsService, InsightsService } from '@luaflow/health';
+import type {
+  AnalyticsWebhooksService,
+  CampaignsService,
+  InsightsService,
+  StoreService,
+} from '@luaflow/health';
 import type { OrgsService } from '@luaflow/orgs';
 import {
   Body,
@@ -43,13 +51,14 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { ANALYTICS_WEBHOOKS, CAMPAIGNS, INSIGHTS, ORGS } from '../../common/tokens.js';
+import { ANALYTICS_WEBHOOKS, CAMPAIGNS, GAME_STORE, INSIGHTS, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
 const projectParams = new ZodValidationPipe(ProjectParamsSchema);
 const releaseParams = new ZodValidationPipe(ReleaseParamsSchema);
 const insightsQuery = new ZodValidationPipe(InsightsQuerySchema);
+const storeQuery = new ZodValidationPipe(StoreQuerySchema);
 const planParams = new ZodValidationPipe(z.object({ orgId: IdSchema, planId: IdSchema }).strict());
 const planList = new ZodValidationPipe(z.object({ projectId: IdSchema.optional() }).strict());
 const webhookBody = new ZodValidationPipe(SaveAnalyticsWebhookRequestSchema.pick({ secret: true }));
@@ -61,7 +70,20 @@ export class InsightsController {
     @Inject(INSIGHTS) private readonly insights: InsightsService,
     @Inject(CAMPAIGNS) private readonly campaigns: CampaignsService,
     @Inject(ANALYTICS_WEBHOOKS) private readonly webhooks: AnalyticsWebhooksService,
+    @Inject(GAME_STORE) private readonly store: StoreService,
   ) {}
+
+  /** Game passes and developer products, read live from Roblox (read-only). */
+  @Get('store')
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute' } })
+  async gameStore(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Query(storeQuery) query: StoreQuery,
+  ): Promise<GameStoreDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.store.list(ctx, query.projectId, { refresh: query.refresh === '1' });
+  }
 
   @Get('insights')
   async overview(

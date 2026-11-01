@@ -14,6 +14,8 @@ export {
   type RobloxCredential,
   type RobloxIdentity,
   type RobloxPort,
+  type StoreItem,
+  type StoreItemPage,
   type UniverseInfo,
 } from './roblox-port.js';
 export {
@@ -23,6 +25,7 @@ export {
   parseIntrospection,
   parseBenchmark,
   parseMetricSeries,
+  parseStorePage,
   type RobloxHttpOptions,
 } from './roblox-http.js';
 export { MockRobloxAdapter } from './roblox-mock.js';

@@ -111,6 +111,7 @@ import {
   HealthService,
   InsightsService,
   PlaybookService,
+  StoreService,
   GameMemoryService,
   type HealthScheduler,
   type InsightsScheduler,
@@ -182,6 +183,7 @@ import {
   INBOX,
   HEALTH,
   INSIGHTS,
+  GAME_STORE,
   PLAYBOOK,
   GAME_MEMORY,
   CAMPAIGNS,
@@ -850,6 +852,19 @@ class CoreModule {
           },
         },
         {
+          provide: GAME_STORE,
+          inject: [ORGS, CONNECTIONS],
+          useFactory: (orgs: OrgsService, connections: ConnectionsService) =>
+            new StoreService(deps.db, orgs, {
+              roblox:
+                deps.roblox !== undefined
+                  ? deps.roblox
+                  : createRobloxPort(deps.config.roblox, deps.config.nodeEnv),
+              credentials: connections,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
           provide: CAMPAIGNS,
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
@@ -1430,6 +1445,7 @@ class CoreModule {
         EXPERIENCE_CANDIDATES,
         HEALTH,
         INSIGHTS,
+        GAME_STORE,
         PLAYBOOK,
         GAME_MEMORY,
         CAMPAIGNS,
