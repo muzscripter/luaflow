@@ -18,6 +18,7 @@ import { useSdkStatus } from '@/lib/sdk-setup';
 import { SdkSetup } from '@/components/experimentation/integration-page';
 import { ConnectRobloxAction } from '../connect-roblox';
 import { useExperience } from '../experience-context';
+import { RobloxReturn } from '../roblox-return';
 import { SectionPage } from '../section';
 import { useSetupStatus } from '../setup-status';
 
@@ -34,6 +35,7 @@ export function IntegrationPage() {
         </>
       }
     >
+      <RobloxReturn />
       <DataSources />
       <RobloxConnections project={project} />
       <SdkSetup />

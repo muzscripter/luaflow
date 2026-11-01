@@ -127,6 +127,9 @@ function actionForCode(code: ErrorCode): { label: string; href: string } | undef
   if (code === 'unauthenticated') {
     return { label: 'Sign in', href: '/login' };
   }
+  if (code === 'mfa_required') {
+    return { label: 'Turn on two-step sign-in', href: '/settings?tab=security' };
+  }
   return undefined;
 }
 

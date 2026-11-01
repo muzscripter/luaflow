@@ -63,6 +63,7 @@ describe('friendlyError', () => {
     expect(friendlyError(error)).toEqual({
       title: 'Two-factor authentication needed',
       description: 'Turn on two-factor authentication in Settings to continue.',
+      action: { label: 'Turn on two-step sign-in', href: '/settings?tab=security' },
     });
   });
 });

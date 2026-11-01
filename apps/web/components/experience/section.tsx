@@ -7,6 +7,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { useAnalyticsAccess } from '@/lib/insights';
 import { ConnectRobloxAction } from './connect-roblox';
 import { useExperience } from './experience-context';
+import { NextStepBar } from './next-step-bar';
 
 /** A section of one game: a plain title, then the page. The bar above already says where. */
 export function SectionPage({
@@ -37,6 +38,7 @@ export function SectionPage({
         width={width}
       />
       <PageBody width={width} className="space-y-6">
+        <NextStepBar />
         {children}
       </PageBody>
     </>

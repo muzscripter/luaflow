@@ -8,6 +8,7 @@ import { useOrg } from '@/components/app/org-context';
 import {
   BrainBriefingCard,
   DashCard,
+  MoreFold,
   InlineEmpty,
   RelativeTime,
   StatusLivePill,
@@ -28,13 +29,13 @@ import { useCommandCenter, useReleases } from '@/lib/work';
 import { useTaskDrafts } from '@/components/work/task-drafts';
 import { useExperience } from '../experience-context';
 import {
-  BenchmarksCard,
   HoursPlayedKpi,
   MetricKpis,
   MetricTrend,
   useGameInsights,
   useMetricWindow,
 } from '../game-metrics';
+import { Scorecard } from '../scorecard';
 import { buildOverviewBriefing, isThumbnailExperiment } from '../overview-briefing';
 
 const robux = (n: number) =>
@@ -55,6 +56,8 @@ export function GameOverview({
 }) {
   return (
     <div className="space-y-4">
+      <Scorecard />
+
       <section aria-labelledby="overview-how" className="space-y-2">
         <SectionLabel id="overview-how">How it’s doing</SectionLabel>
         <MetricKpis
@@ -83,13 +86,16 @@ export function GameOverview({
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <ScheduledEventsPanel />
-        <ThumbnailExperimentsPanel />
+        <HealthSummary />
         <RevenueOverviewPanel />
         <RecentReleases />
-        <HealthSummary />
-        <BenchmarksCard />
       </div>
+      <MoreFold foldKey="lf:game-overview-more" hint="Scheduled events, thumbnail tests">
+        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          <ScheduledEventsPanel />
+          <ThumbnailExperimentsPanel />
+        </div>
+      </MoreFold>
     </div>
   );
 }
@@ -162,7 +168,8 @@ function OverviewBriefing({ selected }: { selected: InsightMetricId }) {
             : { label: 'Monitoring', tone: 'ok' }
       }
       chart={
-        chartMetric ? (
+        // The "What changed" chart above already shows the selected metric; don't draw it twice.
+        chartMetric && chartId !== selected ? (
           <MetricTrend
             metrics={[chartId]}
             title={chartMetric.label}

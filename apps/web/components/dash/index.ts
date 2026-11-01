@@ -139,3 +139,5 @@ export { TabsNav, type TabsNavItem } from './tabs-nav';
 export { ToggleGroup, type ToggleOption } from './toggle-group';
 export { safeStorage } from './storage';
 export { useMediaQuery } from './use-media-query';
+export { VerdictChip } from './verdict-chip';
+export { MoreFold } from './more-fold';

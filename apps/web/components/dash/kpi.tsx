@@ -174,20 +174,30 @@ export function Kpi(props: KpiProps) {
   }
   if (onClick) {
     return (
-      <button
-        type="button"
+      // A div, not a <button>: the label's "what this means" tip is a button of its own, and
+      // buttons cannot nest.
+      <div
+        role="button"
+        tabIndex={0}
         onClick={onClick}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onClick();
+          }
+        }}
         aria-pressed={selected ?? false}
         className={cn(
           TILE,
           INTERACTIVE,
-          'flex w-full flex-col justify-start',
+          'flex w-full cursor-pointer flex-col justify-start text-left',
           selectedClass,
           className,
         )}
       >
         <KpiBody {...props} />
-      </button>
+      </div>
     );
   }
   return (
