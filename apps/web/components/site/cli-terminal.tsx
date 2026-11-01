@@ -109,7 +109,7 @@ const SCRIPT: Step[] = [
     source: 'Studio',
     name: 'script_read',
     detail: 'game.ServerScriptService.Coins',
-    result: '120 lines',
+    result: '1 local coins = 0',
   },
   say('Coins only save when the server shuts down. I added a save when a player leaves.', 600),
   {
