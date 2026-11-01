@@ -48,13 +48,13 @@ describe('cliAccess', () => {
     expect(cliAccess({ plan: 'FREE', betaTester: false, staff: true }).allowed).toBe(true);
   });
 
-  it('follows config, and points to own keys when hosted chat is off', () => {
+  it('follows config, and points to an upgrade when the CLI is off', () => {
     const off = { FREE: { cliChat: false } };
     expect(cliAccess({ plan: 'FREE', betaTester: true, staff: false }, off).allowed).toBe(true);
     expect(cliAccess({ plan: 'FREE', betaTester: false, staff: true }, off).allowed).toBe(true);
     expect(cliAccess({ plan: 'FREE', betaTester: false, staff: false }, off)).toEqual({
       allowed: false,
-      reason: expect.stringContaining('Your own AI key works on every plan'),
+      reason: expect.stringContaining('come with Pro and up and with beta access'),
     });
   });
 });
@@ -88,13 +88,14 @@ describe('aiBenefitRows', () => {
 
 describe('bring your own key', () => {
   it.each(['FREE', 'CREATOR', 'STUDIO', 'STUDIO_PRO'] as const)(
-    'allows own keys on %s without beta access',
+    'lists own keys as included on %s',
     (plan) => {
-      expect(cliAccess({ plan, staff: false, betaTester: false, ownKey: true })).toEqual({
-        allowed: true,
-        reason: null,
-      });
       expect(aiBenefitRows().find((row) => row.key === 'own_ai')?.values[plan]).toBe('Included');
     },
   );
+
+  it('keeps the CLI off on Individual even with an own key, without beta or staff', () => {
+    expect(cliAccess({ plan: 'FREE', staff: false, betaTester: false }).allowed).toBe(false);
+    expect(cliAccess({ plan: 'CREATOR', staff: false, betaTester: false }).allowed).toBe(true);
+  });
 });

@@ -1,7 +1,7 @@
 import { hashToken } from '@luaflow/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.js';
-import { setPlan } from './plans.js';
+import { grantBeta, setPlan } from './plans.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -165,6 +165,23 @@ describe('shiplua sign-in with a link', () => {
     // The waiting terminal stops polling instead of running out the clock, and gets no token.
     expect((await cli('login/claim', { deviceCode: started.deviceCode })).json()).toEqual({
       status: 'denied',
+    });
+  });
+
+  it('signs beta testers in on Individual', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    await grantBeta(t, orgId, owner.userId);
+    const started = await start();
+    const approve = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/cli/logins/${started.userCode}/approve`,
+    );
+    expect(approve.statusCode, approve.body).toBe(204);
+    expect((await cli('login/claim', { deviceCode: started.deviceCode })).json()).toMatchObject({
+      status: 'approved',
     });
   });
 });
