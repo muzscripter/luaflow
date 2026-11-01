@@ -4,25 +4,32 @@ import { useEffect, useRef, useState } from 'react';
 
 /*
  * Animated replay of `shiplua chat` 0.6.0 as the CLI draws it (apps/cli/src/tui.ts, render.ts,
- * slash.ts and chat-command.ts): the banner, the prompt between two rules with the status bar under
- * it, the "/" menu between the rule and the status bar, a live area at the bottom while a reply
- * runs ("Working…" or the running tool), tool lines that tick with their source, the agent's words
- * after a blue dot, diagnose_game's boxed "Number | Now | Bar | Gap" table, a Studio edit shown as a
- * diff that waits for [a] apply / [s] skip, and the dim usage line after each reply. Keep it in step
- * with the CLI; don't show things it does not do. Game and numbers are examples.
+ * screen.ts, slash.ts and chat-command.ts):
+ * - the prompt box at the bottom (rule, "> " input, rule, status bar), with the "/" menu between
+ *   the lower rule and the status bar and a "›" on the selected row;
+ * - a sent message staying as a full-width grey bar;
+ * - while a reply runs, a live area of a spinner line ("Working… (Ns · Ctrl+C stops)" or the
+ *   running tool), the rule and the status bar;
+ * - tool calls as "● name(args) · Source" with a "⎿  result" line under them;
+ * - the agent's words after a white ●, diagnose_game's boxed "Number | Now | Bar | Gap" table,
+ *   a Studio edit as a diff that waits for [a] apply / [s] skip;
+ * - a blank line between blocks, and "✻ Worked for Ns · done … " after each reply.
+ * Keep it in step with the CLI; don't show things it does not do. Game and numbers are examples.
  */
 
-type Tone = 'dim' | 'accent' | 'brand' | 'strong' | 'ok' | 'danger' | 'warn';
+type Tone = 'dim' | 'accent' | 'brand' | 'strong' | 'ok' | 'danger' | 'warn' | 'user';
 type Seg = { text: string; tone?: Tone };
 type Line = Seg[];
 
 type Source = 'Studio' | 'Plugin' | 'shipLua';
+type Tool = { source: Source; name: string; detail: string; result: string };
 
 type Step =
   | { kind: 'type'; text: string }
   | { kind: 'line'; line: Line; wait: number }
-  | { kind: 'tool'; source: Source; name: string; detail: string; result: string }
-  | { kind: 'approve'; where: string };
+  | ({ kind: 'tool' } & Tool)
+  | { kind: 'approve'; where: string }
+  | { kind: 'done'; seconds: number; tail: string };
 
 const BANNER: Line[] = [
   [
@@ -62,16 +69,18 @@ const MENU_ROWS = 8;
 
 const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-const toolLine = (mark: Seg, step: Extract<Step, { kind: 'tool' }>, done: boolean): Line => [
+/** toolStart() in tui.ts: "● script_read(game.ServerScriptService.Coins) · Studio". */
+const toolLine = (mark: Seg, tool: Tool): Line => [
   mark,
   { text: ' ' },
-  { text: step.source, tone: 'strong' },
-  { text: ` ${step.name} ${step.detail}`, tone: 'dim' },
-  ...(done && step.result ? [{ text: `  ${step.result}`, tone: 'dim' as const }] : []),
+  { text: tool.name, tone: 'strong' },
+  { text: `(${tool.detail}) · ${tool.source}`, tone: 'dim' },
 ];
+/** toolEnd(): "  ⎿  1 local coins = 0". */
+const toolResult = (text: string): Line => [{ text: `  ⎿  ${text}`, tone: 'dim' }];
 
 const question = (where: string): Line => [
-  { text: ' ' },
+  { text: '  ' },
   { text: `Apply to ${where}?`, tone: 'strong' },
   { text: ' ' },
   { text: '[a]', tone: 'accent' },
@@ -81,41 +90,43 @@ const question = (where: string): Line => [
 ];
 
 const line = (segs: Line, wait = 90): Step => ({ kind: 'line', line: segs, wait });
-/** The agent's own words: a blue dot on the first line, the rest indented under it. */
+/** answerLines(): the agent's own words after a white dot. */
 const answer = (segs: Line, wait = 500): Step =>
-  line([{ text: '●', tone: 'accent' }, { text: ' ' }, ...segs], wait);
-const dim = (text: string, wait = 250): Step => line([{ text, tone: 'dim' }], wait);
-const blank: Step = line([], 120);
+  line([{ text: '●', tone: 'strong' }, { text: ' ' }, ...segs], wait);
+const blank: Step = line([], 60);
 
-/** A row of diagnose_game's table, padded like tableLines() in apps/cli/src/render.ts. */
-const W = [14, 5, 5, 13];
-const pad = (text: string, width: number, right = false) =>
-  right ? text.padStart(width) : text.padEnd(width);
-const rule = (left: string, mid: string, right: string) =>
+/** diagnose_game's table, laid out like tableLines() in render.ts, indented two columns. */
+const W = [13, 5, 5, 13];
+const border = (left: string, mid: string, right: string) =>
   line(
     [{ text: `  ${left}${W.map((w) => '─'.repeat(w + 2)).join(mid)}${right}`, tone: 'dim' }],
-    70,
+    60,
   );
-const row = (cells: [string, string, string, string], gapTone?: Tone, head = false): Step => {
-  const bar: Seg = { text: ' │ ', tone: 'dim' };
-  const cell = (text: string, i: number, right: boolean): Seg => ({
-    text: pad(text, W[i] ?? 3, right),
-    ...(head ? { tone: 'strong' as const } : {}),
-  });
+const tableRow = (cells: [string, string, string, string], gapTone?: Tone): Step => {
+  const head = gapTone === undefined;
+  const sep: Seg = { text: ' │ ', tone: 'dim' };
+  const cell = (i: number, right: boolean): Seg => {
+    const text = cells[i] ?? '';
+    const width = W[i] ?? 3;
+    return {
+      text: right ? text.padStart(width) : text.padEnd(width),
+      ...(head ? { tone: 'strong' as const } : i === 3 ? { tone: gapTone } : {}),
+    };
+  };
   return line(
     [
       { text: '  ' },
       { text: '│ ', tone: 'dim' },
-      cell(cells[0], 0, false),
-      bar,
-      cell(cells[1], 1, true),
-      bar,
-      cell(cells[2], 2, true),
-      bar,
-      head ? cell(cells[3], 3, false) : { text: pad(cells[3], W[3] ?? 3), tone: gapTone ?? 'dim' },
+      cell(0, false),
+      sep,
+      cell(1, true),
+      sep,
+      cell(2, true),
+      sep,
+      cell(3, false),
       { text: ' │', tone: 'dim' },
     ],
-    70,
+    60,
   );
 };
 
@@ -128,20 +139,21 @@ const SCRIPT: Step[] = [
     detail: 'players don’t come back after day 1',
     result: '',
   },
-  rule('┌', '┬', '┐'),
-  row(['Number', 'Now', 'Bar', 'Gap'], undefined, true),
-  rule('├', '┼', '┤'),
-  row(['D1 retention', '14.0%', '20.0%', '■■□□□ 30% off'], 'warn'),
-  row(['D7 retention', '6.5%', '8.0%', '■□□□□ 19% off'], 'warn'),
-  row(['Session (min)', '14.2', '12.0', 'meets it'], 'ok'),
-  rule('└', '┴', '┘'),
+  border('┌', '┬', '┐'),
+  tableRow(['Number', 'Now', 'Bar', 'Gap']),
+  border('├', '┼', '┤'),
+  tableRow(['D1 retention', '14.0%', '20.0%', '■■□□□ 30% off'], 'warn'),
+  tableRow(['D7 retention', '6.5%', '8.0%', '■□□□□ 19% off'], 'warn'),
+  tableRow(['Session (min)', '14.2', '12.0', 'meets it'], 'ok'),
+  border('└', '┴', '┘'),
+  blank,
   answer(
     [
       {
-        text: 'Day 1 retention is 14.0% against a 20.0% bar: 6.0 points short, 30% below it. Sessions are long enough, so new players are lost after their first visit, not during it.',
+        text: 'Day 1 retention is 14.0% against a 20.0% bar: 6.0 points short, 30% below it. Sessions are long enough, so players are lost after their first visit, not during it.',
       },
     ],
-    600,
+    700,
   ),
   line(
     [
@@ -153,10 +165,11 @@ const SCRIPT: Step[] = [
     ],
     300,
   ),
-  dim(' Haiku 5.5 · 3,120 tokens · 9 credits used · 177 left this month'),
   blank,
+  { kind: 'done', seconds: 6, tail: '9 credits · 177 left' },
   { kind: 'type', text: 'fix the double coin reward' },
-  answer([{ text: 'Fixing the double reward.' }], 450),
+  answer([{ text: 'Fixing the double reward.' }], 500),
+  blank,
   {
     kind: 'tool',
     source: 'Studio',
@@ -177,47 +190,60 @@ const SCRIPT: Step[] = [
   line([{ text: '+ coins += 1', tone: 'ok' }]),
   { kind: 'approve', where: 'Studio' },
   line([{ text: '  ' }, { text: '✓', tone: 'ok' }, { text: ' applying' }], 450),
-  line([{ text: '   ⎿ Edited 1 script', tone: 'dim' }], 350),
+  line(toolResult('Edited 1 script'), 350),
+  blank,
   answer([
     { text: 'Done: coins now go up by ' },
     { text: '1', tone: 'strong' },
     { text: ' instead of 2.' },
   ]),
-  dim(
-    ' Haiku 5.5 · 2,940 tokens · 5 credits used · 172 left this month · /undo reverts the last change',
-  ),
   blank,
+  { kind: 'done', seconds: 4, tail: '5 credits · 172 left · /undo reverts the last change' },
 ];
 
 const TYPE_MS = 18;
 const MENU_KEY_MS = 420;
-const SPIN_MS = 90;
+const SPIN_MS = 100;
 const TOOL_SPIN_MS = 900;
 const END_PAUSE_MS = 3500;
 
 /** While the line is one word starting with "/", the CLI shows the command menu. */
 const menuOpen = (typed: string) => typed.startsWith('/') && !typed.includes(' ');
 
-const promptLine = (text: string): Line => [{ text: '> ', tone: 'dim' }, { text }];
+/** userLine(): the sent message stays as a grey bar. */
+const sentLine = (text: string): Line => [{ text: `> ${text}`, tone: 'user' }];
+
+const DONE_AT = ['3:08 AM', '3:09 AM'];
+const doneLine = (step: Extract<Step, { kind: 'done' }>, index: number): Line => [
+  {
+    text: `✻ Worked for ${step.seconds}s · done ${DONE_AT[index] ?? '3:09 AM'} · Haiku 5.5 · ${step.tail}`,
+    tone: 'dim',
+  },
+];
 
 /** Every line the script writes, for reduced motion and screen readers. */
 function finalLines(): Line[] {
   const lines = [...BANNER];
+  let done = 0;
   for (const step of SCRIPT) {
-    if (step.kind === 'type') lines.push(promptLine(step.text));
+    if (step.kind === 'type') lines.push(sentLine(step.text), []);
     else if (step.kind === 'line') lines.push(step.line);
-    else if (step.kind === 'tool') lines.push(toolLine({ text: '✓', tone: 'ok' }, step, true));
-    else lines.push([...question(step.where), { text: 'a' }]);
+    else if (step.kind === 'tool') {
+      lines.push(toolLine({ text: '●', tone: 'ok' }, step));
+      if (step.result) lines.push(toolResult(step.result));
+      lines.push([]);
+    } else if (step.kind === 'approve') lines.push([...question(step.where), { text: 'a' }]);
+    else lines.push(doneLine(step, done++), []);
   }
   return lines;
 }
 
-/** What sits at the bottom: the prompt box, the live area while a reply runs, or nothing. */
+/** What sits at the bottom: the prompt box, the live area while a reply runs, or the question. */
 type Mode = 'prompt' | 'working' | 'asking';
 
 export function CliTerminal() {
   const [lines, setLines] = useState<Line[]>(BANNER);
-  const [tool, setTool] = useState<Extract<Step, { kind: 'tool' }> | null>(null);
+  const [tool, setTool] = useState<Tool | null>(null);
   const [asking, setAsking] = useState<Line | null>(null);
   const [typed, setTyped] = useState('');
   const [mode, setMode] = useState<Mode>('prompt');
@@ -233,16 +259,18 @@ export function CliTerminal() {
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
     let started = false;
+    let done = 0;
     const later = (ms: number, fn: () => void) => {
       timer = setTimeout(fn, ms);
     };
-    const push = (next: Line) => setLines((current) => [...current, next]);
+    const push = (...next: Line[]) => setLines((current) => [...current, ...next]);
 
     const run = (index: number) => {
       const step = SCRIPT[index];
       if (!step) {
         setMode('prompt');
         later(END_PAUSE_MS, () => {
+          done = 0;
           setLines(BANNER);
           run(0);
         });
@@ -261,7 +289,11 @@ export function CliTerminal() {
         setTool(step);
         later(TOOL_SPIN_MS, () => {
           setTool(null);
-          push(toolLine({ text: '✓', tone: 'ok' }, step, true));
+          push(
+            toolLine({ text: '●', tone: 'ok' }, step),
+            ...(step.result ? [toolResult(step.result)] : []),
+            [],
+          );
           run(index + 1);
         });
         return;
@@ -277,6 +309,13 @@ export function CliTerminal() {
         });
         return;
       }
+      if (step.kind === 'done') {
+        later(300, () => {
+          push(doneLine(step, done++), []);
+          run(index + 1);
+        });
+        return;
+      }
       setMode('prompt');
       let n = 0;
       const tick = () => {
@@ -288,7 +327,8 @@ export function CliTerminal() {
         else
           later(300, () => {
             setTyped('');
-            push(promptLine(step.text));
+            push(sentLine(step.text), []);
+            setFrame(0);
             run(index + 1);
           });
       };
@@ -311,7 +351,7 @@ export function CliTerminal() {
     };
   }, []);
 
-  // One spinner for the live area, like the CLI's ticker.
+  // One ticker for the live area, like the CLI's 100 ms spinner.
   useEffect(() => {
     if (mode !== 'working') return;
     const id = setInterval(() => setFrame((f) => f + 1), SPIN_MS);
@@ -325,9 +365,15 @@ export function CliTerminal() {
   }, [lines, tool, asking, typed, mode]);
 
   const mark: Seg = { text: SPINNER[frame % SPINNER.length] ?? '·', tone: 'accent' };
+  const seconds = Math.floor((frame * SPIN_MS) / 1000);
   const liveLine: Line = tool
-    ? toolLine(mark, tool, false)
-    : [mark, { text: ' ' }, { text: 'Working…  Ctrl+C stops', tone: 'dim' }];
+    ? toolLine(mark, tool)
+    : [
+        mark,
+        { text: ' ' },
+        { text: 'Working…', tone: 'warn' },
+        { text: ` (${seconds}s · Ctrl+C stops)`, tone: 'dim' },
+      ];
 
   return (
     <figure ref={figure} className="site-bezel mt-12 min-w-0">
@@ -376,12 +422,21 @@ const TONES: Record<Tone, string> = {
   ok: 'text-ok',
   danger: 'text-danger',
   warn: 'text-warn',
+  user: '',
 };
 
 function TermLine({ line: item }: { line: Line }) {
   if (item.length === 0) return <div>&nbsp;</div>;
+  // A sent message: a grey bar across the whole terminal, like userLine().
+  if (item[0]?.tone === 'user') {
+    return (
+      <div className="-mx-4 bg-[#303030] px-[calc(1rem+1ch)] text-[#d0d0d0] sm:-mx-6 sm:px-[calc(1.5rem+1ch)]">
+        {item[0].text}
+      </div>
+    );
+  }
   return (
-    <div>
+    <div className="pl-[1ch]">
       {item.map((seg, index) => (
         <span key={index} className={seg.tone ? TONES[seg.tone] : undefined}>
           {seg.text}
@@ -391,11 +446,12 @@ function TermLine({ line: item }: { line: Line }) {
   );
 }
 
+/** Rules run the full width of the terminal; text keeps its one-column margin. */
 const Rule = () => <div className="-mx-4 my-[0.3em] border-t border-fg-4/40 sm:-mx-6" />;
 
 function StatusBar() {
   return (
-    <div className="flex flex-wrap justify-between gap-x-4">
+    <div className="flex flex-wrap justify-between gap-x-4 pl-[1ch]">
       <span className="text-accent">⏵⏵ shipLua credits · Haiku 5.5</span>
       <span className="text-fg-4">Watching 1 studio · 3 games · 1,284 playing</span>
     </div>
@@ -403,30 +459,32 @@ function StatusBar() {
 }
 
 function PromptBox({ typed }: { typed: string }) {
-  // The "/" menu sits between the lower rule and the status bar, so the bar stays visible.
+  // menuLines(): between the lower rule and the status bar, "›" on the first match.
   const found = menuOpen(typed) ? SLASH.filter((command) => command.name.startsWith(typed)) : [];
-  // Like the CLI: past MENU_ROWS, the last row says how many more there are.
   const more = found.length > MENU_ROWS ? found.length - MENU_ROWS + 1 : 0;
   const menu = found.slice(0, more ? MENU_ROWS - 1 : MENU_ROWS);
   return (
     <div>
       <Rule />
-      <div>
+      <div className="pl-[1ch]">
         <span className="text-fg-4">&gt; </span>
         {typed}
         <span className="ml-px inline-block h-[1.1em] w-[0.55em] translate-y-[0.2em] animate-pulse bg-fg/80" />
       </div>
       <Rule />
-      {menu.map((command, index) => (
-        <div key={command.name}>
-          {' '}
-          <span className={index === 0 ? 'text-accent' : 'font-bold'}>
-            {command.name.padEnd(11)}
-          </span>{' '}
-          <span className={index === 0 ? undefined : 'text-fg-4'}>{command.help}</span>
-        </div>
-      ))}
-      {more > 0 && <div className="text-fg-4">{` … ${more} more, keep typing`}</div>}
+      {menu.map((command, index) =>
+        index === 0 ? (
+          <div key={command.name}>
+            <span className="text-accent">› {command.name.padEnd(11)}</span> {command.help}
+          </div>
+        ) : (
+          <div key={command.name}>
+            {'  '}
+            {command.name.padEnd(11)} <span className="text-fg-4">{command.help}</span>
+          </div>
+        ),
+      )}
+      {more > 0 && <div className="text-fg-4">{`  … ${more} more, keep typing`}</div>}
       <StatusBar />
     </div>
   );
