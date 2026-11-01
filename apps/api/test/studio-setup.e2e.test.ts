@@ -291,6 +291,27 @@ describe('A/B tests from Studio', () => {
     expect(unknown.statusCode).toBe(404);
   });
 
+  it("hides another studio's test: results and start/stop are not found", async () => {
+    const a = await setup();
+    const b = await setup();
+    const created = await plugin('POST', '/v1/studio/experiments', a.token, TEST);
+    expect(created.statusCode, created.body).toBe(201);
+    const id = created.json<{ experiment: { id: string } }>().experiment.id;
+
+    const results = await plugin('GET', `/v1/studio/experiments/${id}/results`, b.token);
+    expect(results.statusCode).toBe(404);
+    const start = await plugin('POST', `/v1/studio/experiments/${id}/transition`, b.token, {
+      action: 'start',
+    });
+    expect(start.statusCode).toBe(404);
+
+    // The owner's own test is untouched: still a draft they can start.
+    const own = await plugin('POST', `/v1/studio/experiments/${id}/transition`, a.token, {
+      action: 'start',
+    });
+    expect(own.json<{ experiment: { status: string } }>().experiment.status).toBe('RUNNING');
+  });
+
   it('refuses to start a test for a member without release rights', async () => {
     const { owner, orgId, projectId } = await setup();
     const developer = await signup(t);
