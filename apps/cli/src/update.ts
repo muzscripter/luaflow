@@ -158,6 +158,8 @@ export async function updateCli(
   remote: Remote,
   versions: Versions,
   self: string,
+  /** Says what is happening while it downloads and installs. */
+  onStep: (text: string) => void = () => undefined,
 ): Promise<UpdateLine> {
   if (!isNewer(versions.cli.version, CLI_VERSION)) {
     return {
@@ -174,7 +176,9 @@ export async function updateCli(
       message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? `irm ${config.site}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1` : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
     };
   }
+  onStep(`Updating shiplua ${CLI_VERSION} → ${versions.cli.version}: downloading…`);
   const file = await remote.download(versions.cli.url);
+  onStep('Checking the download’s SHA-256…');
   const sha = createHash('sha256').update(file).digest('hex');
   if (sha !== versions.cli.sha256) {
     return {
@@ -183,6 +187,7 @@ export async function updateCli(
       message: 'The downloaded CLI did not match its checksum. Nothing was changed.',
     };
   }
+  onStep('Installing…');
   const temp = join(dirname(installed), `.shiplua-${versions.cli.version}.mjs`);
   writeFileSync(temp, file, { mode: 0o755 });
   renameSync(temp, installed);

@@ -435,6 +435,12 @@ export const AGENT_READ_TOOLS = [
     detail: 'Roblox design guidance: first minute, retention, monetization, pity and community.',
   },
   {
+    name: 'search_knowledge',
+    label: 'Roblox knowledge base',
+    detail:
+      'What a Roblox game analyst knows, with sources: why numbers move, audiences, design, monetization, rules and genres.',
+  },
+  {
     name: 'get_playbook_check',
     label: 'Playbook check',
     detail: 'What a game should work on next, from its numbers and the team’s checklist.',
@@ -511,6 +517,12 @@ export const AGENT_READ_TOOLS = [
     name: 'plan_experiment',
     label: 'Experiment sizing',
     detail: 'Players and days an A/B test needs, from recent traffic.',
+  },
+  {
+    name: 'diagnose_game',
+    label: 'Game diagnosis',
+    detail:
+      'Answers a why question with the math: numbers against their bars, outside causes and sized next steps.',
   },
   {
     name: 'get_experiment_ideas',

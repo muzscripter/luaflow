@@ -133,7 +133,7 @@ export function SetupBanner() {
       ) : null}
       {needsMfa && !onSettings ? (
         <Link
-          href={href('/settings?tab=account#two-step')}
+          href={href('/settings?tab=security#two-step')}
           className="relative shrink-0 text-fg underline underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] hover:text-fg-2"
         >
           Set up
