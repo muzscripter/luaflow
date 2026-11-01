@@ -21,16 +21,16 @@ afterAll(async () => {
 });
 
 describe('policy acceptance and AI improvement opt-in', () => {
-  it('publishes current DRAFT policies and records acceptance at signup', async () => {
+  it('publishes the current final policies and records acceptance at signup', async () => {
     const current = await t.http.inject({ method: 'GET', url: '/v1/auth/policies/current' });
     expect(current.statusCode).toBe(200);
     const body = current.json<{
       banner: string;
       documents: { kind: string; version: string; draft: boolean; contentHash: string }[];
     }>();
-    expect(body.banner).toMatch(/DRAFT/i);
+    expect(body.banner).toBe('');
     expect(body.documents.map((d) => d.kind).sort()).toEqual(['DATA_USE', 'TERMS']);
-    expect(body.documents.every((d) => d.draft && d.contentHash.length === 64)).toBe(true);
+    expect(body.documents.every((d) => !d.draft && d.contentHash.length === 64)).toBe(true);
 
     const client = await signup(t);
     const me = await call(t, client, 'GET', '/v1/auth/me');

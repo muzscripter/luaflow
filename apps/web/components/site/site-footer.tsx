@@ -8,7 +8,6 @@ const COLUMNS = [
       { href: '/features', label: 'Features' },
       { href: '/research', label: 'Intelligence Lab' },
       { href: '/market', label: 'Market' },
-      { href: '/research/robloxbench', label: 'RobloxBench' },
       { href: '/roadmap', label: 'Roadmap' },
       { href: '/docs/ai-tools', label: 'Coding agents' },
       { href: '/experiences', label: 'Experiences' },
@@ -21,7 +20,6 @@ const COLUMNS = [
       { href: '/docs', label: 'Documentation' },
       { href: '/docs/exporting-your-place', label: 'Exporting a place' },
       { href: '/docs/rules', label: 'Rule reference' },
-      { href: '/research/robloxbench', label: 'RobloxBench' },
     ],
   },
   {
