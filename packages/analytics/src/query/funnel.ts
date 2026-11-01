@@ -11,7 +11,44 @@ const MAX_TIMES_PER_STEP = 50;
 const SPLIT_GROUPS = 5;
 const OTHER = 'Other';
 
-const PLAYER_SPLIT: Record<Exclude<FunnelQuery['split'], 'none'>, Prisma.Sql> = {
+/** Most recent cohorts returned by a start_day / start_week split. */
+export const MAX_FUNNEL_COHORTS = 60;
+const DAY_MS = 86_400_000;
+
+type CohortSplit = 'start_day' | 'start_week';
+type PlayerSplit = Exclude<FunnelQuery['split'], 'none' | CohortSplit>;
+
+/** UTC day of a journey's first step, or the Monday of its UTC week. */
+export function cohortKey(startMs: number, split: CohortSplit): string {
+  const day = Math.floor(startMs / DAY_MS) * DAY_MS;
+  if (split === 'start_day') return new Date(day).toISOString().slice(0, 10);
+  const weekday = (new Date(day).getUTCDay() + 6) % 7;
+  return new Date(day - weekday * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Groups journeys by when step 1 happened, oldest first, keeping the latest cohorts. */
+export function cohortGroups(
+  journeys: Iterable<PlayerJourney>,
+  split: CohortSplit,
+): { groups: { key: string; journeys: PlayerJourney[] }[]; truncated: boolean } {
+  const byKey = new Map<string, PlayerJourney[]>();
+  for (const journey of journeys) {
+    const start = journey.times[0];
+    if (journey.reached < 1 || start === undefined) continue;
+    const key = cohortKey(start, split);
+    const list = byKey.get(key) ?? [];
+    list.push(journey);
+    byKey.set(key, list);
+  }
+  const keys = [...byKey.keys()].sort();
+  const kept = keys.slice(-MAX_FUNNEL_COHORTS);
+  return {
+    groups: kept.map((key) => ({ key, journeys: byKey.get(key) ?? [] })),
+    truncated: kept.length < keys.length,
+  };
+}
+
+const PLAYER_SPLIT: Record<PlayerSplit, Prisma.Sql> = {
   platform: Prisma.sql`p.platform`,
   country: Prisma.sql`p.country::text`,
   build: Prisma.sql`p.last_build`,
@@ -92,7 +129,17 @@ export async function computeFunnel(
     },
   ];
 
-  if (query.split !== 'none') {
+  if (query.split === 'start_day' || query.split === 'start_week') {
+    const { groups: cohorts, truncated } = cohortGroups(journeys.values(), query.split);
+    for (const cohort of cohorts) {
+      groups.push({
+        key: cohort.key,
+        label: query.split === 'start_week' ? `Week of ${cohort.key}` : cohort.key,
+        steps: aggregateJourneys(cohort.journeys, labels, ordered),
+      });
+    }
+    if (truncated) notes.push(`Only the latest ${MAX_FUNNEL_COHORTS} cohorts are shown.`);
+  } else if (query.split !== 'none') {
     const column = PLAYER_SPLIT[query.split];
     const attrs = await tx.$queryRaw<{ player_key: string; value: string | null }[]>(Prisma.sql`
       ${startersCte}

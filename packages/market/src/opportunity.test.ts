@@ -74,3 +74,23 @@ describe('found early', () => {
     expect(foundEarly({ firstPlaying: 40, firstSeenAt: now, avg7: 600, now })).toBe(false);
   });
 });
+
+describe('day basis before a comparable week', () => {
+  it('scores a game on its last day against the day before, at half confidence', () => {
+    const day = opportunityScore({ ...base, coverage7: 0, avg1: 400, prior1: 200 }, now);
+    expect(day).not.toBeNull();
+    expect(day?.basis).toBe('24h');
+    expect(day?.confidence).toBe(0.5);
+    const week = opportunityScore({ ...base, avg7: 400, prior7: 200 }, now);
+    expect(week?.basis).toBe('7d');
+    expect(week && day && week.score > day.score).toBe(true);
+    expect(opportunityScore({ ...base, coverage7: 0, avg1: 10, prior1: 5 }, now)).toBeNull();
+  });
+
+  it('gives momentum from one day only as emerging, declining or established', () => {
+    expect(momentumOf({ ...base, coverage7: 0, avg1: 300, prior1: 200 })).toBe('emerging');
+    expect(momentumOf({ ...base, coverage7: 0, avg1: 100, prior1: 200 })).toBe('declining');
+    expect(momentumOf({ ...base, coverage7: 0, avg1: 25_000, prior1: 24_000 })).toBe('established');
+    expect(momentumOf({ ...base, coverage7: 0, avg1: 210, prior1: 200 })).toBeNull();
+  });
+});

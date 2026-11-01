@@ -14,7 +14,8 @@ import {
 import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
 import { Auth, Meta } from '../../common/decorators.js';
-import { AGENTS, ORGS } from '../../common/tokens.js';
+import { AGENTS, ORGS, LIVE_EVENTS } from '../../common/tokens.js';
+import type { LiveEvents } from '../../common/live-events.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
@@ -27,6 +28,7 @@ export class AgentTeamController {
   constructor(
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(AGENTS) private readonly agents: AgentsService,
+    @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
   ) {}
 
   @Get('orgs/:orgId/agent-team')
@@ -47,7 +49,9 @@ export class AgentTeamController {
     @Meta() meta: RequestMeta,
   ): Promise<{ id: string }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    return this.agents.createTeamAgent(ctx, body, meta);
+    const created = await this.agents.createTeamAgent(ctx, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+    return created;
   }
 
   @Patch('orgs/:orgId/agent-team/agents/:agentId')
@@ -60,6 +64,7 @@ export class AgentTeamController {
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.agents.updateTeamAgent(ctx, params.agentId, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
   }
 
   @Post('orgs/:orgId/agent-team/agents/:agentId/chat')
@@ -80,6 +85,7 @@ export class AgentTeamController {
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.agents.stopAll(ctx, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
   }
 
   @Post('orgs/:orgId/agent-team/resume')
@@ -91,5 +97,6 @@ export class AgentTeamController {
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.agents.resumeAll(ctx, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
   }
 }

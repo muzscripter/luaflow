@@ -1112,7 +1112,7 @@ function analyticsTools(
 }
 
 const PLAYBOOK_FIT =
-  'Only suggest an idea when it fits this game: no crate or pity advice for a game without random rewards, no clan or plaza advice for a solo game, no price ladder for a game that sells nothing unless asked. When an idea could fit with a small change, say how. Cite ideas as "playbook:<id>" and say they are general guidance, not measurements.';
+  'Only suggest an idea when it fits this game: no crate or pity advice for a game without random rewards, no clan or plaza advice for a solo game, no price ladder for a game that sells nothing unless asked. When an idea could fit with a small change, say how. In member-facing text use each idea’s title, not raw playbook:<id> strings or checklist item ids (use the question text from get_playbook_check). Say ideas are general guidance, not measurements.';
 
 /** The design playbook (always available) and, when wired in, the per-game check. */
 function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions): Tool[] {
@@ -1172,6 +1172,37 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
           GAME_TRAITS.find((trait) => trait.id === id)?.question ??
           PLAYBOOK_CHECKLIST.find((item) => item.id === id)?.question ??
           id;
+        const topicTitle = (topicId: string) =>
+          PLAYBOOK_TOPICS.find((topic) => topic.id === topicId)?.title ?? topicId;
+        const statusLabel = (answer: string | undefined) => {
+          if (answer === 'YES') return 'Done';
+          if (answer === 'NO') return 'Missing';
+          if (answer === 'NOT_A_FIT') return 'N/A';
+          return 'Open';
+        };
+        const checklist = [
+          ...GAME_TRAITS.map((trait) => ({
+            id: trait.id,
+            kind: 'trait' as const,
+            topic: 'About your game',
+            question: trait.question,
+            answer: check.answers[trait.id] ?? null,
+            status: statusLabel(check.answers[trait.id]),
+          })),
+          ...PLAYBOOK_CHECKLIST.filter(
+            (item) =>
+              check.answers[item.id] !== 'NOT_A_FIT' &&
+              !(item.needs && check.answers[item.needs] === 'NO') &&
+              !(item.needs && check.answers[item.needs] === 'NOT_A_FIT'),
+          ).map((item) => ({
+            id: item.id,
+            kind: 'item' as const,
+            topic: topicTitle(item.topic),
+            question: item.question,
+            answer: check.answers[item.id] ?? null,
+            status: statusLabel(check.answers[item.id]),
+          })),
+        ];
         return {
           ...check,
           measured: check.measured.map((signal) => ({
@@ -1185,6 +1216,7 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
             summary: playbookEntry(idea.entry)?.summary ?? null,
             actions: playbookEntry(idea.entry)?.actions ?? [],
           })),
+          checklist,
           unanswered: check.unanswered.map((id) => ({ id, question: question(id) })),
           suggestions: check.suggestions.map((s) => ({ ...s, question: question(s.itemId) })),
           placeScan: check.placeScannedAt
