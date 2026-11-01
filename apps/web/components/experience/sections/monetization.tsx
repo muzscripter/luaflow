@@ -64,6 +64,7 @@ function Monetization() {
   return (
     <SectionPage
       title="Monetization"
+      analyticsGated={tab === 'revenue'}
       description={
         tab === 'revenue'
           ? 'How this game earns Robux, what to fix first, and ideas worth testing.'

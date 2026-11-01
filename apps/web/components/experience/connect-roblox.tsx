@@ -49,7 +49,7 @@ export function ConnectRobloxAction({
   if (row?.state === 'needs_universe') {
     return (
       <Button asChild size={size} variant="primary">
-        <Link href={href('settings')}>Link the Roblox universe</Link>
+        <Link href={href('settings')}>Link the game on Roblox</Link>
       </Button>
     );
   }

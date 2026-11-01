@@ -86,11 +86,20 @@ export function useNextStep(): NextStep | null {
  * One "Next step" bar at the top of every game page: the single most useful thing to do now,
  * with one button. When the step lives on this page, the button is left out.
  */
-export function NextStepBar({ className }: { className?: string }) {
+export function NextStepBar({
+  className,
+  analyticsShownBelow = false,
+}: {
+  className?: string;
+  /** The page shows its own "Roblox analytics aren't connected" card, with the button. */
+  analyticsShownBelow?: boolean;
+}) {
   const step = useNextStep();
   const { href } = useExperience();
   const pathname = usePathname();
   if (!step) return null;
+  // One prompt per page: the card below already says it and holds the connect button.
+  if (analyticsShownBelow && step.id.startsWith('analytics-')) return null;
   const target = step.slug === null ? null : href(step.slug);
   const here = target !== null && pathname === target;
   // A setup step on its own page is already the page's main content.

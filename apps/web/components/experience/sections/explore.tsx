@@ -112,6 +112,7 @@ function Explore() {
   return (
     <SectionPage
       title="Explore"
+      analyticsGated
       description="Pick Roblox metrics and a range; compare them day by day."
       actions={
         <Button asChild variant="secondary" size="sm">
