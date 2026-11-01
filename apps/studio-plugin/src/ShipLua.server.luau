@@ -62,7 +62,7 @@ toggle.ClickableWhenViewportHidden = true
 
 local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 360, 600, 300, 320)
 local widget = plugin:CreateDockWidgetPluginGui("ShipLuaPanel", info)
-widget.Title = "shipLua"
+widget.Title = "shipLua v" .. Config.version
 widget.Name = "ShipLua"
 
 toggle.Click:Connect(function()
@@ -78,90 +78,142 @@ if plugin:GetSetting(SETTING_OPENED) ~= true then
 	widget.Enabled = true
 end
 
--- One chat, like Claude in Studio: a top bar (Agents, the chat's title, settings, New), a quiet
--- line with the game, the messages, and the input bar pinned at the bottom. Signed out, the
--- messages area fills the panel.
-local TOP_HEIGHT = 36
-local CONTEXT_HEIGHT = 20
-local INPUT_HEIGHT = 84
-
+-- One chat, laid out like Claudio's Chat page: the status bar (Agents, the chat's title, settings,
+-- New) on the panel colour, a quiet line with the game, the messages, and the input bar pinned at
+-- the bottom with the mode, the model and the usage ring under it. Signed out, the messages area
+-- fills the panel.
 local root = Instance.new("Frame")
+root.Name = "ChatPage"
 root.Size = UDim2.fromScale(1, 1)
 root.BackgroundColor3 = Ui.C.bg
 root.BorderSizePixel = 0
 root.Parent = widget
 
-local topBar = Instance.new("Frame")
-topBar.Size = UDim2.new(1, 0, 0, TOP_HEIGHT)
-topBar.BackgroundTransparency = 1
-topBar.Parent = root
+local column = Instance.new("Frame")
+column.Name = "Content"
+column.Size = UDim2.fromScale(1, 1)
+column.BackgroundTransparency = 1
+column.Parent = root
 do
 	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
-	layout.Parent = topBar
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	pad.Parent = topBar
+	layout.HorizontalFlex = Enum.UIFlexAlignment.Fill
+	layout.Parent = column
 end
 
+-- Claudio's StatusBar: panel colour, 8 × 6 padding, 6 px gaps. Its children are drawn by
+-- renderTopBar.
+local topBar = Instance.new("Frame")
+topBar.Name = "StatusBar"
+topBar.Size = UDim2.fromScale(1, 0)
+topBar.AutomaticSize = Enum.AutomaticSize.Y
+topBar.BorderSizePixel = 0
+topBar.LayoutOrder = 1
+topBar.Parent = column
+Ui.padding(topBar, 8, 6)
+Ui.hlist(topBar, 6)
+
+-- The game this Studio works on, and what to do when it isn't in shipLua yet, in one line.
+local contextBar = Instance.new("Frame")
+contextBar.Name = "Context"
+contextBar.Size = UDim2.fromScale(1, 0)
+contextBar.AutomaticSize = Enum.AutomaticSize.Y
+contextBar.BackgroundTransparency = 1
+contextBar.LayoutOrder = 2
+contextBar.Parent = column
+Ui.padding(contextBar, 10, 5, 10, 1)
+Ui.hlist(contextBar, 6)
+
+local contextMark = Instance.new("Frame")
+contextMark.Size = UDim2.fromOffset(8, 8)
+contextMark.BackgroundColor3 = Ui.BRAND
+contextMark.BorderSizePixel = 0
+contextMark.LayoutOrder = 1
+contextMark.Parent = contextBar
+Ui.corner(contextMark, 4)
+
 local contextLine = Instance.new("TextLabel")
-contextLine.Position = UDim2.new(0, 10, 0, TOP_HEIGHT)
-contextLine.Size = UDim2.new(1, -20, 0, CONTEXT_HEIGHT)
+contextLine.Size = UDim2.fromOffset(0, 16)
 contextLine.BackgroundTransparency = 1
 contextLine.TextXAlignment = Enum.TextXAlignment.Left
 contextLine.TextTruncate = Enum.TextTruncate.AtEnd
-contextLine.TextSize = 12
-contextLine.Font = Enum.Font.Gotham
+contextLine.TextSize = Ui.SMALL
+contextLine.FontFace = Ui.FONT
 contextLine.Text = ""
-contextLine.Parent = root
+contextLine.LayoutOrder = 2
+contextLine.Parent = contextBar
+Ui.fill(contextLine)
 
+local placeAction = Instance.new("TextButton")
+placeAction.AutomaticSize = Enum.AutomaticSize.X
+placeAction.Size = UDim2.fromOffset(0, 16)
+placeAction.BackgroundTransparency = 1
+placeAction.AutoButtonColor = false
+placeAction.TextSize = Ui.SMALL
+placeAction.FontFace = Ui.MEDIUM
+placeAction.Text = ""
+placeAction.Visible = false
+placeAction.LayoutOrder = 3
+placeAction.Parent = contextBar
+
+-- Claudio's MessageList: the background colour, 8 px padding and gaps.
 local body = Instance.new("ScrollingFrame")
-body.Size = UDim2.fromScale(1, 1)
-body.BackgroundTransparency = 1
+body.Name = "MessageList"
+body.Size = UDim2.fromScale(1, 0)
 body.BorderSizePixel = 0
 body.ScrollBarThickness = 6
-body.ScrollBarImageColor3 = Ui.C.lineStrong
 body.CanvasSize = UDim2.new(0, 0, 0, 0)
 body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 body.ScrollingDirection = Enum.ScrollingDirection.Y
+body.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+body.LayoutOrder = 3
+Ui.fill(body)
 local layout = Instance.new("UIListLayout")
 layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Padding = UDim.new(0, 10)
+layout.Padding = UDim.new(0, 8)
 layout.Parent = body
 local padding = Instance.new("UIPadding")
-padding.PaddingLeft = UDim.new(0, 10)
-padding.PaddingRight = UDim.new(0, 14)
-padding.PaddingTop = UDim.new(0, 10)
-padding.PaddingBottom = UDim.new(0, 12)
+padding.PaddingLeft = UDim.new(0, 8)
+padding.PaddingRight = UDim.new(0, 8)
+padding.PaddingTop = UDim.new(0, 8)
+padding.PaddingBottom = UDim.new(0, 8)
 padding.Parent = body
-body.Parent = root
+body.Parent = column
 
--- The input bar keeps its instances across redraws, so a half-typed message is never lost.
+-- Claudio's InputBar: panel colour, the text box on the input colour with a round send button
+-- pinned to its right, and a row of tools under it. The box keeps its instance across redraws,
+-- so a half-typed message is never lost.
 local inputBar = Instance.new("Frame")
-inputBar.AnchorPoint = Vector2.new(0, 1)
-inputBar.Position = UDim2.fromScale(0, 1)
-inputBar.Size = UDim2.new(1, 0, 0, INPUT_HEIGHT)
-inputBar.BackgroundTransparency = 1
-inputBar.Parent = root
-
-local inputField = Instance.new("Frame")
-inputField.Position = UDim2.new(0, 8, 0, 4)
-inputField.Size = UDim2.new(1, -16, 0, 52)
-inputField.BorderSizePixel = 0
-inputField.Parent = inputBar
+inputBar.Name = "InputBar"
+inputBar.Size = UDim2.fromScale(1, 0)
+inputBar.AutomaticSize = Enum.AutomaticSize.Y
+inputBar.BorderSizePixel = 0
+inputBar.LayoutOrder = 4
+inputBar.Parent = column
+Ui.padding(inputBar, 8, 6, 8, 8)
 do
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0, 6)
-	round.Parent = inputField
+	local stack = Instance.new("UIListLayout")
+	stack.SortOrder = Enum.SortOrder.LayoutOrder
+	stack.HorizontalFlex = Enum.UIFlexAlignment.Fill
+	stack.Padding = UDim.new(0, 6)
+	stack.Parent = inputBar
 end
 
+local inputField = Instance.new("Frame")
+inputField.Name = "Row"
+inputField.Size = UDim2.fromScale(1, 0)
+inputField.AutomaticSize = Enum.AutomaticSize.Y
+inputField.BorderSizePixel = 0
+inputField.LayoutOrder = 2
+inputField.Parent = inputBar
+Ui.corner(inputField, 4)
+Ui.padding(inputField, 8, 5, 5, 5)
+Ui.hlist(inputField, 6, Enum.VerticalAlignment.Bottom)
+
 local inputBox = Instance.new("TextBox")
-inputBox.Position = UDim2.new(0, 10, 0, 6)
-inputBox.Size = UDim2.new(1, -46, 1, -12)
+inputBox.Name = "Draft"
+inputBox.Size = UDim2.fromOffset(0, 20)
+inputBox.AutomaticSize = Enum.AutomaticSize.Y
 inputBox.BackgroundTransparency = 1
 inputBox.ClearTextOnFocus = false
 inputBox.MultiLine = false
@@ -170,131 +222,142 @@ inputBox.TextXAlignment = Enum.TextXAlignment.Left
 inputBox.TextYAlignment = Enum.TextYAlignment.Top
 inputBox.PlaceholderText = "Ask shipLua, or type / for commands"
 inputBox.Text = ""
-inputBox.TextSize = 14
-inputBox.Font = Enum.Font.Gotham
+inputBox.TextSize = Ui.TEXT
+inputBox.FontFace = Ui.FONT
+inputBox.LayoutOrder = 1
 inputBox.Parent = inputField
+Ui.fill(inputBox)
 
 local sendButton = Instance.new("TextButton")
-sendButton.AnchorPoint = Vector2.new(1, 0.5)
-sendButton.Position = UDim2.new(1, -8, 0.5, 0)
-sendButton.Size = UDim2.new(0, 24, 0, 24)
-sendButton.Text = "↑"
-sendButton.TextSize = 14
-sendButton.Font = Enum.Font.GothamBold
+sendButton.Name = "Send"
+sendButton.Size = UDim2.fromOffset(20, 20)
+sendButton.Text = Ui.ICONS.Send
+sendButton.TextSize = 13
+sendButton.FontFace = Ui.ICON_FONT
 sendButton.BorderSizePixel = 0
 sendButton.AutoButtonColor = true
+sendButton.LayoutOrder = 2
 sendButton.Parent = inputField
-do
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = sendButton
-end
+Ui.corner(sendButton, 10)
+local sendStroke = Instance.new("UIStroke")
+sendStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+sendStroke.Parent = sendButton
 
-local inputHint = Instance.new("TextLabel")
-inputHint.Position = UDim2.new(0, 10, 0, 60)
-inputHint.Size = UDim2.new(1, -20, 0, 18)
-inputHint.BackgroundTransparency = 1
-inputHint.TextXAlignment = Enum.TextXAlignment.Left
-inputHint.TextTruncate = Enum.TextTruncate.AtEnd
-inputHint.TextSize = 12
-inputHint.Font = Enum.Font.Gotham
-inputHint.Text = ""
-inputHint.Parent = inputBar
-inputHint.Size = UDim2.new(1, -150, 0, 18)
+-- Under the box: +, the approval mode, then the model and the usage ring on the right. Drawn
+-- by renderTools, because they change with the chat.
+local toolsRow = Instance.new("Frame")
+toolsRow.Name = "Tools"
+toolsRow.Size = UDim2.fromScale(1, 0)
+toolsRow.AutomaticSize = Enum.AutomaticSize.Y
+toolsRow.BackgroundTransparency = 1
+toolsRow.LayoutOrder = 3
+toolsRow.Parent = inputBar
+Ui.hlist(toolsRow, 8)
 
--- Bottom right of the input bar: the model in use (a picker with your own key) and how full
--- the conversation is, as a small ring like Claudio's.
-local usageLabel = Instance.new("TextLabel")
-usageLabel.AnchorPoint = Vector2.new(1, 0)
-usageLabel.Position = UDim2.new(1, -10, 0, 60)
-usageLabel.Size = UDim2.new(0, 46, 0, 18)
-usageLabel.BackgroundTransparency = 1
-usageLabel.TextXAlignment = Enum.TextXAlignment.Right
-usageLabel.TextSize = 12
-usageLabel.Font = Enum.Font.Gotham
-usageLabel.Text = ""
-usageLabel.Parent = inputBar
-
-local modelButton = Instance.new("TextButton")
-modelButton.AnchorPoint = Vector2.new(1, 0)
-modelButton.Position = UDim2.new(1, -58, 0, 60)
-modelButton.Size = UDim2.new(0, 0, 0, 18)
-modelButton.AutomaticSize = Enum.AutomaticSize.X
-modelButton.BackgroundTransparency = 1
-modelButton.TextXAlignment = Enum.TextXAlignment.Right
-modelButton.TextSize = 12
-modelButton.Font = Enum.Font.GothamMedium
-modelButton.Text = ""
-modelButton.Parent = inputBar
-
--- A small list that opens above the input bar: the / commands as you type, or the models.
+-- Claudio's popup menu: it opens above the input bar for the / commands, the modes and the models.
 local popup = Instance.new("Frame")
+popup.Name = "Menu"
 popup.AnchorPoint = Vector2.new(0, 1)
-popup.Position = UDim2.new(0, 8, 1, -(INPUT_HEIGHT - 2))
 popup.Size = UDim2.new(1, -16, 0, 0)
 popup.AutomaticSize = Enum.AutomaticSize.Y
 popup.BorderSizePixel = 0
 popup.Visible = false
-popup.ZIndex = 20
+popup.ZIndex = 40
 popup.Parent = root
 do
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0, 6)
-	round.Parent = popup
+	Ui.corner(popup, 6)
 	local stroke = Instance.new("UIStroke")
 	stroke.Name = "Stroke"
 	stroke.Parent = popup
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = popup
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 4)
-	pad.PaddingBottom = UDim.new(0, 4)
-	pad.Parent = popup
+	local stack = Instance.new("UIListLayout")
+	stack.SortOrder = Enum.SortOrder.LayoutOrder
+	stack.Padding = UDim.new(0, 2)
+	stack.Parent = popup
+	Ui.padding(popup, 4, 4)
 end
+local function placePopup()
+	popup.Position = UDim2.new(0, 8, 1, -(inputBar.AbsoluteSize.Y - 2))
+end
+inputBar:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePopup)
+task.defer(placePopup)
 
-type PopupItem = { label: string, detail: string?, current: boolean?, pick: () -> () }
+type PopupItem = { label: string, detail: string?, current: boolean?, heading: boolean?, pick: () -> () }
 
 local function hidePopup()
 	popup.Visible = false
 	for _, child in popup:GetChildren() do
-		if child:IsA("TextButton") then
+		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
 	end
 end
 
-local function showPopup(items: { PopupItem })
+local function showPopup(items: { PopupItem }, heading: string?)
 	hidePopup()
 	if #items == 0 then
 		return
 	end
+	if heading then
+		local title = Instance.new("TextLabel")
+		title.BackgroundTransparency = 1
+		title.Size = UDim2.fromScale(1, 0)
+		title.AutomaticSize = Enum.AutomaticSize.Y
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Text = heading
+		title.TextSize = Ui.SMALL
+		title.FontFace = Ui.FONT
+		title.TextColor3 = Ui.C.fg2
+		title.LayoutOrder = 0
+		title.ZIndex = 41
+		Ui.padding(title, 8, 2, 8, 2)
+		title.Parent = popup
+	end
 	for index, item in items do
 		local row = Instance.new("TextButton")
 		row.LayoutOrder = index
-		row.Size = UDim2.new(1, 0, 0, 26)
-		row.BackgroundColor3 = Ui.C.surface2
-		row.BackgroundTransparency = if item.current then 0 else 1
-		row.AutoButtonColor = true
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.RichText = true
-		row.TextSize = 12
-		row.Font = Enum.Font.Gotham
-		row.TextColor3 = Ui.C.fg
-		row.TextTruncate = Enum.TextTruncate.AtEnd
-		local detail = if item.detail then "  <font transparency=\"0.4\">" .. item.detail .. "</font>" else ""
-		row.Text = "<b>" .. item.label .. "</b>" .. detail
-		row.ZIndex = 21
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 10)
-		pad.PaddingRight = UDim.new(0, 10)
-		pad.Parent = row
+		row.Size = UDim2.fromScale(1, 0)
+		row.AutomaticSize = Enum.AutomaticSize.Y
+		row.BackgroundColor3 = Ui.C.button
+		row.BackgroundTransparency = 1
+		row.AutoButtonColor = false
+		row.Text = ""
+		row.ZIndex = 41
+		Ui.corner(row, 4)
+		Ui.padding(row, 8, 4)
+		Ui.hlist(row, 6)
+		row.MouseEnter:Connect(function()
+			row.BackgroundTransparency = 0
+		end)
+		row.MouseLeave:Connect(function()
+			row.BackgroundTransparency = 1
+		end)
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromOffset(0, 18)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.RichText = true
+		label.TextSize = Ui.SMALL
+		label.FontFace = Ui.FONT
+		label.TextColor3 = Ui.C.fg
+		local detail = if item.detail then "  <font color=\"#" .. Ui.C.fg2:ToHex() .. "\">" .. item.detail .. "</font>" else ""
+		label.Text = "<font weight=\"medium\">" .. item.label .. "</font>" .. detail
+		label.LayoutOrder = 1
+		label.ZIndex = 42
+		label.Parent = row
+		Ui.fill(label)
+		if item.current then
+			local check = Ui.icon(row, Ui.ICONS.Chosen, Ui.SMALL, Ui.C.brand)
+			check.LayoutOrder = 2
+			check.ZIndex = 42
+		end
 		row.Activated:Connect(function()
 			hidePopup()
 			item.pick()
 		end)
 		row.Parent = popup
 	end
+	placePopup()
 	popup.Visible = true
 end
 
@@ -303,40 +366,48 @@ local function plainText(text: string): string
 	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
 end
 
+-- Claudio's send button: filled in the main colour once there is something to send, otherwise
+-- an outlined circle.
+local function paintSend()
+	local ready = string.find(inputBox.Text, "%S") ~= nil
+	sendButton.BackgroundColor3 = Ui.C.brand
+	sendButton.BackgroundTransparency = if ready then 0 else 1
+	sendButton.TextColor3 = if ready then Ui.C.onBrand else Ui.C.fg2
+	sendStroke.Color = Ui.C.line
+	sendStroke.Transparency = if ready then 1 else 0
+end
+
 -- Colours of the parts that live across redraws; called on start and when the theme changes.
 local function paintChrome()
 	root.BackgroundColor3 = Ui.C.bg
-	body.ScrollBarImageColor3 = Ui.C.lineStrong
+	topBar.BackgroundColor3 = Ui.C.surface
+	body.BackgroundColor3 = Ui.C.bg
+	body.ScrollBarImageColor3 = Ui.C.line
 	contextLine.TextColor3 = Ui.C.fg2
+	placeAction.TextColor3 = Ui.C.brand
+	inputBar.BackgroundColor3 = Ui.C.surface
 	inputField.BackgroundColor3 = Ui.C.input
 	inputBox.TextColor3 = Ui.C.fg
-	inputBox.PlaceholderColor3 = Ui.C.fg3
-	sendButton.BackgroundColor3 = Ui.C.brand
-	sendButton.TextColor3 = Ui.C.onBrand
-	inputHint.TextColor3 = Ui.C.fg2
-	usageLabel.TextColor3 = Ui.C.fg2
-	modelButton.TextColor3 = Ui.C.fg
-	popup.BackgroundColor3 = Ui.C.surface
+	inputBox.PlaceholderColor3 = Ui.C.fg2
+	paintSend()
+	popup.BackgroundColor3 = Ui.C.input
 	local stroke = popup:FindFirstChild("Stroke") :: UIStroke?
 	if stroke then
-		stroke.Color = Ui.C.line
+		stroke.Color = Ui.C.button
 	end
 	hidePopup()
 end
 paintChrome()
+inputBox:GetPropertyChangedSignal("Text"):Connect(paintSend)
 
--- Shows the top bar and input bar only when signed in; signed out the messages fill the panel.
+-- Shows the status bar and input bar only when signed in; signed out the messages fill the panel.
 local function layoutChrome(chat: boolean)
 	topBar.Visible = chat
-	contextLine.Visible = chat
+	contextBar.Visible = chat
 	inputBar.Visible = chat
 	if not chat then
 		hidePopup()
 	end
-	local top = if chat then TOP_HEIGHT + CONTEXT_HEIGHT else 0
-	local bottom = if chat then INPUT_HEIGHT else 0
-	body.Position = UDim2.new(0, 0, 0, top)
-	body.Size = UDim2.new(1, 0, 1, -(top + bottom))
 end
 
 -- ───────────── State ─────────────
@@ -490,25 +561,33 @@ local function reportPlace()
 	end
 end
 
+-- What the context line's "Add ›" opens: one short card. Plugins cannot open a browser, so the
+-- page is a link to copy. Reporting only suggests; a person adds the game on the website.
+local placeOpen = false
 local function renderPlaceStatus()
 	local current = placeStatus
-	if type(current) ~= "table" or current.status == "linked" or current.status == "dismissed" then
+	if not placeOpen or type(current) ~= "table" then
 		return
 	end
-	local card = Ui.card(body, Ui.C.accent)
+	local card = Ui.card(body)
+	local canAdd = link ~= nil and (link.role == "OWNER" or link.role == "ADMIN")
 	if current.status == "proposed" then
-		Ui.text(card, "This game isn't in shipLua yet", { bold = true })
-		Ui.text(card, "We suggested it to your studio. An owner or admin can add it here:", { size = 12, dim = true })
+		if canAdd then
+			Ui.text(card, "Add this game to shipLua", { medium = true })
+			Ui.text(card, "It's waiting in Games on the website. Copy the link, open it and press Add.", { size = 12, dim = true })
+		else
+			Ui.text(card, "Ask an owner to add this game", { medium = true })
+			Ui.text(card, "It's waiting in Games on the website. Send them this link:", { size = 12, dim = true })
+		end
 		Ui.copyable(card, current.reviewUrl or "")
 	elseif current.status == "other_experience" and type(current.project) == "table" then
-		Ui.text(card, "This place belongs to " .. tostring(current.project.name), { bold = true })
+		Ui.text(card, "This place belongs to " .. tostring(current.project.name), { medium = true })
 		Ui.text(card, "Checks from here still go to " .. (link and link.project.name or "the connected experience") .. ". Turn on auto-switch in shipLua Settings, Studio tab, or sign out and connect again.", { size = 12, dim = true })
-	elseif current.status == "switched" and type(current.project) == "table" then
-		Ui.text(card, "Now working on " .. tostring(current.project.name), { bold = true })
-		Ui.text(card, "You opened one of its places, so shipLua switched to it.", { size = 12, dim = true })
 	elseif current.status == "unpublished" then
-		Ui.text(card, "This place isn't published yet", { bold = true })
+		Ui.text(card, "This place isn't published yet", { medium = true })
 		Ui.text(card, "Publish it once (File, Publish to Roblox) and shipLua can add it as its own experience.", { size = 12, dim = true })
+	else
+		card:Destroy()
 	end
 end
 
@@ -1142,7 +1221,10 @@ agent = Agent.new({
 	handlers = agentHandlers,
 	-- A change is waiting: bring the panel up on the Agent tab.
 	onWaiting = function()
-		tab = "agent"
+		-- The change shows as a permission card at the end of the chat.
+		if tab == "agent" then
+			tab = if #assistant.messages > 0 then "assistant" else "home"
+		end
 		widget.Enabled = true
 	end,
 	info = function()
@@ -1442,29 +1524,27 @@ end
 local function renderReport(parent: Instance)
 	local run = report.run
 	local findings = report.findings or {}
-	local summary = Ui.card(parent, if #findings == 0 then Ui.C.ok else nil)
-	if #findings == 0 then
-		Ui.text(summary, "No problems found", { bold = true, size = 15, color = Ui.C.ok })
-	else
-		Ui.text(summary, #findings .. (if #findings == 1 then " problem" else " problems") .. " found", { bold = true, size = 15 })
-		local counts: { [string]: number } = {}
-		for _, finding in findings do
-			counts[finding.severity] = (counts[finding.severity] or 0) + 1
-		end
-		local stats = {}
-		for _, severity in { "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO" } do
-			if counts[severity] then
-				table.insert(stats, {
-					label = string.lower(severity),
-					value = tostring(counts[severity]),
-					color = Ui.SEVERITY_COLORS[severity],
-				})
-			end
-		end
-		Ui.stats(summary, stats)
-	end
 	local scanned = if run.source then run.source.scriptCount else 0
-	Ui.text(summary, scanned .. " scripts checked · " .. run.findingsOpened .. " new · " .. run.findingsResolved .. " fixed since last check", { size = 12, dim = true })
+	-- As in the mockup: tool lines for what was read, then one card with the problems.
+	Ui.step(parent, "Read " .. scanned .. (if scanned == 1 then " script" else " scripts"))
+	Ui.step(parent, run.findingsOpened .. " new · " .. run.findingsResolved .. " fixed since last check")
+	local summary = Ui.card(parent)
+	if #findings == 0 then
+		Ui.text(summary, "No problems found", { medium = true, color = Ui.C.ok })
+	else
+		Ui.text(summary, #findings .. (if #findings == 1 then " problem to fix" else " problems to fix"), { medium = true })
+		for index, finding in findings do
+			if index > 6 then
+				Ui.text(summary, "and " .. (#findings - 6) .. " more below", { size = 12, dim = true })
+				break
+			end
+			local line = Ui.row(summary)
+			Ui.badge(line, finding.severity, Ui.SEVERITY_COLORS[finding.severity])
+			local title = Ui.text(line, finding.title, { size = 12 })
+			title.Size = UDim2.new(1, -80, 0, 0)
+		end
+	end
+	Ui.text(parent, "Read-only: nothing in the place was changed", { size = 12, dim = true })
 
 	if #findings > 0 then
 		Ui.section(parent, "What to fix", "Most serious first. Open a script to jump to the line.")
@@ -1558,57 +1638,58 @@ local function codeBox(parent: Instance, text: string)
 	box.AutomaticSize = Enum.AutomaticSize.Y
 end
 
+-- A suggested fix as Claudio's permission card: the tool line, the edit as a diff, then Allow
+-- (one undo step) or Deny.
 local function renderProposal(parent: Instance, proposal: any)
 	local severity = if proposal.confidence == "high" then "HIGH" elseif proposal.confidence == "medium" then "MEDIUM" else "LOW"
-	local card = Ui.card(parent, Ui.SEVERITY_COLORS[severity])
-	Ui.badge(card, proposal.confidence .. " confidence", Ui.SEVERITY_COLORS[severity])
-	Ui.text(card, proposal.title, { bold = true })
-	Ui.text(card, proposal.why, { size = 13 })
-	Ui.text(card, proposal.scriptPath .. ":" .. proposal.line, { size = 12, dim = true, mono = true })
-	Ui.text(card, "Replace", { size = 11, dim = true })
-	codeBox(card, proposal.find)
-	Ui.text(card, "With", { size = 11, dim = true })
-	codeBox(card, proposal.replace)
+	Ui.step(parent, "Edit " .. proposal.scriptPath .. ":" .. proposal.line)
 	local note = fixNotes[proposal.index]
-	if proposal.decision == "applied" then
-		Ui.notice(card, "success", note or "Applied in Studio. Ctrl+Z undoes it if you have not closed Studio.")
-		return
-	elseif proposal.decision == "dismissed" then
-		Ui.badge(card, "Dismissed")
+	local function diffLines(card: Instance)
+		local lines = {}
+		for text in string.gmatch(proposal.find .. "\n", "(.-)\n") do
+			table.insert(lines, { kind = "-", text = text })
+		end
+		for text in string.gmatch(proposal.replace .. "\n", "(.-)\n") do
+			table.insert(lines, { kind = "+", text = text })
+		end
+		Ui.diff(card, lines)
+	end
+	if proposal.decision == "applied" or proposal.decision == "dismissed" then
+		local card = Ui.card(parent)
+		local head = Ui.row(card)
+		Ui.badge(head, if proposal.decision == "applied" then "Applied" else "Denied", if proposal.decision == "applied" then Ui.C.ok else nil)
+		local title = Ui.text(head, proposal.title, { medium = true })
+		title.Size = UDim2.new(1, -90, 0, 0)
+		if note then
+			Ui.text(card, note, { size = 12, dim = true })
+		end
 		return
 	end
-	if note then
-		Ui.notice(card, "warning", note)
-	end
-	local actions = Ui.row(card)
-	Ui.button(actions, "Open script", function()
-		openFinding(proposal)
-	end, { width = 90 })
-	if fixConfirm == proposal.index then
-		Ui.text(card, "Change " .. proposal.scriptPath .. " now? It is one undo step (Ctrl+Z).", { size = 12, bold = true })
-		local confirm = Ui.row(card)
-		Ui.button(confirm, "Yes, apply", function()
-			fixConfirm = nil
+	local card = Ui.permission(parent, {
+		title = proposal.title,
+		allowLabel = "Allow",
+		onAllow = function()
 			local applied, message = applyProposal(proposal)
 			fixNotes[proposal.index] = message
 			render()
 			if applied then
 				task.spawn(reportDecision, proposal, "applied")
 			end
-		end, { width = 90, primary = true })
-		Ui.button(confirm, "Cancel", function()
-			fixConfirm = nil
-			render()
-		end, { width = 70 })
-	else
-		Ui.button(actions, "Apply…", function()
-			fixConfirm = proposal.index
-			render()
-		end, { width = 70, primary = true })
-		Ui.button(actions, "Dismiss", function()
+		end,
+		onDeny = function()
 			task.spawn(reportDecision, proposal, "dismissed")
-		end, { width = 70 })
+		end,
+	})
+	local tags = Ui.row(card)
+	Ui.badge(tags, proposal.confidence .. " confidence", Ui.SEVERITY_COLORS[severity])
+	Ui.text(card, proposal.why, { size = 12, dim = true })
+	diffLines(card)
+	if note then
+		Ui.notice(card, "warning", note)
 	end
+	Ui.button(card, "Open script", function()
+		openFinding(proposal)
+	end, { small = true })
 end
 
 local function renderFixes(current: Link)
@@ -1826,11 +1907,15 @@ local function modelLabel(id: string): string
 	return string.upper(string.sub(family, 1, 1)) .. string.sub(family, 2) .. " " .. major .. (if minor ~= "" then "." .. minor else "")
 end
 
-modelButton.Activated:Connect(function()
-	if popup.Visible then
-		hidePopup()
-		return
-	end
+-- The approval mode, in the words of the mockup.
+local MODE_WORDS: { [string]: string } = {
+	manual = "Ask before edits",
+	accept_edits = "Accept edits",
+	plan = "Plan only",
+	auto = "Auto",
+}
+
+local function showModels()
 	local items: { PopupItem } = {}
 	for _, model in Assistant.MODELS do
 		table.insert(items, {
@@ -1842,59 +1927,184 @@ modelButton.Activated:Connect(function()
 			end,
 		})
 	end
-	showPopup(items)
+	showPopup(items, "Model")
+end
+
+local function showModes()
+	local items: { PopupItem } = {}
+	for _, mode in Agent.MODES do
+		table.insert(items, {
+			label = MODE_WORDS[mode.id] or mode.label,
+			detail = plainText(mode.detail),
+			current = mode.id == agent.mode,
+			pick = function()
+				agent:setMode(mode.id)
+			end,
+		})
+	end
+	showPopup(items, "When your AI tool changes something")
+end
+
+local function showCommands()
+	local items: { PopupItem } = {}
+	for _, command in COMMANDS do
+		table.insert(items, {
+			label = command.name,
+			detail = plainText(command.detail),
+			pick = function()
+				inputBox.Text = ""
+				open(command.tab)
+			end,
+		})
+	end
+	showPopup(items, "Commands")
+end
+
+-- Whether the open place needs a word in the context line.
+local function renderPlaceLine(current: Link)
+	local status = if type(placeStatus) == "table" then placeStatus.status else nil
+	local canAdd = current.role == "OWNER" or current.role == "ADMIN"
+	local words = nil
+	if status == "proposed" then
+		words = if canAdd then "Not in shipLua yet · Add ›" else "Not in shipLua yet · Ask an owner ›"
+	elseif status == "other_experience" then
+		words = "Another game ›"
+	elseif status == "unpublished" then
+		words = "Not published ›"
+	end
+	placeAction.Visible = words ~= nil
+	placeAction.Text = words or ""
+	if not words then
+		placeOpen = false
+	end
+end
+
+placeAction.Activated:Connect(function()
+	placeOpen = not placeOpen
+	render()
 end)
 
+-- Under the input box (Claudio's Tools row): +, the approval mode, then the model and the usage
+-- ring on the right. The model and ring show with your own key; on shipLua's AI the server picks.
+local function renderTools()
+	Ui.clear(toolsRow)
+	local add = Ui.iconButton(toolsRow, Ui.ICONS.Add, function()
+		if popup.Visible then
+			hidePopup()
+		else
+			showCommands()
+		end
+	end)
+	add.LayoutOrder = 1
+	local mode = Ui.pill(toolsRow, MODE_WORDS[agent.mode] or agent.mode, function()
+		if popup.Visible then
+			hidePopup()
+		else
+			showModes()
+		end
+	end, true)
+	mode.LayoutOrder = 2
+	local spacer = Instance.new("Frame")
+	spacer.BackgroundTransparency = 1
+	spacer.Size = UDim2.new()
+	spacer.LayoutOrder = 3
+	spacer.Parent = toolsRow
+	Ui.fill(spacer)
+	if assistant.key ~= "" then
+		local model = Ui.pill(toolsRow, modelLabel(assistant.model), function()
+			if popup.Visible then
+				hidePopup()
+			else
+				showModels()
+			end
+		end)
+		model.LayoutOrder = 4
+		local share = math.clamp(assistant.usage.context / assistant:window(), 0, 1)
+		local ring = Ui.usageRing(toolsRow, share)
+		ring.LayoutOrder = 5
+		ring.Activated:Connect(function()
+			setError("This chat uses " .. math.floor(share * 100 + 0.5) .. "% of " .. modelLabel(assistant.model) .. "'s context. Press New to start fresh.")
+		end)
+	else
+		local label = Ui.text(toolsRow, "shipLua AI", { size = 12, dim = true })
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.Size = UDim2.new()
+		label.TextWrapped = false
+		label.LayoutOrder = 4
+	end
+end
+
+-- The chat's title, as in Claudio: its first message.
+local function chatTitle(): string
+	for _, entry in assistant.entries do
+		if entry.kind == "user" then
+			return entry.text
+		end
+	end
+	return "Chat"
+end
+
+-- Claudio's StatusBar: Agents (Back while a page is open), the chat's title, settings, New.
 local function renderTopBar(current: Link)
 	Ui.clear(topBar)
+	local paged = tab == "agent" or tab == "settings"
+	local agents = Ui.button(topBar, if paged then "Back" else "Agents", function()
+		open(if paged then (if #assistant.messages > 0 then "assistant" else "home") else "agent")
+	end)
+	agents.LayoutOrder = 1
+	-- Something waits for you (a change to approve, or new lines from an Agent): a small dot.
 	local waiting = agent:waiting() + agentTeam:unreadCount()
-	local agents = Ui.button(topBar, if waiting > 0 then "Agents " .. waiting else "Agents", function()
-		open(if tab == "agent" then "home" else "agent")
-	end, { width = 64, primary = tab == "agent" })
-	agents.TextSize = 13
+	if waiting > 0 and not paged then
+		local dot = Instance.new("Frame")
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.new(1, 7, 0, -2)
+		dot.Size = UDim2.fromOffset(7, 7)
+		dot.BackgroundColor3 = Ui.C.brand
+		dot.BorderSizePixel = 0
+		dot.ZIndex = 3
+		Ui.corner(dot, 4)
+		dot.Parent = agents
+	end
 	local title = Instance.new("TextLabel")
+	title.Name = "Title"
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, -190, 0, 20)
+	title.Size = UDim2.fromScale(0, 0)
+	title.AutomaticSize = Enum.AutomaticSize.Y
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextTruncate = Enum.TextTruncate.AtEnd
-	title.TextSize = 13
-	title.Font = Enum.Font.GothamMedium
+	title.TextSize = Ui.TEXT
+	title.FontFace = Ui.MEDIUM
 	title.TextColor3 = Ui.C.fg
-	title.Text = if SECTIONS[tab] and SECTIONS[tab] ~= "" then SECTIONS[tab] elseif tab == "assistant" then "Chat" else "New chat"
+	title.Text = if tab == "agent" then "Agents"
+		elseif SECTIONS[tab] and SECTIONS[tab] ~= "" then SECTIONS[tab]
+		elseif tab == "assistant" then chatTitle()
+		else "New chat"
 	title.LayoutOrder = 2
 	title.Parent = topBar
-	local settingsButton = Ui.button(topBar, "⚙", function()
+	Ui.fill(title)
+	local gear = Ui.iconButton(topBar, Ui.ICONS.Settings, function()
 		open(if tab == "settings" then "home" else "settings")
-	end, { width = 28 })
-	settingsButton.LayoutOrder = 3
+	end, { active = tab == "settings" })
+	gear.LayoutOrder = 3
 	local newButton = Ui.button(topBar, "New", function()
 		if not assistant.busy then
 			assistant:reset()
 		end
+		agent.allowChat = false
 		answer = nil
 		lastQuestion = nil
 		open("home")
-	end, { width = 52, primary = true })
+	end, { primary = true })
 	newButton.LayoutOrder = 4
-	agents.LayoutOrder = 1
-	contextLine.Text = "● " .. current.project.name .. " · " .. current.org.name .. " · " .. current.user.displayName
-	local ownKey = assistant.key ~= ""
-	inputHint.Text = (if ownKey then "Your key" else "shipLua") .. "  ·  / for commands"
-	modelButton.Visible = ownKey
-	usageLabel.Visible = ownKey
-	if ownKey then
-		modelButton.Text = modelLabel(assistant.model) .. " ▾"
-		local percent = math.clamp(assistant.usage.context / assistant:window(), 0, 1)
-		-- ○ ◔ ◑ ◕ ●: a ring that fills as the conversation fills.
-		local rings = { "○", "◔", "◑", "◕", "●" }
-		usageLabel.Text = rings[math.clamp(math.floor(percent * 4 + 0.5) + 1, 1, 5)] .. " " .. math.floor(percent * 100 + 0.5) .. "%"
-		usageLabel.TextColor3 = if percent >= 0.8 then Ui.C.warn else Ui.C.fg2
-	end
+	contextLine.Text = "Game · " .. current.project.name
+	renderPlaceLine(current)
+	renderTools()
 end
 
+-- The first message of a new chat (the mockup's greeting), with the starters under it.
 local function welcome(current: Link)
-	local reply = Ui.list(body, 6)
-	Ui.text(reply, "Hi " .. current.user.displayName .. ". I can check this place, fix what I find, and set up funnels and A/B tests. What should we do?", { size = 13 })
+	local reply = Ui.list(body, 8)
+	Ui.text(reply, "Hi " .. current.user.displayName .. ". I can check this place, fix what I find, and set up funnels and A/B tests. What should we do?")
 	local chips = Ui.chips(reply)
 	for _, item in { { "Check this place", "check" }, { "Fix problems", "fix" }, { "Set up funnels", "grow" }, { "Draft an A/B test", "tests" }, { "Ask about my game", "ask" } } do
 		Ui.chip(chips, item[1], function()
@@ -1955,6 +2165,8 @@ end
 
 local function renderSettings(current: Link)
 	assistant:renderSettings(body)
+	-- Your own AI tool (Claude Code, Codex, Cursor) through the shipLua CLI, and its history.
+	agent:render(body, Config.siteBase)
 	if current.canReview then
 		local card = Ui.card(body)
 		Ui.text(card, "AI review of scripts", { bold = true })
@@ -1990,17 +2202,27 @@ local function renderHelp()
 	Ui.button(body, "Install help", openHelp)
 end
 
+local renderSection: (current: Link) -> ()
+
 local function renderHome()
 	local current = link :: Link
 	renderTopBar(current)
 	renderPlaceStatus()
+	renderSection(current)
+	-- Changes from your AI tool wait at the end of the chat, as Claudio's permission card.
+	if tab ~= "agent" and tab ~= "settings" then
+		agent:renderWaiting(body)
+	end
+end
+
+renderSection = function(current: Link)
 	if tab == "home" then
 		welcome(current)
 		return
 	end
 	-- The command or chip that opened this section, shown as the person's own message.
 	local said = if tab == "ask" and lastQuestion then lastQuestion elseif tab == "grow" and growTab == "tests" then SECTIONS.tests else SECTIONS[tab]
-	if said and said ~= "" then
+	if said and said ~= "" and tab ~= "settings" and tab ~= "agent" and tab ~= "help" then
 		Ui.bubble(body, "user", said)
 	end
 	if tab == "check" then
@@ -2015,15 +2237,7 @@ local function renderHome()
 			funnels:render(body)
 		end
 	elseif tab == "agent" then
-		if #assistant.messages > 0 then
-			-- A change from the chat brought us here: the chat goes on after it is approved.
-			Ui.button(body, "← Back to the chat", function()
-				tab = "assistant"
-				render()
-			end)
-		end
 		agentTeam:render(body)
-		agent:render(body, Config.siteBase)
 	elseif tab == "assistant" then
 		assistant:render(body, true)
 	elseif tab == "settings" then
@@ -2069,7 +2283,6 @@ render = function()
 	elseif link then
 		renderHome()
 	end
-	Ui.text(body, "shipLua plugin v" .. Config.version, { size = 11, dim = true })
 end
 
 render()
