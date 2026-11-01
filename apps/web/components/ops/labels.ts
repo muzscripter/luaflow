@@ -95,6 +95,7 @@ export const TOOL_STEP: Record<string, [string, string]> = {
   ],
   get_ad_readiness: ['Checking where new players come from', 'Checked where new players come from'],
   get_playbook: ['Looking up Roblox design advice', 'Looked up Roblox design advice'],
+  search_knowledge: ['Checking the Roblox knowledge base', 'Checked the Roblox knowledge base'],
   get_playbook_check: ['Checking what fits this game', 'Checked what fits this game'],
   get_setup_help: ['Finding setup steps', 'Found setup steps'],
   query_analytics: ['Digging into the numbers', 'Dug into the numbers'],

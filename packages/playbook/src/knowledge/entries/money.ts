@@ -1,0 +1,330 @@
+import { define } from './define.js';
+
+export const MONETIZATION = define('monetization', [
+  {
+    id: 'monetization-metric-tree',
+    title: 'Revenue = players × conversion × spend per payer',
+    body: 'Roblox reports revenue alongside conversion (share of daily players who pay), ARPPU (revenue per paying user) and ARPDAU (revenue per daily player, which combines the two). Each needs a different fix: low conversion means the first purchase is hard to make; low ARPPU means payers run out of things worth buying. Roblox notes a high ARPPU with low ARPDAU means revenue depends on a small group.',
+    actions: ['Find which factor fell before changing prices or adding items.'],
+    signals: [
+      'get_period_summary gives revenue, ARPU, ARPPU and conversion; query_analytics can split them by platform or country.',
+    ],
+    tags: ['revenue', 'arppu', 'arpdau', 'arpu', 'conversion', 'paying users', 'metric tree'],
+    metrics: ['DailyRevenue', 'PayingUsersCVR'],
+    sources: ['rbx:production/analytics/monetization'],
+  },
+  {
+    id: 'improve-payer-conversion',
+    title: 'Raising payer conversion',
+    body: 'Roblox’s suggestions: find why conversion is low (prices too high, shop hard to find, unappealing items), offer welcome offers or discounts for first-time buyers, and walk the purchase funnel for confusing steps. The first purchase is the hardest; after it, players buy far more readily.',
+    actions: [
+      'Add a cheap, clearly valuable first-purchase offer shown after the first session.',
+      'Track a shop funnel: open shop, view item, prompt, purchase.',
+    ],
+    tags: ['payer conversion', 'first purchase', 'starter pack', 'welcome offer', 'shop funnel'],
+    metrics: ['PayingUsersCVR'],
+    sources: ['rbx:production/analytics/monetization', 'rbx:production/analytics/funnel-events'],
+  },
+  {
+    id: 'improve-arppu',
+    title: 'Raising spend per payer',
+    body: 'Payers stop spending when there is nothing new worth buying. Roblox recommends a mix of one-time and repeatable purchases (consumables, refills, currency), more variety (expand what already sells best), and seasonal items. Items at many price points let each player find a level they are comfortable with.',
+    actions: [
+      'Look at top sellers and add variants of them.',
+      'Add a repeatable consumable that fits the core loop.',
+      'Add seasonal items with each themed update.',
+    ],
+    tags: ['arppu', 'repeat purchases', 'consumables', 'price points', 'variety'],
+    metrics: ['DailyRevenue'],
+    sources: ['rbx:production/analytics/monetization'],
+  },
+  {
+    id: 'what-to-sell',
+    title: 'Durable vs consumable, enhancement vs expression',
+    body: 'Roblox groups items as durable (used forever, like skins or passes) or consumable (limited uses, like boosts), and by purpose: enhancement (speed, power, tools, access) or expression (skins, emotes, pets). A healthy catalogue mixes both so short-term and long-term players each have something, and every item’s value should be obvious from how it helps play.',
+    actions: [
+      'Map your catalogue on the two axes and fill empty quadrants that fit your game.',
+      'Describe each item honestly and concretely.',
+    ],
+    tags: ['durable', 'consumable', 'enhancement', 'expression', 'cosmetics', 'items'],
+    metrics: ['DailyRevenue', 'PayingUsersCVR'],
+    sources: [
+      'rbx:production/game-design/monetization-foundations',
+      'rbx:production/analytics/monetization',
+    ],
+  },
+  {
+    id: 'shop-design',
+    title: 'A good shop is integrated, contextual and inviting',
+    body: 'Roblox describes the shop as a place players learn the economy: easy to reach and leave without disruption, organised so each item’s value is clear next to alternatives, and pleasant to browse, with new or rotating stock bringing players back. Doors explains what Revives are and why they matter right in the shop.',
+    actions: [
+      'Put the shop one tap from the HUD with an icon that matches your UI.',
+      'Explain what each item does in play, with comparisons.',
+      'Rotate or add stock with each update.',
+    ],
+    tags: ['shop', 'store', 'storefront', 'merchandising', 'shop ui'],
+    metrics: ['PayingUsersCVR', 'DailyRevenue'],
+    sources: ['rbx:production/game-design/monetization-foundations'],
+  },
+  {
+    id: 'contextual-purchases',
+    title: 'Right item, right time',
+    body: 'Contextual purchases are offers outside the shop at the moment they help: pre-play (a pre-run shop before a round, as in Doors), in-play (during an intermission, leaving time for the purchase flow), lobby displays, complementary items (a second pass that pairs with the first, as in Bee Swarm Simulator) and UI cues. Avoid stacking modals and avoid offers on a first-ever loading screen.',
+    actions: [
+      'Find moments of need (out of lives, before a hard run) and offer the relevant item there.',
+      'Prevent more than one offer modal at a time.',
+    ],
+    tags: ['contextual purchase', 'offers', 'pre-run shop', 'impulse', 'upsell', 'bundle'],
+    metrics: ['PayingUsersCVR', 'DailyRevenue'],
+    sources: ['rbx:production/game-design/contextual-purchases'],
+  },
+  {
+    id: 'passes-vs-products',
+    title: 'Passes vs developer products',
+    body: 'On Roblox a pass is a one-time purchase that grants a permanent benefit; a developer product can be bought repeatedly (currency, consumables, revives). Passes suit permanent perks and access; products suit anything used up. Products need receipt processing so a purchase is granted reliably, including when bought from Roblox’s Shop surfaces.',
+    actions: [
+      'Use passes for permanent perks, products for repeatable items.',
+      'Implement ProcessReceipt correctly so purchases are never lost.',
+    ],
+    tags: ['game pass', 'gamepass', 'developer product', 'dev product', 'processreceipt'],
+    metrics: ['DailyRevenue'],
+    sources: ['rbx:production/monetization/shop', 'rbx:production/game-design/season-pass-design'],
+  },
+  {
+    id: 'subscriptions',
+    title: 'Subscriptions on Roblox',
+    body: 'Games can sell monthly subscriptions in Robux (from 49 Robux, regional pricing always on) or local currency (fixed tiers from $2.99 to $14.99, not available in some countries). Creators get 70% of Robux subscriptions; local-currency ones pay 70% in the first month and 100% after, per Roblox’s docs. Subscriptions cannot be tiered against each other, must give the same benefits on every platform, and must not send players to pay elsewhere.',
+    actions: [
+      'Turn an existing VIP pass into a subscription only if the monthly value is clear.',
+      'Deliver promised content on time; trust drives subscriber retention.',
+    ],
+    tags: ['subscription', 'vip', 'membership', 'recurring revenue', 'monthly'],
+    metrics: ['DailyRevenue'],
+    sources: [
+      'rbx:production/monetization/subscriptions',
+      'rbx:production/game-design/subscription-design',
+    ],
+    verify: 'Prices, payout shares and unsupported countries change; check the subscriptions page.',
+  },
+  {
+    id: 'subscription-value',
+    title: 'What makes a subscription worth renewing',
+    body: 'Roblox’s subscription design guide says success rests on obvious value and trust. Good subscriptions are immediately valuable, teach more of the core loop, mix item types, deliver on schedule, match the player’s progression and tie into events. Currency packs, item packs, VIP perks and premium season tracks are common shapes.',
+    actions: [
+      'Price currency packs against your existing one-time packs so the subscription is visibly better value.',
+    ],
+    tags: ['subscription design', 'vip perks', 'currency pack', 'item pack', 'renewal'],
+    metrics: ['DailyRevenue'],
+    sources: ['rbx:production/game-design/subscription-design'],
+  },
+  {
+    id: 'managed-pricing',
+    title: 'Managed pricing: price tests and regional prices',
+    body: 'Roblox’s Managed Pricing combines price optimization (automatic price tests on passes and developer products, which needs roughly 60,000 transactions in the last 30 days and dynamically scripted prices) and regional pricing (prices adjusted to a player’s economic location, between 30% and 100% of the default price). Hard-coded prices in your UI break both; use the dynamic price check tool.',
+    actions: [
+      'Read prices from MarketplaceService instead of hard-coding them.',
+      'Use GetUsersPriceLevelsAsync to stop trade or gift arbitrage between regions.',
+    ],
+    tags: ['managed pricing', 'price optimization', 'regional pricing', 'price test', 'arbitrage'],
+    metrics: ['DailyRevenue', 'PayingUsersCVR'],
+    sources: [
+      'rbx:production/monetization/managed-pricing',
+      'rbx:production/monetization/price-optimization',
+      'rbx:production/monetization/regional-pricing',
+    ],
+    verify: 'The 60,000-transaction bar and the 30%–100% bounds are Roblox settings that change.',
+  },
+  {
+    id: 'price-points-ladder',
+    title: 'Offer a range of price points',
+    body: 'Some players will only ever spend a little; others spend a lot. Roblox recommends items across a wide range of prices so each player finds a comfortable level. A ladder from a cheap first purchase up to premium bundles also anchors value (see psychology).',
+    actions: [
+      'Make sure there is a low-price item worth buying and a premium option, with steps between.',
+    ],
+    tags: ['price ladder', 'price points', 'tiers', 'whales', 'low spenders'],
+    metrics: ['PayingUsersCVR', 'DailyRevenue'],
+    sources: ['rbx:production/analytics/monetization', 'doi:10.1126/science.185.4157.1124'],
+  },
+  {
+    id: 'private-servers',
+    title: 'Private servers',
+    body: 'Private servers let players choose who joins, for friends, events or recording, and can be free or a monthly Robux fee. Roblox warns against pricing them so high they stop friends playing together. Changing the price cancels all active subscriptions, and private servers cannot be combined with paid access. Roblox Plus subscribers get paid private servers free, with the creator earning from their time spent.',
+    actions: ['Keep private servers affordable or free in social games; set the price once.'],
+    tags: ['private server', 'vip server', 'friends', 'subscription'],
+    metrics: ['DailyRevenue', 'ForwardD30Retention'],
+    sources: [
+      'rbx:production/monetization/private-servers',
+      'rbx:production/game-design/design-for-roblox',
+    ],
+    verify: 'Roblox Plus terms and payout rules change; check the private servers page.',
+  },
+  {
+    id: 'rewarded-video-ads',
+    title: 'Rewarded video: earn from players who never buy',
+    body: 'Rewarded video ads give players an in-game reward for watching an ad, which earns from non-payers. Roblox’s optimization guide targets roughly 10–20%+ opt-in, 2–4+ views per viewer and 0.5+ impressions per DAU, with prompts placed at natural pauses or moments of need, consumable repeatable rewards, and the reward shown before the player commits.',
+    actions: [
+      'Offer the ad at a moment of need (out of lives, end of round), not three menus deep.',
+      'Give more than one reward option and allow a few views per session.',
+    ],
+    tags: ['rewarded video', 'ads', 'rv', 'ad revenue', 'non payers', 'opt in'],
+    metrics: ['DailyRevenue'],
+    sources: ['rbx:production/promotion/rewarded-video-optimization'],
+    verify:
+      'Benchmarks and eligibility for rewarded video are Roblox programme details that change.',
+  },
+  {
+    id: 'immersive-ads',
+    title: 'Immersive ads in your world',
+    body: 'Image, video and portal ad units placed in a game earn per viewable impression, per 15-second view of click-to-play video, or per teleport for portals. Eligibility needs a public game, an ID-verified 13+ owner with 2FA, an approved maturity questionnaire and about 2,000 unique visitors a month. Ads must be hidden or replaced for ineligible users.',
+    actions: [
+      'Place ad units where they fit the world (billboards in a city) and never block gameplay.',
+    ],
+    tags: ['immersive ads', 'billboards', 'portal ads', 'ad units', 'publisher'],
+    metrics: ['DailyRevenue'],
+    sources: ['rbx:production/monetization/immersive-ads'],
+    verify: 'Eligibility thresholds and ad formats change; check the immersive ads page.',
+  },
+  {
+    id: 'creator-share',
+    title: 'What a creator keeps',
+    body: 'On Roblox the creator typically receives about 70% of the Robux from in-game sales of passes and developer products, and cash comes out through the Developer Exchange (DevEx) at Roblox’s current rate. Revenue figures in Roblox analytics are in Robux; turning them into money depends on the DevEx rate and eligibility.',
+    actions: ['When talking about earnings in dollars, say which DevEx rate is assumed.'],
+    tags: ['devex', 'creator share', 'payout', '70 percent', 'cash out', 'exchange rate'],
+    metrics: ['DailyRevenue'],
+    sources: [
+      'rbx:production/monetization/developer-exchange',
+      'rbx:production/monetization/subscriptions',
+    ],
+    verify: 'DevEx rates and the creator share change; check the Developer Exchange page.',
+  },
+  {
+    id: 'never-sell-victory',
+    title: 'Sell time, luck and looks, not victory',
+    body: 'Purchases that let a payer simply beat non-payers in competition sour the community and can push free players, who make the servers fun, away. Roblox’s premium guidance warns against giving paying members a tactical advantage others cannot compete with. Selling convenience, cosmetics, access and bounded boosts keeps competition fair.',
+    actions: [
+      'Review every paid item that touches PvP; cap or separate its effect in competitive modes.',
+    ],
+    signals: ['"Pay to win" in feedback themes (get_player_feedback) is a direct warning.'],
+    tags: ['pay to win', 'p2w', 'fairness', 'competitive', 'premium advantage'],
+    genres: ['shooter', 'battlegrounds', 'sports-racing', 'strategy', 'tower-defense'],
+    metrics: ['ForwardD30Retention', 'PayingUsersCVR'],
+    sources: ['rbx:production/monetization/engagement-based-payouts'],
+  },
+  {
+    id: 'roblox-shop-surface',
+    title: 'Roblox Shop surfaces your items',
+    body: 'Roblox’s Shop shows a game’s passes and listed developer products in a personalised view, through the in-game menu and an optional global Shop button, and may surface items outside the game. Roblox ranks items using platform and game signals. Purchases use the game’s normal purchase handling, so ProcessReceipt must work.',
+    actions: [
+      'Enable the global Shop button and check item categories in Creator Hub.',
+      'Unlist developer products that only make sense in context.',
+    ],
+    tags: ['roblox shop', 'shop button', 'item catalog', 'discoverability'],
+    metrics: ['PayingUsersCVR'],
+    sources: ['rbx:production/monetization/shop'],
+    verify: 'Shop is a newer Roblox feature; behaviour and defaults may change.',
+  },
+  {
+    id: 'monetize-from-start',
+    title: 'Plan monetization early',
+    body: 'Roblox advises thinking about monetization from the start (what players would spend on and why), because bolting it on after launch is harder and can feel like a betrayal to existing players. Planning early also shapes systems that support future items (variants, slots, cosmetics).',
+    actions: ['Before launch, list three things players would gladly pay for that fit the game.'],
+    tags: ['monetization strategy', 'launch', 'planning'],
+    metrics: ['DailyRevenue'],
+    sources: ['rbx:production/analytics/monetization'],
+  },
+]);
+
+export const ECONOMY = define('economy', [
+  {
+    id: 'sources-and-sinks',
+    title: 'Sources and sinks should roughly balance',
+    body: 'Every currency enters through sources (gameplay, rewards, purchases) and leaves through sinks (upgrades, items, fees). Roblox’s economy dashboard advice: total sources minus sinks should stay near zero; if the net keeps growing, add sinks. Growing wallets, especially among payers, mean currency is losing value and purchases will slow.',
+    actions: [
+      'Log every source and sink with a transaction type.',
+      'Add sinks (upgrades, cosmetics, fees) when average wallets climb.',
+    ],
+    signals: [
+      'Roblox Economy events dashboard shows sources, sinks and average wallet balance; shipLua SDK events can do the same with query_analytics.',
+    ],
+    tags: ['economy', 'sources', 'sinks', 'inflation', 'wallet balance', 'currency'],
+    metrics: ['DailyRevenue'],
+    sources: [
+      'rbx:production/analytics/economy-events',
+      'rbx:production/game-design/balance-virtual-economies',
+    ],
+  },
+  {
+    id: 'expected-value',
+    title: 'Use expected value before adding rewards',
+    body: 'Expected value is each outcome’s value times its chance, summed. Roblox’s fishing example: 70% for 10 gold, 20% for 20, 10% for 30 gives 14 gold per cast. Running the same sum with an event item added shows how much extra currency an event will print, before it ships.',
+    actions: [
+      'Keep a spreadsheet of EV per action and per day; recompute it for every event or drop-rate change.',
+    ],
+    tags: ['expected value', 'ev', 'drop rates', 'math', 'event rewards'],
+    sources: ['rbx:production/game-design/balance-virtual-economies'],
+  },
+  {
+    id: 'event-currency',
+    title: 'Give events their own currency',
+    body: 'Roblox calls a separate event currency, spent only in an event shop, the safest way to protect the main economy. Events otherwise flood the main currency: players stop buying it and revenue drops after the event, as in Roblox’s Golden Salmon example.',
+    actions: [
+      'Pay event rewards in an event-only currency that expires or converts at a fixed cap.',
+    ],
+    signals: [
+      'Main-currency purchases falling after an event while earned currency spiked during it.',
+    ],
+    tags: ['event currency', 'event shop', 'tokens', 'inflation', 'economy protection'],
+    metrics: ['DailyRevenue'],
+    sources: ['rbx:production/game-design/balance-virtual-economies'],
+  },
+  {
+    id: 'track-economy-data',
+    title: 'What economy data to track',
+    body: 'Roblox lists: who buys what, which actions earn currency, earned vs purchased currency, whether purchases use earned or bought currency, when and which items get used, and how often features are used. Without this, balancing an event is guesswork.',
+    actions: ['Add server-side events for each of these before the next event.'],
+    tags: ['economy tracking', 'telemetry', 'item usage', 'analytics events'],
+    sources: [
+      'rbx:production/game-design/balance-virtual-economies',
+      'rbx:production/analytics/economy-events',
+    ],
+  },
+  {
+    id: 'hard-and-soft-currency',
+    title: 'Hard vs soft currency',
+    body: 'Soft currency is earned through play; hard currency is mainly bought with Robux. Keeping them separate lets the game reward play generously without devaluing what players pay for. Any random outcome bought with hard currency counts as a paid random item under Roblox rules.',
+    actions: [
+      'Define which items cost which currency, and keep hard-currency earn rates small and deliberate.',
+    ],
+    tags: ['hard currency', 'soft currency', 'premium currency', 'gems', 'coins'],
+    sources: [
+      'rbx:production/game-design/monetization-foundations',
+      'rbx:production/monetization/paid-random-items',
+    ],
+  },
+  {
+    id: 'trading-economies',
+    title: 'Trading economies need guardrails',
+    body: 'Player trading adds social depth and long-term value (Adopt Me and many pet games are built on it) but invites scams, duplication exploits and price arbitrage. Roblox requires respecting IsPaidItemTradingAllowed for regions where trading paid items is not allowed, and offers price levels to manage gifts across regional prices.',
+    actions: [
+      'Use a two-sided confirm screen with item values visible.',
+      'Respect PolicyService trading flags and log trades server-side to catch duplication.',
+    ],
+    tags: ['trading', 'trade', 'scams', 'duplication', 'dupe', 'arbitrage'],
+    genres: ['pet-collection', 'simulator', 'roleplay'],
+    sources: [
+      'rbx:production/monetization/paid-random-items',
+      'rbx:production/monetization/regional-pricing',
+    ],
+  },
+  {
+    id: 'currency-pack-pricing',
+    title: 'Pricing currency against play time',
+    body: 'A simple way to price soft currency packs: estimate how much play earns the equivalent of one Robux of currency, then make larger packs better value per unit. Roblox’s subscription guide uses the same approach for monthly currency packs, comparing new packs with existing ones.',
+    actions: [
+      'Write down currency per minute of play and price packs so they save meaningful time without trivialising play.',
+    ],
+    tags: ['currency pack', 'pricing', 'value per robux', 'exchange rate'],
+    metrics: ['DailyRevenue'],
+    sources: ['rbx:production/game-design/subscription-design'],
+  },
+]);

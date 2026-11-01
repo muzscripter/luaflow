@@ -77,6 +77,10 @@ import {
 import { assertGame, type MembershipContext } from '@luaflow/orgs';
 import {
   GAME_TRAITS,
+  KNOWLEDGE_DOMAIN_IDS,
+  KNOWLEDGE_DOMAINS,
+  KNOWLEDGE_GENRES,
+  KNOWLEDGE_NOTE,
   PLAYBOOK_CHECKLIST,
   PLAYBOOK_ETHICS,
   PLAYBOOK_NOTE,
@@ -84,9 +88,12 @@ import {
   PLAYBOOK_TOPIC_IDS,
   RETENTION_BARS,
   entryNeeds,
+  knowledgeRef,
   playbookEntry,
   playbookRef,
+  searchKnowledge,
   searchPlaybook,
+  sourceUrl,
 } from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
 import { docTools, type McpDocs } from './doc-tools.js';
@@ -1153,6 +1160,52 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
             moves: entry.levers,
             onlyFitsGamesWith: entryNeeds(entry.id) ?? null,
             example: entry.example ?? null,
+            verifyFirst: entry.verify ?? null,
+          })),
+        });
+      },
+    },
+    {
+      name: 'search_knowledge',
+      title: 'Roblox knowledge base',
+      description: `What a professional Roblox game analyst knows, as short entries with sources: player psychology, core loops, onboarding, progression, retention, LiveOps, monetization and pricing, economy balance, social and virality, discovery and the recommendation algorithm, ads and thumbnails, metric definitions, why numbers move (a competitor launch, genre trend, season, Roblox outage or algorithm change versus a bad update, ended event or broken funnel), audience and demographic shifts, performance, A/B tests, UI, Roblox rules, and notes per genre. Use it for "why did players drop?", "is our audience shifting?", "what should we try?" questions, then check the game's own data with the tools named in each entry's signals before concluding. Search by words; filter by domain (${KNOWLEDGE_DOMAIN_IDS.join(', ')}), genre (${KNOWLEDGE_GENRES.join(', ')}) or a Roblox metric. ${KNOWLEDGE_NOTE} Cite the source links, say entries are general guidance, and treat items with verifyFirst as possibly out of date. ${PLAYBOOK_FIT} ${PLAYBOOK_ETHICS}`,
+      input: z
+        .object({
+          query: z.string().trim().max(300).optional(),
+          domain: z.enum(KNOWLEDGE_DOMAIN_IDS).optional(),
+          genre: z.enum(KNOWLEDGE_GENRES).optional(),
+          metric: InsightMetricIdSchema.optional(),
+          limit: z.number().int().min(1).max(15).optional(),
+        })
+        .strict(),
+      action: 'project.read',
+      run: (_caller, args) => {
+        const { query, domain, genre, metric, limit } = args as {
+          query?: string;
+          domain?: (typeof KNOWLEDGE_DOMAIN_IDS)[number];
+          genre?: (typeof KNOWLEDGE_GENRES)[number];
+          metric?: z.infer<typeof InsightMetricIdSchema>;
+          limit?: number;
+        };
+        const filtered = Boolean(query || domain || genre || metric);
+        const hits = filtered
+          ? searchKnowledge({ query, domain, genre, metric, limit: limit ?? 6 })
+          : [];
+        return Promise.resolve({
+          noMatch: filtered && hits.length === 0,
+          note: KNOWLEDGE_NOTE,
+          ethics: PLAYBOOK_ETHICS,
+          domains: hits.length ? undefined : KNOWLEDGE_DOMAINS,
+          entries: hits.map(({ entry }) => ({
+            ref: knowledgeRef(entry.id),
+            domain: entry.domain,
+            title: entry.title,
+            body: entry.body,
+            actions: entry.actions ?? [],
+            checkInData: entry.signals ?? [],
+            genres: entry.genres ?? null,
+            moves: entry.metrics ?? [],
+            sources: entry.sources.map(sourceUrl),
             verifyFirst: entry.verify ?? null,
           })),
         });
