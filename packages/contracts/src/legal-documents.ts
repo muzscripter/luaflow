@@ -71,7 +71,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         ul(
           'Each player is stored as a pseudonymous key: a keyed hash of their Roblox user ID that is different in every experience. We never store the raw Roblox user ID, username or display name, so the same player cannot be linked across games through shipLua.',
           'Along with that key we store the event names and properties the developer chooses to send (up to 20 per event), purchases, the player’s platform (such as desktop or mobile) and two-letter country code, and the place, version and a hashed server ID.',
-          'Raw events are deleted after 90 days. Daily totals are kept while the experience exists in shipLua.',
+          'While a workspace is open, raw events are deleted after 90 days. Daily totals are kept while the experience exists in shipLua.',
           'Players can send feedback through a form the developer adds. The note is stored with a short pseudonymous code, names of players in the server are replaced before it is sent, and it is deleted after 30 days by default (the developer can choose 7 to 365 days).',
         ),
         p(
@@ -536,7 +536,7 @@ export const DATA_USE_POLICY: LegalDocument = {
         ul(
           'shipLua processes player data from the SDK and feedback form only for the developer who installed it, to show that developer their analytics.',
           'Players are pseudonymous: a keyed hash of the Roblox user ID that differs per experience. Raw Roblox IDs and names are not stored.',
-          'Raw events are deleted after 90 days. Player feedback is deleted after 30 days by default, or on the schedule the developer sets (7 to 365 days).',
+          'While a workspace is open, raw events are deleted after 90 days and player feedback after 30 days by default, or on the schedule the developer sets (7 to 365 days).',
           'We never use player data for advertising, to profile individual players, or for any other customer.',
         ),
       ],

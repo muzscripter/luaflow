@@ -121,7 +121,7 @@ $$,
   '0196a8c0-4000-7000-8000-00000000a006',
   'DATA_USE',
   '2026-11-01.2',
-  'd9515ff43aaff1edbf13d06c7d47d3dd5b640c29354281ca97c15d0a374e1f02',
+  '966f9e37f508a80b4e9f0d86253d11a8ce8287c7f2f14e5d85f1b9fe9ad9c2e5',
   'Data Use Policy',
   $$# Data Use Policy
 
@@ -147,7 +147,7 @@ We do not sell your data, share it for advertising, or show it to other studios.
 
 - shipLua processes player data from the SDK and feedback form only for the developer who installed it, to show that developer their analytics.
 - Players are pseudonymous: a keyed hash of the Roblox user ID that differs per experience. Raw Roblox IDs and names are not stored.
-- Raw events are deleted after 90 days. Player feedback is deleted after 30 days by default, or on the schedule the developer sets (7 to 365 days).
+- While a workspace is open, raw events are deleted after 90 days and player feedback after 30 days by default, or on the schedule the developer sets (7 to 365 days).
 - We never use player data for advertising, to profile individual players, or for any other customer.
 
 ## Processing terms for player data
