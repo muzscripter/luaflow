@@ -23,19 +23,10 @@ export const withMargin = (text: string) =>
         .join('\n')
     : text;
 
-let sink: ((text: string) => void) | null = null;
-
-/** Sends everything people read to a full-window layout instead of plain stdout. */
-export function setSink(value: ((text: string) => void) | null): void {
-  sink = value;
-}
-
 export function say(text = ''): void {
-  if (sink) sink(withMargin(text));
-  else (protocolOnStdout ? process.stderr : process.stdout).write(`${withMargin(text)}\n`);
+  (protocolOnStdout ? process.stderr : process.stdout).write(`${withMargin(text)}\n`);
 }
 
 export function warn(text: string): void {
-  if (sink) sink(withMargin(text));
-  else process.stderr.write(`${withMargin(text)}\n`);
+  process.stderr.write(`${withMargin(text)}\n`);
 }
