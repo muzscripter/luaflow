@@ -223,7 +223,7 @@ function TasksView() {
               onChange={(event) => setParam('experience', event.target.value || null)}
               className="lg:w-44"
             >
-              <option value="">All experiences</option>
+              <option value="">All games</option>
               {lookups.projects.map((project) => (
                 <option key={project.id} value={project.id}>
                   {project.name}

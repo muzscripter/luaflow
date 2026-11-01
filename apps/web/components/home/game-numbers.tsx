@@ -114,7 +114,7 @@ export function GamesCard({ projects }: { projects: ProjectDto[] }) {
   return (
     <Section
       title="Games"
-      action={<SectionLink href={href('/experiences')}>All experiences</SectionLink>}
+      action={<SectionLink href={href('/experiences')}>All games</SectionLink>}
       flush
     >
       <div className="hidden md:block">

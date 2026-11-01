@@ -402,7 +402,7 @@ function GameNav({
   );
   return (
     <nav
-      aria-label="Experience"
+      aria-label="Game"
       className={cn(
         'scrollbar-thin min-h-0 flex-1 overflow-y-auto pt-2 pb-4',
         rail ? 'px-2' : 'px-2.5',
@@ -436,7 +436,7 @@ function GameNav({
             >
               {icon}
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
-                {project?.name ?? 'Experience'}
+                {project?.name ?? 'Game'}
               </span>
             </Link>
           )}
@@ -536,7 +536,7 @@ function WhatsNewDot() {
   );
 }
 
-/** Each experience by name. Opening one swaps this menu for that game's own menu. */
+/** Each game by name. Opening one swaps this menu for that game's own menu. */
 function ExperiencesNav({
   onNavigate,
   rail,
@@ -549,7 +549,7 @@ function ExperiencesNav({
   const projects = (useProjects(org.id).data ?? []).filter((p) => p.status === 'ACTIVE');
   const all = href('/experiences');
   return (
-    <Group id="Experiences" label="Experiences" rail={rail}>
+    <Group id="Experiences" label="Games" rail={rail}>
       {projects.map((project) => {
         const target = href(`/experiences/${project.id}`);
         return (
@@ -575,7 +575,7 @@ function ExperiencesNav({
       <li>
         <SideLink
           href={projects.length === 0 ? href('/experiences') : all}
-          label={projects.length === 0 ? 'Add a game' : 'All experiences'}
+          label={projects.length === 0 ? 'Add a game' : 'All games'}
           icon={
             projects.length === 0 ? (
               <Plus aria-hidden className="size-4 shrink-0" />

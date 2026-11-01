@@ -232,7 +232,7 @@ function UniverseStep({ onDone }: { onDone: () => void }) {
       });
       await queryClient.invalidateQueries({ queryKey: keys.projects(org.id) });
       onDone();
-      toast.success('Experience created', project.name);
+      toast.success('Game added', project.name);
       router.push(href(`/experiences/${project.id}`));
     } catch (caught) {
       if (caught instanceof ApiError) {
