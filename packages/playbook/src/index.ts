@@ -56,3 +56,16 @@ export {
   type ExperimentIdea,
   type ExperimentTemplate,
 } from './experiments.js';
+export {
+  DEFAULT_VALUATION,
+  DEVEX_RATE_CHECKED,
+  DEVEX_USD_PER_ROBUX,
+  TREND_CAP,
+  VALUATION_MIN_DAYS,
+  VALUATION_WINDOW_DAYS,
+  valueGame,
+  type RevenueDay,
+  type Scenario,
+  type Valuation,
+  type ValuationAssumptions,
+} from './valuation.js';
