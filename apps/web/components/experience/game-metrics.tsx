@@ -49,6 +49,8 @@ import { useReleases } from '@/lib/work';
 import { useEvents } from '@/lib/liveops';
 import { useExperiments } from '@/lib/experimentation';
 import { chartMarkers } from '@/lib/chart-markers';
+import { PinToHome } from '@/components/home/pin-toggle';
+import { useMemberLayout, useUpdateLayout } from '@/lib/member-layout';
 import { useExperience } from './experience-context';
 import { MetricMeaningTip } from '@/components/learn/metric-meaning';
 import { AccessDetail } from '@/components/insights/access';
@@ -401,6 +403,7 @@ export function MetricTrend({
   height?: number;
 }) {
   const { metric } = useGameInsights();
+  const { project } = useExperience();
   const { range, compare: comparable, overlay } = useMetricWindow();
   const markers = useReleaseMarkers();
   const shown = metrics.map(metric).filter((m): m is InsightMetricDto => Boolean(m));
@@ -432,14 +435,16 @@ export function MetricTrend({
       title={title ?? first.label}
       subtitle={subtitle ?? (single ? first.description : undefined)}
       toolbar={
-        comparable && single ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {toolbar}
-            <CompareToggle />
-          </div>
-        ) : (
-          toolbar
-        )
+        <div className="flex flex-wrap items-center gap-2">
+          {toolbar}
+          {comparable && single ? <CompareToggle /> : null}
+          {single ? (
+            <PinToHome
+              pin={{ kind: 'metric', projectId: project.id, metric: first.metric }}
+              label={first.label}
+            />
+          ) : null}
+        </div>
       }
       legend={[
         ...series.map((s) => ({ label: s.label })),
@@ -475,9 +480,21 @@ export function GameFilterBar({ right }: { right?: ReactNode }) {
 
 /** Filters in the URL for a game page; Suspense because they read the search params. */
 export function GameFilters({ children }: { children: ReactNode }) {
+  const { org, csrfToken } = useOrg();
+  const layout = useMemberLayout(org.id);
+  const save = useUpdateLayout(org.id, csrfToken);
+  // One range for every game page, remembered per person: set it once and every page follows.
+  const remembered = layout.data?.range ?? '28d';
   return (
     <Suspense>
-      <DashboardFiltersProvider defaultRange="28d">{children}</DashboardFiltersProvider>
+      <DashboardFiltersProvider
+        defaultRange={remembered}
+        onRangeChange={(range) => {
+          if (range !== remembered) save.mutate({ range });
+        }}
+      >
+        {children}
+      </DashboardFiltersProvider>
     </Suspense>
   );
 }

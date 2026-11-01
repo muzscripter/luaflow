@@ -47,6 +47,7 @@ export * from './update-planner.js';
 export * from './game-feedback.js';
 export * from './game-memory.js';
 export * from './game-goals.js';
+export * from './member-layout.js';
 export * from './experimentation.js';
 export * from './segment-from-funnel.js';
 export * from './market.js';

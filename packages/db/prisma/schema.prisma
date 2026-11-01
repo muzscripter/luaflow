@@ -67,6 +67,7 @@ model User {
   marketLists       MarketList[]
   marketAlerts      MarketAlert[]
   studioPreferences StudioPreference[]
+  memberLayouts     MemberLayout[]
   gameAccessLimits  GameAccessLimit[]
   projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
   inboxMessages     InboxMessage[]
@@ -369,6 +370,7 @@ model Organization {
   marketLists       MarketList[]
   marketAlerts      MarketAlert[]
   studioPreferences StudioPreference[]
+  memberLayouts     MemberLayout[]
   gameAccessLimits  GameAccessLimit[]
   projectMembers    ProjectMember[]
   docs              Doc[]
@@ -2862,6 +2864,26 @@ model MemberPreference {
 }
 
 /// A member's Roblox Studio plugin settings in one studio. A row exists only once changed.
+/// One member's own layout in one studio: Home pins, familiarity with Roblox analytics (plain or
+/// technical words), density and the date range game pages open on.
+model MemberLayout {
+  orgId            String    @map("org_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  /// [{kind:'metric',projectId,metric} | {kind:'agent',agentId}], checked on write and on read.
+  homePins         Json      @default("[]") @map("home_pins")
+  familiarity      String?   @db.VarChar(8)
+  familiarityAsked Boolean   @default(false) @map("familiarity_asked")
+  density          String    @default("roomy") @db.VarChar(8)
+  range            String?   @db.VarChar(4)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("member_layouts")
+}
+
 model StudioPreference {
   orgId      String   @map("org_id") @db.Uuid
   userId     String   @map("user_id") @db.Uuid

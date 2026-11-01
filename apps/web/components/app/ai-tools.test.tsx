@@ -78,6 +78,7 @@ vi.mock('@/components/settings/notification-settings', () => ({
 vi.mock('@/components/settings/delete-account', () => ({ DeleteAccount: () => null }));
 vi.mock('@/components/settings/account-credentials', () => ({ AccountCredentials: () => null }));
 vi.mock('@/components/settings/profile-settings', () => ({ ProfileSettings: () => null }));
+vi.mock('@/components/settings/display-settings', () => ({ DisplaySettings: () => null }));
 vi.mock('@/lib/queries', () => ({ keys: {}, useSessions: vi.fn() }));
 
 it('shows setup without opening a remembered folded panel or Advanced', () => {

@@ -1091,3 +1091,11 @@ html[data-theme='light'] .app-panel {
 .app-panel th.sticky {
   background-color: var(--color-bg);
 }
+
+/* Compact mode (per person, Settings): a tighter spacing scale on big screens only, so phones
+   keep their 44px tap targets. */
+@media (min-width: 1024px) {
+  :root[data-density='compact'] {
+    --spacing: 0.2rem;
+  }
+}

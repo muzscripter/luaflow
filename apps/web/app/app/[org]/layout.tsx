@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from 'react';
 import { FullPageLoading } from '@/components/app/auth-gate';
 import { OrgProvider } from '@/components/app/org-context';
 import { AppShell } from '@/components/app/shell';
+import { DensityEffect } from '@/components/app/density-effect';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { GatedQueryClient } from '@/lib/gated-query-client';
@@ -93,6 +94,7 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
   }
   return (
     <OrgProvider org={membership.org} role={membership.role} csrfToken={me.data.csrfToken}>
+      <DensityEffect />
       <AppShell>{children}</AppShell>
     </OrgProvider>
   );

@@ -37,6 +37,7 @@ import { NotificationSettings } from '@/components/settings/notification-setting
 import { AccountCredentials } from '@/components/settings/account-credentials';
 import { DeleteAccount } from '@/components/settings/delete-account';
 import { ProfileSettings } from '@/components/settings/profile-settings';
+import { DisplaySettings } from '@/components/settings/display-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { keys, useSessions } from '@/lib/queries';
@@ -102,6 +103,7 @@ function SettingsView() {
           {tab === 'account' ? (
             <>
               <ProfileSettings />
+              <DisplaySettings />
               <DeleteAccount />
             </>
           ) : null}

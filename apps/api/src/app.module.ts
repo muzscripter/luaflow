@@ -102,7 +102,7 @@ import {
 } from '@luaflow/projects';
 import { AgentTokenService, CliLoginService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
-import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
+import { DocsService, LibraryService, MemberLayoutService, ProfileService } from '@luaflow/library';
 import { InboxService, TrustService, postInboxNotice } from '@luaflow/trust';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
 import { FundingService } from '@luaflow/funding';
@@ -176,6 +176,7 @@ import {
   ACCESS,
   REFERRALS,
   LIBRARY,
+  MEMBER_LAYOUT,
   PROFILE,
   DOCS,
   MCP,
@@ -1425,6 +1426,11 @@ class CoreModule {
             new AnomaliesService(deps.db, orgs, deps.clock ? { clock: deps.clock } : {}),
         },
         {
+          provide: MEMBER_LAYOUT,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new MemberLayoutService(deps.db, orgs),
+        },
+        {
           provide: LIBRARY,
           inject: [ORGS, AGENTS],
           useFactory: (orgs: OrgsService, agents: AgentsService) =>
@@ -1496,6 +1502,7 @@ class CoreModule {
         ACCESS,
         REFERRALS,
         LIBRARY,
+        MEMBER_LAYOUT,
         PROFILE,
         DOCS,
         MCP,
