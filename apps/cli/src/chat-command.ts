@@ -3,6 +3,14 @@ import { makeAlerts } from './alerts.js';
 import { doctorText, runDoctor, type DoctorDeps } from './doctor.js';
 import { addHistory, fromInput, NEWLINE_MARK, readHistory, searchHistory } from './history.js';
 import { pickChoice } from './menu.js';
+import {
+  loadScriptIndex,
+  mentionAt,
+  mentionComplete,
+  mentionLines,
+  mentionNote,
+  mentionsIn,
+} from './mentions.js';
 import { addNote, findNotes, notesPrompt, NOTES_FILE } from './project-notes.js';
 import { restartSelf } from './restart.js';
 import { SessionCost } from './session-cost.js';
@@ -28,12 +36,36 @@ import type { LocalTool } from './mcp-stdio.js';
 import { currentMargin, say, setMargin, setRecorder, setWrap, warn, withMargin } from './output.js';
 import { RemoteError, type Remote } from './remote.js';
 import { listSessions, loadSession, newSessionId, saveSession } from './sessions.js';
-import { completer, helpLines, menuLines, resolveSlash, whyPrompt } from './slash.js';
-import { UndoStack, type Gate } from './staging.js';
+import {
+  completer,
+  helpLines,
+  menuLines,
+  logText,
+  playtestPrompt,
+  playtestSeconds,
+  resolveSlash,
+  whyPrompt,
+} from './slash.js';
+import {
+  checkpointLabel,
+  UndoStack,
+  type Checkpoint,
+  type Decision,
+  type Gate,
+  type Part,
+  type PartChoice,
+  type Preview,
+} from './staging.js';
+import { editorCommand, editText } from './editor.js';
+import { lineDiff } from './edits.js';
 import { STUDIO_MCP_PREFIX } from './studio-mcp.js';
 import { PLUGIN_TOOL_NAMES } from './studio-tools.js';
 import {
+  approvalHint,
   approvalQuestion,
+  partHint,
+  partQuestion,
+  readPart,
   banner,
   bannerDetail,
   answerLines,
@@ -152,11 +184,14 @@ export async function chatCommand(
 ): Promise<number> {
   const paint = makePaint(view.fancy && view.colour !== false);
   const status = await remote.aiStatus();
+  const mentionIndex: MentionIndex = { paths: null, loadedAt: 0, loading: false };
   const rl = interactive
     ? createInterface({
         input: process.stdin,
         output: process.stdout,
-        completer,
+        // Tab completes "@script" names, then "/" commands.
+        completer: (line: string) =>
+          mentionComplete(line, mentionIndex.paths ?? []) ?? completer(line),
         // ↑/↓ and Ctrl+R reach back into earlier sessions too.
         history: readHistory(config.home),
         historySize: 200,
@@ -165,7 +200,18 @@ export async function chatCommand(
     : null;
   const cleanups: (() => void)[] = [];
   try {
-    return await chatLoop({ config, remote, bridge, question, rl, view, paint, status, cleanups });
+    return await chatLoop({
+      config,
+      remote,
+      bridge,
+      question,
+      rl,
+      view,
+      paint,
+      status,
+      cleanups,
+      mentionIndex,
+    });
   } finally {
     for (const cleanup of cleanups) cleanup();
     rl?.close();
@@ -174,7 +220,15 @@ export async function chatCommand(
   }
 }
 
+/** The open place's script paths for "@", read when "@" is first typed and again after 2 min. */
+interface MentionIndex {
+  paths: string[] | null;
+  loadedAt: number;
+  loading: boolean;
+}
+
 async function chatLoop(input: {
+  mentionIndex: MentionIndex;
   config: CliConfig;
   remote: Remote;
   bridge: ChatBridge;
@@ -427,11 +481,30 @@ async function chatLoop(input: {
 
   // Under the input line: the rule, the "/" menu while the line starts with "/", the status bar.
   let atPrompt = false;
+  const loadMentions = () => {
+    const index = input.mentionIndex;
+    if (index.loading || (index.paths !== null && Date.now() - index.loadedAt < 120_000)) return;
+    index.loading = true;
+    void loadScriptIndex(tools)
+      .then((paths) => {
+        index.paths = paths;
+      })
+      .catch(() => {
+        index.paths = [];
+      })
+      .finally(() => {
+        index.loading = false;
+        index.loadedAt = Date.now();
+        if (atPrompt) drawBelow();
+      });
+  };
   const drawBelow = () => {
     if (!rl) return;
     const line = rl.line;
     const width = view.width();
     const menuOpen = line.startsWith('/') && !line.includes(' ');
+    const mention = menuOpen || search ? null : mentionAt(line.slice(0, rl.cursor));
+    if (mention !== null) loadMentions();
     const extra = search
       ? [
           `${currentMargin()}${paint.dim(
@@ -442,7 +515,9 @@ async function chatLoop(input: {
         ]
       : menuOpen
         ? menuLines(line, paint, width)
-        : [];
+        : mention !== null
+          ? mentionLines(input.mentionIndex.paths, mention, paint, currentMargin())
+          : [];
     process.stdout.write(belowPrompt(bottom(width, extra), rl.getCursorPos().cols, width));
   };
   // The whole screen at the bottom (prompt box, live area) once they exist.
@@ -638,14 +713,8 @@ async function chatLoop(input: {
     const line = view.fancy ? toolEnd(ok, text, paint) : ok ? null : `    ✗ ${text.slice(0, 200)}`;
     if (line) out(line);
   };
-  const gate: Gate = async (preview, signal) => {
-    // The diff header names the change, so the spinner line goes while the person decides.
-    const wasWorking = ticker !== null;
-    stopWorking();
-    for (const line of previewLines(preview, paint)) say(line);
-    if (!rl) return 'skip';
-    const question = approvalQuestion(preview.source, paint, preview.undoable !== false);
-    if (view.fancy) alerts.set('waiting');
+  const askLine = async (question: string, signal?: AbortSignal): Promise<string> => {
+    if (!rl) return '';
     asking = question;
     let answer: string;
     try {
@@ -654,17 +723,229 @@ async function chatLoop(input: {
       asking = null;
     }
     transcript.add(`${question}${answer}`);
-    const decision = readDecision(answer);
+    return answer;
+  };
+  // "e": the person's editor opens the new text; readline lets go of the terminal meanwhile.
+  const editPart = (part: Part, name: string): string | undefined => {
+    if (!rl) return undefined;
+    rl.pause();
+    const raw = process.stdin.isTTY ? process.stdin.isRaw : false;
+    if (process.stdin.isTTY) process.stdin.setRawMode(false);
+    let saved: string | null;
+    try {
+      saved = editText(part.text, `${name.split('.').at(-1) ?? 'change'}.luau`);
+    } finally {
+      if (process.stdin.isTTY) process.stdin.setRawMode(raw);
+      rl.resume();
+    }
+    if (saved === null) {
+      warn(
+        `The editor did not start (${editorCommand().join(' ')}). Set EDITOR to the one you use.`,
+      );
+      return undefined;
+    }
+    if (saved !== part.text) {
+      for (const line of previewLines({ ...partPreview(part, saved), target: name }, paint)) {
+        say(line);
+      }
+    }
+    return saved;
+  };
+  const partPreview = (part: Part, text: string) => ({
+    title: 'Your version',
+    target: '',
+    source: '',
+    diff: lineDiff(part.text, text).split('\n'),
+    raw: [],
+    note: null,
+  });
+  const reviewParts = async (
+    preview: Preview,
+    parts: Part[],
+    signal?: AbortSignal,
+  ): Promise<PartChoice[]> => {
+    const choices: PartChoice[] = [];
+    let rest: 'keep' | 'drop' | null = null;
+    for (const [index, part] of parts.entries()) {
+      if (rest) {
+        choices.push({ keep: rest === 'keep' });
+        continue;
+      }
+      say(
+        `${paint.accent('●')} ${paint.strong(`Edit ${index + 1} of ${parts.length}`)} ${paint.dim(preview.target)}`,
+      );
+      for (const line of previewLines(
+        { ...preview, title: '', target: '', diff: part.diff, raw: [], note: null },
+        paint,
+      ).slice(1)) {
+        say(line);
+      }
+      if (index === 0) say(`  ${partHint(paint)}`);
+      const answer = readPart(await askLine(partQuestion(index, parts.length, paint), signal));
+      if (answer === 'keep-rest' || answer === 'drop-rest') {
+        rest = answer === 'keep-rest' ? 'keep' : 'drop';
+        choices.push({ keep: rest === 'keep' });
+      } else if (answer === 'edit') {
+        const text = editPart(part, preview.target);
+        choices.push(text === undefined ? { keep: false } : { keep: true, text });
+      } else {
+        choices.push({ keep: answer === 'keep' });
+      }
+    }
+    return choices;
+  };
+  const gate: Gate = async (preview, signal) => {
+    // The diff header names the change, so the spinner line goes while the person decides.
+    const wasWorking = ticker !== null;
+    stopWorking();
+    for (const line of previewLines(preview, paint)) say(line);
+    if (!rl) return 'skip';
+    const parts = preview.parts ?? [];
+    say(`  ${approvalHint(paint, preview.undoable !== false, parts.length)}`);
+    const question = approvalQuestion(preview.source, paint);
+    if (view.fancy) alerts.set('waiting');
+    const answer = readDecision(await askLine(question, signal), parts.length);
+    let decision: Decision;
+    if (answer === 'review') decision = { parts: await reviewParts(preview, parts, signal) };
+    else if (answer === 'edit') {
+      // One edit opens at once; several are walked one at a time with "e" on each.
+      const only = parts.length === 1 ? parts[0] : undefined;
+      if (only) {
+        const text = editPart(only, preview.target);
+        decision = text === undefined ? 'skip' : { parts: [{ keep: true, text }] };
+        if (text !== undefined && text !== only.text) {
+          const ok = readDecision(
+            await askLine(
+              `  ${paint.strong('Apply your version?')} ${paint.accent('[a]')} apply  ${paint.dim('[s] skip')} `,
+              signal,
+            ),
+          );
+          if (ok !== 'apply') decision = 'skip';
+        }
+      } else decision = { parts: await reviewParts(preview, parts, signal) };
+    } else decision = answer;
+    const kept = typeof decision === 'string' ? null : decision.parts.filter((p) => p.keep).length;
     say(
-      decision === 'apply'
-        ? `  ${paint.ok('✓')} applying`
+      decision === 'apply' || (kept !== null && kept > 0)
+        ? `  ${paint.ok('✓')} applying${kept !== null && parts.length > 1 ? ` ${kept} of ${parts.length} edits` : ''}`
         : `  ${paint.dim('skipped, nothing changed')}`,
     );
     if (wasWorking) startWorking();
-    return decision;
+    return kept === 0 ? 'skip' : decision;
   };
 
   const messages: Message[] = [];
+  // One per message sent: where the conversation and the undo list stood before it.
+  const checkpoints: Checkpoint[] = [];
+  const menu = (choices: { label: string; detail?: string }[]) =>
+    pickChoice({
+      keys: process.stdin,
+      out: process.stdout,
+      choices,
+      paint,
+      width: view.width,
+      margin: currentMargin(),
+      record: (line) => transcript.add(line),
+      register: (fresh) => {
+        menuFresh = fresh;
+      },
+    });
+  // The plugin's Run test, timed here (a model can't wait); null hands the test to the model.
+  const runPlaytest = async (seconds: number): Promise<string | null> => {
+    const control = tools.find((tool) => tool.name === 'playtest');
+    const log = tools.find((tool) => tool.name === 'get_output_log');
+    if (!control || !log) return null;
+    try {
+      const started = (await control.run({ action: 'run' })) as { ok?: unknown; message?: unknown };
+      if (started?.ok === false) {
+        warn(
+          `Studio did not start the test${typeof started.message === 'string' ? `: ${started.message}` : '.'}`,
+        );
+        return null;
+      }
+    } catch {
+      return null;
+    }
+    say(
+      `${paint.accent('●')} Running a test in Studio for ${seconds}s ${paint.dim('· Ctrl+C stops it early')}`,
+    );
+    const stop = new AbortController();
+    running = stop;
+    await new Promise<void>((done) => {
+      const timer = setTimeout(done, seconds * 1000);
+      stop.signal.addEventListener('abort', () => {
+        clearTimeout(timer);
+        done();
+      });
+    });
+    running = null;
+    const text = await log
+      .run({ limit: 300 })
+      .then(logText)
+      .catch(() => '');
+    await control.run({ action: 'stop' }).catch(() => undefined);
+    say(
+      `${paint.ok('✓')} Test stopped · ${text.split('\n').filter((line) => /^(error|warning):/.test(line)).length} errors and warnings`,
+    );
+    return text;
+  };
+  const rewind = async (arg: string) => {
+    if (checkpoints.length === 0) {
+      say(paint.dim('Nothing to rewind yet: send a message first.'));
+      return;
+    }
+    const recent = checkpoints.slice(-8).reverse();
+    let index = Number.parseInt(arg, 10) - 1;
+    if (!(index >= 0 && index < recent.length)) {
+      if (!rl) {
+        for (const [n, point] of recent.entries()) say(`  ${n + 1}. ${checkpointLabel(point)}`);
+        say(paint.dim('  /rewind <number> goes back to before that message.'));
+        return;
+      }
+      say(`${paint.accent('●')} Go back to before which message?`);
+      const picked = await menu(
+        recent.map((point) => ({
+          label: checkpointLabel(point),
+          detail: timeAgo(Date.now() - point.at),
+        })),
+      );
+      if (picked === null) return;
+      index = picked;
+    }
+    const point = recent[index];
+    if (!point) return;
+    const changes = Math.max(0, undo.size - point.undoSize);
+    let what = changes > 0 ? 0 : 2;
+    if (changes > 0 && rl) {
+      say(
+        `${paint.accent('●')} ${changes} ${changes === 1 ? 'change' : 'changes'} in Studio since then.`,
+      );
+      const picked = await menu([
+        { label: 'Undo the changes and the conversation' },
+        { label: 'Undo only the changes in Studio' },
+        { label: 'Go back in the conversation only' },
+      ]);
+      if (picked === null) return;
+      what = picked;
+    }
+    if (what !== 2) {
+      const done = await undo.rewindTo(point.undoSize);
+      for (const label of done.undone) say(`${paint.ok('✓')} ${label}`);
+      for (const note of done.studioOnly) say(`${paint.warn('●')} ${note}`);
+      if (done.failed) {
+        warn(`Stopped: ${done.failed}. The conversation is unchanged.`);
+        return;
+      }
+    }
+    if (what !== 1) {
+      messages.length = point.messages;
+      checkpoints.splice(checkpoints.indexOf(point));
+      if (rl) saveSession(config.home, sessionId, messages);
+      say(
+        `${paint.ok('✓')} Back to before "${checkpointLabel(point)}". ${paint.dim('↑ brings that message back to edit.')}`,
+      );
+    }
+  };
   const slash = async (input: string): Promise<'exit' | 'done' | null> => {
     const found = resolveSlash(input);
     if (!found) return null;
@@ -821,7 +1102,12 @@ async function chatLoop(input: {
           if (past.length > 0) say(paint.dim('  /resume <number> picks one.'));
           break;
         }
+        case '/rewind': {
+          await rewind(arg);
+          break;
+        }
         case '/clear':
+          checkpoints.length = 0;
           messages.length = 0;
           sessionId = newSessionId();
           say(paint.dim('New conversation.'));
@@ -954,6 +1240,12 @@ async function chatLoop(input: {
       }
       const typed = next;
       const why = resolveSlash(next);
+      if (why?.kind === 'command' && why.name === '/playtest') {
+        next = playtestPrompt(
+          playtestSeconds(why.arg),
+          await runPlaytest(playtestSeconds(why.arg)),
+        );
+      }
       if (why?.kind === 'command' && why.name === '/why') {
         const asked = whyPrompt(why.arg);
         if (!asked) {
@@ -964,7 +1256,10 @@ async function chatLoop(input: {
         }
         next = asked;
       }
-      const command = await slash(next);
+      // /why and /playtest became a message for the model; every other "/" runs here.
+      const asMessage =
+        why?.kind === 'command' && (why.name === '/why' || why.name === '/playtest');
+      const command = asMessage ? null : await slash(next);
       if (command === 'exit') break;
       if (command === 'done') {
         next = undefined;
@@ -976,6 +1271,7 @@ async function chatLoop(input: {
       // Where this run started: a failed run rolls back to here, so a half-finished tool
       // exchange (tool_use without its results) never reaches the next turn.
       const boundary = messages.length;
+      checkpoints.push({ label: typed, undoSize: undo.size, messages: boundary, at: Date.now() });
       // A new conversation starts with the person's SHIPLUA.md notes.
       const firstOfConversation = messages.length === 0;
       messages.push({
@@ -985,6 +1281,9 @@ async function chatLoop(input: {
             ? [{ type: 'text' as const, text: notesPrompt(notes) }]
             : []),
           { type: 'text', text: next },
+          ...(mentionsIn(next).length > 0
+            ? [{ type: 'text' as const, text: mentionNote(mentionsIn(next)) }]
+            : []),
         ],
       });
       next = undefined;
@@ -1076,6 +1375,9 @@ async function chatLoop(input: {
         endSpin(paint.danger('✗'));
         stopWorking();
         messages.length = boundary;
+        // Nothing of this message stayed, unless a change landed before it failed.
+        if (checkpoints.at(-1)?.messages === boundary && undo.size === checkpoints.at(-1)?.undoSize)
+          checkpoints.pop();
         if (signal.aborted || error instanceof Cancelled) {
           say(
             `${paint.danger('^C')} Cancelled, nothing more runs. ${paint.dim('Nothing waiting for your OK was applied.')}`,
