@@ -137,6 +137,9 @@ Storage: one row per (universe, sampled_at) with `playing`, `visits`, `favorited
 
 - `A7` = time-weighted mean of `playing` over the last 7 days. `P7` = the same for days 8-14. Full weeks cancel weekday and weekend cycles.
 - **Coverage**: require ≥ 70% of expected samples in _both_ windows. Otherwise show "insufficient data".
+- **Before a comparable week exists** (built 2026-10-31): the 7-day lists rank a game on its last 24 hours against the 24 before, at half weight (`0.5 × ln((A1 + k) / (P1 + k))`), its opportunity score is computed from the day at confidence 0.5 and its momentum can only be emerging, declining or established. Cards and scores say which basis was used. A game with neither comparison stays unranked.
+- **Trending rows need growth**: the Discover "Trending now" row requires ≥ 5% growth over the window, and Roblox's chart tops the row up only with games not known to be flat or shrinking. A large steady game is "Most popular", never "Trending".
+- **Cadence**: the collector runs every 5 minutes; hot games are read every 10 minutes and quiet ones every 3 hours. Pages show "last read" and this cadence, so periodic scans are never presented as live monitoring.
 - **Size floor**: rank only when `max(A7, P7) ≥ 100` CCU for "Top rising". Show 25-100 in a separate "Small but rising" list. Never rank below 25.
 - **Score**: `growth = ln((A7 + k) / (P7 + k))` with `k = 50`. The shrink constant stops 2→20 CCU from beating 20k→40k. Display the plain `% change` and the absolute `ΔCCU` next to it.
 - **Robustness**: also require the median daily peak to rise (not one spike from a YouTuber), and flag `updated` within the window as "update-driven".
