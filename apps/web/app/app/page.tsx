@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { FullPageLoading } from '@/components/app/auth-gate';
 import { ErrorState } from '@/components/states';
-import { resolveAppLanding } from '@/lib/app-landing';
+import { LAST_PLACE_KEY, resolveAppLanding } from '@/lib/app-landing';
 import { isApiError, useMe, useOrgs } from '@/lib/queries';
 
 /**
@@ -22,11 +22,19 @@ export default function AppIndex() {
       return;
     }
     const first = orgs.data[0]?.org;
+    let lastPlace: string | null = null;
+    try {
+      lastPlace = window.localStorage.getItem(LAST_PLACE_KEY);
+    } catch {
+      // Private window or blocked storage: open the usual landing.
+    }
     router.replace(
       resolveAppLanding({
         orgCount: orgs.data.length,
         ...(first ? { singleSlug: first.slug } : {}),
         onboarded: me.data.user.onboarded,
+        lastPlace,
+        slugs: orgs.data.map((item) => item.org.slug),
       }),
     );
   }, [orgs.data, me.data, router]);

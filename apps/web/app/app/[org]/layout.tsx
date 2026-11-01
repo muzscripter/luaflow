@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { FullPageLoading } from '@/components/app/auth-gate';
 import { OrgProvider } from '@/components/app/org-context';
@@ -11,6 +11,7 @@ import { DensityEffect } from '@/components/app/density-effect';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { GatedQueryClient } from '@/lib/gated-query-client';
+import { LAST_PLACE_KEY } from '@/lib/app-landing';
 import { useMe, useOrgs } from '@/lib/queries';
 import { isTransient } from '@/lib/retry-policy';
 import { setupGateFor } from '@/lib/setup-gate';
@@ -21,6 +22,7 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
   const orgs = useOrgs();
   const membership = orgs.data?.find((item) => item.org.slug === slug);
   const queryClient = useQueryClient();
+  const pathname = usePathname();
   // Set during render so the shell's and page's first queries already see it.
   const gated = queryClient instanceof GatedQueryClient ? queryClient : null;
   const pausedOrg =
@@ -46,6 +48,32 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
       }
     }
   }, [membership]);
+
+  // Remember the page (game and tab included) so reopening the app lands back here.
+  // Tabs and filters live in the query string, so the page is saved again when it is hidden.
+  useEffect(() => {
+    if (!membership) return;
+    const save = () => {
+      try {
+        window.localStorage.setItem(
+          LAST_PLACE_KEY,
+          window.location.pathname + window.location.search,
+        );
+      } catch {
+        // non-essential
+      }
+    };
+    save();
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', save);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', save);
+    };
+  }, [membership, pathname]);
 
   const failed = orgs.error ?? me.error;
   if (failed) {
