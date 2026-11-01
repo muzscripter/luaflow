@@ -26,9 +26,6 @@ export default function ResearchPage() {
         <a href="#benchmarks" className="hover:underline">
           Benchmarks
         </a>
-        <Link href="/research/robloxbench" className="hover:underline">
-          RobloxBench
-        </Link>
       </nav>
       <Prose>
         <h2 id="implemented">Implemented</h2>
@@ -37,7 +34,7 @@ export default function ResearchPage() {
           comparisons. Availability depends on permissions, configuration and connected data.
         </p>
         <ul>
-          <li>Guardian: versioned rules, source findings and purchase handling checks.</li>
+          <li>Code reviews: versioned rules, source findings and purchase handling checks.</li>
           <li>
             Analytics: Roblox metric readings, SDK events, funnels, retention, segments,
             experiments, remote configs, stability signals and advertising readiness checks.
@@ -49,16 +46,11 @@ export default function ResearchPage() {
             Studio context: tasks, releases, LiveOps plans and manually entered ad and creator
             campaign plans.
           </li>
-          <li>
-            <Link href="/research/robloxbench">RobloxBench</Link>: a public suite for comparing AI
-            models on Roblox development tasks (Luau, APIs, security, analytics). Scores appear only
-            when published runs exist; empty boards stay empty.
-          </li>
         </ul>
         <p>
           Brain is the flagship direction for bringing these tools together. The{' '}
-          <Link href="/#brain">homepage demo</Link> uses fictional example data to show the intended
-          workflow. It does not read a connected game.
+          <Link href="/#cli">agent demo on the homepage</Link> uses fictional example data to show
+          the intended workflow. It does not read a connected game.
         </p>
         <h2 id="active">Active research</h2>
         <p>
@@ -83,7 +75,7 @@ export default function ResearchPage() {
             Compare recommendations with what a team actually shipped and what happened afterwards.
           </li>
           <li>
-            Make it easier to follow evidence across analytics, audits, campaigns and LiveOps.
+            Make it easier to follow evidence across analytics, code reviews, campaigns and LiveOps.
           </li>
           <li>
             Connect Market signals, creator campaign context and game outcomes while keeping public
@@ -97,8 +89,7 @@ export default function ResearchPage() {
         <h2 id="benchmarks">Quarterly benchmark placeholders</h2>
         <p>
           No benchmark results are published here. Q1–Q4 are reporting slots without an assigned
-          year, committed delivery date or implied completed evaluation. For model task scores, see{' '}
-          <Link href="/research/robloxbench">RobloxBench</Link>.
+          year, committed delivery date or implied completed evaluation.
         </p>
       </Prose>
       <div className="mt-6 grid max-w-4xl gap-4 sm:grid-cols-2">
@@ -124,11 +115,8 @@ export default function ResearchPage() {
         ))}
       </div>
       <div className="mt-10 flex flex-wrap gap-6 text-sm text-fg-2">
-        <Link href="/#brain" className="underline underline-offset-4">
-          Explore the Brain demo
-        </Link>
-        <Link href="/research/robloxbench" className="underline underline-offset-4">
-          Open RobloxBench
+        <Link href="/#cli" className="underline underline-offset-4">
+          See the agent demo
         </Link>
       </div>
     </div>

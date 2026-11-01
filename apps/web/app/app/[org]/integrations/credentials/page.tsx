@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessState } from '@/components/app/access-state';
 import type {
   AgentTokenListDto,
   ConnectionDto,
@@ -13,7 +14,7 @@ import { ConnectionStatus, methodLabel } from '@/components/app/connections';
 import { useOrg } from '@/components/app/org-context';
 import { LearnMore } from '@/components/dash/hint';
 import { PageBody, PageHeader } from '@/components/app/page-header';
-import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Panel, StatusDot, Tag } from '@/components/ui/misc';
 import { errorMessage } from '@/components/ui/toaster';
 import { apiFetch } from '@/lib/api';
@@ -156,7 +157,7 @@ export default function CredentialsPage() {
       />
       <PageBody className="space-y-6">
         {!allowed ? (
-          <PermissionDeniedState action="view credentials" />
+          <AccessState reason="role" action="view credentials" />
         ) : (
           <>
             <Panel

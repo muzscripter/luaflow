@@ -32,7 +32,7 @@ export default function AiTools() {
           Settings &gt; Studio, under AI tools, creates a personal token and shows the one-line
           setup for <strong>Claude Code</strong>, <strong>Cursor</strong>, <strong>VS Code</strong>{' '}
           and <strong>Codex</strong>. The same tools are available there: studio context, tasks,
-          Guardian findings, game metrics, analytics queries, funnels, retention, anomalies and
+          code review findings, game metrics, analytics queries, funnels, retention, anomalies and
           experiments. A read token only reads; a drafting token can also propose tasks and draft
           experiments for a person to accept.
         </p>
@@ -80,8 +80,8 @@ export default function AiTools() {
             sends scripts for review from inside Studio.
           </li>
           <li>
-            <strong>Rojo</strong> projects can be uploaded as a folder for Guardian audits, and the
-            SDK installs with <strong>Wally</strong> or Rojo.
+            <strong>Rojo</strong> projects can be uploaded as a folder for code reviews, and the SDK
+            installs with <strong>Wally</strong> or Rojo.
           </li>
         </ul>
 

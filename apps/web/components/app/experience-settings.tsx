@@ -1,10 +1,11 @@
 'use client';
 
+import { AccessState } from '@/components/app/access-state';
 import type { ProjectDto, UpdateProjectRequest } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { PermissionDeniedState } from '@/components/states';
+
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
@@ -35,7 +36,7 @@ export function ExperienceSettings({ project }: { project: ProjectDto }) {
   });
 
   if (!can('project.create') && !can('project.notes')) {
-    return <PermissionDeniedState action="change experience settings" />;
+    return <AccessState reason="role" action="change experience settings" />;
   }
 
   const error = mutation.error instanceof ApiError ? mutation.error.body : null;

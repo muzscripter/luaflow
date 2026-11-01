@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  COOKIE_POLICY,
   DATA_USE_POLICY,
-  LEGAL_DRAFT_NOTICE,
   PRIVACY_POLICY,
+  REFUND_POLICY,
   TERMS_OF_SERVICE,
   legalDocumentMarkdown,
 } from './legal-documents.js';
@@ -12,7 +13,7 @@ import { SEEDED_POLICY_VERSIONS } from './policies.js';
 
 const migration = readFileSync(
   new URL(
-    '../../db/prisma/migrations/20261031200000_policy_text_v2/migration.sql',
+    '../../db/prisma/migrations/20261101000000_policy_text_v4/migration.sql',
     import.meta.url,
   ),
   'utf8',
@@ -32,18 +33,29 @@ describe('legal documents', () => {
     },
   );
 
-  it('marks every stored copy as a draft until a lawyer has reviewed it', () => {
-    for (const doc of [TERMS_OF_SERVICE, DATA_USE_POLICY, PRIVACY_POLICY]) {
-      expect(legalDocumentMarkdown(doc).startsWith('DRAFT')).toBe(true);
+  it('publishes the final text without the draft notice', () => {
+    for (const doc of [
+      TERMS_OF_SERVICE,
+      DATA_USE_POLICY,
+      PRIVACY_POLICY,
+      COOKIE_POLICY,
+      REFUND_POLICY,
+    ]) {
+      expect(legalDocumentMarkdown(doc).startsWith(`# ${doc.title}`)).toBe(true);
     }
-    expect(LEGAL_DRAFT_NOTICE).toMatch(/lawyer/);
   });
 
-  it('only links to shipLua pages, with balanced inline markup', () => {
-    for (const doc of [TERMS_OF_SERVICE, DATA_USE_POLICY, PRIVACY_POLICY]) {
+  it('only links to shipLua pages and shipLua addresses, with balanced inline markup', () => {
+    for (const doc of [
+      TERMS_OF_SERVICE,
+      DATA_USE_POLICY,
+      PRIVACY_POLICY,
+      COOKIE_POLICY,
+      REFUND_POLICY,
+    ]) {
       const text = legalDocumentMarkdown(doc);
       for (const [, href] of text.matchAll(/\]\(([^)]*)\)/g)) {
-        expect(href).toMatch(/^\/[a-z-]*$/);
+        expect(href).toMatch(/^(\/[a-z-]*|mailto:[a-z]+@shiplua\.com)$/);
       }
       for (const line of text.split('\n')) {
         expect((line.match(/\*\*/g) ?? []).length % 2).toBe(0);

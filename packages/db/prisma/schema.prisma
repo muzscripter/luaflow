@@ -159,6 +159,7 @@ model Session {
 enum UserTokenPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
+  EMAIL_CHANGE
 }
 
 model UserToken {
@@ -169,6 +170,8 @@ model UserToken {
   expiresAt  DateTime         @map("expires_at") @db.Timestamptz(3)
   consumedAt DateTime?        @map("consumed_at") @db.Timestamptz(3)
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// EMAIL_CHANGE only: the address the link confirms. Bound to the token, never taken from the request.
+  newEmail   String?          @map("new_email") @db.VarChar(320)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -2436,6 +2439,29 @@ model AccessInviteUse {
   @@map("access_invite_uses")
 }
 
+enum AccessRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+/// Someone without an invite asking to join the beta. Approving sends them an email-bound invite.
+model AccessRequest {
+  id          String              @id @db.Uuid
+  email       String              @db.VarChar(320)
+  name        String              @db.VarChar(100)
+  note        String?             @db.VarChar(500)
+  status      AccessRequestStatus @default(PENDING)
+  inviteId    String?             @map("invite_id") @db.Uuid
+  decidedById String?             @map("decided_by_id") @db.Uuid
+  decidedAt   DateTime?           @map("decided_at") @db.Timestamptz(3)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([email])
+  @@map("access_requests")
+}
+
 /// A plan given without a subscription: a redeemed gift or a ShipLua team grant. It applies until
 /// `until` whenever it is higher than what the studio pays for. Kept apart from billing_accounts
 /// so Stripe's state there stays exactly what Stripe says.
@@ -3234,7 +3260,11 @@ model Segment {
   description     String?       @db.VarChar(500)
   definition      Json
   status          SegmentStatus @default(ACTIVE)
+  /// Cached member count (see SEGMENT_SIZE_TTL_MS); cleared when the definition changes.
   lastSize        Int?          @map("last_size")
+  /// Of lastSize, members seen in the last 30 days, and all players seen then (for the share).
+  lastActiveMatching Int?       @map("last_active_matching")
+  lastActivePlayers  Int?       @map("last_active_players")
   lastEstimatedAt DateTime?     @map("last_estimated_at") @db.Timestamptz(3)
   createdById     String        @map("created_by_id") @db.Uuid
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -3247,6 +3277,8 @@ model Segment {
 
   @@unique([orgId, id])
   @@index([orgId, projectId, status])
+  /// The worker sweep recounts each studio's stalest active segments first.
+  @@index([orgId, status, lastEstimatedAt])
   @@map("segments")
 }
 

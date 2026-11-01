@@ -1,13 +1,14 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { GatedQueryClient } from '@/lib/gated-query-client';
 import { retryDelay, shouldRetry } from '@/lib/retry-policy';
 
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(
     () =>
-      new QueryClient({
+      new GatedQueryClient({
         defaultOptions: {
           queries: {
             staleTime: 15_000,

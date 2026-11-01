@@ -2,6 +2,8 @@ import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import {
   AcceptPoliciesRequestSchema,
+  AccessRequestCreateSchema,
+  type AccessRequestCreate,
   DeleteAccountRequestSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
@@ -46,7 +48,7 @@ import {
   type PolicyService,
 } from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
-import type { AccessService, ReferralService } from '@luaflow/billing';
+import type { AccessService, PlatformOpsService, ReferralService } from '@luaflow/billing';
 import {
   Body,
   Controller,
@@ -72,6 +74,7 @@ import {
   IDENTITY,
   LOGGER,
   MFA,
+  PLATFORM_OPS,
   POLICIES,
   REFERRALS,
 } from '../../common/tokens.js';
@@ -89,8 +92,24 @@ export class AuthController {
     @Inject(MFA) private readonly mfa: MfaService,
     @Inject(ACCESS) private readonly access: AccessService,
     @Inject(REFERRALS) private readonly referrals: ReferralService,
+    @Inject(PLATFORM_OPS) private readonly ops: PlatformOpsService,
     @Inject(ACCOUNT_ERASURE) private readonly erasure: AccountErasureService,
   ) {}
+
+  /**
+   * Joins the beta waitlist. Always answers 202 with the same body, whether the email is new,
+   * already waiting or already registered, so it can't be used to look up accounts.
+   */
+  @Public()
+  @Post('access-request')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async requestAccess(
+    @Body(new ZodValidationPipe(AccessRequestCreateSchema)) body: AccessRequestCreate,
+  ): Promise<{ status: 'received' }> {
+    await this.ops.requestAccess(body);
+    return { status: 'received' };
+  }
 
   /** Lets the sign-up page ask for an invite code only when one is needed. */
   @Public()
@@ -99,7 +118,7 @@ export class AuthController {
     return { inviteOnly: await this.access.inviteOnly() };
   }
 
-  /** Current Terms of Service and Data Use Policy (including DRAFT banner for lawyer review). */
+  /** Current Terms of Service and Data Use Policy (with a banner only while one is a draft). */
   @Public()
   @Get('policies/current')
   currentPolicies(): Promise<CurrentPoliciesDto> {
@@ -302,6 +321,7 @@ export class AuthController {
       emailDelivery: this.config.mail.smtpUrl !== undefined || !this.config.isProduction,
       mfaEnabled,
       privilegedMfaRequired,
+      privilegedMfaEnforced: this.config.mfaRequirePrivileged,
       needsPolicyAcceptance,
     };
   }
