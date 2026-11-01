@@ -32,6 +32,7 @@ import {
   FreeAuditService,
   StaffAccess,
   PlatformAdminService,
+  PlatformOpsService,
   ReferralService,
   StripeHttp,
   planById,
@@ -161,6 +162,8 @@ import {
   CREDITS,
   BILLING,
   PLATFORM_ADMIN,
+  PLATFORM_OPS,
+  MAILER,
   STRIPE,
   ACCESS,
   REFERRALS,
@@ -356,7 +359,12 @@ class CoreModule {
         },
         {
           provide: ACCESS,
-          useFactory: () => new AccessService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+          useFactory: () =>
+            new AccessService(deps.db, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              defaultInviteOnly: deps.config.registration === 'invite',
+              admins: deps.config.platformAdmins,
+            }),
         },
         {
           provide: REFERRALS,
@@ -381,6 +389,18 @@ class CoreModule {
               prices: deps.config.billing.stripe?.prices ?? {},
               appUrl: deps.config.appUrl,
               notices: postInboxNotice,
+              defaultInviteOnly: deps.config.registration === 'invite',
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        { provide: MAILER, useValue: deps.mailer },
+        {
+          provide: PLATFORM_OPS,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new PlatformOpsService(deps.db, audit, {
+              admins: deps.config.platformAdmins,
+              appUrl: deps.config.appUrl,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -1392,6 +1412,8 @@ class CoreModule {
         BILLING,
         CLI_CHAT,
         PLATFORM_ADMIN,
+        PLATFORM_OPS,
+        MAILER,
         ACCOUNT_ERASURE,
         ACCESS,
         REFERRALS,

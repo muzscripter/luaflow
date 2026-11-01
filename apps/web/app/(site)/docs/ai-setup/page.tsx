@@ -1,5 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import {
+  AI_PATHS,
+  WINDOWS_INSTALL_NOTE,
+  cliInstallCommands,
+  localMcpSnippets,
+} from '@luaflow/contracts';
 import { CodeBlock } from '@/components/site/code-block';
 import { CopyCodeBlock } from '@/components/site/copy-code-block';
 import { Callout, PageHeader, Prose } from '@/components/site/prose';
@@ -9,18 +15,10 @@ export const metadata: Metadata = { title: 'Use your own AI tool' };
 
 const INSTALL_MAC = `curl -fsSL https://shiplua.com/cli/install.sh | sh`;
 
-const INSTALL_WINDOWS = `irm https://shiplua.com/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1
-powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`;
+const INSTALL_WINDOWS = cliInstallCommands('https://shiplua.com').windows.both;
 
-const CLAUDE = `claude mcp add shiplua-studio -- shiplua-mcp`;
-
-const CODEX = `codex mcp add shiplua-studio -- shiplua-mcp`;
-
-const CURSOR = `{
-  "mcpServers": {
-    "shiplua-studio": { "command": "shiplua-mcp" }
-  }
-}`;
+const UNIX_SNIPPETS = localMcpSnippets('unix');
+const WINDOWS_SNIPPETS = localMcpSnippets('windows');
 
 const TOKEN = `# Only for funnel setup in project files and saving to your dashboard from the CLI:
 shiplua login                         # approve the link it prints; or for CI:
@@ -40,7 +38,21 @@ export default function AiSetup() {
         lead="Claude Code, Codex or Cursor can read the place open in Studio, set up funnels and propose changes. You approve every change in the shipLua panel first."
       />
       <Prose className="mt-10">
-        <h2>Or use the built-in assistant</h2>
+        <h2>Two ways to use AI with shipLua</h2>
+        <ul>
+          {AI_PATHS.map((path) => (
+            <li key={path.id}>
+              <strong>{path.title}.</strong> {path.does} {path.cost}
+              {path.where ? <> {path.where}</> : null}
+            </li>
+          ))}
+        </ul>
+        <p>
+          The steps below are for your own AI tool. Something not working? See{' '}
+          <Link href="/docs/install-help">Install help</Link>.
+        </p>
+
+        <h2>The built-in assistant</h2>
         <p>
           In Studio, the shipLua panel&rsquo;s <strong>Agent</strong> tab has an assistant that runs
           on your own Anthropic API key or Claude token. Paste it in Settings and pick a model
@@ -74,15 +86,39 @@ export default function AiSetup() {
         </ul>
 
         <h2>1. Install the CLI</h2>
-        <p>It needs Node.js 20 or newer.</p>
+        <p>
+          It needs Node.js 20 or newer (<code>node -v</code> shows yours; get it from{' '}
+          <a href="https://nodejs.org">nodejs.org</a>).
+        </p>
         <CopyCodeBlock label="macOS or Linux" code={INSTALL_MAC} />
         <CopyCodeBlock label="Windows (PowerShell)" code={INSTALL_WINDOWS} />
+        <p>
+          {WINDOWS_INSTALL_NOTE} Something not working? See{' '}
+          <Link href="/docs/install-help">Install help</Link>.
+        </p>
         <WindowsSecurityHelp />
 
         <h2>2. Add it to your AI tool</h2>
-        <CodeBlock label="Claude Code" code={CLAUDE} />
-        <CodeBlock label="Codex CLI" code={CODEX} />
-        <CodeBlock label="Cursor (.cursor/mcp.json)" code={CURSOR} />
+        <p>On macOS and Linux:</p>
+        {UNIX_SNIPPETS.map((snippet) => (
+          <CodeBlock
+            key={snippet.client}
+            label={`${snippet.client} · ${snippet.where}`}
+            code={snippet.code}
+          />
+        ))}
+        <p>
+          On Windows, <code>shiplua-mcp</code> is a <code>.cmd</code> file, which AI tools start
+          through <code>cmd /c</code>:
+        </p>
+        {WINDOWS_SNIPPETS.slice(0, 3).map((snippet) => (
+          <CodeBlock
+            key={snippet.client}
+            label={`${snippet.client} (Windows) · ${snippet.where}`}
+            code={snippet.code}
+          />
+        ))}
+        <p>Claude Desktop, VS Code and other tools take the same command in their MCP settings.</p>
         <p>
           For your studio&rsquo;s numbers, tasks and experiments, also add shipLua MCP with a
           personal token (see <Link href="/docs/ai-tools">AI, MCP and editors</Link>).
