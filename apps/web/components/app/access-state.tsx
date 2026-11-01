@@ -54,7 +54,7 @@ export function AccessState({
     reason === 'email_unconfirmed' ? (
       <ResendButton />
     ) : reason === 'mfa_required' ? (
-      <LinkButton href={href('/settings?tab=account#two-step')} primary>
+      <LinkButton href={href('/settings?tab=security#two-step')} primary>
         Set up in Settings
       </LinkButton>
     ) : reason === 'no_game' ? (

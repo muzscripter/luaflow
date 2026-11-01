@@ -856,7 +856,7 @@ function UserMenu({ rail }: { rail: boolean }) {
             </DropdownMenu.Item>
           ) : null}
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings#sessions')}>Sessions and security</Link>
+            <Link href={href('/settings?tab=security#sessions')}>Sessions and security</Link>
           </DropdownMenu.Item>
           {me.data?.platformAdmin ? (
             <DropdownMenu.Item asChild className={menuItem}>
