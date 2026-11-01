@@ -1,20 +1,21 @@
 import {
   BarChart3,
+  Blocks,
   BookOpen,
   Bot,
   Cable,
-  CreditCard,
   CalendarRange,
+  CreditCard,
   Inbox,
   LayoutGrid,
-  Sparkles,
   ListChecks,
   ListTodo,
   Rocket,
   ScrollText,
   Settings,
-  Users,
+  Sparkles,
   TrendingUp,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { RobuxIcon } from './robux-icon';
@@ -75,6 +76,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Settings',
     items: [
       { path: '/settings', label: 'Settings', icon: Settings },
+      { path: '/modules', label: 'Modules', icon: Blocks },
       { path: '/billing', label: 'Plan and billing', icon: CreditCard },
     ],
   },

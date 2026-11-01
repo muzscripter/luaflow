@@ -71,3 +71,4 @@ export const STUDIO_EXPERIMENTS = Symbol('STUDIO_EXPERIMENTS');
 export const CLI_CHAT = Symbol('CLI_CHAT');
 export const FEATURE_LIMITS = Symbol('FEATURE_LIMITS');
 export const CLI_LOGIN = Symbol('CLI_LOGIN');
+export const STUDIO_MODULES_SERVICE = Symbol('STUDIO_MODULES_SERVICE');
