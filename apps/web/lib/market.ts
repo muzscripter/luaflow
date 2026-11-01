@@ -238,11 +238,12 @@ export function useMarketOpportunities(query: string) {
   });
 }
 
-export function useMarketIntel(universeId: string) {
+export function useMarketIntel(universeId: string, enabled = true) {
   return useQuery({
     queryKey: discoveryKeys.intel(universeId),
     queryFn: () => apiFetch<MarketIntelDto>(`/market/intel/${universeId}`),
     staleTime: 60_000,
+    enabled: enabled && universeId !== '',
   });
 }
 

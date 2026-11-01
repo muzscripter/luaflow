@@ -1,29 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 import { LiveEvents } from '@/components/analytics/live-events';
 import { useOrg } from '@/components/app/org-context';
 import { useLiveStats } from '@/components/app/game-cards';
-import { ChartFrame, Kpi, KpiRow, TrendChart } from '@/components/dash';
+import { ChartFrame, Kpi, KpiRow } from '@/components/dash';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
 import { formatMetric } from '@/lib/insights';
 import { useSdkStatus } from '@/lib/sdk-setup';
 import { useExperience } from '../experience-context';
+import { LivePulse } from '../live-pulse';
 import { useGameInsights } from '../game-metrics';
 import { SectionPage } from '../section';
-
-interface Sample {
-  date: string;
-  value: number;
-}
 
 const time = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
 
 /**
- * What is happening now: Roblox's public live player count, read every minute, and a line of
- * the readings taken while this page is open, then the SDK's live event stream once it is set up.
+ * What is happening now: Roblox's public live player count, read every minute, the live pulse
+ * from Market's stored readings with update markers, then the SDK's live event stream.
  */
 export function RealtimePage() {
   const { org } = useOrg();
@@ -33,20 +28,10 @@ export function RealtimePage() {
   const { metric } = useGameInsights();
   const dau = metric('DailyActiveUsers');
   const lastDay = dau?.points.at(-1);
-  const [samples, setSamples] = useState<Sample[]>([]);
   const sdkStage = useSdkStatus(org.id, project.id).data?.stage;
   // shipLua's own request failed: say so, rather than blaming Roblox for a missing count.
   const failed = live.isError && !live.data;
 
-  // One reading per refetch; the page keeps the last hour of them.
-  useEffect(() => {
-    const playing = stats?.playing;
-    if (playing === null || playing === undefined || !live.dataUpdatedAt) return;
-    const at = new Date(live.dataUpdatedAt).toISOString();
-    setSamples((list) =>
-      list.at(-1)?.date === at ? list : [...list, { date: at, value: playing }].slice(-60),
-    );
-  }, [stats?.playing, live.dataUpdatedAt]);
 
   return (
     <SectionPage
@@ -107,31 +92,7 @@ export function RealtimePage() {
           stateText="Needs Roblox analytics"
         />
       </KpiRow>
-      <ChartFrame
-        title="Playing now, while this page is open"
-        subtitle="One reading a minute. Leave the page open to build the line."
-        height={samples.length < 2 ? 96 : 240}
-        state={failed && samples.length < 2 ? 'error' : samples.length < 2 ? 'empty' : 'ready'}
-        stateTitle={
-          failed
-            ? 'The live count could not be loaded'
-            : samples.length === 0
-              ? 'Waiting for the first reading'
-              : 'Next reading in about a minute'
-        }
-        stateDetail={
-          failed
-            ? 'shipLua’s own request failed, not Roblox. It tries again every minute.'
-            : 'Roblox publishes the live count; shipLua does not store it between visits.'
-        }
-      >
-        <TrendChart
-          series={[{ id: 'playing', label: 'Playing now', points: samples }]}
-          kind="area"
-          dateFormat={(date) => time.format(new Date(date))}
-          label="Players online by minute"
-        />
-      </ChartFrame>
+      <LivePulse height={240} />
       {sdkStage && sdkStage !== 'no_key' ? (
         <section aria-labelledby="live-events" className="space-y-3">
           <h2 id="live-events" className="text-sm font-medium text-fg">
