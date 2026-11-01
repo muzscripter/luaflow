@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/states';
 import { Field, Input } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
 import { formatNumber } from '@/lib/format';
-import { AnalyticsGate, GameFilters, useGameInsights } from '../game-metrics';
+import { AnalyticsGate, GameFilters, InsightsStatus, useGameInsights } from '../game-metrics';
 import { SectionPage } from '../section';
 
 const usd = (value: number) =>
@@ -33,15 +33,25 @@ const num = (text: string, fallback: number) => {
 export function ValuationPage() {
   return (
     <GameFilters>
+      <Valuation />
+    </GameFilters>
+  );
+}
+
+function Valuation() {
+  const { data } = useGameInsights();
+  return (
+    <>
       <SectionPage
         title="Valuation"
         description="An estimate, not an appraisal or a sale price: a rough range worked out from this game’s own Robux revenue. Every number shows its inputs; change the assumptions to see how much they matter."
+        actions={<InsightsStatus data={data} />}
       >
         <AnalyticsGate>
           <ValuationBody />
         </AnalyticsGate>
       </SectionPage>
-    </GameFilters>
+    </>
   );
 }
 
