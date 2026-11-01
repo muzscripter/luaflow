@@ -14,6 +14,7 @@ export {
   waitlistEmail,
   lowCreditsEmail,
   paymentFailedEmail,
+  purchaseConfirmationEmail,
   subscriptionEndedEmail,
   trialEndingEmail,
   invitationEmail,
