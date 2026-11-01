@@ -1,5 +1,6 @@
 import { renderMarkdown, toolPicture } from './render.js';
-import { LiveArea, OPEN_SCREEN } from './screen.js';
+import { pickChoice } from './menu.js';
+import { CLEAR_SCREEN, LiveArea, OPEN_SCREEN, Transcript, type Entry } from './screen.js';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface, type Interface } from 'node:readline/promises';
@@ -10,7 +11,6 @@ import {
   ownBackend,
   remoteTools,
   runAgent,
-  messagesLeft,
   statusLine,
   Cancelled,
   type Backend,
@@ -19,7 +19,7 @@ import {
 import type { CliConfig } from './config.js';
 import { featureLines } from './features.js';
 import type { LocalTool } from './mcp-stdio.js';
-import { say, setMargin, warn, withMargin } from './output.js';
+import { currentMargin, say, setMargin, setRecorder, setWrap, warn, withMargin } from './output.js';
 import { RemoteError, type Remote } from './remote.js';
 import { listSessions, loadSession, newSessionId, saveSession } from './sessions.js';
 import { completer, helpLines, menuLines, resolveSlash, whyPrompt } from './slash.js';
@@ -29,6 +29,7 @@ import { PLUGIN_TOOL_NAMES } from './studio-tools.js';
 import {
   approvalQuestion,
   banner,
+  bannerDetail,
   answerLines,
   belowPrompt,
   clearBelow,
@@ -44,8 +45,10 @@ import {
   toolDetail,
   toolStart,
   toolEnd,
+  usageParts,
   userLine,
   visible,
+  wrapText,
   watchingText,
   type Paint,
   type ToolSource,
@@ -131,10 +134,14 @@ export async function chatCommand(
   const rl = interactive
     ? createInterface({ input: process.stdin, output: process.stdout, completer })
     : null;
+  const cleanups: (() => void)[] = [];
   try {
-    return await chatLoop({ config, remote, bridge, question, rl, view, paint, status });
+    return await chatLoop({ config, remote, bridge, question, rl, view, paint, status, cleanups });
   } finally {
+    for (const cleanup of cleanups) cleanup();
     rl?.close();
+    setRecorder(null);
+    setWrap(null);
   }
 }
 
@@ -147,6 +154,8 @@ async function chatLoop(input: {
   view: ChatView;
   paint: Paint;
   status: CliAiStatusDto;
+  /** Run when chat ends, however it ends. */
+  cleanups: (() => void)[];
 }): Promise<number> {
   const { config, remote, bridge, rl, view, paint, status } = input;
   // Ctrl+C: stops the running reply; when idle, ends the open question (a plain question
@@ -157,44 +166,96 @@ async function chatLoop(input: {
     if (running) running.abort();
     else if (waiting) waiting.abort();
   });
-  const ask = async (prompt: string, signal?: AbortSignal): Promise<string> => {
+  // Everything printed above the prompt box, to repaint the screen after a resize.
+  const transcript = new Transcript();
+  // The prompt of an open question (not the prompt box), to draw it again after a repaint.
+  let asking: string | null = null;
+  const ask = async (prompt: string, signal?: AbortSignal, record = true): Promise<string> => {
     if (!rl) return '';
-    if (signal) return rl.question(prompt, { signal });
-    waiting = new AbortController();
+    asking = prompt;
     try {
-      return await rl.question(prompt, { signal: waiting.signal });
-    } catch {
-      say('');
-      return '';
+      let answer: string;
+      if (signal) {
+        answer = await rl.question(prompt, { signal });
+      } else {
+        waiting = new AbortController();
+        try {
+          answer = await rl.question(prompt, { signal: waiting.signal });
+        } catch {
+          say('');
+          return '';
+        } finally {
+          waiting = null;
+        }
+      }
+      if (record) transcript.add(`${prompt}${answer}`);
+      return answer;
     } finally {
-      waiting = null;
+      asking = null;
     }
   };
   const hostedModel = modelName(status.hostedModel);
+  // Staff studios are not counted (no credits, no message limit); older servers don't say.
+  const counted = status.messages?.counted !== false;
   if (view.fancy) {
     process.stdout.write(OPEN_SCREEN);
-    setMargin(' ');
+    // Two columns, so text never touches the window edge (some consoles have no padding).
+    setMargin('  ');
+    setRecorder((line) => transcript.add(line));
+    setWrap(view.width);
+  }
+  // Set while the update menu is open: draws it again after a repaint.
+  let menuFresh: (() => void) | null = null;
+  // Draws the prompt box or the live area after a repaint; set once they exist.
+  let screenTail: () => boolean = () => false;
+  /** Writes the open question's prompt and what is typed so far, cursor where it was. */
+  const writeLine = () => {
+    if (!rl) return;
+    const prompt = rl.getPrompt();
+    process.stdout.write(`${prompt}${rl.line}`);
+    if (rl.cursor >= rl.line.length) return;
+    const columns = Math.max(1, process.stdout.columns || 80);
+    const at = rl.getCursorPos();
+    const up = Math.floor((visible(prompt) + rl.line.length) / columns) - at.rows;
+    process.stdout.write(`${up > 0 ? `\x1b[${up}A` : ''}\x1b[${at.cols + 1}G`);
+  };
+  /**
+   * After a resize: clear the screen and draw it all again at the new width. Terminals reflow
+   * old lines (or don't) and move the cursor while they do, so redrawing the box from where the
+   * cursor is left a second box behind (and cut off the left edge in full screen).
+   */
+  const repaint = () => {
+    process.stdout.write(`${CLEAR_SCREEN}${transcript.render(view.width())}`);
+    if (screenTail()) return;
+    if (menuFresh) menuFresh();
+    else if (asking !== null) writeLine();
+  };
+  let resizeTimer: NodeJS.Timeout | null = null;
+  // Waits for the window to settle: dragging an edge sends many resize events.
+  const onResize = () => {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeTimer = null;
+      repaint();
+    }, 80);
+  };
+  if (view.fancy && rl) {
+    process.stdout.on('resize', onResize);
+    input.cleanups.push(() => {
+      process.stdout.off('resize', onResize);
+      if (resizeTimer) clearTimeout(resizeTimer);
+    });
   }
   if (view.fancy) {
-    const detail =
-      status.mode === 'credits'
-        ? [
-            hostedModel,
-            `${status.plan.name} plan`,
-            `${status.credits.available.toLocaleString('en-US')} credits left`,
-          ]
-        : [
-            modelName(config.model) || 'your own key',
-            `${status.plan.name} plan`,
-            'your key, no credits',
-          ];
+    const detail = bannerDetail({
+      mode: status.mode,
+      model: status.mode === 'credits' ? hostedModel : modelName(config.model),
+      plan: status.plan.name,
+      creditsLeft: status.credits.available,
+      counted,
+    });
     for (const line of banner(
-      {
-        version: CLI_VERSION,
-        detail: detail.filter(Boolean).join(' · '),
-        cwd: process.cwd(),
-        home: homedir(),
-      },
+      { version: CLI_VERSION, detail, cwd: process.cwd(), home: homedir() },
       paint,
     )) {
       say(line);
@@ -205,9 +266,24 @@ async function chatLoop(input: {
         remote,
         latest: view.latest,
         self: view.self,
-        ask: (q) => ask(q),
+        choose: (choices) =>
+          pickChoice({
+            keys: process.stdin,
+            out: process.stdout,
+            choices,
+            paint,
+            width: view.width,
+            margin: currentMargin(),
+            record: (line) => transcript.add(line),
+            register: (fresh) => {
+              menuFresh = fresh;
+            },
+          }),
         say,
         paint,
+        out: { write: (text) => process.stdout.write(text), isTTY: true },
+        record: (line) => transcript.add(line),
+        margin: currentMargin(),
       });
     }
   }
@@ -231,7 +307,7 @@ async function chatLoop(input: {
   const credits = { ...status.credits };
   let warnedCredits = false;
   const checkCredits = (available: number | null) => {
-    if (backend.mode !== 'credits' || available === null) return;
+    if (backend.mode !== 'credits' || available === null || !counted) return;
     credits.spentThisPeriod += Math.max(0, credits.available - available);
     credits.available = available;
     if (warnedCredits) return;
@@ -275,10 +351,22 @@ async function chatLoop(input: {
     statusBar(modeText(), watch, width, paint),
   ];
   // While shipLua works: a spinner line, the rule and the status bar stay at the bottom.
-  const live = new LiveArea(process.stdout, () => bottom(view.width()));
-  /** Output while a reply runs goes above the live area. */
-  const out = (text: string) =>
-    view.fancy && live.running ? live.print(withMargin(text)) : say(text);
+  const live = new LiveArea(process.stdout, () => bottom(view.width()), view.width);
+  /**
+   * Output while a reply runs goes above the live area. An entry drawn for the width (a reply)
+   * is drawn again at the new width when the screen is repainted after a resize.
+   */
+  const out = (entry: Entry) => {
+    if (!view.fancy) {
+      say(typeof entry === 'string' ? entry : entry(view.width()));
+      return;
+    }
+    const text = withMargin(typeof entry === 'string' ? entry : entry(view.width()));
+    transcript.add(typeof entry === 'string' ? text : (width: number) => withMargin(entry(width)));
+    const wrapped = wrapText(text, view.width());
+    if (live.running) live.print(wrapped);
+    else process.stdout.write(`${wrapped}\n`);
+  };
 
   // Under the input line: the rule, the "/" menu while the line starts with "/", the status bar.
   let atPrompt = false;
@@ -291,8 +379,23 @@ async function chatLoop(input: {
       belowPrompt(
         bottom(width, menuOpen ? menuLines(line, paint, width) : []),
         rl.getCursorPos().cols,
+        width,
       ),
     );
+  };
+  // The whole screen at the bottom (prompt box, live area) once they exist.
+  screenTail = () => {
+    if (atPrompt && rl) {
+      process.stdout.write(promptTop(view.width(), paint));
+      writeLine();
+      drawBelow();
+      return true;
+    }
+    if (live.running) {
+      live.redrawFresh();
+      return true;
+    }
+    return false;
   };
   // Always redrawn: readline wipes what is under the line when it refreshes it (backspace).
   const onKey = () =>
@@ -305,16 +408,24 @@ async function chatLoop(input: {
     const width = view.width();
     if (view.fancy) process.stdout.write(promptTop(width, paint));
     waiting = new AbortController();
+    const prompt = view.fancy ? `${currentMargin()}${paint.dim('>')} ` : '› ';
     try {
-      const pending = ask(view.fancy ? ` ${paint.dim('>')} ` : '› ', waiting.signal);
+      const pending = ask(prompt, waiting.signal, false);
       if (view.fancy) drawBelow();
       atPrompt = true;
       const text = await pending;
       if (view.fancy) {
         // The box goes; the message stays as a grey block, with a blank line before the reply.
-        const rows = Math.max(1, Math.ceil((visible(text) + 3) / Math.max(1, width)));
+        // Measured at the width now: the window may have changed while the person typed.
+        const columns = Math.max(1, process.stdout.columns || width + 1);
+        const rows = Math.max(1, Math.ceil((visible(prompt) + visible(text)) / columns));
         process.stdout.write(`\x1b[${rows + 1}A${clearBelow}`);
-        if (text.trim()) process.stdout.write(`${userLine(text.trim(), width, paint)}\n\n`);
+        if (text.trim()) {
+          const sent = text.trim();
+          process.stdout.write(`${userLine(sent, view.width(), paint)}\n\n`);
+          transcript.add((w) => userLine(sent, w, paint));
+          transcript.add('');
+        }
       }
       return text;
     } catch {
@@ -395,10 +506,15 @@ async function chatLoop(input: {
     stopWorking();
     for (const line of previewLines(preview, paint)) say(line);
     if (!rl) return 'skip';
-    const answer = await rl.question(
-      approvalQuestion(preview.source, paint, preview.undoable !== false),
-      signal ? { signal } : {},
-    );
+    const question = approvalQuestion(preview.source, paint, preview.undoable !== false);
+    asking = question;
+    let answer: string;
+    try {
+      answer = await rl.question(question, signal ? { signal } : {});
+    } finally {
+      asking = null;
+    }
+    transcript.add(`${question}${answer}`);
     const decision = readDecision(answer);
     say(
       decision === 'apply'
@@ -457,6 +573,12 @@ async function chatLoop(input: {
         }
         case '/credits': {
           const now = await remote.aiStatus();
+          if (now.messages?.counted === false) {
+            say(
+              `Staff · not counted: AI use in this studio uses no credits and has no message limit. ${paint.dim(`${now.plan.name} plan`)}`,
+            );
+            break;
+          }
           say(
             `${now.credits.available.toLocaleString('en-US')} credits left · ${now.credits.spentThisPeriod.toLocaleString('en-US')} used this month${now.credits.hardCap === null ? '' : ` · cap ${now.credits.hardCap.toLocaleString('en-US')}`} · resets ${now.credits.periodEnd.slice(0, 10)} · ${now.plan.name} plan`,
           );
@@ -625,16 +747,24 @@ async function chatLoop(input: {
       running = new AbortController();
       const signal = running.signal;
       try {
+        // Margin and the answer's own indent come off the width, so no line wraps.
+        const room = (width: number) => width - currentMargin().length - 2;
         const onText = (text: string) =>
           view.fancy
             ? out(
-                `${answerLines(renderMarkdown(text.trim(), view.width() - 2, paint), paint).join('\n')}\n`,
+                (width) =>
+                  `${answerLines(renderMarkdown(text.trim(), room(width), paint), paint).join('\n')}\n`,
               )
             : say(text);
         const onValue = (name: string, value: unknown) => {
           if (!view.fancy) return;
-          const picture = toolPicture(name, value, view.width() - 4, paint);
-          if (picture.length > 0) out(`${picture.map((line) => `  ${line}`).join('\n')}\n`);
+          if (toolPicture(name, value, room(view.width()), paint).length === 0) return;
+          out(
+            (width) =>
+              `${toolPicture(name, value, room(width), paint)
+                .map((line) => `  ${line}`)
+                .join('\n')}\n`,
+          );
         };
         startWorking();
         const run = await runAgent(backend, tools, messages, onText, onTool, signal, {
@@ -659,10 +789,14 @@ async function chatLoop(input: {
                 `✻ Worked for ${took}s`,
                 `done ${doneAt}`,
                 run.tierLabel ?? modelName(run.model),
-                ...(run.messagesLeft === null ? [] : [messagesLeft(run.messagesLeft)]),
-                used === null || run.creditsLeft === null
-                  ? ''
-                  : `${used.toLocaleString('en-US')} credits · ${run.creditsLeft.toLocaleString('en-US')} left`,
+                ...(backend.mode === 'credits'
+                  ? usageParts({
+                      counted: run.counted,
+                      creditsUsed: used,
+                      creditsLeft: run.creditsLeft,
+                      messagesLeft: run.messagesLeft,
+                    })
+                  : []),
                 undo.peek() && !undo.peek()?.studioOnly ? '/undo reverts the last change' : '',
               ]
                 .filter(Boolean)
@@ -677,6 +811,7 @@ async function chatLoop(input: {
               tokens: run.tokens,
               creditsLeft: run.creditsLeft,
               messagesLeft: run.messagesLeft,
+              counted: run.counted,
             }),
           );
         }
@@ -729,6 +864,8 @@ async function chatLoop(input: {
     }
   } finally {
     process.stdin.off('keypress', onKey);
+    setRecorder(null);
+    setWrap(null);
   }
   return 0;
 }

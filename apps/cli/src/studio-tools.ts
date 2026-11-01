@@ -394,10 +394,20 @@ export async function stageProposal(
   };
 }
 
-/** `cliUpdate` returns a sentence when a newer shiplua is out, for the AI to pass on. */
+/** What studio_status says about Roblox's own Studio MCP, when shiplua chat connected it. */
+export interface StudioMcpState {
+  tools: number;
+}
+
+/**
+ * `cliUpdate` returns a sentence when a newer shiplua is out, for the AI to pass on.
+ * `studioMcp` says whether Roblox's Studio MCP is connected: Studio counts as connected then,
+ * even without the shipLua plugin.
+ */
 export function studioTools(
   bridge: Bridge,
   cliUpdate: () => string | null = () => null,
+  studioMcp: () => StudioMcpState | null = () => null,
 ): LocalTool[] {
   const read = (tool: string, args: Record<string, unknown> = {}) =>
     bridge.call(tool, args, READ_TIMEOUT);
@@ -406,22 +416,32 @@ export function studioTools(
       name: 'studio_status',
       title: 'Studio status',
       description:
-        'Whether the shipLua plugin in Roblox Studio is connected to this bridge, the open place, the plugin version, whether it is signed in to shipLua, the approval mode the person chose (manual, accept_edits, plan, auto), and cliUpdate when a newer shiplua is out (tell the person once). Call it first.',
+        'Whether Roblox Studio is connected, and how: through Roblox Studio MCP (the roblox_* tools) and/or the shipLua plugin. Also the open place, the plugin version, whether it is signed in to shipLua, the approval mode the person chose (manual, accept_edits, plan, auto), and cliUpdate when a newer shiplua is out (tell the person once). Call it first.',
       inputSchema: objectSchema({}),
       readOnly: true,
       run: () => {
         const state = bridge.state();
+        const mcp = studioMcp();
+        const note = state.connected
+          ? 'Changes go through propose_changes; the person approves them in the shipLua panel unless their mode says otherwise.'
+          : mcp
+            ? 'Studio is connected through Roblox Studio MCP: read and edit the place with the roblox_* tools (edits show as diffs to approve). Do not tell the person Studio is disconnected. Only the shipLua plugin tools (playtest, lint_place, get_output_log, propose_changes and the rest) need the plugin: in Studio, shipLua panel › Agents › Connect AI tools.'
+            : 'Not connected: in Studio open the shipLua panel › Agents › Connect AI tools and enter the code "shiplua bridge" shows.';
         return Promise.resolve({
-          connected: state.connected,
+          connected: state.connected || mcp !== null,
+          via: [
+            ...(mcp ? ['roblox_studio_mcp'] : []),
+            ...(state.connected ? ['shiplua_plugin'] : []),
+          ],
+          robloxStudioMcp: mcp ? { connected: true, tools: mcp.tools } : { connected: false },
+          pluginConnected: state.connected,
           pluginVersion: state.version,
           place: state.place,
           signedInToShipLua: state.signedIn,
           experience: state.project,
           approvalMode: state.mode,
           cliUpdate: cliUpdate(),
-          note: state.connected
-            ? 'Changes go through propose_changes; the person approves them in the shipLua panel unless their mode says otherwise.'
-            : 'Not connected: in Studio open the shipLua panel › Agents › Connect AI tools and enter the code "shiplua bridge" shows.',
+          note,
         });
       },
     },

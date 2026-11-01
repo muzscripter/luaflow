@@ -71,13 +71,37 @@ export class Remote {
     return this.getJson('/sdk/shiplua-sdk.json');
   }
 
-  async download(url: string): Promise<Buffer> {
+  /** Downloads a file from the shipLua site; `onProgress` hears how much has arrived. */
+  async download(
+    url: string,
+    onProgress?: (received: number, total: number | null) => void,
+  ): Promise<Buffer> {
     if (!url.startsWith(`${this.config.site}/`)) {
       throw new ToolError('Refusing to download from outside the shipLua site.');
     }
     const response = await this.fetcher(url, { signal: AbortSignal.timeout(60_000) });
     if (!response.ok) throw new ToolError(`The download answered ${response.status}.`);
-    return Buffer.from(await response.arrayBuffer());
+    const size = Number(response.headers.get('content-length'));
+    const total = Number.isFinite(size) && size > 0 ? size : null;
+    if (!onProgress || !response.body) {
+      const file = Buffer.from(await response.arrayBuffer());
+      onProgress?.(file.length, total ?? file.length);
+      return file;
+    }
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    onProgress(0, total);
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      chunks.push(chunk.value);
+      received += chunk.value.length;
+      onProgress(received, total);
+    }
+    // The bar ends full even when the size wasn't known up front.
+    if (total === null) onProgress(received, received);
+    return Buffer.concat(chunks);
   }
 
   /** One tool on the member's shipLua MCP server; the token decides what it may do. */

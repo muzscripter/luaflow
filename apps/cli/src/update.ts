@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import type { CliConfig } from './config.js';
+import type { UpdateReport } from './progress.js';
 import type { Remote, Versions } from './remote.js';
 import { CLI_VERSION } from './version.js';
 
@@ -152,14 +153,24 @@ export async function updateSdk(
   return lines;
 }
 
+/** The commands that reinstall shiplua by hand, for this computer. */
+export function manualInstall(site: string): string[] {
+  return process.platform === 'win32'
+    ? [
+        `irm ${site}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1`,
+        `powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
+      ]
+    : [`curl -fsSL ${site}/cli/install.sh | sh`];
+}
+
 /** Replaces the installed CLI file after checking its SHA-256. Only the installed copy updates. */
 export async function updateCli(
   config: CliConfig,
   remote: Remote,
   versions: Versions,
   self: string,
-  /** Says what is happening while it downloads and installs. */
-  onStep: (text: string) => void = () => undefined,
+  /** Says what is happening while it downloads, checks and installs. */
+  report: UpdateReport = {},
 ): Promise<UpdateLine> {
   if (!isNewer(versions.cli.version, CLI_VERSION)) {
     return {
@@ -173,28 +184,31 @@ export async function updateCli(
     return {
       component: 'cli',
       status: 'manual',
-      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? `irm ${config.site}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1` : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
+      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with:\n${manualInstall(config.site).join('\n')}`,
     };
   }
-  onStep(`Updating shiplua ${CLI_VERSION} → ${versions.cli.version}: downloading…`);
-  const file = await remote.download(versions.cli.url);
-  onStep('Checking the download’s SHA-256…');
+  report.step?.(`Updating shiplua ${CLI_VERSION} → ${versions.cli.version}`);
+  const file = await remote.download(
+    versions.cli.url,
+    report.progress ? (received, total) => report.progress?.(received, total) : undefined,
+  );
+  report.step?.('Checking the download’s SHA-256…');
   const sha = createHash('sha256').update(file).digest('hex');
   if (sha !== versions.cli.sha256) {
     return {
       component: 'cli',
       status: 'failed',
-      message: 'The downloaded CLI did not match its checksum. Nothing was changed.',
+      message: `The downloaded CLI did not match its checksum, so nothing was changed. Try again, or reinstall by hand:\n${manualInstall(config.site).join('\n')}`,
     };
   }
-  onStep('Installing…');
+  report.step?.('Installing…');
   const temp = join(dirname(installed), `.shiplua-${versions.cli.version}.mjs`);
   writeFileSync(temp, file, { mode: 0o755 });
   renameSync(temp, installed);
   return {
     component: 'cli',
     status: 'updated',
-    message: `shiplua ${CLI_VERSION} → ${versions.cli.version}. Restart your AI tool (or "shiplua bridge") to use it.`,
+    message: `Done: shiplua ${CLI_VERSION} → ${versions.cli.version}. Restart shiplua (and your AI tool, if it runs "shiplua mcp") to use it.`,
   };
 }
 
