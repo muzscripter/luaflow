@@ -541,6 +541,131 @@ function Ui.bubble(parent: Instance, role: BubbleRole, text: string): Frame
 	return row
 end
 
+-- Each Agent keeps one colour, picked from its name, so its icon looks the same everywhere.
+local AVATAR_COLORS = { 0xE0703A, 0x4C8DF6, 0x3FB27F, 0xC45BD8, 0xE5B13A, 0x4CB8C4, 0xE5625E, 0x8A8FF0 }
+
+function Ui.avatarColor(name: string): Color3
+	local sum = 0
+	for i = 1, #name do
+		sum = (sum * 31 + string.byte(name, i)) % 1000003
+	end
+	return rgb(AVATAR_COLORS[sum % #AVATAR_COLORS + 1])
+end
+
+-- A round icon with the Agent's first letter. `ring` draws the panel colour around it, so
+-- stacked icons look cut out of each other.
+function Ui.avatar(parent: Instance, name: string, size: number?, ring: boolean?): Frame
+	local px = size or 18
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.fromOffset(px, px)
+	dot.BackgroundColor3 = Ui.avatarColor(name)
+	dot.BorderSizePixel = 0
+	dot.LayoutOrder = nextOrder()
+	corner(dot, px)
+	if ring then
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = C.bg
+		stroke.Thickness = 2
+		stroke.Parent = dot
+	end
+	local letter = Instance.new("TextLabel")
+	letter.BackgroundTransparency = 1
+	letter.Size = UDim2.fromScale(1, 1)
+	letter.Text = string.upper(string.sub(name, 1, 1))
+	letter.TextSize = math.floor(px * 0.6)
+	letter.Font = Enum.Font.GothamBold
+	letter.TextColor3 = Color3.new(1, 1, 1)
+	letter.Parent = dot
+	dot.Parent = parent
+	return dot
+end
+
+-- Up to four icons overlapping, like a stack of senders.
+function Ui.avatarStack(parent: Instance, names: { string }, size: number?): Frame
+	local px = size or 18
+	local stack = Instance.new("Frame")
+	stack.BackgroundTransparency = 1
+	stack.Size = UDim2.fromOffset(0, px)
+	stack.AutomaticSize = Enum.AutomaticSize.X
+	stack.LayoutOrder = nextOrder()
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0, -math.floor(px * 0.35))
+	layout.Parent = stack
+	for i = 1, math.min(#names, 4) do
+		local dot = Ui.avatar(stack, names[i], px, true)
+		dot.ZIndex = 10 - i
+		dot.LayoutOrder = i
+	end
+	stack.Parent = parent
+	return stack
+end
+
+-- "4 messages with (M) Mika and (Q) shipLua QA", or "5 messages with (stack) 5 agents" when
+-- more than two sent them. Clicking it opens the messages.
+function Ui.messageSummary(parent: Instance, count: number, names: { string }, onClick: (() -> ())?): TextButton
+	local button = Instance.new("TextButton")
+	button.AutoButtonColor = onClick ~= nil
+	button.BackgroundTransparency = 1
+	button.Text = ""
+	button.Size = UDim2.new(1, 0, 0, 22)
+	button.LayoutOrder = nextOrder()
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = button
+	local function words(text: string, strong: boolean?)
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.AutomaticSize = Enum.AutomaticSize.X
+		label.Size = UDim2.fromOffset(0, 18)
+		label.Text = text
+		label.TextSize = 12
+		label.Font = if strong then Enum.Font.GothamMedium else Enum.Font.Gotham
+		label.TextColor3 = if strong then C.fg else C.fg2
+		label.LayoutOrder = nextOrder()
+		label.Parent = button
+	end
+	words(count .. (if count == 1 then " message with" else " messages with"))
+	if #names > 2 then
+		Ui.avatarStack(button, names, 16)
+		words(#names .. " agents", true)
+	else
+		for i, name in names do
+			if i == 2 then
+				words("and")
+			end
+			Ui.avatar(button, name, 16)
+			words(name, true)
+		end
+	end
+	if onClick then
+		button.MouseButton1Click:Connect(onClick)
+	end
+	button.Parent = parent
+	return button
+end
+
+-- One line someone sent: their icon and name on top, the text under it.
+function Ui.agentMessage(parent: Instance, from: string, text: string, fromYou: boolean): Frame
+	if fromYou then
+		return Ui.bubble(parent, "user", text)
+	end
+	local block = Ui.list(parent, 3)
+	local top = Ui.row(block)
+	Ui.avatar(top, from, 16)
+	local name = Ui.text(top, from, { size = 12, bold = true })
+	name.AutomaticSize = Enum.AutomaticSize.XY
+	name.Size = UDim2.fromOffset(0, 16)
+	Ui.text(block, text, { size = 13 })
+	return block
+end
+
 -- A line of text with a blue bar sliding under it, while something works.
 function Ui.progress(parent: Instance, text: string): Frame
 	local frame = Ui.list(parent, 4)
