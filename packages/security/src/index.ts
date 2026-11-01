@@ -7,6 +7,10 @@ export {
 } from './tokens.js';
 export {
   hashPassword,
+  configurePasswordHashing,
+  passwordHashLoad,
+  PasswordHashBusyError,
+  type PasswordHashLimits,
   verifyPassword,
   verifyPasswordOrDummy,
   validatePasswordStrength,

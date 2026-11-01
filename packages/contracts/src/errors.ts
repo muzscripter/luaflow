@@ -12,6 +12,8 @@ export const ERROR_CODES = [
   'payload_too_large',
   'unsupported_format',
   'rate_limited',
+  /** Sign-in needs a human check (Cloudflare Turnstile) before the password is checked. */
+  'challenge_required',
   'plan_limit_reached',
   'provider_unavailable',
   'internal',
@@ -57,6 +59,7 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = Object.f
   payload_too_large: 413,
   unsupported_format: 422,
   rate_limited: 429,
+  challenge_required: 403,
   internal: 500,
   provider_unavailable: 503,
 });

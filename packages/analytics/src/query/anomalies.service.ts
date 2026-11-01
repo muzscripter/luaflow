@@ -3,7 +3,15 @@ import { Prisma, withTenant, type DatabaseClient, type TransactionClient } from 
 import type { MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
 import { metricDefinition } from '../metrics.js';
-import { anomalyImpact, detectDay, type DailyPoint, type Detection } from './anomaly-math.js';
+import {
+  DECLINE_METRICS,
+  DEFAULT_DECLINE,
+  anomalyImpact,
+  detectDay,
+  detectDecline,
+  type DailyPoint,
+  type Detection,
+} from './anomaly-math.js';
 import { asFraction } from './retention-math.js';
 import { ROBLOX_GRANULARITY } from './roblox-series.js';
 import { DAY_MS, addDays, dayString } from './time.js';
@@ -24,6 +32,8 @@ const ROBLOX_WATCHED = [
 ] as const;
 const SDK_WATCHED = ['sdk.active_users', 'sdk.revenue_robux', 'sdk.errors'] as const;
 const RETENTION = new Set<string>(['ForwardD1Retention']);
+/** Watched week against week (see DECLINE_METRICS); one alert per decline, not one per day. */
+const ROBLOX_DECLINE = [...DECLINE_METRICS];
 
 type Status = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
 type Row = Awaited<ReturnType<TransactionClient['analyticsAnomaly']['findFirstOrThrow']>>;
@@ -49,6 +59,7 @@ function toDto(row: Row): AnomalyDto {
     impact: anomalyImpact(definition?.better ?? 'neutral', direction),
     status: row.status,
     detectedAt: row.detectedAt.toISOString(),
+    kind: DECLINE_METRICS.has(row.metric) ? 'decline' : 'day',
   };
 }
 
@@ -149,6 +160,11 @@ export class AnomaliesService {
         }
       }
 
+      for (const metric of ROBLOX_DECLINE) {
+        const detection = await this.decline(tx, orgId, projectId, metric, since);
+        if (detection) found.push({ source: 'roblox', metric, detection });
+      }
+
       const settings = await tx.analyticsSettings.findFirst({
         where: { orgId, projectId },
         select: { firstEventAt: true },
@@ -225,6 +241,51 @@ export class AnomaliesService {
       if (orgs.length < 500) return queued;
       cursor = orgs.at(-1)?.id;
     }
+  }
+
+  /**
+   * A week-over-week decline ending on the latest final (not Projected) day. While a decline
+   * from the last week is already recorded, in any status, no new one is made: the member gets
+   * one alert per decline, and an acknowledged one is not raised again the next morning.
+   */
+  private async decline(
+    tx: TransactionClient,
+    orgId: string,
+    projectId: string,
+    metric: string,
+    since: string,
+  ): Promise<Detection | null> {
+    const rows = await tx.metricObservation.findMany({
+      where: {
+        orgId,
+        projectId,
+        metric,
+        granularity: ROBLOX_GRANULARITY,
+        breakdown: '',
+        bucketTime: { gte: new Date(`${since}T00:00:00Z`) },
+        OR: [{ status: null }, { status: 'Valid' }],
+      },
+      orderBy: { bucketTime: 'asc' },
+    });
+    const series = rows.map((row) => ({ day: dayString(row.bucketTime), value: row.value }));
+    const last = series.at(-1);
+    if (!last) return null;
+    const detection = detectDecline(series, last.day);
+    if (!detection) return null;
+    const recent = await tx.analyticsAnomaly.findFirst({
+      where: {
+        orgId,
+        projectId,
+        source: 'roblox',
+        metric,
+        day: {
+          gte: new Date(`${addDays(last.day, -(DEFAULT_DECLINE.windowDays - 1))}T00:00:00Z`),
+          lt: new Date(`${last.day}T00:00:00Z`),
+        },
+      },
+      select: { id: true },
+    });
+    return recent ? null : detection;
   }
 
   /** Daily SDK totals from the first event day on; days without activity count as zero. */

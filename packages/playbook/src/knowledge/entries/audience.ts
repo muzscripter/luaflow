@@ -1,0 +1,177 @@
+import { define } from './define.js';
+
+export const AUDIENCE = define('audience', [
+  {
+    id: 'roblox-audience-overview',
+    title: 'Who plays Roblox',
+    body: 'Roblox says its player base now has more users aged 13 and over than under 13, and is growing fastest outside the US, UK and Canada, in Europe, Asia-Pacific and elsewhere. Most players are on phones. Players value content variety, low friction and social connection.',
+    actions: ['Design for phones first, assume a mixed-age audience, and plan for translation.'],
+    tags: ['audience', 'demographics', 'age split', 'regions', 'mobile', 'who plays'],
+    sources: ['rbx:production/roblox-user-base', 'url:https://ir.roblox.com/'],
+    verify:
+      'Age and regional splits change every quarter; check Roblox investor reports for current figures.',
+  },
+  {
+    id: 'younger-players',
+    title: 'Designing for younger players',
+    body: 'Roblox says younger players lean toward exploration, experimentation and socialising more than competition or specific goals, are less sensitive to visual fidelity, and often read slowly or avoid text. Top games mirror childhood play: house (Brookhaven), building blocks (Islands), cops and robbers (Jailbreak). Fun matters more than graphics.',
+    actions: [
+      'Use icons and visuals over text; keep goals simple and play open-ended.',
+      'Make sure nothing pressures young players to spend or keep playing.',
+    ],
+    tags: ['kids', 'young players', 'children', 'under 13', 'casual', 'pretend play'],
+    genres: ['roleplay', 'obby', 'pet-collection', 'social-hangout', 'simulator'],
+    sources: ['rbx:production/game-design/design-for-roblox'],
+  },
+  {
+    id: 'older-players',
+    title: 'Designing for older players',
+    body: 'Roblox notes older players invest more in both engagement and spending, form the core of game communities and more often become locals. Their tastes overlap more with other platforms (shooters like Phantom Forces and Arsenal, horror like Doors). But ports from other platforms still need Roblox adjustments: shorter tutorials and more social play.',
+    actions: [
+      'For an older audience, add depth, skill expression and competitive structure.',
+      'Keep the Roblox fundamentals: instant start and friends-first play.',
+    ],
+    tags: ['older players', 'teens', 'adults', '13+', '17+', 'core gamers', 'hardcore'],
+    genres: ['shooter', 'horror', 'battlegrounds', 'rpg', 'strategy'],
+    sources: ['rbx:production/game-design/design-for-roblox', 'rbx:production/roblox-user-base'],
+  },
+  {
+    id: 'age-tiers-and-labels',
+    title: 'Account age tiers decide who can find your game',
+    body: 'Roblox has three account tiers: Roblox Kids (5–8: Minimal or Mild content), Roblox Select (9–15: up to Moderate, with Moderate for 9+) and Roblox (16+ age-checked). Content May Vary games need age-checked 16+, Restricted needs age-verified 18+. Reaching Kids and Select also needs creator verification, 2-step verification and passing an evaluation.',
+    actions: [
+      'Decide the target tier early and keep content and the questionnaire within its label.',
+    ],
+    tags: [
+      'age tiers',
+      'kids',
+      'select',
+      'maturity label',
+      'minimal',
+      'mild',
+      'moderate',
+      'restricted',
+      '18+',
+    ],
+    sources: [
+      'rbx:production/publishing/kids-and-select',
+      'rbx:production/promotion/content-maturity',
+    ],
+    verify: 'Tier boundaries and requirements are new Roblox policy and may change.',
+  },
+  {
+    id: 'shift-toward-competitive',
+    title: 'Shifting a game toward competitive players',
+    body: 'Competitive-minded players want to measure themselves: skill that visibly matters, fair matches, rankings and seasons. To move a casual game toward them, add a ranked or skill-based mode alongside casual play, leaderboards (global, friends, weekly), skill-based matchmaking, seasonal resets with rewards for rank, and spectating or replays for creators. Keep paid items out of competitive power.',
+    actions: [
+      'Ship a ranked mode as an addition, not a replacement, so casual players stay.',
+      'A/B test matchmaking rules with a matchmaking experiment.',
+      'Track how many players try ranked and whether their D7 beats casual players’.',
+    ],
+    tags: [
+      'competitive',
+      'ranked',
+      'leaderboard',
+      'esports',
+      'skill based matchmaking',
+      'pvp',
+      'audience shift',
+    ],
+    genres: ['shooter', 'battlegrounds', 'sports-racing', 'strategy', 'obby'],
+    metrics: ['ForwardD30Retention', 'AverageSessionLengthMinutes'],
+    sources: [
+      'rbx:production/game-design/liveops-essentials',
+      'rbx:production/experiments',
+      'doi:10.1089/cpb.2006.9.772',
+    ],
+  },
+  {
+    id: 'shift-toward-casual-social',
+    title: 'Shifting a game toward casual and social players',
+    body: 'Social and casual players come for friends and low pressure. Lower the skill floor, add co-op goals and hangout spaces, add expression (emotes, outfits, decorating), shorten sessions to fit quick visits, and make joining friends instant. Roblox’s roleplay hits show social tools become content in themselves.',
+    actions: ['Add a hangout hub and one co-op activity; make friend-joining one tap.'],
+    tags: ['casual', 'social', 'hangout', 'co-op', 'expression', 'audience shift'],
+    genres: ['roleplay', 'social-hangout', 'simulator', 'party-minigame'],
+    metrics: ['AverageSessionLengthMinutes', 'ForwardD7Retention'],
+    sources: ['rbx:production/game-design/design-for-roblox', 'rbx:production/roblox-user-base'],
+  },
+  {
+    id: 'reposition-signals',
+    title: 'What tells Roblox who your game is for',
+    body: 'Recommendation learns implicitly from who engages, not from genre tags. The levers you control are what people see before playing (thumbnails, icon, title, video, description), the maturity label, ad targeting while testing, and the loop itself. Changing only the metadata creates mismatched expectations and bounces; change the game and the presentation together.',
+    actions: [
+      'Pair any repositioning update with new thumbnails and a description aimed at the new group.',
+      'Use ad targeting by age or genre interest to seed the new audience, then watch their retention.',
+    ],
+    tags: ['positioning', 'reposition', 'target audience', 'metadata', 'audience signals'],
+    sources: ['rbx:discovery-faq', 'rbx:production/promotion/ads-manager'],
+  },
+  {
+    id: 'genre-audience-patterns',
+    title: 'Genres and the audiences they tend to draw',
+    body: 'Broad patterns from Roblox’s guidance: roleplay, dress-up, pet care and obbies skew younger and social; shooters, horror and deep RPGs skew older and more invested; simulators and tycoons draw wide casual audiences. These are tendencies, not rules; check your own demographics rather than assuming.',
+    actions: [
+      'Compare your demographics with what your genre usually draws; a mismatch is an opportunity or a warning.',
+    ],
+    tags: ['genre audience', 'age by genre', 'who plays what', 'demographics'],
+    sources: [
+      'rbx:production/game-design/design-for-roblox',
+      'rbx:production/publishing/experience-genres',
+    ],
+    verify:
+      'Pattern from Roblox examples, not a measured split; use real demographics where available.',
+  },
+  {
+    id: 'mobile-first',
+    title: 'Most players are on phones',
+    body: 'Roblox says most users play on mobile, and younger players especially use phones and tablets. Design UI for touch first, test on low-memory devices, and map actions to gamepad and keyboard for console and PC players.',
+    actions: ['Test every update on a low-end Android phone before release.'],
+    tags: ['mobile', 'phone', 'tablet', 'touch', 'mobile first', 'devices'],
+    metrics: ['ForwardD1Retention', 'ClientCrashRate15m'],
+    sources: [
+      'rbx:production/game-design/design-for-roblox',
+      'rbx:production/game-design/ui-ux-design',
+    ],
+  },
+  {
+    id: 'localization',
+    title: 'Localise for where players are',
+    body: 'Roblox is growing fastest outside English-speaking countries and offers automatic and manual translation. Visual-first UI translates cheaply; titles and descriptions in the player’s language help discovery and play-through. Use the demographics top-languages list to decide.',
+    actions: [
+      'Translate the title and description for your top non-English languages first.',
+      'Keep text out of images so translation covers it.',
+    ],
+    tags: ['localization', 'translation', 'languages', 'international', 'global'],
+    metrics: ['DailyActiveUsers', 'ForwardD1Retention'],
+    sources: ['rbx:production/localization', 'rbx:production/analytics/demographics'],
+  },
+  {
+    id: 'regional-pricing-audience',
+    title: 'Prices that work across regions',
+    body: 'Regional pricing adjusts prices to each player’s economic location, so players in lower-income regions see lower prices and are more likely to buy. It is on by default for passes and Robux subscriptions. Protect trading and gifting from arbitrage with price levels.',
+    actions: [
+      'Enable managed pricing for products if a large share of players is outside high-income regions.',
+    ],
+    tags: ['regional pricing', 'purchasing power', 'emerging markets', 'affordability'],
+    metrics: ['PayingUsersCVR'],
+    sources: ['rbx:production/monetization/regional-pricing'],
+  },
+  {
+    id: 'no-age-from-sdk',
+    title: 'Never claim to know players’ ages from shipLua data',
+    body: 'Roblox analytics can split some metrics by age group, but the shipLua SDK only sees countries, platforms and in-game behaviour, never ages. Any statement about who plays should name its source (Roblox demographics) or be framed as a general tendency.',
+    actions: ['When age matters, use Roblox demographics or age-group splits and say so.'],
+    tags: ['age data', 'privacy', 'honesty', 'sdk limits'],
+    sources: ['rbx:production/analytics/demographics', 'rbx:cloud/guides/analytics/metrics'],
+  },
+  {
+    id: 'accessibility-audience',
+    title: 'Accessibility widens the audience',
+    body: 'Roblox cites over 26% of people having some disability and over 5% some colour blindness. Bigger text, contrast, symbols alongside colour, visual cues for sounds, separate volume sliders, and respecting Roblox’s transparency, text size and reduced motion settings let more players enjoy the game.',
+    actions: [
+      'Add symbols to colour-coded mechanics and honour PreferredTextSize and ReducedMotionEnabled.',
+    ],
+    tags: ['accessibility', 'colour blind', 'text size', 'reduced motion', 'inclusive'],
+    sources: ['rbx:production/publishing/accessibility'],
+  },
+]);
