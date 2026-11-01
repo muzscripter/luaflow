@@ -14,6 +14,7 @@ const MODULES = [
   'Snapshot',
   'Ui',
   'Changes',
+  'Highlight',
   'Bridge',
   'Sdk',
   'PlaceTools',

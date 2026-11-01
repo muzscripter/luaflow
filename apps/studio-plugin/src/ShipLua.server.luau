@@ -2,7 +2,6 @@
 -- suggestions, set up funnels and A/B tests, and let your own AI tool work in the place with
 -- your approval, from a panel inside Studio. Sign-in uses a short code you approve on the
 -- shipLua website, so the plugin never sees your password and never asks for your Roblox cookie.
-local Selection = game:GetService("Selection")
 local HttpService = game:GetService("HttpService")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local ScriptEditorService = game:GetService("ScriptEditorService")
@@ -18,6 +17,7 @@ local Guide = require(root.Guide)
 local Tour = require(root.Tour)
 local Help = require(root.Help)
 local Changes = require(root.Changes)
+local Highlight = require(root.Highlight)
 local Funnels = require(root.Funnels)
 local PlaceTools = require(root.PlaceTools)
 local Sdk = require(root.Sdk)
@@ -805,12 +805,9 @@ local function openFinding(finding: any)
 		return
 	end
 	local line = if type(finding.line) == "number" then finding.line else 1
-	local opened = pcall(function()
-		plugin:OpenScript(target, line)
-	end)
-	if not opened then
-		Selection:Set({ target })
-	end
+	-- A proposal carries the exact code it replaces: select all of it, not just the first line.
+	local _, span = Highlight.lineOf(Changes.readSource(target), finding.find)
+	task.spawn(Highlight.show, plugin, target, line, span)
 end
 
 -- ───────────── Ask ─────────────
@@ -1687,7 +1684,7 @@ local function renderProposal(parent: Instance, proposal: any)
 	if note then
 		Ui.notice(card, "warning", note)
 	end
-	Ui.button(card, "Open script", function()
+	Ui.button(card, "Show line", function()
 		openFinding(proposal)
 	end, { small = true })
 end

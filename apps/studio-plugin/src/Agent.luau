@@ -6,6 +6,7 @@ local HttpService = game:GetService("HttpService")
 
 local Bridge = require(script.Parent.Bridge)
 local Changes = require(script.Parent.Changes)
+local Highlight = require(script.Parent.Highlight)
 local Config = require(script.Parent.Config)
 local Ui = require(script.Parent.Ui)
 
@@ -35,6 +36,8 @@ export type Batch = {
 	activity: string,
 	status: string,
 	message: string?,
+	-- Why "Show line" could not open the script, shown on the waiting card.
+	showLineError: string?,
 }
 
 export type Context = {
@@ -245,6 +248,18 @@ local function renderBatch(self, parent: Instance, batch: Batch)
 		elseif #preview.lines > 0 then
 			Ui.diff(card, preview.lines)
 		end
+	end
+	local edit = Highlight.firstEdit(batch.changes)
+	if edit then
+		if batch.showLineError then
+			Ui.notice(card, "warning", batch.showLineError)
+		end
+		Ui.button(card, "Show line", function()
+			batch.showLineError = Highlight.showChange(self.ctx.plugin, edit)
+			if batch.showLineError then
+				self.ctx.render()
+			end
+		end, { small = true })
 	end
 end
 
