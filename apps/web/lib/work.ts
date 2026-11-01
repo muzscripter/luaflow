@@ -172,6 +172,48 @@ export function useMembers(orgId: string) {
  * Deletes a task with a few seconds to take it back: the task leaves every list at once, a toast
  * offers Undo, and the delete is only sent when the toast closes without it.
  */
+/**
+ * Deletes several tasks with one Undo, the same way as one: they leave every list at once and
+ * the deletes are only sent when the toast closes without Undo.
+ */
+export function useDeleteTasksWithUndo(orgId: string, csrfToken: string) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return (tasks: { id: string }[], title: string) => {
+    if (tasks.length === 0) return;
+    const ids = new Set(tasks.map((task) => task.id));
+    const lists = { queryKey: ['orgs', orgId, 'work', 'tasks'] };
+    void queryClient.cancelQueries(lists);
+    for (const [key, data] of queryClient.getQueriesData<TaskSummaryDto[]>(lists)) {
+      if (data)
+        queryClient.setQueryData(
+          key,
+          data.filter((item) => !ids.has(item.id)),
+        );
+    }
+    const refresh = () => queryClient.invalidateQueries({ queryKey: workKeys.all(orgId) });
+    toast({
+      title,
+      undo: () => void refresh(),
+      commit: () => {
+        void Promise.allSettled(
+          [...ids].map((id) =>
+            apiFetch<void>(`/orgs/${orgId}/tasks/${id}`, { method: 'DELETE', csrfToken }),
+          ),
+        ).then((results) => {
+          void refresh();
+          const failed = results.filter((r) => r.status === 'rejected').length;
+          if (failed > 0)
+            toast({
+              title: `${failed} ${failed === 1 ? 'task was' : 'tasks were'} not deleted`,
+              description: 'Try again.',
+            });
+        });
+      },
+    });
+  };
+}
+
 export function useDeleteTaskWithUndo(orgId: string, csrfToken: string) {
   const queryClient = useQueryClient();
   const toast = useToast();

@@ -4,11 +4,12 @@ import type { DatabaseClient } from '@luaflow/db';
 import type { OrgsService } from '@luaflow/orgs';
 import { Module } from '@nestjs/common';
 import { AUDIT_LOG, DATABASE, ORGS, STUDIO_EXPERIMENTS } from '../../common/tokens.js';
+import { StudioAgentsController } from './studio-agents.controller.js';
 import { StudioSetupController } from './studio-setup.controller.js';
 import { StudioController } from './studio.controller.js';
 
 @Module({
-  controllers: [StudioController, StudioSetupController],
+  controllers: [StudioController, StudioSetupController, StudioAgentsController],
   providers: [
     {
       provide: STUDIO_EXPERIMENTS,

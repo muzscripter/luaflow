@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
+import type { Staged } from './staging.js';
 
 /**
  * A small MCP server over stdio (newline-delimited JSON-RPC 2.0), enough for Claude Code, Codex
@@ -15,6 +16,13 @@ export interface LocalTool {
   /** Changes nothing in Studio or on disk. */
   readOnly: boolean;
   run(args: Record<string, unknown>): Promise<unknown>;
+  /**
+   * In shiplua chat: prepares the change for the person to review in the terminal (diff, then
+   * apply or skip) instead of running it straight away. MCP clients still call `run`.
+   */
+  stage?(args: Record<string, unknown>): Promise<Staged>;
+  /** Never runs without the terminal review (nothing else would ask the person). */
+  needsReview?: boolean;
 }
 
 /** A failure to show the agent as a tool error, with a message a person can act on. */
