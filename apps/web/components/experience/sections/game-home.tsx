@@ -23,6 +23,7 @@ import { SegmentedTabs, type SegmentedTab } from '@/components/ui/segmented-tabs
 import { cn } from '@/lib/cn';
 import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
+import { NextStepBar } from '../next-step-bar';
 import { ConnectPreview } from '../previews';
 import {
   AnalyticsGate,
@@ -64,6 +65,7 @@ export function GameHomePage() {
     <GameFilters>
       <GameHeader connected={status.analytics.connected} />
       <PageBody width="wide" className="space-y-6">
+        {status.analytics.connected ? <NextStepBar /> : null}
         {status.analytics.failed ? (
           <ErrorState
             title="Couldn’t check this game’s analytics connection"
