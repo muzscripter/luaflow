@@ -8,7 +8,7 @@ INSERT INTO "policy_documents" ("id", "kind", "version", "content_hash", "title"
   '0196a8c0-4000-7000-8000-00000000a005',
   'TERMS',
   '2026-11-01.2',
-  'b2ecec8b087c965ad7f35381f9ddc2d8ac4c2232567efba116558a630c51b4c6',
+  '6a56dfcf0d1c065d72fb76db95528363307e9579dc44ba7bcab39648d3540286',
   'Terms of service',
   $$# Terms of service
 
@@ -64,7 +64,7 @@ The Individual plan is free. Paid plans may not be open to everyone yet; when yo
 - Each studio can try one paid plan free for 7 days, once. A card is needed to start it. Cancel before day 7 and nothing is charged.
 - Included credits reset each month. Purchased credit packs last 365 days. Promotional credits (beta codes, referrals, gifts) expire after 90 days. Credits have no cash value and cannot be transferred or sold.
 - Payments are not refundable except where the law requires it or we decide to refund. A refund removes the credits left from that purchase.
-- If you are a consumer in the EU or UK, you have the legal right to withdraw from a purchase within 14 days. If you ask us to start your plan or use credits straight away, you agree that a refund in that period covers only the part you have not used.
+- If you are a consumer in the EU or UK, you can withdraw from a purchase within 14 days and get a refund, as the law gives you.
 - If a renewal fails, you keep the plan for 7 days, then the studio moves to the free plan. Nothing is deleted because of a payment problem.
 - We will tell you at least 30 days before a price change affects you. Prices do not include taxes that may apply.
 
@@ -78,7 +78,7 @@ The Individual plan is free. Paid plans may not be open to everyone yet; when yo
 
 ## Copyright complaints
 
-If you believe something stored in shipLua infringes your copyright, email [support@shiplua.com](mailto:support@shiplua.com) with: your contact details, the work you own, where the material is in shipLua, a statement that you believe in good faith the use is not authorised, a statement that your notice is accurate and that you are the owner or authorised to act for them, and your signature. We will remove or disable it and tell the person who added it, who can send a counter-notice. We close the accounts of people who repeatedly infringe.
+If you believe something stored in shipLua infringes your copyright, email [support@shiplua.com](mailto:support@shiplua.com) with: your contact details, the work you own, where the material is in shipLua, a statement that you believe in good faith the use is not authorised, a statement that your notice is accurate and that you are the owner or authorised to act for them, and your signature. We review each notice, remove or disable material that infringes, and tell the person who added it, who can reply if they think we made a mistake. We may close the accounts of people who repeatedly infringe.
 
 ## Suspension and ending
 
@@ -121,7 +121,7 @@ $$,
   '0196a8c0-4000-7000-8000-00000000a006',
   'DATA_USE',
   '2026-11-01.2',
-  '3ef0f542a09ff5b403ae4d5f4af2bf9bb918c4f22978274b87968657954c5826',
+  'd9515ff43aaff1edbf13d06c7d47d3dd5b640c29354281ca97c15d0a374e1f02',
   'Data Use Policy',
   $$# Data Use Policy
 
@@ -157,10 +157,10 @@ For player data, the developer who installs the SDK or feedback form controls th
 - We process player data only to provide shipLua to the developer, following the settings they choose, unless the law requires otherwise (we will tell them if it does, unless the law forbids it).
 - Only people who need it to run shipLua can access it, and they are bound to keep it confidential.
 - We protect it with the measures in the [privacy policy](/privacy): encryption in transit, per-experience pseudonymous keys, workspace separation and access logging.
-- Our sub-processors are Render (hosting, United States) and, only for features the developer uses, Anthropic (AI). We will tell developers before adding or replacing one, and they can object by stopping use of the SDK.
+- Our sub-processors are Render (hosting, United States) and, only for features the developer uses, Anthropic (AI). We update the list on this page before adding or replacing one, and developers can object by stopping use of the SDK.
 - We help developers answer players’ requests to see or delete their data, and with security or impact assessments where needed.
 - We tell the developer without undue delay if we learn of a breach affecting their players’ data.
-- When the developer deletes the experience or their workspace, or asks us to, we delete its player data, except copies in short-lived backups.
+- When the developer asks us at [support@shiplua.com](mailto:support@shiplua.com), we delete its player data within 30 days, except copies in short-lived backups. Removing an experience or closing a workspace hides the data but does not erase it yet. While a workspace is open, raw events expire after 90 days.
 - We give developers the information needed to show these commitments are met and answer reasonable questions about them.
 - Transfers to the United States are covered by the safeguards described in the [privacy policy](/privacy).
 
