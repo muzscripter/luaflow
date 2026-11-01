@@ -63,7 +63,7 @@ describe('aiBenefitRows', () => {
   it('builds the pricing rows from the plan terms', () => {
     const rows = aiBenefitRows({ CREATOR: { hardSpendCap: 1234 } });
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r.values]));
-    expect(byKey.cli_chat).toMatchObject({ FREE: 'Beta testers', CREATOR: 'Included' });
+    expect(byKey.cli_chat).toMatchObject({ FREE: 'Beta testers only', CREATOR: 'Included' });
     expect(byKey.hosted_models).toEqual({
       FREE: 'Your own key only',
       CREATOR: 'shipLua Lite and Plus',

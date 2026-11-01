@@ -158,7 +158,7 @@ export function planComparison(
       title: 'AI and agents',
       rows: [
         ...fromAi('hosted_models'),
-        ...fromAi('cli_chat', 'shiplua chat in your terminal'),
+        ...fromAi('cli_chat'),
         ...fromAi('own_ai'),
         {
           key: 'scheduled_agents',

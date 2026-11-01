@@ -112,7 +112,7 @@ describe('buildPublicCatalog', () => {
     expect(free?.notIncluded).toContain('shiplua chat on shipLua credits');
     const rows = catalog.comparison?.flatMap((section) => section.rows) ?? [];
     expect(rows.find((row) => row.key === 'credits')?.values.FREE).toBe('250');
-    expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe('Beta testers');
+    expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe('Beta testers only');
   });
 
   it('builds a compare table with every plan on every row, from the plan config', () => {
@@ -161,7 +161,7 @@ describe('buildPublicCatalog', () => {
       STUDIO_PRO: true,
     });
     expect(rows.cli_chat).toEqual({
-      FREE: 'Beta testers',
+      FREE: 'Beta testers only',
       CREATOR: true,
       STUDIO: true,
       STUDIO_PRO: true,

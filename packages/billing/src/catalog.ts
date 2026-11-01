@@ -103,7 +103,7 @@ export const PLANS: readonly PlanDefinition[] = [
       'AI security audits of your scripts before each update',
       'AI fix suggestions in Studio that you approve line by line',
       'AI help setting up the SDK, funnels and A/B tests',
-      'shiplua chat in your terminal on shipLua credits',
+      'The shipLua CLI and shiplua chat on shipLua credits',
       'Advanced Market filters to find rising games first',
     ],
     limits: {
