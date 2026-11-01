@@ -2,6 +2,7 @@
 
 import type { SignupMode } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Field, Input } from '@/components/ui/field';
 import { apiFetch } from '@/lib/api';
@@ -88,9 +89,17 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
       label="Invite or beta code"
       htmlFor="accessCode"
       hint={
-        inviteOnly
-          ? 'shipLua is invite-only for now. Use a valid, unused code from your invite. A beta code (SL-…) adds credits once your studio exists.'
-          : 'Optional. An invite or a friend’s referral code, or a beta code (SL-…) for studio credits.'
+        inviteOnly ? (
+          <>
+            shipLua is invite-only for now. Use a valid, unused code from your invite, or{' '}
+            <Link href="/request-access" className="text-fg underline underline-offset-4">
+              ask for access
+            </Link>
+            . A beta code (SL-…) adds credits once your studio exists.
+          </>
+        ) : (
+          'Optional. An invite or a friend’s referral code, or a beta code (SL-…) for studio credits.'
+        )
       }
       error={error}
     >

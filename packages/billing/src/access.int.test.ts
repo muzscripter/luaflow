@@ -4,6 +4,7 @@ import { createPrismaClient, withTenant } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccessService, INVITE_ONLY_FLAG, REFERRAL_RULES } from './access.js';
+import { PlatformOpsService } from './admin-ops.service.js';
 import { PlatformAdminService, type PlatformAdmin } from './admin.service.js';
 import { BillingService } from './billing.service.js';
 import { CreditsService } from './credits.js';
@@ -496,5 +497,98 @@ describe('Admin account controls', () => {
     await refund('pi_owned_payment_1', null);
     expect(stripeCalls).toContain('refund:pi_owned_payment_1:all');
     payments = [];
+  });
+});
+
+describe('Beta waitlist and defaults', () => {
+  const ownerEmail = `owner-${uuidv7()}@shiplua.test`;
+  const ops = new PlatformOpsService(db, audit, {
+    admins: [ownerEmail],
+    appUrl: 'http://app.test',
+    clock,
+  });
+  const gate = new AccessService(db, {
+    clock,
+    defaultInviteOnly: true,
+    admins: [ownerEmail],
+  });
+  async function signUpThrough(email: string, code: string | null): Promise<string> {
+    const userId = uuidv7();
+    await db.$transaction(async (tx) => {
+      await tx.user.create({ data: { id: userId, email, displayName: 'New person' } });
+      await gate.admit(tx, { userId, email, code });
+    });
+    return userId;
+  }
+
+  it('is invite-only by default until an admin flips the switch, except for platform admins', async () => {
+    // No switch set yet: the configured default decides.
+    await db.featureFlag.deleteMany({ where: { key: INVITE_ONLY_FLAG } });
+    expect(await gate.inviteOnly()).toBe(true);
+    expect(await errorCode(signUpThrough(email(), null))).toBe('forbidden');
+    expect(await errorCode(signUpThrough(ownerEmail, null))).toBe('ok');
+    await adminService.setInviteOnly(admin, { enabled: false, reason: 'Public launch day' });
+    expect(await gate.inviteOnly()).toBe(false);
+    expect(await errorCode(signUpThrough(email(), null))).toBe('ok');
+  });
+
+  it('turns an approved request into an invite only that email can use, once', async () => {
+    const asked = email();
+    await ops.requestAccess({ email: asked, name: 'Asker', note: 'A tycoon game' });
+    await ops.requestAccess({ email: asked, name: 'Asker again' });
+    const waiting = (await ops.listAccessRequests()).filter((row) => row.email === asked);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]!.status).toBe('PENDING');
+
+    const invite = await ops.decideAccessRequest(admin, waiting[0]!.id, {
+      approve: true,
+      expiresInDays: 7,
+    });
+    expect(invite?.email).toBe(asked);
+    // The code travels in the fragment only, and the email is not in the link at all.
+    const url = new URL(invite!.link);
+    expect(url.search).toBe('');
+    expect(invite!.link).not.toContain(encodeURIComponent(asked));
+    const code = decodeURIComponent(url.hash.replace(/^#invite=/, ''));
+    expect(code).toMatch(/^INV-/);
+
+    // Someone else holding the code gets nowhere; the right email gets in exactly once.
+    expect(await errorCode(signUpThrough(email(), code))).toBe('validation_failed');
+    expect(await errorCode(signUpThrough(asked, code))).toBe('ok');
+    expect(await errorCode(signUpThrough(email(), code))).toBe('validation_failed');
+    expect(
+      await errorCode(
+        ops.decideAccessRequest(admin, waiting[0]!.id, { approve: false, expiresInDays: 7 }),
+      ),
+    ).toBe('conflict');
+  });
+
+  it('lets only one of two concurrent decisions on a request win', async () => {
+    const asked = email();
+    await ops.requestAccess({ email: asked, name: 'Racer' });
+    const row = (await ops.listAccessRequests()).find((r) => r.email === asked)!;
+    const results = await Promise.allSettled([
+      ops.decideAccessRequest(admin, row.id, { approve: true, expiresInDays: 7 }),
+      ops.decideAccessRequest(admin, row.id, { approve: false, expiresInDays: 7 }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const invites = await db.accessInvite.count({ where: { email: asked } });
+    const status = (await ops.listAccessRequests()).find((r) => r.id === row.id)?.status;
+    expect(invites).toBe(status === 'APPROVED' ? 1 : 0);
+  });
+
+  it('declines quietly and never says whether an email already has an account', async () => {
+    const existing = email();
+    await signUp(existing, null);
+    await ops.requestAccess({ email: existing, name: 'Already here' });
+    expect((await ops.listAccessRequests()).some((row) => row.email === existing)).toBe(false);
+
+    const fresh = email();
+    await ops.requestAccess({ email: fresh, name: 'Declined' });
+    const row = (await ops.listAccessRequests()).find((r) => r.email === fresh)!;
+    expect(
+      await ops.decideAccessRequest(admin, row.id, { approve: false, expiresInDays: 7 }),
+    ).toBeNull();
+    expect((await ops.listAccessRequests()).find((r) => r.id === row.id)?.status).toBe('DECLINED');
   });
 });

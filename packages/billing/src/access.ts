@@ -47,17 +47,27 @@ function referralLookup(code: string): string | null {
  */
 export class AccessService {
   private readonly clock: () => Date;
+  private readonly defaultInviteOnly: boolean;
+  private readonly admins: ReadonlySet<string>;
 
   constructor(
     private readonly db: DatabaseClient,
-    options: { clock?: () => Date } = {},
+    options: {
+      clock?: () => Date;
+      /** Used until an admin sets the invite-only switch (REGISTRATION). */
+      defaultInviteOnly?: boolean;
+      /** Platform admins (PLATFORM_ADMIN_EMAILS) can always create their own account. */
+      admins?: readonly string[];
+    } = {},
   ) {
     this.clock = options.clock ?? (() => new Date());
+    this.defaultInviteOnly = options.defaultInviteOnly ?? true;
+    this.admins = new Set((options.admins ?? []).map((email) => email.toLowerCase()));
   }
 
   async inviteOnly(client: DatabaseClient | TransactionClient = this.db): Promise<boolean> {
     const flag = await client.featureFlag.findUnique({ where: { key: INVITE_ONLY_FLAG } });
-    return flag?.enabled ?? true;
+    return flag?.enabled ?? this.defaultInviteOnly;
   }
 
   async admit(
@@ -76,6 +86,8 @@ export class AccessService {
       ]);
     }
     if (!inviteOnly) return;
+    // Platform admins (PLATFORM_ADMIN_EMAILS) can always create their own account.
+    if (this.admins.has(input.email.toLowerCase())) return;
 
     throw new AppError('forbidden', 'shipLua is invite-only right now. Enter your invite code.', [
       { path: 'accessCode', message: 'An invite code is needed to sign up' },
