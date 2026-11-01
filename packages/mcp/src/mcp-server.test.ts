@@ -182,6 +182,38 @@ describe('McpServer', () => {
     expect(names).not.toContain('get_playbook_check');
   });
 
+  it('searches the Roblox knowledge base with sources', async () => {
+    const { server } = setup();
+    const res = await server.handle(
+      principal('VIEWER', 'READ'),
+      rpc(1, 'tools/call', {
+        name: 'search_knowledge',
+        arguments: { query: 'why did players drop', limit: 3 },
+      }),
+    );
+    const result = (
+      res.body as {
+        result: {
+          structuredContent: {
+            entries: { ref: string; domain: string; sources: string[] }[];
+          };
+        };
+      }
+    ).result;
+    const entries = result.structuredContent.entries;
+    expect(entries).toHaveLength(3);
+    expect(entries.some((entry) => entry.domain === 'diagnosis')).toBe(true);
+    for (const entry of entries) {
+      expect(entry.ref).toMatch(/^knowledge:/);
+      expect(entry.sources[0]).toMatch(/^https:\/\//);
+    }
+    const bad = await server.handle(
+      principal('VIEWER', 'READ'),
+      rpc(2, 'tools/call', { name: 'search_knowledge', arguments: { domain: 'nope' } }),
+    );
+    expect((bad.body as { result: { isError?: boolean } }).result.isError).toBe(true);
+  });
+
   it('reports bad arguments and service errors as tool errors', async () => {
     const { server } = setup();
     const bad = await server.handle(

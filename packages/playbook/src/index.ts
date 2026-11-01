@@ -57,6 +57,28 @@ export {
   type ExperimentTemplate,
 } from './experiments.js';
 export {
+  KNOWLEDGE_CHECKED_AT,
+  KNOWLEDGE_DOMAIN_IDS,
+  KNOWLEDGE_DOMAINS,
+  KNOWLEDGE_ENTRIES,
+  KNOWLEDGE_GENRES,
+  KNOWLEDGE_NOTE,
+  ROBLOX_DOCS_SNAPSHOT,
+  ROBLOX_DOCS_SNAPSHOT_AT,
+  knowledgeEntry,
+  knowledgeRef,
+  knowledgeTerms,
+  robloxDocsRawUrl,
+  searchKnowledge,
+  sourceUrl,
+  type KnowledgeDomainId,
+  type KnowledgeEntry,
+  type KnowledgeGenre,
+  type KnowledgeHit,
+  type KnowledgeSearch,
+  type KnowledgeSource,
+} from './knowledge/index.js';
+export {
   DIAGNOSE_KINDS,
   DIAGNOSE_RULES_VERSION,
   classifyQuestion,
