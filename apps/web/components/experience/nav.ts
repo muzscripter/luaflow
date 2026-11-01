@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   MessageSquareText,
   Repeat,
+  Rocket,
   Scale,
   Settings,
   ShieldCheck,
@@ -61,6 +62,7 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
       { slug: '', label: 'Game home', icon: House },
       ...analytics('Overview'),
       { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
+      { slug: 'launch', label: 'Launch prep', icon: Rocket },
     ],
   },
   {
@@ -110,6 +112,7 @@ export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   funding: ['funding', 'budget', 'spend', 'campaign'],
   updates: ['update planner', 'planner', 'release'],
   valuation: ['value', 'worth', 'sell', 'devex', 'projection'],
+  launch: ['launch', 'readiness', 'checklist', 'go live', 'release checklist'],
 };
 
 /** The label of the section a path is on, for the breadcrumb. */
