@@ -2433,12 +2433,14 @@ export class AgentsService {
   }
 
   /**
-   * Whether background runs may start here: the plan runs at least one hosted model. A failed plan
-   * check skips this studio for this sweep only, so other studios still run.
+   * Whether background runs may start here: the plan includes a hosted tier, or the studio is
+   * staff or a beta tester. Read from the plan, not the roster, so demo (mock) servers pause too.
+   * A failed check skips this studio for this sweep only, so other studios still run.
    */
   private async runsHostedAi(orgId: string): Promise<boolean> {
     try {
-      return (await this.allowedModels(orgId)).length > 0;
+      const access = await this.modelAccessForOrg(orgId);
+      return access.unrestricted || access.tiers.length > 0;
     } catch {
       return false;
     }

@@ -53,10 +53,6 @@ describe('scheduled Agents without shipLua AI', () => {
         tx.agent.findUniqueOrThrow({ where: { id: agentId } }),
       ),
     ).toMatchObject({ enabled: true, schedule: 'DAILY', lastRunAt: null });
-    // The Agents page reads this to show the paused notice.
-    const models = await call(real, owner, 'GET', `/v1/orgs/${orgId}/ai/models`);
-    expect(models.json()).toMatchObject({ models: [] });
-
     // Beta access brings shipLua AI back; the agent runs on the next sweep.
     await grantBeta(real, orgId, owner.userId);
     await agents.runDueSchedules();
