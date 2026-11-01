@@ -129,7 +129,9 @@ const ROWS: {
     key: 'cli_chat',
     label: 'shiplua chat in your terminal',
     detail: 'An agent for your game: SDK, funnels and your data. Use your own key or credits.',
-    value: (t) => (t.cliChat && t.hostedTiers.length > 0 ? 'Included' : 'With your own key'),
+    // Without the CLI on the plan, only beta testers can sign it in (own key included).
+    value: (t) =>
+      !t.cliChat ? 'Beta testers' : t.hostedTiers.length > 0 ? 'Included' : 'With your own key',
   },
   {
     key: 'cli_messages',

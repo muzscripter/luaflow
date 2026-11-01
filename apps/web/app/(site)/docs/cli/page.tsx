@@ -25,8 +25,8 @@ export default function CliReferencePage() {
         </p>
         <p>
           The CLI comes with the Pro plan and up, and with beta access on any plan. On Individual,
-          signing the CLI in is turned down with an upgrade message;
-          the Studio plugin, and the hosted MCP for Claude Code, Codex and Cursor, keep working.
+          signing the CLI in is turned down with an upgrade message; the Studio plugin, and the
+          hosted MCP for Claude Code, Codex and Cursor, keep working.
         </p>
 
         <h2 id="authentication">Authentication</h2>
