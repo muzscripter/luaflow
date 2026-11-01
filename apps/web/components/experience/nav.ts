@@ -91,6 +91,28 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
   },
 ];
 
+/**
+ * The game menu shows at most 7 links; every other page sits under "More", folded until opened
+ * (or while you are on one of its pages). Command search still finds every page.
+ */
+export const GAME_NAV_MAIN: readonly string[] = [
+  '',
+  'engagement',
+  'monetization',
+  'health',
+  'funnels',
+  'experiments',
+  'updates',
+];
+
+export function splitGameNav(items: readonly ExperienceNavItem[]): {
+  main: ExperienceNavItem[];
+  more: ExperienceNavItem[];
+} {
+  const main = GAME_NAV_MAIN.flatMap((slug) => items.filter((item) => item.slug === slug));
+  return { main, more: items.filter((item) => !GAME_NAV_MAIN.includes(item.slug)) };
+}
+
 /** Extra words for command search. The visible label stays the menu name. */
 export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   funnels: ['funnel', 'funnels', 'conversion', 'drop-off', 'drop off'],
