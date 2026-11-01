@@ -24,6 +24,8 @@ type Tab = {
   terminal?: boolean;
   /** Placeholder of the input bar the surface shows under the chat. */
   input?: string;
+  /** The hint row inside the input bar, under the text (plugin 0.13.0: "shipLua  ·  / for commands"). */
+  hint?: string;
   lines: Line[];
 };
 
@@ -63,6 +65,7 @@ const TABS: Tab[] = [
     label: 'Studio plugin',
     where: 'Roblox Studio · shipLua panel',
     input: 'Ask shipLua, or type / for commands',
+    hint: 'shipLua  ·  / for commands',
     lines: [
       { from: 'you', text: 'Check the scripts I have open for anything risky.' },
       { from: 'tool', name: 'lint_place', note: 'ServerScriptService · 3 scripts' },
@@ -164,8 +167,13 @@ export function AgentConversations() {
         </div>
         {tab.input ? (
           <div className="border-t border-white/10 px-4 py-3" aria-hidden>
-            <div className="flex h-9 items-center rounded-lg bg-white/[0.04] px-3 text-xs text-fg-4 hairline">
-              {tab.input}
+            <div className="rounded-lg bg-white/[0.04] px-3 py-2 text-xs text-fg-4 hairline">
+              <div className="truncate">{tab.input}</div>
+              {tab.hint ? (
+                <div className="mt-1.5 truncate text-2xs whitespace-pre text-fg-4/80">
+                  {tab.hint}
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}
