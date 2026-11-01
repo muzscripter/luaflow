@@ -548,13 +548,13 @@ export function briefDraft(brief: InboxBrief, org: { name: string; slug: string 
   return {
     key: `brief:${brief.projectId}:${brief.plan.day}`,
     kind: 'BRIEF',
-    title: `${brief.projectName}: today’s plan`,
+    title: `${brief.projectName}: day summary`,
     preview: summary,
     body: [
       summary,
-      'Today',
+      'Found today',
       ...planLines(brief.plan.today),
-      'Tomorrow',
+      'What needs to change next',
       ...planLines(brief.plan.tomorrow),
       'Code changes, launches and anything with money stay drafts until a person approves them.',
     ],

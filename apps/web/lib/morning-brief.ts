@@ -117,7 +117,8 @@ function todayStep(board: AgentBoardDto | null, now: number): BriefTodo | null {
   const day = new Date(now).toISOString().slice(0, 10);
   const yesterday = new Date(now - DAY).toISOString().slice(0, 10);
   if (plan.day !== day && plan.day !== yesterday) return null;
-  const step = plan.today[0];
+  // Brain writes the plan at the end of the day: "tomorrow" is what needs to change next.
+  const step = plan.tomorrow.find((s) => !s.done) ?? plan.today.find((s) => !s.done);
   if (!step) return null;
   return { text: clip(step.step), by: step.agentName || 'Brain' };
 }

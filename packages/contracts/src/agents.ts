@@ -530,6 +530,11 @@ export const AGENT_READ_TOOLS = [
     detail: 'A/B tests drawn from playbook ideas that fit the game, with run times.',
   },
   {
+    name: 'get_new_player_paths',
+    label: 'New players’ first 10 minutes',
+    detail: 'How real new players play their first 10 minutes, step by step, and where they stop.',
+  },
+  {
     name: 'get_update_timing',
     label: 'Update timing',
     detail: 'When players are on, by hour and weekday, the main countries and platforms.',

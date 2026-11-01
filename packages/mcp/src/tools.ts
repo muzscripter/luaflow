@@ -10,6 +10,9 @@ import {
   type ShowChart,
   draftFunnel,
   FunnelQuerySchema,
+  FirstMinutesQuerySchema,
+  type FirstMinutesQuery,
+  type FirstMinutesResultDto,
   RetentionQuerySchema,
   SaveExperimentRequestSchema,
   type AnalyticsQuery,
@@ -223,6 +226,12 @@ export interface McpAnalytics {
   ): Promise<ExperimentPlanDto>;
   /** shipLua SDK setup state for an experience, without key labels, prefixes or samples. */
   sdkStatus?(ctx: MembershipContext, projectId: string): Promise<unknown>;
+  /** New players' first 10 minutes from SDK events: the main path and where players stop. */
+  firstMinutes?(
+    ctx: MembershipContext,
+    projectId: string,
+    q: FirstMinutesQuery,
+  ): Promise<FirstMinutesResultDto>;
   /** What live players keep raising in the in-game feedback of an experience. */
   feedbackThemes?(ctx: MembershipContext, projectId: string, days: number): Promise<unknown>;
   /** When the game's players are on, and a suggested moment to ship an update. */
@@ -929,7 +938,32 @@ const projectQuery = <T extends z.ZodType>(query: T) =>
 function sdkTools(analytics: McpAnalytics): Tool[] {
   const sdkStatus = analytics.sdkStatus?.bind(analytics);
   const feedbackThemes = analytics.feedbackThemes?.bind(analytics);
+  const firstMinutes = analytics.firstMinutes?.bind(analytics);
   return [
+    ...(firstMinutes
+      ? [
+          {
+            name: 'get_new_player_paths',
+            title: 'New players’ first 10 minutes',
+            description:
+              'How real new players actually play the game: their first 10 minutes from shipLua SDK events, the most common path step by step with how many players stop at each step, and the top full paths. This is the closest thing to a playtest the cloud has: use it before saying anything about onboarding, the tutorial or the first session. tooFewEvents means the game tracks too little to read paths; say so and ask for more events instead of guessing.',
+            input: z
+              .object({ projectId: IdSchema, days: z.number().int().min(1).max(28).default(14) })
+              .strict(),
+            action: 'analytics.read' as const,
+            run: (caller: ToolCaller, args: unknown) => {
+              const { projectId, days } = args as { projectId: string; days: number };
+              const to = new Date();
+              const from = new Date(to.getTime() - (days - 1) * 86_400_000);
+              const query = FirstMinutesQuerySchema.parse({
+                from: from.toISOString().slice(0, 10),
+                to: to.toISOString().slice(0, 10),
+              });
+              return firstMinutes(caller.ctx, projectId, query);
+            },
+          } satisfies Tool,
+        ]
+      : []),
     ...(feedbackThemes
       ? [
           {

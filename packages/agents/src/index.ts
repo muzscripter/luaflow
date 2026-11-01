@@ -50,7 +50,12 @@ export {
 export { SCHEDULE_INTERVAL_MS, dueBefore, scheduleBucket } from './schedules.js';
 export { contextWindowFor } from './context-window.js';
 export { issueContinuation } from './cli-continuation.js';
-export { DAILY_AGENT_HOUR_UTC, DAILY_PLAN_HOUR_UTC, scheduleDue } from './agents.service.js';
+export {
+  DAILY_PLAN_HOUR_UTC,
+  STARTER_RUN_EVERY_MS,
+  nextRunAt,
+  scheduleDue,
+} from './agents.service.js';
 export {
   routeModel,
   weighJob,

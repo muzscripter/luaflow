@@ -165,4 +165,100 @@ describe('Game Agents', () => {
     expect(plans).toHaveLength(1);
     expect(plans[0]!.runId).not.toBeNull();
   });
+
+  it('lets members post, tick steps, pause a game and read an Agent’s activity', async () => {
+    const owner = await signup(t);
+    const { orgId, projectId } = await proStudio(owner);
+    const base = `/v1/orgs/${orgId}/agent-team`;
+    await call(t, owner, 'GET', base);
+    const added = await call(t, owner, 'POST', `${base}/starter`, {
+      starterRole: 'researcher',
+      projectId,
+    });
+    expect(added.statusCode, added.body).toBe(201);
+    const agentId = added.json<{ id: string }>().id;
+
+    const asked = await call(t, owner, 'POST', `${base}/board/${projectId}/items`, {
+      kind: 'ASK',
+      text: 'How do similar obbies keep players past stage 3?',
+      forAgentId: agentId,
+    });
+    expect(asked.statusCode, asked.body).toBe(201);
+    const board = (await call(t, owner, 'GET', `${base}/board/${projectId}`)).json<{
+      items: { id: string; kind: string; forAgent: string | null; author: string }[];
+      facts: { id: string; have: boolean }[];
+      paused: boolean;
+    }>();
+    expect(board.items[0]).toMatchObject({ kind: 'ASK', forAgent: 'Researcher' });
+    expect(board.facts.map((f) => f.id)).toEqual([
+      'description',
+      'roblox_page',
+      'place_check',
+      'sdk',
+      'memory',
+    ]);
+    expect(board.facts.find((f) => f.id === 'place_check')?.have).toBe(false);
+
+    const activity = (await call(t, owner, 'GET', `${base}/agents/${agentId}/activity`)).json<{
+      items: { kind: string; text: string }[];
+    }>();
+    expect(activity.items[0]).toMatchObject({ kind: 'message_in' });
+
+    const closed = await call(t, owner, 'POST', `${base}/board/${projectId}/items`, {
+      kind: 'DONE',
+      itemId: board.items[0]!.id,
+    });
+    expect(closed.statusCode).toBe(201);
+
+    // A written plan's person step can be ticked done.
+    await withTenant(t.db, orgId, (tx) =>
+      tx.agentDailyPlan.create({
+        data: {
+          id: crypto.randomUUID(),
+          orgId,
+          projectId,
+          day: new Date(new Date().toISOString().slice(0, 10)),
+          summary: 'D1 fell.',
+          today: [],
+          tomorrow: [{ agentId: null, agentName: 'A person', step: 'Fix stage 3.' }],
+          writtenAt: new Date(),
+        },
+      }),
+    );
+    const tick = await call(t, owner, 'POST', `${base}/board/${projectId}/plan/tick`, {
+      list: 'tomorrow',
+      index: 0,
+      done: true,
+    });
+    expect(tick.statusCode, tick.body).toBe(204);
+    const ticked = (await call(t, owner, 'GET', `${base}/board/${projectId}`)).json<{
+      plan: { tomorrow: { done: boolean }[] };
+    }>();
+    expect(ticked.plan.tomorrow[0]!.done).toBe(true);
+
+    const paused = await call(t, owner, 'POST', `${base}/board/${projectId}/pause`, {
+      paused: true,
+    });
+    expect(paused.json<{ changed: number }>().changed).toBe(1);
+    expect(
+      (await call(t, owner, 'GET', `${base}/board/${projectId}`)).json<{ paused: boolean }>()
+        .paused,
+    ).toBe(true);
+    const resumed = await call(t, owner, 'POST', `${base}/board/${projectId}/pause`, {
+      paused: false,
+    });
+    expect(resumed.json<{ changed: number }>().changed).toBe(1);
+
+    const stranger = await signup(t);
+    await createOrg(t, stranger);
+    for (const [path, body] of [
+      [`${base}/board/${projectId}/items`, { kind: 'FINDING', text: 'hello there' }],
+      [`${base}/board/${projectId}/pause`, { paused: true }],
+    ] as const) {
+      expect((await call(t, stranger, 'POST', path, body)).statusCode).toBe(404);
+    }
+    expect((await call(t, stranger, 'GET', `${base}/agents/${agentId}/activity`)).statusCode).toBe(
+      404,
+    );
+  });
 });

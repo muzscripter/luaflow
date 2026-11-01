@@ -1,5 +1,6 @@
 import {
   AppError,
+  type GameFactSourceDto,
   type AgentBoardDto,
   type DailyPlanDto,
   type DailyPlanStepDto,
@@ -36,6 +37,7 @@ function planSteps(value: unknown): DailyPlanStepDto[] {
         agentId: typeof row.agentId === 'string' ? row.agentId : null,
         agentName: row.agentName,
         step: row.step,
+        done: row.done === true,
       },
     ];
   });
@@ -68,7 +70,7 @@ export class AgentBoardStore {
   ) {}
 
   /** The board and the newest plan for the Agents page. Callers check access to the game. */
-  async board(orgId: string, projectId: string): Promise<AgentBoardDto> {
+  async board(orgId: string, projectId: string): Promise<Omit<AgentBoardDto, 'facts' | 'paused'>> {
     return withTenant(this.db, orgId, async (tx) => {
       const [items, plan] = await Promise.all([
         tx.agentBoardItem.findMany({
@@ -146,7 +148,9 @@ export class AgentBoardStore {
     return boardBlock({
       gameName,
       lines,
-      plan: dto ? { day: dto.day, summary: dto.summary, today: dto.today } : null,
+      plan: dto
+        ? { day: dto.day, summary: dto.summary, today: dto.today, tomorrow: dto.tomorrow }
+        : null,
       selfName,
     });
   }
@@ -155,7 +159,7 @@ export class AgentBoardStore {
   async write(
     orgId: string,
     author: { agentId: string | null; name: string },
-    runId: string,
+    runId: string | null,
     input: WriteBoardInput,
   ): Promise<{ ok: boolean; reason?: string; id?: string }> {
     return withTenant(this.db, orgId, async (tx) => {
@@ -296,12 +300,163 @@ export class AgentBoardStore {
       }),
     );
     if (!project) return null;
+    const facts = await this.gameFacts(orgId, projectId);
     return {
       name: project.name,
       genre: project.gameProfile?.genre ?? null,
       coreLoop: project.gameProfile?.coreLoop ?? null,
       audience: project.gameProfile?.audience ?? null,
+      facts,
     };
+  }
+
+  /**
+   * What shipLua actually knows about a game, source by source, read from stored data (no model,
+   * no Roblox call): the team's description, the public Roblox page, the last Studio place check,
+   * real players' SDK events and kept game memory. A missing source says how to fill it, so
+   * Agents ask for it instead of guessing.
+   */
+  async gameFacts(orgId: string, projectId: string): Promise<GameFactSourceDto[]> {
+    const now = this.clock();
+    const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
+    const read = await withTenant(this.db, orgId, async (tx) => {
+      const project = await tx.project.findFirst({
+        where: { orgId, id: projectId, deletedAt: null },
+        select: { robloxUniverseId: true, gameProfile: true },
+      });
+      if (!project) return null;
+      const [check, openFindings, events, players, eventNames, kept] = await Promise.all([
+        tx.auditRun.findFirst({
+          where: { orgId, projectId, status: 'SUCCEEDED' },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            finishedAt: true,
+            createdAt: true,
+            findingsTotal: true,
+            sourceSnapshot: { select: { scriptCount: true, instanceCount: true } },
+          },
+        }),
+        tx.finding.count({ where: { orgId, projectId, status: 'OPEN' } }),
+        tx.analyticsEvent.count({
+          where: { orgId, projectId, environment: 'LIVE', occurredAt: { gte: weekAgo } },
+        }),
+        tx.analyticsEvent.findMany({
+          where: {
+            orgId,
+            projectId,
+            environment: 'LIVE',
+            category: 'session_start',
+            occurredAt: { gte: weekAgo },
+            playerKey: { not: null },
+          },
+          distinct: ['playerKey'],
+          select: { playerKey: true },
+          take: 5000,
+        }),
+        tx.analyticsEvent.findMany({
+          where: {
+            orgId,
+            projectId,
+            environment: 'LIVE',
+            occurredAt: { gte: weekAgo },
+            category: { in: ['design', 'progression', 'funnel', 'purchase'] },
+          },
+          distinct: ['name'],
+          select: { name: true },
+          take: 12,
+        }),
+        tx.gameMemory.count({ where: { orgId, projectId, status: 'KEPT' } }),
+      ]);
+      return { project, check, openFindings, events, players: players.length, eventNames, kept };
+    });
+    if (!read) return [];
+    const { project, check, openFindings, events, players, eventNames, kept } = read;
+    const page = project.robloxUniverseId
+      ? await this.db.marketUniverse.findUnique({
+          where: { universeId: project.robloxUniverseId.toString() },
+          select: {
+            genre: true,
+            subgenre: true,
+            playing: true,
+            visits: true,
+            favorites: true,
+            upVotes: true,
+            downVotes: true,
+            robloxUpdatedAt: true,
+            sampledAt: true,
+            hiddenAt: true,
+          },
+        })
+      : null;
+    const profile = project.gameProfile;
+    const described = !!(profile?.genre || profile?.coreLoop);
+    const day = (at: Date | null | undefined) => (at ? dayKey(at) : 'unknown date');
+    const votes = page ? (page.upVotes ?? 0) + (page.downVotes ?? 0) : 0;
+    const sources: GameFactSourceDto[] = [
+      {
+        id: 'description',
+        label: 'Team description',
+        have: described,
+        detail: described
+          ? [
+              profile?.genre ? `genre ${profile.genre}` : null,
+              profile?.coreLoop ? `core loop: ${clip(profile.coreLoop, 160)}` : null,
+            ]
+              .filter(Boolean)
+              .join('; ')
+          : 'Not described yet: add the genre and what players do on the game’s Settings.',
+      },
+      {
+        id: 'roblox_page',
+        label: 'Roblox game page',
+        have: !!page && !page.hiddenAt,
+        detail:
+          page && !page.hiddenAt
+            ? `${[page.genre, page.subgenre].filter(Boolean).join(' / ') || 'no genre'}; ${
+                page.playing ?? '?'
+              } playing; ${page.visits?.toString() ?? '?'} visits; ${
+                page.favorites?.toString() ?? '?'
+              } favorites${
+                votes > 0 ? `; ${Math.round(((page.upVotes ?? 0) / votes) * 100)}% likes` : ''
+              }; Roblox update ${day(page.robloxUpdatedAt)} (read ${day(page.sampledAt)})`
+            : project.robloxUniverseId
+              ? 'Not read yet: track the game in Market (Start recording) so its Roblox page numbers are stored.'
+              : 'No game ID linked: link the game on Roblox in the game’s Integration page.',
+      },
+      {
+        id: 'place_check',
+        label: 'Studio place check',
+        have: !!check,
+        detail: check
+          ? `last checked ${day(check.finishedAt ?? check.createdAt)}: ${
+              check.sourceSnapshot?.scriptCount ?? '?'
+            } scripts, ${check.sourceSnapshot?.instanceCount ?? '?'} instances, ${openFindings} open code findings`
+          : 'Never checked: open the place in Studio with the shipLua plugin and press "Check this place".',
+      },
+      {
+        id: 'sdk',
+        label: 'Real players (shipLua SDK)',
+        have: events > 0,
+        detail:
+          events > 0
+            ? `last 7 days: ${players} players started sessions, ${events} live events${
+                eventNames.length
+                  ? `; events the game fires: ${eventNames.map((e) => e.name).join(', ')}`
+                  : '; no gameplay events tracked yet (only sessions)'
+              }`
+            : 'No live events in 7 days: install the shipLua SDK (or publish the place with it) so real play is measured.',
+      },
+      {
+        id: 'memory',
+        label: 'Game memory',
+        have: kept > 0,
+        detail:
+          kept > 0
+            ? `${kept} facts and decisions the team kept`
+            : 'Nothing kept yet: confirm what Agents suggest in game memory.',
+      },
+    ];
+    return sources;
   }
 
   /** Feedback memory: how the studio rated recent answers. Null when nobody rated any. */
@@ -344,6 +499,60 @@ export class AgentBoardStore {
       WHERE u.org_id = ${orgId}::uuid AND r.agent_id = ${agentId}::uuid
         AND r.created_at >= ${since} AND u.created_at >= ${since}`;
     return Number(rows[0]?.total ?? 0);
+  }
+
+  /** Credits each Agent spent today (UTC), for the Agents page meter. */
+  async creditsTodayByAgent(tx: TransactionClient, orgId: string): Promise<Map<string, number>> {
+    const since = dayDate(this.clock());
+    const rows = await tx.$queryRaw<{ agent_id: string; total: bigint | null }[]>`
+      SELECT r.agent_id::text AS agent_id, COALESCE(SUM(u.credits), 0)::bigint AS total
+      FROM ai_usage_events u
+      JOIN agent_runs r ON r.id::text = u.ref_id AND r.org_id = u.org_id
+      WHERE u.org_id = ${orgId}::uuid AND r.agent_id IS NOT NULL
+        AND r.created_at >= ${since} AND u.created_at >= ${since}
+      GROUP BY r.agent_id`;
+    return new Map(rows.map((row) => [row.agent_id, Number(row.total ?? 0)]));
+  }
+
+  /** A member's post or close on a game's board. Callers check access to the game. */
+  async memberWrite(
+    orgId: string,
+    name: string,
+    projectId: string,
+    input: {
+      kind: 'FINDING' | 'ASK' | 'DONE';
+      text?: string;
+      forAgentId?: string;
+      itemId?: string;
+    },
+  ): Promise<{ ok: boolean; reason?: string; id?: string }> {
+    return this.write(orgId, { agentId: null, name }, null, { projectId, ...input });
+  }
+
+  /** Ticks one step of the newest written plan for a game. */
+  async tickStep(
+    orgId: string,
+    projectId: string,
+    list: 'today' | 'tomorrow',
+    index: number,
+    done: boolean,
+  ): Promise<boolean> {
+    return withTenant(this.db, orgId, async (tx) => {
+      const plan = await tx.agentDailyPlan.findFirst({
+        where: { orgId, projectId, writtenAt: { not: null } },
+        orderBy: { day: 'desc' },
+      });
+      if (!plan) return false;
+      const steps = Array.isArray(plan[list]) ? [...(plan[list] as Record<string, unknown>[])] : [];
+      const step = steps[index];
+      if (!step || typeof step !== 'object') return false;
+      steps[index] = { ...step, done };
+      await tx.agentDailyPlan.update({
+        where: { id: plan.id },
+        data: { [list]: steps },
+      });
+      return true;
+    });
   }
 
   private async agentNames(tx: TransactionClient, orgId: string, ids: string[]) {

@@ -28,7 +28,7 @@ const BASE_READS: AgentReadTool[] = [
 const TEMPLATES: Record<StarterRoleId, Omit<StarterRoleTemplate, 'id' | 'name' | 'role'>> = {
   stats_analyst: {
     instructions:
-      'Each day compare DAU, D1, revenue, crash rate and peak players with last week (get_period_summary, get_game_metrics) and with similar games (compare_similar_games). Post only what changed beyond normal day-to-day noise to the board as a FINDING, with the numbers. When nothing changed, say so in one line and post nothing. When the game has under ~100 new players a week, say the numbers are too thin to read and post one ASK for whoever owns setup: check the SDK and get a playtest.',
+      'Every 10 hours, read what changed since your last run: list_anomalies (what shipLua’s analytics flagged), then get_period_summary and get_game_metrics against last week, and compare_similar_games. Post only real changes beyond day-to-day noise to the board as a FINDING, naming the tool and the numbers (before → after). When nothing changed, say so in one line and post nothing. When the game has under ~100 new players a week, say the numbers are too thin to read and post one ASK for a person: check the SDK and get a playtest.',
     reads: [
       ...BASE_READS,
       'get_game_metrics',
@@ -43,23 +43,25 @@ const TEMPLATES: Record<StarterRoleId, Omit<StarterRoleTemplate, 'id' | 'name' |
   },
   structure_scout: {
     instructions:
-      'Map what this game is: its genre, core loop and the systems it actually has (shop, codes, quests, pets, trading, leaderboards, progression...), from the last place scan (get_playbook_check suggestions), code review findings and the team notes. Suggest each confirmed system to game memory with remember (FACT, one line each, at most two per run) and post a FINDING listing systems the game does NOT have, so other Agents stop suggesting features that need them. If the place was never scanned, post one ASK: open the place in Studio with the shipLua plugin and press "Check this place".',
+      'Map what this game really is from evidence only: the last Studio place check (list_findings, get_playbook_check), the Roblox page facts, the SDK event names real players fire (get_new_player_paths) and the team notes. Suggest each confirmed system to game memory with remember (FACT, one line each, at most two per run) and post a FINDING listing the systems the game does NOT have, so other Agents stop suggesting features that need them. If the place was never checked, post one ASK for a person: open the place in Studio with the shipLua plugin and press "Check this place". When nothing changed since your last map, post nothing.',
     reads: [
       ...BASE_READS,
       'list_findings',
       'get_playbook',
+      'get_new_player_paths',
       'get_setup_help',
       'list_docs',
       'get_doc',
     ],
-    schedule: 'WEEKLY',
+    schedule: 'DAILY',
     dailyCreditCap: 30,
   },
   retention: {
     instructions:
-      'Watch D1/D7, returning players and the first-session funnel (get_retention, get_funnel, diagnose_game). Read the board first: build on the Stats analyst’s findings and the Structure scout’s list of systems. Suggest at most one change that fits a system this game already has, naming the exact place in the game it changes, and offer it as an A/B test idea (get_experiment_ideas). Post it as a FINDING. Never suggest a feature the game lacks.',
+      'Watch how real players move through the game: get_new_player_paths (the first 10 minutes, where new players stop), D1/D7 (get_retention), the funnels (get_funnel) and diagnose_game. Read the board first: build on the Stats analyst’s findings and the Structure scout’s list of systems. Suggest at most one change that fits a system this game already has, naming the exact step where players stop and the numbers, and offer it as an A/B test idea (get_experiment_ideas). Post it as a FINDING. Never suggest a feature the game lacks.',
     reads: [
       ...BASE_READS,
+      'get_new_player_paths',
       'get_retention',
       'get_funnel',
       'diagnose_game',
@@ -73,7 +75,7 @@ const TEMPLATES: Record<StarterRoleId, Omit<StarterRoleTemplate, 'id' | 'name' |
   },
   monetization: {
     instructions:
-      'Watch revenue, payers, payer conversion and ARPPU (get_period_summary, get_game_metrics), the product and pass list and the price ladder (get_playbook_check). Read the board first. Suggest at most one change that fits what the game already sells, naming the product or pass, and offer it as an A/B test idea. Post it as a FINDING. Never suggest mechanics that pressure players, many of them children, to spend.',
+      'Watch revenue, payers, payer conversion and ARPPU (get_period_summary, get_game_metrics), the product and pass list and the price ladder (get_playbook_check). Read the board first. Suggest at most one change that fits what the game already sells, naming the product or pass and its numbers, and offer it as an A/B test idea. Post it as a FINDING. Never suggest mechanics that pressure players, many of them children, to spend.',
     reads: [
       ...BASE_READS,
       'get_period_summary',
@@ -85,6 +87,21 @@ const TEMPLATES: Record<StarterRoleId, Omit<StarterRoleTemplate, 'id' | 'name' |
     ],
     schedule: 'DAILY',
     dailyCreditCap: 40,
+  },
+  researcher: {
+    instructions:
+      'Research for the team. Read the board first and pick the one open FINDING or ASK that most needs outside knowledge. Look up how similar Roblox games handle it (compare_similar_games: their names and numbers) and what Roblox’s docs and the playbook say (search_knowledge, get_playbook: cite the entry ids). Post one FINDING: what similar games do, with sources, and how it would fit this game’s own systems. Never tell the team to copy another game, and never cite a source your tools did not return. When nothing on the board needs research, post nothing.',
+    reads: [
+      ...BASE_READS,
+      'get_playbook',
+      'compare_similar_games',
+      'get_experiment_ideas',
+      'get_player_feedback',
+      'list_docs',
+      'get_doc',
+    ],
+    schedule: 'DAILY',
+    dailyCreditCap: 30,
   },
 };
 

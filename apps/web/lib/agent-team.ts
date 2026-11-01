@@ -1,7 +1,10 @@
 'use client';
 
 import type {
+  AgentActivityDto,
   AgentBoardDto,
+  PostBoardItemRequest,
+  TickPlanStepRequest,
   AgentTeamDto,
   CreateStarterAgentRequest,
   CreateTeamAgentRequest,
@@ -31,6 +34,17 @@ export function useAgentBoard(orgId: string, projectId: string | null) {
     queryFn: () => apiFetch<AgentBoardDto>(`/orgs/${orgId}/agent-team/board/${projectId}`),
     enabled: projectId !== null,
     refetchInterval: 30000,
+  });
+}
+
+/** One Agent's activity: runs, tools it used, board posts and messages with other Agents. */
+export function useAgentActivity(orgId: string, agentId: string | null) {
+  return useQuery({
+    queryKey: [...teamKey(orgId), 'activity', agentId] as const,
+    queryFn: () =>
+      apiFetch<AgentActivityDto>(`/orgs/${orgId}/agent-team/agents/${agentId}/activity`),
+    enabled: agentId !== null,
+    refetchInterval: 20000,
   });
 }
 
@@ -89,6 +103,39 @@ export function useAgentTeamMutations(orgId: string, csrfToken: string) {
           body: {},
           csrfToken,
         }),
+      onSettled: refresh,
+    }),
+    postBoard: useMutation({
+      mutationFn: ({ projectId, body }: { projectId: string; body: PostBoardItemRequest }) =>
+        apiFetch<{ id: string | null }>(`${base}/board/${projectId}/items`, {
+          method: 'POST',
+          body,
+          csrfToken,
+        }),
+      onSettled: refresh,
+    }),
+    tickStep: useMutation({
+      mutationFn: ({ projectId, body }: { projectId: string; body: TickPlanStepRequest }) =>
+        apiFetch<void>(`${base}/board/${projectId}/plan/tick`, { method: 'POST', body, csrfToken }),
+      onSettled: refresh,
+    }),
+    pauseGame: useMutation({
+      mutationFn: ({ projectId, paused }: { projectId: string; paused: boolean }) =>
+        apiFetch<{ changed: number }>(`${base}/board/${projectId}/pause`, {
+          method: 'POST',
+          body: { paused },
+          csrfToken,
+        }),
+      onSettled: refresh,
+    }),
+    runNow: useMutation({
+      mutationFn: (agentId: string) =>
+        apiFetch<unknown>(`/orgs/${orgId}/agents/${agentId}/runs`, { method: 'POST', csrfToken }),
+      onSettled: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (agentId: string) =>
+        apiFetch<void>(`/orgs/${orgId}/agents/${agentId}`, { method: 'DELETE', csrfToken }),
       onSettled: refresh,
     }),
     stopAll: useMutation({
