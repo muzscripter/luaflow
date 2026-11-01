@@ -229,3 +229,24 @@ describe('Agents list in the Studio plugin', () => {
     expect((await plugin('POST', '/v1/studio/agent-team/stop', 'lfs_nope')).statusCode).toBe(401);
   });
 });
+
+describe('studio knowledge base', () => {
+  it('searches the Roblox knowledge base with a plugin token, and refuses without one', async () => {
+    const { token } = await studio();
+    const found = await plugin('POST', '/v1/studio/knowledge', token, {
+      query: 'why did players drop after a competitor launched',
+      limit: 3,
+    });
+    expect(found.statusCode, found.body).toBe(200);
+    const body = found.json<{ entries: { ref: string; sources: string[] }[]; note: string }>();
+    expect(body.entries.length).toBeGreaterThan(0);
+    expect(body.entries.length).toBeLessThanOrEqual(3);
+    expect(body.entries[0]?.ref).toMatch(/^knowledge:/);
+    expect(body.entries[0]?.sources.length).toBeGreaterThan(0);
+
+    const unknownKey = await plugin('POST', '/v1/studio/knowledge', token, { q: 'x' });
+    expect(unknownKey.statusCode).toBe(400);
+    const signedOut = await plugin('POST', '/v1/studio/knowledge', null, { query: 'retention' });
+    expect(signedOut.statusCode).toBe(401);
+  });
+});

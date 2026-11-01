@@ -1086,6 +1086,25 @@ agentHandlers.setup_guide = function()
 	end
 	return data
 end
+agentHandlers.search_knowledge = function(args)
+	if not link then
+		error("Sign the shipLua plugin in first: press Sign in in the shipLua panel.")
+	end
+	local payload: { [string]: any } = {}
+	for _, field in { "query", "domain", "genre", "metric" } do
+		if type(args[field]) == "string" and args[field] ~= "" then
+			payload[field] = args[field]
+		end
+	end
+	if type(args.limit) == "number" then
+		payload.limit = math.clamp(math.floor(args.limit), 1, 15)
+	end
+	local response = api:request("POST", "/studio/knowledge", payload)
+	if not response.ok then
+		error(response.message)
+	end
+	return response.body
+end
 agentHandlers.draft_ab_test = function(args)
 	local created, problem = tests:draft({
 		name = tostring(args.name or ""),
@@ -1181,6 +1200,17 @@ local assistantTools: { [string]: any } = {
 		run = function(input)
 			return agent:submit({ summary = input.summary, changes = input.changes, waitMs = 45000 })
 		end,
+	},
+	search_knowledge = {
+		description = "The Roblox knowledge base: what a professional Roblox game analyst knows, as short sourced entries (player psychology, onboarding, progression, retention, LiveOps, monetization, economy, discovery and the algorithm, why numbers move such as a competitor launch, genre trend, season, outage or a bad update, audience shifts, performance, A/B tests, Roblox rules, genre notes). Search by words; optional domain, genre or metric filters. Use it for why-did-players-drop, is-our-audience-shifting and what-should-we-try questions, then check this game before concluding. Entries are general guidance: cite their sources, treat verifyFirst items as possibly out of date, and suggest only ideas that fit this game.",
+		schema = objectSchema({
+			query = { type = "string" },
+			domain = { type = "string" },
+			genre = { type = "string" },
+			metric = { type = "string" },
+			limit = { type = "integer" },
+		}),
+		run = call("search_knowledge"),
 	},
 	setup_guide = {
 		description = "The guided setup for this game: connect, plan, SDK, funnels, A/B test, each with a status and a sentence to say before acting.",
