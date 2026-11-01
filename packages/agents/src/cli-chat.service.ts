@@ -4,10 +4,18 @@ import {
   type CliAiStatusDto,
   type CliChatRequest,
   type CliChatResponseDto,
+  type CliMessagesDto,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
+import {
+  consumeContinuation,
+  issueContinuation,
+  MAX_STEPS_PER_MESSAGE,
+  restoreContinuation,
+  type Continuation,
+} from './cli-continuation.js';
 import type { AgentModel } from './model-port.js';
 import type { ModelRoster } from './model-roster.js';
 import { planAllowsModel, type HostedModelAccess } from './model-access.js';
@@ -46,11 +54,35 @@ export interface CliChatMeter {
   available(tx: TransactionClient, orgId: string): Promise<number>;
 }
 
+/** A counted chat message (see CliAiService.claimMessage in @luaflow/billing). */
+export interface MessageClaim {
+  periodStart: Date;
+  messages: CliMessagesDto;
+}
+
+/**
+ * The tool results a request sends back, when its last turn is only tool results (a step of a
+ * reply the server already answered with tool calls). Null when the person typed something.
+ */
+export function answeredToolIds(request: CliChatRequest): string[] | null {
+  const last = request.messages[request.messages.length - 1];
+  if (last?.role !== 'user' || last.content.some((block) => block.type === 'text')) return null;
+  const ids = last.content.flatMap((block) =>
+    block.type === 'tool_result' ? [block.tool_use_id] : [],
+  );
+  return ids.length > 0 ? ids : null;
+}
+
 export interface CliChatDeps {
   authorizer: {
     assertAllowed(ctx: MembershipContext, action: 'assistant.run'): Promise<void>;
   };
-  access: { status(ctx: MembershipContext): Promise<CliAiStatusDto> };
+  access: {
+    status(ctx: MembershipContext): Promise<CliAiStatusDto>;
+    /** Counts one typed message against the plan's allowance, or refuses (402) with the reason. */
+    claimMessage(ctx: MembershipContext): Promise<MessageClaim>;
+    refundMessage(ctx: MembershipContext, claim: MessageClaim): Promise<void>;
+  };
   meter: CliChatMeter;
   model: AgentModel | null;
   /** The hosted models; chat runs on `model` when the plan includes it, else the first it does. */
@@ -105,9 +137,40 @@ export class CliChatService {
     const orgId = ctx.org.id;
     const actorUserId = ctx.membership.userId;
     const refId = uuidv7();
-    await withTenant(this.db, orgId, (tx) =>
-      this.deps.meter.reserve(tx, orgId, { purpose: 'cli_chat', refId, actorUserId }),
-    );
+    // A tool step is free only with the server's own continuation token for exactly these tool
+    // calls; anything else (a typed message, or history made up by the client) counts.
+    const answered = answeredToolIds(request);
+    let continued: Continuation | null = null;
+    if (answered && request.continuation) {
+      const token = request.continuation;
+      continued = await withTenant(this.db, orgId, (tx) =>
+        consumeContinuation(
+          tx,
+          orgId,
+          actorUserId,
+          token,
+          { tools: request.tools, messages: request.messages.slice(0, -1) },
+          answered,
+          new Date(),
+        ),
+      );
+    }
+    const claim = continued ? null : await this.deps.access.claimMessage(ctx);
+    const giveBack = async () => {
+      if (claim) await this.deps.access.refundMessage(ctx, claim);
+      if (continued) {
+        const id = continued.id;
+        await withTenant(this.db, orgId, (tx) => restoreContinuation(tx, id));
+      }
+    };
+    try {
+      await withTenant(this.db, orgId, (tx) =>
+        this.deps.meter.reserve(tx, orgId, { purpose: 'cli_chat', refId, actorUserId }),
+      );
+    } catch (error) {
+      await giveBack();
+      throw error;
+    }
     let result;
     try {
       result = await model.step({
@@ -120,6 +183,7 @@ export class CliChatService {
       await withTenant(this.db, orgId, (tx) =>
         this.deps.meter.release(tx, orgId, 'cli_chat', refId, 'The AI turn failed'),
       );
+      await giveBack();
       if (error instanceof ModelUnavailableError || error instanceof ModelRejectedError) {
         throw new AppError('provider_unavailable', error.message);
       }
@@ -143,12 +207,35 @@ export class CliChatService {
       });
       return { used, available: await this.deps.meter.available(tx, orgId) };
     });
+    const toolUseIds = result.content.flatMap((block) =>
+      block.type === 'tool_use' && typeof block.id === 'string' ? [block.id] : [],
+    );
+    const steps = (continued?.steps ?? 0) + 1;
+    const continuation =
+      toolUseIds.length > 0 && steps < MAX_STEPS_PER_MESSAGE
+        ? await withTenant(this.db, orgId, (tx) =>
+            issueContinuation(
+              tx,
+              orgId,
+              actorUserId,
+              {
+                tools: request.tools,
+                messages: [...request.messages, { role: 'assistant', content: result.content }],
+              },
+              toolUseIds,
+              steps,
+              new Date(),
+            ),
+          )
+        : null;
     return {
       content: result.content as CliChatResponseDto['content'],
       stopReason: result.stopReason,
       model: result.model,
       usage: { inputTokens, outputTokens },
       credits,
+      messages: claim?.messages ?? status.messages,
+      continuation,
     };
   }
 }

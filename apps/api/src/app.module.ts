@@ -499,6 +499,7 @@ class CoreModule {
             const access = new CliAiService(deps.db, credits, orgs, {
               aiTerms: deps.config.billing.aiTerms,
               hostedModel: model?.model ?? null,
+              pricingUrl: `${deps.config.appUrl}/pricing`,
               ...(deps.clock ? { clock: deps.clock } : {}),
               features: {
                 twoStepEnabled: (userId) => mfa.isEnabled(userId),

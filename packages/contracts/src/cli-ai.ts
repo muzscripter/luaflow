@@ -11,6 +11,13 @@ export type AiModeDto = z.infer<typeof AiModeSchema>;
 export const SetAiModeRequestSchema = z.object({ mode: AiModeSchema }).strict();
 export type SetAiModeRequest = z.infer<typeof SetAiModeRequestSchema>;
 
+export const CliMessagesSchema = z.object({
+  used: z.number().int(),
+  limit: z.number().int(),
+  resetsAt: z.iso.datetime(),
+});
+export type CliMessagesDto = z.infer<typeof CliMessagesSchema>;
+
 export const CliAiStatusSchema = z.object({
   mode: AiModeSchema,
   plan: z.object({ id: z.enum(BILLING_PLANS), name: z.string() }),
@@ -25,6 +32,8 @@ export const CliAiStatusSchema = z.object({
   }),
   /** The model credits mode runs on; null when this server has no hosted AI. */
   hostedModel: z.string().nullable(),
+  /** Hosted chat messages this billing period. Own-key chat is never counted. */
+  messages: CliMessagesSchema,
 });
 export type CliAiStatusDto = z.infer<typeof CliAiStatusSchema>;
 
@@ -78,6 +87,8 @@ export const CliChatRequestSchema = z
       )
       .min(1)
       .max(200),
+    /** From the previous reply when it asked for tools; proves this request continues it. */
+    continuation: z.string().min(20).max(128).optional(),
     tools: z
       .array(
         z
@@ -99,6 +110,10 @@ export interface CliChatResponseDto {
   model: string;
   usage: { inputTokens: number; outputTokens: number };
   credits: { used: number; available: number };
+  /** Hosted chat messages after this turn. */
+  messages: CliMessagesDto;
+  /** Send back with the tool results so they continue this message instead of counting anew. */
+  continuation: string | null;
 }
 
 /** Why a dashboard feature is not open to this member right now. */

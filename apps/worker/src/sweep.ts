@@ -1,4 +1,4 @@
-import type { DatabaseClient } from '@luaflow/db';
+import { withTenant, type DatabaseClient } from '@luaflow/db';
 import type { JobDefinitions, JobRunsService } from '@luaflow/jobs';
 
 /** Erases scripts of AI reviews and fix suggestions that never ran (their eraseExpired). */
@@ -118,6 +118,12 @@ export async function sweep<D extends JobDefinitions>(
       });
     }
     resentJobs += await jobRuns.resendStale(orgId, staleBefore);
+    // shiplua chat continuation tokens live 30 minutes; keep a day, then drop them.
+    await withTenant(db, orgId, (tx) =>
+      tx.cliChatContinuation.deleteMany({
+        where: { expiresAt: { lt: new Date(now.getTime() - DAY_MS) } },
+      }),
+    );
     if (reviews) {
       reviewSourcesErased += await reviews.eraseExpired(orgId, now);
     }

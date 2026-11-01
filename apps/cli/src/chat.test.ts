@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   anthropicBackend,
+  creditsBackend,
   ownBackend,
   remoteTools,
   runAgent,
@@ -66,7 +67,12 @@ describe('runAgent', () => {
     const run = await runAgent(backend, tools, messages, (text) => said.push(text));
 
     expect(said).toEqual(['Checking the SDK.', 'The SDK is current.']);
-    expect(run).toEqual({ tokens: 240, model: 'claude-opus-5-5', creditsLeft: 80 });
+    expect(run).toEqual({
+      tokens: 240,
+      model: 'claude-opus-5-5',
+      creditsLeft: 80,
+      messagesLeft: null,
+    });
     const results = backend.seen[1]!.at(-1)!.content;
     expect(results).toEqual([
       { type: 'tool_result', tool_use_id: 't1', content: '{"version":"0.2.0"}' },
@@ -99,6 +105,15 @@ describe('statusLine', () => {
     expect(statusLine({ label: 'your key', model: 'm', tokens: 5, creditsLeft: null })).toBe(
       '[your key · m · 5 tokens · no credits used]',
     );
+    expect(
+      statusLine({
+        label: 'shipLua credits',
+        model: 'm',
+        tokens: 5,
+        creditsLeft: 90,
+        messagesLeft: 1,
+      }),
+    ).toBe('[shipLua credits · m · 5 tokens · 1 message left this month · 90 credits left]');
   });
 });
 
@@ -225,5 +240,35 @@ describe('chatCommand', () => {
     expect(printed).toContain('shiplua ai use own');
     out.mockRestore();
     err.mockRestore();
+  });
+});
+
+describe('creditsBackend continuation', () => {
+  it('sends the server token back with tool results only', async () => {
+    const sent: (string | null | undefined)[] = [];
+    const reply = (continuation: string | null) => ({
+      content: [],
+      stopReason: 'end_turn',
+      model: 'm',
+      usage: { inputTokens: 0, outputTokens: 0 },
+      credits: { used: 0, available: 10 },
+      messages: { used: 1, limit: 30, resetsAt: '2026-12-01T00:00:00Z' },
+      continuation,
+    });
+    const replies = [reply('tok-1'), reply(null), reply(null)];
+    const remote = {
+      chatTurn: (_m: unknown, _t: unknown, _s: unknown, continuation?: string | null) => {
+        sent.push(continuation);
+        return Promise.resolve(replies.shift());
+      },
+    } as unknown as Remote;
+    const backend = creditsBackend(remote);
+    await backend.turn([{ role: 'user', content: [{ type: 'text', text: 'hi' }] }], []);
+    await backend.turn(
+      [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }] }],
+      [],
+    );
+    await backend.turn([{ role: 'user', content: [{ type: 'text', text: 'next' }] }], []);
+    expect(sent).toEqual([null, 'tok-1', null]);
   });
 });

@@ -184,8 +184,14 @@ export class Remote {
     messages: { role: 'user' | 'assistant'; content: CliChatBlock[] }[],
     tools: CliChatRequest['tools'],
     signal?: AbortSignal,
+    continuation?: string | null,
   ): Promise<CliChatResponseDto> {
-    return this.cli('POST', 'chat', { messages, tools }, signal);
+    return this.cli(
+      'POST',
+      'chat',
+      { messages, tools, ...(continuation ? { continuation } : {}) },
+      signal,
+    );
   }
 
   /** The tools on the member's shipLua MCP server (studio data, funnels, experiments). */

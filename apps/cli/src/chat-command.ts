@@ -10,6 +10,7 @@ import {
   ownBackend,
   remoteTools,
   runAgent,
+  messagesLeft,
   statusLine,
   Cancelled,
   type Backend,
@@ -658,6 +659,7 @@ async function chatLoop(input: {
                 `✻ Worked for ${took}s`,
                 `done ${doneAt}`,
                 modelName(run.model),
+                ...(run.messagesLeft === null ? [] : [messagesLeft(run.messagesLeft)]),
                 used === null || run.creditsLeft === null
                   ? ''
                   : `${used.toLocaleString('en-US')} credits · ${run.creditsLeft.toLocaleString('en-US')} left`,
@@ -674,6 +676,7 @@ async function chatLoop(input: {
               model: run.model,
               tokens: run.tokens,
               creditsLeft: run.creditsLeft,
+              messagesLeft: run.messagesLeft,
             }),
           );
         }
