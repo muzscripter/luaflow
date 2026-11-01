@@ -59,6 +59,17 @@ const billing = new BillingService(db, new AuditLogService(db), allowAll, credit
   clock: () => now,
 });
 
+// The real plan terms: Individual has no shipLua AI.
+const realCredits = new CreditsService(db, { clock: () => now });
+const real = new BillingService(db, new AuditLogService(db), allowAll, realCredits, {
+  stripe: fakeStripe,
+  webhookSecret: SECRET,
+  prices,
+  appUrl: 'http://localhost:3000',
+  metering: true,
+  clock: () => now,
+});
+
 async function studio(): Promise<BillingMemberContext> {
   const id = uuidv7();
   const userId = uuidv7();
@@ -424,20 +435,6 @@ describe('BillingService', () => {
   });
 
   it('sells no credit packs to a plan without shipLua AI, and does once it has it', async () => {
-    const real = new BillingService(
-      db,
-      new AuditLogService(db),
-      allowAll,
-      new CreditsService(db, { clock: () => now }),
-      {
-        stripe: fakeStripe,
-        webhookSecret: SECRET,
-        prices,
-        appUrl: 'http://localhost:3000',
-        metering: true,
-        clock: () => now,
-      },
-    );
     const ctx = await studio();
     const overview = await real.overview(ctx);
     expect(overview.packs.length).toBeGreaterThan(0);
@@ -470,5 +467,78 @@ describe('BillingService', () => {
     });
     await real.redeemCode(ctx, code);
     expect((await real.overview(ctx)).packs.every((pack) => pack.purchasable)).toBe(true);
+  });
+
+  it('leaves a credits gift unclaimed on a plan without shipLua AI', async () => {
+    const buyer = await studio();
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const part = () =>
+      Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+    const code = `GIFT${part()}${part()}`;
+    const giftId = uuidv7();
+    await db.giftCode.create({
+      data: {
+        id: giftId,
+        code,
+        kind: 'CREDITS',
+        credits: 1000,
+        amountCents: 1000,
+        status: 'PAID',
+        buyerOrgId: buyer.org.id,
+        buyerUserId: buyer.membership.userId,
+      },
+    });
+    const friend = await studio();
+    await expect(real.redeemCode(friend, code)).rejects.toMatchObject({
+      code: 'plan_limit_reached',
+      message: expect.stringContaining('The code stays unused'),
+    });
+    expect(await db.giftCode.findUniqueOrThrow({ where: { id: giftId } })).toMatchObject({
+      status: 'PAID',
+      redeemedOrgId: null,
+    });
+    expect((await balance(friend.org.id)).PURCHASED).toBe(0);
+
+    // A studio on a plan with shipLua AI can still redeem the same code.
+    const pro = await studio();
+    await withTenant(db, pro.org.id, (tx) =>
+      tx.billingAccount.create({
+        data: {
+          orgId: pro.org.id,
+          plan: 'CREATOR',
+          status: 'ACTIVE',
+          periodStart: now,
+          periodEnd: new Date(now.getTime() + 30 * 86_400_000),
+        },
+      }),
+    );
+    expect(await real.redeemCode(pro, code)).toMatchObject({ kind: 'credits', credits: 1000 });
+  });
+
+  it('keeps purchased credits spendable after a downgrade, without reopening sales', async () => {
+    const ctx = await studio();
+    const orgId = ctx.org.id;
+    expect(await withTenant(db, orgId, (tx) => realCredits.hostedModelAccess(tx, orgId))).toEqual({
+      plan: 'FREE',
+      tiers: [],
+      unrestricted: false,
+    });
+    await withTenant(db, orgId, (tx) =>
+      realCredits.grant(tx, orgId, {
+        kind: 'PURCHASED',
+        amount: 300,
+        source: 'test:pack',
+        expiresAt: new Date(now.getTime() + 365 * 86_400_000),
+        reason: 'Bought on Pro',
+        actorUserId: ctx.membership.userId,
+      }),
+    );
+    expect(
+      await withTenant(db, orgId, (tx) => realCredits.hostedModelAccess(tx, orgId)),
+    ).toMatchObject({ plan: 'FREE', tiers: ['lite'] });
+    expect(
+      await withTenant(db, orgId, (tx) => realCredits.planModelAccess(tx, orgId)),
+    ).toMatchObject({ tiers: [] });
+    expect((await real.overview(ctx)).packs.every((pack) => !pack.purchasable)).toBe(true);
   });
 });

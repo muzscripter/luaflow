@@ -196,6 +196,22 @@ export class CreditsService implements AiMeter {
     tx: TransactionClient,
     orgId: string,
   ): Promise<{ plan: BillingPlan; tiers: HostedTier[]; unrestricted: boolean }> {
+    const access = await this.planModelAccess(tx, orgId);
+    if (access.unrestricted || access.tiers.length > 0) return access;
+    // Bought credits stay spendable after a downgrade to a plan without shipLua AI (they last
+    // 365 days): the smallest tier, only while at least a run's worth of purchased credit is left.
+    const purchased = (await this.balances(tx, orgId)).PURCHASED;
+    return purchased >= MIN_START_CREDITS ? { ...access, tiers: ['lite'] } : access;
+  }
+
+  /**
+   * What the plan itself includes (staff and beta count), ignoring purchased credit left over
+   * from a downgrade. Selling credits follows this, so a plan without shipLua AI can't buy in.
+   */
+  async planModelAccess(
+    tx: TransactionClient,
+    orgId: string,
+  ): Promise<{ plan: BillingPlan; tiers: HostedTier[]; unrestricted: boolean }> {
     const account = await tx.billingAccount.findUnique({ where: { orgId } });
     const plan = account
       ? effectivePlan(

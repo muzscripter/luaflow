@@ -4,6 +4,7 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   CREDIT_PACKS,
+  hasHostedAi,
   START_NOW_CONSENT_VERSION,
   type BillingCatalogDto,
   type BillingOverviewDto,
@@ -141,10 +142,12 @@ export class BillingService {
 
   // ───────────────────────────── Reading ─────────────────────────────
 
-  /** Whether this studio runs any shipLua-hosted model: its plan's tiers, or staff/beta access. */
+  /**
+   * Whether this studio's plan includes shipLua-hosted AI (or it is staff/beta). Purchased credit
+   * left from a downgrade doesn't count: it stays spendable but doesn't reopen sales.
+   */
   private async runsHostedAi(tx: TransactionClient, orgId: string): Promise<boolean> {
-    const access = await this.credits.hostedModelAccess(tx, orgId);
-    return access.unrestricted || access.tiers.length > 0;
+    return hasHostedAi(await this.credits.planModelAccess(tx, orgId));
   }
 
   async overview(ctx: BillingMemberContext): Promise<BillingOverviewDto> {
@@ -751,6 +754,14 @@ export class BillingService {
         await this.credits.lock(tx, orgId);
         result = { kind: 'plan', plan: gift.plan, until: until.toISOString() };
       } else if (gift.kind === 'CREDITS' && gift.credits) {
+        // Credits only run shipLua AI. Refuse before claiming, so the code stays redeemable
+        // after an upgrade or in another studio.
+        if (!(await this.runsHostedAi(tx, orgId))) {
+          throw new AppError(
+            'plan_limit_reached',
+            'Gifted credits run shipLua AI, which this plan doesn’t include. Upgrade first, or redeem the code in a studio on Pro or up. The code stays unused.',
+          );
+        }
         await this.claimGift(tx, gift.id, ctx, now, invalid);
         const expiresAt = new Date(now.getTime() + PURCHASED_CREDIT_VALIDITY_DAYS * DAY_MS);
         await this.credits.grant(tx, orgId, {
