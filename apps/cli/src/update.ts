@@ -233,3 +233,25 @@ export function pluginLine(versions: Versions, installed: string | null): Update
     message: `Studio plugin ${installed} → ${versions.plugin.version}: install it from ${versions.plugin.download} (or run ${process.platform === 'win32' ? versions.plugin.windows : versions.plugin.mac}), then restart Roblox Studio.`,
   };
 }
+
+/** For /doctor: whether this folder has the shipLua SDK (wally.toml entry or a ShipLua folder). */
+export function localSdk(root: string, latest?: string): { found: boolean; detail: string } {
+  try {
+    const wally = existsSync(join(root, 'wally.toml'))
+      ? WALLY_LINE.exec(readFileSync(join(root, 'wally.toml'), 'utf8'))?.[2]?.replace(/^[~^=]/, '')
+      : undefined;
+    const folder = findSdkFolders(root)[0];
+    const version = wally ?? folder?.version;
+    if (!version) {
+      return {
+        found: false,
+        detail: 'none here (fine for place files; the plugin installs it in Studio)',
+      };
+    }
+    const where = wally ? 'wally.toml' : relative(root, folder?.dir ?? root) || '.';
+    const stale = latest && isNewer(latest, version) ? `, ${latest} is out: shiplua update` : '';
+    return { found: true, detail: `${version} in ${where}${stale}` };
+  } catch {
+    return { found: false, detail: 'could not read this folder' };
+  }
+}

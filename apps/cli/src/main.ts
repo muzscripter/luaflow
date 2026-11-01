@@ -15,7 +15,8 @@ import { setupTools } from './setup-tools.js';
 import { connectStudioMcp, type StdioMcpClient } from './studio-mcp.js';
 import { studioTools } from './studio-tools.js';
 import { colourWanted, makePaint } from './tui.js';
-import { isNewer, manualInstall, pluginLine, updateCli, updateSdk } from './update.js';
+import { isNewer, localSdk, manualInstall, pluginLine, updateCli, updateSdk } from './update.js';
+import { doctorText, runDoctor } from './doctor.js';
 import { CLI_VERSION } from './version.js';
 
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
@@ -41,6 +42,8 @@ const HELP = `shiplua ${CLI_VERSION}: shipLua from your terminal
   shiplua bridge           Connect Studio: shows the code to enter in the shipLua plugin
   shiplua setup funnel     Set up funnel tracking in a Rojo/Argon project folder
   shiplua update           Update the SDK in this folder and this CLI
+  shiplua doctor           Check sign-in, Studio MCP, the plugin and the SDK, with fixes
+  shiplua -c               Open the agent on your last conversation
   shiplua --version
 
 Settings (environment): SHIPLUA_TOKEN (for CI or scripts; overrides shiplua login),
@@ -145,7 +148,13 @@ async function main(argv: string[]): Promise<number> {
   const invokedAs = basename(argv[1] ?? '');
   const args = invokedAs.startsWith('shiplua-mcp') ? ['mcp'] : argv.slice(2);
   // Bare `shiplua` in a terminal opens the agent; piped or scripted, it prints help.
-  const [command, sub] = args.length === 0 && interactive() ? ['chat'] : args;
+  // `shiplua -c` / `--continue`: open the agent on the last conversation.
+  const continueLast = args.includes('-c') || args.includes('--continue');
+  const plainArgs = args.filter((arg) => arg !== '-c' && arg !== '--continue');
+  const [command, sub] =
+    (plainArgs.length === 0 && interactive()) || (continueLast && plainArgs.length === 0)
+      ? ['chat']
+      : plainArgs;
   const helpOnly = command === undefined || ['help', '--help', '-h'].includes(command);
   // Once a day at most: is a newer shiplua out? Said on stderr so it never mixes with output.
   const quiet =
@@ -195,11 +204,14 @@ async function main(argv: string[]): Promise<number> {
       await new Promise(() => undefined);
       return 0;
     }
+    case 'doctor':
+      return doctorCommand(config, remote);
     case 'chat': {
-      const question = args.slice(1).join(' ').trim() || undefined;
+      const question = plainArgs.slice(1).join(' ').trim() || undefined;
       if (!(await ensureSignedIn(config))) return 1;
       let started: Awaited<ReturnType<typeof startBridge>> | null = null;
       let studioMcp: StdioMcpClient | null = null;
+      let studioMcpTools = 0;
       let exit = 1;
       let retried = false;
       const run = () =>
@@ -221,7 +233,7 @@ async function main(argv: string[]): Promise<number> {
                 say(
                   `Roblox Studio MCP connected: ${mcp.tools.length} Studio tools, edits show as diffs here.`,
                 );
-              const studioMcpTools = mcp?.tools.length ?? 0;
+              studioMcpTools = mcp?.tools.length ?? 0;
               return [
                 ...(mcp?.tools ?? []),
                 featuresTool(remote),
@@ -231,6 +243,19 @@ async function main(argv: string[]): Promise<number> {
                 ...setupTools(config, bridge, remote, process.cwd()),
               ];
             },
+            health: () => ({
+              bridge: () =>
+                started
+                  ? {
+                      listening: started.listening,
+                      port: config.bridgePort,
+                      pluginConnected: started.bridge.connected,
+                      code: started.code,
+                    }
+                  : null,
+              studioMcp: () => (studioMcp?.running ? studioMcpTools : null),
+              sdk: () => localSdk(process.cwd()),
+            }),
             // Frees the port so the AI CLI's own `shiplua mcp` can serve the plugin.
             release: async () => {
               await started?.close();
@@ -246,6 +271,8 @@ async function main(argv: string[]): Promise<number> {
             colour: colourWanted(process.stdout),
             width: () => Math.max(40, (process.stdout.columns || 80) - 1),
             self: argv[1] ?? '',
+            args: argv.slice(2).filter((arg) => arg !== '-c' && arg !== '--continue'),
+            continueLast,
             ...(latest ? { latest } : {}),
           },
         );
@@ -307,6 +334,37 @@ async function main(argv: string[]): Promise<number> {
   }
   warn(`Unknown command. ${HELP}`);
   return 1;
+}
+
+/** `shiplua doctor`: the same checks as /doctor, without opening the agent. */
+async function doctorCommand(config: CliConfig, remote: Remote): Promise<number> {
+  const paint = makePaint(colourWanted(process.stdout));
+  say(paint.dim('Checking…'));
+  // Studio MCP is started just to see whether it answers, then closed again.
+  const mcp = await connectStudioMcp();
+  mcp?.client.close();
+  let sdkLatest: string | undefined;
+  const lines = await runDoctor({
+    signedIn: async () => {
+      if (!config.token) throw new Error('signed out · run shiplua login');
+      const status = await remote.aiStatus();
+      return {
+        plan: status.plan.name,
+        allowed: status.access.allowed,
+        reason: status.access.reason,
+      };
+    },
+    latest: async () => {
+      const versions = await remote.versions();
+      sdkLatest = versions.sdk.version;
+      return versions.cli.version;
+    },
+    bridge: () => null,
+    studioMcp: () => (mcp ? mcp.tools.length : null),
+    sdk: () => localSdk(process.cwd(), sdkLatest),
+  });
+  for (const line of doctorText(lines, paint)) say(line);
+  return lines.some((line) => line.ok === false) ? 1 : 0;
 }
 
 /**
