@@ -82,7 +82,40 @@ export function planComparison(
     return [{ key, label: label ?? row.label, values }];
   };
   const scope = (plan: PlanDefinition) => planKeyLimits(plan.id, aiTerms)[0] ?? '';
-  return [
+  const hostedAi = (plan: PlanDefinition) => aiTermsFor(plan.id, aiTerms).hostedTiers.length > 0;
+  const sections: { title: string; rows: Row[] }[] = [
+    {
+      title: 'Audit and secure',
+      rows: [
+        {
+          key: 'security_checks',
+          label: 'Security checks from the Studio plugin',
+          values: perPlan(() => true),
+        },
+        {
+          key: 'ai_audits',
+          label: 'AI security audits of your scripts',
+          values: perPlan(hostedAi),
+        },
+        {
+          key: 'ai_fixes',
+          label: 'AI fix suggestions in Studio',
+          values: perPlan(hostedAi),
+        },
+        {
+          // Free runs only exist where the plan has shipLua AI; Individual sees no review offer.
+          key: 'free_reviews',
+          label: 'Free AI audits',
+          values: perPlan((plan) => {
+            const runs =
+              plan.id === 'FREE'
+                ? (freeAuditAllowance ?? plan.limits.freeAuditCredits)
+                : plan.limits.freeAuditCredits;
+            return hostedAi(plan) && runs > 0 ? String(runs) : false;
+          }),
+        },
+      ],
+    },
     {
       title: 'Usage',
       rows: [
@@ -132,17 +165,6 @@ export function planComparison(
           label: 'Scheduled agents',
           values: perPlan((plan) => plan.extras.scheduledAgents),
         },
-        {
-          key: 'free_reviews',
-          label: 'Free AI code reviews',
-          values: perPlan(({ id, limits }) => {
-            const runs =
-              id === 'FREE'
-                ? (freeAuditAllowance ?? limits.freeAuditCredits)
-                : limits.freeAuditCredits;
-            return runs > 0 ? String(runs) : false;
-          }),
-        },
       ],
     },
     {
@@ -156,4 +178,11 @@ export function planComparison(
       ],
     },
   ];
+  // A row no plan has (such as free audits when no plan grants them) is left out.
+  return sections
+    .map((section) => ({
+      ...section,
+      rows: section.rows.filter((row) => Object.values(row.values).some((v) => v !== false)),
+    }))
+    .filter((section) => section.rows.length > 0);
 }

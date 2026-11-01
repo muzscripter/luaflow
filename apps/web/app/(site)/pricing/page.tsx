@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import type { BillingCatalogDto, PlanComparisonSectionDto } from '@luaflow/contracts';
-import { Check } from 'lucide-react';
+import { Check, ShieldCheck, Wrench, Rocket, Code2 } from 'lucide-react';
 import { PricingTier } from '@/components/glossy/pricing-tier';
 import { WaitlistForm } from './waitlist-form';
 import { loadPricingCatalog } from '@/lib/pricing-catalog';
@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'shipLua is in early access. Start free. Paid plans are on a waitlist until billing is live.',
+    'shipLua AI audits, secures and sets up your Roblox game. Start free; paid plans are on a waitlist until billing is live.',
 };
 
 function Feature({ title, detail }: { title: string; detail?: string }): ReactNode {
@@ -62,7 +62,43 @@ function CompareCell({ value }: { value: string | boolean }): ReactNode {
   return <>{value}</>;
 }
 
+/** What shipLua AI credits are meant for, in the order a game goes through them. */
+const aiJobs: { icon: typeof ShieldCheck; title: string; detail: string; examples: string[] }[] = [
+  {
+    icon: ShieldCheck,
+    title: 'Audit',
+    detail:
+      'Read every script in your place from the Studio plugin and find what can break or be exploited.',
+    examples: [
+      'Remote spam and missing server checks',
+      'Unsafe data saves and session locks',
+      'Leaked keys and webhooks',
+    ],
+  },
+  {
+    icon: Wrench,
+    title: 'Secure',
+    detail: 'Turn findings into fixes you review in Studio. Nothing changes until you approve it.',
+    examples: [
+      'Fix suggestions with a diff',
+      'Apply, skip or undo each one',
+      'Re-check after the fix',
+    ],
+  },
+  {
+    icon: Rocket,
+    title: 'Set up',
+    detail: 'Get the parts every live game needs in place without reading a manual.',
+    examples: ['Analytics SDK and events', 'Funnels and A/B tests', 'Update plans and LiveOps'],
+  },
+];
+
 const everyPlan: ReactNode[] = [
+  <Feature
+    key="security"
+    title="Security checks from Studio"
+    detail="Rule checks for remote spam, data saves, session locks and leaks. No file export needed"
+  />,
   <Feature
     key="analytics"
     title="Game analytics"
@@ -76,7 +112,7 @@ const everyPlan: ReactNode[] = [
   <Feature
     key="studio"
     title="Studio plugin and MCP"
-    detail="Claude Code, Codex and Cursor read your game through shipLua. shiplua chat works on every plan with your own AI key"
+    detail="Claude Code, Codex and Cursor read your game through shipLua, on your own AI plan"
   />,
   <Feature
     key="team"
@@ -87,8 +123,16 @@ const everyPlan: ReactNode[] = [
 
 const faq: { q: string; a: string }[] = [
   {
+    q: 'What is shipLua AI for?',
+    a: 'Auditing, securing and setting up your game: finding exploits and data-loss risks in your scripts, suggesting fixes you approve in Studio, and setting up analytics, funnels, A/B tests and update plans. Those jobs are short and focused, so a month of credits goes a long way.',
+  },
+  {
+    q: 'Can shipLua AI write features for me?',
+    a: 'Small ones, like a fix or a short script. It is not a coding subscription: building whole features takes many long AI runs and would use up a plan’s credits quickly. For heavy coding, connect Claude Code, Codex or Cursor through the shipLua MCP server; they use your own AI plan and still see your game’s data.',
+  },
+  {
     q: 'What is a credit?',
-    a: 'One credit is about one US cent of AI use. A run holds a few credits while it works and returns what it did not use. Analytics, tasks, LiveOps and the Studio plugin never use credits.',
+    a: 'One credit is about one US cent of AI use. A run holds a few credits while it works and returns what it did not use. Analytics, security rule checks, tasks, LiveOps and the Studio plugin never use credits.',
   },
   {
     q: 'How does the 7-day trial work?',
@@ -123,10 +167,11 @@ export default async function PricingPage() {
               Early access
             </span>
           </p>
-          <h1 className="t-hero">Start free. Pay when the AI earns it.</h1>
-          <p className="t-lead mx-auto mt-5 max-w-[56ch]">
-            Analytics, tasks, LiveOps and the Studio plugin are on every plan. Plans differ in how
-            much hosted AI you get each month.
+          <h1 className="t-hero">Ship a game that’s audited, secured and set up.</h1>
+          <p className="t-lead mx-auto mt-5 max-w-[60ch]">
+            shipLua AI checks your scripts for exploits and data loss, suggests fixes you approve in
+            Studio, and sets up analytics and A/B tests for you. Analytics, security rule checks and
+            the Studio plugin are free on every plan.
           </p>
         </div>
 
@@ -164,6 +209,53 @@ export default async function PricingPage() {
             );
           })}
         </div>
+
+        <section aria-labelledby="ai-for" className="mx-auto mt-20 max-w-5xl">
+          <h2
+            id="ai-for"
+            className="text-center font-display text-2xl font-semibold tracking-tight"
+          >
+            What your AI credits do
+          </h2>
+          <p className="mx-auto mt-3 max-w-[60ch] text-center text-sm leading-6 text-fg-2">
+            Paid plans put shipLua AI to work on the jobs that keep a live game safe and running.
+          </p>
+          <ul className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {aiJobs.map(({ icon: Icon, title, detail, examples }) => (
+              <li key={title} className="rounded-2xl bg-white/[0.02] p-6 ring-1 ring-white/[0.06]">
+                <Icon aria-hidden className="size-5 text-[var(--color-brand,#2f5bff)]" />
+                <h3 className="mt-4 text-base font-medium text-fg">{title}</h3>
+                <p className="mt-1.5 text-sm leading-6 text-fg-2">{detail}</p>
+                <ul className="mt-4 space-y-2">
+                  {examples.map((line) => (
+                    <li
+                      key={line}
+                      className="flex items-start gap-2.5 text-[13px] leading-5 text-fg-2"
+                    >
+                      <Check
+                        aria-hidden
+                        className="mt-0.5 size-3.5 shrink-0 text-[var(--color-brand,#2f5bff)]"
+                      />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 flex items-start gap-4 rounded-2xl bg-white/[0.02] p-6 ring-1 ring-white/[0.06]">
+            <Code2 aria-hidden className="mt-0.5 size-5 shrink-0 text-fg-3" />
+            <div className="text-sm leading-6">
+              <p className="font-medium text-fg">Not a coding subscription</p>
+              <p className="mt-1 text-fg-2">
+                shipLua AI can write small fixes and short scripts, but building whole features
+                would burn through credits fast. For heavy coding, connect Claude Code, Codex or
+                Cursor through the shipLua MCP server on your own AI plan. They still see your
+                game’s data.
+              </p>
+            </div>
+          </div>
+        </section>
 
         <WaitlistForm catalog={catalog} />
 

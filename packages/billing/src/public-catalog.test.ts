@@ -31,7 +31,14 @@ describe('buildPublicCatalog', () => {
     expect(catalog.demoEnabled).toBe(true);
     expect(catalog.freeAuditAllowance).toBe(5);
     expect(catalog.plans.find((plan) => plan.id === 'FREE')?.limits.freeAuditCredits).toBe(5);
-    const reviews = catalog.comparison
+    // Individual has no shipLua AI, so free audits are not offered and the row is left out.
+    const rowKeys = catalog.comparison?.flatMap((section) => section.rows.map((row) => row.key));
+    expect(rowKeys).not.toContain('free_reviews');
+    const withAi = buildPublicCatalog({
+      freeAuditAllowance: 5,
+      aiTerms: { FREE: { hostedTiers: ['lite'] } },
+    });
+    const reviews = withAi.comparison
       ?.flatMap((section) => section.rows)
       .find((row) => row.key === 'free_reviews');
     expect(reviews?.values.FREE).toBe('5');
@@ -111,6 +118,7 @@ describe('buildPublicCatalog', () => {
   it('builds a compare table with every plan on every row, from the plan config', () => {
     const sections = buildPublicCatalog().comparison ?? [];
     expect(sections.map((section) => section.title)).toEqual([
+      'Audit and secure',
       'Usage',
       'Market',
       'AI and agents',
@@ -158,8 +166,16 @@ describe('buildPublicCatalog', () => {
       STUDIO: true,
       STUDIO_PRO: true,
     });
+    expect(rows.ai_audits).toEqual({
+      FREE: false,
+      CREATOR: true,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
+    expect(rows.security_checks?.FREE).toBe(true);
     expect(rows.credits?.FREE).toBe(false);
-    expect(rows.setup_credit?.CREATOR).toBe(false);
+    // No plan grants a setup credit by default, so its all-dash row is left out.
+    expect(rows.setup_credit).toBeUndefined();
     // Each paid plan's highlights are only what it adds, never "Everything in …".
     for (const plan of PLANS) {
       expect(plan.highlights.some((line) => /^Everything in/.test(line))).toBe(false);
