@@ -77,7 +77,10 @@ export async function offerUpdate(input: {
   }
   try {
     const versions = await remote.versions();
-    const line = await updateCli(config, remote, versions, self);
+    say(`  ${paint.dim('Updating…')}`);
+    const line = await updateCli(config, remote, versions, self, (step) =>
+      say(`  ${paint.dim(step)}`),
+    );
     if (line.status === 'updated') {
       say(
         `  ${paint.ok('✓')} ${line.message.replace(/ Restart.*$/, '')} Restart shiplua to use it.\n`,
