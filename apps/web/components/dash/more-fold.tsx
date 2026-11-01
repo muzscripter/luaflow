@@ -13,15 +13,19 @@ export function MoreFold({
   foldKey,
   label = 'More',
   hint,
+  forceOpen = false,
   children,
 }: {
   foldKey: string;
   label?: string;
   /** What is inside, e.g. "Scheduled events, thumbnail tests". */
   hint?: string;
+  /** Show the contents whatever the saved choice, e.g. while a link points at a card inside. */
+  forceOpen?: boolean;
   children: ReactNode;
 }) {
-  const [folded, toggle] = useFolded(foldKey, true);
+  const [saved, toggle] = useFolded(foldKey, true);
+  const folded = saved && !forceOpen;
   const id = useId();
   return (
     <div className="space-y-3">
