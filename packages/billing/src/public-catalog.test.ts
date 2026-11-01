@@ -46,6 +46,7 @@ describe('buildPublicCatalog', () => {
         'Advanced Market filters',
         'Full Market intelligence',
         'Scheduled agents',
+        'shipLua CLI and shiplua chat',
         'Priority support',
       ],
       CREATOR: ['Full Market intelligence', 'Scheduled agents', 'Priority support'],
@@ -96,15 +97,18 @@ describe('buildPublicCatalog', () => {
   });
 
   it('follows AI_PLAN_TERMS for the credits and CLI rows', () => {
+    const free = buildPublicCatalog().plans.find((plan) => plan.id === 'FREE');
+    expect(free?.notIncluded).toContain('shipLua CLI and shiplua chat');
+
     const catalog = buildPublicCatalog({
-      aiTerms: { FREE: { cliChat: false, monthlyCredits: 250 } },
+      aiTerms: { FREE: { cliChat: true, monthlyCredits: 250 } },
     });
-    const free = catalog.plans.find((plan) => plan.id === 'FREE');
-    expect(free?.keyLimits).toContain('250 AI credits a month');
-    expect(free?.notIncluded).toContain('shiplua chat on shipLua credits');
+    const opened = catalog.plans.find((plan) => plan.id === 'FREE');
+    expect(opened?.keyLimits).toContain('250 AI credits a month');
+    expect(opened?.notIncluded).not.toContain('shipLua CLI and shiplua chat');
     const rows = catalog.comparison?.flatMap((section) => section.rows) ?? [];
     expect(rows.find((row) => row.key === 'credits')?.values.FREE).toBe('250');
-    expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe('With your own key');
+    expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe(true);
   });
 
   it('builds a compare table with every plan on every row, from the plan config', () => {
@@ -151,7 +155,12 @@ describe('buildPublicCatalog', () => {
       STUDIO: false,
       STUDIO_PRO: true,
     });
-    expect(rows.cli_chat).toEqual({ FREE: true, CREATOR: true, STUDIO: true, STUDIO_PRO: true });
+    expect(rows.cli_chat).toEqual({
+      FREE: 'Beta testers',
+      CREATOR: true,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
     expect(rows.setup_credit?.CREATOR).toBe(false);
     // Each paid plan's highlights are only what it adds, never "Everything in …".
     for (const plan of PLANS) {

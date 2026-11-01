@@ -8,7 +8,10 @@ import { PLANS, planById } from './catalog.js';
  */
 export interface AiPlanTerms {
   monthlyCredits: number;
-  /** `shiplua chat` and the CLI's AI features. Beta testers get them on any plan. */
+  /**
+   * The shipLua CLI: signing in, `shiplua chat` (own key or credits) and its calls to the hosted
+   * MCP. Beta testers and staff get it on any plan. Other AI tools keep the hosted MCP regardless.
+   */
   cliChat: boolean;
   /** Credits granted once per studio, on its first hosted-AI job, to finish setup. */
   setupCredits: number;
@@ -19,7 +22,7 @@ export interface AiPlanTerms {
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: true, setupCredits: 50, hardSpendCap: 500 },
+  FREE: { cliChat: false, setupCredits: 50, hardSpendCap: 500 },
   CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000 },
   STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000 },
   STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000 },
@@ -39,22 +42,21 @@ export interface CliAccess {
   reason: string | null;
 }
 
-/** Own-key chat is available on every plan; hosted chat follows the plan terms and beta access. */
+/**
+ * The shipLua CLI runs for beta testers, staff and plans whose terms include it (Pro and up by
+ * default), whichever AI mode the member picked: an own key does not unlock it on other plans.
+ */
 export function cliAccess(
-  input: { plan: BillingPlan; betaTester: boolean; staff: boolean; ownKey?: boolean },
+  input: { plan: BillingPlan; betaTester: boolean; staff: boolean },
   overrides: AiTermsOverrides = {},
 ): CliAccess {
-  if (
-    input.ownKey ||
-    input.staff ||
-    input.betaTester ||
-    aiTermsFor(input.plan, overrides).cliChat
-  ) {
+  if (input.staff || input.betaTester || aiTermsFor(input.plan, overrides).cliChat) {
     return { allowed: true, reason: null };
   }
+  const lowest = PLANS.find((plan) => aiTermsFor(plan.id, overrides).cliChat);
   return {
     allowed: false,
-    reason: `Hosted shiplua chat is off on ${planById(input.plan).name}. Your own AI key works on every plan (shiplua ai use own), and the hosted models available depend on your plan.`,
+    reason: `The shipLua CLI is for beta testers and the ${lowest?.name ?? 'Pro'} plan and up, and this studio is on ${planById(input.plan).name}. Upgrade on the Billing page, or keep using the Studio plugin and the hosted MCP for your own AI tools.`,
   };
 }
 
@@ -85,9 +87,10 @@ const ROWS: {
 }[] = [
   {
     key: 'cli_chat',
-    label: 'shiplua chat in your terminal',
-    detail: 'An agent for your game: SDK, funnels and your data. Use your own key or credits.',
-    value: (t) => (t.cliChat ? 'Included' : 'With your own key'),
+    label: 'shipLua CLI and shiplua chat',
+    detail:
+      'An agent for your game in your terminal: SDK, funnels and your data. Use your own key or credits.',
+    value: (t) => (t.cliChat ? 'Included' : 'Beta testers'),
   },
   {
     key: 'hosted_models',

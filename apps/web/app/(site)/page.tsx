@@ -260,7 +260,8 @@ export default async function HomePage() {
               </h2>
               <p className="t-lead mt-4 max-w-[46ch]">
                 shiplua chat, the Studio plugin, or the AI tool you already use through shipLua MCP.
-                On every plan, with your own AI key or shipLua credits. Agents draft; you approve.
+                The CLI comes with Pro and up and for beta testers, on your own AI key or shipLua
+                credits. Agents draft; you approve.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg" className={BRAND_BUTTON}>

@@ -1,5 +1,7 @@
 import type { RequestMeta } from '@luaflow/audit-log';
+import type { CliAiService } from '@luaflow/billing';
 import {
+  AppError,
   CliCodeParamsSchema,
   ClaimCliLoginSchema,
   StartCliLoginSchema,
@@ -17,7 +19,7 @@ import type { FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import { perBearerKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { AGENT_TOKENS, CLI_LOGIN, ORGS } from '../../common/tokens.js';
+import { AGENT_TOKENS, CLI_CHAT, CLI_LOGIN, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const codeParams = new ZodValidationPipe(CliCodeParamsSchema);
@@ -32,6 +34,7 @@ export class CliLoginController {
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(AGENT_TOKENS) private readonly tokens: AgentTokenService,
     @Inject(CLI_LOGIN) private readonly login: CliLoginService,
+    @Inject(CLI_CHAT) private readonly cli: { access: CliAiService },
   ) {}
 
   private principal(request: FastifyRequest) {
@@ -100,6 +103,16 @@ export class CliLoginController {
     @Meta() meta: RequestMeta,
   ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    // The CLI is for beta testers and Pro and up: turn the code down, so the waiting terminal stops
+    // polling, and tell the person here why.
+    const access = await this.cli.access.access(ctx);
+    if (!access.allowed) {
+      await this.login.deny(ctx, params.userCode, meta);
+      throw new AppError(
+        'plan_limit_reached',
+        access.reason ?? 'The shipLua CLI is not included in this plan.',
+      );
+    }
     await this.login.approve(ctx, params.userCode, meta);
   }
 

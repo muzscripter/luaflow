@@ -110,6 +110,7 @@ export class Remote {
           : 'Your shipLua sign-in has ended. Run shiplua login.',
       );
     }
+    await throwIfPlanRefused(response);
     if (!response.ok) throw new ToolError(`shipLua answered ${response.status}.`);
     const body = (await response.json()) as {
       result?: {
@@ -201,6 +202,7 @@ export class Remote {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
       signal: AbortSignal.timeout(20_000),
     });
+    await throwIfPlanRefused(response);
     if (!response.ok) throw new ToolError(`shipLua answered ${response.status}.`);
     const body = (await response.json()) as { result?: { tools?: RemoteTool[] } };
     return body.result?.tools ?? [];
@@ -221,4 +223,16 @@ export class Remote {
         : `Pick the experience: set SHIPLUA_PROJECT_ID to one of ${games.map((g) => `${g.name} (${g.id})`).join(', ')}.`,
     );
   }
+}
+
+/** A 402 means this studio's plan does not include the CLI; the server says why in plain words. */
+async function throwIfPlanRefused(response: Response): Promise<void> {
+  if (response.status !== 402) return;
+  const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+  throw new RemoteError(
+    402,
+    'plan_limit_reached',
+    body.error?.message ??
+      'The shipLua CLI is for beta testers and the Pro plan and up. Upgrade on the Billing page.',
+  );
 }

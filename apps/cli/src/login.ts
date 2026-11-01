@@ -106,7 +106,9 @@ export async function deviceLogin(config: CliConfig, deps: LoginDeps = {}): Prom
     }
     if (claim.status === 'pending') continue;
     if (claim.status === 'denied') {
-      warn('Sign-in was turned down on the website. Run shiplua login to try again.');
+      warn(
+        'Sign-in was turned down on the website. The shipLua CLI is for beta testers and the Pro plan and up; the website says which applies. Run shiplua login to try again.',
+      );
       return false;
     }
     if (claim.status === 'expired') break;

@@ -1,6 +1,7 @@
 import { hashToken } from '@luaflow/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.js';
+import { setPlan } from './plans.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -32,6 +33,7 @@ describe('shiplua sign-in with a link', () => {
   it('signs the CLI in once its owner approves, and the token works for chat and logout', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
+    await setPlan(t, orgId, 'CREATOR');
     const started = await start();
     expect(started.verifyUrl).toMatch(/\/app\/cli\?code=[A-Z]{4}-[A-Z]{4}$/);
     expect((await cli('login/claim', { deviceCode: started.deviceCode })).json()).toEqual({
@@ -143,5 +145,26 @@ describe('shiplua sign-in with a link', () => {
       status: 'expired',
     });
     expect((await cli('login', { deviceName: 'pc', extra: 1 })).statusCode).toBe(400);
+  });
+
+  it('turns the code down on Individual with an upgrade message', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const started = await start();
+
+    const approve = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/cli/logins/${started.userCode}/approve`,
+    );
+    expect(approve.statusCode, approve.body).toBe(402);
+    expect(approve.json()).toMatchObject({
+      error: { code: 'plan_limit_reached', message: expect.stringContaining('Pro plan and up') },
+    });
+    // The waiting terminal stops polling instead of running out the clock, and gets no token.
+    expect((await cli('login/claim', { deviceCode: started.deviceCode })).json()).toEqual({
+      status: 'denied',
+    });
   });
 });

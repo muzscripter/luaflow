@@ -7,7 +7,7 @@ import {
 import type { OrgRole } from '@luaflow/policy';
 import type { Allowance } from './account-limits.js';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
-import { aiTermsFor, cliAccess, type AiTermsOverrides } from './ai-access.js';
+import { aiTermsFor, cliAccess, type AiTermsOverrides, type CliAccess } from './ai-access.js';
 import type { BillingAuthorizer, BillingMemberContext } from './billing.service.js';
 import { planById } from './catalog.js';
 import { buildCliFeatures } from './cli-features.js';
@@ -55,10 +55,7 @@ export class CliAiService {
       return {
         mode: pref?.aiMode === 'OWN' ? 'own' : 'credits',
         plan: { id: plan, name: planById(plan).name },
-        access: cliAccess(
-          { plan, betaTester, staff, ownKey: pref?.aiMode === 'OWN' },
-          this.options.aiTerms,
-        ),
+        access: cliAccess({ plan, betaTester, staff }, this.options.aiTerms),
         credits: {
           available: await this.credits.available(tx, orgId),
           spentThisPeriod: await this.credits.spentThisPeriod(tx, orgId, account.periodStart),
@@ -67,6 +64,29 @@ export class CliAiService {
         },
         hostedModel: this.options.hostedModel,
       };
+    });
+  }
+
+  /**
+   * Whether the shipLua CLI may use this studio's server features: sign-in approval and the CLI's
+   * hosted-MCP calls. Checked per call, so it only reads (no account lock, roll-over or grants);
+   * a studio without a billing account yet is on Free.
+   */
+  async access(ctx: BillingMemberContext): Promise<CliAccess> {
+    await this.authorizer.assertAllowed(ctx, 'org.read');
+    const orgId = ctx.org.id;
+    const now = (this.options.clock ?? (() => new Date()))();
+    return withTenant(this.db, orgId, async (tx) => {
+      const account = await tx.billingAccount.findUnique({ where: { orgId } });
+      const plan = account
+        ? effectivePlan(
+            { ...account, comp: await tx.compPlan.findUnique({ where: { orgId } }) },
+            now,
+          )
+        : 'FREE';
+      const betaTester = (await tx.betaRedemption.count({ where: { orgId } })) > 0;
+      const staff = await this.credits.isStaffStudio(tx, orgId);
+      return cliAccess({ plan, betaTester, staff }, this.options.aiTerms);
     });
   }
 
