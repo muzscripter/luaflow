@@ -56,3 +56,16 @@ export {
   type ExperimentIdea,
   type ExperimentTemplate,
 } from './experiments.js';
+export {
+  DIAGNOSE_KINDS,
+  DIAGNOSE_RULES_VERSION,
+  classifyQuestion,
+  diagnose,
+  readSignal,
+  type DiagnoseCause,
+  type DiagnoseCheck,
+  type DiagnoseInput,
+  type DiagnoseKind,
+  type DiagnoseReading,
+  type Diagnosis,
+} from './diagnose.js';

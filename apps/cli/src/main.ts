@@ -240,7 +240,7 @@ async function main(argv: string[]): Promise<number> {
           {
             fancy: agentAsks,
             colour: colourWanted(process.stdout),
-            width: () => Math.min(process.stdout.columns || 80, 120),
+            width: () => Math.max(40, (process.stdout.columns || 80) - 1),
             self: argv[1] ?? '',
             ...(latest ? { latest } : {}),
           },
@@ -288,9 +288,10 @@ async function main(argv: string[]): Promise<number> {
       if (sub !== 'funnel' && sub !== 'funnels') break;
       return setupFunnel(config, remote, process.cwd());
     case 'update': {
+      say('Checking for updates…');
       const versions = await remote.versions();
       for (const line of await updateSdk(process.cwd(), remote, versions)) say(line.message);
-      say((await updateCli(config, remote, versions, argv[1] ?? '')).message);
+      say((await updateCli(config, remote, versions, argv[1] ?? '', (step) => say(step))).message);
       // The plugin version the bridge last saw; unknown until Studio has connected once.
       say(pluginLine(versions, readState(config.home).pluginVersion ?? null).message);
       return 0;

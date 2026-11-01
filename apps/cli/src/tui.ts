@@ -120,26 +120,32 @@ export function statusBar(
 
 export const rule = (width: number, paint: Paint) => paint.dim('─'.repeat(Math.max(10, width)));
 
+/** Lines of the agent's own words: a dot on the first, then indented like the rest. */
+export function answerLines(lines: string[], paint: Paint): string[] {
+  return lines.map((line, index) =>
+    index === 0 ? `${paint.accent('●')} ${line}` : line ? `  ${line}` : '',
+  );
+}
+
 /**
  * The prompt box: a rule, the input line, a rule, the status bar. `promptTop` draws the top rule
- * and keeps two free lines under the input line; once readline has written its prompt,
- * `promptBottom` draws the rule and status bar there and puts the cursor back. After Enter,
+ * and keeps free lines under the input line; `belowPrompt` draws the rule and status bar (or the
+ * "/" menu between them) there and puts the cursor back on the input line. Only relative cursor
+ * moves are used: saved positions go stale when a Windows console scrolls. After Enter,
  * `clearBelow` wipes them so they don't stay in the scrollback.
  */
-/** Free lines kept under the input line: the rule and status bar, or the "/" menu. */
-export const BELOW_ROWS = 8;
+/** Free lines kept under the input line: rule, up to MENU_ROWS menu rows, status bar. */
+export const BELOW_ROWS = 10;
 
 export function promptTop(width: number, paint: Paint): string {
-  return `${rule(width, paint)}\n${'\n'.repeat(BELOW_ROWS)}\x1b[${BELOW_ROWS}A\r`;
+  return `${rule(width, paint)}\r\n${'\r\n'.repeat(BELOW_ROWS)}\x1b[${BELOW_ROWS}A\r`;
 }
-export function promptBottom(width: number, status: string, paint: Paint): string {
-  return `\x1b7\n${rule(width, paint)}\n${status}\x1b8`;
-}
-export const clearBelow = '\x1b[J';
+export const clearBelow = '\r\x1b[J';
 
-/** Redraws what sits under the input line (status bar or "/" menu) and puts the cursor back. */
-export function belowPrompt(lines: string[]): string {
-  return `\x1b7\n\x1b[J${lines.slice(0, BELOW_ROWS).join('\n')}\x1b8`;
+/** Draws lines under the input line and puts the cursor back at `column` (0-based). */
+export function belowPrompt(lines: string[], column: number): string {
+  const shown = lines.slice(0, BELOW_ROWS);
+  return `\r\n\x1b[J${shown.join('\r\n')}\x1b[${shown.length}A\x1b[${column + 1}G`;
 }
 
 export interface CreditState {

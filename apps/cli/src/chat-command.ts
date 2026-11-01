@@ -1,3 +1,5 @@
+import { renderMarkdown, toolPicture } from './render.js';
+import { LiveArea, OPEN_SCREEN } from './screen.js';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface, type Interface } from 'node:readline/promises';
@@ -16,22 +18,22 @@ import {
 import type { CliConfig } from './config.js';
 import { featureLines } from './features.js';
 import type { LocalTool } from './mcp-stdio.js';
-import { say, warn } from './output.js';
+import { say, setMargin, warn, withMargin } from './output.js';
 import { RemoteError, type Remote } from './remote.js';
 import { listSessions, loadSession, newSessionId, saveSession } from './sessions.js';
-import { completer, helpLines, menuLines, resolveSlash } from './slash.js';
+import { completer, helpLines, menuLines, resolveSlash, whyPrompt } from './slash.js';
 import { UndoStack, type Gate } from './staging.js';
 import { STUDIO_MCP_PREFIX } from './studio-mcp.js';
 import { PLUGIN_TOOL_NAMES } from './studio-tools.js';
 import {
   approvalQuestion,
   banner,
+  answerLines,
   belowPrompt,
   clearBelow,
   creditWarning,
   makePaint,
   modelName,
-  promptBottom,
   previewLines,
   promptTop,
   readDecision,
@@ -167,6 +169,10 @@ async function chatLoop(input: {
   };
   const hostedModel = modelName(status.hostedModel);
   if (view.fancy) {
+    process.stdout.write(OPEN_SCREEN);
+    setMargin(' ');
+  }
+  if (view.fancy) {
     const detail =
       status.mode === 'credits'
         ? [
@@ -260,21 +266,35 @@ async function chatLoop(input: {
     ]
       .filter(Boolean)
       .join(' · ');
-  const bottom = (width: number) => [
+  const bottom = (width: number, menu: string[] = []) => [
     rule(width, paint),
+    ...menu,
     statusBar(modeText(), watch, width, paint),
   ];
+  // While shipLua works: a spinner line, the rule and the status bar stay at the bottom.
+  const live = new LiveArea(process.stdout, () => bottom(view.width()));
+  /** Output while a reply runs goes above the live area. */
+  const out = (text: string) =>
+    view.fancy && live.running ? live.print(withMargin(text)) : say(text);
 
-  // The "/" menu: drawn under the input line while it starts with "/", the status bar otherwise.
+  // Under the input line: the rule, the "/" menu while the line starts with "/", the status bar.
   let atPrompt = false;
+  const drawBelow = () => {
+    if (!rl) return;
+    const line = rl.line;
+    const width = view.width();
+    const menuOpen = line.startsWith('/') && !line.includes(' ');
+    process.stdout.write(
+      belowPrompt(
+        bottom(width, menuOpen ? menuLines(line, paint, width) : []),
+        rl.getCursorPos().cols,
+      ),
+    );
+  };
+  // Always redrawn: readline wipes what is under the line when it refreshes it (backspace).
   const onKey = () =>
     setImmediate(() => {
-      if (!atPrompt || !rl) return;
-      const line = rl.line;
-      const width = view.width();
-      // Always redrawn: readline wipes what is under the line when it refreshes it (backspace).
-      const menuOpen = line.startsWith('/') && !line.includes(' ');
-      process.stdout.write(belowPrompt(menuOpen ? menuLines(line, paint, width) : bottom(width)));
+      if (atPrompt) drawBelow();
     });
   if (view.fancy && rl) process.stdin.on('keypress', onKey);
 
@@ -283,8 +303,8 @@ async function chatLoop(input: {
     if (view.fancy) process.stdout.write(promptTop(width, paint));
     waiting = new AbortController();
     try {
-      const pending = ask(view.fancy ? `${paint.dim('>')} ` : '› ', waiting.signal);
-      if (view.fancy) process.stdout.write(promptBottom(width, bottom(width)[1] ?? '', paint));
+      const pending = ask(view.fancy ? ` ${paint.dim('>')} ` : '› ', waiting.signal);
+      if (view.fancy) drawBelow();
       atPrompt = true;
       const text = await pending;
       if (view.fancy) process.stdout.write(clearBelow);
@@ -305,13 +325,34 @@ async function chatLoop(input: {
       : PLUGIN_TOOL_NAMES.has(name)
         ? 'Plugin'
         : 'shipLua';
-  let spin: { timer: NodeJS.Timeout | null; label: [ToolSource, string, string] } | null = null;
+  // One spinner for the whole reply: "Working…" until a tool runs, then the tool's own line.
+  let spin: { label: [ToolSource, string, string] } | null = null;
+  let ticker: NodeJS.Timeout | null = null;
+  let frame = 0;
+  const spinLine = () => {
+    const mark = paint.accent(SPINNER[frame++ % SPINNER.length] ?? '·');
+    if (!spin) return withMargin(`${mark} ${paint.dim('Working…  Ctrl+C stops')}`);
+    const [source, name, detail] = spin.label;
+    return withMargin(toolStart(source, name, detail, paint, mark));
+  };
+  const startWorking = () => {
+    if (!view.fancy) return;
+    live.start();
+    live.setSpinner(spinLine());
+    ticker = setInterval(() => live.setSpinner(spinLine()), 100);
+  };
+  const stopWorking = () => {
+    if (ticker) clearInterval(ticker);
+    ticker = null;
+    spin = null;
+    live.stop();
+  };
   const endSpin = (mark: string, extra = '') => {
     if (!spin) return;
-    if (spin.timer) clearInterval(spin.timer);
     const [source, name, detail] = spin.label;
-    process.stdout.write(`\r\x1b[2K${toolStart(source, name, detail, paint, mark)}${extra}\n`);
     spin = null;
+    live.print(withMargin(`${toolStart(source, name, detail, paint, mark)}${extra}`));
+    live.setSpinner(spinLine());
   };
   const onTool = (name: string, input: Record<string, unknown>) => {
     const source = sourceOf(name);
@@ -320,30 +361,22 @@ async function chatLoop(input: {
       say(`  · ${name}${detail ? ` ${detail}` : ''}`);
       return;
     }
-    let frame = 0;
-    const draw = () =>
-      process.stdout.write(
-        `\r\x1b[2K${toolStart(source, name, detail, paint, SPINNER[frame++ % SPINNER.length])}`,
-      );
-    draw();
-    spin = { timer: setInterval(draw, 80), label: [source, name, detail] };
+    spin = { label: [source, name, detail] };
+    live.setSpinner(spinLine());
   };
   const onResult = (_name: string, ok: boolean, text: string) => {
     if (spin) {
       endSpin(ok ? paint.ok('✓') : paint.danger('✗'), ok && text ? `  ${paint.dim(text)}` : '');
-      if (!ok) say(toolEnd(false, text, paint) ?? '');
+      if (!ok) out(toolEnd(false, text, paint) ?? '');
       return;
     }
     const line = view.fancy ? toolEnd(ok, text, paint) : ok ? null : `    ✗ ${text.slice(0, 200)}`;
-    if (line) say(line);
+    if (line) out(line);
   };
   const gate: Gate = async (preview, signal) => {
-    // The diff header names the change, so the spinner line goes.
-    if (spin) {
-      if (spin.timer) clearInterval(spin.timer);
-      process.stdout.write('\r\x1b[2K');
-      spin = null;
-    }
+    // The diff header names the change, so the spinner line goes while the person decides.
+    const wasWorking = ticker !== null;
+    stopWorking();
     for (const line of previewLines(preview, paint)) say(line);
     if (!rl) return 'skip';
     const answer = await rl.question(
@@ -356,6 +389,7 @@ async function chatLoop(input: {
         ? `  ${paint.ok('✓')} applying`
         : `  ${paint.dim('skipped, nothing changed')}`,
     );
+    if (wasWorking) startWorking();
     return decision;
   };
 
@@ -546,6 +580,18 @@ async function chatLoop(input: {
         next = text.trim();
         if (!next) continue;
       }
+      const typed = next;
+      const why = resolveSlash(next);
+      if (why?.kind === 'command' && why.name === '/why') {
+        const asked = whyPrompt(why.arg);
+        if (!asked) {
+          warn('Ask your question after it, for example: /why players don’t come back');
+          next = undefined;
+          if (!rl) break;
+          continue;
+        }
+        next = asked;
+      }
       const command = await slash(next);
       if (command === 'exit') break;
       if (command === 'done') {
@@ -554,7 +600,7 @@ async function chatLoop(input: {
         continue;
       }
       // A question given on the command line was never typed at the prompt: show it once.
-      if (view.fancy && next === input.question) say(`${paint.dim('>')} ${next}`);
+      if (view.fancy && typed === input.question) say(`${paint.dim('>')} ${typed}`);
       // Where this run started: a failed run rolls back to here, so a half-finished tool
       // exchange (tool_use without its results) never reaches the next turn.
       const boundary = messages.length;
@@ -563,19 +609,33 @@ async function chatLoop(input: {
       running = new AbortController();
       const signal = running.signal;
       try {
-        const run = await runAgent(backend, tools, messages, (text) => say(text), onTool, signal, {
+        const onText = (text: string) =>
+          view.fancy
+            ? out(
+                answerLines(renderMarkdown(text.trim(), view.width() - 2, paint), paint).join('\n'),
+              )
+            : say(text);
+        const onValue = (name: string, value: unknown) => {
+          if (!view.fancy) return;
+          const picture = toolPicture(name, value, view.width() - 4, paint);
+          if (picture.length > 0) out(picture.map((line) => `  ${line}`).join('\n'));
+        };
+        startWorking();
+        const run = await runAgent(backend, tools, messages, onText, onTool, signal, {
           ...(rl ? { gate } : {}),
           undo,
           planOnly,
           onResult,
+          onValue,
         });
+        stopWorking();
         if (view.fancy) {
           const used =
             run.creditsLeft === null ? null : Math.max(0, credits.available - run.creditsLeft);
           say(
             paint.dim(
               [
-                modelName(run.model),
+                ` ${modelName(run.model)}`,
                 `${run.tokens.toLocaleString('en-US')} tokens`,
                 used === null || run.creditsLeft === null
                   ? 'no credits used'
@@ -601,6 +661,7 @@ async function chatLoop(input: {
         if (view.fancy) say('');
       } catch (error) {
         endSpin(paint.danger('✗'));
+        stopWorking();
         messages.length = boundary;
         if (signal.aborted || error instanceof Cancelled) {
           say(
