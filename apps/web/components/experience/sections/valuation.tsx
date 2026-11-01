@@ -35,7 +35,7 @@ export function ValuationPage() {
     <GameFilters>
       <SectionPage
         title="Valuation"
-        description="A rough value range for this game from its own Robux revenue. Every number shows where it comes from; change the assumptions to see how much they matter."
+        description="An estimate, not an appraisal or a sale price: a rough range worked out from this game’s own Robux revenue. Every number shows its inputs; change the assumptions to see how much they matter."
       >
         <AnalyticsGate>
           <ValuationBody />
@@ -99,7 +99,7 @@ function ValuationBody() {
     <>
       <KpiRow label="Valuation" minTileWidth="11rem">
         <Kpi
-          label="Value range"
+          label="Estimated value range"
           value={`${usd(result.range.low)} – ${usd(result.range.high)}`}
           hint={`One year of “${basis?.label.toLowerCase() ?? 'flat'}” × ${low}–${high}`}
         />
