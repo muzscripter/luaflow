@@ -56,9 +56,16 @@ export function showSetupSteps(orgId: string) {
 /**
  * Getting started, from what is really set up: Roblox connected, a game added, a first question
  * asked, a release planned, the team invited. Each step has the button that does it. Hidden once
- * everything is done, or when the member hides it.
+ * everything is done, or when the member hides it; `whenHidden` shows in its place then (Home's
+ * smaller "add your first game" card), so a new studio never sees both at once.
  */
-export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
+export function SetupChecklist({
+  hasReleases,
+  whenHidden = null,
+}: {
+  hasReleases: boolean;
+  whenHidden?: ReactNode;
+}) {
   const { org, href, can } = useOrg();
   const router = useRouter();
   const toast = useToast();
@@ -91,6 +98,7 @@ export function SetupChecklist({ hasReleases }: { hasReleases: boolean }) {
     if (allDone) writeFlag(completeKey(org.id), true);
   }, [allDone, org.id]);
 
+  if (visibility === 'hidden') return whenHidden;
   if (visibility !== 'shown') return null;
   if (failed) {
     return (

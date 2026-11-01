@@ -52,15 +52,15 @@ function AnalyticsRoute() {
             <PageBody>
               <EmptyState
                 icon={Boxes}
-                title="Add an experience first"
+                title="Add a game first"
                 action={
                   <Button asChild size="sm">
-                    <Link href={href('/experiences')}>Add an experience</Link>
+                    <Link href={href('/experiences')}>Add a game</Link>
                   </Button>
                 }
               >
-                Players, retention, revenue and code review trends belong to one experience. Link a
-                Roblox experience to see them here.
+                Players, retention, revenue and security check trends belong to one game. Add your
+                Roblox game to see them here.
               </EmptyState>
             </PageBody>
           </>

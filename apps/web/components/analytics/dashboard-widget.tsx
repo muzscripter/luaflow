@@ -4,7 +4,7 @@ import type { DashboardWidget as Widget } from '@luaflow/contracts';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import Link from 'next/link';
 import { ChartCard, ChartSkeleton } from '@/components/analytics/chart-card';
-import { AnalyticsEmpty } from '@/components/analytics/empty-reason';
+import { AnalyticsEmpty, AnalyticsEmptyLine } from '@/components/analytics/empty-reason';
 import { Provenance } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE, QueryChart, resultTotal } from '@/components/analytics/query-chart';
 import { ChartTable } from '@/components/analytics/time-chart';
@@ -178,7 +178,10 @@ function KpiWidget({
             <p className="mt-1 text-2xs text-fg-3">{data.metric.definition}</p>
           </ChartCard>
         ) : (
-          <AnalyticsEmpty reason={data.meta.emptyReason} projectId={projectId} />
+          <ChartCard title={widget.title}>
+            <p className="text-3xl font-semibold tracking-tight text-fg-4 tabular-nums">—</p>
+            <AnalyticsEmptyLine reason={data.meta.emptyReason} projectId={projectId} />
+          </ChartCard>
         )
       }
     </QueryState>

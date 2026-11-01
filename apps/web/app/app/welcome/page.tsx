@@ -197,7 +197,7 @@ export default function WelcomePage() {
           </Link>{' '}
           and{' '}
           <Link href="/privacy" className="underline underline-offset-4 hover:text-fg-2">
-            Privacy notice
+            Privacy Policy
           </Link>
           .
         </p>

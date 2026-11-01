@@ -27,6 +27,12 @@ export interface HomeAnswer {
 
 const UNKNOWN: HomeAnswer = { tone: 'neutral', text: 'Checking…' };
 
+/** Q2 and Q3 before the studio has a game: nothing can have moved, so no green "Good" dot. */
+export const NO_GAME_CHANGES: HomeAnswer = {
+  tone: 'neutral',
+  text: 'Nothing to compare until a game is added.',
+};
+
 const listNames = (names: string[]): string => {
   if (names.length <= 1) return names[0] ?? '';
   if (names.length === 2) return `${names[0]} and ${names[1]}`;

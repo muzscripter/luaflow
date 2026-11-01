@@ -67,6 +67,7 @@ import {
   totalPlaying,
   trendCounts,
   whyAnswer,
+  NO_GAME_CHANGES,
   type HomeAnswer,
   type HomeQuestionId,
 } from '@/lib/home-questions';
@@ -181,13 +182,19 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       checking: vitals.pending,
       ...trendCounts(vitals.items.flatMap((game) => game.metrics)),
     }),
-    changed: canAnalytics
-      ? changedAnswer(signalBriefs)
-      : { tone: 'neutral', text: 'Your role cannot read game numbers.' },
-    why: whyAnswer({
-      signals: canAnalytics ? signalBriefs : [],
-      criticalFindings: data.trends.criticalOpen.at(-1) ?? 0,
-    }),
+    changed:
+      active.length === 0
+        ? NO_GAME_CHANGES
+        : canAnalytics
+          ? changedAnswer(signalBriefs)
+          : { tone: 'neutral', text: 'Your role cannot read game numbers.' },
+    why:
+      active.length === 0
+        ? NO_GAME_CHANGES
+        : whyAnswer({
+            signals: canAnalytics ? signalBriefs : [],
+            criticalFindings: data.trends.criticalOpen.at(-1) ?? 0,
+          }),
     focus: focusAnswer({ ...data, empty }),
     monitored: scheduled.isError
       ? LOAD_FAILED
@@ -302,9 +309,12 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         }
       />
       <PageBody width="wide" className="space-y-6">
-        <SetupChecklist hasReleases={data.releases.length > 0} />
+        <SetupChecklist
+          hasReleases={data.releases.length > 0}
+          whenHidden={active.length === 0 ? <GetStartedCard /> : null}
+        />
         <SystemStatusStrip />
-        {active.length === 0 ? <GetStartedCard /> : null}
+
         {active.length === 0 ? <SamplePreview /> : null}
         {empty ? null : (
           <InsightsCard items={insightItems(data, href)} reportHref={href('/analytics')} />

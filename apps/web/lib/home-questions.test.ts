@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HOME_QUESTIONS,
+  NO_GAME_CHANGES,
   changedAnswer,
   focusAnswer,
   howAnswer,
@@ -174,5 +175,11 @@ describe('home questions', () => {
       { metric: 'DailyActiveUsers', recent: 500 },
     ]);
     expect(picked.map((m) => m.metric)).toEqual(['DailyActiveUsers', 'DailyRevenue']);
+  });
+});
+
+describe('Home before the first game', () => {
+  it('shows a neutral dot, not a green "Good", for what changed and why', () => {
+    expect(NO_GAME_CHANGES.tone).toBe('neutral');
   });
 });
