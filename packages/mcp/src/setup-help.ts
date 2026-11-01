@@ -78,7 +78,7 @@ export function setupHelpTool(appUrl: string): Tool {
           steps: [
             'Open the right place in Studio with the shipLua plugin connected. The panel says which experience its checks go to; if it is another game, press Connect again, or turn on "Auto-connect to the game I open" in Settings › Studio.',
             'Press "Check this place" in the shipLua panel. shipLua checks the scripts with Guardian and notes what the code shows for the playbook questions (selling items, random rewards, saved progression).',
-            'Without Studio: upload an exported .rbxlx or a Rojo project on the game’s Reviews page.',
+            'Code checks need Studio: shipLua does not take uploaded place files. Rojo users sync into Studio and check from there.',
           ],
           reviews: `${game}${projectId ? '/reviews' : ''}`,
           playbook: projectId ? `${game}/playbook` : null,

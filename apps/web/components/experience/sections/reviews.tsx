@@ -4,12 +4,10 @@ import type { AuditRunDto, FindingDto, ProjectDto } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, MonitorSmartphone, ShieldCheck, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { FindingsExplorer } from '@/components/app/findings-explorer';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
-import { UploadAudit } from '@/components/app/upload-audit';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/misc';
@@ -23,23 +21,16 @@ import { SectionPage } from '../section';
 
 /**
  * Code reviews of this game's scripts. They run from Roblox Studio through the shipLua plugin,
- * which reads the open place directly; uploading an export is a fallback for Rojo projects.
+ * which reads the open place directly; there is no file upload.
  */
 export function ReviewsPage() {
   const { project } = useExperience();
-  const params = useSearchParams();
-  const [uploadOpen, setUploadOpen] = useState(params.get('upload') === '1');
   return (
     <SectionPage
       title="Code reviews"
       description="Rule checks on your place’s scripts: data saves, session locks, leaks, remote spam and more."
     >
-      <ReviewFromStudio uploadOpen={uploadOpen} onToggleUpload={() => setUploadOpen((v) => !v)} />
-      {uploadOpen ? (
-        <section aria-label="Upload a place file">
-          <UploadAudit projectId={project.id} />
-        </section>
-      ) : null}
+      <ReviewFromStudio />
       {/* Before the first review, the card above is the whole page. */}
       {project.lastAudit ? (
         <>
@@ -52,14 +43,8 @@ export function ReviewsPage() {
 }
 
 /** How a review starts: from Studio when it is connected, or the steps to connect it. */
-function ReviewFromStudio({
-  uploadOpen,
-  onToggleUpload,
-}: {
-  uploadOpen: boolean;
-  onToggleUpload: () => void;
-}) {
-  const { href, can } = useOrg();
+function ReviewFromStudio() {
+  const { href } = useOrg();
   const { studio, studioConnected, pending } = useSetupStatus();
   if (pending) return <LoadingState />;
   const lastUsed = studio
@@ -67,16 +52,6 @@ function ReviewFromStudio({
     .filter((value): value is string => value !== null)
     .sort()
     .at(-1);
-  const upload = can('audit.run') ? (
-    <button
-      type="button"
-      onClick={onToggleUpload}
-      aria-expanded={uploadOpen}
-      className="text-xs text-fg-3 underline-offset-4 hover:text-fg hover:underline"
-    >
-      {uploadOpen ? 'Hide file upload' : 'Using Rojo? Upload a file instead'}
-    </button>
-  ) : null;
   return (
     <div className="flex flex-col gap-4 rounded-lg bg-surface p-4 hairline shadow-panel sm:flex-row sm:items-center">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-2 text-fg-2 hairline">
@@ -102,7 +77,6 @@ function ReviewFromStudio({
             </p>
           </>
         )}
-        <div className="mt-2">{upload}</div>
       </div>
       {studioConnected ? null : (
         <Button asChild variant="primary" size="sm">

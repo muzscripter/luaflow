@@ -76,8 +76,11 @@ export const PLANS: readonly PlanDefinition[] = [
     priceUsdMonthly: 0,
     // No shipLua-hosted AI on Individual (see ai-access.ts); AI runs on the member's own key.
     monthlyCredits: 0,
-    summary: 'Analytics, tasks, releases and LiveOps. AI with your own key.',
-    highlights: ['Studio plugin and shiplua chat with your own AI key'],
+    summary: 'Analytics, security checks and LiveOps for one game. AI with your own key.',
+    highlights: [
+      'Security checks from the Studio plugin: remote spam, data saves, session locks, leaks',
+      'Studio plugin and MCP with your own AI key',
+    ],
     limits: {
       maxGames: 1,
       maxStudios: 1,
@@ -95,9 +98,12 @@ export const PLANS: readonly PlanDefinition[] = [
     name: 'Pro',
     priceUsdMonthly: 15,
     monthlyCredits: 1_000,
-    summary: 'For a solo developer who uses the assistant most days.',
+    summary: 'For a solo developer who wants every update audited and set up before it ships.',
     highlights: [
-      'Haiku and Sonnet on shipLua credits',
+      'AI security audits of your scripts before each update',
+      'AI fix suggestions in Studio that you approve line by line',
+      'AI help setting up the SDK, funnels and A/B tests',
+      'shiplua chat in your terminal on shipLua credits',
       'Advanced Market filters to find rising games first',
     ],
     limits: {
@@ -117,11 +123,11 @@ export const PLANS: readonly PlanDefinition[] = [
     name: 'Pro Plus',
     priceUsdMonthly: 39,
     monthlyCredits: 3_000,
-    summary: 'For a small team with scheduled agents.',
+    summary: 'For a team that keeps its games audited and set up on a schedule.',
     highlights: [
-      'Scheduled agents that keep working for your team',
+      'Scheduled agents that keep checking your games for your team',
+      'shipLua Max, the strongest model, for deeper audits',
       'Full Market intelligence: hourly data, similar games and charts',
-      'Every hosted model on shipLua credits',
     ],
     limits: {
       maxGames: null,
@@ -140,8 +146,11 @@ export const PLANS: readonly PlanDefinition[] = [
     name: 'Enterprise',
     priceUsdMonthly: 99,
     monthlyCredits: 8_000,
-    summary: 'For studios that run agents across several experiences.',
-    highlights: ['Priority support from the shipLua team'],
+    summary: 'For studios that audit and run several live games at once.',
+    highlights: [
+      'The most AI for audits and setup across every game',
+      'Priority support from the shipLua team',
+    ],
     limits: {
       maxGames: null,
       maxStudios: null,

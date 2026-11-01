@@ -1086,6 +1086,20 @@ agentHandlers.setup_guide = function()
 	end
 	return data
 end
+agentHandlers.diagnose_game = function(args)
+	if not link then
+		error("Sign the shipLua plugin in first: press Sign in in the shipLua panel.")
+	end
+	local payload: { [string]: any } = { question = string.sub(tostring(args.question or ""), 1, 500) }
+	if type(args.focus) == "string" and args.focus ~= "" then
+		payload.focus = args.focus
+	end
+	local response = api:request("POST", "/studio/diagnose", payload)
+	if not response.ok then
+		error(response.message)
+	end
+	return response.body
+end
 agentHandlers.search_knowledge = function(args)
 	if not link then
 		error("Sign the shipLua plugin in first: press Sign in in the shipLua panel.")
@@ -1200,6 +1214,11 @@ local assistantTools: { [string]: any } = {
 		run = function(input)
 			return agent:submit({ summary = input.summary, changes = input.changes, waitMs = 45000 })
 		end,
+	},
+	diagnose_game = {
+		description = "Start here for any why or is-it-working question about this game (players dropping or not coming back, a shop that does not sell, whether an update worked, who plays). Runs the analyses that answer it on the game this panel is signed in to (its numbers against their bars, odd days, the last update's before/after, similar public games for outside causes such as a bigger competitor, the audience mix) and returns readings with the arithmetic, likely causes and next steps (an A/B test sized for this game's traffic, a remote config change, a funnel, a code fix here in Studio, or questions for the team). Read-only. Follow its howToAnswer. Causes are guidance, not proof.",
+		schema = objectSchema({ question = { type = "string" }, focus = { type = "string" } }, { "question" }),
+		run = call("diagnose_game"),
 	},
 	search_knowledge = {
 		description = "The Roblox knowledge base: what a professional Roblox game analyst knows, as short sourced entries (player psychology, onboarding, progression, retention, LiveOps, monetization, economy, discovery and the algorithm, why numbers move such as a competitor launch, genre trend, season, outage or a bad update, audience shifts, performance, A/B tests, Roblox rules, genre notes). Search by words; optional domain, genre or metric filters. Use it for why-did-players-drop, is-our-audience-shifting and what-should-we-try questions, then check this game before concluding. Entries are general guidance: cite their sources, treat verifyFirst items as possibly out of date, and suggest only ideas that fit this game.",

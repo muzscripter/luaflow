@@ -57,7 +57,7 @@ Acceptance: re-running an import is idempotent; `Projected` points are labeled a
 
 - Rule engine with versioned rules; findings with fingerprint dedupe, evidence, confidence, status history.
 - Configuration rules: product for sale with no price data, duplicate product names, game pass not for sale but referenced in code, products never sold in the last N days (only when analytics capability is available).
-- Source rules (from uploaded `.rbxlx`/Rojo, parsed in a sandboxed worker): no `MarketplaceService.ProcessReceipt` assignment, multiple assignments, receipt handler that does not return `Enum.ProductPurchaseDecision.PurchaseGranted` on all success paths, hard-coded product ids not present in the catalog, `UserOwnsGamePassAsync` checks for unknown pass ids.
+- Source rules (from the Studio plugin's snapshot of the open place; the `.rbxlx`/Rojo upload was removed 2026-11-01): no `MarketplaceService.ProcessReceipt` assignment, multiple assignments, receipt handler that does not return `Enum.ProductPurchaseDecision.PurchaseGranted` on all success paths, hard-coded product ids not present in the catalog, `UserOwnsGamePassAsync` checks for unknown pass ids.
 - Scheduled audits via `AuditSchedule` + scheduler tick; plan-bounded intervals.
 - Game DNA v1: product mappings and folder hierarchy facts with provenance.
 - Spike: Open Cloud instance API for script source.

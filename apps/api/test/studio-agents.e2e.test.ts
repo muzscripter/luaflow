@@ -250,3 +250,30 @@ describe('studio knowledge base', () => {
     expect(signedOut.statusCode).toBe(401);
   });
 });
+
+describe('studio diagnose', () => {
+  it('runs the analyst on the signed-in game only, and refuses without a token', async () => {
+    const { token, projectId } = await studio();
+    const ran = await plugin('POST', '/v1/studio/diagnose', token, {
+      question: 'why did players stop coming back?',
+    });
+    expect(ran.statusCode, ran.body).toBe(200);
+    const body = ran.json<{
+      analysis: { rulesVersion: string };
+      game: { id: string };
+      howToAnswer: string;
+    }>();
+    expect(body.game.id).toBe(projectId);
+    expect(body.analysis.rulesVersion).toBeTruthy();
+    expect(body.howToAnswer).toBeTruthy();
+
+    // The game comes from the sign-in; a projectId in the body is refused.
+    const other = await plugin('POST', '/v1/studio/diagnose', token, {
+      question: 'why did players drop?',
+      projectId,
+    });
+    expect(other.statusCode).toBe(400);
+    const signedOut = await plugin('POST', '/v1/studio/diagnose', null, { question: 'why?' });
+    expect(signedOut.statusCode).toBe(401);
+  });
+});

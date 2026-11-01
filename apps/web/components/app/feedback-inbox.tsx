@@ -241,7 +241,7 @@ function AddFeedback({ project }: { project: ProjectDto }) {
         <p className="text-xs text-fg-3">
           {items.length > 0
             ? `${items.length} ${items.length === 1 ? 'comment' : 'comments'} ready. Repeats are skipped.`
-            : 'Roblox has no API for in-game feedback yet, so copy it from the Creator Hub or upload an export.'}
+            : 'Roblox has no API for in-game feedback yet, so copy it from the Creator Hub or upload a CSV.'}
         </p>
         <input
           ref={fileRef}

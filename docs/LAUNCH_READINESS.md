@@ -6,7 +6,7 @@ Where shipLua stands for a public beta, as of 27 October 2026. "Ready" means che
 
 - Website, sign-up and email sign-in on `luaflow-web.onrender.com`. Roblox sign-in: the redirect to
   Roblox is verified; a full sign-in with a real account still needs one manual test.
-- Guardian audits (place files, Rojo folders, Studio plugin, public script check).
+- Guardian audits (Studio plugin, public script check). Place-file and Rojo-folder uploads were removed 2026-11-01.
 - Tasks, releases, LiveOps events, AI agents with approvals, assistant conversations.
 - MCP server (`/v1/mcp`) with token setup for Claude Code, Codex and Cursor; tokens revocable.
 - Studio isolation in code and with database row-level security.
