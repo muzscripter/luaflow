@@ -288,6 +288,11 @@ const EnvSchema = z.object({
 
   // Platform administrators (the shipLua team), by verified email. Empty means no /admin access.
   PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
+
+  // Who may create an account when the admin "invite-only" switch has never been set:
+  // "invite" (default) needs an invite code, "open" lets anyone sign up. The admin switch
+  // overrides it once set. Platform admins can always create their own account.
+  REGISTRATION: z.enum(['invite', 'open']).default('invite'),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -393,6 +398,8 @@ export interface AppConfig {
   };
   /** Lower-cased emails allowed into /admin (with a verified email and MFA). */
   platformAdmins: readonly string[];
+  /** Sign-up default until an admin sets the invite-only switch. */
+  registration: 'invite' | 'open';
 }
 
 export class ConfigError extends Error {
@@ -638,5 +645,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
         : null,
     },
     platformAdmins: Object.freeze(env.PLATFORM_ADMIN_EMAILS.map((email) => email.toLowerCase())),
+    registration: env.REGISTRATION,
   };
 }

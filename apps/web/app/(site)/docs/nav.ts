@@ -39,6 +39,7 @@ export const DOCS_NAV = [
       { href: '/docs/cli', label: 'CLI reference' },
       { href: '/docs/ai-tools', label: 'AI, MCP and editors' },
       { href: '/docs/ai-setup', label: 'Use your own AI tool' },
+      { href: '/docs/install-help', label: 'Install help' },
     ],
   },
   {

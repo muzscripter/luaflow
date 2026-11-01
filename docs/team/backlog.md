@@ -20,13 +20,29 @@ Kept by the shipLua Backlog agent. Carried over from Grok Bot on 2026-10-31.
 
 - Learn section (`/learn`, 8 lessons, (i) tips on chart captions), #187.
 - White-on-white button fix #188, analytics arrows #186, CLI section on homepage #182.
+- 2026-10-31 launch batch: Agents tab MVP #209, Agents naming/cleanup #180, approvals and runs #179,
+  agent-team e2e fix #171, CLI link sign-in #204, CLI 0.4.0 #218, CLI 0.5.0 with Studio MCP edits
+  and "/" menu #233 (ADR-0013), plugin 0.11.0 Agents list #232, freemium model access #191,
+  CLI install docs #190.
+- Sign-up and legal: signup hardening #106, ToS/Data Use acceptance #112 + rewrite #215, refund and
+  cookie policies + server-checked 13+ #219, support@ email #217, change email/password #224,
+  DRAFT label removed #228, legal-review fixes #235 (version 2026-11-01.2).
+- Site: CLI video #210, pricing cards #214, homepage cut-down #216, CLI replay #221/#234,
+  homepage round 2 (Agents demo, Market row, FAQ) #225, plugin tab copy #231, /market redirect #213,
+  launch countdown #153, homepage copy #155.
+- Dashboard: job resend every 2 min #201, segments and funnels rework #193, playbook checklist #114,
+  Market ranking #200, Tasks clear/undo + LiveOps list #230, AI connect onboarding #143,
+  invite-only beta + waitlist + admin ops #202, revoke exposed invites #139, route smoke CI #194,
+  Agents/Brain planning docs #197.
+- Closed as superseded: #195, #185, #104 (and #128 by #214).
 
-## In progress (when Grok Bot stopped)
+## Waiting on Thierry
 
-- Agents tab MVP (rev 7) + "Agents" naming everywhere (D7).
-- Fixes for #191 (freemium credits / model access) and #190 (install + CLI docs).
-- CLI P1: device login + first run.
-- UX queue: T1-T5, tokens PR, D1-D6, D8 Billing nav move.
+- #132 CLI plan gate vs #191 (Free keeps CLI chat?).
+- #135 A/B test start/stop from Studio (touches live games).
+- #181 Home "six questions" layout vs D3.
+- Lawyer: COPPA for SDK player data, Stripe Managed Payments terms, DMCA agent, page review.
+- Start-now acknowledgement checkbox at checkout (EU/UK withdrawal).
 
 ## Queued next
 

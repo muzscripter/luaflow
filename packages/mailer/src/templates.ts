@@ -329,3 +329,18 @@ export function lowCreditsEmail(input: {
     { label: 'See usage', url: input.url },
   );
 }
+
+/** The shipLua team approved a waitlist request: an invite only this address can use. */
+export function betaInviteEmail(input: { to: string; name: string; url: string; expiresAt: Date }) {
+  return message(
+    'invitation',
+    input.to,
+    'You’re invited to the shipLua beta',
+    `You’re in, ${input.name}`,
+    [
+      'Thanks for asking to join shipLua. Your invite is ready.',
+      `Create your account with this email address. The invite works once and expires on ${input.expiresAt.toUTCString()}.`,
+    ],
+    { label: 'Create your account', url: input.url },
+  );
+}

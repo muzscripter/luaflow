@@ -51,6 +51,13 @@ export function AccessDetail({
   return (
     <div className="space-y-2 text-sm">
       <p className="text-fg-2">{row.detail}</p>
+      {row.state === 'connected' ? (
+        <p className="text-xs text-fg-3">
+          {row.lastSyncAt
+            ? `Roblox metrics last read ${timeAgo(row.lastSyncAt)}.`
+            : 'Roblox metrics have not been read yet; the first refresh runs within 15 minutes.'}
+        </p>
+      ) : null}
       {row.state !== 'connected' ? (
         <>
           <p className="text-xs text-fg-3">{row.approver}</p>
@@ -118,7 +125,13 @@ export function AnalyticsAccessList() {
                         {row.connection?.isMock ? <DemoDataBadge label="Demo connection" /> : null}
                       </span>
                       <span className="flex items-center gap-3">
-                        {row.checkedAt ? (
+                        {row.state === 'connected' ? (
+                          <span className="text-2xs text-fg-3">
+                            {row.lastSyncAt
+                              ? `Synced ${timeAgo(row.lastSyncAt)}`
+                              : 'Not synced yet'}
+                          </span>
+                        ) : row.checkedAt ? (
                           <span className="text-2xs text-fg-3">
                             Checked {timeAgo(row.checkedAt)}
                           </span>
