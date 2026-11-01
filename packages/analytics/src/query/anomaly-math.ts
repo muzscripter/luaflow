@@ -90,3 +90,50 @@ export function anomalyImpact(
   if (better === 'neutral') return 'neutral';
   return (better === 'higher') === (direction === 'up') ? 'good' : 'bad';
 }
+
+/**
+ * Metrics watched for a sustained decline (week against week) instead of single unusual days.
+ * Peak concurrent players swings with weekends and events, so one low day is noise; a whole week
+ * lower than the week before is a trend worth an alert.
+ */
+export const DECLINE_METRICS: ReadonlySet<string> = new Set(['PeakConcurrentPlayers']);
+
+export interface DeclineOptions {
+  /** Days in each window: the latest `windowDays` against the `windowDays` before. */
+  windowDays: number;
+  /** Relative drop of the window average that counts as a decline (0.2 = 20% lower). */
+  minDrop: number;
+  /** The earlier window's average must be at least this, so tiny games don't alert on noise. */
+  minBase: number;
+}
+
+export const DEFAULT_DECLINE: DeclineOptions = { windowDays: 7, minDrop: 0.2, minBase: 5 };
+
+/**
+ * Average of the `windowDays` ending on `endDay` against the same number of days before. Both
+ * windows must be complete (a missing day means no verdict, never a made-up decline). `score`
+ * is the relative change, e.g. -0.27 for 27% lower.
+ */
+export function detectDecline(
+  series: readonly DailyPoint[],
+  endDay: string,
+  options: DeclineOptions = DEFAULT_DECLINE,
+): Detection | null {
+  const end = dayNumber(endDay);
+  const byDay = new Map(series.map((p) => [dayNumber(p.day), p.value]));
+  const windowMean = (lastDay: number): number | null => {
+    let sum = 0;
+    for (let d = lastDay - options.windowDays + 1; d <= lastDay; d++) {
+      const value = byDay.get(d);
+      if (value === undefined) return null;
+      sum += value;
+    }
+    return sum / options.windowDays;
+  };
+  const recent = windowMean(end);
+  const before = windowMean(end - options.windowDays);
+  if (recent === null || before === null || before < options.minBase) return null;
+  const change = recent / before - 1;
+  if (change > -options.minDrop) return null;
+  return { day: endDay, value: recent, expected: before, score: change, direction: 'down' };
+}

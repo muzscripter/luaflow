@@ -9,6 +9,7 @@ import {
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
+import type { PlanFeatureGate } from '../plan-gate.js';
 import { MAX_FUNNEL_STATUSES, funnelStatus } from './funnel-status.js';
 import { assertProject, type AnalyticsAuthorizer } from './types.js';
 
@@ -31,6 +32,8 @@ export class SavedAnalysesService {
   constructor(
     private readonly db: DatabaseClient,
     private readonly authorizer: AnalyticsAuthorizer,
+    /** The plan's funnel limit; saved analyses of other kinds are not counted. */
+    private readonly gate: PlanFeatureGate,
   ) {}
 
   async list(ctx: MembershipContext, projectId: string): Promise<SavedAnalysisDto[]> {
@@ -88,6 +91,16 @@ export class SavedAnalysesService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       await assertProject(tx, orgId, projectId);
+      if (input.kind === 'FUNNEL') {
+        await this.gate.assertCanAdd(tx, {
+          orgId,
+          feature: 'funnels',
+          count: (per) =>
+            tx.savedAnalysis.count({
+              where: { orgId, kind: 'FUNNEL', ...(per === 'game' ? { projectId } : {}) },
+            }),
+        });
+      }
       const row = await tx.savedAnalysis.create({
         data: {
           id: uuidv7(),

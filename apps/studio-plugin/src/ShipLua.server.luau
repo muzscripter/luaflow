@@ -1257,7 +1257,7 @@ local assistantTools: { [string]: any } = {
 		end,
 	},
 	draft_ab_test = {
-		description = "Draft an A/B test of one value (e.g. starting coins): name, control (today's value), test (value to try), optional metric d1_retention | playtime_per_user | payer_conversion | d7_retention. It stays a draft until the person starts it on the website.",
+		description = "Draft an A/B test of one value (e.g. starting coins): name, control (today's value), test (value to try), optional metric d1_retention | playtime_per_user | payer_conversion | d7_retention. It stays a draft until the person starts it themselves, in the Grow tab or on the website.",
 		schema = objectSchema({
 			name = { type = "string" },
 			control = { type = "string" },

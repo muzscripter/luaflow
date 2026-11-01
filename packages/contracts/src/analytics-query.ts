@@ -495,6 +495,12 @@ export const AnomalySchema = z.object({
   impact: z.enum(['good', 'bad', 'neutral']),
   status: z.enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']),
   detectedAt: z.iso.datetime(),
+  /**
+   * `day`: one unusual day against the trailing 28 (score is a robust z-score). `decline`: the
+   * last 7 days' average against the 7 before (value and expected are averages, score is the
+   * relative change, e.g. -0.27).
+   */
+  kind: z.enum(['day', 'decline']),
 });
 export type AnomalyDto = z.infer<typeof AnomalySchema>;
 

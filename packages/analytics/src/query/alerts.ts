@@ -1,7 +1,7 @@
 import { MetricIdSchema } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
 import { metricDefinition } from '../metrics.js';
-import { anomalyImpact } from './anomaly-math.js';
+import { DECLINE_METRICS, anomalyImpact } from './anomaly-math.js';
 import { DAY_MS, dayString } from './time.js';
 
 /** Open anomalies from this many recent days become alerts. */
@@ -61,6 +61,18 @@ function describe(anomaly: AlertAnomaly) {
   const label = definition?.label ?? anomaly.metric;
   const unit = definition?.unit ?? 'count';
   const impact = anomalyImpact(definition?.better ?? 'neutral', anomaly.direction);
+  if (DECLINE_METRICS.has(anomaly.metric)) {
+    const drop =
+      anomaly.expected !== 0 ? Math.round((1 - anomaly.value / anomaly.expected) * 100) : 0;
+    return {
+      impact,
+      short: `${label} fell for a week`,
+      line: `${label} averaged ${format(unit, anomaly.value)} over the last 7 days, down ${drop}% from ${format(
+        unit,
+        anomaly.expected,
+      )} the 7 days before.`,
+    };
+  }
   const verb = anomaly.direction === 'up' ? 'jumped' : 'dropped';
   const change =
     anomaly.expected !== 0

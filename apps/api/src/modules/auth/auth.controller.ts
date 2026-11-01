@@ -21,6 +21,7 @@ import {
   type CurrentPoliciesDto,
   type DeleteAccountRequest,
   type ForgotPasswordRequest,
+  type LoginChallengeConfig,
   type LoginRequest,
   type LoginResponse,
   type MfaCodeRequest,
@@ -59,13 +60,19 @@ import {
   Param,
   Patch,
   Post,
+  Req,
   Res,
 } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { clearSessionCookie, setSessionCookie } from '../../common/session-cookie.js';
+import {
+  clearSessionCookie,
+  setSessionCookie,
+  setTrustedDeviceCookie,
+  trustedDeviceCookieName,
+} from '../../common/session-cookie.js';
 import {
   ACCESS,
   ACCOUNT_EMAIL,
@@ -192,9 +199,11 @@ export class AuthController {
   async login(
     @Body(new ZodValidationPipe(LoginRequestSchema)) body: LoginRequest,
     @Meta() meta: RequestMeta,
+    @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<LoginResponse> {
-    const result = await this.identity.login(body, meta);
+    const device = request.cookies[trustedDeviceCookieName(this.config)];
+    const result = await this.identity.login(body, meta, device);
     if ('mfaRequired' in result) {
       // No cookie yet: the challenge token only buys a chance to enter a code.
       return {
@@ -204,7 +213,24 @@ export class AuthController {
       };
     }
     setSessionCookie(reply, this.config, result.token, result.expiresAt);
+    await this.rememberDevice(result.user.id, device, reply);
     return { user: toUserDto(result.user), csrfToken: result.csrfToken };
+  }
+
+  /** The Turnstile site key the login page shows when the API asks for a human check. */
+  @Public()
+  @Get('login/challenge')
+  loginChallenge(): LoginChallengeConfig {
+    return { siteKey: this.config.loginGate.turnstile?.siteKey ?? null };
+  }
+
+  private async rememberDevice(
+    userId: string,
+    current: string | undefined,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const issued = await this.identity.rememberDevice(userId, current);
+    if (issued) setTrustedDeviceCookie(reply, this.config, issued.token, issued.expiresAt);
   }
 
   @Public()
@@ -214,10 +240,16 @@ export class AuthController {
   async mfaLogin(
     @Body(new ZodValidationPipe(MfaLoginRequestSchema)) body: MfaLoginRequest,
     @Meta() meta: RequestMeta,
+    @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<AuthResponse> {
     const issued = await this.identity.completeMfaLogin(body.challengeToken, body.code, meta);
     setSessionCookie(reply, this.config, issued.token, issued.expiresAt);
+    await this.rememberDevice(
+      issued.user.id,
+      request.cookies[trustedDeviceCookieName(this.config)],
+      reply,
+    );
     return { user: toUserDto(issued.user), csrfToken: issued.csrfToken };
   }
 

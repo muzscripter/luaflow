@@ -51,11 +51,16 @@ export async function startTestApp(
     SESSION_COOKIE_SECURE: 'true',
     LOGIN_RATE_LIMIT_PER_MINUTE: '1000',
     GLOBAL_RATE_LIMIT_PER_MINUTE: '10000',
+    // Suites sign in many accounts at once; login-gate.e2e.test.ts covers the busy path.
+    PASSWORD_HASH_QUEUE: '1000',
     LOG_LEVEL: 'info',
     SHOWCASE_SOURCE: 'off',
     // Suites create many studios and games; plan-limits.e2e.test.ts turns the real limits on.
     PLAN_LIMITS_OVERRIDE:
       '{"FREE":{"games":null,"studios":null},"CREATOR":{"games":null,"studios":null}}',
+    // Same for funnel and A/B test counts; plan-limits.e2e.test.ts uses the real ones.
+    PLAN_FEATURE_LIMITS:
+      '{"FREE":{"funnels":{"max":1000,"per":"studio"},"experiments":{"max":1000,"per":"studio"}},"CREATOR":{"funnels":{"max":1000,"per":"game"},"experiments":{"max":1000,"per":"game"}}}',
     ...env,
   });
   const logs: string[] = [];
