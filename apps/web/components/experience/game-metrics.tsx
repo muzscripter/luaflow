@@ -46,6 +46,9 @@ import {
 } from '@/lib/game-metrics';
 import { chartValue, formatMetric, useInsights, useRefreshInsights } from '@/lib/insights';
 import { useReleases } from '@/lib/work';
+import { useEvents } from '@/lib/liveops';
+import { useExperiments } from '@/lib/experimentation';
+import { chartMarkers } from '@/lib/chart-markers';
 import { useExperience } from './experience-context';
 import { MetricMeaningTip } from '@/components/learn/metric-meaning';
 import { AccessDetail } from '@/components/insights/access';
@@ -67,14 +70,17 @@ export function useGameInsights() {
   return { insights, data, metric, ready, hasData };
 }
 
-/** Release days for this game, drawn as markers on trend charts. */
+/**
+ * Markers for every trend chart of this game: updates shipped, LiveOps events starting and A/B
+ * tests starting, each named so a dashed line on a chart says what happened that day.
+ */
 export function useReleaseMarkers(): { x: string; label: string }[] {
   const { org } = useOrg();
   const { project } = useExperience();
   const releases = useReleases(org.id).data ?? [];
-  return releases
-    .filter((r) => r.releasedAt && (r.projectId === null || r.projectId === project.id))
-    .map((r) => ({ x: r.releasedAt!.slice(0, 10), label: r.name }));
+  const events = useEvents(org.id).data ?? [];
+  const tests = useExperiments(org.id, project.id, 'ALL').data ?? [];
+  return chartMarkers({ projectId: project.id, releases, events, tests });
 }
 
 /**
