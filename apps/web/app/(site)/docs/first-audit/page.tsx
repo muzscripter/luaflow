@@ -10,7 +10,7 @@ export default function FirstAudit() {
       <PageHeader
         eyebrow="Code reviews"
         title="Your first code review"
-        lead="shipLua reviews an export of your place. You don’t connect a Roblox account to start."
+        lead="shipLua reviews your place from inside Roblox Studio with the shipLua plugin. There is nothing to export or upload."
       />
       <Prose className="mt-10">
         <ol>
@@ -23,17 +23,22 @@ export default function FirstAudit() {
             is optional.
           </li>
           <li>
-            Upload an export: a place saved as <code>.rbxlx</code>, a model as <code>.rbxmx</code>,
-            or a folder of Luau sources such as a Rojo project. See{' '}
-            <Link href="/docs/exporting-your-place">Exporting your place</Link>.
+            Install the shipLua plugin from <strong>Settings › Studio</strong>, open the place in
+            Roblox Studio and press <strong>Connect</strong> in the shipLua panel. Confirm the “Is
+            this you?” prompt in the web app. Using Rojo? Sync your project into Studio first.
+          </li>
+          <li>
+            Press <strong>Check this place</strong> in the shipLua panel. The plugin sends the
+            place’s scripts; the review lands on the game’s <strong>Code reviews</strong> page.
           </li>
           <li>
             Read the report. Findings are ranked by severity. Each one explains what was found, why
             it matters, where it is and how to fix it.
           </li>
           <li>
-            Fix in Studio and upload again. shipLua compares the new code review with the previous
-            one: fixed issues are resolved, new ones are flagged, and issues that come back reopen.
+            Fix in Studio and press Check this place again. shipLua compares the new code review
+            with the previous one: fixed issues are resolved, new ones are flagged, and issues that
+            come back reopen.
           </li>
         </ol>
 
@@ -57,7 +62,7 @@ export default function FirstAudit() {
           persist across code reviews and are recorded in the activity log with who made them.
         </p>
         <Callout title="Code reviews read; they never run">
-          Scripts in your upload are parsed as text. Nothing is executed, and nothing is sent back
+          Scripts the plugin sends are parsed as text. Nothing is executed, and nothing is sent back
           to Roblox.
         </Callout>
       </Prose>

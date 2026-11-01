@@ -46,7 +46,6 @@ export const DOCS_NAV = [
     group: 'Code reviews',
     items: [
       { href: '/docs/first-audit', label: 'Your first code review' },
-      { href: '/docs/exporting-your-place', label: 'Exporting your place' },
       { href: '/docs/rules', label: 'Rule reference' },
     ],
   },

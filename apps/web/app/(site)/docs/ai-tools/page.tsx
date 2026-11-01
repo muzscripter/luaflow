@@ -80,7 +80,7 @@ export default function AiTools() {
             sends scripts for review from inside Studio.
           </li>
           <li>
-            <strong>Rojo</strong> projects can be uploaded as a folder for code reviews, and the SDK
+            <strong>Rojo</strong> projects are reviewed after they sync into Studio, and the SDK
             installs with <strong>Wally</strong> or Rojo.
           </li>
         </ul>

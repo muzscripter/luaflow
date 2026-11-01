@@ -52,7 +52,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           '**Roblox sign-in:** if you sign in with Roblox, we receive your Roblox user ID, username, display name and avatar (the `openid` and `profile` scopes). We never ask for, see or store your Roblox password or `.ROBLOSECURITY` cookie.',
           '**Roblox data connections:** the OAuth tokens or Open Cloud API keys you approve, encrypted with a key bound to your workspace. With them we read only what you granted: your experiences, developer products and game passes, and Analytics Query API metrics such as daily users, retention, session length, crash rate, revenue and payer conversion.',
           '**Your studio’s work:** experiences, tasks, releases and updates, notes and docs, experiments, remote configs, funnels, AI conversations, agent runs, approvals and decisions.',
-          '**Scripts and place files:** a place file you upload, or the scripts the Studio plugin sends, is read in memory to run checks and is not kept. We save the results: file name, hash, size, counts, and findings with a few lines of code around each one (patterns that look like credentials are masked first). AI fix suggestions also keep each proposed edit: the exact original lines it would replace and the new code.',
+          '**Scripts:** the scripts the Studio plugin sends are read in memory to run checks and are not kept. We save the results: a hash, size, counts, and findings with a few lines of code around each one (patterns that look like credentials are masked first). AI fix suggestions also keep each proposed edit: the exact original lines it would replace and the new code.',
           '**Player data from your game:** only if you install the shipLua SDK. See "Players in your game" below.',
           '**Billing:** if you buy a plan or credits, Stripe handles your card. We store the Stripe customer and subscription IDs, your plan, invoice status and your credit balance. We never see your full card number.',
           '**Waitlist, access requests and messages:** the email, name and text you send on the request-access, pricing waitlist or contact forms, and problem reports you send from the app (with the page and browser they came from).',
@@ -144,7 +144,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         ul(
           '**Account and workspace data:** while the account or workspace exists.',
           '**Roblox connections:** until you disconnect. We then ask Roblox to revoke the grant and destroy the stored tokens. You can also remove shipLua under Authorized apps in your Roblox security settings.',
-          '**Uploaded place files:** not kept.',
+          '**Scripts sent from the Studio plugin:** not kept; only the findings and short masked excerpts are saved.',
           '**Raw game events:** 90 days. **Player feedback:** 30 days by default (7 to 365).',
           '**Expired sign-in sessions and email links:** removed about a week after they expire.',
           '**Activity log and terms acceptance records:** kept as security and legal records. The activity log is append-only: the database refuses edits and deletions.',
