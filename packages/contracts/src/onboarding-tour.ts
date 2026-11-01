@@ -15,8 +15,8 @@ export const ONBOARDING_TOUR = [
   },
   {
     id: 'agent',
-    title: 'Agent mode, with your own AI',
-    body: 'Use your own Claude key in the plugin, or connect Claude Code, Codex or Cursor. The agent reads your place and proposes changes; nothing changes until you approve.',
+    title: 'Connect your AI',
+    body: 'Two ways: your own AI tool (Codex, Claude Code, Cursor) through the shipLua CLI, on its own plan, or the shipLua assistant with your own Anthropic key or shipLua credits. Nothing in your game changes until you approve.',
   },
   {
     id: 'funnels',
@@ -31,4 +31,4 @@ export const ONBOARDING_TOUR = [
 ] as const;
 
 /** Bump to show the tour again to everyone after it changes a lot. */
-export const ONBOARDING_TOUR_VERSION = 1;
+export const ONBOARDING_TOUR_VERSION = 2;

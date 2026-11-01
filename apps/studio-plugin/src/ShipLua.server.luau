@@ -16,6 +16,7 @@ local Agent = require(root.Agent)
 local Assistant = require(root.Assistant)
 local Guide = require(root.Guide)
 local Tour = require(root.Tour)
+local Help = require(root.Help)
 local Changes = require(root.Changes)
 local Funnels = require(root.Funnels)
 local PlaceTools = require(root.PlaceTools)
@@ -1193,6 +1194,12 @@ local assistant = Assistant.new({
 local tour = Tour.new(plugin, function()
 	render()
 end)
+-- Install help (requirements and troubleshooting), opened from "Install help".
+local helpOpen = false
+local function openHelp()
+	helpOpen = true
+	render()
+end
 
 -- ───────────── Views ─────────────
 
@@ -1237,6 +1244,7 @@ local function renderSignedOut()
 	Ui.button(body, "Take the tour", function()
 		tour:start()
 	end)
+	Ui.button(body, "Install help", openHelp)
 end
 
 local offlineCountdown: TextLabel? = nil
@@ -1736,6 +1744,7 @@ local function renderSettings(current: Link)
 	Ui.button(actions, "Take the tour", function()
 		tour:start()
 	end, { width = 110 })
+	Ui.button(actions, "Install help", openHelp, { width = 110 })
 	Ui.button(actions, "Sign out of this Studio", signOut, { width = 170, danger = true })
 end
 
@@ -1749,6 +1758,8 @@ local function renderHelp()
 		local detail = Ui.text(row, command.detail, { size = 12 })
 		detail.Size = UDim2.new(1, -90, 0, 0)
 	end
+	-- What the shipLua CLI needs, and fixes for what usually goes wrong.
+	Ui.button(body, "Install help", openHelp)
 end
 
 local function renderHome()
@@ -1805,6 +1816,14 @@ render = function()
 	if tour.open then
 		header(body)
 		tour:draw(body)
+		return
+	end
+	if helpOpen then
+		header(body)
+		Help.draw(body, Config.siteBase, function()
+			helpOpen = false
+			render()
+		end)
 		return
 	end
 	if errorText then
