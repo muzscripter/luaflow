@@ -80,6 +80,21 @@ describe('Studio plugin package', () => {
     }
   });
 
+  it('starts or stops an A/B test only from the panel button, never from an AI tool', () => {
+    const dir = new URL('./src/', import.meta.url);
+    const callers = readdirSync(dir).filter((file) =>
+      /\/transition"|:transition\(/.test(readFileSync(new URL(file, dir), 'utf8')),
+    );
+    expect(callers).toEqual(['Tests.luau']);
+  });
+
+  it('never calls a variant significant while the results are still collecting', () => {
+    const tests = readFileSync(new URL('./src/Tests.luau', import.meta.url), 'utf8');
+    const early = tests.indexOf('elseif tooEarly then');
+    expect(early).toBeGreaterThan(0);
+    expect(early).toBeLessThan(tests.indexOf('" · significant"'));
+  });
+
   it('shows the same install help as the dashboard and docs', () => {
     for (const item of [...INSTALL_REQUIREMENTS, ...INSTALL_TROUBLESHOOTING]) {
       expect(template).toContain(JSON.stringify(item.title));

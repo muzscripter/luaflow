@@ -1,3 +1,4 @@
+import { HOSTED_TIER_NAMES, type HostedTier } from '@luaflow/contracts';
 import type { BillingPlan } from '@luaflow/db';
 import { PLANS, planById } from './catalog.js';
 
@@ -8,24 +9,49 @@ import { PLANS, planById } from './catalog.js';
  */
 export interface AiPlanTerms {
   monthlyCredits: number;
-  /**
-   * The shipLua CLI: signing in, `shiplua chat` (own key or credits) and its calls to the hosted
-   * MCP. Beta testers and staff get it on any plan. Other AI tools keep the hosted MCP regardless.
-   */
+  /** `shiplua chat` and the CLI's AI features. Beta testers get them on any plan. */
   cliChat: boolean;
   /** Credits granted once per studio, on its first hosted-AI job, to finish setup. */
   setupCredits: number;
   /** Credits a studio can spend per period whatever owners set; null means no hard cap. */
   hardSpendCap: number | null;
+  /**
+   * Hosted `shiplua chat` messages a studio may send per billing period. A message is what a
+   * person types; the tool steps that answer it are not counted. Own-key chat never counts.
+   */
+  cliMessages: number;
+  /** Hosted model tiers the plan may run on shipLua credits. Own keys can use any model. */
+  hostedTiers: HostedTier[];
 }
 
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: false, setupCredits: 50, hardSpendCap: 500 },
-  CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000 },
-  STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000 },
-  STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000 },
+  // Individual (Free) gets no shipLua-hosted AI: no models, credits, setup credit or hosted chat,
+  // so extra free accounts cost nothing. Own keys work on every plan; staff and beta testers keep
+  // every model.
+  FREE: { cliChat: false, setupCredits: 0, hardSpendCap: 500, cliMessages: 0, hostedTiers: [] },
+  CREATOR: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 5_000,
+    cliMessages: 300,
+    hostedTiers: ['lite', 'plus'],
+  },
+  STUDIO: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 15_000,
+    cliMessages: 1_000,
+    hostedTiers: ['lite', 'plus', 'max'],
+  },
+  STUDIO_PRO: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 40_000,
+    cliMessages: 3_000,
+    hostedTiers: ['lite', 'plus', 'max'],
+  },
 };
 
 export function aiTermsFor(plan: BillingPlan, overrides: AiTermsOverrides = {}): AiPlanTerms {
@@ -36,27 +62,41 @@ export function aiTermsFor(plan: BillingPlan, overrides: AiTermsOverrides = {}):
   };
 }
 
+/**
+ * Hosted chat messages a studio gets per period. Beta testers keep the CLI on any plan, so a beta
+ * studio gets at least the Pro allowance.
+ */
+export function cliMessageLimit(
+  plan: BillingPlan,
+  betaTester: boolean,
+  overrides: AiTermsOverrides = {},
+): number {
+  const own = aiTermsFor(plan, overrides).cliMessages;
+  return betaTester ? Math.max(own, aiTermsFor('CREATOR', overrides).cliMessages) : own;
+}
+
 export interface CliAccess {
   allowed: boolean;
   /** Why not, in words shown in the terminal and on the dashboard. */
   reason: string | null;
 }
 
-/**
- * The shipLua CLI runs for beta testers, staff and plans whose terms include it (Pro and up by
- * default), whichever AI mode the member picked: an own key does not unlock it on other plans.
- */
+/** Own-key chat is available on every plan; hosted chat follows the plan terms and beta access. */
 export function cliAccess(
-  input: { plan: BillingPlan; betaTester: boolean; staff: boolean },
+  input: { plan: BillingPlan; betaTester: boolean; staff: boolean; ownKey?: boolean },
   overrides: AiTermsOverrides = {},
 ): CliAccess {
-  if (input.staff || input.betaTester || aiTermsFor(input.plan, overrides).cliChat) {
+  if (
+    input.ownKey ||
+    input.staff ||
+    input.betaTester ||
+    aiTermsFor(input.plan, overrides).cliChat
+  ) {
     return { allowed: true, reason: null };
   }
-  const lowest = PLANS.find((plan) => aiTermsFor(plan.id, overrides).cliChat);
   return {
     allowed: false,
-    reason: `The shipLua CLI is for beta testers and the ${lowest?.name ?? 'Pro'} plan and up, and this studio is on ${planById(input.plan).name}. Upgrade on the Billing page, or keep using the Studio plugin and the hosted MCP for your own AI tools.`,
+    reason: `Hosted shiplua chat is off on ${planById(input.plan).name}. Your own AI key works on every plan (shiplua ai use own), and the hosted models available depend on your plan.`,
   };
 }
 
@@ -68,13 +108,13 @@ export interface AiBenefitRow {
   values: Record<BillingPlan, string>;
 }
 
-/** Matches the hosted-model tiers in @luaflow/agents model-access.ts. */
-const HOSTED_MODELS: Record<BillingPlan, string> = {
-  FREE: 'Haiku',
-  CREATOR: 'Haiku + Sonnet',
-  STUDIO: 'All models',
-  STUDIO_PRO: 'All models',
-};
+/** "shipLua Lite", "shipLua Lite and Plus", … from the plan's tiers, in tier order. */
+export function hostedTiersLabel(tiers: readonly HostedTier[]): string {
+  const names = tiers.map((tier) => HOSTED_TIER_NAMES[tier].replace(/^shipLua /, ''));
+  if (names.length === 0) return 'Your own key only';
+  const last = names.pop();
+  return `shipLua ${names.length ? `${names.join(', ')} and ${last}` : last}`;
+}
 
 const credits = (n: number) => `${n.toLocaleString('en-US')} credits`;
 
@@ -87,16 +127,25 @@ const ROWS: {
 }[] = [
   {
     key: 'cli_chat',
-    label: 'shipLua CLI and shiplua chat',
-    detail:
-      'An agent for your game in your terminal: SDK, funnels and your data. Use your own key or credits.',
-    value: (t) => (t.cliChat ? 'Included' : 'Beta testers'),
+    label: 'shiplua chat in your terminal',
+    detail: 'An agent for your game: SDK, funnels and your data. Use your own key or credits.',
+    value: (t) => (t.cliChat && t.hostedTiers.length > 0 ? 'Included' : 'With your own key'),
+  },
+  {
+    key: 'cli_messages',
+    label: 'Hosted chat messages',
+    detail: 'shiplua chat messages on shipLua credits each month. Your own key is not counted.',
+    value: (t) =>
+      t.cliChat && t.cliMessages > 0 && t.hostedTiers.length > 0
+        ? `${t.cliMessages.toLocaleString('en-US')} a month`
+        : 'Own key only',
   },
   {
     key: 'hosted_models',
     label: 'Hosted models',
-    detail: 'Models you can use with shipLua credits. Your own key can use any model.',
-    value: (_t, plan) => HOSTED_MODELS[plan],
+    detail:
+      'shipLua Lite is fast and cheap, Plus is stronger, Max is the strongest. Your own key can use any model.',
+    value: (t) => hostedTiersLabel(t.hostedTiers),
   },
   {
     key: 'own_ai',
@@ -108,7 +157,7 @@ const ROWS: {
     key: 'hosted_ai',
     label: 'shipLua credits through our server',
     detail: 'No key needed. Our server holds the AI keys; they are never sent to your computer.',
-    value: (t) => `${credits(t.monthlyCredits)} a month`,
+    value: (t) => (t.monthlyCredits > 0 ? `${credits(t.monthlyCredits)} a month` : '—'),
   },
   {
     key: 'setup_credit',
@@ -120,7 +169,8 @@ const ROWS: {
     key: 'spend_cap',
     label: 'Hard monthly spend cap',
     detail: 'AI stops at this many credits a month, whatever is left to spend.',
-    value: (t) => (t.hardSpendCap === null ? 'None' : credits(t.hardSpendCap)),
+    value: (t) =>
+      t.hostedTiers.length === 0 ? '—' : t.hardSpendCap === null ? 'None' : credits(t.hardSpendCap),
   },
 ];
 

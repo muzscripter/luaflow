@@ -55,6 +55,7 @@ import { cn } from '@/lib/cn';
 import { roleLabel } from '@/lib/roles';
 import { useMe, useOrgs, useProjects } from '@/lib/queries';
 import { NAV_GROUPS, NAV_TOP, type NavItem } from './nav';
+import { useHiddenByModules } from '@/lib/modules';
 import { useOrg } from './org-context';
 import { useShellLayout } from './shell-layout';
 import { useFolded } from '@/lib/use-folded';
@@ -347,11 +348,14 @@ function StudioGroup({
   onNavigate?: (() => void) | undefined;
   rail: boolean;
 }) {
-  const { href } = useOrg();
+  const { org, href } = useOrg();
   const isActive = useIsActive();
+  const hidden = useHiddenByModules(org.id).studioPaths;
+  const items = group.items.filter((item) => !hidden.has(item.path));
+  if (items.length === 0) return null;
   return (
     <Group id={group.label} label={group.label} rail={rail}>
-      {group.items.map((item) => {
+      {items.map((item) => {
         const active = isActive(item);
         return (
           <li key={`${item.path}?${item.query ?? ''}`}>
@@ -386,6 +390,11 @@ function GameNav({
   const { org, href } = useOrg();
   const project = useProjects(org.id).data?.find((p) => p.id === game.projectId);
   const current = game.section === 'audits' ? 'reviews' : game.section;
+  const hidden = useHiddenByModules(org.id).gameSlugs;
+  const groups = EXPERIENCE_NAV.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !hidden.has(item.slug)),
+  })).filter((group) => group.items.length > 0);
   const icon = project ? (
     <GameIcon project={project} className={'size-6 rounded-md text-2xs'} />
   ) : (
@@ -433,7 +442,7 @@ function GameNav({
           )}
         </li>
       </ul>
-      {EXPERIENCE_NAV.map((group) => (
+      {groups.map((group) => (
         <Group key={group.label} id={`game:${group.label}`} label={group.label} rail={rail}>
           {group.items.map((item: ExperienceNavItem) => {
             const active = item.slug === current;
@@ -457,11 +466,12 @@ function GameNav({
 }
 
 function TopNav({ onNavigate, rail }: { onNavigate?: (() => void) | undefined; rail: boolean }) {
-  const { href } = useOrg();
+  const { org, href } = useOrg();
   const isActive = useIsActive();
+  const hidden = useHiddenByModules(org.id).studioPaths;
   return (
     <ul className={cn('space-y-px', rail && 'flex flex-col items-center gap-px space-y-0')}>
-      {NAV_TOP.map((item) => {
+      {NAV_TOP.filter((item) => !hidden.has(item.path)).map((item) => {
         const active = isActive(item);
         return (
           <li key={item.label}>
@@ -856,7 +866,7 @@ function UserMenu({ rail }: { rail: boolean }) {
             </DropdownMenu.Item>
           ) : null}
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings#sessions')}>Sessions and security</Link>
+            <Link href={href('/settings?tab=security#sessions')}>Sessions and security</Link>
           </DropdownMenu.Item>
           {me.data?.platformAdmin ? (
             <DropdownMenu.Item asChild className={menuItem}>

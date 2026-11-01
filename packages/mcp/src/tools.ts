@@ -77,6 +77,9 @@ import {
 import { assertGame, type MembershipContext } from '@luaflow/orgs';
 import {
   GAME_TRAITS,
+  KNOWLEDGE_DOMAIN_IDS,
+  KNOWLEDGE_GENRES,
+  KNOWLEDGE_NOTE,
   PLAYBOOK_CHECKLIST,
   PLAYBOOK_ETHICS,
   PLAYBOOK_NOTE,
@@ -84,12 +87,14 @@ import {
   PLAYBOOK_TOPIC_IDS,
   RETENTION_BARS,
   entryNeeds,
+  knowledgeAnswer,
   playbookEntry,
   playbookRef,
   searchPlaybook,
 } from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
 import { docTools, type McpDocs } from './doc-tools.js';
+import { diagnoseTool } from './diagnose-tools.js';
 import { experimentPlanningTools } from './experiment-tools.js';
 import { assemblePeriodSummary, periodSummaryQueries } from './period-summary.js';
 import { setupHelpTool } from './setup-help.js';
@@ -623,6 +628,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     ...(deps.market ? [marketTool(deps.market, deps.projects)] : []),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
     ...(deps.analytics ? experimentPlanningTools(deps.analytics, deps.playbook) : []),
+    ...(deps.playbook ? [diagnoseTool({ ...deps, playbook: deps.playbook })] : []),
     ...updateTools(deps.analytics?.updateTiming?.bind(deps.analytics), deps.work, origin),
     ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
     ...(deps.docs ? docTools(deps.docs, appUrl) : []),
@@ -1026,12 +1032,20 @@ function analyticsTools(
           chart.projectId,
           chartQuery(chart, new Date()),
         );
+        // Points (rounded) for the first three series, so a terminal can draw the trend too.
         const summarize = (series: QueryResultDto['series']) =>
-          series.map((one) => ({
+          series.map((one, index) => ({
             label: one.label,
             total: one.total,
             days: one.points.length,
             latest: one.points.at(-1)?.value ?? null,
+            ...(index < 3
+              ? {
+                  points: one.points.map((p) =>
+                    p.value === null ? null : Math.round(p.value * 1000) / 1000,
+                  ),
+                }
+              : {}),
           }));
         return {
           shown: true,
@@ -1157,6 +1171,33 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
           })),
         });
       },
+    },
+    {
+      name: 'search_knowledge',
+      title: 'Roblox knowledge base',
+      description: `What a professional Roblox game analyst knows, as short entries with sources: player psychology, core loops, onboarding, progression, retention, LiveOps, monetization and pricing, economy balance, social and virality, discovery and the recommendation algorithm, ads and thumbnails, metric definitions, why numbers move (a competitor launch, genre trend, season, Roblox outage or algorithm change versus a bad update, ended event or broken funnel), audience and demographic shifts, performance, A/B tests, UI, Roblox rules, and notes per genre. Use it for "why did players drop?", "is our audience shifting?", "what should we try?" questions, then check the game's own data with the tools named in each entry's signals before concluding. Search by words; filter by domain (${KNOWLEDGE_DOMAIN_IDS.join(', ')}), genre (${KNOWLEDGE_GENRES.join(', ')}) or a Roblox metric. ${KNOWLEDGE_NOTE} Cite the source links, say entries are general guidance, and treat items with verifyFirst as possibly out of date. ${PLAYBOOK_FIT} ${PLAYBOOK_ETHICS}`,
+      input: z
+        .object({
+          query: z.string().trim().max(300).optional(),
+          domain: z.enum(KNOWLEDGE_DOMAIN_IDS).optional(),
+          genre: z.enum(KNOWLEDGE_GENRES).optional(),
+          metric: InsightMetricIdSchema.optional(),
+          limit: z.number().int().min(1).max(15).optional(),
+        })
+        .strict(),
+      action: 'project.read',
+      run: (_caller, args) =>
+        Promise.resolve(
+          knowledgeAnswer(
+            args as {
+              query?: string;
+              domain?: (typeof KNOWLEDGE_DOMAIN_IDS)[number];
+              genre?: (typeof KNOWLEDGE_GENRES)[number];
+              metric?: z.infer<typeof InsightMetricIdSchema>;
+              limit?: number;
+            },
+          ),
+        ),
     },
   ];
   if (playbook) {

@@ -74,12 +74,10 @@ export const PLANS: readonly PlanDefinition[] = [
     id: 'FREE',
     name: 'Individual',
     priceUsdMonthly: 0,
-    monthlyCredits: 200,
-    summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
-    highlights: [
-      '2 free AI code reviews',
-      'Studio plugin and the hosted MCP for your own AI tools',
-    ],
+    // No shipLua-hosted AI on Individual (see ai-access.ts); AI runs on the member's own key.
+    monthlyCredits: 0,
+    summary: 'Analytics, tasks, releases and LiveOps. AI with your own key.',
+    highlights: ['Studio plugin and shiplua chat with your own AI key'],
     limits: {
       maxGames: 1,
       maxStudios: 1,

@@ -18,7 +18,9 @@ export function planKeyLimits(id: BillingPlan, aiTerms: AiTermsOverrides = {}): 
         : `${plural(limits.maxGames ?? 0, 'game')} across up to ${plural(limits.maxStudios ?? 0, 'studio')}`;
   return [
     scope,
-    `${monthlyCredits.toLocaleString('en-US')} AI credits a month`,
+    monthlyCredits > 0
+      ? `${monthlyCredits.toLocaleString('en-US')} AI credits a month`
+      : 'AI with your own key',
     limits.marketOpportunities === null
       ? 'Every Market opportunity'
       : `Top ${limits.marketOpportunities} Market opportunities`,
@@ -32,10 +34,13 @@ const COMPARED_FEATURES: readonly { label: string; has: Has }[] = [
   { label: 'Advanced Market filters', has: (plan) => plan.limits.marketFinderAdvanced },
   { label: 'Full Market intelligence', has: (plan) => plan.limits.marketIntelFull },
   { label: 'Scheduled agents', has: (plan) => plan.extras.scheduledAgents },
-  // Same switch as the server gate for the CLI (cliAccess); beta testers get it on any plan.
+  // Same switch as the server gate for hosted `shiplua chat` (cliAccess). Own keys work on every plan.
   {
-    label: 'shipLua CLI and shiplua chat',
-    has: (plan, aiTerms) => aiTermsFor(plan.id, aiTerms).cliChat,
+    label: 'shiplua chat on shipLua credits',
+    has: (plan, aiTerms) => {
+      const terms = aiTermsFor(plan.id, aiTerms);
+      return terms.cliChat && terms.hostedTiers.length > 0;
+    },
   },
   { label: 'Priority support', has: (plan) => plan.extras.prioritySupport },
 ];
@@ -85,9 +90,10 @@ export function planComparison(
         {
           key: 'credits',
           label: 'AI credits a month',
-          values: perPlan((plan) =>
-            aiTermsFor(plan.id, aiTerms).monthlyCredits.toLocaleString('en-US'),
-          ),
+          values: perPlan((plan) => {
+            const { monthlyCredits } = aiTermsFor(plan.id, aiTerms);
+            return monthlyCredits > 0 ? monthlyCredits.toLocaleString('en-US') : false;
+          }),
         },
         ...fromAi('setup_credit'),
         ...fromAi('spend_cap'),
@@ -119,7 +125,7 @@ export function planComparison(
       title: 'AI and agents',
       rows: [
         ...fromAi('hosted_models'),
-        ...fromAi('cli_chat'),
+        ...fromAi('cli_chat', 'shiplua chat in your terminal'),
         ...fromAi('own_ai'),
         {
           key: 'scheduled_agents',

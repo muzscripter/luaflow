@@ -200,6 +200,108 @@ inputHint.TextSize = 12
 inputHint.Font = Enum.Font.Gotham
 inputHint.Text = ""
 inputHint.Parent = inputBar
+inputHint.Size = UDim2.new(1, -150, 0, 18)
+
+-- Bottom right of the input bar: the model in use (a picker with your own key) and how full
+-- the conversation is, as a small ring like Claudio's.
+local usageLabel = Instance.new("TextLabel")
+usageLabel.AnchorPoint = Vector2.new(1, 0)
+usageLabel.Position = UDim2.new(1, -10, 0, 60)
+usageLabel.Size = UDim2.new(0, 46, 0, 18)
+usageLabel.BackgroundTransparency = 1
+usageLabel.TextXAlignment = Enum.TextXAlignment.Right
+usageLabel.TextSize = 12
+usageLabel.Font = Enum.Font.Gotham
+usageLabel.Text = ""
+usageLabel.Parent = inputBar
+
+local modelButton = Instance.new("TextButton")
+modelButton.AnchorPoint = Vector2.new(1, 0)
+modelButton.Position = UDim2.new(1, -58, 0, 60)
+modelButton.Size = UDim2.new(0, 0, 0, 18)
+modelButton.AutomaticSize = Enum.AutomaticSize.X
+modelButton.BackgroundTransparency = 1
+modelButton.TextXAlignment = Enum.TextXAlignment.Right
+modelButton.TextSize = 12
+modelButton.Font = Enum.Font.GothamMedium
+modelButton.Text = ""
+modelButton.Parent = inputBar
+
+-- A small list that opens above the input bar: the / commands as you type, or the models.
+local popup = Instance.new("Frame")
+popup.AnchorPoint = Vector2.new(0, 1)
+popup.Position = UDim2.new(0, 8, 1, -(INPUT_HEIGHT - 2))
+popup.Size = UDim2.new(1, -16, 0, 0)
+popup.AutomaticSize = Enum.AutomaticSize.Y
+popup.BorderSizePixel = 0
+popup.Visible = false
+popup.ZIndex = 20
+popup.Parent = root
+do
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0, 6)
+	round.Parent = popup
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Stroke"
+	stroke.Parent = popup
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = popup
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 4)
+	pad.Parent = popup
+end
+
+type PopupItem = { label: string, detail: string?, current: boolean?, pick: () -> () }
+
+local function hidePopup()
+	popup.Visible = false
+	for _, child in popup:GetChildren() do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+end
+
+local function showPopup(items: { PopupItem })
+	hidePopup()
+	if #items == 0 then
+		return
+	end
+	for index, item in items do
+		local row = Instance.new("TextButton")
+		row.LayoutOrder = index
+		row.Size = UDim2.new(1, 0, 0, 26)
+		row.BackgroundColor3 = Ui.C.surface2
+		row.BackgroundTransparency = if item.current then 0 else 1
+		row.AutoButtonColor = true
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.RichText = true
+		row.TextSize = 12
+		row.Font = Enum.Font.Gotham
+		row.TextColor3 = Ui.C.fg
+		row.TextTruncate = Enum.TextTruncate.AtEnd
+		local detail = if item.detail then "  <font transparency=\"0.4\">" .. item.detail .. "</font>" else ""
+		row.Text = "<b>" .. item.label .. "</b>" .. detail
+		row.ZIndex = 21
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 10)
+		pad.PaddingRight = UDim.new(0, 10)
+		pad.Parent = row
+		row.Activated:Connect(function()
+			hidePopup()
+			item.pick()
+		end)
+		row.Parent = popup
+	end
+	popup.Visible = true
+end
+
+-- Escapes text that goes into a RichText label.
+local function plainText(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+end
 
 -- Colours of the parts that live across redraws; called on start and when the theme changes.
 local function paintChrome()
@@ -212,6 +314,14 @@ local function paintChrome()
 	sendButton.BackgroundColor3 = Ui.C.brand
 	sendButton.TextColor3 = Ui.C.onBrand
 	inputHint.TextColor3 = Ui.C.fg2
+	usageLabel.TextColor3 = Ui.C.fg2
+	modelButton.TextColor3 = Ui.C.fg
+	popup.BackgroundColor3 = Ui.C.surface
+	local stroke = popup:FindFirstChild("Stroke") :: UIStroke?
+	if stroke then
+		stroke.Color = Ui.C.line
+	end
+	hidePopup()
 end
 paintChrome()
 
@@ -220,6 +330,9 @@ local function layoutChrome(chat: boolean)
 	topBar.Visible = chat
 	contextLine.Visible = chat
 	inputBar.Visible = chat
+	if not chat then
+		hidePopup()
+	end
 	local top = if chat then TOP_HEIGHT + CONTEXT_HEIGHT else 0
 	local bottom = if chat then INPUT_HEIGHT else 0
 	body.Position = UDim2.new(0, 0, 0, top)
@@ -973,6 +1086,25 @@ agentHandlers.setup_guide = function()
 	end
 	return data
 end
+agentHandlers.search_knowledge = function(args)
+	if not link then
+		error("Sign the shipLua plugin in first: press Sign in in the shipLua panel.")
+	end
+	local payload: { [string]: any } = {}
+	for _, field in { "query", "domain", "genre", "metric" } do
+		if type(args[field]) == "string" and args[field] ~= "" then
+			payload[field] = args[field]
+		end
+	end
+	if type(args.limit) == "number" then
+		payload.limit = math.clamp(math.floor(args.limit), 1, 15)
+	end
+	local response = api:request("POST", "/studio/knowledge", payload)
+	if not response.ok then
+		error(response.message)
+	end
+	return response.body
+end
 agentHandlers.draft_ab_test = function(args)
 	local created, problem = tests:draft({
 		name = tostring(args.name or ""),
@@ -1069,6 +1201,17 @@ local assistantTools: { [string]: any } = {
 			return agent:submit({ summary = input.summary, changes = input.changes, waitMs = 45000 })
 		end,
 	},
+	search_knowledge = {
+		description = "The Roblox knowledge base: what a professional Roblox game analyst knows, as short sourced entries (player psychology, onboarding, progression, retention, LiveOps, monetization, economy, discovery and the algorithm, why numbers move such as a competitor launch, genre trend, season, outage or a bad update, audience shifts, performance, A/B tests, Roblox rules, genre notes). Search by words; optional domain, genre or metric filters. Use it for why-did-players-drop, is-our-audience-shifting and what-should-we-try questions, then check this game before concluding. Entries are general guidance: cite their sources, treat verifyFirst items as possibly out of date, and suggest only ideas that fit this game.",
+		schema = objectSchema({
+			query = { type = "string" },
+			domain = { type = "string" },
+			genre = { type = "string" },
+			metric = { type = "string" },
+			limit = { type = "integer" },
+		}),
+		run = call("search_knowledge"),
+	},
 	setup_guide = {
 		description = "The guided setup for this game: connect, plan, SDK, funnels, A/B test, each with a status and a sentence to say before acting.",
 		schema = objectSchema(),
@@ -1144,7 +1287,7 @@ local assistantTools: { [string]: any } = {
 		end,
 	},
 	draft_ab_test = {
-		description = "Draft an A/B test of one value (e.g. starting coins): name, control (today's value), test (value to try), optional metric d1_retention | playtime_per_user | payer_conversion | d7_retention. It stays a draft until the person starts it on the website.",
+		description = "Draft an A/B test of one value (e.g. starting coins): name, control (today's value), test (value to try), optional metric d1_retention | playtime_per_user | payer_conversion | d7_retention. It stays a draft until the person starts it themselves, in the Grow tab or on the website.",
 		schema = objectSchema({
 			name = { type = "string" },
 			control = { type = "string" },
@@ -1619,13 +1762,68 @@ local function submit(raw: string)
 	end
 end
 
+-- Typing "/" opens the matching commands above the input bar, as in Claudio and the CLI.
+inputBox:GetPropertyChangedSignal("Text"):Connect(function()
+	local text = inputBox.Text
+	if string.sub(text, 1, 1) ~= "/" or string.find(text, "%s") then
+		if popup.Visible then
+			hidePopup()
+		end
+		return
+	end
+	local typed = string.lower(text)
+	local items: { PopupItem } = {}
+	for _, command in COMMANDS do
+		if string.sub(command.name, 1, #typed) == typed then
+			table.insert(items, {
+				label = command.name,
+				detail = plainText(command.detail),
+				pick = function()
+					inputBox.Text = ""
+					open(command.tab)
+				end,
+			})
+		end
+	end
+	showPopup(items)
+end)
+
 inputBox.FocusLost:Connect(function(enterPressed)
 	if enterPressed then
+		hidePopup()
 		submit(inputBox.Text)
 	end
 end)
 sendButton.Activated:Connect(function()
 	submit(inputBox.Text)
+end)
+
+-- "claude-sonnet-5-5" → "Sonnet 5.5", as in the CLI.
+local function modelLabel(id: string): string
+	local family, major, minor = string.match(id, "^claude%-(%a+)%-(%d+)%-?(%d*)")
+	if not family then
+		return id
+	end
+	return string.upper(string.sub(family, 1, 1)) .. string.sub(family, 2) .. " " .. major .. (if minor ~= "" then "." .. minor else "")
+end
+
+modelButton.Activated:Connect(function()
+	if popup.Visible then
+		hidePopup()
+		return
+	end
+	local items: { PopupItem } = {}
+	for _, model in Assistant.MODELS do
+		table.insert(items, {
+			label = modelLabel(model.id),
+			detail = plainText(model.detail),
+			current = model.id == assistant.model,
+			pick = function()
+				assistant:save(assistant.key, model.id, assistant.effort)
+			end,
+		})
+	end
+	showPopup(items)
 end)
 
 local function renderTopBar(current: Link)
@@ -1661,7 +1859,18 @@ local function renderTopBar(current: Link)
 	newButton.LayoutOrder = 4
 	agents.LayoutOrder = 1
 	contextLine.Text = "● " .. current.project.name .. " · " .. current.org.name .. " · " .. current.user.displayName
-	inputHint.Text = (if assistant.key ~= "" then "Your key · " .. assistant.model else "shipLua") .. "  ·  / for commands  ·  Enter to send"
+	local ownKey = assistant.key ~= ""
+	inputHint.Text = (if ownKey then "Your key" else "shipLua") .. "  ·  / for commands"
+	modelButton.Visible = ownKey
+	usageLabel.Visible = ownKey
+	if ownKey then
+		modelButton.Text = modelLabel(assistant.model) .. " ▾"
+		local percent = math.clamp(assistant.usage.context / assistant:window(), 0, 1)
+		-- ○ ◔ ◑ ◕ ●: a ring that fills as the conversation fills.
+		local rings = { "○", "◔", "◑", "◕", "●" }
+		usageLabel.Text = rings[math.clamp(math.floor(percent * 4 + 0.5) + 1, 1, 5)] .. " " .. math.floor(percent * 100 + 0.5) .. "%"
+		usageLabel.TextColor3 = if percent >= 0.8 then Ui.C.warn else Ui.C.fg2
+	end
 end
 
 local function welcome(current: Link)

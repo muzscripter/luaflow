@@ -17,3 +17,4 @@ export {
   type GameScope,
 } from './game-access.js';
 export { GameTeamsService, type GameTeamMemberDto } from './game-teams.service.js';
+export { StudioModulesService } from './modules.service.js';

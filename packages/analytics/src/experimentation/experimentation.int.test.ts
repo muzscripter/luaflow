@@ -33,7 +33,9 @@ const daysAgo = (n: number) => new Date(NOW.getTime() - n * DAY);
 const clock = () => NOW;
 
 const segments = new SegmentsService(db, orgs, audit, { clock });
-const experiments = new ExperimentsService(db, orgs, audit, { clock });
+// Plan limits are covered in plan-limits e2e; here every test may be added.
+const openGate = { assertCanAdd: () => Promise.resolve() };
+const experiments = new ExperimentsService(db, orgs, audit, openGate, { clock });
 const configs = new RemoteConfigsService(db, orgs, audit, { clock });
 const resolver = new RemoteConfigResolver(db, { clock });
 

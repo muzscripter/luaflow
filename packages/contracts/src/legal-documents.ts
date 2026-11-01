@@ -123,6 +123,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           '**Namecheap (Private Email):** hosts our mailboxes and sends our emails, so it receives your email address and the content of emails we send you or you send us.',
           '**Stripe:** payments, if you buy a plan or credits.',
           '**Sentry:** error reports, only when error reporting is turned on.',
+          '**Cloudflare (Turnstile):** when many sign-ins fail, a sign-in from a browser you have not used before may be asked to confirm you are a person. Only then, the login page loads Cloudflare’s check, which receives your IP address and browser signals to tell people from bots, and we send Cloudflare the result token and your IP address to verify it.',
         ),
         p(
           'We may also share information if the law requires it, to protect people or the service from harm, or with a buyer if shipLua is ever sold, who would have to follow this policy.',
@@ -133,7 +134,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Cookies and browser storage',
       blocks: [
         p(
-          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure). Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips, and a random browser id that the app sends with requests so a ban on this browser can be enforced (we keep only a hash of it with your sessions). There are no advertising or tracking cookies and no third-party analytics scripts. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request. The [cookie policy](/cookies) lists each cookie.',
+          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure), and one remembers for 90 days that this browser signed in before (`__Host-lf_device`), so it can skip the sign-in human check. Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips, and a random browser id that the app sends with requests so a ban on this browser can be enforced (we keep only a hash of it with your sessions). There are no advertising or tracking cookies and no third-party analytics scripts; the only third-party script is Cloudflare’s sign-in check, loaded only when needed. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request. The [cookie policy](/cookies) lists each cookie.',
         ),
       ],
     },
@@ -207,6 +208,7 @@ export const COOKIE_POLICY: LegalDocument = {
       blocks: [
         ul(
           '**`__Host-lf_session`** (strictly necessary): keeps you signed in. HttpOnly, Secure, first-party. Lasts until you sign out or the session expires.',
+          '**`__Host-lf_device`** (strictly necessary, security): set after you sign in, so this browser can skip the “confirm you are a person” check next time. A random value; we store only its hash with your account. HttpOnly, Secure, first-party. Lasts 90 days, and stops working when you change or reset your password.',
           '**`__Host-lf_oauth`** and **`__Host-lf_signup`** (strictly necessary): carry a Roblox sign-in or sign-up that is in progress, so the reply from Roblox can be checked. HttpOnly, Secure, first-party. Deleted after 15 minutes or less.',
           '**`lf-theme`** (preference): remembers your theme setting (dark unless you change it) so the dashboard opens in it without a flash. First-party, kept for a year, set only when you use the dashboard.',
         ),
@@ -227,7 +229,7 @@ export const COOKIE_POLICY: LegalDocument = {
       heading: 'What we do not use',
       blocks: [
         p(
-          'No advertising cookies, no tracking pixels, no third-party analytics and no cross-site tracking. Fonts are served by shipLua itself. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request but do not get a shipLua cookie.',
+          'No advertising cookies, no tracking pixels, no third-party analytics and no cross-site tracking. Fonts are served by shipLua itself. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request but do not get a shipLua cookie. The one third-party script is Cloudflare Turnstile, loaded on the login page only when a sign-in has to confirm it is a person, to stop automated password guessing; it is used for security, not tracking.',
         ),
       ],
     },
@@ -289,7 +291,7 @@ export const REFUND_POLICY: LegalDocument = {
         ul(
           'Refunds are not automatic. Email [billing@shiplua.com](mailto:billing@shiplua.com) or [support@shiplua.com](mailto:support@shiplua.com) and we review each request, taking into account how much of the plan and its credits you have already used.',
           'A refund removes the credits left from that purchase.',
-          'Consumers in the EU and UK can withdraw from a purchase within 14 days and get a refund. Nothing in this policy limits other rights the law gives you.',
+          'Consumers in the EU and UK can withdraw from a purchase within 14 days. Every plan and credits checkout asks you to tick that your purchase starts straight away, so a refund in those 14 days covers the part you have not used: credits left from the purchase, or the days left in the plan period. A gift purchase keeps the full 14-day refund while the gift is unredeemed. Nothing in this policy limits other rights the law gives you.',
           'Included credits reset each month and do not roll over. Purchased packs last 365 days, and promotional credits 90 days. Credits have no cash value.',
         ),
       ],
@@ -402,7 +404,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
           'Each studio can try one paid plan free for 7 days, once. A card is needed to start it. Cancel before day 7 and nothing is charged.',
           'Included credits reset each month. Purchased credit packs last 365 days. Promotional credits (beta codes, referrals, gifts) expire after 90 days. Credits have no cash value and cannot be transferred or sold.',
           'Payments are not refundable except where the law requires it or we decide to refund. A refund removes the credits left from that purchase.',
-          'If you are a consumer in the EU or UK, you can withdraw from a purchase within 14 days and get a refund, as the law gives you.',
+          'If you are a consumer in the EU or UK, you can withdraw from a purchase within 14 days. At a plan or credits checkout you ask us to start straight away and acknowledge that, if you then withdraw within those 14 days, the refund covers only the part you have not used. We record that request with the checkout. A gift purchase keeps the full 14-day refund while the gift is unredeemed.',
           'If a renewal fails, you keep the plan for 7 days, then the studio moves to the free plan. Nothing is deleted because of a payment problem.',
           'We will tell you at least 30 days before a price change affects you. Prices do not include taxes that may apply.',
         ),

@@ -25,7 +25,7 @@ export default function CliReferencePage() {
         </p>
         <p>
           The CLI comes with the Pro plan and up, and with beta access on any plan. On Individual,
-          sign-in and the CLI&rsquo;s calls to your studio are turned down with an upgrade message;
+          signing the CLI in is turned down with an upgrade message;
           the Studio plugin, and the hosted MCP for Claude Code, Codex and Cursor, keep working.
         </p>
 

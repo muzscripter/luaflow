@@ -10,7 +10,7 @@ import { FunnelPreview } from '@/components/site/preview/funnel-preview';
 import { FALLBACK_GAME, type PreviewGame } from '@/components/site/preview/game';
 import { WorkspacePreview } from '@/components/site/preview/workspace-preview';
 import { DemoCaption } from '@/components/site/demo-caption';
-import { AgentConversations } from '@/components/site/agent-conversations';
+import { PluginDemo } from '@/components/site/plugin-demo';
 import { AgentsDemo } from '@/components/site/agents-demo';
 import { CliTerminal } from '@/components/site/cli-terminal';
 import { MarketShowcase } from '@/components/site/market-showcase';
@@ -256,27 +256,27 @@ export default async function HomePage() {
             <div className="site-reveal">
               <p className="t-eyebrow text-brand">Ship</p>
               <h2 id="cli-title" className="t-hero-2 mt-3 max-w-[16ch]">
-                Ask your game from the terminal or Studio.
+                Ask your game right inside Studio.
               </h2>
               <p className="t-lead mt-4 max-w-[46ch]">
-                shiplua chat, the Studio plugin, or the AI tool you already use through shipLua MCP.
-                The CLI comes with Pro and up and for beta testers, on your own AI key or shipLua
-                credits. Agents draft; you approve.
+                The shipLua panel checks the open place, proposes fixes as one undo step, sets up
+                funnels and A/B tests, and shows what your agents are doing. Nothing changes until
+                you approve. Try it: pick a suggestion or type / in the panel.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg" className={BRAND_BUTTON}>
-                  <Link href="/install">
-                    Install the CLI <ArrowRight aria-hidden />
+                  <Link href="/download">
+                    Get the Studio plugin <ArrowRight aria-hidden />
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="ghost" className="min-h-11">
-                  <Link href="/download">Get the Studio plugin</Link>
+                  <Link href="/install">Install the CLI</Link>
                 </Button>
               </div>
             </div>
             <div className="site-reveal min-w-0">
-              <AgentConversations />
-              <DemoCaption>Example conversations. The game and numbers are examples.</DemoCaption>
+              <PluginDemo />
+              <DemoCaption>Interactive example. The game and numbers are examples.</DemoCaption>
             </div>
           </div>
           <CliTerminal />

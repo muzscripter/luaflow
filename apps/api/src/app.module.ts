@@ -26,6 +26,7 @@ import { AuditLogService, SystemLogService } from '@luaflow/audit-log';
 import {
   AccessService,
   AccountLimits,
+  FeatureLimits,
   BillingService,
   CliAiService,
   CreditsService,
@@ -53,6 +54,8 @@ import {
   AccountEmailService,
   AccountErasureService,
   IdentityService,
+  LoginGate,
+  type HumanCheck,
   MfaService,
   PolicyService,
   RobloxSignIn,
@@ -79,7 +82,7 @@ import {
   RobloxMarketSource,
   type MarketSource,
 } from '@luaflow/market';
-import { GameTeamsService, OrgsService } from '@luaflow/orgs';
+import { GameTeamsService, OrgsService, StudioModulesService } from '@luaflow/orgs';
 import {
   ContactService,
   WaitlistService,
@@ -129,6 +132,7 @@ import {
   MailInvitationNotifier,
   MailLoginAlertNotifier,
 } from './adapters/mail-notifiers.js';
+import { TurnstileCheck, turnstileHostnames } from './adapters/turnstile.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
 import { PolicyGuard } from './common/policy.guard.js';
@@ -158,6 +162,7 @@ import {
   AGENT_TOKENS,
   CLI_LOGIN,
   CLI_CHAT,
+  FEATURE_LIMITS,
   AGENTS,
   CREDITS,
   BILLING,
@@ -196,6 +201,7 @@ import {
   LOGGER,
   MFA,
   GAME_TEAMS,
+  STUDIO_MODULES_SERVICE,
   ORGS,
   PROJECTS,
   WORK,
@@ -258,6 +264,8 @@ export interface AppDependencies {
   gameLookup?: GameLookup;
   /** Overrides the "Sign in with …" providers chosen from config (tests). */
   signInProviders?: IdentityProviderPort[];
+  /** Overrides the login human check (tests); null turns it off. */
+  humanCheck?: HumanCheck | null;
   /** Injected in tests to control time. */
   clock?: () => Date;
 }
@@ -327,6 +335,12 @@ class CoreModule {
     const agentsRef: { current: AgentsService | null } = { current: null };
     // Billing reads orgs, and orgs check plan limits when a studio is created.
     const limitsRef: { current: AccountLimits | null } = { current: null };
+    // Per-plan funnel and A/B test limits, shared by every place that creates them.
+    const featureLimits = new FeatureLimits({
+      overrides: deps.config.billing.featureLimits,
+      pricingUrl: `${deps.config.appUrl}/pricing`,
+      ...(deps.clock ? { clock: deps.clock } : {}),
+    });
     return {
       module: CoreModule,
       providers: [
@@ -486,6 +500,7 @@ class CoreModule {
             const access = new CliAiService(deps.db, credits, orgs, {
               aiTerms: deps.config.billing.aiTerms,
               hostedModel: model?.model ?? null,
+              pricingUrl: `${deps.config.appUrl}/pricing`,
               ...(deps.clock ? { clock: deps.clock } : {}),
               features: {
                 twoStepEnabled: (userId) => mfa.isEnabled(userId),
@@ -547,6 +562,22 @@ class CoreModule {
               signupGate: access,
               policies,
               loginAlerts: new MailLoginAlertNotifier(deps.mailer, deps.config.appUrl),
+              loginGate: new LoginGate(deps.db, {
+                humanCheck:
+                  deps.humanCheck !== undefined
+                    ? deps.humanCheck
+                    : deps.config.loginGate.turnstile
+                      ? new TurnstileCheck(
+                          deps.config.loginGate.turnstile.secretKey,
+                          turnstileHostnames(deps.config.webOrigins, deps.config.appUrl),
+                        )
+                      : null,
+                globalFailures: deps.config.loginGate.globalFailures,
+                emailFailures: deps.config.loginGate.emailFailures,
+                windowMinutes: deps.config.loginGate.windowMinutes,
+                trustedDeviceDays: deps.config.loginGate.trustedDeviceDays,
+                ...(deps.clock ? { clock: deps.clock } : {}),
+              }),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -620,6 +651,12 @@ class CoreModule {
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
             new GameTeamsService(deps.db, audit, orgs),
+        },
+        {
+          provide: STUDIO_MODULES_SERVICE,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new StudioModulesService(deps.db, audit, orgs),
         },
         {
           provide: CONNECTIONS,
@@ -708,6 +745,8 @@ class CoreModule {
               model,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
+              hostedAi: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -1022,7 +1061,7 @@ class CoreModule {
                   projects,
                   sdk: new SdkService(deps.db, orgs, audit),
                   saved,
-                  experiments: new ExperimentsService(deps.db, orgs, audit),
+                  experiments: new ExperimentsService(deps.db, orgs, audit, featureLimits),
                 };
                 const project = input.projectId
                   ? await projects.get(ctx, input.projectId)
@@ -1042,7 +1081,7 @@ class CoreModule {
               analytics: analyticsAgentTools({
                 query,
                 anomalies,
-                experiments: new ExperimentsService(deps.db, orgs, audit),
+                experiments: new ExperimentsService(deps.db, orgs, audit, featureLimits),
                 sdk: new SdkService(deps.db, orgs, audit),
                 feedback: new GameFeedbackService(
                   deps.db,
@@ -1126,6 +1165,8 @@ class CoreModule {
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
+              hostedAi: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               freeAudit: {
                 tryConsume: (tx, orgId) => freeAudit.tryConsume(tx, orgId),
                 refund: (tx, orgId) => freeAudit.refund(tx, orgId),
@@ -1189,6 +1230,8 @@ class CoreModule {
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
+              hostedAi: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -1291,7 +1334,7 @@ class CoreModule {
                   analytics: analyticsAgentTools({
                     query,
                     anomalies,
-                    experiments: new ExperimentsService(deps.db, orgs, audit),
+                    experiments: new ExperimentsService(deps.db, orgs, audit, featureLimits),
                     sdk: new SdkService(deps.db, orgs, audit),
                     feedback: new GameFeedbackService(
                       deps.db,
@@ -1332,10 +1375,12 @@ class CoreModule {
               segments: segmentQueryFilter(deps.clock),
             }),
         },
+        { provide: FEATURE_LIMITS, useValue: featureLimits },
         {
           provide: ANALYTICS_SAVED,
-          inject: [ORGS],
-          useFactory: (orgs: OrgsService) => new SavedAnalysesService(deps.db, orgs),
+          inject: [ORGS, FEATURE_LIMITS],
+          useFactory: (orgs: OrgsService, limits: FeatureLimits) =>
+            new SavedAnalysesService(deps.db, orgs, limits),
         },
         {
           provide: ANALYTICS_DASHBOARDS,
@@ -1378,6 +1423,7 @@ class CoreModule {
         ACCOUNT_CHANGE,
         ORGS,
         GAME_TEAMS,
+        STUDIO_MODULES_SERVICE,
         CONNECTIONS,
         ASSISTANT,
         STUDIO,
@@ -1410,6 +1456,7 @@ class CoreModule {
         CREDITS,
         BILLING,
         CLI_CHAT,
+        FEATURE_LIMITS,
         PLATFORM_ADMIN,
         PLATFORM_OPS,
         MAILER,

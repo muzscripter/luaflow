@@ -36,6 +36,9 @@ export interface TestApp {
   close: () => Promise<void>;
 }
 
+export const FREE_WITH_AI_TERMS =
+  '{"FREE":{"monthlyCredits":200,"setupCredits":50,"hostedTiers":["lite"]}}';
+
 export async function startTestApp(
   env: Record<string, string> = {},
   deps: Partial<AppDependencies> = {},
@@ -51,11 +54,19 @@ export async function startTestApp(
     SESSION_COOKIE_SECURE: 'true',
     LOGIN_RATE_LIMIT_PER_MINUTE: '1000',
     GLOBAL_RATE_LIMIT_PER_MINUTE: '10000',
+    // Suites sign in many accounts at once; login-gate.e2e.test.ts covers the busy path.
+    PASSWORD_HASH_QUEUE: '1000',
     LOG_LEVEL: 'info',
     SHOWCASE_SOURCE: 'off',
     // Suites create many studios and games; plan-limits.e2e.test.ts turns the real limits on.
     PLAN_LIMITS_OVERRIDE:
       '{"FREE":{"games":null,"studios":null},"CREATOR":{"games":null,"studios":null}}',
+    // Suites run AI on new (Free) studios. Individual has no shipLua AI by default, so give Free
+    // the old allowance here; free-no-ai.e2e.test.ts checks the real default.
+    AI_PLAN_TERMS: FREE_WITH_AI_TERMS,
+    // Same for funnel and A/B test counts; plan-limits.e2e.test.ts uses the real ones.
+    PLAN_FEATURE_LIMITS:
+      '{"FREE":{"funnels":{"max":1000,"per":"studio"},"experiments":{"max":1000,"per":"studio"}},"CREATOR":{"funnels":{"max":1000,"per":"game"},"experiments":{"max":1000,"per":"game"}}}',
     ...env,
   });
   const logs: string[] = [];

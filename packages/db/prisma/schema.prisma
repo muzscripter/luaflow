@@ -42,6 +42,7 @@ model User {
 
   password          PasswordCredential?
   sessions          Session[]
+  trustedDevices    TrustedDevice[]
   tokens            UserToken[]
   memberships       Membership[]
   totpFactor        TotpFactor?
@@ -269,6 +270,36 @@ model MfaChallenge {
   @@map("mfa_challenges")
 }
 
+/// A browser that completed a sign-in. Its random token sits in the HttpOnly `__Host-lf_device`
+/// cookie; only the SHA-256 is stored. A trusted browser skips the login human check.
+model TrustedDevice {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  Bytes     @map("token_hash")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("trusted_devices")
+}
+
+/// Fixed-window failed-login counters: one `global` row and one row per hashed email (whether
+/// or not an account exists, so the human check reveals nothing about accounts).
+model LoginAttemptCounter {
+  key         String   @id @db.VarChar(80)
+  count       Int
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+
+  @@index([windowStart])
+  @@map("login_attempt_counters")
+}
+
 /// A WebAuthn credential (passkey). Only the public key is stored; the private key never leaves
 /// the person's device or password manager.
 model Passkey {
@@ -359,6 +390,7 @@ model Organization {
   workLogSettings      WorkLogSetting[]
   agents               Agent[]
   agentStop            AgentStop?
+  studioModules        StudioModule[]
   agentRuns            AgentRun[]
   answerFeedback       AgentAnswerFeedback[]
   insightFeedback      InsightFeedback[]
@@ -371,6 +403,8 @@ model Organization {
   creditReservations CreditReservation[]
   creditLedger       CreditLedgerEntry[]
   aiUsageEvents      AiUsageEvent[]
+  aiMessageCounts    AiMessageCount[]
+  cliContinuations   CliChatContinuation[]
   betaRedemptions    BetaRedemption[]
 
   fundingBudgets     FundingBudget[]
@@ -1697,6 +1731,20 @@ model AgentStop {
   @@map("agent_stops")
 }
 
+/// A module a studio turned on or off (contracts STUDIO_MODULES). No row means on.
+model StudioModule {
+  orgId       String   @map("org_id") @db.Uuid
+  moduleId    String   @map("module_id") @db.VarChar(48)
+  enabled     Boolean
+  updatedById String   @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, moduleId])
+  @@map("studio_modules")
+}
+
 model AgentRun {
   id              String       @id @db.Uuid
   orgId           String       @map("org_id") @db.Uuid
@@ -2306,6 +2354,47 @@ model CreditLedgerEntry {
 
   @@index([orgId, createdAt(sort: Desc)])
   @@map("credit_ledger")
+}
+
+/// AI messages a studio sent per surface and billing period, for the plan's message allowance
+/// (e.g. shiplua chat on Free). One row per period; the period start is the billing account's.
+model AiMessageCount {
+  orgId       String   @map("org_id") @db.Uuid
+  surface     String   @db.VarChar(16)
+  periodStart DateTime @map("period_start") @db.Timestamptz(3)
+  count       Int      @default(0)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, surface, periodStart])
+  @@map("ai_message_counts")
+}
+
+/// Proof that a shiplua chat request continues a reply the server answered with tool calls, so
+/// its tool steps are not counted as new messages. Single use; the token is kept only as a hash.
+model CliChatContinuation {
+  id          String    @id @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  /// The member the token was issued to; nobody else in the studio can redeem it.
+  userId      String    @map("user_id") @db.Uuid
+  tokenHash   Bytes     @map("token_hash")
+  /// SHA-256 of the conversation up to and including the server's tool calls, so the earlier
+  /// messages can't be swapped for a new question.
+  historyHash Bytes     @map("history_hash")
+  /// The tool_use ids the server returned; the continuation must answer exactly these.
+  toolUseIds  String[]  @map("tool_use_ids") @db.VarChar(100)
+  /// Model steps already taken for this message; capped so one message can't run forever.
+  steps       Int
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt  DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([orgId, expiresAt])
+  @@map("cli_chat_continuations")
 }
 
 /// One per settled AI job: what the provider charged and what the studio paid in credits.

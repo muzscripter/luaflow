@@ -161,11 +161,19 @@ function AnomalyRow({
             <span className="text-xs text-fg-3">{bucketLabel(anomaly.day, 'day')} (UTC)</span>
             <SourceBadge source={anomaly.source} />
           </p>
-          <p className="mt-0.5 text-xs text-fg-2 tabular-nums">
-            <span className={cn('font-medium', tone)}>{fmt(anomaly.value)}</span> against an
-            expected {fmt(anomaly.expected)}
-            {change ? ` (${change})` : ''} · score {anomaly.score.toFixed(1)}
-          </p>
+          {anomaly.kind === 'decline' ? (
+            <p className="mt-0.5 text-xs text-fg-2 tabular-nums">
+              Averaged <span className={cn('font-medium', tone)}>{fmt(anomaly.value)}</span> over
+              the 7 days to this day, against {fmt(anomaly.expected)} the 7 days before
+              {change ? ` (${change})` : ''}
+            </p>
+          ) : (
+            <p className="mt-0.5 text-xs text-fg-2 tabular-nums">
+              <span className={cn('font-medium', tone)}>{fmt(anomaly.value)}</span> against an
+              expected {fmt(anomaly.expected)}
+              {change ? ` (${change})` : ''} · score {anomaly.score.toFixed(1)}
+            </p>
+          )}
           <p className="mt-0.5 text-2xs text-fg-3" title={formatDateTime(anomaly.detectedAt)}>
             Found {timeAgo(anomaly.detectedAt)} · {STATUS_LABEL[anomaly.status]}
           </p>

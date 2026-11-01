@@ -134,8 +134,16 @@ describe('BillingService', () => {
       metering: true,
       clock: () => now,
     });
-    await recreating.checkout(ctx, { kind: 'credits', pack: 'credits_1000' }, 'o@example.com');
-    await recreating.checkout(ctx, { kind: 'credits', pack: 'credits_1000' }, 'o@example.com');
+    await recreating.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
+      'o@example.com',
+    );
+    await recreating.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
+      'o@example.com',
+    );
     expect(made).toEqual(['first', String(now.getTime())]);
     const account = await db.billingAccount.findUniqueOrThrow({ where: { orgId } });
     expect(account.stripeCustomerId).toBe(`cus_2_${orgId.slice(-8)}`);
@@ -146,7 +154,7 @@ describe('BillingService', () => {
     const orgId = ctx.org.id;
     const { url } = await billing.checkout(
       ctx,
-      { kind: 'credits', pack: 'credits_1000' },
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
       'owner@example.com',
     );
     expect(url).toContain('checkout.stripe.com');
@@ -192,7 +200,11 @@ describe('BillingService', () => {
     const ctx = await studio();
     const orgId = ctx.org.id;
     calls.length = 0;
-    await billing.checkout(ctx, { kind: 'plan', plan: 'STUDIO' }, 'owner@example.com');
+    await billing.checkout(
+      ctx,
+      { kind: 'plan', plan: 'STUDIO', startNow: true },
+      'owner@example.com',
+    );
     expect(calls).toEqual(['customer', 'checkout:STUDIO:7']);
     const customer = `cus_${orgId.slice(-12)}`;
     const start = Math.floor(now.getTime() / 1000);
@@ -242,7 +254,7 @@ describe('BillingService', () => {
 
     // A second plan checkout is refused while the subscription is live.
     await expect(
-      billing.checkout(ctx, { kind: 'plan', plan: 'CREATOR' }, 'owner@example.com'),
+      billing.checkout(ctx, { kind: 'plan', plan: 'CREATOR', startNow: true }, 'owner@example.com'),
     ).rejects.toMatchObject({ code: 'conflict' });
 
     // A failed renewal keeps the plan through the grace period.
@@ -255,7 +267,11 @@ describe('BillingService', () => {
   it('pauses AI on a dispute without touching studio data', async () => {
     const ctx = await studio();
     const orgId = ctx.org.id;
-    await billing.checkout(ctx, { kind: 'credits', pack: 'credits_3000' }, 'owner@example.com');
+    await billing.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_3000', startNow: true },
+      'owner@example.com',
+    );
     const customer = `cus_${orgId.slice(-12)}`;
     await deliver(
       send('checkout.session.completed', {
@@ -399,7 +415,7 @@ describe('BillingService', () => {
     expect(overview.payments).toEqual({ enabled: false, mode: null, portal: false });
     expect(overview.plans.every((plan) => !plan.purchasable)).toBe(true);
     await expect(
-      off.checkout(ctx, { kind: 'credits', pack: 'credits_1000' }, 'a@example.com'),
+      off.checkout(ctx, { kind: 'credits', pack: 'credits_1000', startNow: true }, 'a@example.com'),
     ).rejects.toMatchObject({ code: 'conflict' });
   });
 });

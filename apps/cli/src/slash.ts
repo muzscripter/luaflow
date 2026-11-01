@@ -18,6 +18,7 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   { name: '/plan', help: 'Plan first, build after you OK it (on/off)' },
   { name: '/games', help: 'Your games, and pick the one to work on', arg: '[number]' },
   { name: '/features', help: 'What shipLua can do here, and what is locked' },
+  { name: '/why', help: 'Ask why, like an analyst (with the numbers)', arg: '[question]' },
   { name: '/watch', help: 'What the status line watches' },
   { name: '/undo', help: 'Undo the last change you applied in Studio' },
   { name: '/resume', help: 'Pick up a past session', arg: '[number]' },
@@ -65,7 +66,7 @@ export function completer(line: string): [string[], string] {
   return [found, line];
 }
 
-/** The menu rows for what was typed: the first match highlighted, like the approved demo. */
+/** The menu rows for what was typed: the first match marked and highlighted, the rest grey. */
 export function menuLines(typed: string, paint: Paint, width = 80): string[] {
   const found = matching(typed);
   if (found.length === 0) return [paint.dim('  No command starts with that. /help lists them.')];
@@ -73,8 +74,8 @@ export function menuLines(typed: string, paint: Paint, width = 80): string[] {
     const name = command.name.padEnd(11);
     const help = command.help.slice(0, Math.max(10, width - 16));
     return index === 0
-      ? `  ${paint.accent(name)} ${help}`
-      : `  ${paint.strong(name)} ${paint.dim(help)}`;
+      ? `${paint.accent('›')} ${paint.accent(name)} ${help}`
+      : `  ${name} ${paint.dim(help)}`;
   });
   if (found.length > MENU_ROWS)
     rows[MENU_ROWS - 1] = paint.dim(`  … ${found.length - MENU_ROWS + 1} more, keep typing`);
@@ -86,4 +87,17 @@ export function helpLines(paint: Paint): string[] {
     (command) =>
       `  ${paint.strong(`${command.name}${command.arg ? ` ${command.arg}` : ''}`.padEnd(20))} ${paint.dim(command.help)}`,
   );
+}
+
+/**
+ * /why turns a question into an analyst request: diagnose_game first, outside causes, the math,
+ * then next steps one at a time. The question stays the person's own words, marked as data.
+ */
+export function whyPrompt(question: string): string | null {
+  const text = question.trim();
+  if (!text) return null;
+  return [
+    `/why ${text.slice(0, 500)}`,
+    'Answer this like a Roblox game analyst for the game I am working on: call diagnose_game with my question first, say what you check as you go, quote the math, look at outside causes, then offer the next steps one at a time and change nothing until I say yes.',
+  ].join('\n');
 }

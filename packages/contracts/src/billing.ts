@@ -234,9 +234,25 @@ export interface LedgerEntryDto {
   createdAt: string;
 }
 
+/**
+ * Version of the "start now" wording the buyer ticks at checkout. EU/UK consumers have 14 days to
+ * withdraw; by asking us to start straight away they agree a refund then covers only what they
+ * have not used. Change this when the checkbox wording changes.
+ */
+export const START_NOW_CONSENT_VERSION = 'start-now-2026-11-01';
+
+/** The ticked checkbox, required on every checkout. */
+const StartNowSchema = z.literal(true, {
+  error: 'Tick the box to confirm your plan or credits start straight away.',
+});
+
 export const CheckoutRequestSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('plan'), plan: z.enum(PAID_BILLING_PLANS) }).strict(),
-  z.object({ kind: z.literal('credits'), pack: z.enum(CREDIT_PACKS) }).strict(),
+  z
+    .object({ kind: z.literal('plan'), plan: z.enum(PAID_BILLING_PLANS), startNow: StartNowSchema })
+    .strict(),
+  z
+    .object({ kind: z.literal('credits'), pack: z.enum(CREDIT_PACKS), startNow: StartNowSchema })
+    .strict(),
 ]);
 export type CheckoutRequest = z.infer<typeof CheckoutRequestSchema>;
 

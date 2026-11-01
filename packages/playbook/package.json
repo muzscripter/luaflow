@@ -2,7 +2,7 @@
   "name": "@luaflow/playbook",
   "version": "0.0.0",
   "private": true,
-  "description": "Game design playbook for Roblox: paraphrased guidance on first sessions, rewards, monetization, RNG and pity, and community, plus pure checks that compare a game's measured numbers with it",
+  "description": "Game design playbook and Roblox knowledge base: paraphrased, sourced guidance on psychology, design, retention, monetization, discovery, analytics, diagnosing drops, audiences and genres, plus pure checks that compare a game's measured numbers with it",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

@@ -46,7 +46,7 @@ describe('buildPublicCatalog', () => {
         'Advanced Market filters',
         'Full Market intelligence',
         'Scheduled agents',
-        'shipLua CLI and shiplua chat',
+        'shiplua chat on shipLua credits',
         'Priority support',
       ],
       CREATOR: ['Full Market intelligence', 'Scheduled agents', 'Priority support'],
@@ -69,7 +69,7 @@ describe('buildPublicCatalog', () => {
       buildPublicCatalog().plans.map((plan) => [plan.id, plan.keyLimits]),
     );
     expect(rows).toEqual({
-      FREE: ['1 game, 1 studio', '200 AI credits a month', 'Top 3 Market opportunities'],
+      FREE: ['1 game, 1 studio', 'AI with your own key', 'Top 3 Market opportunities'],
       CREATOR: [
         '5 games across up to 3 studios',
         '1,000 AI credits a month',
@@ -97,18 +97,15 @@ describe('buildPublicCatalog', () => {
   });
 
   it('follows AI_PLAN_TERMS for the credits and CLI rows', () => {
-    const free = buildPublicCatalog().plans.find((plan) => plan.id === 'FREE');
-    expect(free?.notIncluded).toContain('shipLua CLI and shiplua chat');
-
     const catalog = buildPublicCatalog({
-      aiTerms: { FREE: { cliChat: true, monthlyCredits: 250 } },
+      aiTerms: { FREE: { cliChat: false, monthlyCredits: 250 } },
     });
-    const opened = catalog.plans.find((plan) => plan.id === 'FREE');
-    expect(opened?.keyLimits).toContain('250 AI credits a month');
-    expect(opened?.notIncluded).not.toContain('shipLua CLI and shiplua chat');
+    const free = catalog.plans.find((plan) => plan.id === 'FREE');
+    expect(free?.keyLimits).toContain('250 AI credits a month');
+    expect(free?.notIncluded).toContain('shiplua chat on shipLua credits');
     const rows = catalog.comparison?.flatMap((section) => section.rows) ?? [];
     expect(rows.find((row) => row.key === 'credits')?.values.FREE).toBe('250');
-    expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe(true);
+    expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe('With your own key');
   });
 
   it('builds a compare table with every plan on every row, from the plan config', () => {
@@ -156,11 +153,12 @@ describe('buildPublicCatalog', () => {
       STUDIO_PRO: true,
     });
     expect(rows.cli_chat).toEqual({
-      FREE: 'Beta testers',
+      FREE: 'With your own key',
       CREATOR: true,
       STUDIO: true,
       STUDIO_PRO: true,
     });
+    expect(rows.credits?.FREE).toBe(false);
     expect(rows.setup_credit?.CREATOR).toBe(false);
     // Each paid plan's highlights are only what it adds, never "Everything in …".
     for (const plan of PLANS) {

@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
+import {
+  call,
+  createOrg,
+  lastMailToken,
+  signup,
+  startTestApp,
+  type Client,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -61,6 +69,11 @@ async function setup(): Promise<{
   const orgId = await createOrg(t, owner);
   const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Sword Sim' });
   const projectId = created.json<{ project: { id: string } }>().project.id;
+  return { owner, orgId, projectId, token: await pair(owner, orgId, projectId) };
+}
+
+/** Pairs a Studio plugin for this member and game; returns its bearer token. */
+async function pair(member: Client, orgId: string, projectId: string): Promise<string> {
   const started = await t.http.inject({
     method: 'POST',
     url: '/v1/studio/pairings',
@@ -68,7 +81,7 @@ async function setup(): Promise<{
     payload: { placeName: 'Sword Sim' },
   });
   const { deviceCode, userCode } = started.json<{ deviceCode: string; userCode: string }>();
-  await call(t, owner, 'POST', `/v1/orgs/${orgId}/studio/pairings/approve`, {
+  await call(t, member, 'POST', `/v1/orgs/${orgId}/studio/pairings/approve`, {
     userCode,
     projectId,
   });
@@ -78,7 +91,7 @@ async function setup(): Promise<{
     headers: { 'content-type': 'application/json' },
     payload: { deviceCode },
   });
-  return { owner, orgId, projectId, token: claim.json<{ token: string }>().token };
+  return claim.json<{ token: string }>().token;
 }
 
 describe('funnel setup from Studio', () => {
@@ -228,6 +241,97 @@ describe('funnel setup from Studio', () => {
       count: 3,
     });
     expect(activity.statusCode).toBe(204);
+  });
+});
+
+describe('A/B tests from Studio', () => {
+  const TEST = {
+    key: 'StartingCoins',
+    name: 'More starting coins',
+    primaryMetric: 'd1_retention',
+    variants: [
+      { key: 'control', name: 'Control', isControl: true, allocation: 50, value: 100 },
+      { key: 'more', name: 'More', isControl: false, allocation: 50, value: 250 },
+    ],
+  };
+
+  it('shows results and lets someone with release rights start and stop a test', async () => {
+    const { token } = await setup();
+    const created = await plugin('POST', '/v1/studio/experiments', token, TEST);
+    const id = created.json<{ experiment: { id: string } }>().experiment.id;
+
+    const results = await plugin('GET', `/v1/studio/experiments/${id}/results`, token);
+    expect(results.statusCode, results.body).toBe(200);
+    expect(results.json()).toMatchObject({ experimentId: id, primaryMetric: 'd1_retention' });
+
+    const started = await plugin('POST', `/v1/studio/experiments/${id}/transition`, token, {
+      action: 'start',
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    expect(started.json<{ experiment: { status: string } }>().experiment.status).toBe('RUNNING');
+    const again = await plugin('POST', `/v1/studio/experiments/${id}/transition`, token, {
+      action: 'start',
+    });
+    expect(again.statusCode).toBe(409);
+    const stopped = await plugin('POST', `/v1/studio/experiments/${id}/transition`, token, {
+      action: 'stop',
+    });
+    expect(stopped.json<{ experiment: { status: string } }>().experiment.status).toBe('COMPLETED');
+
+    // Archiving and cancelling stay on the website; unknown tests are not found.
+    const archive = await plugin('POST', `/v1/studio/experiments/${id}/transition`, token, {
+      action: 'archive',
+    });
+    expect(archive.statusCode).toBe(400);
+    const unknown = await plugin(
+      'GET',
+      '/v1/studio/experiments/0190a000-0000-7000-8000-000000000001/results',
+      token,
+    );
+    expect(unknown.statusCode).toBe(404);
+  });
+
+  it("hides another studio's test: results and start/stop are not found", async () => {
+    const a = await setup();
+    const b = await setup();
+    const created = await plugin('POST', '/v1/studio/experiments', a.token, TEST);
+    expect(created.statusCode, created.body).toBe(201);
+    const id = created.json<{ experiment: { id: string } }>().experiment.id;
+
+    const results = await plugin('GET', `/v1/studio/experiments/${id}/results`, b.token);
+    expect(results.statusCode).toBe(404);
+    const start = await plugin('POST', `/v1/studio/experiments/${id}/transition`, b.token, {
+      action: 'start',
+    });
+    expect(start.statusCode).toBe(404);
+
+    // The owner's own test is untouched: still a draft they can start.
+    const own = await plugin('POST', `/v1/studio/experiments/${id}/transition`, a.token, {
+      action: 'start',
+    });
+    expect(own.json<{ experiment: { status: string } }>().experiment.status).toBe('RUNNING');
+  });
+
+  it('refuses to start a test for a member without release rights', async () => {
+    const { owner, orgId, projectId } = await setup();
+    const developer = await signup(t);
+    const invited = await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, {
+      email: developer.email,
+      role: 'DEVELOPER',
+    });
+    expect(invited.statusCode, invited.body).toBe(201);
+    const accept = await call(t, developer, 'POST', '/v1/invitations/accept', {
+      token: lastMailToken(t, 'invitation'),
+    });
+    expect(accept.statusCode).toBe(200);
+    const token = await pair(developer, orgId, projectId);
+    const created = await plugin('POST', '/v1/studio/experiments', token, TEST);
+    expect(created.statusCode, created.body).toBe(201);
+    const id = created.json<{ experiment: { id: string } }>().experiment.id;
+    const start = await plugin('POST', `/v1/studio/experiments/${id}/transition`, token, {
+      action: 'start',
+    });
+    expect(start.statusCode).toBe(403);
   });
 });
 

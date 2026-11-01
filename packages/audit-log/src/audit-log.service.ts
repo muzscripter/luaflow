@@ -10,6 +10,8 @@ export const AUDIT_ACTIONS = [
   'auth.login.succeeded',
   'auth.login.failed',
   'auth.login.locked',
+  /** A sign-in was stopped before the password check because it needed a human check. */
+  'auth.login.challenged',
   'auth.logout',
   'auth.session.revoked',
   'auth.email.verification_sent',
@@ -32,6 +34,8 @@ export const AUDIT_ACTIONS = [
   'auth.passkey.failed',
   'org.created',
   'org.updated',
+  'org.module_enabled',
+  'org.module_disabled',
   'org.member.role_changed',
   'org.member.games_changed',
   'org.member.removed',

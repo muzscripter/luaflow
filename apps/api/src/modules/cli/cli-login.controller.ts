@@ -105,7 +105,7 @@ export class CliLoginController {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     // The CLI is for beta testers and Pro and up: turn the code down, so the waiting terminal stops
     // polling, and tell the person here why.
-    const access = await this.cli.access.access(ctx);
+    const access = await this.cli.access.signInAccess(ctx);
     if (!access.allowed) {
       await this.login.deny(ctx, params.userCode, meta);
       throw new AppError(

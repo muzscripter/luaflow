@@ -31,6 +31,7 @@ import {
   type GenerateDocRequest,
   type GenerateDocResponseDto,
   type RateAnswerRequest,
+  NO_HOSTED_AI_MESSAGE,
 } from '@luaflow/contracts';
 import {
   Prisma,
@@ -167,6 +168,7 @@ const AGENT_NOT_FOUND = 'Agent not found.';
 const RUN_NOT_FOUND = 'Run not found.';
 const PROJECT_NOT_FOUND = 'Experience not found.';
 const NOT_SET_UP = 'AI operations are not set up on this server.';
+const NOT_ON_PLAN = NO_HOSTED_AI_MESSAGE;
 const FAILED_UNEXPECTEDLY = 'The run could not finish. Try again in a minute.';
 /** A run nobody claimed for this long is given up on; the queue message was lost. */
 const STUCK_QUEUED_MS = 20 * 60_000;
@@ -509,6 +511,7 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
     this.assertSetUp();
     const orgId = ctx.org.id;
+    await this.assertPlanHasModel(orgId);
     const run = await withTenant(this.db, orgId, async (tx) => {
       const agent = await tx.agent.findFirst({
         where: { orgId, id: agentId, ...optionalGameWhere(ctx) },
@@ -540,6 +543,7 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
     this.assertSetUp();
     const orgId = ctx.org.id;
+    await this.assertPlanHasModel(orgId);
     const run = await withTenant(this.db, orgId, async (tx) => {
       const projectId = await this.checkProject(tx, orgId, input.projectId ?? null);
       return this.createRun(tx, {
@@ -653,7 +657,8 @@ export class AgentsService {
       model = allowed[0] ? this.roster.modelFor(allowed[0].id) : null;
     }
     if (!model) {
-      await this.finish(orgId, run, { status: 'FAILED', errorMessage: NOT_SET_UP });
+      const reason = this.roster.options().length > 0 ? NOT_ON_PLAN : NOT_SET_UP;
+      await this.finish(orgId, run, { status: 'FAILED', errorMessage: reason });
       return;
     }
     const membership = await this.db.membership.findUnique({
@@ -1189,6 +1194,7 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
     this.assertSetUp();
     const orgId = ctx.org.id;
+    await this.assertPlanHasModel(orgId);
     const model = input.model ?? (await this.memberDefaultModel(ctx));
     const run = await withTenant(this.db, orgId, async (tx) => {
       const links = await this.checkConversationLinks(tx, orgId, input);
@@ -1256,6 +1262,7 @@ export class AgentsService {
     await this.authorizer.assertAllowed(ctx, 'agent.run.create', {}, request);
     this.assertSetUp();
     const orgId = ctx.org.id;
+    await this.assertPlanHasModel(orgId);
     const run = await withTenant(this.db, orgId, async (tx) => {
       const conversation = await this.ownConversation(tx, ctx, conversationId);
       // One answer at a time, so the history the model sees is never out of order.
@@ -2417,6 +2424,13 @@ export class AgentsService {
   private assertSetUp(): void {
     if (!this.model) {
       throw new AppError('conflict', NOT_SET_UP);
+    }
+  }
+
+  /** Refuses up front when the plan runs no hosted model (Individual), instead of failing later. */
+  private async assertPlanHasModel(orgId: string): Promise<void> {
+    if ((await this.allowedModels(orgId)).length === 0) {
+      throw new AppError('plan_limit_reached', NOT_ON_PLAN);
     }
   }
 
