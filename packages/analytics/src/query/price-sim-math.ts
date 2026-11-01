@@ -129,19 +129,81 @@ export interface BuyerRow {
   maxPaid: number;
 }
 
+/** No group may hold fewer buyers than this, so one big spender can never be picked out. */
+export const MIN_GROUP = 5;
+
+type Group = Omit<PriceBuyerGroupDto, 'buyers'> & { buyers: number };
+
+const keyOf = (g: Omit<Group, 'buyers'>) => `${g.tier}|${g.platform}|${g.region}|${g.maxPaid}`;
+
+function add(groups: Map<string, Group>, group: Omit<Group, 'buyers'>, buyers: number) {
+  const found = groups.get(keyOf(group));
+  if (found) found.buyers += buyers;
+  else groups.set(keyOf(group), { ...group, buyers });
+}
+
+/**
+ * Groups buyers by tier, platform, region and most paid, then folds every group under MIN_GROUP
+ * buyers into coarser ones: first per tier (platform and region "other", most paid the lowest of
+ * them, which keeps the estimate cautious), then one group for whatever is still too small. A
+ * remainder under MIN_GROUP joins the largest group; fewer than MIN_GROUP buyers in all give none.
+ */
 export function groupBuyers(rows: BuyerRow[]): PriceBuyerGroupDto[] {
-  const groups = new Map<string, PriceBuyerGroupDto>();
+  if (rows.length < MIN_GROUP) return [];
+  const fine = new Map<string, Group>();
   for (const row of rows) {
-    const group = {
-      tier: tierOf(row.spent),
-      platform: platformOf(row.platform),
-      region: regionOf(row.country),
-      maxPaid: roundPaid(row.maxPaid),
-    };
-    const key = `${group.tier}|${group.platform}|${group.region}|${group.maxPaid}`;
-    const found = groups.get(key);
-    if (found) found.buyers += 1;
-    else groups.set(key, { ...group, buyers: 1 });
+    add(
+      fine,
+      {
+        tier: tierOf(row.spent),
+        platform: platformOf(row.platform),
+        region: regionOf(row.country),
+        maxPaid: roundPaid(row.maxPaid),
+      },
+      1,
+    );
   }
-  return [...groups.values()].sort((a, b) => b.buyers - a.buyers);
+  const kept = new Map<string, Group>();
+  const small: Group[] = [];
+  for (const group of fine.values()) {
+    if (group.buyers >= MIN_GROUP) add(kept, group, group.buyers);
+    else small.push(group);
+  }
+  // Second pass: per tier.
+  const leftover: Group[] = [];
+  for (const tier of ['light', 'regular', 'big'] as const) {
+    const members = small.filter((g) => g.tier === tier);
+    const buyers = members.reduce((sum, g) => sum + g.buyers, 0);
+    if (buyers === 0) continue;
+    const coarse: Group = {
+      tier,
+      platform: 'other',
+      region: 'other',
+      maxPaid: Math.min(...members.map((g) => g.maxPaid)),
+      buyers,
+    };
+    if (buyers >= MIN_GROUP) add(kept, coarse, buyers);
+    else leftover.push(coarse);
+  }
+  // Last pass: whatever is still too small, together.
+  const rest = leftover.reduce((sum, g) => sum + g.buyers, 0);
+  if (rest > 0) {
+    const largest = [...kept.values()].sort((a, b) => b.buyers - a.buyers)[0];
+    if (rest >= MIN_GROUP || !largest) {
+      const tier = [...leftover].sort((a, b) => b.buyers - a.buyers)[0]!.tier;
+      add(
+        kept,
+        {
+          tier,
+          platform: 'other',
+          region: 'other',
+          maxPaid: Math.min(...leftover.map((g) => g.maxPaid)),
+        },
+        rest,
+      );
+    } else {
+      largest.buyers += rest;
+    }
+  }
+  return [...kept.values()].sort((a, b) => b.buyers - a.buyers);
 }

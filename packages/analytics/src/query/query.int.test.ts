@@ -551,12 +551,8 @@ describe('analytics queries', () => {
       ['GamePass:1', 100, 1],
       ['DevProduct:5', 25, 1],
     ]);
-    expect(sim.products[0]!.groups).toEqual([
-      { tier: 'light', platform: 'desktop', region: 'na', maxPaid: 100, buyers: 1 },
-    ]);
-    expect(sim.products[1]!.groups).toEqual([
-      { tier: 'light', platform: 'mobile', region: 'europe', maxPaid: 25, buyers: 1 },
-    ]);
+    // One buyer each: under 5, so no group is shown that could point at one player.
+    expect(sim.products.map((p) => p.groups)).toEqual([[], []]);
     expect(JSON.stringify(sim)).not.toContain(p1);
   });
 

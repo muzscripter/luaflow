@@ -172,6 +172,11 @@ function Simulation({
         </span>
       </div>
       <p className="text-sm text-fg">
+        {same ? null : (
+          <span className="mr-2 inline-flex rounded-sm bg-surface-3 px-1.5 py-0.5 align-middle text-2xs font-medium text-fg-2 hairline">
+            Estimate
+          </span>
+        )}
         {same ? (
           <>
             Today: {product.buyers.toLocaleString('en')} buyers at {robux(product.price)}. Move the
