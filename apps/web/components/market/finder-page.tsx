@@ -127,7 +127,12 @@ export function FinderPage() {
       description="Filter tracked Roblox games by players, growth, visits, likes, age and more. Filters combine and stay in the link, so you can share or bookmark a search."
       meta={
         data ? (
-          <MarketMeta isDemo={data.isDemo} tracked={data.tracked} observedAt={data.observedAt} />
+          <MarketMeta
+            isDemo={data.isDemo}
+            tracked={data.tracked}
+            observedAt={data.observedAt}
+            cadence={data.cadence}
+          />
         ) : null
       }
     >

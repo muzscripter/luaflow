@@ -80,3 +80,19 @@ export type UpdateTeamAgentRequest = z.infer<typeof UpdateTeamAgentRequestSchema
 
 export const OpenAgentChatResponseSchema = z.object({ conversationId: IdSchema });
 export type OpenAgentChatResponse = z.infer<typeof OpenAgentChatResponseSchema>;
+
+/** The Studio plugin's Agents list: turn one Agent on or off (the rest is edited on the web). */
+export const StudioAgentPatchSchema = z.object({ enabled: z.boolean() }).strict();
+export type StudioAgentPatch = z.infer<typeof StudioAgentPatchSchema>;
+export const StudioAgentParamsSchema = z.object({ agentId: IdSchema }).strict();
+
+/** One line of the member's chat with an Agent, as the plugin shows it: who sent it and when. */
+export const StudioAgentMessageSchema = z.object({
+  id: IdSchema,
+  /** "you", this Agent, or the Agent that sent it to this one. */
+  from: z.string(),
+  fromYou: z.boolean(),
+  text: z.string(),
+  at: z.iso.datetime(),
+});
+export type StudioAgentMessageDto = z.infer<typeof StudioAgentMessageSchema>;

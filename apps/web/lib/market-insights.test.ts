@@ -51,6 +51,7 @@ function card(over: Partial<MarketCardDto>): MarketCardDto {
     opportunity: null,
     momentum: null,
     foundEarly: false,
+    why: null,
     ...over,
   };
 }

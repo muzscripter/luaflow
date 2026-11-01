@@ -85,7 +85,12 @@ export function DiscoverPage() {
       description="Find Roblox games that are taking off, see why, and follow them. Built from shipLua's own readings of Roblox's public numbers."
       meta={
         data ? (
-          <MarketMeta isDemo={data.isDemo} tracked={data.tracked} observedAt={data.observedAt} />
+          <MarketMeta
+            isDemo={data.isDemo}
+            tracked={data.tracked}
+            observedAt={data.observedAt}
+            cadence={data.cadence}
+          />
         ) : null
       }
       filters={
@@ -177,9 +182,9 @@ function DiscoverBody({
       {data.tracked > 0 && data.scored < data.tracked * 0.5 ? (
         <p className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2.5 text-xs text-fg-2 hairline">
           <Info className="mt-px size-3.5 shrink-0 text-fg-3" aria-hidden />
-          Growth needs a comparable week of readings. {data.scored.toLocaleString('en')} of{' '}
-          {data.tracked.toLocaleString('en')} tracked games have one so far; the rest show up in
-          growth lists as their history fills in. Nothing is estimated.
+          {data.scored.toLocaleString('en')} of {data.tracked.toLocaleString('en')} tracked games
+          have a comparable week of readings. Until a game has one, the week lists rank it on its
+          last 24 hours against the day before, at half weight. Nothing is estimated.
         </p>
       ) : null}
       {found && found.games.length > 0 ? (

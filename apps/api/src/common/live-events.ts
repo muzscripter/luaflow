@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 
 /** What changed for an experience. Only kinds and counts: no names, ids or text from games. */
 export interface LiveEvent {
-  kind: 'check' | 'events' | 'funnel' | 'experiment' | 'studio';
+  kind: 'check' | 'events' | 'funnel' | 'experiment' | 'studio' | 'agents';
   at: string;
   /** A short fixed phrase written by shipLua, e.g. "3 changes applied in Studio". */
   detail?: string;
@@ -25,6 +25,9 @@ export class LiveEvents {
     this.emitter.setMaxListeners(0);
   }
 
+  /** Stands in for the game in the key of studio-wide changes; never a real id. */
+  private static readonly ORG_WIDE = '*';
+
   private static key(orgId: string, projectId: string): string {
     return `${orgId}:${projectId}`;
   }
@@ -39,6 +42,33 @@ export class LiveEvents {
       this.lastSent.set(`${key}:${event.kind}`, now);
     }
     this.emitter.emit(key, { ...event, at: new Date(now).toISOString() } satisfies LiveEvent);
+  }
+
+  /**
+   * Something changed for the whole studio, not one game (its Agents): every open dashboard
+   * and plugin of the studio hears it.
+   */
+  publishOrg(orgId: string, event: Omit<LiveEvent, 'at'>): void {
+    this.publish(orgId, LiveEvents.ORG_WIDE, event);
+  }
+
+  /** Listens to one game and to studio-wide changes; returns one unsubscribe for both. */
+  subscribeWithOrg(
+    orgId: string,
+    projectId: string,
+    listener: (event: LiveEvent) => void,
+  ): (() => void) | null {
+    const game = this.subscribe(orgId, projectId, listener);
+    if (!game) return null;
+    const org = this.subscribe(orgId, LiveEvents.ORG_WIDE, listener);
+    if (!org) {
+      game();
+      return null;
+    }
+    return () => {
+      game();
+      org();
+    };
   }
 
   /** Returns the unsubscribe function, or null when the experience has too many listeners. */

@@ -1,3 +1,4 @@
+import { MarketFinderQuerySchema } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MarketCollector } from './collector.js';
@@ -30,6 +31,8 @@ const RISING = String(base);
 const FLAT = String(base + 1);
 const FALLING = String(base + 2);
 const SPONSORED = String(base + 3);
+/** Tracked two days ago: no comparable week yet, so it ranks on its last 24 hours. */
+const NEW = String(base + 4);
 
 /** Players per game a given number of days ago. */
 const curve: Record<string, (daysAgo: number) => number> = {
@@ -37,6 +40,7 @@ const curve: Record<string, (daysAgo: number) => number> = {
   [FLAT]: () => 500,
   [FALLING]: (d) => (d < 7 ? 150 : 400),
   [SPONSORED]: () => 50,
+  [NEW]: (d) => (d < 1 ? 900 : 300),
 };
 
 class FakeSource implements MarketSource {
@@ -82,7 +86,8 @@ class FakeSource implements MarketSource {
 
   history(universeId: string, days: number) {
     const out: { at: Date; playing: number }[] = [];
-    for (let t = NOW.getTime() - days * DAY; t < NOW.getTime() - 3_600_000; t += 3 * 3_600_000) {
+    const from = NOW.getTime() - (universeId === NEW ? 2 : days) * DAY;
+    for (let t = from; t < NOW.getTime() - 3_600_000; t += 3 * 3_600_000) {
       out.push({ at: new Date(t), playing: curve[universeId]?.((NOW.getTime() - t) / DAY) ?? 0 });
     }
     return out;
@@ -145,6 +150,7 @@ class FakeSource implements MarketSource {
         entry(RISING, false),
         entry(FLAT, false),
         entry(FALLING, false),
+        entry(NEW, false),
       ],
     });
   }
@@ -187,10 +193,33 @@ describe('market collector and lists', () => {
     expect(list.collecting).toBe(true);
   });
 
+  it('ranks a game without a comparable week on its last day, and keeps steady games out of Trending', async () => {
+    const discovery = new MarketDiscoveryService(db, source, { clock: () => NOW });
+    const query = MarketFinderQuerySchema.parse({ sort: 'trending', window: '7d', pageSize: '60' });
+    const finder = await discovery.finder(query);
+    const fresh = finder.games.find((g) => g.universeId === NEW);
+    expect(fresh?.change7).toBeNull();
+    expect(fresh?.change1).toBeGreaterThan(1);
+    expect(fresh?.why).toMatch(/24 hours/);
+    expect(fresh?.momentum).toBe('emerging');
+    expect(fresh?.opportunity).toBeGreaterThan(0);
+    const ids = finder.games.map((g) => g.universeId);
+    // Week-over-week growth outranks a day's growth at half weight; both beat a flat game.
+    expect(ids.indexOf(RISING)).toBeLessThan(ids.indexOf(NEW));
+    expect(ids.indexOf(NEW)).toBeLessThan(ids.indexOf(FLAT));
+    const discover = await discovery.discover({ window: '7d' });
+    const trending = discover.sections.find((s) => s.key === 'trending');
+    const shown = trending?.games.map((g) => g.universeId) ?? [];
+    expect(shown).toContain(RISING);
+    expect(shown).toContain(NEW);
+    expect(shown).not.toContain(FLAT);
+    expect(discover.cadence.tickMinutes).toBe(5);
+  });
+
   it('shows chart lists without sponsored placements, renumbered', async () => {
     const list = await market.list({ list: 'chart-trending', limit: 10 });
-    expect(list.games.map((g) => g.universeId)).toEqual([RISING, FLAT, FALLING]);
-    expect(list.games.map((g) => g.chartRank)).toEqual([1, 2, 3]);
+    expect(list.games.map((g) => g.universeId)).toEqual([RISING, FLAT, FALLING, NEW]);
+    expect(list.games.map((g) => g.chartRank)).toEqual([1, 2, 3, 4]);
     expect(list.chartFilters).toBe('device=computer,country=all');
   });
 

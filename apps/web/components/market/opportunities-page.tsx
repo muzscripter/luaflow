@@ -75,7 +75,11 @@ export function OpportunitiesPage() {
     <MarketShell
       title="Opportunities"
       description="Games gaining traction, explained. Every card says why it was surfaced and shows the readings behind it, so a large game that is simply popular never passes for an early find."
-      meta={data ? <MarketMeta isDemo={data.isDemo} /> : null}
+      meta={
+        data ? (
+          <MarketMeta isDemo={data.isDemo} observedAt={data.observedAt} cadence={data.cadence} />
+        ) : null
+      }
       filters={
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
@@ -309,6 +313,9 @@ function OpportunityCard({ card, rank }: { card: MarketOpportunityCardDto; rank:
             {card.daily.length > 1
               ? `Daily average players, last ${card.daily.length} days`
               : 'History is still building'}
+            {card.basis === '24h' ? (
+              <span className="text-warn"> · scored on 24 h of readings, half confidence</span>
+            ) : null}
           </p>
         </div>
       </div>

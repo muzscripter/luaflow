@@ -1,6 +1,7 @@
 import type { Bridge } from './bridge.js';
-import { touchesRobux } from './edits.js';
+import { applyEdit, lineDiff, touchesRobux } from './edits.js';
 import { optInt, optStr, str, ToolError, type LocalTool } from './mcp-stdio.js';
+import { NothingToUndo, type Staged, type UndoStep } from './staging.js';
 
 /**
  * Tools that work in the place open in Roblox Studio, through the shipLua plugin. Reading is
@@ -186,6 +187,213 @@ export function propose(bridge: Bridge, options: ProposeOptions): Promise<unknow
   );
 }
 
+/** The tools that work through the shipLua plugin, for the live tool view's labels. */
+export const PLUGIN_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'studio_status',
+  'list_instances',
+  'get_properties',
+  'read_source',
+  'find_in_place',
+  'lint_place',
+  'get_output_log',
+  'playtest',
+  'propose_changes',
+  'get_change_status',
+  'list_changes',
+]);
+
+type Reader = (tool: string, args: Record<string, unknown>) => Promise<unknown>;
+
+/** A script's whole source through read_source (2,000 lines a call), without line numbers. */
+export async function readWholeSource(read: Reader, path: string): Promise<string> {
+  const lines: string[] = [];
+  let start = 1;
+  for (let guard = 0; guard < 200; guard++) {
+    const page = (await read('read_source', { path, startLine: start, endLine: 1_000_000 })) as {
+      source?: string;
+      endLine?: number;
+      lineCount?: number;
+    };
+    const text = typeof page.source === 'string' ? page.source : '';
+    for (const line of text === '' ? [] : text.split('\n')) lines.push(line.replace(/^\d+\t/, ''));
+    const end = Number(page.endLine ?? 0);
+    const total = Number(page.lineCount ?? 0);
+    if (!end || end >= total) break;
+    start = end + 1;
+  }
+  return lines.join('\n');
+}
+
+/** The source after one script change, or null when it would not apply. */
+export function changedSource(change: Change, before: string): string | null {
+  switch (change.op) {
+    case 'edit_script': {
+      const at = before.indexOf(change.find);
+      if (at < 0 || before.indexOf(change.find, at + 1) >= 0) return null;
+      return before.slice(0, at) + change.replace + before.slice(at + change.find.length);
+    }
+    case 'set_source':
+      return change.source;
+    case 'insert_after':
+    case 'prepend':
+      return applyEdit(before, {
+        id: '',
+        scriptPath: change.path,
+        op: change.op,
+        anchor: change.op === 'insert_after' ? change.anchor : null,
+        text: change.text,
+        className: null,
+        parentPath: null,
+        name: null,
+        summary: '',
+      });
+    default:
+      return null;
+  }
+}
+
+const restore = (
+  value: string,
+  like: string | number | boolean,
+): string | number | boolean | null => {
+  if (typeof like === 'number') return Number.isFinite(Number(value)) ? Number(value) : null;
+  if (typeof like === 'boolean') return value === 'true' ? true : value === 'false' ? false : null;
+  return value;
+};
+
+/**
+ * propose_changes in shiplua chat: reads what each change touches, shows one diff for the
+ * batch, and sends it to the plugin only after the person presses apply. The undo step is the
+ * reverse batch (old sources back, new instances removed); deletes can only be undone in Studio.
+ */
+export async function stageProposal(
+  bridge: Bridge,
+  summary: string,
+  changes: Change[],
+  read: Reader,
+): Promise<Staged> {
+  const diff: string[] = [];
+  const reverse: Change[] = [];
+  const problems: string[] = [];
+  let undoable = true;
+  const sources = new Map<string, string>();
+  for (const change of changes) {
+    switch (change.op) {
+      case 'edit_script':
+      case 'set_source':
+      case 'insert_after':
+      case 'prepend': {
+        let before = sources.get(change.path);
+        if (before === undefined) {
+          try {
+            before = await readWholeSource(read, change.path);
+          } catch (error) {
+            problems.push(`${change.path}: ${(error as Error).message}`);
+            undoable = false;
+            continue;
+          }
+          reverse.push({ op: 'set_source', path: change.path, source: before });
+        }
+        const after = changedSource(change, before);
+        if (after === null) {
+          problems.push(`${change.path}: the text to change is not there exactly once.`);
+          continue;
+        }
+        sources.set(change.path, after);
+        diff.push(`@@ ${change.path} @@`, ...lineDiff(before, after).split('\n'));
+        break;
+      }
+      case 'create_script':
+        diff.push(
+          `@@ new ${change.className} ${change.parentPath}.${change.name} @@`,
+          ...lineDiff('', change.source).split('\n'),
+        );
+        reverse.push({ op: 'delete_instance', path: `${change.parentPath}.${change.name}` });
+        break;
+      case 'create_instance':
+        diff.push(`+ new ${change.className} ${change.parentPath}.${change.name}`);
+        reverse.push({ op: 'delete_instance', path: `${change.parentPath}.${change.name}` });
+        break;
+      case 'set_property': {
+        let old: string | null;
+        try {
+          const props = (await read('get_properties', { path: change.path })) as {
+            properties?: Record<string, string>;
+          };
+          old = props.properties?.[change.property] ?? null;
+        } catch {
+          old = null;
+        }
+        diff.push(
+          `@@ ${change.path}.${change.property} @@`,
+          `- ${old ?? '?'}`,
+          `+ ${String(change.value)}`,
+        );
+        const back = old === null ? null : restore(old, change.value);
+        // A rename moves the path the reverse change would target: Ctrl+Z in Studio only.
+        if (back === null || change.property === 'Name') undoable = false;
+        else reverse.push({ ...change, value: back });
+        break;
+      }
+      case 'delete_instance':
+        diff.push(`- delete ${change.path}`);
+        undoable = false;
+        break;
+    }
+  }
+  const notes = [...problems];
+  if (liveImpact(changes))
+    notes.push('This touches purchases: Studio always asks again for these.');
+  else if (bridge.state().mode === 'manual')
+    notes.push('The shipLua panel in Studio asks again (manual mode).');
+  if (!undoable) notes.push('Part of this can only be undone with Ctrl+Z in Studio.');
+  // The plugin may still be waiting for the person in Studio: undo checks the batch landed first.
+  let batchId: string | null = null;
+  const landed = async () => {
+    if (!batchId) return;
+    const now = (await read('change_status', { batchId })) as { status?: string };
+    if (now.status === 'applied') return;
+    if (now.status === 'waiting' || now.status === 'waiting_for_approval') {
+      throw new ToolError(
+        'That change is still waiting for your OK in Studio. Reject it there instead, or /undo once it is applied.',
+      );
+    }
+    throw new NothingToUndo(
+      `That change was never applied (${now.status ?? 'unknown'}), so there is nothing to undo.`,
+    );
+  };
+  const undo: UndoStep | null =
+    undoable && reverse.length > 0
+      ? {
+          label: `Undo "${summary}"`,
+          run: async () => {
+            await landed();
+            return propose(bridge, {
+              summary: `Undo: ${summary}`.slice(0, 200),
+              changes: [...reverse].reverse(),
+            });
+          },
+        }
+      : null;
+  return {
+    preview: {
+      title: changes.length === 1 ? 'Change' : `${changes.length} changes`,
+      target: summary,
+      source: 'Plugin',
+      diff,
+      raw: [],
+      note: notes.length ? notes.join(' ') : null,
+    },
+    apply: async () => {
+      const result = await propose(bridge, { summary, changes });
+      const id = (result as { batchId?: unknown } | null)?.batchId;
+      batchId = typeof id === 'string' ? id : null;
+      return result;
+    },
+    undo,
+  };
+}
+
 /** `cliUpdate` returns a sentence when a newer shiplua is out, for the AI to pass on. */
 export function studioTools(
   bridge: Bridge,
@@ -337,6 +545,13 @@ export function studioTools(
           throw new ToolError('changes must list 1 to 50 changes.');
         }
         return propose(bridge, { summary, changes: args.changes.map(parseChange) });
+      },
+      stage: (args) => {
+        const summary = str(args, 'summary', 200);
+        if (!Array.isArray(args.changes) || args.changes.length === 0 || args.changes.length > 50) {
+          throw new ToolError('changes must list 1 to 50 changes.');
+        }
+        return stageProposal(bridge, summary, args.changes.map(parseChange), read);
       },
     },
     {
