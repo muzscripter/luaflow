@@ -19,7 +19,7 @@ local MAX_WAIT = 50
 local HISTORY = 30
 
 Agent.MODES = {
-	{ id = "manual", label = "Manual", detail = "Ask me before every change." },
+	{ id = "manual", label = "Ask before edits", detail = "Ask me before every change." },
 	{ id = "accept_edits", label = "Accept edits", detail = "Apply script edits right away; ask before creating, deleting or changing anything else." },
 	{ id = "plan", label = "Plan", detail = "Only propose. Nothing changes; the proposal stays here to read." },
 	{ id = "auto", label = "Auto", detail = "Apply changes right away. Anything that touches purchases still waits for me." },
@@ -56,6 +56,8 @@ function Agent.new(ctx: Context)
 	local code = ctx.plugin:GetSetting(SETTING_CODE)
 	self.code = if type(code) == "string" then code else ""
 	self.batches = {} :: { Batch }
+	-- Set by "Allow for this chat"; New clears it.
+	self.allowChat = false
 	local handlers = table.clone(ctx.handlers)
 	handlers.apply_changes = function(args)
 		return self:submit(args)
@@ -150,7 +152,7 @@ function Agent:submit(args: { [string]: any }): { [string]: any }
 	if self.mode == "plan" and not batch.forceApproval then
 		batch.status = "planned"
 		batch.message = "Plan mode: recorded as a proposal. Nothing was changed."
-	elseif not mustAsk and (self.mode == "auto" or (self.mode == "accept_edits" and allEdits)) then
+	elseif not mustAsk and (self.allowChat or self.mode == "auto" or (self.mode == "accept_edits" and allEdits)) then
 		self:apply(batch)
 	end
 	if batch.status == "waiting" then
@@ -200,33 +202,65 @@ local STATUS_WORDS = {
 	failed = "Failed, put back",
 }
 
+-- One waiting reply as Claudio's permission card: what it changes, the diff, and Allow, Allow for
+-- this chat or Deny. Allow for this chat applies later replies in this chat without asking,
+-- except anything that touches purchases, which always waits.
 local function renderBatch(self, parent: Instance, batch: Batch)
-	local card = Ui.card(parent, if batch.liveImpact then Ui.C.warn else Ui.C.brand)
-	Ui.text(card, batch.summary, { bold = true })
-	if batch.liveImpact then
-		Ui.text(card, "This touches purchases. Check every price and product before you approve.", { size = 12, color = Ui.C.warn })
-	end
+	-- What it will do, as tool lines above the card ("● Edit ServerScriptService.Shop").
 	for _, preview in batch.previews do
-		Ui.text(card, preview.title, { size = 12, mono = true, dim = true })
+		Ui.step(parent, preview.title, if preview.error then Ui.C.danger else Ui.C.fg2)
+	end
+	local count = #batch.previews
+	local card = Ui.permission(parent, {
+		title = if count == 1 then "Apply this change?" else "Apply these " .. count .. " changes?",
+		warning = if batch.liveImpact then "This touches purchases. Check every price and product before you allow it." else nil,
+		onAllow = function()
+			if batch.status == "waiting" then
+				self:apply(batch)
+			end
+		end,
+		onAllowChat = if batch.liveImpact or batch.forceApproval
+			then nil
+			else function()
+				self.allowChat = true
+				if batch.status == "waiting" then
+					self:apply(batch)
+				end
+			end,
+		onDeny = function()
+			if batch.status == "waiting" then
+				batch.status = "rejected"
+				batch.message = "The person rejected this change. Nothing was changed."
+				self.ctx.render()
+			end
+		end,
+	})
+	Ui.text(card, batch.summary, { size = 12, dim = true })
+	for _, preview in batch.previews do
+		if count > 1 then
+			Ui.text(card, preview.title, { mono = true, dim = true })
+		end
 		if preview.error then
 			Ui.text(card, preview.error, { size = 12, color = Ui.C.danger })
 		elseif #preview.lines > 0 then
 			Ui.diff(card, preview.lines)
 		end
 	end
-	local actions = Ui.row(card)
-	Ui.button(actions, "Approve", function()
+end
+
+-- The replies waiting for the person, at the end of the chat like Claudio's permission card.
+function Agent:renderWaiting(body: Instance): number
+	local count = 0
+	for _, batch in self.batches do
 		if batch.status == "waiting" then
-			self:apply(batch)
+			count += 1
+			renderBatch(self, body, batch)
 		end
-	end, { primary = true, width = 90 })
-	Ui.button(actions, "Reject", function()
-		if batch.status == "waiting" then
-			batch.status = "rejected"
-			batch.message = "The person rejected this change. Nothing was changed."
-			self.ctx.render()
-		end
-	end, { width = 80 })
+	end
+	if count > 0 then
+		Ui.progress(body, "Waiting for you · each reply is one Ctrl+Z")
+	end
+	return count
 end
 
 function Agent:render(body: Instance, siteBase: string)

@@ -357,7 +357,10 @@ function Assistant:renderChat(body: Instance)
 	end
 	local window = self:window()
 	local used = self.usage.context
-	Ui.text(body, self.model .. " · " .. short(self.usage.input) .. " in, " .. short(self.usage.output) .. " out · context " .. math.floor(used / window * 100 + 0.5) .. "%", { size = 11, dim = true })
+	-- Claudio's line under the reply: the mark, then tokens used.
+	if #self.entries > 0 and not self.busy then
+		Ui.replyFooter(body, short(self.usage.input) .. " in · " .. short(self.usage.output) .. " out")
+	end
 	if used > window * 0.8 then
 		Ui.notice(body, "warning", "The conversation is nearly full. Press New to keep answers sharp.")
 	end
