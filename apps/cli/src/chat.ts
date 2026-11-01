@@ -43,6 +43,8 @@ export interface Turn {
   creditsLeft: number | null;
   /** Hosted chat messages left this month; null with your own key (never counted). */
   messagesLeft?: number | null;
+  /** Plan and shipLua tier of a hosted turn, e.g. "Individual · shipLua Lite". */
+  tierLabel?: string | null;
 }
 
 export interface Backend {
@@ -76,6 +78,7 @@ export function creditsBackend(remote: Remote): Backend {
         messagesLeft: reply.messages
           ? Math.max(0, reply.messages.limit - reply.messages.used)
           : null,
+        tierLabel: reply.tier && reply.plan ? `${reply.plan} · ${reply.tier.name}` : null,
       };
     },
   };
@@ -199,6 +202,7 @@ export interface RunResult {
   model: string;
   creditsLeft: number | null;
   messagesLeft: number | null;
+  tierLabel: string | null;
 }
 
 /**
@@ -269,7 +273,13 @@ export async function runAgent(
 ): Promise<RunResult> {
   const specs = toolSpecs(tools);
   const byName = new Map(tools.map((t) => [t.name, t]));
-  const result: RunResult = { tokens: 0, model: '', creditsLeft: null, messagesLeft: null };
+  const result: RunResult = {
+    tokens: 0,
+    model: '',
+    creditsLeft: null,
+    messagesLeft: null,
+    tierLabel: null,
+  };
   for (let step = 0; step < MAX_STEPS; step++) {
     stopIfCancelled(signal);
     const turn = await backend.turn(messages, specs, signal);
@@ -278,6 +288,7 @@ export async function runAgent(
     result.model = turn.model;
     result.creditsLeft = turn.creditsLeft;
     result.messagesLeft = turn.messagesLeft ?? null;
+    result.tierLabel = turn.tierLabel ?? null;
     messages.push({ role: 'assistant', content: turn.content });
     const calls = turn.content.filter((b) => b.type === 'tool_use');
     for (const block of turn.content) if (block.type === 'text' && block.text) onText(block.text);

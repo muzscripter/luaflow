@@ -1,3 +1,4 @@
+import { HOSTED_TIER_NAMES, type HostedTier } from '@luaflow/contracts';
 import type { BillingPlan } from '@luaflow/db';
 import { PLANS, planById } from './catalog.js';
 
@@ -19,15 +20,38 @@ export interface AiPlanTerms {
    * person types; the tool steps that answer it are not counted. Own-key chat never counts.
    */
   cliMessages: number;
+  /** Hosted model tiers the plan may run on shipLua credits. Own keys can use any model. */
+  hostedTiers: HostedTier[];
 }
 
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: false, setupCredits: 50, hardSpendCap: 500, cliMessages: 0 },
-  CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000, cliMessages: 300 },
-  STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000, cliMessages: 1_000 },
-  STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000, cliMessages: 3_000 },
+  // Individual (Free) gets no shipLua-hosted AI: no models, credits, setup credit or hosted chat,
+  // so extra free accounts cost nothing. Own keys work on every plan; staff and beta testers keep
+  // every model.
+  FREE: { cliChat: false, setupCredits: 0, hardSpendCap: 500, cliMessages: 0, hostedTiers: [] },
+  CREATOR: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 5_000,
+    cliMessages: 300,
+    hostedTiers: ['lite', 'plus'],
+  },
+  STUDIO: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 15_000,
+    cliMessages: 1_000,
+    hostedTiers: ['lite', 'plus', 'max'],
+  },
+  STUDIO_PRO: {
+    cliChat: true,
+    setupCredits: 0,
+    hardSpendCap: 40_000,
+    cliMessages: 3_000,
+    hostedTiers: ['lite', 'plus', 'max'],
+  },
 };
 
 export function aiTermsFor(plan: BillingPlan, overrides: AiTermsOverrides = {}): AiPlanTerms {
@@ -84,13 +108,13 @@ export interface AiBenefitRow {
   values: Record<BillingPlan, string>;
 }
 
-/** Matches the hosted-model tiers in @luaflow/agents model-access.ts. */
-const HOSTED_MODELS: Record<BillingPlan, string> = {
-  FREE: 'Haiku',
-  CREATOR: 'Haiku + Sonnet',
-  STUDIO: 'All models',
-  STUDIO_PRO: 'All models',
-};
+/** "shipLua Lite", "shipLua Lite and Plus", … from the plan's tiers, in tier order. */
+export function hostedTiersLabel(tiers: readonly HostedTier[]): string {
+  const names = tiers.map((tier) => HOSTED_TIER_NAMES[tier].replace(/^shipLua /, ''));
+  if (names.length === 0) return 'Your own key only';
+  const last = names.pop();
+  return `shipLua ${names.length ? `${names.join(', ')} and ${last}` : last}`;
+}
 
 const credits = (n: number) => `${n.toLocaleString('en-US')} credits`;
 
@@ -105,22 +129,23 @@ const ROWS: {
     key: 'cli_chat',
     label: 'shiplua chat in your terminal',
     detail: 'An agent for your game: SDK, funnels and your data. Use your own key or credits.',
-    value: (t) => (t.cliChat ? 'Included' : 'With your own key'),
+    value: (t) => (t.cliChat && t.hostedTiers.length > 0 ? 'Included' : 'With your own key'),
   },
   {
     key: 'cli_messages',
     label: 'Hosted chat messages',
     detail: 'shiplua chat messages on shipLua credits each month. Your own key is not counted.',
     value: (t) =>
-      t.cliChat && t.cliMessages > 0
+      t.cliChat && t.cliMessages > 0 && t.hostedTiers.length > 0
         ? `${t.cliMessages.toLocaleString('en-US')} a month`
-        : 'Not included',
+        : 'Own key only',
   },
   {
     key: 'hosted_models',
     label: 'Hosted models',
-    detail: 'Models you can use with shipLua credits. Your own key can use any model.',
-    value: (_t, plan) => HOSTED_MODELS[plan],
+    detail:
+      'shipLua Lite is fast and cheap, Plus is stronger, Max is the strongest. Your own key can use any model.',
+    value: (t) => hostedTiersLabel(t.hostedTiers),
   },
   {
     key: 'own_ai',
@@ -132,7 +157,7 @@ const ROWS: {
     key: 'hosted_ai',
     label: 'shipLua credits through our server',
     detail: 'No key needed. Our server holds the AI keys; they are never sent to your computer.',
-    value: (t) => `${credits(t.monthlyCredits)} a month`,
+    value: (t) => (t.monthlyCredits > 0 ? `${credits(t.monthlyCredits)} a month` : '—'),
   },
   {
     key: 'setup_credit',
@@ -144,7 +169,8 @@ const ROWS: {
     key: 'spend_cap',
     label: 'Hard monthly spend cap',
     detail: 'AI stops at this many credits a month, whatever is left to spend.',
-    value: (t) => (t.hardSpendCap === null ? 'None' : credits(t.hardSpendCap)),
+    value: (t) =>
+      t.hostedTiers.length === 0 ? '—' : t.hardSpendCap === null ? 'None' : credits(t.hardSpendCap),
   },
 ];
 

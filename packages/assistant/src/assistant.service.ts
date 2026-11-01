@@ -15,6 +15,9 @@ import {
   type GameProfileInput,
   type PlanOutputDto,
   type StartAssistantRun,
+  hasHostedAi,
+  NO_HOSTED_AI_MESSAGE,
+  type HostedAiAccess,
 } from '@luaflow/contracts';
 import {
   withTenant,
@@ -63,6 +66,8 @@ export interface AssistantServiceOptions {
   feedbackLimit?: number;
   /** Holds and charges studio credits around each run (the billing package). */
   meter?: AssistantMeter | null;
+  /** The studio's hosted-AI tiers; a plan with none (Individual) can't start runs. */
+  hostedAi?: ((orgId: string) => Promise<HostedAiAccess>) | null;
 }
 
 /** The slice of the billing meter assistant runs use; calls join the caller's transaction. */
@@ -196,6 +201,7 @@ export class AssistantService {
   private readonly clock: () => Date;
   private readonly feedbackLimit: number;
   private readonly meter: AssistantMeter | null;
+  private readonly hostedAi: ((orgId: string) => Promise<HostedAiAccess>) | null;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -208,6 +214,7 @@ export class AssistantService {
     this.clock = options.clock ?? (() => new Date());
     this.feedbackLimit = options.feedbackLimit ?? 150;
     this.meter = options.meter ?? null;
+    this.hostedAi = options.hostedAi ?? null;
   }
 
   // ───────────── Game profile ─────────────
@@ -413,6 +420,9 @@ export class AssistantService {
     await this.authorizer.assertAllowed(ctx, 'assistant.run', {}, request);
     if (!this.model) {
       throw new AppError('provider_unavailable', 'No AI provider is configured on this server.');
+    }
+    if (this.hostedAi && !hasHostedAi(await this.hostedAi(ctx.org.id))) {
+      throw new AppError('plan_limit_reached', NO_HOSTED_AI_MESSAGE);
     }
     const run = await withTenant(this.db, ctx.org.id, async (tx) => {
       await this.assertProject(tx, ctx.org.id, projectId);

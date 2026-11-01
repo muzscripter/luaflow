@@ -72,6 +72,7 @@ describe('runAgent', () => {
       model: 'claude-opus-5-5',
       creditsLeft: 80,
       messagesLeft: null,
+      tierLabel: null,
     });
     const results = backend.seen[1]!.at(-1)!.content;
     expect(results).toEqual([
@@ -240,6 +241,30 @@ describe('chatCommand', () => {
     expect(printed).toContain('shiplua ai use own');
     out.mockRestore();
     err.mockRestore();
+  });
+});
+
+describe('creditsBackend', () => {
+  it('turns a hosted reply into the footer: plan and tier, messages and credits left', async () => {
+    const remote = {
+      chatTurn: () =>
+        Promise.resolve({
+          content: [{ type: 'text', text: 'Done.' }],
+          stopReason: 'end_turn',
+          model: 'claude-haiku-5-5',
+          usage: { inputTokens: 10, outputTokens: 5 },
+          credits: { used: 1, available: 186 },
+          tier: { id: 'lite', name: 'shipLua Lite' },
+          plan: 'Individual',
+          messages: { used: 28, limit: 30, resetsAt: '2026-12-01T00:00:00Z' },
+        }),
+    } as unknown as Remote;
+    const turn = await creditsBackend(remote).turn([], []);
+    expect(turn).toMatchObject({
+      tierLabel: 'Individual · shipLua Lite',
+      messagesLeft: 2,
+      creditsLeft: 186,
+    });
   });
 });
 

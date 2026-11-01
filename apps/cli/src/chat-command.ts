@@ -658,7 +658,7 @@ async function chatLoop(input: {
               [
                 `✻ Worked for ${took}s`,
                 `done ${doneAt}`,
-                modelName(run.model),
+                run.tierLabel ?? modelName(run.model),
                 ...(run.messagesLeft === null ? [] : [messagesLeft(run.messagesLeft)]),
                 used === null || run.creditsLeft === null
                   ? ''
@@ -673,7 +673,7 @@ async function chatLoop(input: {
           say(
             statusLine({
               label: backend.label,
-              model: run.model,
+              model: run.tierLabel ?? run.model,
               tokens: run.tokens,
               creditsLeft: run.creditsLeft,
               messagesLeft: run.messagesLeft,

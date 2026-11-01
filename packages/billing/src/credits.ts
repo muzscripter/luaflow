@@ -1,4 +1,4 @@
-import { AppError } from '@luaflow/contracts';
+import { AppError, type HostedTier } from '@luaflow/contracts';
 import {
   Prisma,
   withPlatformAdmin,
@@ -195,7 +195,7 @@ export class CreditsService implements AiMeter {
   async hostedModelAccess(
     tx: TransactionClient,
     orgId: string,
-  ): Promise<{ plan: BillingPlan; unrestricted: boolean }> {
+  ): Promise<{ plan: BillingPlan; tiers: HostedTier[]; unrestricted: boolean }> {
     const account = await tx.billingAccount.findUnique({ where: { orgId } });
     const plan = account
       ? effectivePlan(
@@ -206,7 +206,7 @@ export class CreditsService implements AiMeter {
     const unrestricted =
       (await this.isStaffStudio(tx, orgId)) ||
       (await tx.betaRedemption.count({ where: { orgId } })) > 0;
-    return { plan, unrestricted };
+    return { plan, tiers: aiTermsFor(plan, this.aiTerms).hostedTiers, unrestricted };
   }
 
   // ───────────────────────────── Account and period ─────────────────────────────

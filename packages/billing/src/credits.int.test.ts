@@ -11,7 +11,14 @@ if (!databaseUrl) {
 }
 const db = createPrismaClient({ databaseUrl });
 let now = new Date('2026-10-27T12:00:00Z');
-const credits = new CreditsService(db, { clock: () => now, maxConcurrentJobs: 10 });
+// Individual (Free) has no shipLua AI by default. These tests exercise the credit mechanics, so
+// they give Free the old 200-credit allowance through config (AI_PLAN_TERMS works the same way).
+const FREE_WITH_AI = { monthlyCredits: 200 } as const;
+const credits = new CreditsService(db, {
+  clock: () => now,
+  maxConcurrentJobs: 10,
+  aiTerms: { FREE: FREE_WITH_AI },
+});
 
 afterAll(async () => {
   await db.$disconnect();
@@ -44,6 +51,25 @@ const balance = (orgId: string) =>
   });
 
 describe('CreditsService', () => {
+  it('gives Individual (Free) no shipLua AI by default: no credits, setup credit or tiers', async () => {
+    const plain = new CreditsService(db, { clock: () => now, setupCredits: true });
+    const orgId = await studio();
+    const balances = await withTenant(db, orgId, async (tx) => {
+      await plain.lock(tx, orgId);
+      return plain.balances(tx, orgId);
+    });
+    expect(balances.total).toBe(0);
+    expect(
+      await code(
+        withTenant(db, orgId, (tx) =>
+          plain.reserve(tx, orgId, { purpose: 'cli_chat', refId: 'x' }),
+        ),
+      ),
+    ).toBeDefined();
+    const access = await withTenant(db, orgId, (tx) => plain.hostedModelAccess(tx, orgId));
+    expect(access).toEqual({ plan: 'FREE', tiers: [], unrestricted: false });
+  });
+
   it('grants 200 Free credits without a card or subscription, holds and charges usage', async () => {
     const orgId = await studio();
     expect((await balance(orgId)).MONTHLY).toBe(200);
@@ -126,6 +152,7 @@ describe('CreditsService', () => {
       clock: () => now,
       maxConcurrentJobs: 2,
       holdTtlMs: 60_000,
+      aiTerms: { FREE: FREE_WITH_AI },
     });
     const orgId = await studio();
     for (const refId of ['a', 'b']) {
@@ -255,7 +282,7 @@ describe('CreditsService', () => {
       clock: () => now,
       maxConcurrentJobs: 10,
       setupCredits: true,
-      aiTerms: { FREE: { setupCredits: 30, hardSpendCap: 60 } },
+      aiTerms: { FREE: { ...FREE_WITH_AI, setupCredits: 30, hardSpendCap: 60 } },
     });
     const orgId = await studio();
     const reserve = (refId: string) =>
@@ -283,7 +310,7 @@ describe('CreditsService', () => {
     const capped = new CreditsService(db, {
       clock: () => now,
       maxConcurrentJobs: 10,
-      aiTerms: { FREE: { hardSpendCap: 60 } },
+      aiTerms: { FREE: { ...FREE_WITH_AI, hardSpendCap: 60 } },
     });
     const orgId = await studio();
     await withTenant(db, orgId, (tx) =>

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DatabaseClient } from '@luaflow/db';
 import type { AuditLogService } from '@luaflow/audit-log';
-import type { BillingPlanId } from '@luaflow/contracts';
+import type { BillingPlanId, HostedTier } from '@luaflow/contracts';
 import type { MembershipContext } from '@luaflow/orgs';
 import { AgentsService } from './agents.service.js';
 import { ModelRoster } from './model-roster.js';
@@ -28,6 +28,14 @@ const haiku = 'claude-haiku-5-5';
 const sonnet = 'claude-sonnet-5-5';
 const opus = 'claude-opus-5-5';
 const ctx = { org: { id: 'org' }, membership: { userId: 'user' } } as MembershipContext;
+/** The plan defaults in @luaflow/billing ai-access.ts (overridable with AI_PLAN_TERMS). */
+const TIERS: Record<BillingPlanId, HostedTier[]> = {
+  FREE: ['lite'],
+  CREATOR: ['lite', 'plus'],
+  STUDIO: ['lite', 'plus', 'max'],
+  STUDIO_PRO: ['lite', 'plus', 'max'],
+};
+
 function setup(plan: BillingPlanId, unrestricted = false, fail = false) {
   const model = (id: string): AgentModel => ({
     provider: 'anthropic',
@@ -44,7 +52,9 @@ function setup(plan: BillingPlanId, unrestricted = false, fail = false) {
       model: preferred,
       roster: new ModelRoster(preferred, [opus, sonnet, haiku], model),
       modelAccessForOrg: () =>
-        fail ? Promise.reject(new Error('db down')) : Promise.resolve({ plan, unrestricted }),
+        fail
+          ? Promise.reject(new Error('db down'))
+          : Promise.resolve({ plan, tiers: TIERS[plan], unrestricted }),
       tools: [],
       scheduler: { scheduleRun: vi.fn() },
       drafts: { listDraftsByRun: vi.fn(), listDraftsByRuns: vi.fn() },

@@ -107,14 +107,19 @@ function setup(mode: 'own' | 'credits', unrestricted = false) {
     meter,
     model: opus,
     roster: new ModelRoster(opus, [opus.model, haiku.model], () => haiku),
-    modelAccessForOrg: () => Promise.resolve({ plan: 'FREE' as const, unrestricted }),
+    modelAccessForOrg: () =>
+      Promise.resolve({ plan: 'FREE' as const, tiers: ['lite' as const], unrestricted }),
   });
   return { service, opus, haiku, meter, access };
 }
 describe('CLI hosted model access', () => {
   it('uses Haiku on Free even when the server default is Opus', async () => {
     const { service, opus, haiku } = setup('credits');
-    expect((await service.turn(ctx, question)).model).toBe(haiku.model);
+    const reply = await service.turn(ctx, question);
+    expect(reply.model).toBe(haiku.model);
+    // The footer reads "Individual · shipLua Lite".
+    expect(reply.tier).toEqual({ id: 'lite', name: 'shipLua Lite' });
+    expect(reply.plan).toBe('Individual');
     expect(opus.step).not.toHaveBeenCalled();
     expect(haiku.step).toHaveBeenCalledOnce();
   });

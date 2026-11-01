@@ -1,10 +1,13 @@
 import { ModelRejectedError, ModelUnavailableError } from '@luaflow/assistant';
 import {
   AppError,
+  HOSTED_TIER_NAMES,
+  type HostedTier,
   type CliAiStatusDto,
   type CliChatRequest,
   type CliChatResponseDto,
   type CliMessagesDto,
+  NO_HOSTED_AI_MESSAGE,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
@@ -122,16 +125,24 @@ export class CliChatService {
       throw new AppError('plan_limit_reached', status.access.reason ?? 'shiplua chat is off.');
     }
     let model = this.deps.model;
+    let tier: HostedTier = 'lite';
     if (model && !model.isMock) {
       const access = await this.deps.modelAccessForOrg(ctx.org.id);
       const allowed = this.deps.roster.options().filter((m) => planAllowsModel(access, m));
       const pick = allowed.find((m) => m.id === model?.model) ?? allowed[0];
-      model = pick ? this.deps.roster.modelFor(pick.id) : null;
+      if (!pick) {
+        throw new AppError(
+          'plan_limit_reached',
+          `${NO_HOSTED_AI_MESSAGE} Own key: shiplua ai use own`,
+        );
+      }
+      model = this.deps.roster.modelFor(pick.id);
+      tier = pick.hostedTier;
     }
     if (!model) {
       throw new AppError(
         'provider_unavailable',
-        'This server has no hosted AI. Switch to your own key: shiplua ai use own',
+        'shipLua AI is not set up on this server. Use your own key: shiplua ai use own',
       );
     }
     const orgId = ctx.org.id;
@@ -234,6 +245,8 @@ export class CliChatService {
       model: result.model,
       usage: { inputTokens, outputTokens },
       credits,
+      tier: { id: tier, name: HOSTED_TIER_NAMES[tier] },
+      plan: status.plan.name,
       messages: claim?.messages ?? status.messages,
       continuation,
     };

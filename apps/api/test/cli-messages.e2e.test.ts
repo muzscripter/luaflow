@@ -6,8 +6,11 @@ import { call, createOrg, signup, startTestApp, type Client, type TestApp } from
 let t: TestApp;
 beforeAll(async () => {
   // Hosted chat on Free with a small allowance, so the test reaches the limit quickly. The
-  // production default has no hosted chat on Free (beta testers and Pro and up only).
-  t = await startTestApp({ AI_PLAN_TERMS: '{"FREE":{"cliChat":true,"cliMessages":2}}' });
+  // production default has no hosted chat or hosted AI on Free (beta testers and Pro and up only).
+  t = await startTestApp({
+    AI_PLAN_TERMS:
+      '{"FREE":{"cliChat":true,"cliMessages":2,"monthlyCredits":200,"hostedTiers":["lite"]}}',
+  });
 });
 afterAll(async () => {
   await t.close();

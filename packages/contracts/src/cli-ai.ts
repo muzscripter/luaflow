@@ -1,6 +1,36 @@
 import { z } from 'zod';
 import { BILLING_PLANS } from './billing.js';
 
+// ───────────── Hosted model tiers ─────────────
+
+/**
+ * shipLua's own names for its hosted models, so plans and screens never depend on a provider's
+ * model names. Which model sits in each tier is server configuration (AI_MODEL_TIERS); renaming
+ * a tier is this one table.
+ */
+export const HOSTED_TIERS = ['lite', 'plus', 'max'] as const;
+export const HostedTierSchema = z.enum(HOSTED_TIERS);
+export type HostedTier = z.infer<typeof HostedTierSchema>;
+/** Shown wherever hosted AI is refused because the plan has no shipLua tier (Individual today). */
+export const NO_HOSTED_AI_MESSAGE = 'Your plan has no shipLua AI. Use your own key or upgrade.';
+
+/** The access a studio has to shipLua-hosted AI: its plan's tiers, or every tier when exempt. */
+export interface HostedAiAccess {
+  tiers: readonly HostedTier[];
+  /** Staff studios and beta testers keep every model on any plan. */
+  unrestricted: boolean;
+}
+
+export function hasHostedAi(access: HostedAiAccess): boolean {
+  return access.unrestricted || access.tiers.length > 0;
+}
+
+export const HOSTED_TIER_NAMES: Record<HostedTier, string> = {
+  lite: 'shipLua Lite',
+  plus: 'shipLua Plus',
+  max: 'shipLua Max',
+};
+
 // ───────────── shiplua chat and the AI mode (CLI and dashboard) ─────────────
 
 /** credits: the shipLua server runs the model with its own keys. own: the member's key or AI CLI. */
@@ -110,6 +140,9 @@ export interface CliChatResponseDto {
   model: string;
   usage: { inputTokens: number; outputTokens: number };
   credits: { used: number; available: number };
+  /** The tier the turn ran on, e.g. "shipLua Lite", and the studio's plan name. */
+  tier: { id: HostedTier; name: string };
+  plan: string;
   /** Hosted chat messages after this turn. */
   messages: CliMessagesDto;
   /** Send back with the tool results so they continue this message instead of counting anew. */

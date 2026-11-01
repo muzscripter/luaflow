@@ -69,7 +69,7 @@ describe('buildPublicCatalog', () => {
       buildPublicCatalog().plans.map((plan) => [plan.id, plan.keyLimits]),
     );
     expect(rows).toEqual({
-      FREE: ['1 game, 1 studio', '200 AI credits a month', 'Top 3 Market opportunities'],
+      FREE: ['1 game, 1 studio', 'AI with your own key', 'Top 3 Market opportunities'],
       CREATOR: [
         '5 games across up to 3 studios',
         '1,000 AI credits a month',
@@ -158,6 +158,7 @@ describe('buildPublicCatalog', () => {
       STUDIO: true,
       STUDIO_PRO: true,
     });
+    expect(rows.credits?.FREE).toBe(false);
     expect(rows.setup_credit?.CREATOR).toBe(false);
     // Each paid plan's highlights are only what it adds, never "Everything in …".
     for (const plan of PLANS) {

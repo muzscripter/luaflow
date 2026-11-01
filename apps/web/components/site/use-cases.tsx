@@ -93,8 +93,8 @@ export function UseCases() {
             the fix. Like having a LiveOps team, without hiring one.
           </p>
           <p className="mx-auto mt-3 max-w-[52ch] text-[15px] text-fg-3">
-            Easy to use, even if you have never done analytics or LiveOps. Start with a free
-            account: 200 AI credits a month, and you don&rsquo;t need to connect a game first.
+            Easy to use, even if you have never done analytics or LiveOps. Start with a free account
+            and your own AI key, and you don&rsquo;t need to connect a game first.
           </p>
         </div>
         <div className="site-reveal">
