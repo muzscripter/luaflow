@@ -77,7 +77,7 @@ export function pickChoice(input: {
 }): Promise<number | null> {
   const { keys, out, choices, paint, margin = '' } = input;
   let selected = 0;
-  const hint = paint.dim(`  ↑/↓ to move · 1-${choices.length} or Enter to choose · Esc for No`);
+  const hint = paint.dim(`  ↑/↓ to move · 1-${choices.length} or Enter to choose · Esc skips`);
   const lines = () =>
     [...choiceLines(choices, selected, paint), hint].map((line) =>
       clip(`${margin}${line}`, input.width()),

@@ -1,5 +1,11 @@
 import { renderMarkdown, toolPicture } from './render.js';
+import { makeAlerts } from './alerts.js';
+import { doctorText, runDoctor, type DoctorDeps } from './doctor.js';
+import { addHistory, fromInput, NEWLINE_MARK, readHistory, searchHistory } from './history.js';
 import { pickChoice } from './menu.js';
+import { addNote, findNotes, notesPrompt, NOTES_FILE } from './project-notes.js';
+import { restartSelf } from './restart.js';
+import { SessionCost } from './session-cost.js';
 import { CLEAR_SCREEN, LiveArea, OPEN_SCREEN, Transcript, type Entry } from './screen.js';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
@@ -82,6 +88,8 @@ export async function aiCommand(remote: Remote, sub?: string, arg?: string): Pro
 export interface ChatBridge {
   tools(): Promise<LocalTool[]>;
   release(): Promise<void>;
+  /** For /doctor: the plugin bridge and Roblox Studio MCP as they are now. */
+  health?(): Pick<DoctorDeps, 'bridge' | 'studioMcp' | 'sdk'>;
 }
 
 /** Hands the terminal to the member's own AI CLI, with shipLua tools offered over MCP. */
@@ -110,9 +118,22 @@ export interface ChatView {
   self?: string;
   /** The newest CLI version known, for the update prompt. */
   latest?: string;
+  /** The arguments this run started with, to start the new version the same way. */
+  args?: string[];
+  /** `shiplua -c`: pick up the last conversation without asking. */
+  continueLast?: boolean;
 }
 
 const plainView: ChatView = { fancy: false, width: () => 80 };
+
+/** The last conversation is offered on start when it is this recent. */
+const RESUME_WITHIN_MS = 12 * 60 * 60 * 1000;
+
+/** "5 min ago", "3 h ago". */
+export function timeAgo(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  return minutes < 60 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago`;
+}
 
 /**
  * `shiplua chat [question]`: a terminal agent for the member's game. Runs on shipLua credits or
@@ -132,7 +153,15 @@ export async function chatCommand(
   const paint = makePaint(view.fancy && view.colour !== false);
   const status = await remote.aiStatus();
   const rl = interactive
-    ? createInterface({ input: process.stdin, output: process.stdout, completer })
+    ? createInterface({
+        input: process.stdin,
+        output: process.stdout,
+        completer,
+        // ↑/↓ and Ctrl+R reach back into earlier sessions too.
+        history: readHistory(config.home),
+        historySize: 200,
+        removeHistoryDuplicates: true,
+      })
     : null;
   const cleanups: (() => void)[] = [];
   try {
@@ -261,7 +290,7 @@ async function chatLoop(input: {
       say(line);
     }
     if (rl && view.latest && view.self) {
-      await offerUpdate({
+      const updated = await offerUpdate({
         config,
         remote,
         latest: view.latest,
@@ -285,6 +314,15 @@ async function chatLoop(input: {
         record: (line) => transcript.add(line),
         margin: currentMargin(),
       });
+      if (updated === 'updated') {
+        // Start the new version in this terminal, the same way this one started.
+        say(paint.dim('Restarting on the new version…'));
+        for (const cleanup of input.cleanups.splice(0)) cleanup();
+        setRecorder(null);
+        setWrap(null);
+        rl.close();
+        return restartSelf(view.self, view.args ?? []);
+      }
     }
   }
   if (!status.access.allowed) {
@@ -329,10 +367,29 @@ async function chatLoop(input: {
     void watching(remote).then((value) => {
       watch = value;
     });
-    say(paint.dim(`${tools.length} tools ready · / for commands · Ctrl+C stops a reply\n`));
+    say(
+      paint.dim(
+        `${tools.length} tools ready · / for commands · @ to name a script · Ctrl+C stops a reply`,
+      ),
+    );
   } else {
     say(`shipLua chat · ${backend.label} · ${tools.length} tools. Type /exit to leave.`);
   }
+
+  // SHIPLUA.md: the person's notes for this game, sent with each new conversation.
+  let notes = findNotes(process.cwd());
+  if (view.fancy) {
+    say(
+      notes
+        ? paint.dim(
+            `Using ${NOTES_FILE} (${notes.lines} lines${notes.truncated ? ', cut to 8,000 characters' : ''}) · /memory shows it\n`,
+          )
+        : paint.dim(`No ${NOTES_FILE} here · /memory add <note> starts one\n`),
+    );
+  }
+  const alerts = makeAlerts(process.stdout, view.fancy);
+  const cost = new SessionCost();
+  let history = readHistory(config.home);
 
   const undo = new UndoStack();
   let planOnly = false;
@@ -375,13 +432,18 @@ async function chatLoop(input: {
     const line = rl.line;
     const width = view.width();
     const menuOpen = line.startsWith('/') && !line.includes(' ');
-    process.stdout.write(
-      belowPrompt(
-        bottom(width, menuOpen ? menuLines(line, paint, width) : []),
-        rl.getCursorPos().cols,
-        width,
-      ),
-    );
+    const extra = search
+      ? [
+          `${currentMargin()}${paint.dim(
+            search.matches.length === 0
+              ? `history search "${search.query}": no match · Esc goes back`
+              : `history search "${search.query}" ${search.index + 1}/${search.matches.length} · Ctrl+R older · Esc goes back`,
+          )}`,
+        ]
+      : menuOpen
+        ? menuLines(line, paint, width)
+        : [];
+    process.stdout.write(belowPrompt(bottom(width, extra), rl.getCursorPos().cols, width));
   };
   // The whole screen at the bottom (prompt box, live area) once they exist.
   screenTail = () => {
@@ -397,6 +459,75 @@ async function chatLoop(input: {
     }
     return false;
   };
+  // Ctrl+R at the prompt: steps back through earlier prompts that contain what was typed.
+  let search: { query: string; matches: string[]; index: number; original: string } | null = null;
+  const setLine = (text: string) => {
+    if (!rl) return;
+    rl.write(null, { ctrl: true, name: 'e' });
+    rl.write(null, { ctrl: true, name: 'u' });
+    if (text) rl.write(text);
+  };
+  // Pasted text keeps its line breaks (shown as ↵) instead of sending each line; so does a line
+  // ending in "\" followed by Enter. Ctrl+R is handled here too. Everything else goes to readline.
+  let pasting = false;
+  const readlineKeys = process.stdin.listeners('keypress') as ((...args: unknown[]) => void)[];
+  const keyFilter = (text: unknown, key: { name?: string; ctrl?: boolean } | undefined) => {
+    const forward = () => {
+      for (const listener of readlineKeys) listener(text, key);
+    };
+    const name = key?.name;
+    if (name === 'paste-start' || name === 'paste-end') {
+      pasting = name === 'paste-start';
+      return;
+    }
+    if (!atPrompt || !rl) return forward();
+    if (name === 'return' || name === 'enter') {
+      if (pasting) {
+        rl.write(` ${NEWLINE_MARK} `);
+        return;
+      }
+      if (rl.line.endsWith('\\') && rl.cursor === rl.line.length) {
+        rl.write(null, { name: 'backspace' });
+        rl.write(` ${NEWLINE_MARK} `);
+        return;
+      }
+    }
+    if (key?.ctrl && name === 'r') {
+      if (!search) {
+        const query = rl.line;
+        search = {
+          query,
+          matches: searchHistory(history, query).filter((item) => item !== query),
+          index: 0,
+          original: query,
+        };
+      } else if (search.matches.length > 0) {
+        search.index = (search.index + 1) % search.matches.length;
+      }
+      const found = search.matches[search.index];
+      if (found !== undefined) setLine(found);
+      return;
+    }
+    if (search && name === 'escape') {
+      const original = search.original;
+      search = null;
+      setLine(original);
+      return;
+    }
+    search = null;
+    return forward();
+  };
+  if (view.fancy && rl) {
+    for (const listener of readlineKeys) process.stdin.off('keypress', listener);
+    process.stdin.on('keypress', keyFilter);
+    // Bracketed paste: the terminal marks pasted text so line breaks inside it don't send it.
+    process.stdout.write('\x1b[?2004h');
+    input.cleanups.push(() => {
+      process.stdout.write('\x1b[?2004l');
+      process.stdin.off('keypress', keyFilter);
+      for (const listener of readlineKeys) process.stdin.on('keypress', listener);
+    });
+  }
   // Always redrawn: readline wipes what is under the line when it refreshes it (backspace).
   const onKey = () =>
     setImmediate(() => {
@@ -413,7 +544,10 @@ async function chatLoop(input: {
       const pending = ask(prompt, waiting.signal, false);
       if (view.fancy) drawBelow();
       atPrompt = true;
-      const text = await pending;
+      const typed = await pending;
+      search = null;
+      if (typed.trim()) history = addHistory(config.home, history, typed);
+      const text = typed;
       if (view.fancy) {
         // The box goes; the message stays as a grey block, with a blank line before the reply.
         // Measured at the width now: the window may have changed while the person typed.
@@ -427,7 +561,7 @@ async function chatLoop(input: {
           transcript.add('');
         }
       }
-      return text;
+      return fromInput(text);
     } catch {
       if (view.fancy) process.stdout.write(`\r${clearBelow}`);
       return null;
@@ -449,12 +583,15 @@ async function chatLoop(input: {
   let ticker: NodeJS.Timeout | null = null;
   let frame = 0;
   let startedAt = Date.now();
+  // Credits this reply has used so far, from each model turn (shown while it works).
+  let replyCredits = 0;
   const spinLine = () => {
     const mark = paint.accent(SPINNER[frame++ % SPINNER.length] ?? '·');
     const secs = Math.floor((Date.now() - startedAt) / 1000);
+    const spent = replyCredits > 0 && counted ? ` · ${replyCredits} credits so far` : '';
     if (!spin) {
       return withMargin(
-        `${mark} ${paint.warn('Working…')} ${paint.dim(`(${secs}s · Ctrl+C stops)`)}`,
+        `${mark} ${paint.warn('Working…')} ${paint.dim(`(${secs}s${spent} · Ctrl+C stops)`)}`,
       );
     }
     const [source, name, detail] = spin.label;
@@ -462,6 +599,7 @@ async function chatLoop(input: {
   };
   const startWorking = () => {
     if (!view.fancy) return;
+    alerts.set('working');
     startedAt = Date.now();
     live.start();
     live.setSpinner(spinLine());
@@ -507,6 +645,7 @@ async function chatLoop(input: {
     for (const line of previewLines(preview, paint)) say(line);
     if (!rl) return 'skip';
     const question = approvalQuestion(preview.source, paint, preview.undoable !== false);
+    if (view.fancy) alerts.set('waiting');
     asking = question;
     let answer: string;
     try {
@@ -687,12 +826,107 @@ async function chatLoop(input: {
           sessionId = newSessionId();
           say(paint.dim('New conversation.'));
           break;
+        case '/cost':
+          for (const line of cost.lines()) say(line);
+          break;
+        case '/doctor': {
+          const health = bridge.health?.();
+          const lines = await runDoctor({
+            signedIn: async () => {
+              const now = await remote.aiStatus();
+              return {
+                plan: now.plan.name,
+                allowed: now.access.allowed,
+                reason: now.access.reason,
+              };
+            },
+            latest: async () => (await remote.versions()).cli.version,
+            bridge: health?.bridge ?? (() => null),
+            studioMcp: health?.studioMcp ?? (() => null),
+            sdk: health?.sdk ?? (() => ({ found: false, detail: 'not checked' })),
+          });
+          for (const line of doctorText(lines, paint)) say(line);
+          break;
+        }
+        case '/memory': {
+          const [verb, ...rest] = arg.split(/\s+/);
+          const text = rest.join(' ').trim();
+          if (verb === 'add' && text) {
+            const path = addNote(process.cwd(), text, notes);
+            notes = findNotes(process.cwd());
+            // Applies now too, not only from the next conversation.
+            messages.push(
+              {
+                role: 'user',
+                content: [{ type: 'text', text: `New note for this game: ${text}` }],
+              },
+              { role: 'assistant', content: [{ type: 'text', text: 'Noted.' }] },
+            );
+            say(`${paint.ok('✓')} Added to ${path}`);
+            break;
+          }
+          if (!notes) {
+            say(`No ${NOTES_FILE} in this folder or above it.`);
+            say(
+              paint.dim(
+                `  /memory add <note> starts one, e.g. /memory add never rename DataStore keys`,
+              ),
+            );
+            break;
+          }
+          say(`${paint.strong(notes.path)} ${paint.dim(`· ${notes.lines} lines`)}`);
+          for (const line of notes.text.split('\n').slice(0, 30)) say(`  ${paint.dim(line)}`);
+          if (notes.lines > 30) say(paint.dim(`  … ${notes.lines - 30} more lines`));
+          break;
+        }
+        case '/alerts':
+          alerts.enabled = arg === 'on' ? true : arg === 'off' ? false : !alerts.enabled;
+          say(
+            alerts.enabled
+              ? `${paint.ok('●')} Alerts on: a bell when a long reply ends or a change waits for you.`
+              : `${paint.dim('●')} Alerts off. The window title still says what shipLua is doing.`,
+          );
+          break;
       }
     } catch (error) {
       warn(error instanceof Error ? error.message : String(error));
     }
     return 'done';
   };
+
+  // Pick up where the person left off: asked when the last conversation is recent, or at once
+  // with `shiplua -c`.
+  if (rl && view.fancy && !input.question) {
+    const last = listSessions(config.home, 1)[0];
+    const age = last ? Date.now() - Date.parse(last.updatedAt) : Infinity;
+    let resume = view.continueLast === true && last !== undefined;
+    if (view.continueLast && !last) say(paint.dim('No earlier conversation on this computer.'));
+    if (!resume && last && age < RESUME_WITHIN_MS) {
+      say(
+        `${paint.accent('●')} Last time: "${last.title}" ${paint.dim(`· ${timeAgo(age)} · ${last.turns} ${last.turns === 1 ? 'question' : 'questions'}`)}`,
+      );
+      const picked = await pickChoice({
+        keys: process.stdin,
+        out: process.stdout,
+        choices: [{ label: 'Continue it' }, { label: 'Start a new conversation' }],
+        paint,
+        width: view.width,
+        margin: currentMargin(),
+        record: (line) => transcript.add(line),
+        register: (fresh) => {
+          menuFresh = fresh;
+        },
+      });
+      resume = picked === 0;
+      say('');
+    }
+    const loaded = resume && last ? loadSession(config.home, last.id) : null;
+    if (loaded) {
+      messages.push(...loaded.messages);
+      sessionId = loaded.id;
+      say(`${paint.ok('✓')} Continuing "${loaded.title}" (${loaded.turns} questions).\n`);
+    }
+  }
 
   let next = input.question;
   try {
@@ -742,7 +976,17 @@ async function chatLoop(input: {
       // Where this run started: a failed run rolls back to here, so a half-finished tool
       // exchange (tool_use without its results) never reaches the next turn.
       const boundary = messages.length;
-      messages.push({ role: 'user', content: [{ type: 'text', text: next }] });
+      // A new conversation starts with the person's SHIPLUA.md notes.
+      const firstOfConversation = messages.length === 0;
+      messages.push({
+        role: 'user',
+        content: [
+          ...(firstOfConversation && notes
+            ? [{ type: 'text' as const, text: notesPrompt(notes) }]
+            : []),
+          { type: 'text', text: next },
+        ],
+      });
       next = undefined;
       running = new AbortController();
       const signal = running.signal;
@@ -766,6 +1010,9 @@ async function chatLoop(input: {
                 .join('\n')}\n`,
           );
         };
+        const replyStartedAt = Date.now();
+        const creditsBefore = credits.available;
+        replyCredits = 0;
         startWorking();
         const run = await runAgent(backend, tools, messages, onText, onTool, signal, {
           ...(rl ? { gate } : {}),
@@ -773,12 +1020,19 @@ async function chatLoop(input: {
           planOnly,
           onResult,
           onValue,
+          onTurn: (turn) => {
+            if (turn.creditsLeft !== null) {
+              replyCredits = Math.max(0, creditsBefore - turn.creditsLeft);
+            }
+          },
         });
         stopWorking();
+        const tookMs = Date.now() - replyStartedAt;
+        const used = run.creditsLeft === null ? null : Math.max(0, creditsBefore - run.creditsLeft);
+        cost.add({ tokens: run.tokens, creditsUsed: used, ms: tookMs, counted: run.counted });
+        if (view.fancy) alerts.set('done', tookMs);
         if (view.fancy) {
-          const used =
-            run.creditsLeft === null ? null : Math.max(0, credits.available - run.creditsLeft);
-          const took = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+          const took = Math.max(1, Math.round(tookMs / 1000));
           const doneAt = new Date().toLocaleTimeString('en-US', {
             hour: 'numeric',
             minute: '2-digit',
