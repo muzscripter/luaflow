@@ -197,9 +197,7 @@ export function DataTable<T extends RowData>({
         c.columnDef.meta?.label ??
         (typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id),
     );
-    const body = table
-      .getPrePaginatedRowModel()
-      .rows.map((r) => cols.map((c) => r.getValue(c.id)));
+    const body = table.getPrePaginatedRowModel().rows.map((r) => cols.map((c) => r.getValue(c.id)));
     downloadText(`${id}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(header, body));
   };
 
