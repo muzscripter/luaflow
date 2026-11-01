@@ -93,6 +93,14 @@ describe('experimentation API', () => {
     const segmentId = created.json<{ segment: { id: string } }>().segment.id;
     const snapshot = await call(t, owner, 'POST', `${base}/segments/${segmentId}/snapshots`);
     expect(snapshot.json<{ snapshot: { size: number } }>().snapshot.size).toBe(1);
+    const size = await call(t, owner, 'GET', `${base}/segments/${segmentId}/size`);
+    expect(size.statusCode, size.body).toBe(200);
+    expect(size.json()).toMatchObject({ size: 1, activePlayers: 2, share: 0.5, cached: true });
+    const recount = await call(t, owner, 'GET', `${base}/segments/${segmentId}/size?refresh=1`);
+    expect(recount.json()).toMatchObject({ size: 1, cached: false });
+    expect(
+      (await call(t, owner, 'GET', `${base}/segments/${segmentId}/size?refresh=yes`)).statusCode,
+    ).toBe(400);
     const list = await call(t, owner, 'GET', `${base}/segments`);
     expect(list.json<{ items: { id: string; lastSize: number }[] }>().items).toEqual([
       expect.objectContaining({ id: segmentId, lastSize: 1 }),
@@ -225,6 +233,7 @@ describe('experimentation API', () => {
     for (const [method, url] of [
       ['GET', `${a.base}/segments`],
       ['GET', `${a.base}/segments/${segmentId}`],
+      ['GET', `${a.base}/segments/${segmentId}/size`],
       ['GET', `${a.base}/experiments/${experimentId}/results`],
       ['GET', `${a.base}/configs/${configId}`],
     ] as const) {
@@ -266,6 +275,9 @@ describe('experimentation API', () => {
     expect(own.json<{ estimatedDays: number | null }>().estimatedDays).toBeNull();
     // B's own experience with A's ids.
     expect((await call(t, b.owner, 'GET', `${b.base}/segments/${segmentId}`)).statusCode).toBe(404);
+    expect((await call(t, b.owner, 'GET', `${b.base}/segments/${segmentId}/size`)).statusCode).toBe(
+      404,
+    );
     expect(
       (await call(t, b.owner, 'GET', `${b.base}/experiments/${experimentId}`)).statusCode,
     ).toBe(404);

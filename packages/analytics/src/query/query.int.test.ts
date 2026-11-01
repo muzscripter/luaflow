@@ -425,6 +425,45 @@ describe('analytics queries', () => {
       }),
     );
     expect(prefix.groups[0]?.steps.map((s) => s.users)).toEqual([3, 3]);
+
+    // Cohorts by the day step 1 happened: two players on the 10th, one on the 11th.
+    const cohorts = await service.funnel(
+      ctx,
+      projectId,
+      FunnelQuerySchema.parse({
+        from: '2026-10-10',
+        to: '2026-10-12',
+        split: 'start_day',
+        definition: {
+          steps: [
+            { category: 'funnel', name: 'Tutorial:Start' },
+            { category: 'funnel', name: 'Tutorial:Step1' },
+          ],
+        },
+      }),
+    );
+    expect(cohorts.groups.map((g) => [g.key, g.steps.map((s) => s.users)])).toEqual([
+      ['all', [3, 2]],
+      ['2026-10-10', [2, 2]],
+      ['2026-10-11', [1, 0]],
+    ]);
+    const weeks = await service.funnel(
+      ctx,
+      projectId,
+      FunnelQuerySchema.parse({
+        from: '2026-10-10',
+        to: '2026-10-12',
+        split: 'start_week',
+        definition: {
+          steps: [
+            { category: 'funnel', name: 'Tutorial:Start' },
+            { category: 'funnel', name: 'Tutorial:Step1' },
+          ],
+        },
+      }),
+    );
+    // The 10th is a Saturday (week of the 5th); the 11th a Sunday, same week.
+    expect(weeks.groups.map((g) => g.label)).toEqual(['All players', 'Week of 2026-10-05']);
   });
 
   it('computes retention cohorts and attaches Roblox retention', async () => {
@@ -582,6 +621,70 @@ describe('saved analyses and dashboards', () => {
     expect(await code(saved.remove(viewer, projectId, shared.id))).toBe('forbidden');
     await saved.remove(analyst, projectId, mine.id);
     expect((await saved.list(analyst, projectId)).map((s) => s.id)).not.toContain(mine.id);
+  });
+
+  it('reports created, receiving and active states for saved funnels', async () => {
+    const { ctx, projectId } = await workspace();
+    const orgId = ctx.org.id;
+    const funnel = (a: string, b: string) => ({
+      steps: [
+        { category: 'funnel' as const, name: a },
+        { category: 'funnel' as const, name: b },
+      ],
+      windowHours: 24,
+      ordered: true,
+    });
+    const make = (name: string, a: string, b: string) =>
+      saved.create(ctx, projectId, {
+        kind: 'FUNNEL',
+        name,
+        definition: funnel(a, b),
+        visibility: 'STUDIO',
+      });
+    const created = await make('Nothing yet', 'Quest:Start', 'Quest:Done');
+    const receiving = await make('Some', 'Shop:Open', 'Shop:Buy');
+    const active = await make('Busy', 'Obby:Start', 'Obby:*');
+    const recent = new Date(Date.now() - 60 * 60_000);
+    const live = (name: string, n: number) =>
+      Array.from({ length: n }, () => ({
+        id: uuidv7(),
+        orgId,
+        projectId,
+        environment: 'LIVE' as const,
+        eventKey: randomUUID(),
+        category: 'funnel',
+        name,
+        playerKey: key(),
+        occurredAt: recent,
+      }));
+    await withTenant(db, orgId, (tx) =>
+      tx.analyticsEvent.createMany({
+        data: [
+          ...live('Shop:Open', 3),
+          ...live('Obby:Start', 60),
+          ...live('Obby:End', 2),
+          // TEST traffic and events older than a week never count.
+          ...live('Quest:Start', 5).map((e) => ({ ...e, environment: 'TEST' as const })),
+          ...live('Quest:Done', 5).map((e) => ({
+            ...e,
+            occurredAt: new Date(Date.now() - 9 * 86_400_000),
+          })),
+        ],
+      }),
+    );
+    const states = new Map(
+      (await saved.funnelStatuses(ctx, projectId)).map((s) => [s.analysisId, s]),
+    );
+    expect(states.get(created.id)).toMatchObject({
+      state: 'created',
+      stepEvents: [0, 0],
+      lastEventAt: null,
+    });
+    expect(states.get(receiving.id)).toMatchObject({ state: 'receiving', stepEvents: [3, 0] });
+    expect(states.get(active.id)).toMatchObject({ state: 'active', stepEvents: [50, 50] });
+    expect(states.get(active.id)?.lastEventAt).toBe(recent.toISOString());
+    // Another studio never sees these funnels.
+    expect(await code(saved.funnelStatuses(other.ctx, projectId))).toBe('not_found');
   });
 
   it('lists read-only built-in dashboards next to custom ones', async () => {

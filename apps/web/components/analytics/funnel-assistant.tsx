@@ -4,8 +4,8 @@ import { draftFunnel, type FunnelDefinition, type FunnelDraftDto } from '@luaflo
 import { Sparkles } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { CopyBlock } from '@/components/ui/copy-field';
 import { Textarea } from '@/components/ui/field';
+import { FunnelPlacement } from './funnel-placement';
 
 /**
  * Drafts a funnel and the Luau that tracks it from a description. The draft is rules in the
@@ -34,8 +34,6 @@ export function FunnelAssistant({
     setError(null);
     setDraft(draftFunnel(text, projectId));
   }
-
-  const mcpCommand = draft ? `draft_funnel\n${JSON.stringify(draft.mcp.arguments, null, 2)}` : '';
 
   return (
     <section className="rounded-lg bg-surface hairline shadow-panel" aria-label="Funnel assistant">
@@ -73,29 +71,12 @@ export function FunnelAssistant({
             <p className="text-sm text-fg-2">{draft.summary}</p>
             <p className="text-xs text-fg-3">
               Drafted from your description. shipLua did not call a model and did not read the
-              place. Apply it here, or hand the prompt to your coding agent to place the calls.
+              place. Use the steps here, then let your AI tool add the tracking calls.
             </p>
             <Button type="button" variant="primary" onClick={() => onApply(draft.definition)}>
               Use these steps
             </Button>
-            <div>
-              <p className="mb-1 text-xs font-medium text-fg-2">Luau</p>
-              <CopyBlock value={draft.luau} label="Luau" />
-            </div>
-            <div>
-              <p className="mb-1 text-xs font-medium text-fg-2">Task prompt</p>
-              <CopyBlock value={draft.handoffPrompt} label="task prompt" />
-            </div>
-            <div>
-              <p className="mb-1 text-xs font-medium text-fg-2">
-                MCP tool <span className="font-mono">draft_funnel</span>
-                <span className="font-normal text-fg-3">
-                  {' '}
-                  — or the prompt <span className="font-mono">instrument_funnel</span>
-                </span>
-              </p>
-              <CopyBlock value={mcpCommand} label="MCP command" />
-            </div>
+            <FunnelPlacement projectId={projectId} luau={draft.luau} prompt={draft.handoffPrompt} />
           </div>
         ) : null}
       </div>

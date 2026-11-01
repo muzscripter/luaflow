@@ -123,15 +123,20 @@ function compileEvent(
   const nameMatch = node.name.endsWith(':*')
     ? Prisma.sql`e.name LIKE ${`${escapeLike(node.name.slice(0, -1))}%`} ESCAPE '\\'`
     : Prisma.sql`e.name = ${node.name}`;
-  // Count at most minCount rows: enough to decide, and cheap for heavy players.
-  const count = Prisma.sql`(SELECT COUNT(*) FROM (
-    SELECT 1 FROM analytics_events e
+  const hits = Prisma.sql`SELECT 1 FROM analytics_events e
     WHERE e.org_id = ${scope.orgId}::uuid AND e.project_id = ${scope.projectId}::uuid
       AND e.environment = 'LIVE' AND e.player_key = p.player_key
       AND e.category = ${node.category} AND ${nameMatch}
-      AND e.occurred_at >= ${since}::timestamptz AND e.occurred_at <= ${scope.now}::timestamptz
-    LIMIT ${node.minCount}::int
-  ) hits)`;
+      AND e.occurred_at >= ${since}::timestamptz AND e.occurred_at <= ${scope.now}::timestamptz`;
+  // "At least once" is EXISTS / NOT EXISTS, which Postgres can run as one semi- or anti-join
+  // over the (project, category, name, time) index instead of a lookup per player.
+  if (node.minCount === 1) {
+    return node.operator === 'did'
+      ? Prisma.sql`EXISTS (${hits})`
+      : Prisma.sql`NOT EXISTS (${hits})`;
+  }
+  // Count at most minCount rows: enough to decide, and cheap for heavy players.
+  const count = Prisma.sql`(SELECT COUNT(*) FROM (${hits} LIMIT ${node.minCount}::int) hits)`;
   return node.operator === 'did'
     ? Prisma.sql`${count} >= ${node.minCount}::int`
     : Prisma.sql`${count} < ${node.minCount}::int`;

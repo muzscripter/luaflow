@@ -24,9 +24,10 @@ export default function SavedFunnelsDocs() {
           you. Someone else’s private funnel does not appear in your list.
         </p>
         <p>
-          Open one from <strong>Saved funnel</strong> on the same page. That loads the steps into
-          the builder and runs them on the dates and split you have selected. Saving again stores a
-          new copy. The button is there when your role can save analytics.
+          Saved funnels are listed on <strong>Funnels</strong> with their state. Open one to see its
+          conversion, drop-off and cohorts for the dates you pick. <strong>Edit steps</strong> loads
+          it into the builder; saving again stores a new copy. The button is there when your role
+          can save analytics.
         </p>
       </Prose>
     </>
