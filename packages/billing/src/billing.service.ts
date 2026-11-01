@@ -4,6 +4,7 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   CREDIT_PACKS,
+  START_NOW_CONSENT_VERSION,
   type BillingCatalogDto,
   type BillingOverviewDto,
   type CheckoutRequest,
@@ -574,15 +575,22 @@ export class BillingService {
       successUrl: `${base}?checkout=returned`,
       cancelUrl: `${base}?checkout=canceled`,
       ...(input.kind === 'plan' && account.trialUsedAt === null ? { trialDays: TRIAL_DAYS } : {}),
+      startNowConsent: START_NOW_CONSENT_VERSION,
       idempotencyKey: `checkout-${uuidv7()}`,
     });
+    // The append-only audit row is the record of the buyer's "start now" request.
     await this.audit.record({
       orgId,
       actor: { type: 'USER', userId: ctx.membership.userId },
       action: 'billing.checkout_started',
       targetType: 'billing_account',
       targetId: orgId,
-      metadata: { item, mode: stripe.mode },
+      metadata: {
+        item,
+        mode: stripe.mode,
+        checkoutSessionId: session.id,
+        startNowConsent: START_NOW_CONSENT_VERSION,
+      },
       request,
     });
     return { url: session.url };
