@@ -114,6 +114,7 @@ import {
   PlaybookService,
   StoreService,
   GameMemoryService,
+  GameGoalsService,
   type HealthScheduler,
   type InsightsScheduler,
 } from '@luaflow/health';
@@ -187,6 +188,7 @@ import {
   GAME_STORE,
   PLAYBOOK,
   GAME_MEMORY,
+  GAME_GOALS,
   CAMPAIGNS,
   FUNDING,
   ANALYTICS_WEBHOOKS,
@@ -883,6 +885,11 @@ class CoreModule {
           useFactory: (orgs: OrgsService) => new GameMemoryService(deps.db, orgs),
         },
         {
+          provide: GAME_GOALS,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new GameGoalsService(deps.db, orgs),
+        },
+        {
           provide: PLAYBOOK,
           inject: [ORGS, INSIGHTS],
           useFactory: (orgs: OrgsService, insights: InsightsService) =>
@@ -1456,6 +1463,7 @@ class CoreModule {
         GAME_STORE,
         PLAYBOOK,
         GAME_MEMORY,
+        GAME_GOALS,
         CAMPAIGNS,
         FUNDING,
         ANALYTICS_WEBHOOKS,

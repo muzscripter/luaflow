@@ -73,3 +73,22 @@ describe('pickNextStep', () => {
     expect(pickNextStep(ready)).toMatchObject({ id: 'all-good', slug: 'updates' });
   });
 });
+
+describe('goal at risk', () => {
+  it('comes before the scorecard once the game has players', () => {
+    const step = pickNextStep({
+      universeLinked: true,
+      analytics: 'connected',
+      hasData: true,
+      refreshing: false,
+      dau: 500,
+      scorecard: [],
+      sdkLive: true,
+      goalAtRisk: 'Daily players 800 by Dec 30. At the current pace, about 520.',
+    });
+    expect(step).toMatchObject({ id: 'goal-at-risk', slug: '', tone: 'watch' });
+    expect(step.text).toBe(
+      'Goal at risk: Daily players 800 by Dec 30. At the current pace, about 520.',
+    );
+  });
+});

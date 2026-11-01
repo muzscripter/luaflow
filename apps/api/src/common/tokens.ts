@@ -33,6 +33,7 @@ export const INSIGHTS = Symbol('INSIGHTS');
 export const GAME_STORE = Symbol('GAME_STORE');
 export const PLAYBOOK = Symbol('PLAYBOOK');
 export const GAME_MEMORY = Symbol('GAME_MEMORY');
+export const GAME_GOALS = Symbol('GAME_GOALS');
 export const CAMPAIGNS = Symbol('CAMPAIGNS');
 export const FUNDING = Symbol('FUNDING');
 export const ANALYTICS_WEBHOOKS = Symbol('ANALYTICS_WEBHOOKS');

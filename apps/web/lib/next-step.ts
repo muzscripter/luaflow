@@ -30,6 +30,8 @@ export interface NextStepInput {
   scorecard: ScoreRow[];
   /** Whether the shipLua SDK has sent a live event. Null when unknown. */
   sdkLive: boolean | null;
+  /** The first saved goal the current pace misses, in plain words, or null. */
+  goalAtRisk?: string | null;
 }
 
 const SMALL = 50;
@@ -94,6 +96,15 @@ export function pickNextStep(input: NextStepInput): NextStep {
       text: `Only about ${players(input.dau)} a day. Get to ${SMALL}+ so the numbers mean something: playtest with friends, then try a small ad.`,
       slug: 'launch',
       action: 'Open Launch prep',
+      tone: 'watch',
+    };
+  }
+  if (input.goalAtRisk) {
+    return {
+      id: 'goal-at-risk',
+      text: `Goal at risk: ${input.goalAtRisk}`,
+      slug: '',
+      action: 'See goals',
       tone: 'watch',
     };
   }
