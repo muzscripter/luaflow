@@ -91,6 +91,7 @@ describe('shiplua chat and the AI mode', () => {
     expect((await cli(betaSecret, 'POST', 'chat', question)).statusCode).toBe(200);
 
     const staff = await signup(t, STAFF_EMAIL);
+    await t.db.user.update({ where: { id: staff.userId }, data: { emailVerifiedAt: new Date() } });
     const staffOrg = await createOrg(t, staff);
     const staffSecret = await newToken(staff, staffOrg);
     const staffStatus = await cli(staffSecret, 'GET', 'ai');
