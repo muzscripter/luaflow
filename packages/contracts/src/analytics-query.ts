@@ -550,3 +550,32 @@ export function chartQuery(chart: ShowChart, drawnAt: Date): AnalyticsQuery {
     environment: 'LIVE',
   };
 }
+
+// ───────────── First 10 minutes ─────────────
+
+export const FirstMinutesQuerySchema = z.object({ from: Day, to: Day }).strict();
+export type FirstMinutesQuery = z.infer<typeof FirstMinutesQuerySchema>;
+
+export const FirstMinutesStepSchema = z.object({
+  label: z.string(),
+  /** New players who reached this step on the most common path. */
+  players: z.number().int(),
+  /** Of those, how many did nothing tracked after it in their first 10 minutes. */
+  leftHere: z.number().int(),
+});
+
+export const FirstMinutesResultSchema = z.object({
+  /** New players (first seen in the range) whose first 10 minutes were read. */
+  players: z.number().int(),
+  /** True when only the first players were read, to keep the query fast. */
+  sampled: z.boolean(),
+  /** The most common path, step by step, with the drop at each step. */
+  steps: z.array(FirstMinutesStepSchema),
+  /** The top full paths and how many players took each. */
+  paths: z.array(z.object({ steps: z.array(z.string()), players: z.number().int() })),
+  /** Median distinct steps a new player's first 10 minutes shows. */
+  medianSteps: z.number(),
+  /** Too few tracked events to read paths well: suggest events to add. */
+  tooFewEvents: z.boolean(),
+});
+export type FirstMinutesResultDto = z.infer<typeof FirstMinutesResultSchema>;

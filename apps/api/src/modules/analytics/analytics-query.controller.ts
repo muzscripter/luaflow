@@ -12,6 +12,7 @@ import {
   AnomalyParamsSchema,
   DashboardParamsSchema,
   DistributionQuerySchema,
+  FirstMinutesQuerySchema,
   FunnelQuerySchema,
   ProductsQuerySchema,
   ProjectParamsSchema,
@@ -24,6 +25,8 @@ import {
   type DashboardDto,
   type DistributionQuery,
   type DistributionResultDto,
+  type FirstMinutesQuery,
+  type FirstMinutesResultDto,
   type FunnelQuery,
   type FunnelResultDto,
   type FunnelStatusDto,
@@ -147,6 +150,18 @@ export class AnalyticsQueryController {
     @Body(new ZodValidationPipe(FunnelQuerySchema)) body: FunnelQuery,
   ): Promise<FunnelResultDto> {
     return this.analytics.funnel(await this.context(auth, params), params.projectId, body);
+  }
+
+  /** New players' first 10 minutes from SDK events: the common path and where players stop. */
+  @Post('first-minutes')
+  @HttpCode(200)
+  @RouteConfig(QUERY_LIMIT)
+  async firstMinutes(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+    @Body(new ZodValidationPipe(FirstMinutesQuerySchema)) body: FirstMinutesQuery,
+  ): Promise<FirstMinutesResultDto> {
+    return this.analytics.firstMinutes(await this.context(auth, params), params.projectId, body);
   }
 
   /** Created / receiving / active for each saved funnel, from the last week of LIVE events. */
