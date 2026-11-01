@@ -156,7 +156,8 @@ jobs:
   route-smoke:
     needs: changes
     if: needs.changes.outputs.integration == 'true'
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.58 cannot install Chromium's system deps on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
       postgres:
@@ -167,7 +168,7 @@ jobs:
           POSTGRES_DB: luaflow_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U luaflow" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U luaflow -d luaflow_test" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://luaflow_app:luaflow_app@localhost:5432/luaflow_test
       MIGRATION_DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_test
