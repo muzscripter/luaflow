@@ -78,7 +78,7 @@ export const PLANS: readonly PlanDefinition[] = [
     summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
     highlights: [
       '2 free AI code reviews',
-      'Studio plugin, shipLua CLI and shiplua chat with your own AI key',
+      'Studio plugin and the hosted MCP for your own AI tools',
     ],
     limits: {
       maxGames: 1,
