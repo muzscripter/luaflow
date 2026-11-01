@@ -53,6 +53,8 @@ import {
   AccountEmailService,
   AccountErasureService,
   IdentityService,
+  LoginGate,
+  type HumanCheck,
   MfaService,
   PolicyService,
   RobloxSignIn,
@@ -129,6 +131,7 @@ import {
   MailInvitationNotifier,
   MailLoginAlertNotifier,
 } from './adapters/mail-notifiers.js';
+import { TurnstileCheck, turnstileHostnames } from './adapters/turnstile.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
 import { PolicyGuard } from './common/policy.guard.js';
@@ -258,6 +261,8 @@ export interface AppDependencies {
   gameLookup?: GameLookup;
   /** Overrides the "Sign in with …" providers chosen from config (tests). */
   signInProviders?: IdentityProviderPort[];
+  /** Overrides the login human check (tests); null turns it off. */
+  humanCheck?: HumanCheck | null;
   /** Injected in tests to control time. */
   clock?: () => Date;
 }
@@ -547,6 +552,22 @@ class CoreModule {
               signupGate: access,
               policies,
               loginAlerts: new MailLoginAlertNotifier(deps.mailer, deps.config.appUrl),
+              loginGate: new LoginGate(deps.db, {
+                humanCheck:
+                  deps.humanCheck !== undefined
+                    ? deps.humanCheck
+                    : deps.config.loginGate.turnstile
+                      ? new TurnstileCheck(
+                          deps.config.loginGate.turnstile.secretKey,
+                          turnstileHostnames(deps.config.webOrigins, deps.config.appUrl),
+                        )
+                      : null,
+                globalFailures: deps.config.loginGate.globalFailures,
+                emailFailures: deps.config.loginGate.emailFailures,
+                windowMinutes: deps.config.loginGate.windowMinutes,
+                trustedDeviceDays: deps.config.loginGate.trustedDeviceDays,
+                ...(deps.clock ? { clock: deps.clock } : {}),
+              }),
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },

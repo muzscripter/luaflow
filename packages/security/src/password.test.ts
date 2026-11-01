@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
+  configurePasswordHashing,
   hashPassword,
+  passwordHashLoad,
+  PasswordHashBusyError,
   validatePasswordStrength,
   verifyPassword,
   verifyPasswordOrDummy,
@@ -39,5 +42,35 @@ describe('validatePasswordStrength', () => {
 
   it('rejects repetitive passwords', () => {
     expect(validatePasswordStrength('aaaaaaaaaaaaaaab').ok).toBe(false);
+  });
+});
+
+describe('Argon2 concurrency cap', () => {
+  afterEach(() => {
+    configurePasswordHashing({ maxConcurrent: 4, maxQueued: 16, maxWaitMs: 5_000 });
+  });
+
+  it('refuses at once when every slot is busy and the queue is full', async () => {
+    configurePasswordHashing({ maxConcurrent: 1, maxQueued: 1, maxWaitMs: 5_000 });
+    const results = await Promise.allSettled([
+      hashPassword('first long password here'),
+      hashPassword('second long password here'),
+      hashPassword('third long password here'),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'rejected']);
+    const third = results[2];
+    expect(third?.status === 'rejected' && third.reason).toBeInstanceOf(PasswordHashBusyError);
+    expect(passwordHashLoad()).toEqual({ active: 0, queued: 0 });
+  });
+
+  it('gives up on a queued caller after the wait limit', async () => {
+    configurePasswordHashing({ maxConcurrent: 1, maxQueued: 4, maxWaitMs: 1 });
+    const results = await Promise.allSettled([
+      hashPassword('first long password here'),
+      hashPassword('second long password here'),
+    ]);
+    expect(results[0]?.status).toBe('fulfilled');
+    expect(results[1]?.status).toBe('rejected');
+    expect(passwordHashLoad()).toEqual({ active: 0, queued: 0 });
   });
 });

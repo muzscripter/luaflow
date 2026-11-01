@@ -123,6 +123,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           '**Namecheap (Private Email):** hosts our mailboxes and sends our emails, so it receives your email address and the content of emails we send you or you send us.',
           '**Stripe:** payments, if you buy a plan or credits.',
           '**Sentry:** error reports, only when error reporting is turned on.',
+          '**Cloudflare (Turnstile):** when many sign-ins fail, a sign-in from a browser you have not used before may be asked to confirm you are a person. Only then, the login page loads Cloudflare’s check, which receives your IP address and browser signals to tell people from bots, and we send Cloudflare the result token and your IP address to verify it.',
         ),
         p(
           'We may also share information if the law requires it, to protect people or the service from harm, or with a buyer if shipLua is ever sold, who would have to follow this policy.',
@@ -133,7 +134,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Cookies and browser storage',
       blocks: [
         p(
-          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure). Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips, and a random browser id that the app sends with requests so a ban on this browser can be enforced (we keep only a hash of it with your sessions). There are no advertising or tracking cookies and no third-party analytics scripts. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request. The [cookie policy](/cookies) lists each cookie.',
+          'One cookie keeps you signed in (`__Host-lf_session`, HttpOnly and Secure), and one remembers for 90 days that this browser signed in before (`__Host-lf_device`), so it can skip the sign-in human check. Short-lived cookies (15 minutes or less) carry a Roblox sign-in in progress. A theme cookie, kept for a year, remembers light or dark mode so pages open in the right one. Your browser’s local storage remembers small preferences such as theme and dismissed tips, and a random browser id that the app sends with requests so a ban on this browser can be enforced (we keep only a hash of it with your sessions). There are no advertising or tracking cookies and no third-party analytics scripts; the only third-party script is Cloudflare’s sign-in check, loaded only when needed. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request. The [cookie policy](/cookies) lists each cookie.',
         ),
       ],
     },
@@ -207,6 +208,7 @@ export const COOKIE_POLICY: LegalDocument = {
       blocks: [
         ul(
           '**`__Host-lf_session`** (strictly necessary): keeps you signed in. HttpOnly, Secure, first-party. Lasts until you sign out or the session expires.',
+          '**`__Host-lf_device`** (strictly necessary, security): set after you sign in, so this browser can skip the “confirm you are a person” check next time. A random value; we store only its hash with your account. HttpOnly, Secure, first-party. Lasts 90 days, and stops working when you change or reset your password.',
           '**`__Host-lf_oauth`** and **`__Host-lf_signup`** (strictly necessary): carry a Roblox sign-in or sign-up that is in progress, so the reply from Roblox can be checked. HttpOnly, Secure, first-party. Deleted after 15 minutes or less.',
           '**`lf-theme`** (preference): remembers your theme setting (dark unless you change it) so the dashboard opens in it without a flash. First-party, kept for a year, set only when you use the dashboard.',
         ),
@@ -227,7 +229,7 @@ export const COOKIE_POLICY: LegalDocument = {
       heading: 'What we do not use',
       blocks: [
         p(
-          'No advertising cookies, no tracking pixels, no third-party analytics and no cross-site tracking. Fonts are served by shipLua itself. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request but do not get a shipLua cookie.',
+          'No advertising cookies, no tracking pixels, no third-party analytics and no cross-site tracking. Fonts are served by shipLua itself. Game thumbnails load from Roblox’s image servers (rbxcdn.com), which see your IP address like any image request but do not get a shipLua cookie. The one third-party script is Cloudflare Turnstile, loaded on the login page only when a sign-in has to confirm it is a person, to stop automated password guessing; it is used for security, not tracking.',
         ),
       ],
     },

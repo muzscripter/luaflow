@@ -54,6 +54,8 @@ export const LoginRequestSchema = z
   .object({
     email: EmailSchema,
     password: PasswordInputSchema,
+    /** Cloudflare Turnstile token, sent only after the API answered `challenge_required`. */
+    humanCheckToken: z.string().min(1).max(2048).optional(),
   })
   .strict();
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
@@ -332,3 +334,7 @@ export const PasskeySummarySchema = z.object({
 export type PasskeySummary = z.infer<typeof PasskeySummarySchema>;
 
 export const PasskeyIdParamsSchema = z.object({ id: z.uuid() }).strict();
+
+/** Public: the Turnstile site key the login page renders when a sign-in needs a human check. */
+export const LoginChallengeConfigSchema = z.object({ siteKey: z.string().nullable() });
+export type LoginChallengeConfig = z.infer<typeof LoginChallengeConfigSchema>;

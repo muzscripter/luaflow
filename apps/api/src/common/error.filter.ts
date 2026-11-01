@@ -5,6 +5,7 @@ import {
   type ErrorResponse,
 } from '@luaflow/contracts';
 import { reportError, type Logger } from '@luaflow/observability';
+import { PasswordHashBusyError } from '@luaflow/security';
 import {
   Catch,
   HttpException,
@@ -48,6 +49,19 @@ export class ErrorFilter implements ExceptionFilter {
     exception: unknown,
     requestId: string,
   ): { status: number; body: ErrorResponse } {
+    if (exception instanceof PasswordHashBusyError) {
+      // Every Argon2 slot is busy: answer at once instead of queueing more CPU work.
+      return {
+        status: 429,
+        body: {
+          error: {
+            code: 'rate_limited',
+            message: 'Sign-in is busy right now. Please try again in a few seconds.',
+            requestId,
+          },
+        },
+      };
+    }
     if (exception instanceof AppError) {
       return {
         status: HTTP_STATUS_BY_CODE[exception.code],
