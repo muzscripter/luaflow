@@ -36,3 +36,20 @@ export function setSessionCookie(
 export function clearSessionCookie(reply: FastifyReply, config: AppConfig) {
   void reply.clearCookie(sessionCookieName(config), baseOptions(config));
 }
+
+/** The browser a member signed in from before; it skips the login human check. */
+export function trustedDeviceCookieName(config: AppConfig): string {
+  return config.session.cookieSecure ? '__Host-lf_device' : 'lf_device';
+}
+
+export function setTrustedDeviceCookie(
+  reply: FastifyReply,
+  config: AppConfig,
+  token: string,
+  expiresAt: Date,
+) {
+  void reply.setCookie(trustedDeviceCookieName(config), token, {
+    ...baseOptions(config),
+    expires: expiresAt,
+  });
+}

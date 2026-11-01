@@ -30,6 +30,8 @@ export function contentSecurityPolicy(input: CspInput): string {
     "img-src 'self' data: blob: https://*.rbxcdn.com",
     "font-src 'self'",
     `connect-src ${connectSrc(input.nodeEnv, input.apiOrigin)}`,
+    // Cloudflare Turnstile, loaded on the login page only when the API asks for a human check.
+    'frame-src https://challenges.cloudflare.com',
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

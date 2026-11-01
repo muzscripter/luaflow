@@ -9,7 +9,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Redis } from 'ioredis';
 import { AppModule, type AppDependencies } from './app.module.js';
-import { uuidv7 } from '@luaflow/security';
+import { configurePasswordHashing, uuidv7 } from '@luaflow/security';
 import {
   configureAuthRateLimit,
   configureSignupRateLimit,
@@ -43,6 +43,16 @@ const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
   const { config, logger } = deps;
   configureAuthRateLimit(config.rateLimits.loginPerMinute);
+  configurePasswordHashing({
+    maxConcurrent: config.loginGate.hashConcurrency,
+    maxQueued: config.loginGate.hashQueue,
+    maxWaitMs: 5_000,
+  });
+  if (!config.loginGate.turnstile && config.isProduction) {
+    logger.warn(
+      'TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY not set: login flood protection uses rate limits only',
+    );
+  }
   // Production keeps the tight signup cap (5/min/IP). E2E suites share one IP and create many
   // accounts in parallel, so under NODE_ENV=test reuse the (already raised) login budget.
   if (config.nodeEnv === 'test') {

@@ -51,4 +51,17 @@ describe('buildAlerts', () => {
     expect(alerts[0]?.bad).toBe(true);
     expect(alerts[0]?.body.at(-1)).toMatch(/No release was logged/);
   });
+
+  it('words a peak player decline as a week against the week before', () => {
+    const [alert] = buildAlerts(
+      [anomaly({ metric: 'PeakConcurrentPlayers', value: 740, expected: 1000 })],
+      [],
+      projects,
+    );
+    expect(alert?.bad).toBe(true);
+    expect(alert?.title).toBe('Peak concurrent players fell for a week in Garden Rush');
+    expect(alert?.body[0]).toBe(
+      'Peak concurrent players averaged 740 over the last 7 days, down 26% from 1,000 the 7 days before.',
+    );
+  });
 });

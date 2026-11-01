@@ -16,6 +16,7 @@ const CODE_FALLBACK: Record<ErrorCode, string> = {
   payload_too_large: 'That file or payload is too large.',
   unsupported_format: 'That format is not supported.',
   rate_limited: 'Too many requests. Wait a moment and try again.',
+  challenge_required: 'Please confirm you are a person to continue.',
   plan_limit_reached: 'This plan’s limit is reached. Upgrade or wait for the period to reset.',
   provider_unavailable: 'A connected service is unavailable. Try again shortly.',
   internal: 'Something went wrong on our side. Try again in a moment.',

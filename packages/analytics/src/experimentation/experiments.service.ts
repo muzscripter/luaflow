@@ -32,6 +32,7 @@ import { orderVariants } from './assignment.js';
 import { checkValue, type ConfigConstraints } from './config-values.js';
 import { computeResults, type VariantAggregate } from './results.js';
 import { estimatePlan, loadBaseline } from './plan.js';
+import type { PlanFeatureGate } from '../plan-gate.js';
 
 type ExperimentRow = Prisma.ExperimentGetPayload<{
   include: { variants: true; segment: { select: { id: true; name: true } } };
@@ -80,8 +81,31 @@ export class ExperimentsService {
     private readonly db: DatabaseClient,
     private readonly authorizer: ExperimentationAuthorizer,
     private readonly audit: AuditLogService,
+    /** The plan's A/B test limit. AI drafts count once a person accepts them. */
+    private readonly gate: PlanFeatureGate,
     private readonly options: ServiceOptions = {},
   ) {}
+
+  /** Tests that count against the plan: accepted and not archived. */
+  private assertRoomForTest(
+    tx: TransactionClient,
+    orgId: string,
+    projectId: string,
+  ): Promise<void> {
+    return this.gate.assertCanAdd(tx, {
+      orgId,
+      feature: 'experiments',
+      count: (per) =>
+        tx.experiment.count({
+          where: {
+            orgId,
+            proposalPending: false,
+            status: { not: 'ARCHIVED' },
+            ...(per === 'game' ? { projectId } : {}),
+          },
+        }),
+    });
+  }
 
   private now() {
     return this.options.clock?.() ?? new Date();
@@ -154,6 +178,7 @@ export class ExperimentsService {
             );
           }
         }
+        if (!proposal) await this.assertRoomForTest(tx, orgId, projectId);
         if (input.segmentId) {
           await requireUsableSegment(tx, orgId, projectId, input.segmentId, 'segmentId');
         }
@@ -406,6 +431,7 @@ export class ExperimentsService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       const existing = await this.find(tx, orgId, projectId, experimentId);
+      if (existing.proposalPending) await this.assertRoomForTest(tx, orgId, projectId);
       const updated = await tx.experiment.updateMany({
         where: { orgId, id: existing.id, proposalPending: true },
         data: { proposalPending: false },

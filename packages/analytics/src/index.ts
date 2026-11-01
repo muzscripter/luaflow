@@ -49,3 +49,4 @@ export * from './query/index.js';
 export { segmentQueryFilter } from './experimentation/segment-filter.js';
 export { AnalyticsMaintenance, type MaintenanceResult } from './maintenance.js';
 export { analyticsAgentTools } from './agent-tools.js';
+export type { PlanFeatureGate } from './plan-gate.js';
