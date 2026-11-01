@@ -6,6 +6,7 @@ local HttpService = game:GetService("HttpService")
 
 local Bridge = require(script.Parent.Bridge)
 local Changes = require(script.Parent.Changes)
+local Highlight = require(script.Parent.Highlight)
 local Config = require(script.Parent.Config)
 local Ui = require(script.Parent.Ui)
 
@@ -245,6 +246,16 @@ local function renderBatch(self, parent: Instance, batch: Batch)
 		elseif #preview.lines > 0 then
 			Ui.diff(card, preview.lines)
 		end
+	end
+	local edit = Highlight.firstEdit(batch.changes)
+	if edit then
+		Ui.button(card, "Show line", function()
+			local problem = Highlight.showChange(self.ctx.plugin, edit)
+			if problem then
+				batch.message = problem
+				self.ctx.render()
+			end
+		end, { small = true })
 	end
 end
 

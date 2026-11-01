@@ -30,6 +30,7 @@ describe('Studio plugin package', () => {
       'ModuleScript shipLua.Funnels',
       'ModuleScript shipLua.Guide',
       'ModuleScript shipLua.Help',
+      'ModuleScript shipLua.Highlight',
       'ModuleScript shipLua.PlaceTools',
       'ModuleScript shipLua.Sdk',
       'ModuleScript shipLua.Snapshot',
