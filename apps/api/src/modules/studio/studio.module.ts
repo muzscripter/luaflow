@@ -12,6 +12,7 @@ import {
   STUDIO_EXPERIMENTS,
 } from '../../common/tokens.js';
 import { StudioAgentsController } from './studio-agents.controller.js';
+import { StudioKnowledgeController } from './studio-knowledge.controller.js';
 import { StudioLiveController } from './studio-live.controller.js';
 import { StudioSetupController } from './studio-setup.controller.js';
 import { StudioController } from './studio.controller.js';
@@ -22,6 +23,7 @@ import { StudioController } from './studio.controller.js';
     StudioSetupController,
     StudioAgentsController,
     StudioLiveController,
+    StudioKnowledgeController,
   ],
   providers: [
     {

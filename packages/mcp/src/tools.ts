@@ -78,7 +78,6 @@ import { assertGame, type MembershipContext } from '@luaflow/orgs';
 import {
   GAME_TRAITS,
   KNOWLEDGE_DOMAIN_IDS,
-  KNOWLEDGE_DOMAINS,
   KNOWLEDGE_GENRES,
   KNOWLEDGE_NOTE,
   PLAYBOOK_CHECKLIST,
@@ -88,12 +87,10 @@ import {
   PLAYBOOK_TOPIC_IDS,
   RETENTION_BARS,
   entryNeeds,
-  knowledgeRef,
+  knowledgeAnswer,
   playbookEntry,
   playbookRef,
-  searchKnowledge,
   searchPlaybook,
-  sourceUrl,
 } from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
 import { docTools, type McpDocs } from './doc-tools.js';
@@ -1189,37 +1186,18 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
         })
         .strict(),
       action: 'project.read',
-      run: (_caller, args) => {
-        const { query, domain, genre, metric, limit } = args as {
-          query?: string;
-          domain?: (typeof KNOWLEDGE_DOMAIN_IDS)[number];
-          genre?: (typeof KNOWLEDGE_GENRES)[number];
-          metric?: z.infer<typeof InsightMetricIdSchema>;
-          limit?: number;
-        };
-        const filtered = Boolean(query || domain || genre || metric);
-        const hits = filtered
-          ? searchKnowledge({ query, domain, genre, metric, limit: limit ?? 6 })
-          : [];
-        return Promise.resolve({
-          noMatch: filtered && hits.length === 0,
-          note: KNOWLEDGE_NOTE,
-          ethics: PLAYBOOK_ETHICS,
-          domains: hits.length ? undefined : KNOWLEDGE_DOMAINS,
-          entries: hits.map(({ entry }) => ({
-            ref: knowledgeRef(entry.id),
-            domain: entry.domain,
-            title: entry.title,
-            body: entry.body,
-            actions: entry.actions ?? [],
-            checkInData: entry.signals ?? [],
-            genres: entry.genres ?? null,
-            moves: entry.metrics ?? [],
-            sources: entry.sources.map(sourceUrl),
-            verifyFirst: entry.verify ?? null,
-          })),
-        });
-      },
+      run: (_caller, args) =>
+        Promise.resolve(
+          knowledgeAnswer(
+            args as {
+              query?: string;
+              domain?: (typeof KNOWLEDGE_DOMAIN_IDS)[number];
+              genre?: (typeof KNOWLEDGE_GENRES)[number];
+              metric?: z.infer<typeof InsightMetricIdSchema>;
+              limit?: number;
+            },
+          ),
+        ),
     },
   ];
   if (playbook) {

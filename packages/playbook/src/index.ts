@@ -78,6 +78,7 @@ export {
   type KnowledgeSearch,
   type KnowledgeSource,
 } from './knowledge/index.js';
+export { knowledgeAnswer } from './knowledge/answer.js';
 export {
   DIAGNOSE_KINDS,
   DIAGNOSE_RULES_VERSION,
