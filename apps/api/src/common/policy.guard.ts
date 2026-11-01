@@ -11,7 +11,7 @@ import { POLICIES } from './tokens.js';
  * until the member re-accepts. Policy read/accept, logout, account deletion, and /auth/me stay open.
  */
 const ALLOWED_WHILE_PENDING =
-  /^\/v1\/auth\/(me|logout|policies(?:\/.*)?|ai-improvement|account\/deletion|sessions(?:\/.*)?|email(?:\/.*)?|mfa(?:\/.*)?|methods(?:\/.*)?|referral)$/;
+  /^\/v1\/auth\/(me|logout|policies(?:\/.*)?|ai-improvement|account\/deletion|sessions(?:\/.*)?|email(?:\/.*)?|password\/change|mfa(?:\/.*)?|methods(?:\/.*)?|referral)$/;
 
 @Injectable()
 export class PolicyGuard implements CanActivate {

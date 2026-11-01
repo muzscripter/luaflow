@@ -49,6 +49,7 @@ import {
 import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db';
 import { AppError } from '@luaflow/contracts';
 import {
+  AccountChangeService,
   AccountEmailService,
   AccountErasureService,
   IdentityService,
@@ -123,6 +124,7 @@ import { EnvelopeEncryptor, uuidv7, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import {
+  MailAccountChangeNotifier,
   MailAccountNotifier,
   MailInvitationNotifier,
   MailLoginAlertNotifier,
@@ -133,6 +135,7 @@ import { PolicyGuard } from './common/policy.guard.js';
 import { LiveEvents } from './common/live-events.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
+  ACCOUNT_CHANGE,
   ACCOUNT_EMAIL,
   ACCOUNT_ERASURE,
   ANALYTICS_ANOMALIES,
@@ -572,6 +575,21 @@ class CoreModule {
                 ...(deps.clock ? { clock: deps.clock } : {}),
                 onDeliveryError: (error, purpose) =>
                   deps.logger.error({ err: error, purpose }, 'account email delivery failed'),
+              },
+            ),
+        },
+        {
+          provide: ACCOUNT_CHANGE,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new AccountChangeService(
+              deps.db,
+              audit,
+              new MailAccountChangeNotifier(deps.mailer, deps.config.appUrl),
+              {
+                ...(deps.clock ? { clock: deps.clock } : {}),
+                onDeliveryError: (error, what) =>
+                  deps.logger.error({ err: error, what }, 'account change email failed'),
               },
             ),
         },
@@ -1352,6 +1370,7 @@ class CoreModule {
         SOCIAL,
         PASSKEYS,
         ACCOUNT_EMAIL,
+        ACCOUNT_CHANGE,
         ORGS,
         GAME_TEAMS,
         CONNECTIONS,

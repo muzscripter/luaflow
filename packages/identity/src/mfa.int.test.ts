@@ -43,6 +43,7 @@ const password = 'a perfectly fine passphrase';
 const acceptance = {
   termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
   dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+  ageConfirmed: true as const,
 };
 
 async function expectAppError(promise: Promise<unknown>, code: string) {

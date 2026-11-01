@@ -27,6 +27,8 @@ export interface PolicyServiceOptions {
 export type PolicyAcceptanceVersions = {
   termsVersion: string;
   dataUseVersion: string;
+  /** The member confirmed they are 13 or older; recorded with each acceptance. */
+  ageConfirmed: true;
 };
 
 /**
@@ -50,7 +52,7 @@ export class PolicyService {
     const documents = await this.currentDocuments();
     return {
       documents: documents.map((doc) => this.toDocumentDto(doc)),
-      banner: DRAFT_POLICY_BANNER,
+      banner: documents.some((doc) => doc.body.startsWith('DRAFT')) ? DRAFT_POLICY_BANNER : '',
     };
   }
 
@@ -111,7 +113,7 @@ export class PolicyService {
           action: 'auth.policy.accepted',
           targetType: 'policy_document',
           targetId: doc.id,
-          metadata: { kind: doc.kind, version: doc.version },
+          metadata: { kind: doc.kind, version: doc.version, ageConfirmed: versions.ageConfirmed },
           request,
         },
         tx,

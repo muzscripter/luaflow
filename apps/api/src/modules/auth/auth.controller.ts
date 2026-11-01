@@ -118,7 +118,7 @@ export class AuthController {
     return { inviteOnly: await this.access.inviteOnly() };
   }
 
-  /** Current Terms of Service and Data Use Policy (including DRAFT banner for lawyer review). */
+  /** Current Terms of Service and Data Use Policy (with a banner only while one is a draft). */
   @Public()
   @Get('policies/current')
   currentPolicies(): Promise<CurrentPoliciesDto> {

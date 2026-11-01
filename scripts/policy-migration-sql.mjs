@@ -10,22 +10,22 @@ import {
 } from '../packages/contracts/dist/index.js';
 const rows = [
   [
-    '0196a8c0-4000-7000-8000-00000000a001',
+    '0196a8c0-4000-7000-8000-00000000a003',
     'TERMS',
     SEEDED_POLICY_VERSIONS.TERMS,
-    'Terms of service (DRAFT)',
+    'Terms of service',
     TERMS_OF_SERVICE,
   ],
   [
-    '0196a8c0-4000-7000-8000-00000000a002',
+    '0196a8c0-4000-7000-8000-00000000a004',
     'DATA_USE',
     SEEDED_POLICY_VERSIONS.DATA_USE,
-    'Data Use Policy (DRAFT)',
+    'Data Use Policy',
     DATA_USE_POLICY,
   ],
 ];
-let sql = `-- Second draft of the Terms of service and Data Use Policy, rewritten to match what shipLua
--- does today. Bodies are generated from packages/contracts/src/legal-documents.ts
+let sql = `-- Terms of service and Data Use Policy without the DRAFT notice (muz's decision, 2026-10-31).
+-- Same text as the second draft otherwise. Bodies are generated from packages/contracts/src/legal-documents.ts
 -- (scripts/policy-migration-sql.mjs); legal-documents.test.ts fails if this file and that source differ.
 -- Publishing a new version makes every member re-accept on their next visit.
 
@@ -37,7 +37,7 @@ sql +=
       const body = legalDocumentMarkdown(doc);
       if (body.includes('$$')) throw new Error('dollar quote in body');
       const hash = createHash('sha256').update(body, 'utf8').digest('hex');
-      return `(\n  '${id}',\n  '${kind}',\n  '${version}',\n  '${hash}',\n  '${title}',\n  $$${body}$$,\n  TIMESTAMPTZ '2026-10-31 00:00:00+00'\n)`;
+      return `(\n  '${id}',\n  '${kind}',\n  '${version}',\n  '${hash}',\n  '${title}',\n  $$${body}$$,\n  TIMESTAMPTZ '2026-10-31 12:00:00+00'\n)`;
     })
     .join(',\n') + ';\n';
 process.stdout.write(sql);

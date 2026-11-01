@@ -240,6 +240,7 @@ export class SocialSignInService {
         accessCode: body.accessCode ?? null,
         termsVersion: body.termsVersion,
         dataUseVersion: body.dataUseVersion,
+        ageConfirmed: body.ageConfirmed,
       },
       request,
     );
