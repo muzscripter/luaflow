@@ -31,6 +31,7 @@ const password = 'a perfectly fine passphrase';
 const acceptance = {
   termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
   dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+  ageConfirmed: true as const,
 };
 const device = () => randomUUID();
 const alertsFor = (userId: string) => alerts.filter((a) => a.user.id === userId);
