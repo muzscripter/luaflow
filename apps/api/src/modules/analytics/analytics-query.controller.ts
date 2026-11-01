@@ -13,6 +13,7 @@ import {
   DashboardParamsSchema,
   DistributionQuerySchema,
   FirstMinutesQuerySchema,
+  PriceSimQuerySchema,
   FunnelQuerySchema,
   ProductsQuerySchema,
   ProjectParamsSchema,
@@ -27,6 +28,8 @@ import {
   type DistributionResultDto,
   type FirstMinutesQuery,
   type FirstMinutesResultDto,
+  type PriceSimQuery,
+  type PriceSimResultDto,
   type FunnelQuery,
   type FunnelResultDto,
   type FunnelStatusDto,
@@ -162,6 +165,18 @@ export class AnalyticsQueryController {
     @Body(new ZodValidationPipe(FirstMinutesQuerySchema)) body: FirstMinutesQuery,
   ): Promise<FirstMinutesResultDto> {
     return this.analytics.firstMinutes(await this.context(auth, params), params.projectId, body);
+  }
+
+  /** Real buyers of the top products, grouped for the price simulator (no player keys). */
+  @Post('price-sim')
+  @HttpCode(200)
+  @RouteConfig(QUERY_LIMIT)
+  async priceSim(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+    @Body(new ZodValidationPipe(PriceSimQuerySchema)) body: PriceSimQuery,
+  ): Promise<PriceSimResultDto> {
+    return this.analytics.priceSim(await this.context(auth, params), params.projectId, body);
   }
 
   /** Created / receiving / active for each saved funnel, from the last week of LIVE events. */
