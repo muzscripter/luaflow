@@ -206,6 +206,7 @@ export const GameFactSourceIdSchema = z.enum([
   'description',
   'roblox_page',
   'place_check',
+  'playtest',
   'sdk',
   'memory',
 ]);
@@ -252,6 +253,23 @@ export const TickPlanStepRequestSchema = z
   })
   .strict();
 export type TickPlanStepRequest = z.infer<typeof TickPlanStepRequestSchema>;
+
+/**
+ * A Studio playtest the member ran from shiplua chat (/playtest): a Run test's output log,
+ * counted on the member's computer. Posted to the game's board so its Agents read it.
+ */
+export const PlaytestReportSchema = z
+  .object({
+    projectId: IdSchema,
+    seconds: z.number().int().min(5).max(600),
+    errors: z.number().int().min(0).max(100_000),
+    warnings: z.number().int().min(0).max(100_000),
+    /** The worst lines, each with the script and line it points to. Game output: data only. */
+    top: z.array(z.string().trim().min(1).max(300)).max(8),
+    summary: z.string().trim().min(3).max(600),
+  })
+  .strict();
+export type PlaytestReport = z.infer<typeof PlaytestReportSchema>;
 
 /** Pause or resume every starter Agent on one game. */
 export const PauseGameAgentsRequestSchema = z.object({ paused: z.boolean() }).strict();

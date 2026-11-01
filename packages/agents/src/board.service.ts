@@ -24,6 +24,11 @@ const FEEDBACK_COMMENTS = 3;
 const DAY_MS = 86_400_000;
 
 export const dayKey = (at: Date) => at.toISOString().slice(0, 10);
+/** A playtest's board line starts with this, so game facts can find the newest one. */
+export const PLAYTEST_PREFIX = 'Studio playtest (';
+/** The reminder posted when a game's place was not checked in Studio for a week. */
+export const PLACE_CHECK_REMINDER = 'Place check reminder: ';
+const PLACE_CHECK_STALE_DAYS = 7;
 const dayDate = (at: Date) => new Date(`${dayKey(at)}T00:00:00.000Z`);
 
 function planSteps(value: unknown): DailyPlanStepDto[] {
@@ -325,7 +330,7 @@ export class AgentBoardStore {
         select: { robloxUniverseId: true, gameProfile: true },
       });
       if (!project) return null;
-      const [check, openFindings, events, players, eventNames, kept] = await Promise.all([
+      const [check, openFindings, events, players, eventNames, kept, playtest] = await Promise.all([
         tx.auditRun.findFirst({
           where: { orgId, projectId, status: 'SUCCEEDED' },
           orderBy: { createdAt: 'desc' },
@@ -366,11 +371,25 @@ export class AgentBoardStore {
           take: 12,
         }),
         tx.gameMemory.count({ where: { orgId, projectId, status: 'KEPT' } }),
+        tx.agentBoardItem.findFirst({
+          where: { orgId, projectId, agentId: null, text: { startsWith: PLAYTEST_PREFIX } },
+          orderBy: { createdAt: 'desc' },
+          select: { text: true, createdAt: true },
+        }),
       ]);
-      return { project, check, openFindings, events, players: players.length, eventNames, kept };
+      return {
+        project,
+        check,
+        openFindings,
+        events,
+        players: players.length,
+        eventNames,
+        kept,
+        playtest,
+      };
     });
     if (!read) return [];
-    const { project, check, openFindings, events, players, eventNames, kept } = read;
+    const { project, check, openFindings, events, players, eventNames, kept, playtest } = read;
     const page = project.robloxUniverseId
       ? await this.db.marketUniverse.findUnique({
           where: { universeId: project.robloxUniverseId.toString() },
@@ -434,6 +453,14 @@ export class AgentBoardStore {
           : 'Never checked: open the place in Studio with the shipLua plugin and press "Check this place".',
       },
       {
+        id: 'playtest',
+        label: 'Studio playtest',
+        have: !!playtest,
+        detail: playtest
+          ? `${day(playtest.createdAt)}: ${clip(playtest.text.slice(PLAYTEST_PREFIX.length - 1), 220)}`
+          : 'None yet: with the place open in Studio, run /playtest in shiplua chat; the result lands on this board.',
+      },
+      {
         id: 'sdk',
         label: 'Real players (shipLua SDK)',
         have: events > 0,
@@ -457,6 +484,69 @@ export class AgentBoardStore {
       },
     ];
     return sources;
+  }
+
+  /**
+   * Posts one ask for a person when the place was not checked in Studio for a week (or ever),
+   * at most once a week per game. Code, not a model: costs nothing.
+   */
+  async remindPlaceCheck(orgId: string, projectId: string): Promise<boolean> {
+    const since = new Date(this.clock().getTime() - PLACE_CHECK_STALE_DAYS * DAY_MS);
+    const due = await withTenant(this.db, orgId, async (tx) => {
+      const [check, reminded] = await Promise.all([
+        tx.auditRun.findFirst({
+          where: { orgId, projectId, status: 'SUCCEEDED' },
+          orderBy: { createdAt: 'desc' },
+          select: { createdAt: true },
+        }),
+        tx.agentBoardItem.count({
+          where: {
+            orgId,
+            projectId,
+            text: { startsWith: PLACE_CHECK_REMINDER },
+            createdAt: { gte: since },
+          },
+        }),
+      ]);
+      if (reminded > 0 || (check && check.createdAt >= since)) return null;
+      return { last: check?.createdAt ?? null };
+    });
+    if (!due) return false;
+    const result = await this.write(orgId, { agentId: null, name: 'shipLua' }, null, {
+      projectId,
+      kind: 'ASK',
+      text: `${PLACE_CHECK_REMINDER}${
+        due.last ? `the place was last checked ${dayKey(due.last)}` : 'the place was never checked'
+      }, so the Agents may be working from an old picture of the game. Open it in Studio with the shipLua plugin and press "Check this place".`,
+    });
+    return result.ok;
+  }
+
+  /** Updates on this game released about 3 or 7 days ago, for the "did it help?" check. */
+  async releasesToReview(
+    orgId: string,
+    projectId: string,
+  ): Promise<{ name: string; releasedAt: Date; days: 3 | 7 }[]> {
+    const now = this.clock().getTime();
+    const rows = await withTenant(this.db, orgId, (tx) =>
+      tx.release.findMany({
+        where: {
+          orgId,
+          projectId,
+          status: 'RELEASED',
+          releasedAt: { gte: new Date(now - 8 * DAY_MS), lte: new Date(now - 2 * DAY_MS) },
+        },
+        orderBy: { releasedAt: 'desc' },
+        take: 5,
+        select: { name: true, releasedAt: true },
+      }),
+    );
+    return rows.flatMap((row) => {
+      if (!row.releasedAt) return [];
+      const age = (now - row.releasedAt.getTime()) / DAY_MS;
+      const days = age >= 2.5 && age < 3.5 ? 3 : age >= 6.5 && age < 7.5 ? 7 : null;
+      return days ? [{ name: row.name, releasedAt: row.releasedAt, days }] : [];
+    });
   }
 
   /** Feedback memory: how the studio rated recent answers. Null when nobody rated any. */

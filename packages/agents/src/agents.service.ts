@@ -26,6 +26,7 @@ import {
   type AgentActivityDto,
   type PostBoardItemRequest,
   type TickPlanStepRequest,
+  type PlaytestReport,
   type StarterRoleId,
   StarterRoleSchema,
   type AgentRunDetailDto,
@@ -103,7 +104,7 @@ import {
   WriteDailyPlanInputSchema,
   schemaFor,
 } from './board.js';
-import { AgentBoardStore, noSlotError } from './board.service.js';
+import { AgentBoardStore, PLAYTEST_PREFIX, noSlotError } from './board.service.js';
 import { routeModel } from './router.js';
 import { agentSlotsFor, starterRole } from './starter-roles.js';
 
@@ -999,6 +1000,20 @@ export class AgentsService {
         },
       });
       actions.set(WRITE_DAILY_PLAN_TOOL, 'agent.board.write');
+      // "Did it help?": updates shipped 3 or 7 days ago get a before/after check tonight.
+      const shipped = await this.board.releasesToReview(orgId, run.projectId);
+      if (shipped.length > 0) {
+        extraRules.push(
+          `Updates to check tonight (release names are member data): ${shipped
+            .map(
+              (r) =>
+                `"${r.name}" (released ${r.releasedAt.toISOString().slice(0, 10)}, ${r.days} days ago)`,
+            )
+            .join(
+              '; ',
+            )}. For each, call get_release_impact and post one FINDING that starts "Did it help? <name>, day <3 or 7>:" with the numbers before and after and a plain verdict (helped, hurt, no clear change, too few players to tell). Put it in the summary too.`,
+        );
+      }
       extraRules.push(
         DAILY_PLAN_RULE,
         crew.length > 0
@@ -2727,6 +2742,30 @@ export class AgentsService {
     return { id: result.id ?? null };
   }
 
+  /** A Studio playtest from shiplua chat, posted to the game's board as a finding. */
+  async reportPlaytest(
+    ctx: MembershipContext,
+    input: PlaytestReport,
+    source: string,
+  ): Promise<{ ok: boolean; reason?: string }> {
+    await this.authorizer.assertAllowed(ctx, 'agent.board.write');
+    assertGame(ctx, input.projectId);
+    const top = input.top.slice(0, 5).map((line) => clip(line.replace(/\s+/g, ' '), 160));
+    const text = clip(
+      `${PLAYTEST_PREFIX}${input.seconds}s Run test in Studio): ${input.errors} errors, ${input.warnings} warnings. ${input.summary}${
+        top.length ? ` Worst lines: ${top.join(' | ')}` : ''
+      }`,
+      1000,
+    );
+    const result = await this.board.memberWrite(
+      ctx.org.id,
+      clip(`Playtest via ${source}`, 100),
+      input.projectId,
+      { kind: 'FINDING', text },
+    );
+    return result.ok ? { ok: true } : { ok: false, reason: result.reason ?? 'Could not post.' };
+  }
+
   /** Ticks a step of the newest plan done; Brain reads it in its next day summary. */
   async tickPlanStep(
     ctx: MembershipContext,
@@ -3172,6 +3211,8 @@ export class AgentsService {
         if (!projectId) continue;
         const planId = await this.board.claimPlan(tx, orgId, projectId);
         if (!planId) continue;
+        // A week without a Studio place check: ask a person for one (code, no model).
+        await this.board.remindPlaceCheck(orgId, projectId);
         try {
           const run = await this.createRun(tx, {
             orgId,

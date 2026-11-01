@@ -164,6 +164,15 @@ describe('Game Agents', () => {
     );
     expect(plans).toHaveLength(1);
     expect(plans[0]!.runId).not.toBeNull();
+    // Never checked in Studio: one reminder for a person, not one per sweep.
+    await agents.runDueSchedules(night);
+    const reminders = await withTenant(t.db, orgId, (tx) =>
+      tx.agentBoardItem.findMany({
+        where: { orgId, projectId, text: { startsWith: 'Place check reminder: ' } },
+      }),
+    );
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]).toMatchObject({ kind: 'ASK', forAgentId: null });
   });
 
   it('lets members post, tick steps, pause a game and read an Agent’s activity', async () => {
@@ -194,6 +203,7 @@ describe('Game Agents', () => {
       'description',
       'roblox_page',
       'place_check',
+      'playtest',
       'sdk',
       'memory',
     ]);

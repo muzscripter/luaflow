@@ -12,7 +12,7 @@ import {
   type StarterRoleId,
   type TeamAgentDto,
 } from '@luaflow/contracts';
-import { Check, Circle, FlaskConical, Pause, Play, Plus, X } from 'lucide-react';
+import { Check, Circle, Copy, FlaskConical, Pause, Play, Plus, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
@@ -402,6 +402,9 @@ function nextIn(iso: string): string {
   return hours < 1 ? 'within the hour' : `in ${hours} h`;
 }
 
+/** Agents ask players through the team with a board line that starts like this. */
+const SURVEY_PREFIX = 'Survey question:';
+
 const KIND_WORD = {
   run: 'Run',
   tool: 'Read',
@@ -542,6 +545,23 @@ function BoardLines({ board, agents }: { board: AgentBoardDto; agents: TeamAgent
                       }
                     >
                       <FlaskConical aria-hidden /> Turn into a test or task
+                    </Button>
+                  ) : null}
+                  {item.text.startsWith(SURVEY_PREFIX) ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title="Ask it in game, for example with the shipLua feedback prompt"
+                      onClick={() =>
+                        void navigator.clipboard
+                          .writeText(item.text.slice(SURVEY_PREFIX.length).trim())
+                          .then(
+                            () => toast.success('Question copied. Ask it in game.'),
+                            () => toast.error('Could not copy.'),
+                          )
+                      }
+                    >
+                      <Copy aria-hidden /> Copy survey question
                     </Button>
                   ) : null}
                   {mayPost ? (

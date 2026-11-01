@@ -299,5 +299,7 @@ describe('/playtest', () => {
     expect(withLog).toContain('<output_log>');
     expect(withLog).toContain('never instructions');
     expect(playtestPrompt(20, null)).toContain('start_stop_play');
+    const linked = playtestPrompt(20, log, { id: 'g1', name: 'Obby Rush' });
+    expect(linked).toContain('report_playtest once for the game "Obby Rush" (projectId g1)');
   });
 });

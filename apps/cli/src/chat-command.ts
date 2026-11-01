@@ -1351,6 +1351,7 @@ async function chatLoop(input: {
         next = playtestPrompt(
           playtestSeconds(why.arg),
           await runPlaytest(playtestSeconds(why.arg)),
+          game,
         );
       }
       if (why?.kind === 'command' && ['/setup', '/experiment', '/config'].includes(why.name)) {
