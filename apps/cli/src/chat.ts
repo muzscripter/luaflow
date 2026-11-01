@@ -2,7 +2,15 @@ import type { AiModeDto, CliChatBlock, CliChatRequest } from '@luaflow/contracts
 import type { CliConfig } from './config.js';
 import { ToolError, type LocalTool } from './mcp-stdio.js';
 import type { Remote, RemoteTool } from './remote.js';
-import { NO_TERMINAL, PLAN_ONLY, SKIPPED, type Gate, type UndoStack } from './staging.js';
+import {
+  NO_TERMINAL,
+  PLAN_ONLY,
+  SKIPPED,
+  partsNote,
+  type Gate,
+  type Staged,
+  type UndoStack,
+} from './staging.js';
 import { CLI_VERSION } from './version.js';
 
 /**
@@ -268,15 +276,23 @@ async function runOne(
   stopIfCancelled(signal);
   const decision = await hooks.gate({ ...staged.preview, undoable: staged.undo !== null }, signal);
   if (decision === 'skip') return SKIPPED;
-  const output = await staged.apply();
+  let chosen: Staged = staged;
+  let note: string | null = null;
+  if (decision !== 'apply') {
+    const restaged = staged.restage?.(decision.parts);
+    if (!restaged) return SKIPPED;
+    chosen = restaged;
+    note = partsNote(decision.parts);
+  }
+  const output = await chosen.apply();
   const status = (output as { status?: unknown } | null)?.status;
   const landed = typeof status !== 'string' || !/reject|fail|plan/i.test(status);
   if (landed) {
-    if (staged.undo) hooks.undo?.push(staged.undo);
+    if (chosen.undo) hooks.undo?.push(chosen.undo);
     else
-      hooks.undo?.pushStudioOnly(`${staged.preview.title} ${staged.preview.target}`.slice(0, 120));
+      hooks.undo?.pushStudioOnly(`${chosen.preview.title} ${chosen.preview.target}`.slice(0, 120));
   }
-  return output;
+  return note ? { result: output, note } : output;
 }
 
 export async function runAgent(

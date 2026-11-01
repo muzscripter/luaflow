@@ -365,14 +365,55 @@ export function previewLines(
   return out;
 }
 
-export function approvalQuestion(source: string, paint: Paint, undoable = true): string {
-  const where =
-    source === 'Studio' ? 'Studio' : source === 'Plugin' ? 'Studio (shipLua plugin)' : source;
+/** The keys under a proposed change; printed as its own (wrapped) line above the question. */
+export function approvalHint(paint: Paint, undoable = true, parts = 0): string {
   const later = undoable ? '/undo reverts it later' : 'only Ctrl+Z in Studio undoes it';
-  return `  ${paint.strong(`Apply to ${where}?`)} ${paint.accent('[a]')} apply  ${paint.dim(`[s] skip · ${later}`)} `;
+  return paint.dim(
+    [
+      '[a] apply',
+      '[s] skip',
+      parts > 1 ? `[r] one edit at a time (${parts})` : '',
+      parts > 0 ? '[e] edit first' : '',
+      later,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
 }
 
-/** a / apply / y / yes → apply; anything else (Enter included) skips. */
-export function readDecision(answer: string): 'apply' | 'skip' {
-  return /^(a|apply|y|yes)$/i.test(answer.trim()) ? 'apply' : 'skip';
+export function approvalQuestion(source: string, paint: Paint): string {
+  const where =
+    source === 'Studio' ? 'Studio' : source === 'Plugin' ? 'Studio (shipLua plugin)' : source;
+  return `  ${paint.strong(`Apply to ${where}?`)} ${paint.dim('(a/s)')} `;
+}
+
+export type ReviewAnswer = 'apply' | 'skip' | 'edit' | 'review';
+
+/** a / apply / y / yes → apply; e → edit; r → one at a time; anything else (Enter) skips. */
+export function readDecision(answer: string, parts = 0): ReviewAnswer {
+  const text = answer.trim();
+  if (/^(a|apply|y|yes)$/i.test(text)) return 'apply';
+  if (parts > 0 && /^(e|edit)$/i.test(text)) return 'edit';
+  if (parts > 1 && /^(r|review)$/i.test(text)) return 'review';
+  return 'skip';
+}
+
+export function partHint(paint: Paint): string {
+  return paint.dim('[a] keep · [s] drop · [e] edit first · [A] keep the rest · [S] drop the rest');
+}
+
+export function partQuestion(index: number, count: number, paint: Paint): string {
+  return `  ${paint.strong(`Keep edit ${index + 1} of ${count}?`)} ${paint.dim('(a/s/e/A/S)')} `;
+}
+
+export type PartAnswer = 'keep' | 'drop' | 'edit' | 'keep-rest' | 'drop-rest';
+
+/** Case matters: A and S answer for every edit left. Like the main question, Enter drops. */
+export function readPart(answer: string): PartAnswer {
+  const text = answer.trim();
+  if (text === 'A') return 'keep-rest';
+  if (text === 'S') return 'drop-rest';
+  if (/^(a|apply|keep|k|y|yes)$/i.test(text)) return 'keep';
+  if (/^(e|edit)$/i.test(text)) return 'edit';
+  return 'drop';
 }
