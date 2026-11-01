@@ -1,4 +1,5 @@
 import {
+  AppError,
   CliChatRequestSchema,
   OrgParamsSchema,
   SetAiModeRequestSchema,
@@ -40,7 +41,17 @@ export class CliController {
     const header = request.headers.authorization;
     const token =
       typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-    return (await this.tokens.authenticate(token || undefined)).ctx;
+    const ctx = (await this.tokens.authenticate(token || undefined)).ctx;
+    // The CLI is for beta testers, staff and Pro and up: personal tokens on Individual are turned
+    // down here too, own AI key or not, with the same upgrade message as link sign-in.
+    const access = await this.cli.access.signInAccess(ctx);
+    if (!access.allowed) {
+      throw new AppError(
+        'plan_limit_reached',
+        access.reason ?? 'The shipLua CLI is not included in this plan.',
+      );
+    }
+    return ctx;
   }
 
   @Public()

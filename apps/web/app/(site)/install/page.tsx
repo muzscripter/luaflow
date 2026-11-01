@@ -40,7 +40,7 @@ export default function InstallPage() {
           funnel setup, create a personal token in <strong>Settings → Studio → AI tools</strong> and
           set <code>SHIPLUA_TOKEN</code> in your terminal. The{' '}
           <Link href="/docs/cli#authentication">CLI reference</Link> shows how. The local Studio
-          bridge works without a token.
+          bridge works without a token. Signing in needs the Pro plan or up, or beta access.
         </p>
 
         <h2>3. Connect Studio</h2>

@@ -112,7 +112,7 @@ const everyPlan: ReactNode[] = [
   <Feature
     key="studio"
     title="Studio plugin and MCP"
-    detail="Claude Code, Codex and Cursor read your game through shipLua, on your own AI plan"
+    detail="Claude Code, Codex and Cursor read your game through shipLua, on your own AI plan. The shipLua CLI and shiplua chat come with Pro and up"
   />,
   <Feature
     key="team"
@@ -148,7 +148,7 @@ const faq: { q: string; a: string }[] = [
   },
   {
     q: 'Can I bring my own AI subscription?',
-    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. shiplua chat can also run on your own AI key, on every plan.',
+    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. On Pro and up, and for beta testers, the shipLua CLI and shiplua chat can also run on your own AI key.',
   },
 ];
 

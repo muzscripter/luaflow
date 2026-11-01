@@ -8,7 +8,13 @@ import {
 import type { OrgRole } from '@luaflow/policy';
 import type { Allowance } from './account-limits.js';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
-import { aiTermsFor, cliAccess, cliMessageLimit, type AiTermsOverrides } from './ai-access.js';
+import {
+  aiTermsFor,
+  cliAccess,
+  cliMessageLimit,
+  type AiTermsOverrides,
+  type CliAccess,
+} from './ai-access.js';
 import type { BillingAuthorizer, BillingMemberContext } from './billing.service.js';
 import { planById } from './catalog.js';
 import { buildCliFeatures } from './cli-features.js';
@@ -68,10 +74,7 @@ export class CliAiService {
       return {
         mode: pref?.aiMode === 'OWN' ? 'own' : 'credits',
         plan: { id: plan, name: planById(plan).name },
-        access: cliAccess(
-          { plan, betaTester, staff, ownKey: pref?.aiMode === 'OWN' },
-          this.options.aiTerms,
-        ),
+        access: cliAccess({ plan, betaTester, staff }, this.options.aiTerms),
         credits: {
           available: await this.credits.available(tx, orgId),
           spentThisPeriod: await this.credits.spentThisPeriod(tx, orgId, account.periodStart),
@@ -84,6 +87,34 @@ export class CliAiService {
           limit: cliMessageLimit(plan, betaTester, this.options.aiTerms),
           resetsAt: account.periodEnd.toISOString(),
         },
+      };
+    });
+  }
+
+  /**
+   * Whether this studio may sign the shipLua CLI in: beta testers, staff and plans with the CLI
+   * (Pro and up). Read only; an own AI key does not open it.
+   */
+  async signInAccess(ctx: BillingMemberContext): Promise<CliAccess> {
+    await this.authorizer.assertAllowed(ctx, 'org.read');
+    const orgId = ctx.org.id;
+    const now = (this.options.clock ?? (() => new Date()))();
+    return withTenant(this.db, orgId, async (tx) => {
+      const account = await tx.billingAccount.findUnique({ where: { orgId } });
+      const plan = account
+        ? effectivePlan(
+            { ...account, comp: await tx.compPlan.findUnique({ where: { orgId } }) },
+            now,
+          )
+        : 'FREE';
+      const betaTester = (await tx.betaRedemption.count({ where: { orgId } })) > 0;
+      const staff = await this.credits.isStaffStudio(tx, orgId);
+      if (cliAccess({ plan, betaTester, staff }, this.options.aiTerms).allowed) {
+        return { allowed: true, reason: null };
+      }
+      return {
+        allowed: false,
+        reason: `The shipLua CLI is for beta testers and the Pro plan and up, and this studio is on ${planById(plan).name}. Upgrade on the Billing page, or keep using the Studio plugin and the hosted MCP for your own AI tools.`,
       };
     });
   }

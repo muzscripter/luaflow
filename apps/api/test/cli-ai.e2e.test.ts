@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
+import { grantBeta, setPlan } from './plans.js';
 
+// Staff: an allow-listed, verified owner gives their studio full access on any plan.
+const STAFF_EMAIL = `staff-${Date.now()}@example.com`;
 let t: TestApp;
 beforeAll(async () => {
-  t = await startTestApp();
+  t = await startTestApp({ PLATFORM_ADMIN_EMAILS: STAFF_EMAIL });
 });
 afterAll(async () => {
   await t.close();
@@ -36,37 +39,32 @@ const question = {
 };
 
 describe('shiplua chat and the AI mode', () => {
-  it('keeps hosted chat off on Free, opens it on Pro, and charges chat turns to credits', async () => {
+  it('turns the CLI down on Individual, own key or not, and opens it on Pro', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const secret = await newToken(owner, orgId);
 
     expect((await cli(null, 'GET', 'ai')).statusCode).toBe(401);
-    const free = await cli(secret, 'GET', 'ai');
-    expect(free.statusCode, free.body).toBe(200);
-    expect(free.json()).toMatchObject({
+    // A personal token on Individual gets the same upgrade message as link sign-in, on every
+    // CLI route, and switching to an own key is refused too.
+    for (const [method, path, body] of [
+      ['GET', 'ai', undefined],
+      ['GET', 'features', undefined],
+      ['PUT', 'ai', { mode: 'own' }],
+      ['POST', 'chat', question],
+    ] as const) {
+      const refused = await cli(secret, method, path, body);
+      expect(refused.statusCode, `${method} ${path}: ${refused.body}`).toBe(402);
+      expect(refused.json()).toMatchObject({
+        error: { code: 'plan_limit_reached', message: expect.stringContaining('Pro plan and up') },
+      });
+    }
+    expect((await call(t, owner, 'GET', `/v1/orgs/${orgId}/ai-mode`)).json()).toMatchObject({
       mode: 'credits',
-      plan: { id: 'FREE' },
-      access: { allowed: false, reason: expect.stringContaining('shiplua ai use own') },
-      credits: { hardCap: 500 },
-      messages: { limit: 0 },
+      access: { allowed: false },
     });
-    const refused = await cli(secret, 'POST', 'chat', question);
-    expect(refused.statusCode).toBe(402);
-    expect(refused.json()).toMatchObject({ error: { code: 'plan_limit_reached' } });
 
-    const now = new Date();
-    await t.db.billingAccount.upsert({
-      where: { orgId },
-      create: {
-        orgId,
-        plan: 'CREATOR',
-        status: 'ACTIVE',
-        periodStart: now,
-        periodEnd: new Date(now.getTime() + 30 * 86_400_000),
-      },
-      update: { plan: 'CREATOR', status: 'ACTIVE' },
-    });
+    await setPlan(t, orgId, 'CREATOR');
     // Pro: a turn runs on the server's model (the labelled mock in tests) and uses credits.
     const reply = await cli(secret, 'POST', 'chat', question);
     expect(reply.statusCode, reply.body).toBe(200);
@@ -81,13 +79,35 @@ describe('shiplua chat and the AI mode', () => {
     expect((await cli(secret, 'POST', 'chat', { ...question, system: 'x' })).statusCode).toBe(400);
   });
 
+  it('lets beta testers and staff use the CLI on Individual', async () => {
+    const tester = await signup(t);
+    const betaOrg = await createOrg(t, tester);
+    const betaSecret = await newToken(tester, betaOrg);
+    expect((await cli(betaSecret, 'GET', 'ai')).statusCode).toBe(402);
+    await grantBeta(t, betaOrg, tester.userId);
+    const beta = await cli(betaSecret, 'GET', 'ai');
+    expect(beta.statusCode, beta.body).toBe(200);
+    expect(beta.json()).toMatchObject({ plan: { id: 'FREE' }, access: { allowed: true } });
+    expect((await cli(betaSecret, 'POST', 'chat', question)).statusCode).toBe(200);
+
+    const staff = await signup(t, STAFF_EMAIL);
+    await t.db.user.update({ where: { id: staff.userId }, data: { emailVerifiedAt: new Date() } });
+    const staffOrg = await createOrg(t, staff);
+    const staffSecret = await newToken(staff, staffOrg);
+    const staffStatus = await cli(staffSecret, 'GET', 'ai');
+    expect(staffStatus.statusCode, staffStatus.body).toBe(200);
+    expect(staffStatus.json()).toMatchObject({ plan: { id: 'FREE' }, access: { allowed: true } });
+    expect((await cli(staffSecret, 'GET', 'features')).statusCode).toBe(200);
+  });
+
   it('shares one AI mode between the CLI and the dashboard', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
+    await setPlan(t, orgId, 'CREATOR');
     const secret = await newToken(owner, orgId);
 
     const set = await cli(secret, 'PUT', 'ai', { mode: 'own' });
-    expect(set.json()).toMatchObject({ plan: { id: 'FREE' }, access: { allowed: true } });
+    expect(set.json()).toMatchObject({ plan: { id: 'CREATOR' }, access: { allowed: true } });
     // Own mode must not provide a way around hosted chat's plan gate.
     expect((await cli(secret, 'POST', 'chat', question)).statusCode).toBe(400);
     expect(set.statusCode, set.body).toBe(200);
@@ -123,6 +143,9 @@ describe('shiplua chat feature list', () => {
     const other = await signup(t);
     const otherOrg = await createOrg(t, other);
     const otherSecret = await newToken(other, otherOrg);
+    // Individual studios need beta access for the CLI at all.
+    await grantBeta(t, orgId, owner.userId);
+    await grantBeta(t, otherOrg, other.userId);
 
     expect((await cli(null, 'GET', 'features')).statusCode).toBe(401);
     expect((await cli('shiplua_not-a-token', 'GET', 'features')).statusCode).toBe(401);

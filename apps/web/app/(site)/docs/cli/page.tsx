@@ -23,6 +23,11 @@ export default function CliReferencePage() {
           Start with <Link href="/install">Install the CLI</Link>. The CLI needs Node.js 20 or
           newer. Run project commands from your Rojo or Argon project folder.
         </p>
+        <p>
+          The CLI comes with the Pro plan and up, and with beta access on any plan. On Individual,
+          signing the CLI in is turned down with an upgrade message; the Studio plugin, and the
+          hosted MCP for Claude Code, Codex and Cursor, keep working.
+        </p>
 
         <h2 id="authentication">Authentication</h2>
         <p>

@@ -28,8 +28,8 @@ export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
   // Individual (Free) gets no shipLua-hosted AI: no models, credits, setup credit or hosted chat,
-  // so extra free accounts cost nothing. Own keys work on every plan; staff and beta testers keep
-  // every model.
+  // so extra free accounts cost nothing. Own keys work wherever the plan has the feature (the CLI
+  // needs Pro and up); staff and beta testers keep every model and the CLI.
   FREE: { cliChat: false, setupCredits: 0, hardSpendCap: 500, cliMessages: 0, hostedTiers: [] },
   CREATOR: {
     cliChat: true,
@@ -81,22 +81,20 @@ export interface CliAccess {
   reason: string | null;
 }
 
-/** Own-key chat is available on every plan; hosted chat follows the plan terms and beta access. */
+/**
+ * Whether the shipLua CLI and `shiplua chat` may run: staff, beta testers and plans with the CLI
+ * (Pro and up), own AI key or not. Which hosted models it may use follows the plan's tiers.
+ */
 export function cliAccess(
-  input: { plan: BillingPlan; betaTester: boolean; staff: boolean; ownKey?: boolean },
+  input: { plan: BillingPlan; betaTester: boolean; staff: boolean },
   overrides: AiTermsOverrides = {},
 ): CliAccess {
-  if (
-    input.ownKey ||
-    input.staff ||
-    input.betaTester ||
-    aiTermsFor(input.plan, overrides).cliChat
-  ) {
+  if (input.staff || input.betaTester || aiTermsFor(input.plan, overrides).cliChat) {
     return { allowed: true, reason: null };
   }
   return {
     allowed: false,
-    reason: `Hosted shiplua chat is off on ${planById(input.plan).name}. Your own AI key works on every plan (shiplua ai use own), and the hosted models available depend on your plan.`,
+    reason: `The shipLua CLI and shiplua chat aren’t included in ${planById(input.plan).name}. They come with Pro and up and with beta access; upgrade on the Billing page.`,
   };
 }
 
@@ -129,7 +127,9 @@ const ROWS: {
     key: 'cli_chat',
     label: 'shiplua chat in your terminal',
     detail: 'An agent for your game: SDK, funnels and your data. Use your own key or credits.',
-    value: (t) => (t.cliChat && t.hostedTiers.length > 0 ? 'Included' : 'With your own key'),
+    // Without the CLI on the plan, only beta testers can sign it in (own key included).
+    value: (t) =>
+      !t.cliChat ? 'Beta testers' : t.hostedTiers.length > 0 ? 'Included' : 'With your own key',
   },
   {
     key: 'cli_messages',
