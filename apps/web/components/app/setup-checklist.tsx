@@ -10,6 +10,8 @@ import { useToast } from '@/components/ui/toaster';
 import { NewReleaseDialog } from '@/components/work/release-parts';
 import { cn } from '@/lib/cn';
 import { useConversations } from '@/lib/conversations';
+import { FamiliarityButtons } from '@/components/home/familiarity-card';
+import { useMemberLayout } from '@/lib/member-layout';
 import { useConnections, useMembers, useProjects } from '@/lib/queries';
 import { AddGameButton } from './add-game-wizard';
 import { ListSkeleton } from './query-state';
@@ -73,6 +75,7 @@ export function SetupChecklist({
   const connections = useConnections(org.id, can('connection.read'));
   const conversations = useConversations(org.id, '');
   const members = useMembers(org.id);
+  const layout = useMemberLayout(org.id);
   // Unknown until localStorage is read, so a hidden or finished checklist never flashes a skeleton.
   const [visibility, setVisibility] = useState<Visibility>('unknown');
   useEffect(() => {
@@ -211,6 +214,14 @@ export function SetupChecklist({
             </Link>
           </Button>
         ) : null,
+    },
+    {
+      key: 'familiarity',
+      title: 'Pick how numbers are explained',
+      body: 'How familiar are you with Roblox analytics? shipLua matches its words and detail to you. Change it any time in Settings.',
+      // Asked once: answered (or not loaded) counts as done.
+      done: layout.data ? layout.data.familiarityAsked : true,
+      action: () => <FamiliarityButtons />,
     },
   ];
   const done = steps.filter((s) => s.done).length;

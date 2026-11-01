@@ -101,6 +101,8 @@ function AgentsPage() {
     );
   }
   const data = team.data;
+  // Only coordinators: the team page already shows them, so the side list would be empty.
+  const listEmpty = data.agents.every((agent) => agent.kind === 'COORDINATOR');
   const switching = mutations.stopAll.isPending || mutations.resumeAll.isPending;
 
   return (
@@ -114,7 +116,7 @@ function AgentsPage() {
         <p
           className={cn(
             'min-w-0 flex-1 truncate text-sm text-fg-2',
-            panes.length > 0 ? 'max-md:invisible' : 'max-sm:basis-full',
+            panes.length > 0 && 'max-md:invisible',
           )}
         >
           {panes.length > 0 ? (
@@ -127,11 +129,7 @@ function AgentsPage() {
                 {panes.length === 1 ? byId.get(panes[0]!)?.name : `${panes.length} chats open`}
               </span>
             </>
-          ) : (
-            <>
-              Agents / <span className="text-fg">Team</span>
-            </>
-          )}
+          ) : null}
         </p>
         <Link
           href={href('/operations?tab=approvals')}
@@ -200,20 +198,27 @@ function AgentsPage() {
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <aside
+        {listEmpty ? null : (
+          <aside
+            className={cn(
+              'min-h-0 w-full shrink-0 overflow-hidden border-line md:flex md:w-64 md:border-r',
+              panes.length > 0 ? 'hidden' : 'flex',
+            )}
+          >
+            <AgentsSidebar
+              team={data}
+              openIds={panes}
+              onOpen={(agent, split) => void open(agent, split)}
+              onNew={data.canManage ? () => setCreating(true) : null}
+            />
+          </aside>
+        )}
+        <main
           className={cn(
-            'min-h-0 w-full shrink-0 overflow-hidden border-line md:flex md:w-64 md:border-r',
-            panes.length > 0 ? 'hidden' : 'flex',
+            'min-h-0 min-w-0 flex-1',
+            panes.length === 0 && !listEmpty && 'hidden md:block',
           )}
         >
-          <AgentsSidebar
-            team={data}
-            openIds={panes}
-            onOpen={(agent, split) => void open(agent, split)}
-            onNew={data.canManage ? () => setCreating(true) : null}
-          />
-        </aside>
-        <main className={cn('min-h-0 min-w-0 flex-1', panes.length === 0 && 'hidden md:block')}>
           {panes.length === 0 ? (
             <div className="h-full overflow-y-auto">
               <TeamView team={data} onOpen={(agent, split) => void open(agent, split)} />

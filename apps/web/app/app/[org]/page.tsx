@@ -9,6 +9,7 @@ import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { useShellLayout } from '@/components/app/shell-layout';
 import { InsightsCard, type InsightItem } from '@/components/dash/insights-card';
+import { MoreFold } from '@/components/dash/more-fold';
 import { HomeRealtime } from '@/components/app/home-realtime';
 import { HomeSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
@@ -32,7 +33,6 @@ import {
   useGameVitals,
 } from '@/components/home/game-numbers';
 import { MorningBrief } from '@/components/home/morning-brief';
-import { FamiliarityCard } from '@/components/home/familiarity-card';
 import { HomePins } from '@/components/home/home-pins';
 import { QuestionSection } from '@/components/home/question-section';
 import {
@@ -278,6 +278,47 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
     ),
   };
 
+  const linkedQuestion = linked ? homeCardQuestion(linked) : null;
+  // One question answered up front; the rest wait behind "More questions" (at most 3 cards
+  // above the fold: the brief, setup, and this answer).
+  const questions = HOME_QUESTIONS.map((question) => {
+    const ids = cardsForQuestion(layout, question.id);
+    // A link to one card shows it even when the member hid it.
+    if (linked && linkedQuestion === question.id && !ids.includes(linked)) {
+      ids.push(linked);
+    }
+    const shown = ids.filter((id) => cards[id] !== null);
+    return (
+      <QuestionSection
+        key={question.id}
+        id={question.id}
+        title={question.title}
+        answer={answers[question.id]}
+        action={actions[question.id]}
+        forceOpen={linkedQuestion === question.id}
+        hasDetails={shown.length > 0}
+      >
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+          {shown.map((id) => (
+            <div
+              key={id}
+              id={id}
+              className={
+                DESKTOP_ONLY.has(id) && id !== linked
+                  ? 'hidden scroll-mt-20 md:block'
+                  : WIDE.has(id)
+                    ? 'scroll-mt-20 xl:col-span-2'
+                    : 'scroll-mt-20'
+              }
+            >
+              {cards[id]}
+            </div>
+          ))}
+        </div>
+      </QuestionSection>
+    );
+  });
+
   return (
     <>
       <PageHeader
@@ -285,7 +326,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         title="Home"
         help={{
           title: 'Home',
-          body: 'Six plain questions about your studio, each answered in one line from your own data. Show more opens the cards behind an answer. Customize which cards show and in what order.',
+          body: 'Plain questions about your studio, each answered in one line from your own data. The first is always shown; More questions opens the rest. Show more opens the cards behind an answer. Customize which cards show and in what order.',
           href: '/docs/what-shiplua-does',
         }}
         description={
@@ -312,7 +353,6 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         }
       />
       <PageBody width="wide" className="space-y-6">
-        <FamiliarityCard />
         {active.length > 0 ? (
           <MorningBrief
             projects={active}
@@ -329,48 +369,22 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         <SystemStatusStrip />
 
         {active.length === 0 ? <SamplePreview /> : null}
-        {empty ? null : (
-          <InsightsCard items={insightItems(data, href)} reportHref={href('/analytics')} />
-        )}
-        <div className="space-y-3">
-          {HOME_QUESTIONS.map((question) => {
-            const ids = cardsForQuestion(layout, question.id);
-            // A link to one card shows it even when the member hid it.
-            if (linked && homeCardQuestion(linked) === question.id && !ids.includes(linked)) {
-              ids.push(linked);
-            }
-            const shown = ids.filter((id) => cards[id] !== null);
-            return (
-              <QuestionSection
-                key={question.id}
-                id={question.id}
-                title={question.title}
-                answer={answers[question.id]}
-                action={actions[question.id]}
-                forceOpen={linked !== null && homeCardQuestion(linked) === question.id}
-                hasDetails={shown.length > 0}
-              >
-                <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-                  {shown.map((id) => (
-                    <div
-                      key={id}
-                      id={id}
-                      className={
-                        DESKTOP_ONLY.has(id) && id !== linked
-                          ? 'hidden scroll-mt-20 md:block'
-                          : WIDE.has(id)
-                            ? 'scroll-mt-20 xl:col-span-2'
-                            : 'scroll-mt-20'
-                      }
-                    >
-                      {cards[id]}
-                    </div>
-                  ))}
-                </div>
-              </QuestionSection>
-            );
-          })}
-        </div>
+        {questions[0]}
+        <MoreFold
+          foldKey={`lf:home-more-questions:${org.id}`}
+          label="More questions"
+          hint={HOME_QUESTIONS.slice(1)
+            .map((question) => question.title)
+            .join(' · ')}
+          forceOpen={linkedQuestion !== null && linkedQuestion !== HOME_QUESTIONS[0].id}
+        >
+          <div className="space-y-3">
+            {empty ? null : (
+              <InsightsCard items={insightItems(data, href)} reportHref={href('/analytics')} />
+            )}
+            {questions.slice(1)}
+          </div>
+        </MoreFold>
       </PageBody>
     </>
   );
