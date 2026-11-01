@@ -18,6 +18,20 @@ export interface Preview {
   note: string | null;
   /** Whether /undo can revert it from the terminal; set by the agent loop before asking. */
   undoable?: boolean;
+  /** The separate edits inside one change, each kept, dropped or edited on its own. */
+  parts?: Part[];
+}
+
+/** One edit inside a change: its diff, and the new text "e" opens in the editor. */
+export interface Part {
+  diff: string[];
+  text: string;
+}
+
+/** What the person chose for one part: keep it (with their own text, if they edited it) or drop it. */
+export interface PartChoice {
+  keep: boolean;
+  text?: string;
 }
 
 export interface UndoStep {
@@ -32,9 +46,21 @@ export interface Staged {
   apply(): Promise<unknown>;
   /** null when this change cannot be undone from the terminal. */
   undo: UndoStep | null;
+  /** The same change with only the parts the person kept; null when none are left. */
+  restage?(choices: PartChoice[]): Staged | null;
 }
 
-export type Decision = 'apply' | 'skip';
+export type Decision = 'apply' | 'skip' | { parts: PartChoice[] };
+
+/** What the model reads next to the result when the person kept only some parts or edited them. */
+export function partsNote(choices: PartChoice[]): string | null {
+  const kept = choices.filter((choice) => choice.keep).length;
+  const edited = choices.filter((choice) => choice.keep && choice.text !== undefined).length;
+  if (kept === choices.length && edited === 0) return null;
+  const parts = [`The person applied ${kept} of ${choices.length} edits`];
+  if (edited > 0) parts.push(`and changed the new text of ${edited} before applying`);
+  return `${parts.join(' ')}. Read the script again before changing it further; do not redo the edits they dropped unless they ask.`;
+}
 
 /** Asks the person about one staged change. */
 export type Gate = (preview: Preview, signal?: AbortSignal) => Promise<Decision>;
@@ -65,6 +91,31 @@ export class UndoStack {
     });
   }
 
+  /** Undoes changes until `size` are left (for /rewind); stops at the first that fails. */
+  async rewindTo(
+    size: number,
+  ): Promise<{ undone: string[]; studioOnly: string[]; failed: string | null }> {
+    const undone: string[] = [];
+    const studioOnly: string[] = [];
+    while (this.steps.length > Math.max(0, size)) {
+      try {
+        const done = await this.undo();
+        if (done) undone.push(done.label);
+      } catch (error) {
+        if (error instanceof NothingToUndo) {
+          studioOnly.push(error.message);
+          continue;
+        }
+        return {
+          undone,
+          studioOnly,
+          failed: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+    return { undone, studioOnly, failed: null };
+  }
+
   get size(): number {
     return this.steps.length;
   }
@@ -93,3 +144,19 @@ export const PLAN_ONLY =
   'Plan mode is on: nothing was changed. Describe the change as a plan; the person turns plan mode off with /plan to build it.';
 export const NO_TERMINAL =
   'This change needs the person to review it in a terminal (shiplua chat). Nothing was changed.';
+
+/** Where things stood before one message: /rewind goes back to it. */
+export interface Checkpoint {
+  /** The message as the person typed it. */
+  label: string;
+  /** Applied changes on the undo list before this message ran. */
+  undoSize: number;
+  /** Messages in the conversation before this one. */
+  messages: number;
+  at: number;
+}
+
+export function checkpointLabel(point: Checkpoint): string {
+  const text = point.label.replace(/\s+/g, ' ').trim();
+  return text.length > 60 ? `${text.slice(0, 59)}…` : text;
+}

@@ -34,6 +34,11 @@ export interface StepRequest {
    * `thinking: {type:'adaptive'}` and `output_config.effort`. Ignored by mock / unsupported models.
    */
   thinkingEffort?: ThinkingEffort;
+  /**
+   * Called with each piece of answer text as the provider writes it (shiplua chat streams it to
+   * the terminal). The result is the same whole turn either way; the mock calls it once.
+   */
+  onText?: (delta: string) => void;
 }
 
 export interface StepResult {

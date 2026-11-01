@@ -8,6 +8,7 @@ import type {
 } from '@luaflow/contracts';
 import type { CliConfig } from './config.js';
 import { ToolError } from './mcp-stdio.js';
+import { readEvents } from './sse.js';
 import { CLI_VERSION } from './version.js';
 
 /** What the site says is newest; served by /cli/version. */
@@ -217,6 +218,69 @@ export class Remote {
       signal,
     );
   }
+
+  /**
+   * The same turn with the answer text streamed to `onText` as it is written. A server without
+   * the streaming route (older deploys) gets the plain call; a turn without text comes back as
+   * plain JSON too. Refusals keep their status and code, as with chatTurn.
+   */
+  async chatTurnStream(
+    messages: { role: 'user' | 'assistant'; content: CliChatBlock[] }[],
+    tools: CliChatRequest['tools'],
+    onText: (text: string) => void,
+    signal?: AbortSignal,
+    continuation?: string | null,
+  ): Promise<CliChatResponseDto> {
+    if (this.streamMissing) return this.chatTurn(messages, tools, signal, continuation);
+    const body = { messages, tools, ...(continuation ? { continuation } : {}) };
+    const response = await this.fetcher(`${this.config.site}/v1/cli/chat/stream`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${this.requireToken()}`,
+        accept: 'text/event-stream, application/json',
+        'content-type': 'application/json',
+        'user-agent': `shiplua-cli/${CLI_VERSION}`,
+      },
+      body: JSON.stringify(body),
+      signal: signal
+        ? AbortSignal.any([AbortSignal.timeout(180_000), signal])
+        : AbortSignal.timeout(180_000),
+    });
+    if (response.status === 404) {
+      this.streamMissing = true;
+      return this.chatTurn(messages, tools, signal, continuation);
+    }
+    const type = response.headers.get('content-type') ?? '';
+    if (!type.includes('text/event-stream') || !response.body) {
+      const json = (await response.json().catch(() => ({}))) as {
+        error?: { code?: string; message?: string };
+      };
+      if (!response.ok) {
+        throw new RemoteError(
+          response.status,
+          json.error?.code ?? 'error',
+          json.error?.message ?? `shipLua answered ${response.status}.`,
+        );
+      }
+      return json as CliChatResponseDto;
+    }
+    for await (const { event, data } of readEvents(response.body)) {
+      const value = data as { text?: unknown; code?: unknown; message?: unknown };
+      if (event === 'text' && typeof value.text === 'string') onText(value.text);
+      else if (event === 'done') return data as CliChatResponseDto;
+      else if (event === 'error') {
+        throw new RemoteError(
+          502,
+          typeof value.code === 'string' ? value.code : 'error',
+          typeof value.message === 'string' ? value.message : 'The reply stopped. Try again.',
+        );
+      }
+    }
+    throw new RemoteError(502, 'error', 'The reply stopped before it finished. Try again.');
+  }
+
+  /** Set once the server answers 404 on the streaming route, so later turns skip the try. */
+  private streamMissing = false;
 
   /** The tools on the member's shipLua MCP server (studio data, funnels, experiments). */
   async listTools(): Promise<RemoteTool[]> {

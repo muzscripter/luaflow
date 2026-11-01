@@ -24,6 +24,15 @@ export class MockAgentModel implements AgentModel {
   constructor(private readonly delayMs = STEP_DELAY_MS) {}
 
   async step(request: StepRequest): Promise<StepResult> {
+    const result = await this.answer(request);
+    // Streaming callers get the whole text at once: there is nothing to stream from a stand-in.
+    if (request.onText) {
+      for (const block of result.content) if (block.type === 'text') request.onText(block.text);
+    }
+    return result;
+  }
+
+  private async answer(request: StepRequest): Promise<StepResult> {
     if (this.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
     const offered = new Set(request.tools.map((tool) => tool.name));
     const reads = readsSoFar(request);

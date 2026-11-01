@@ -33,18 +33,35 @@ export async function watching(
 }
 
 async function playing(universes: string[], fetcher: typeof fetch): Promise<number | null> {
+  const each = await playingEach(universes, fetcher);
+  if (!each) return null;
+  let total = 0;
+  for (const count of each.values()) total += count;
+  return total;
+}
+
+/** People in each game right now, by universe id; null when Roblox did not answer. */
+export async function playingEach(
+  universes: string[],
+  fetcher: typeof fetch = fetch,
+): Promise<Map<string, number> | null> {
+  if (universes.length === 0) return new Map();
   try {
     const response = await fetcher(
       `https://games.roblox.com/v1/games?universeIds=${universes.slice(0, 50).join(',')}`,
       { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) },
     );
     if (!response.ok) return null;
-    const body = (await response.json()) as { data?: { playing?: unknown }[] };
-    let total = 0;
-    for (const game of body.data ?? []) {
-      if (typeof game.playing === 'number' && Number.isFinite(game.playing)) total += game.playing;
+    const body = (await response.json()) as { data?: { id?: unknown; playing?: unknown }[] };
+    const out = new Map<string, number>();
+    for (const [index, game] of (body.data ?? []).entries()) {
+      if (typeof game.playing === 'number' && Number.isFinite(game.playing)) {
+        const id =
+          typeof game.id === 'number' || typeof game.id === 'string' ? game.id : `#${index}`;
+        out.set(String(id), game.playing);
+      }
     }
-    return total;
+    return out;
   } catch {
     return null;
   }
