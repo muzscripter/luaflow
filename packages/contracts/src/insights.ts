@@ -371,6 +371,8 @@ export const AnalyticsAccessRowSchema = z.object({
     })
     .nullable(),
   checkedAt: z.iso.datetime().nullable(),
+  /** When Roblox metrics for this experience were last read successfully; null if never. */
+  lastSyncAt: z.iso.datetime().nullable(),
 });
 export type AnalyticsAccessRowDto = z.infer<typeof AnalyticsAccessRowSchema>;
 
