@@ -10,6 +10,13 @@ export {
   type PendingMfa,
   type SignupGate,
 } from './identity.service.js';
+export {
+  LoginGate,
+  revokeTrustedDevices,
+  type HumanCheck,
+  type IssuedDevice,
+  type LoginGateOptions,
+} from './login-gate.js';
 export { toUserDto } from './mappers.js';
 export type { Clock } from './clock.js';
 export {

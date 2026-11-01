@@ -1,3 +1,4 @@
+import { revokeTrustedDevices } from './login-gate.js';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import { AppError } from '@luaflow/contracts';
 import { Prisma, type DatabaseClient } from '@luaflow/db';
@@ -115,6 +116,8 @@ export class AccountChangeService {
         where: { userId: user.id, revokedAt: null, id: { not: input.sessionId } },
         data: { revokedAt: now, revokedReason: 'password_changed' },
       });
+      // Every remembered browser has to pass the human check again.
+      await revokeTrustedDevices(tx, user.id, now);
       await tx.userToken.updateMany({
         // A pending email change may be someone else's; securing the account cancels it.
         where: {
