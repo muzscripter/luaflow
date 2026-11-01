@@ -1,5 +1,5 @@
 import { renderMarkdown, toolPicture } from './render.js';
-import { LiveArea, OPEN_SCREEN } from './screen.js';
+import { OPEN_SCREEN, Screen, type Bottom } from './screen.js';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface, type Interface } from 'node:readline/promises';
@@ -18,7 +18,7 @@ import {
 import type { CliConfig } from './config.js';
 import { featureLines } from './features.js';
 import type { LocalTool } from './mcp-stdio.js';
-import { say, setMargin, warn, withMargin } from './output.js';
+import { say, setMargin, setSink, warn, withMargin } from './output.js';
 import { RemoteError, type Remote } from './remote.js';
 import { listSessions, loadSession, newSessionId, saveSession } from './sessions.js';
 import { completer, helpLines, menuLines, resolveSlash, whyPrompt } from './slash.js';
@@ -29,13 +29,10 @@ import {
   approvalQuestion,
   banner,
   answerLines,
-  belowPrompt,
-  clearBelow,
   creditWarning,
   makePaint,
   modelName,
   previewLines,
-  promptTop,
   readDecision,
   rule,
   SPINNER,
@@ -44,7 +41,6 @@ import {
   toolStart,
   toolEnd,
   userLine,
-  visible,
   watchingText,
   type Paint,
   type ToolSource,
@@ -134,8 +130,15 @@ export async function chatCommand(
     return await chatLoop({ config, remote, bridge, question, rl, view, paint, status });
   } finally {
     rl?.close();
+    setSink(null);
+    setMargin('');
+    pinned?.close();
+    pinned = null;
   }
 }
+
+/** The full-window layout while the agent runs in a terminal, so exit can restore it. */
+let pinned: Screen | null = null;
 
 async function chatLoop(input: {
   config: CliConfig;
@@ -156,12 +159,22 @@ async function chatLoop(input: {
     if (running) running.abort();
     else if (waiting) waiting.abort();
   });
+  /** A question on the input row of the prompt box (or a plain line without one). */
+  const question = async (prompt: string, signal?: AbortSignal): Promise<string> => {
+    if (!rl) return '';
+    pinned?.beginAsk(() => rl.getCursorPos().cols);
+    try {
+      return await rl.question(prompt, signal ? { signal } : {});
+    } finally {
+      pinned?.endAsk();
+    }
+  };
   const ask = async (prompt: string, signal?: AbortSignal): Promise<string> => {
     if (!rl) return '';
-    if (signal) return rl.question(prompt, { signal });
+    if (signal) return question(prompt, signal);
     waiting = new AbortController();
     try {
-      return await rl.question(prompt, { signal: waiting.signal });
+      return await question(prompt, waiting.signal);
     } catch {
       say('');
       return '';
@@ -170,7 +183,28 @@ async function chatLoop(input: {
     }
   };
   const hostedModel = modelName(status.hostedModel);
-  if (view.fancy) {
+  // The bottom rows; filled in once the mode and what shipLua watches are known.
+  let parts: () => Bottom = () => ({
+    spinner: null,
+    menu: [],
+    rule: rule(view.width(), paint),
+    idle: ` ${paint.dim('>')}`,
+    status: '',
+  });
+  const screen = new Screen(
+    process.stdout,
+    () => ({ rows: process.stdout.rows || 24, cols: process.stdout.columns || 80 }),
+    () => parts(),
+  );
+  if (view.fancy && rl) {
+    // Conversation on top, prompt box pinned to the bottom of the window.
+    pinned = screen;
+    screen.open();
+    setMargin(' ');
+    setSink((text) => screen.print(text));
+    process.stdout.on('resize', () => screen.layout());
+    process.once('exit', () => screen.close());
+  } else if (view.fancy) {
     process.stdout.write(OPEN_SCREEN);
     setMargin(' ');
   }
@@ -268,59 +302,58 @@ async function chatLoop(input: {
     ]
       .filter(Boolean)
       .join(' · ');
-  const bottom = (width: number, menu: string[] = []) => [
-    rule(width, paint),
-    ...menu,
-    statusBar(modeText(), watch, width, paint),
-  ];
-  // While shipLua works: a spinner line, the rule and the status bar stay at the bottom.
-  const live = new LiveArea(process.stdout, () => bottom(view.width()));
-  /** Output while a reply runs goes above the live area. */
-  const out = (text: string) =>
-    view.fancy && live.running ? live.print(withMargin(text)) : say(text);
-
-  // Under the input line: the rule, the "/" menu while the line starts with "/", the status bar.
-  let atPrompt = false;
-  const drawBelow = () => {
-    if (!rl) return;
-    const line = rl.line;
+  // The spinner while shipLua works and the "/" menu while the input starts with "/".
+  let spinnerLine: string | null = null;
+  let menu: string[] = [];
+  parts = () => {
     const width = view.width();
-    const menuOpen = line.startsWith('/') && !line.includes(' ');
-    process.stdout.write(
-      belowPrompt(
-        bottom(width, menuOpen ? menuLines(line, paint, width) : []),
-        rl.getCursorPos().cols,
-      ),
-    );
+    return {
+      spinner: spinnerLine,
+      menu,
+      rule: rule(width, paint),
+      idle: ` ${paint.dim('>')}`,
+      status: statusBar(modeText(), watch, width, paint),
+    };
   };
-  // Always redrawn: readline wipes what is under the line when it refreshes it (backspace).
+  const out = say;
+  const setSpinner = (line: string | null) => {
+    spinnerLine = line;
+    pinned?.layout();
+  };
+
+  let atPrompt = false;
+  // Redrawn after every key: readline clears what is under the input line when it refreshes it.
   const onKey = () =>
     setImmediate(() => {
-      if (atPrompt) drawBelow();
+      if (!atPrompt || !rl || !pinned) return;
+      const line = rl.line;
+      const open = line.startsWith('/') && !line.includes(' ');
+      menu = open ? menuLines(line, paint, view.width()) : [];
+      pinned.layout();
     });
-  if (view.fancy && rl) process.stdin.on('keypress', onKey);
+  if (pinned && rl) process.stdin.on('keypress', onKey);
 
   const readQuestion = async (): Promise<string | null> => {
-    const width = view.width();
-    if (view.fancy) process.stdout.write(promptTop(width, paint));
     waiting = new AbortController();
     try {
-      const pending = ask(view.fancy ? ` ${paint.dim('>')} ` : '› ', waiting.signal);
-      if (view.fancy) drawBelow();
+      const pending = question(pinned ? ` ${paint.dim('>')} ` : '› ', waiting.signal);
       atPrompt = true;
+      pinned?.layout();
       const text = await pending;
-      if (view.fancy) {
-        // The box goes; the message stays as a grey block, with a blank line before the reply.
-        const rows = Math.max(1, Math.ceil((visible(text) + 3) / Math.max(1, width)));
-        process.stdout.write(`\x1b[${rows + 1}A${clearBelow}`);
-        if (text.trim()) process.stdout.write(`${userLine(text.trim(), width, paint)}\n\n`);
+      atPrompt = false;
+      menu = [];
+      pinned?.layout();
+      // The message stays in the conversation as a grey block, then a blank line.
+      if (pinned && text.trim()) {
+        say(userLine(text.trim(), view.width() - 1, paint));
+        say('');
       }
       return text;
     } catch {
-      if (view.fancy) process.stdout.write(`\r${clearBelow}`);
       return null;
     } finally {
       atPrompt = false;
+      menu = [];
       waiting = null;
     }
   };
@@ -348,27 +381,24 @@ async function chatLoop(input: {
     const [source, name, detail] = spin.label;
     return withMargin(toolStart(source, name, detail, paint, mark));
   };
-  const startWorking = () => {
-    if (!view.fancy) return;
-    startedAt = Date.now();
-    live.start();
-    live.setSpinner(spinLine());
-    ticker = setInterval(() => live.setSpinner(spinLine()), 100);
+  const startWorking = (fresh = true) => {
+    if (!pinned) return;
+    if (fresh) startedAt = Date.now();
+    setSpinner(spinLine());
+    ticker = setInterval(() => setSpinner(spinLine()), 100);
   };
   const stopWorking = () => {
     if (ticker) clearInterval(ticker);
     ticker = null;
     spin = null;
-    live.stop();
+    setSpinner(null);
   };
   const endSpin = (mark: string, extra = '') => {
     if (!spin) return;
     const [source, name, detail] = spin.label;
     spin = null;
-    live.print(
-      withMargin(`${toolStart(source, name, detail, paint, mark)}${extra ? `\n${extra}` : ''}\n`),
-    );
-    live.setSpinner(spinLine());
+    say(`${toolStart(source, name, detail, paint, mark)}${extra ? `\n${extra}` : ''}\n`);
+    if (ticker) setSpinner(spinLine());
   };
   const onTool = (name: string, input: Record<string, unknown>) => {
     const source = sourceOf(name);
@@ -378,7 +408,7 @@ async function chatLoop(input: {
       return;
     }
     spin = { label: [source, name, detail] };
-    live.setSpinner(spinLine());
+    if (ticker) setSpinner(spinLine());
   };
   const onResult = (_name: string, ok: boolean, text: string) => {
     if (spin) {
@@ -386,7 +416,7 @@ async function chatLoop(input: {
       return;
     }
     const line = view.fancy ? toolEnd(ok, text, paint) : ok ? null : `    ✗ ${text.slice(0, 200)}`;
-    if (line) out(line);
+    if (line) out(view.fancy ? `${line}\n` : line);
   };
   const gate: Gate = async (preview, signal) => {
     // The diff header names the change, so the spinner line goes while the person decides.
@@ -394,9 +424,9 @@ async function chatLoop(input: {
     stopWorking();
     for (const line of previewLines(preview, paint)) say(line);
     if (!rl) return 'skip';
-    const answer = await rl.question(
+    const answer = await question(
       approvalQuestion(preview.source, paint, preview.undoable !== false),
-      signal ? { signal } : {},
+      signal,
     );
     const decision = readDecision(answer);
     say(
@@ -404,7 +434,7 @@ async function chatLoop(input: {
         ? `  ${paint.ok('✓')} applying`
         : `  ${paint.dim('skipped, nothing changed')}`,
     );
-    if (wasWorking) startWorking();
+    if (wasWorking) startWorking(false);
     return decision;
   };
 

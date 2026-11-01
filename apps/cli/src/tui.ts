@@ -131,27 +131,6 @@ export function answerLines(lines: string[], paint: Paint): string[] {
   );
 }
 
-/**
- * The prompt box: a rule, the input line, a rule, the status bar. `promptTop` draws the top rule
- * and keeps free lines under the input line; `belowPrompt` draws the rule and status bar (or the
- * "/" menu between them) there and puts the cursor back on the input line. Only relative cursor
- * moves are used: saved positions go stale when a Windows console scrolls. After Enter,
- * `clearBelow` wipes them so they don't stay in the scrollback.
- */
-/** Free lines kept under the input line: rule, up to MENU_ROWS menu rows, status bar. */
-export const BELOW_ROWS = 10;
-
-export function promptTop(width: number, paint: Paint): string {
-  return `${rule(width, paint)}\r\n${'\r\n'.repeat(BELOW_ROWS)}\x1b[${BELOW_ROWS}A\r`;
-}
-export const clearBelow = '\r\x1b[J';
-
-/** Draws lines under the input line and puts the cursor back at `column` (0-based). */
-export function belowPrompt(lines: string[], column: number): string {
-  const shown = lines.slice(0, BELOW_ROWS);
-  return `\r\n\x1b[J${shown.join('\r\n')}\x1b[${shown.length}A\x1b[${column + 1}G`;
-}
-
 export interface CreditState {
   available: number;
   spentThisPeriod: number;
