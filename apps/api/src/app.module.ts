@@ -131,7 +131,7 @@ import {
   MailInvitationNotifier,
   MailLoginAlertNotifier,
 } from './adapters/mail-notifiers.js';
-import { TurnstileCheck } from './adapters/turnstile.js';
+import { TurnstileCheck, turnstileHostnames } from './adapters/turnstile.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
 import { PolicyGuard } from './common/policy.guard.js';
@@ -557,7 +557,10 @@ class CoreModule {
                   deps.humanCheck !== undefined
                     ? deps.humanCheck
                     : deps.config.loginGate.turnstile
-                      ? new TurnstileCheck(deps.config.loginGate.turnstile.secretKey)
+                      ? new TurnstileCheck(
+                          deps.config.loginGate.turnstile.secretKey,
+                          turnstileHostnames(deps.config.webOrigins, deps.config.appUrl),
+                        )
                       : null,
                 globalFailures: deps.config.loginGate.globalFailures,
                 emailFailures: deps.config.loginGate.emailFailures,

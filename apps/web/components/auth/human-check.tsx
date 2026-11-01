@@ -11,6 +11,7 @@ interface TurnstileApi {
     element: HTMLElement,
     options: {
       sitekey: string;
+      action?: string;
       callback: (token: string) => void;
       'expired-callback'?: () => void;
       'error-callback'?: () => void;
@@ -68,6 +69,8 @@ export function HumanCheck({ onToken }: { onToken: (token: string | null) => voi
         if (cancelled || !box.current) return;
         widgetId = turnstile.render(box.current, {
           sitekey: siteKey,
+          // The API only accepts tokens minted for this action.
+          action: 'login',
           theme: 'auto',
           callback: (token) => onToken(token),
           'expired-callback': () => onToken(null),

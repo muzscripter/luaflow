@@ -62,12 +62,14 @@ export class LoginGate {
 
   /** True when `token` is a live trusted device of `userId`. */
   async isTrusted(userId: string | null, token: string | undefined): Promise<boolean> {
-    if (!userId || !token || token.length < 32 || token.length > 128) return false;
+    if (!token || token.length < 32 || token.length > 128) return false;
     const now = this.clock();
+    // Looked up even for an email with no account, so both cost the same query.
     const device = await this.db.trustedDevice.findUnique({
       where: { tokenHash: hashToken(token) },
     });
     if (
+      !userId ||
       !device ||
       device.userId !== userId ||
       device.revokedAt !== null ||
