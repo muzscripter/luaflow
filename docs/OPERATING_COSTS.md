@@ -14,8 +14,8 @@ Estimates for planning, not quotes. Check providers' current prices before decid
 ## Variable
 
 - **AI:** a credit is priced at list cost × 1.5, so at most two thirds of what a credit is worth
-  goes to the AI provider. Free studios are the cost with no revenue: 200 credits fully used is
-  about $1.33 a month per active free studio.
+  goes to the AI provider. Individual (free) studios have no shipLua-hosted AI since
+  2026-11-01, so they cost no AI; beta testers on Individual do, against their beta credits.
 - **Stripe:** about 2.9% + 30¢ per successful card charge (US cards; check Stripe's pricing page).
 
 ## Scenarios

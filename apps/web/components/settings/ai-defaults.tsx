@@ -6,6 +6,7 @@ import { useOrg } from '@/components/app/org-context';
 import { ModelPlanNotice } from '@/components/ai/model-plan-notice';
 import { DemoDataBadge, LoadingState } from '@/components/states';
 import { Panel } from '@/components/ui/misc';
+import { useHostedAiBlocked } from '@/lib/ai-access';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatTokens, useAiModels } from '@/lib/conversations';
@@ -18,6 +19,7 @@ import { usePreferences, useUpdatePreferences } from '@/lib/library';
 export function AiDefaults() {
   const { org, csrfToken } = useOrg();
   const models = useAiModels(org.id);
+  const hostedAiBlocked = useHostedAiBlocked(org.id);
   const preferences = usePreferences(org.id);
   const update = useUpdatePreferences(org.id, csrfToken);
   const picked = update.isPending
@@ -38,6 +40,8 @@ export function AiDefaults() {
         <p className="text-sm text-fg-2">
           AI is not set up on this server yet, so there is no model to pick.
         </p>
+      ) : hostedAiBlocked ? (
+        <p className="text-sm text-fg-2">{hostedAiBlocked}</p>
       ) : (
         <div className="space-y-3">
           <ModelPlanNotice orgId={org.id} />

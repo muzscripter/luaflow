@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
 import { parsePanes, useAgentTeam, useAgentTeamMutations, withPane } from '@/lib/agent-team';
 import { useAgents } from '@/lib/agents';
+import { useHostedAiBlocked } from '@/lib/ai-access';
 import { cn } from '@/lib/cn';
 
 /** The Agents page: the team, chats with up to four Agents side by side, and Stop all. */
@@ -30,6 +31,7 @@ function AgentsPage() {
   const confirm = useConfirm();
   const team = useAgentTeam(org.id);
   const provider = useAgents(org.id).data?.provider;
+  const hostedAiBlocked = useHostedAiBlocked(org.id);
   const mutations = useAgentTeamMutations(org.id, csrfToken);
   const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState<Record<string, string>>({});
@@ -175,6 +177,20 @@ function AgentsPage() {
           ) : null}
         </div>
       ) : null}
+      {hostedAiBlocked && !data.stopped ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 border-b border-line bg-bg-subtle px-4 py-2 sm:px-6"
+        >
+          <p className="flex-1 text-sm text-fg">
+            Agents don’t run on this plan, and scheduled Agents are paused until an upgrade.{' '}
+            <span className="text-fg-2">{hostedAiBlocked}</span>
+          </p>
+          <Button asChild size="sm" variant="secondary">
+            <Link href={href('/billing')}>See plans</Link>
+          </Button>
+        </div>
+      ) : null}
       {provider === 'mock' ? (
         <p className="border-b border-line px-4 py-1.5 text-xs text-fg-3 sm:px-6">
           Demo answers: this server has no AI model set up, so Agents reply with example text.
@@ -198,7 +214,11 @@ function AgentsPage() {
         <main className={cn('min-h-0 min-w-0 flex-1', panes.length === 0 && 'hidden md:block')}>
           {panes.length === 0 ? (
             <div className="h-full overflow-y-auto">
-              <TeamView team={data} onOpen={(agent, split) => void open(agent, split)} />
+              <TeamView
+                team={data}
+                hostedAi={hostedAiBlocked === null}
+                onOpen={(agent, split) => void open(agent, split)}
+              />
             </div>
           ) : (
             <div className="flex h-full min-h-0">

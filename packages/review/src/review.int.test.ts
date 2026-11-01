@@ -102,6 +102,44 @@ const code = (promise: Promise<unknown>) =>
   );
 
 describe('AI review', () => {
+  it('refuses a plan without hosted AI before using a free review, and stores nothing', async () => {
+    const w = await workspace();
+    const runId = await auditRun(w.orgId, w.projectId);
+    let consumed = 0;
+    const refusing = new ReviewService(db, audit, orgs, {
+      model,
+      encryptor,
+      clock: () => now,
+      scheduler: { scheduleReview: () => Promise.resolve() },
+      meter: {
+        assertHostedAi: () =>
+          Promise.reject(new AppError('plan_limit_reached', 'Individual has no hosted AI.')),
+        reserve: () => Promise.resolve(),
+        settle: () => Promise.resolve({ credits: 0 }),
+        release: () => Promise.resolve(),
+      },
+      freeAudit: {
+        tryConsume: () => {
+          consumed += 1;
+          return Promise.resolve(true);
+        },
+        refund: () => Promise.resolve(),
+        balance: () => Promise.resolve({ remaining: 2, granted: 2 }),
+      },
+    });
+    const input = {
+      projectId: w.projectId,
+      auditRunId: runId,
+      scripts: snapshot.scripts,
+      findings: report.findings,
+    };
+    expect(await code(refusing.request(w.ctx, input, request))).toBe('plan_limit_reached');
+    expect(consumed).toBe(0);
+    expect(
+      await withTenant(db, w.orgId, (tx) => tx.aiReview.count({ where: { orgId: w.orgId } })),
+    ).toBe(0);
+  });
+
   it('seals the scripts, reviews them, then erases them', async () => {
     const w = await workspace();
     const runId = await auditRun(w.orgId, w.projectId);

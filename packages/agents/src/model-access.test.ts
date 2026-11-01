@@ -26,6 +26,19 @@ describe('hosted agent model entitlements', () => {
     expect(planAllowsModel({ plan: 'FREE', unrestricted: false }, next)).toBe(true);
   });
 
+  it('offers no hosted model when the plan has no hosted AI, unless the studio is exempt', () => {
+    expect(
+      options.some((o) =>
+        planAllowsModel({ plan: 'FREE', unrestricted: false, hostedAi: false }, o),
+      ),
+    ).toBe(false);
+    expect(
+      options.every((o) =>
+        planAllowsModel({ plan: 'FREE', unrestricted: true, hostedAi: false }, o),
+      ),
+    ).toBe(true);
+  });
+
   it('keeps demo output available', () => {
     const mock = describeModel('mock-agent', 'mock', true);
     expect(planAllowsModel({ plan: 'FREE', unrestricted: false }, mock)).toBe(true);

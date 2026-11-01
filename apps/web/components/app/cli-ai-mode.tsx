@@ -4,6 +4,7 @@ import type { AiModeDto, CliAiStatusDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
+import { aiStatusKey } from '@/lib/ai-access';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
@@ -19,7 +20,7 @@ const LOW_CREDITS = 5;
 export function CliAiMode() {
   const { org, csrfToken } = useOrg();
   const queryClient = useQueryClient();
-  const key = ['orgs', org.id, 'ai-mode'] as const;
+  const key = aiStatusKey(org.id);
   const status = useQuery({
     queryKey: key,
     queryFn: () => apiFetch<CliAiStatusDto>(`/orgs/${org.id}/ai-mode`),
@@ -35,7 +36,9 @@ export function CliAiMode() {
   });
   const data = status.data;
   if (!data) return null;
-  const out = data.mode === 'credits' && data.credits.available < LOW_CREDITS;
+  // Individual has no shipLua-hosted AI: credits mode can't run, so it isn't offered.
+  const hosted = data.hostedAi.allowed;
+  const out = hosted && data.mode === 'credits' && data.credits.available < LOW_CREDITS;
   return (
     <div className="rounded-lg bg-bg-subtle p-3.5 text-sm hairline">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -48,7 +51,7 @@ export function CliAiMode() {
               key={mode}
               type="button"
               aria-pressed={data.mode === mode}
-              disabled={save.isPending}
+              disabled={save.isPending || (mode === 'credits' && !hosted)}
               onClick={() => save.mutate(mode)}
               className={cn(
                 'inline-flex h-7 items-center rounded-md px-2.5 text-xs text-fg-2 transition-colors hover:text-fg',
@@ -61,8 +64,9 @@ export function CliAiMode() {
         </div>
       </div>
       <p className="mt-1.5 text-xs text-fg-3">
-        {data.plan.name} · {formatNumber(data.credits.available)} credits left
-        {data.credits.hardCap !== null
+        {data.plan.name}
+        {hosted ? ` · ${formatNumber(data.credits.available)} credits left` : ' · no hosted AI'}
+        {hosted && data.credits.hardCap !== null
           ? ` · cap ${formatNumber(data.credits.hardCap)} a month`
           : ''}
         {data.mode === 'own'
@@ -71,6 +75,8 @@ export function CliAiMode() {
       </p>
       {!data.access.allowed && data.access.reason ? (
         <p className="mt-1.5 text-xs text-status-warn">{data.access.reason}</p>
+      ) : !hosted && data.hostedAi.reason ? (
+        <p className="mt-1.5 text-xs text-status-warn">{data.hostedAi.reason}</p>
       ) : null}
       {out ? (
         <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-status-warn">

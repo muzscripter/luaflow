@@ -44,7 +44,11 @@ const prices = {
   credits_1000: 'price_c1000',
   credits_3000: 'price_c3000',
 };
-const credits = new CreditsService(db, { clock: () => now });
+// Individual had hosted AI before 2026-11-01; these suites test packs and Stripe on it.
+const credits = new CreditsService(db, {
+  clock: () => now,
+  aiTerms: { FREE: { hostedAi: true, monthlyCredits: 200, setupCredits: 50 } },
+});
 const allowAll = { assertAllowed: () => Promise.resolve() };
 const billing = new BillingService(db, new AuditLogService(db), allowAll, credits, {
   stripe: fakeStripe,

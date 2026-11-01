@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { useTaskDrafts } from '@/components/work/task-drafts';
 import { useAgentRuns, useAgents } from '@/lib/agents';
+import { useHostedAiBlocked } from '@/lib/ai-access';
 
 const TABS = [
   { value: 'agents', label: 'Agents' },
@@ -47,6 +48,7 @@ function OperationsView() {
   const runs = useAgentRuns(org.id);
   const drafts = useTaskDrafts(org.id);
   const provider = agents.data?.provider;
+  const hostedAiBlocked = useHostedAiBlocked(org.id);
   const pending = drafts.data ?? [];
 
   function go(next: { tab?: Tab; run?: string | null; c?: string | null }) {
@@ -89,7 +91,11 @@ function OperationsView() {
         }
       />
       <PageBody className="space-y-4">
-        {provider === 'off' ? <AiUnavailable reason="server" /> : null}
+        {provider === 'off' ? (
+          <AiUnavailable reason="server" />
+        ) : hostedAiBlocked ? (
+          <AiUnavailable reason="plan" message={hostedAiBlocked} />
+        ) : null}
         <SegmentedTabs
           tabs={TABS}
           value={tab}

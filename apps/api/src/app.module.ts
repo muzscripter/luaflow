@@ -31,6 +31,7 @@ import {
   CreditsService,
   FreeAuditService,
   StaffAccess,
+  hostedAiGate,
   PlatformAdminService,
   PlatformOpsService,
   ReferralService,
@@ -707,7 +708,7 @@ class CoreModule {
             service = new AssistantService(deps.db, audit, orgs, {
               model,
               scheduler,
-              meter: deps.config.billing.metering ? credits : null,
+              meter: deps.config.billing.metering ? credits : hostedAiGate(credits),
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -1125,7 +1126,7 @@ class CoreModule {
               model,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
-              meter: deps.config.billing.metering ? credits : null,
+              meter: deps.config.billing.metering ? credits : hostedAiGate(credits),
               freeAudit: {
                 tryConsume: (tx, orgId) => freeAudit.tryConsume(tx, orgId),
                 refund: (tx, orgId) => freeAudit.refund(tx, orgId),
@@ -1188,7 +1189,7 @@ class CoreModule {
               model,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
-              meter: deps.config.billing.metering ? credits : null,
+              meter: deps.config.billing.metering ? credits : hostedAiGate(credits),
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -1305,7 +1306,7 @@ class CoreModule {
               ),
               scheduler,
               drafts: work,
-              meter: deps.config.billing.metering ? credits : null,
+              meter: deps.config.billing.metering ? credits : hostedAiGate(credits),
               memory: gameMemory,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FREE_AUDIT_CREDITS, PLANS, TOP_UP_PACKS } from './catalog.js';
+import type { AiTermsOverrides } from './ai-access.js';
 import { notIncluded } from './plan-cards.js';
 import { HOLD_CREDITS } from './pricing.js';
 import { buildPublicCatalog } from './public-catalog.js';
@@ -31,10 +32,13 @@ describe('buildPublicCatalog', () => {
     expect(catalog.demoEnabled).toBe(true);
     expect(catalog.freeAuditAllowance).toBe(5);
     expect(catalog.plans.find((plan) => plan.id === 'FREE')?.limits.freeAuditCredits).toBe(5);
-    const reviews = catalog.comparison
-      ?.flatMap((section) => section.rows)
-      .find((row) => row.key === 'free_reviews');
-    expect(reviews?.values.FREE).toBe('5');
+    // Free AI reviews are hosted AI, so Individual shows none until AI_PLAN_TERMS turns it on.
+    const reviewsOn = (aiTerms?: AiTermsOverrides) =>
+      buildPublicCatalog({ freeAuditAllowance: 5, ...(aiTerms ? { aiTerms } : {}) })
+        .comparison?.flatMap((section) => section.rows)
+        .find((row) => row.key === 'free_reviews')?.values.FREE;
+    expect(reviewsOn(undefined)).toBe(false);
+    expect(reviewsOn({ FREE: { hostedAi: true } })).toBe('5');
   });
 
   it('lists what each plan lacks against higher plans, from the plan config', () => {
@@ -43,6 +47,7 @@ describe('buildPublicCatalog', () => {
     );
     expect(missing).toEqual({
       FREE: [
+        'shipLua-hosted AI and credits',
         'Advanced Market filters',
         'Full Market intelligence',
         'Scheduled agents',
@@ -69,7 +74,7 @@ describe('buildPublicCatalog', () => {
       buildPublicCatalog().plans.map((plan) => [plan.id, plan.keyLimits]),
     );
     expect(rows).toEqual({
-      FREE: ['1 game, 1 studio', '200 AI credits a month', 'Top 3 Market opportunities'],
+      FREE: ['1 game, 1 studio', 'AI on your own key, no hosted AI', 'Top 3 Market opportunities'],
       CREATOR: [
         '5 games across up to 3 studios',
         '1,000 AI credits a month',
@@ -101,7 +106,7 @@ describe('buildPublicCatalog', () => {
     expect(free?.notIncluded).toContain('shipLua CLI and shiplua chat');
 
     const catalog = buildPublicCatalog({
-      aiTerms: { FREE: { cliChat: true, monthlyCredits: 250 } },
+      aiTerms: { FREE: { cliChat: true, hostedAi: true, monthlyCredits: 250 } },
     });
     const opened = catalog.plans.find((plan) => plan.id === 'FREE');
     expect(opened?.keyLimits).toContain('250 AI credits a month');

@@ -8,7 +8,7 @@ import { PLAN_RANK, PLANS, planById, type PlanDefinition } from './catalog.js';
  */
 export function planKeyLimits(id: BillingPlan, aiTerms: AiTermsOverrides = {}): string[] {
   const { limits } = planById(id);
-  const { monthlyCredits } = aiTermsFor(id, aiTerms);
+  const { monthlyCredits, hostedAi } = aiTermsFor(id, aiTerms);
   const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
   const scope =
     limits.maxGames === null && limits.maxStudios === null
@@ -18,7 +18,9 @@ export function planKeyLimits(id: BillingPlan, aiTerms: AiTermsOverrides = {}): 
         : `${plural(limits.maxGames ?? 0, 'game')} across up to ${plural(limits.maxStudios ?? 0, 'studio')}`;
   return [
     scope,
-    `${monthlyCredits.toLocaleString('en-US')} AI credits a month`,
+    hostedAi
+      ? `${monthlyCredits.toLocaleString('en-US')} AI credits a month`
+      : 'AI on your own key, no hosted AI',
     limits.marketOpportunities === null
       ? 'Every Market opportunity'
       : `Top ${limits.marketOpportunities} Market opportunities`,
@@ -29,6 +31,11 @@ type Has = (plan: PlanDefinition, aiTerms: AiTermsOverrides) => boolean;
 
 /** Rows the plan cards compare. A plan lists the ones it lacks but a bigger plan has. */
 const COMPARED_FEATURES: readonly { label: string; has: Has }[] = [
+  // Same switch as the server gate in CreditsService.reserve (hostedAiAccess).
+  {
+    label: 'shipLua-hosted AI and credits',
+    has: (plan, aiTerms) => aiTermsFor(plan.id, aiTerms).hostedAi,
+  },
   { label: 'Advanced Market filters', has: (plan) => plan.limits.marketFinderAdvanced },
   { label: 'Full Market intelligence', has: (plan) => plan.limits.marketIntelFull },
   { label: 'Scheduled agents', has: (plan) => plan.extras.scheduledAgents },
@@ -130,6 +137,7 @@ export function planComparison(
           key: 'free_reviews',
           label: 'Free AI code reviews',
           values: perPlan(({ id, limits }) => {
+            if (!aiTermsFor(id, aiTerms).hostedAi) return false;
             const runs =
               id === 'FREE'
                 ? (freeAuditAllowance ?? limits.freeAuditCredits)

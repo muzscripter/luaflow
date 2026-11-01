@@ -3,6 +3,7 @@ import { createPrismaClient, withTenant } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { afterAll, describe, expect, it } from 'vitest';
 import { CreditsService } from './credits.js';
+import { hostedAiGate } from './hosted-ai-gate.js';
 import type { MeteredUsage } from './pricing.js';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -11,7 +12,14 @@ if (!databaseUrl) {
 }
 const db = createPrismaClient({ databaseUrl });
 let now = new Date('2026-10-27T12:00:00Z');
-const credits = new CreditsService(db, { clock: () => now, maxConcurrentJobs: 10 });
+// These suites test the credit mechanics on Individual studios, so they give Individual the
+// hosted AI it had before 2026-11-01. The last suite checks the real terms (no hosted AI).
+const FREE_HOSTED = { hostedAi: true, monthlyCredits: 200, setupCredits: 50 };
+const credits = new CreditsService(db, {
+  clock: () => now,
+  maxConcurrentJobs: 10,
+  aiTerms: { FREE: FREE_HOSTED },
+});
 
 afterAll(async () => {
   await db.$disconnect();
@@ -126,6 +134,7 @@ describe('CreditsService', () => {
       clock: () => now,
       maxConcurrentJobs: 2,
       holdTtlMs: 60_000,
+      aiTerms: { FREE: FREE_HOSTED },
     });
     const orgId = await studio();
     for (const refId of ['a', 'b']) {
@@ -255,7 +264,7 @@ describe('CreditsService', () => {
       clock: () => now,
       maxConcurrentJobs: 10,
       setupCredits: true,
-      aiTerms: { FREE: { setupCredits: 30, hardSpendCap: 60 } },
+      aiTerms: { FREE: { ...FREE_HOSTED, setupCredits: 30, hardSpendCap: 60 } },
     });
     const orgId = await studio();
     const reserve = (refId: string) =>
@@ -283,7 +292,7 @@ describe('CreditsService', () => {
     const capped = new CreditsService(db, {
       clock: () => now,
       maxConcurrentJobs: 10,
-      aiTerms: { FREE: { hardSpendCap: 60 } },
+      aiTerms: { FREE: { ...FREE_HOSTED, hardSpendCap: 60 } },
     });
     const orgId = await studio();
     await withTenant(db, orgId, (tx) =>
@@ -307,5 +316,111 @@ describe('CreditsService', () => {
       withTenant(db, orgId, (tx) => tx.creditLedgerEntry.deleteMany({ where: { orgId } })),
     );
     expect(outcome).toMatch(/permission denied/i);
+  });
+});
+
+describe('Individual without shipLua-hosted AI (the real terms)', () => {
+  const real = new CreditsService(db, {
+    clock: () => now,
+    maxConcurrentJobs: 10,
+    setupCredits: true,
+  });
+  const reserve = (service: CreditsService, orgId: string, refId: string) =>
+    withTenant(db, orgId, (tx) => service.reserve(tx, orgId, { purpose: 'agent_run', refId }));
+
+  it('refuses every hosted job on Individual with an upgrade-or-own-key message, and grants nothing', async () => {
+    const orgId = await studio();
+    const refused = await reserve(real, orgId, 'r1').then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(AppError);
+    expect(refused).toMatchObject({ code: 'plan_limit_reached' });
+    expect((refused as AppError).message).toContain('Individual doesn’t include shipLua-hosted AI');
+    expect((refused as AppError).message).toContain('your own AI');
+    const rows = await withTenant(db, orgId, async (tx) => ({
+      buckets: await tx.creditBucket.count({ where: { orgId } }),
+      holds: await tx.creditReservation.count({ where: { orgId } }),
+    }));
+    // No monthly allowance, no setup credit, no hold.
+    expect(rows).toEqual({ buckets: 0, holds: 0 });
+  });
+
+  it('lets beta testers and Pro studios run hosted AI', async () => {
+    const beta = await studio();
+    const userId = uuidv7();
+    await db.user.create({
+      data: { id: userId, email: `beta-${userId}@example.test`, displayName: 'Beta' },
+    });
+    const code = await db.betaCode.create({
+      data: {
+        id: uuidv7(),
+        codeHash: uuidv7().replaceAll('-', ''),
+        prefix: 'BETA-INT',
+        label: 'int',
+        credits: 0,
+        maxUses: 1,
+        createdById: userId,
+      },
+    });
+    await withTenant(db, beta, async (tx) => {
+      await tx.betaRedemption.create({
+        data: { id: uuidv7(), codeId: code.id, orgId: beta, userId },
+      });
+      await real.lock(tx, beta);
+      await real.grant(tx, beta, {
+        kind: 'PROMO',
+        amount: 100,
+        source: 'beta-int',
+        reason: 'Beta',
+      });
+    });
+    await reserve(real, beta, 'b1');
+
+    const pro = await studio();
+    await withTenant(db, pro, async (tx) => {
+      await real.lock(tx, pro);
+      await tx.billingAccount.update({
+        where: { orgId: pro },
+        data: { plan: 'CREATOR', status: 'ACTIVE' },
+      });
+      await real.lock(tx, pro);
+    });
+    await reserve(real, pro, 'p1');
+    expect(await withTenant(db, pro, (tx) => real.hostedAi(tx, pro))).toEqual({
+      allowed: true,
+      reason: null,
+    });
+  });
+
+  it('still refuses Individual with metering off, without charging anyone', async () => {
+    const gate = hostedAiGate(real);
+    const orgId = await studio();
+    expect(
+      await code(
+        withTenant(db, orgId, (tx) =>
+          gate.reserve(tx, orgId, { purpose: 'assistant_run', refId: 'g1' }),
+        ),
+      ),
+    ).toBe('plan_limit_reached');
+    const pro = await studio();
+    await withTenant(db, pro, async (tx) => {
+      await real.lock(tx, pro);
+      await tx.billingAccount.update({
+        where: { orgId: pro },
+        data: { plan: 'STUDIO', status: 'ACTIVE' },
+      });
+    });
+    await withTenant(db, pro, (tx) =>
+      gate.reserve(tx, pro, { purpose: 'assistant_run', refId: 'g2' }),
+    );
+    expect(
+      await withTenant(db, pro, (tx) =>
+        gate.settle(tx, pro, { purpose: 'assistant_run', refId: 'g2', usage: opus(1000, 10) }),
+      ),
+    ).toEqual({ credits: 0 });
+    expect(
+      await withTenant(db, pro, (tx) => tx.creditReservation.count({ where: { orgId: pro } })),
+    ).toBe(0);
   });
 });

@@ -2,11 +2,17 @@ import type { BillingPlan } from '@luaflow/db';
 import { PLANS, planById } from './catalog.js';
 
 /**
- * Hosted-AI terms per plan: the monthly allowance, whether `shiplua chat` may run, the one-time
- * setup credit and the hard spend cap. Defaults live here; AI_PLAN_TERMS overrides any of them
+ * Hosted-AI terms per plan: whether shipLua-hosted AI runs at all, the monthly allowance, whether
+ * the shipLua CLI may run, the one-time setup credit and the hard spend cap. Defaults live here; AI_PLAN_TERMS overrides any of them
  * per plan without a code change. One credit is one US cent of list cost (see pricing.ts).
  */
 export interface AiPlanTerms {
+  /**
+   * shipLua-hosted AI: the assistant, conversations, Agents runs (scheduled ones too), AI review
+   * and fixes, and credits-mode `shiplua chat`. Off on Individual; beta testers and staff keep it
+   * on any plan. Own keys (the Studio plugin's Agent tab) and own AI tools never need it.
+   */
+  hostedAi: boolean;
   monthlyCredits: number;
   /**
    * The shipLua CLI: signing in, `shiplua chat` (own key or credits) and its calls to the hosted
@@ -22,10 +28,10 @@ export interface AiPlanTerms {
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: false, setupCredits: 50, hardSpendCap: 500 },
-  CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000 },
-  STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000 },
-  STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000 },
+  FREE: { hostedAi: false, cliChat: false, setupCredits: 0, hardSpendCap: 500 },
+  CREATOR: { hostedAi: true, cliChat: true, setupCredits: 0, hardSpendCap: 5_000 },
+  STUDIO: { hostedAi: true, cliChat: true, setupCredits: 0, hardSpendCap: 15_000 },
+  STUDIO_PRO: { hostedAi: true, cliChat: true, setupCredits: 0, hardSpendCap: 40_000 },
 };
 
 export function aiTermsFor(plan: BillingPlan, overrides: AiTermsOverrides = {}): AiPlanTerms {
@@ -57,6 +63,24 @@ export function cliAccess(
   return {
     allowed: false,
     reason: `The shipLua CLI is for beta testers and the ${lowest?.name ?? 'Pro'} plan and up, and this studio is on ${planById(input.plan).name}. Upgrade on the Billing page, or keep using the Studio plugin and the hosted MCP for your own AI tools.`,
+  };
+}
+
+/**
+ * Whether shipLua-hosted AI may run for this studio: beta testers, staff and plans whose terms
+ * include it (Pro and up by default). The refusal says what to do instead, in display names.
+ */
+export function hostedAiAccess(
+  input: { plan: BillingPlan; betaTester: boolean; staff: boolean },
+  overrides: AiTermsOverrides = {},
+): CliAccess {
+  if (input.staff || input.betaTester || aiTermsFor(input.plan, overrides).hostedAi) {
+    return { allowed: true, reason: null };
+  }
+  const lowest = PLANS.find((plan) => aiTermsFor(plan.id, overrides).hostedAi);
+  return {
+    allowed: false,
+    reason: `${planById(input.plan).name} doesn’t include shipLua-hosted AI. Upgrade to ${lowest?.name ?? 'Pro'} on the Billing page, or use your own AI: your Anthropic key in the Studio plugin’s Agent tab, or Claude Code, Codex or Cursor through the hosted MCP.`,
   };
 }
 
@@ -96,7 +120,7 @@ const ROWS: {
     key: 'hosted_models',
     label: 'Hosted models',
     detail: 'Models you can use with shipLua credits. Your own key can use any model.',
-    value: (_t, plan) => HOSTED_MODELS[plan],
+    value: (t, plan) => (t.hostedAi ? HOSTED_MODELS[plan] : '—'),
   },
   {
     key: 'own_ai',
@@ -108,19 +132,19 @@ const ROWS: {
     key: 'hosted_ai',
     label: 'shipLua credits through our server',
     detail: 'No key needed. Our server holds the AI keys; they are never sent to your computer.',
-    value: (t) => `${credits(t.monthlyCredits)} a month`,
+    value: (t) => (t.hostedAi ? `${credits(t.monthlyCredits)} a month` : '—'),
   },
   {
     key: 'setup_credit',
     label: 'One-time setup credit',
     detail: 'A small allowance to finish setting up your first game.',
-    value: (t) => (t.setupCredits > 0 ? credits(t.setupCredits) : '—'),
+    value: (t) => (t.hostedAi && t.setupCredits > 0 ? credits(t.setupCredits) : '—'),
   },
   {
     key: 'spend_cap',
     label: 'Hard monthly spend cap',
     detail: 'AI stops at this many credits a month, whatever is left to spend.',
-    value: (t) => (t.hardSpendCap === null ? 'None' : credits(t.hardSpendCap)),
+    value: (t) => (!t.hostedAi ? '—' : t.hardSpendCap === null ? 'None' : credits(t.hardSpendCap)),
   },
 ];
 

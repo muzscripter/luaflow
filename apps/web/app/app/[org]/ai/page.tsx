@@ -13,6 +13,7 @@ import { Conversations } from '@/components/ops/conversations';
 import { Skeleton } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { useAgents } from '@/lib/agents';
+import { useHostedAiBlocked } from '@/lib/ai-access';
 
 /** The AI workspace: conversations at full height, scoped to the studio and what the member picks. */
 function Workspace() {
@@ -21,6 +22,7 @@ function Workspace() {
   const pathname = usePathname();
   const params = useSearchParams();
   const agents = useAgents(org.id);
+  const hostedAiBlocked = useHostedAiBlocked(org.id);
   const view = params.get('c') ?? undefined;
   const library = params.get('tab') === 'library';
   const provider = agents.data?.provider;
@@ -76,6 +78,11 @@ function Workspace() {
           Learn more
         </Link>
       </div>
+      {!library && hostedAiBlocked ? (
+        <div className="border-b border-line p-4 sm:px-6">
+          <AiUnavailable reason="plan" message={hostedAiBlocked} />
+        </div>
+      ) : null}
       {library ? (
         <LibraryView embedded />
       ) : (

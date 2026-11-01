@@ -104,7 +104,7 @@ const faq: { q: string; a: string }[] = [
   },
   {
     q: 'Can I bring my own AI subscription?',
-    a: 'Yes. Coding agents you already pay for, like Claude Code or Cursor, connect through the shipLua MCP server and use your own plan, not shipLua credits. On Pro and up, and for beta testers, the shipLua CLI and shiplua chat can also run on your own AI key.',
+    a: 'Yes, and on Individual that is how AI works, since it has no shipLua-hosted AI: put your Anthropic key in the Studio plugin’s Agent tab, or connect coding agents you already pay for, like Claude Code or Cursor, through the shipLua MCP server. They use your own plan, not shipLua credits. On Pro and up, and for beta testers, the shipLua CLI and shiplua chat can also run on your own AI key.',
   },
 ];
 
@@ -125,8 +125,8 @@ export default async function PricingPage() {
           </p>
           <h1 className="t-hero">Start free. Pay when the AI earns it.</h1>
           <p className="t-lead mx-auto mt-5 max-w-[56ch]">
-            Analytics, tasks, LiveOps and the Studio plugin are on every plan. Plans differ in how
-            much hosted AI you get each month.
+            Analytics, tasks, LiveOps and the Studio plugin are on every plan. Individual runs AI on
+            your own key; paid plans add shipLua-hosted AI and credits each month.
           </p>
         </div>
 

@@ -56,6 +56,8 @@ export async function startTestApp(
     // Suites create many studios and games; plan-limits.e2e.test.ts turns the real limits on.
     PLAN_LIMITS_OVERRIDE:
       '{"FREE":{"games":null,"studios":null},"CREATOR":{"games":null,"studios":null}}',
+    // Suites run hosted AI in Free studios; free-hosted-ai.e2e.test.ts turns the real terms on.
+    AI_PLAN_TERMS: '{"FREE":{"hostedAi":true,"monthlyCredits":200,"setupCredits":50}}',
     ...env,
   });
   const logs: string[] = [];

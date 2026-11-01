@@ -20,6 +20,7 @@ function setup(mode: 'own' | 'credits', unrestricted = false) {
     mode,
     plan: { id: 'FREE', name: 'Individual' },
     access: { allowed: true, reason: null },
+    hostedAi: { allowed: true, reason: null },
     credits: {
       available: 200,
       spentThisPeriod: 0,

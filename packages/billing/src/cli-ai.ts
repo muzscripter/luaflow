@@ -7,7 +7,13 @@ import {
 import type { OrgRole } from '@luaflow/policy';
 import type { Allowance } from './account-limits.js';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
-import { aiTermsFor, cliAccess, type AiTermsOverrides, type CliAccess } from './ai-access.js';
+import {
+  aiTermsFor,
+  cliAccess,
+  hostedAiAccess,
+  type AiTermsOverrides,
+  type CliAccess,
+} from './ai-access.js';
 import type { BillingAuthorizer, BillingMemberContext } from './billing.service.js';
 import { planById } from './catalog.js';
 import { buildCliFeatures } from './cli-features.js';
@@ -56,6 +62,7 @@ export class CliAiService {
         mode: pref?.aiMode === 'OWN' ? 'own' : 'credits',
         plan: { id: plan, name: planById(plan).name },
         access: cliAccess({ plan, betaTester, staff }, this.options.aiTerms),
+        hostedAi: hostedAiAccess({ plan, betaTester, staff }, this.options.aiTerms),
         credits: {
           available: await this.credits.available(tx, orgId),
           spentThisPeriod: await this.credits.spentThisPeriod(tx, orgId, account.periodStart),

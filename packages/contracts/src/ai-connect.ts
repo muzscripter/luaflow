@@ -30,9 +30,9 @@ export const AI_PATHS: readonly AiPath[] = [
     id: 'shiplua_chat',
     title: 'Use the shipLua assistant',
     does: 'Chat with Claude about your game and let it propose changes, with your own Anthropic API key or shipLua credits.',
-    cost: 'Your own key: Anthropic bills you for what you use. shipLua credits: what your plan includes (see Pricing).',
+    cost: 'Your own key: Anthropic bills you for what you use, on any plan. shipLua credits: Pro and up, or beta access (see Pricing).',
     where:
-      'In Studio (shipLua panel › Agent) with your own key, or in your terminal with `shiplua chat`. Switch between your own key and credits with `shiplua ai use own` or `shiplua ai use credits`.',
+      'In Studio (shipLua panel › Agent) with your own key, or from Pro up in your terminal with `shiplua chat`. Switch between your own key and credits with `shiplua ai use own` or `shiplua ai use credits`.',
   },
 ] as const;
 

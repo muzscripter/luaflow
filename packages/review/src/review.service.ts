@@ -69,6 +69,11 @@ export interface ReviewServiceOptions {
 
 /** The slice of the billing meter AI reviews use; calls join the caller's transaction. */
 export interface ReviewMeter {
+  /**
+   * Refuses when the studio's plan has no shipLua-hosted AI (Individual). Checked before a free
+   * review too, since free reviews skip the credit hold that would otherwise refuse.
+   */
+  assertHostedAi?(tx: TransactionClient, orgId: string): Promise<void>;
   reserve(
     tx: TransactionClient,
     orgId: string,
@@ -203,6 +208,9 @@ export class ReviewService {
     }
     const row = await withTenant(this.db, orgId, async (tx) => {
       let usedFreeAudit = false;
+      if (!nothingToReview) {
+        await this.options.meter?.assertHostedAi?.(tx, orgId);
+      }
       if (!nothingToReview && this.options.freeAudit) {
         usedFreeAudit = await this.options.freeAudit.tryConsume(tx, orgId);
       }

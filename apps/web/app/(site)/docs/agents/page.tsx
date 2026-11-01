@@ -28,6 +28,12 @@ export default function AgentsDocs() {
           <em>Message sent from</em> and the sender’s name. <strong>All Agents on</strong> stops
           every Agent at once; Approvals keep working while they are stopped.
         </p>
+        <p>
+          Agents run on shipLua-hosted AI, which comes with Pro and up and with beta access. On
+          Individual they don&rsquo;t run, and scheduled agents are paused until the studio upgrades;
+          they pick up again on their next period. For AI on Individual, put your Anthropic key in
+          the Studio plugin&rsquo;s Agent tab, or connect your own AI tool through the hosted MCP.
+        </p>
 
         <h2>Approvals and runs</h2>
         <p>

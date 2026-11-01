@@ -14,9 +14,12 @@ import { OnSwitch } from './on-switch';
 /** The Team view: coordinators as cards, then every other Agent in a table. */
 export function TeamView({
   team,
+  hostedAi = true,
   onOpen,
 }: {
   team: AgentTeamDto;
+  /** False on a plan without shipLua-hosted AI (Individual): Agents can be set up but don't run. */
+  hostedAi?: boolean;
   onOpen: (agent: TeamAgentDto, split: boolean) => void;
 }) {
   const { org, csrfToken } = useOrg();
@@ -39,8 +42,10 @@ export function TeamView({
         <h1 className="text-2xl font-semibold tracking-tight text-fg">Your Agents</h1>
         <p className="mt-1 text-sm text-fg-2">
           {coordinators.length} {coordinators.length === 1 ? 'coordinator' : 'coordinators'} and{' '}
-          {others.length} {others.length === 1 ? 'Agent' : 'Agents'}. Each answer uses credits from
-          your plan.
+          {others.length} {others.length === 1 ? 'Agent' : 'Agents'}.{' '}
+          {hostedAi
+            ? 'Each answer uses credits from your plan.'
+            : 'Agents run on shipLua-hosted AI, which comes with Pro and up.'}
         </p>
       </div>
 
@@ -116,9 +121,11 @@ export function TeamView({
         </h2>
         {others.length === 0 ? (
           <p className="rounded-lg p-4 text-sm text-fg-2 hairline">
-            {team.canManage
-              ? 'No Agents yet. Add one with New Agent, for example a Retention Agent or a Monetization Agent.'
-              : 'No Agents yet. A manager in your studio can add them.'}
+            {!hostedAi
+              ? 'No Agents yet. Agents run on shipLua-hosted AI, which comes with Pro and up and with beta access. On this plan, use your own Anthropic key in the Studio plugin’s Agent tab.'
+              : team.canManage
+                ? 'No Agents yet. Add one with New Agent, for example a Retention Agent or a Monetization Agent.'
+                : 'No Agents yet. A manager in your studio can add them.'}
           </p>
         ) : (
           <div className="overflow-x-auto rounded-lg hairline">

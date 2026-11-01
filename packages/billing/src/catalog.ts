@@ -74,11 +74,12 @@ export const PLANS: readonly PlanDefinition[] = [
     id: 'FREE',
     name: 'Individual',
     priceUsdMonthly: 0,
-    monthlyCredits: 200,
-    summary: 'Analytics, tasks, releases, LiveOps and a small hosted AI allowance.',
+    // No shipLua-hosted AI on Individual (hostedAi in ai-access.ts); AI runs on your own key.
+    monthlyCredits: 0,
+    summary: 'Analytics, tasks, releases and LiveOps, with AI on your own key.',
     highlights: [
-      '2 free AI code reviews',
-      'Studio plugin and the hosted MCP for your own AI tools',
+      'Studio plugin with your own Anthropic key',
+      'The hosted MCP for Claude Code, Codex and Cursor',
     ],
     limits: {
       maxGames: 1,
@@ -87,6 +88,7 @@ export const PLANS: readonly PlanDefinition[] = [
       marketIntelFull: false,
       marketCompareSlots: 2,
       marketFinderAdvanced: false,
+      // Free AI reviews are hosted AI too; they return if AI_PLAN_TERMS turns hostedAi on.
       freeAuditCredits: 2,
       demoAiJobCap: null,
     },

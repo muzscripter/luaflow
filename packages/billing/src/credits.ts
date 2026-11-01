@@ -27,7 +27,12 @@ import {
   type MeterPurpose,
   type MeteredUsage,
 } from './pricing.js';
-import { aiTermsFor, type AiTermsOverrides } from './ai-access.js';
+import {
+  aiTermsFor,
+  hostedAiAccess,
+  type AiTermsOverrides,
+  type CliAccess,
+} from './ai-access.js';
 
 /**
  * What AI services call around a hosted model job. Each method takes the caller's tenant
@@ -195,7 +200,7 @@ export class CreditsService implements AiMeter {
   async hostedModelAccess(
     tx: TransactionClient,
     orgId: string,
-  ): Promise<{ plan: BillingPlan; unrestricted: boolean }> {
+  ): Promise<{ plan: BillingPlan; unrestricted: boolean; hostedAi: boolean }> {
     const account = await tx.billingAccount.findUnique({ where: { orgId } });
     const plan = account
       ? effectivePlan(
@@ -206,7 +211,27 @@ export class CreditsService implements AiMeter {
     const unrestricted =
       (await this.isStaffStudio(tx, orgId)) ||
       (await tx.betaRedemption.count({ where: { orgId } })) > 0;
-    return { plan, unrestricted };
+    return { plan, unrestricted, hostedAi: aiTermsFor(plan, this.aiTerms).hostedAi };
+  }
+
+  /**
+   * Whether shipLua-hosted AI may run for this studio (off on Individual unless beta or staff),
+   * with the upgrade-or-own-key reason when not. A plain read, like hostedModelAccess.
+   */
+  async hostedAi(tx: TransactionClient, orgId: string): Promise<CliAccess> {
+    const { plan, unrestricted } = await this.hostedModelAccess(tx, orgId);
+    return hostedAiAccess({ plan, betaTester: unrestricted, staff: false }, this.aiTerms);
+  }
+
+  /** Throws plan_limit_reached with that reason when hosted AI is off for the studio. */
+  async assertHostedAi(tx: TransactionClient, orgId: string): Promise<void> {
+    const access = await this.hostedAi(tx, orgId);
+    if (!access.allowed) {
+      throw new AppError(
+        'plan_limit_reached',
+        access.reason ?? 'shipLua-hosted AI is not included in this plan.',
+      );
+    }
   }
 
   // ───────────────────────────── Account and period ─────────────────────────────
@@ -510,6 +535,8 @@ export class CreditsService implements AiMeter {
     });
     if (existing) return;
     if (await this.isStaffStudio(tx, orgId)) return;
+    // Every hosted job starts here, so this is the one gate for Individual's "no hosted AI".
+    await this.assertHostedAi(tx, orgId);
 
     const running = await tx.creditReservation.count({
       where: { orgId, status: 'HELD', expiresAt: { gt: now } },

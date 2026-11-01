@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiUpload } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { useHostedAiBlocked } from '@/lib/ai-access';
 import { keys, useAiReviewUsage } from '@/lib/queries';
 import {
   prepareFile,
@@ -44,7 +45,12 @@ export function UploadAudit({
   const usage = useAiReviewUsage(org.id, canReview);
   const left = usage.data ? Math.max(0, usage.data.limit - usage.data.used) : 0;
   const freeLeft = usage.data?.freeAudit.remaining ?? 0;
-  const offerReview = canReview && usage.data?.available === true && (left > 0 || freeLeft > 0);
+  const hostedAiBlocked = useHostedAiBlocked(org.id);
+  const offerReview =
+    canReview &&
+    !hostedAiBlocked &&
+    usage.data?.available === true &&
+    (left > 0 || freeLeft > 0);
   const [aiReview, setAiReview] = useState(false);
   // Sending code to the AI provider is opt-in; the choice is remembered on this browser.
   useEffect(() => {
@@ -218,6 +224,12 @@ export function UploadAudit({
             </span>
           </span>
         </label>
+      ) : null}
+      {canReview && hostedAiBlocked && usage.data?.available === true ? (
+        <p className="text-xs text-fg-3">
+          Script checks run on every plan. AI review of the riskiest scripts uses shipLua-hosted AI,
+          which comes with Pro and up.
+        </p>
       ) : null}
       {state.kind === 'error' ? (
         <ErrorState title={state.title} requestId={state.requestId}>

@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { aiBenefitRows, aiTermsFor, cliAccess } from './ai-access.js';
+import { aiBenefitRows, aiTermsFor, cliAccess, hostedAiAccess } from './ai-access.js';
 import { planById } from './catalog.js';
 import { buildPublicCatalog } from './public-catalog.js';
 
 describe('aiTermsFor', () => {
-  it('keeps each plan’s monthly credits, gives Free a setup credit, and the CLI from Pro up', () => {
+  it('gives Individual no hosted AI, credits or setup credit, and Pro and up hosted AI and the CLI', () => {
     expect(aiTermsFor('FREE')).toEqual({
-      monthlyCredits: planById('FREE').monthlyCredits,
+      hostedAi: false,
+      monthlyCredits: 0,
       cliChat: false,
-      setupCredits: 50,
+      setupCredits: 0,
       hardSpendCap: 500,
     });
-    expect(aiTermsFor('CREATOR')).toMatchObject({ cliChat: true, setupCredits: 0 });
+    expect(planById('FREE').monthlyCredits).toBe(0);
+    for (const plan of ['CREATOR', 'STUDIO', 'STUDIO_PRO'] as const) {
+      expect(aiTermsFor(plan)).toMatchObject({ hostedAi: true, cliChat: true, setupCredits: 0 });
+      expect(aiTermsFor(plan).monthlyCredits).toBeGreaterThan(0);
+    }
   });
 
   it('takes overrides per plan', () => {
@@ -49,6 +54,29 @@ describe('cliAccess', () => {
   });
 });
 
+describe('hostedAiAccess', () => {
+  it('refuses Individual with an upgrade-or-own-key message, and lets beta testers and staff in', () => {
+    const refused = hostedAiAccess({ plan: 'FREE', betaTester: false, staff: false });
+    expect(refused.allowed).toBe(false);
+    expect(refused.reason).toContain('Individual doesn’t include shipLua-hosted AI');
+    expect(refused.reason).toContain('Upgrade to Pro');
+    expect(refused.reason).toContain('your own AI');
+    expect(refused.reason).not.toMatch(/FREE|CREATOR/);
+    expect(hostedAiAccess({ plan: 'FREE', betaTester: true, staff: false }).allowed).toBe(true);
+    expect(hostedAiAccess({ plan: 'FREE', betaTester: false, staff: true }).allowed).toBe(true);
+    for (const plan of ['CREATOR', 'STUDIO', 'STUDIO_PRO'] as const) {
+      expect(hostedAiAccess({ plan, betaTester: false, staff: false }).allowed).toBe(true);
+    }
+  });
+
+  it('follows AI_PLAN_TERMS', () => {
+    const on = { FREE: { hostedAi: true } };
+    expect(hostedAiAccess({ plan: 'FREE', betaTester: false, staff: false }, on).allowed).toBe(
+      true,
+    );
+  });
+});
+
 describe('aiBenefitRows', () => {
   it('builds the pricing rows from the plan terms', () => {
     const rows = aiBenefitRows({ CREATOR: { hardSpendCap: 1234 } });
@@ -59,13 +87,25 @@ describe('aiBenefitRows', () => {
       STUDIO: 'Included',
       STUDIO_PRO: 'Included',
     });
+    expect(byKey.hosted_ai?.FREE).toBe('—');
+    expect(byKey.spend_cap?.FREE).toBe('—');
     expect(byKey.hosted_models).toEqual({
-      FREE: 'Haiku',
+      FREE: '—',
       CREATOR: 'Haiku + Sonnet',
       STUDIO: 'All models',
       STUDIO_PRO: 'All models',
     });
-    expect(byKey.setup_credit).toMatchObject({ FREE: '50 credits', CREATOR: '—' });
+    expect(byKey.setup_credit).toMatchObject({ FREE: '—', CREATOR: '—' });
+    const freeOn = Object.fromEntries(
+      aiBenefitRows({ FREE: { hostedAi: true, monthlyCredits: 200, setupCredits: 50 } }).map(
+        (r) => [r.key, r.values.FREE],
+      ),
+    );
+    expect(freeOn).toMatchObject({
+      hosted_models: 'Haiku',
+      hosted_ai: '200 credits a month',
+      setup_credit: '50 credits',
+    });
     expect(byKey.spend_cap?.CREATOR).toBe('1,234 credits');
     expect(byKey.hosted_ai?.STUDIO).toBe('3,000 credits a month');
   });

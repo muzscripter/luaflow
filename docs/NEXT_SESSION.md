@@ -12,9 +12,11 @@ ADMIN_OPERATIONS, EMAIL_AND_NOTIFICATIONS, OPERATING_COSTS.
 
 ## Before merging to the deployed branch
 
-- Metering is **on by default** (`AI_METERING=true`): once deployed, every studio, including the
-  owner's, gets 200 free credits a month. Set `AI_METERING=false` in Render first if hosted AI
-  should stay unmetered until payments open, or grant credits from admin.
+- Metering is **on by default** (`AI_METERING=true`): once deployed, paid studios get their plan's
+  credits each month. Individual (`FREE`) has no hosted AI unless it has beta access, with metering
+  on or off; `AI_PLAN_TERMS` can turn it back on (`{"FREE":{"hostedAi":true,"monthlyCredits":200}}`).
+  Set `AI_METERING=false` in Render first if hosted AI should stay unmetered until payments open,
+  or grant credits from admin.
 - The migration `20261027050000_billing_credits` must run (Render's pre-deploy migrate does this).
 - The AI-workspace branch adds its own migrations; merge order does not matter as long as both
   run, but regenerate Prisma after merging.

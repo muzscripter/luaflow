@@ -17,6 +17,7 @@ const PlanLimitsOverrideSchema = z
 
 const AiTermsEntrySchema = z
   .object({
+    hostedAi: z.boolean().optional(),
     monthlyCredits: z.number().int().min(0).max(1_000_000).optional(),
     cliChat: z.boolean().optional(),
     setupCredits: z.number().int().min(0).max(100_000).optional(),
@@ -218,7 +219,7 @@ const EnvSchema = z.object({
       }
     }),
   // Hosted-AI terms per plan, replacing the defaults in packages/billing/src/ai-access.ts:
-  // {"FREE":{"setupCredits":50,"hardSpendCap":500},"CREATOR":{"monthlyCredits":1000,"cliChat":true}}
+  // {"FREE":{"hostedAi":true,"monthlyCredits":200},"CREATOR":{"monthlyCredits":1000,"cliChat":true}}
   AI_PLAN_TERMS: z
     .string()
     .optional()

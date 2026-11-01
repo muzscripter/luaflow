@@ -126,6 +126,11 @@ export interface AgentsServiceOptions {
 
 /** The slice of the billing meter runs use; reserve and settle join the caller's transaction. */
 export interface AgentMeter {
+  /**
+   * Whether the studio's plan includes shipLua-hosted AI. The schedule sweep skips a studio
+   * without it (its scheduled agents are paused until an upgrade) instead of failing each period.
+   */
+  hostedAi?(tx: TransactionClient, orgId: string): Promise<{ allowed: boolean }>;
   reserve(
     tx: TransactionClient,
     orgId: string,
@@ -2310,6 +2315,10 @@ export class AgentsService {
     }
     const started: AgentRun[] = [];
     await withTenant(this.db, orgId, async (tx) => {
+      // No hosted AI on this plan: the schedules wait, unclaimed, and run again after an upgrade.
+      if (this.meter?.hostedAi && !(await this.meter.hostedAi(tx, orgId)).allowed) {
+        return;
+      }
       const candidates = await tx.agent.findMany({
         where: { orgId, enabled: true, schedule: { not: 'NONE' } },
         take: 100,
@@ -2371,6 +2380,9 @@ export class AgentsService {
     }
     const started: AgentRun[] = [];
     await withTenant(this.db, orgId, async (tx) => {
+      if (this.meter?.hostedAi && !(await this.meter.hostedAi(tx, orgId)).allowed) {
+        return;
+      }
       const agents = await tx.agent.findMany({
         where: {
           orgId,
@@ -2468,9 +2480,17 @@ export class AgentsService {
         `This studio has used its ${this.maxRunsPerDay} AI runs for today. They reset at midnight UTC.`,
       );
     }
+    // Credits are held first, in the same transaction: no credits (or no hosted AI), no run row,
+    // even when a sweep catches the refusal and its transaction goes on.
+    const runId = uuidv7();
+    await this.meter?.reserve(tx, input.orgId, {
+      purpose: meterPurpose({ conversationId: input.conversationId ?? null }),
+      refId: runId,
+      actorUserId: input.requestedBy ?? input.actorId,
+    });
     const run = await tx.agentRun.create({
       data: {
-        id: uuidv7(),
+        id: runId,
         orgId: input.orgId,
         agentId: input.agent?.id ?? null,
         projectId: input.projectId,
@@ -2480,12 +2500,6 @@ export class AgentsService {
         conversationId: input.conversationId ?? null,
         nextProposals: [],
       },
-    });
-    // Credits are held in the same transaction: no credits, no run.
-    await this.meter?.reserve(tx, input.orgId, {
-      purpose: meterPurpose(run),
-      refId: run.id,
-      actorUserId: input.requestedBy ?? input.actorId,
     });
     if (input.agent && input.touchAgent !== false) {
       await tx.agent.update({ where: { id: input.agent.id }, data: { lastRunAt: now } });

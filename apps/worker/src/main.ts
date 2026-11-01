@@ -15,7 +15,7 @@ import {
   segmentQueryFilter,
 } from '@luaflow/analytics';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
-import { CreditsService, ReferralService, StaffAccess } from '@luaflow/billing';
+import { CreditsService, ReferralService, StaffAccess, hostedAiGate } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
@@ -126,9 +126,12 @@ async function main() {
   const credits = new CreditsService(db, {
     markup: config.billing.creditMarkup,
     maxConcurrentJobs: config.billing.maxConcurrentJobs,
+    // The schedule sweep checks hosted AI per plan, so the worker needs the same overrides.
+    aiTerms: config.billing.aiTerms,
     staff: new StaffAccess(db, config.platformAdmins),
   });
-  const meter = config.billing.metering ? credits : null;
+  // With metering off nothing is charged, but plans without hosted AI are still refused.
+  const meter = config.billing.metering ? credits : hostedAiGate(credits);
   const referrals = new ReferralService(db, new AuditLogService(db), credits, {
     appUrl: config.appUrl,
   });

@@ -16,6 +16,11 @@ export const CliAiStatusSchema = z.object({
   plan: z.object({ id: z.enum(BILLING_PLANS), name: z.string() }),
   /** Whether `shiplua chat` may run for this studio (beta testers, Pro and up). */
   access: z.object({ allowed: z.boolean(), reason: z.string().nullable() }),
+  /**
+   * Whether shipLua-hosted AI runs for this studio at all: the assistant, Agents, AI review and
+   * credits mode (beta testers, staff, Pro and up). The reason says to upgrade or use an own key.
+   */
+  hostedAi: z.object({ allowed: z.boolean(), reason: z.string().nullable() }),
   credits: z.object({
     available: z.number().int(),
     spentThisPeriod: z.number().int(),

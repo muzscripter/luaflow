@@ -43,6 +43,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ThoughtLine } from '@/components/ui/thought-line';
+import { useHostedAiBlocked } from '@/lib/ai-access';
 import { ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formText } from '@/lib/form';
@@ -99,6 +100,7 @@ export const taskLabel = (task: AssistantTaskDto) =>
 export function StudioAssistant({ project }: { project: ProjectDto }) {
   const { org, can } = useOrg();
   const settings = useAssistantSettings(org.id);
+  const hostedAiBlocked = useHostedAiBlocked(org.id);
   const runs = useAssistantRuns(org.id, project.id);
   const [openId, setOpenId] = useState<string | null>(null);
   const latest = runs.data?.[0];
@@ -111,6 +113,8 @@ export function StudioAssistant({ project }: { project: ProjectDto }) {
           <AiUnavailable reason="server" />
         ) : settings.data && !settings.data.enabled ? (
           <AiUnavailable reason="studio" />
+        ) : hostedAiBlocked ? (
+          <AiUnavailable reason="plan" message={hostedAiBlocked} />
         ) : can('assistant.run') ? (
           <AskPanel
             project={project}

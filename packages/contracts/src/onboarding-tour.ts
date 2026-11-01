@@ -16,7 +16,7 @@ export const ONBOARDING_TOUR = [
   {
     id: 'agent',
     title: 'Connect your AI',
-    body: 'Two ways: your own AI tool (Codex, Claude Code, Cursor) through the shipLua CLI, on its own plan, or the shipLua assistant with your own Anthropic key or shipLua credits. Nothing in your game changes until you approve.',
+    body: 'Two ways: your own AI tool (Codex, Claude Code, Cursor) on its own plan, or the shipLua assistant with your own Anthropic key on any plan, or shipLua credits from Pro up. Nothing in your game changes until you approve.',
   },
   {
     id: 'funnels',
