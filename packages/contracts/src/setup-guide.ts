@@ -60,8 +60,7 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
           status: 'todo',
           say: 'This game is not connected to shipLua yet. I will suggest adding it; an owner or admin confirms it on the website.',
           how: {
-            plugin:
-              'Press Sign in in the shipLua panel; it suggests the open game.',
+            plugin: 'Press Sign in in the shipLua panel; it suggests the open game.',
             mcp: 'propose_experience with the place and universe ids',
             cli: 'studio_status, then connect from the shipLua panel',
           },
