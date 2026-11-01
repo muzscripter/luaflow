@@ -6,6 +6,7 @@ import {
   DistributionQuerySchema,
   FirstMinutesQuerySchema,
   FunnelQuerySchema,
+  PriceSimQuerySchema,
   RetentionQuerySchema,
   type AnalyticsQuery,
 } from '@luaflow/contracts';
@@ -536,6 +537,23 @@ describe('analytics queries', () => {
     // The non-numeric level is left out.
     expect(level.population).toBe(2);
     expect(level.mean).toBe(3.5);
+  });
+
+  it('groups real buyers for the price simulator without player keys', async () => {
+    const { ctx, projectId } = main;
+    const sim = await service.priceSim(
+      ctx,
+      projectId,
+      PriceSimQuerySchema.parse({ from: '2026-10-10', to: '2026-10-12' }),
+    );
+    expect(sim.payers).toBe(2);
+    expect(sim.products.map((p) => [p.name, p.price, p.buyers])).toEqual([
+      ['GamePass:1', 100, 1],
+      ['DevProduct:5', 25, 1],
+    ]);
+    // One buyer each: under 5, so no group is shown that could point at one player.
+    expect(sim.products.map((p) => p.groups)).toEqual([[], []]);
+    expect(JSON.stringify(sim)).not.toContain(p1);
   });
 
   it('reports product performance from purchase events', async () => {

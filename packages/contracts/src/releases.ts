@@ -5,7 +5,7 @@
 export const RELEASES = {
   studioPlugin: '0.17.0',
   sdk: '0.2.0',
-  cli: '0.9.0',
+  cli: '0.11.0',
 } as const;
 
 export type ReleaseComponent = keyof typeof RELEASES;

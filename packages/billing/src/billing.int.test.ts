@@ -3,7 +3,12 @@ import { AppError } from '@luaflow/contracts';
 import { createPrismaClient, withTenant, type Organization } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { afterAll, describe, expect, it } from 'vitest';
-import { BillingService, hashBetaCode, type BillingMemberContext } from './billing.service.js';
+import {
+  BillingService,
+  hashBetaCode,
+  type BillingMemberContext,
+  type PurchaseConfirmation,
+} from './billing.service.js';
 import { CreditsService } from './credits.js';
 import { signStripePayload, verifyStripeWebhook, type StripePort } from './stripe.js';
 
@@ -540,5 +545,82 @@ describe('BillingService', () => {
       await withTenant(db, orgId, (tx) => realCredits.planModelAccess(tx, orgId)),
     ).toMatchObject({ tiers: [] });
     expect((await real.overview(ctx)).packs.every((pack) => !pack.purchasable)).toBe(true);
+  });
+});
+
+describe('start-now purchase confirmation', () => {
+  const sent: PurchaseConfirmation[] = [];
+  const confirming = new BillingService(db, new AuditLogService(db), allowAll, credits, {
+    stripe: fakeStripe,
+    webhookSecret: SECRET,
+    prices,
+    appUrl: 'http://localhost:3000',
+    metering: true,
+    clock: () => now,
+    confirmPurchase: (confirmation) => {
+      sent.push(confirmation);
+      return Promise.resolve();
+    },
+  });
+  const post = ({ body, signature }: { body: string; signature: string }) =>
+    confirming.handleWebhook(body, signature);
+
+  it('confirms a paid credits checkout to the member who started it, once', async () => {
+    const ctx = await studio();
+    const orgId = ctx.org.id;
+    await confirming.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
+      'owner@example.com',
+    );
+    const paid = {
+      id: 'cs_test_1',
+      object: 'checkout.session',
+      mode: 'payment',
+      payment_status: 'paid',
+      customer: `cus_${orgId.slice(-12)}`,
+      currency: 'usd',
+      amount_total: 1000,
+      payment_intent: `pi_${uuidv7().slice(-12)}`,
+      metadata: { org_id: orgId, item: 'credits_1000', start_now_consent: 'start-now-2026-11-01' },
+    };
+    const event = send('checkout.session.completed', paid);
+    expect(await post(event)).toEqual({ status: 'processed' });
+    expect(await post(event)).toEqual({ status: 'duplicate' });
+    const mine = sent.filter((confirmation) => confirmation.orgId === orgId);
+    expect(mine).toEqual([
+      expect.objectContaining({
+        buyerUserId: ctx.membership.userId,
+        kind: 'credits',
+        label: '1,000 credits',
+        amountUsd: 10,
+        trial: false,
+        consentVersion: 'start-now-2026-11-01',
+      }),
+    ]);
+  });
+
+  it('sends nothing for a checkout without the start-now field', async () => {
+    const ctx = await studio();
+    const orgId = ctx.org.id;
+    await confirming.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
+      'owner@example.com',
+    );
+    await post(
+      send('checkout.session.completed', {
+        id: `cs_${uuidv7()}`,
+        object: 'checkout.session',
+        mode: 'payment',
+        payment_status: 'paid',
+        customer: `cus_${orgId.slice(-12)}`,
+        currency: 'usd',
+        amount_total: 1000,
+        payment_intent: `pi_${uuidv7().slice(-12)}`,
+        metadata: { org_id: orgId, item: 'credits_1000' },
+      }),
+    );
+    expect(sent.some((confirmation) => confirmation.orgId === orgId)).toBe(false);
   });
 });

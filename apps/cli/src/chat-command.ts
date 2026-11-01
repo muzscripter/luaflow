@@ -3,6 +3,19 @@ import { makeAlerts } from './alerts.js';
 import { doctorText, runDoctor, type DoctorDeps } from './doctor.js';
 import { addHistory, fromInput, NEWLINE_MARK, readHistory, searchHistory } from './history.js';
 import { pickChoice } from './menu.js';
+import { errorAnswer, exitCodeFor, EXIT, scriptOutput, type ScriptOptions } from './script-mode.js';
+import {
+  agentResultLines,
+  compareLines,
+  gameMetrics,
+  healthLine,
+  impactLines,
+  listGames,
+  pickGame,
+  recentRelease,
+  within,
+  type Game,
+} from './game-data.js';
 import {
   loadScriptIndex,
   mentionAt,
@@ -37,7 +50,11 @@ import { currentMargin, say, setMargin, setRecorder, setWrap, warn, withMargin }
 import { RemoteError, type Remote } from './remote.js';
 import { listSessions, loadSession, newSessionId, saveSession } from './sessions.js';
 import {
+  AGENT_ROLES,
+  agentRole,
+  AS_MESSAGE,
   completer,
+  guidedPrompt,
   helpLines,
   menuLines,
   logText,
@@ -48,6 +65,7 @@ import {
 } from './slash.js';
 import {
   checkpointLabel,
+  NO_TERMINAL,
   UndoStack,
   type Checkpoint,
   type Decision,
@@ -62,6 +80,7 @@ import { STUDIO_MCP_PREFIX } from './studio-mcp.js';
 import { PLUGIN_TOOL_NAMES } from './studio-tools.js';
 import {
   approvalHint,
+  streamPreview,
   approvalQuestion,
   partHint,
   partQuestion,
@@ -152,6 +171,8 @@ export interface ChatView {
   latest?: string;
   /** The arguments this run started with, to start the new version the same way. */
   args?: string[];
+  /** `shiplua -p "question"`: one answer for scripts (see script-mode.ts). */
+  script?: ScriptOptions;
   /** `shiplua -c`: pick up the last conversation without asking. */
   continueLast?: boolean;
 }
@@ -427,7 +448,31 @@ async function chatLoop(input: {
       ),
     );
   } else {
-    say(`shipLua chat · ${backend.label} · ${tools.length} tools. Type /exit to leave.`);
+    say(
+      view.script
+        ? `shipLua · ${backend.label} · ${tools.length} tools`
+        : `shipLua chat · ${backend.label} · ${tools.length} tools. Type /exit to leave.`,
+    );
+  }
+
+  // The game this session works on, and its numbers against last week (no credits used).
+  let games: Game[] = [];
+  let game: Game | null = null;
+  try {
+    games = await within(listGames(remote), 4_000);
+    game = pickGame(games, config.projectId);
+  } catch {
+    // Not signed in to a studio with games, or shipLua is slow: the line is left out.
+  }
+  if (view.fancy && game) {
+    try {
+      const data = await within(gameMetrics(remote, game), 4_000);
+      const playing =
+        games.length === 1 ? ((await watching(remote).catch(() => null))?.playing ?? null) : null;
+      say(`${healthLine(data, playing, paint)} ${paint.dim('· /compare')}`);
+    } catch {
+      // No analytics yet, or slow: chat starts without the line.
+    }
   }
 
   // SHIPLUA.md: the person's notes for this game, sent with each new conversation.
@@ -835,6 +880,10 @@ async function chatLoop(input: {
   };
 
   const messages: Message[] = [];
+  // `shiplua -p`: the answer is collected and written once, alone on stdout.
+  const script = view.script
+    ? { options: view.script, answer: [] as string[], tools: [] as string[], notApplied: 0 }
+    : null;
   // One per message sent: where the conversation and the undo list stood before it.
   const checkpoints: Checkpoint[] = [];
   const menu = (choices: { label: string; detail?: string }[]) =>
@@ -888,6 +937,43 @@ async function chatLoop(input: {
       `${paint.ok('✓')} Test stopped · ${text.split('\n').filter((line) => /^(error|warning):/.test(line)).length} errors and warnings`,
     );
     return text;
+  };
+  const addAgent = async (arg: string) => {
+    if (!game) {
+      say('No game in this studio yet. Add one in shipLua first.');
+      return;
+    }
+    let role = agentRole(arg);
+    if (!role) {
+      if (!rl) {
+        for (const option of AGENT_ROLES)
+          say(`  ${option.id.padEnd(16)} ${paint.dim(option.role)}`);
+        say(paint.dim('  /agent <role> adds one.'));
+        return;
+      }
+      say(
+        `${paint.accent('●')} Which Agent for ${game.name}? ${paint.dim('It runs by itself daily, only reads, and posts to the game board.')}`,
+      );
+      const picked = await menu(
+        AGENT_ROLES.map((option) => ({ label: option.name, detail: option.role })),
+      );
+      if (picked === null) return;
+      role = AGENT_ROLES[picked] ?? null;
+      if (!role) return;
+    }
+    const reason = rl
+      ? (
+          await ask(
+            `  ${paint.strong('What should it watch for?')} ${paint.dim('(Enter for the usual)')} `,
+          )
+        ).trim()
+      : '';
+    const result = await remote.callTool('create_agent', {
+      starterRole: role.id,
+      projectId: game.id,
+      why: (reason || `${role.name} for ${game.name}, added from shiplua chat`).slice(0, 300),
+    });
+    for (const line of agentResultLines(result, role.name, config.site, paint)) say(line);
   };
   const rewind = async (arg: string) => {
     if (checkpoints.length === 0) {
@@ -1025,6 +1111,7 @@ async function chatLoop(input: {
           const pick = Number(arg);
           if (arg && Number.isInteger(pick) && games[pick - 1]) {
             config.projectId = games[pick - 1]!.id;
+            game = pickGame(await listGames(remote).catch(() => []), config.projectId);
             say(`${paint.ok('✓')} Working on ${games[pick - 1]!.name}.`);
             messages.push(
               {
@@ -1100,6 +1187,26 @@ async function chatLoop(input: {
             ),
           );
           if (past.length > 0) say(paint.dim('  /resume <number> picks one.'));
+          break;
+        }
+        case '/compare': {
+          if (!game) {
+            say('No game in this studio yet. Add one in shipLua first.');
+            break;
+          }
+          const data = await gameMetrics(remote, game);
+          for (const line of compareLines(data, paint, view.width())) say(line);
+          const release = recentRelease(await remote.callTool('list_releases', {}), game.id);
+          if (release) {
+            const impact = await remote.callTool('get_release_impact', { releaseId: release.id });
+            say('');
+            for (const line of impactLines(impact, paint)) say(line);
+          }
+          say(paint.dim('  /why <question> digs into a move, with the numbers.'));
+          break;
+        }
+        case '/agent': {
+          await addAgent(arg);
           break;
         }
         case '/rewind': {
@@ -1246,6 +1353,9 @@ async function chatLoop(input: {
           await runPlaytest(playtestSeconds(why.arg)),
         );
       }
+      if (why?.kind === 'command' && ['/setup', '/experiment', '/config'].includes(why.name)) {
+        next = guidedPrompt(why.name, why.arg, game) ?? next;
+      }
       if (why?.kind === 'command' && why.name === '/why') {
         const asked = whyPrompt(why.arg);
         if (!asked) {
@@ -1257,8 +1367,7 @@ async function chatLoop(input: {
         next = asked;
       }
       // /why and /playtest became a message for the model; every other "/" runs here.
-      const asMessage =
-        why?.kind === 'command' && (why.name === '/why' || why.name === '/playtest');
+      const asMessage = why?.kind === 'command' && AS_MESSAGE.has(why.name);
       const command = asMessage ? null : await slash(next);
       if (command === 'exit') break;
       if (command === 'done') {
@@ -1292,13 +1401,33 @@ async function chatLoop(input: {
       try {
         // Margin and the answer's own indent come off the width, so no line wraps.
         const room = (width: number) => width - currentMargin().length - 2;
-        const onText = (text: string) =>
-          view.fancy
+        // The answer as it streams: the last lines show above the spinner, then the finished
+        // text replaces them, rendered as Markdown.
+        let streamed = '';
+        let paintedAt = 0;
+        const onDelta = view.fancy
+          ? (piece: string) => {
+              streamed += piece;
+              const now = Date.now();
+              if (now - paintedAt < 60) return;
+              paintedAt = now;
+              live.setPreview(streamPreview(streamed, room(view.width()), paint));
+            }
+          : undefined;
+        const onText = (text: string) => {
+          if (script) {
+            script.answer.push(text);
+            return;
+          }
+          streamed = '';
+          if (view.fancy) live.setPreview([]);
+          return view.fancy
             ? out(
                 (width) =>
                   `${answerLines(renderMarkdown(text.trim(), room(width), paint), paint).join('\n')}\n`,
               )
             : say(text);
+        };
         const onValue = (name: string, value: unknown) => {
           if (!view.fancy) return;
           if (toolPicture(name, value, room(view.width()), paint).length === 0) return;
@@ -1313,12 +1442,25 @@ async function chatLoop(input: {
         const creditsBefore = credits.available;
         replyCredits = 0;
         startWorking();
-        const run = await runAgent(backend, tools, messages, onText, onTool, signal, {
+        const toolHook = script
+          ? (name: string, args: Record<string, unknown>) => {
+              script.tools.push(name);
+              onTool(name, args);
+            }
+          : onTool;
+        const resultHook = script
+          ? (name: string, ok: boolean, text: string) => {
+              if (NO_TERMINAL.startsWith(text) && text.length > 20) script.notApplied += 1;
+              onResult(name, ok, text);
+            }
+          : onResult;
+        const run = await runAgent(backend, tools, messages, onText, toolHook, signal, {
           ...(rl ? { gate } : {}),
           undo,
           planOnly,
-          onResult,
+          onResult: resultHook,
           onValue,
+          ...(onDelta ? { onDelta } : {}),
           onTurn: (turn) => {
             if (turn.creditsLeft !== null) {
               replyCredits = Math.max(0, creditsBefore - turn.creditsLeft);
@@ -1329,6 +1471,25 @@ async function chatLoop(input: {
         const tookMs = Date.now() - replyStartedAt;
         const used = run.creditsLeft === null ? null : Math.max(0, creditsBefore - run.creditsLeft);
         cost.add({ tokens: run.tokens, creditsUsed: used, ms: tookMs, counted: run.counted });
+        if (script) {
+          process.stdout.write(
+            scriptOutput(
+              {
+                ok: true,
+                answer: script.answer.join('\n\n'),
+                model: run.model,
+                tokens: run.tokens,
+                creditsUsed: used,
+                creditsLeft: run.creditsLeft,
+                toolsUsed: [...new Set(script.tools)],
+                changesNotApplied: script.notApplied,
+                error: null,
+              },
+              script.options,
+            ),
+          );
+          return EXIT.ok;
+        }
         if (view.fancy) alerts.set('done', tookMs);
         if (view.fancy) {
           const took = Math.max(1, Math.round(tookMs / 1000));
@@ -1378,6 +1539,32 @@ async function chatLoop(input: {
         // Nothing of this message stayed, unless a change landed before it failed.
         if (checkpoints.at(-1)?.messages === boundary && undo.size === checkpoints.at(-1)?.undoSize)
           checkpoints.pop();
+        if (script) {
+          const cancelled = signal.aborted || error instanceof Cancelled;
+          if (script.options.json) {
+            process.stdout.write(
+              scriptOutput(
+                {
+                  ok: false,
+                  answer: script.answer.join('\n\n'),
+                  model: null,
+                  tokens: 0,
+                  creditsUsed: null,
+                  creditsLeft: null,
+                  toolsUsed: [...new Set(script.tools)],
+                  changesNotApplied: script.notApplied,
+                  error: cancelled
+                    ? { code: 'cancelled', message: 'Cancelled.' }
+                    : errorAnswer(error),
+                },
+                script.options,
+              ),
+            );
+          } else if (!cancelled) {
+            warn(error instanceof Error ? error.message : String(error));
+          }
+          return cancelled ? EXIT.cancelled : exitCodeFor(error);
+        }
         if (signal.aborted || error instanceof Cancelled) {
           say(
             `${paint.danger('^C')} Cancelled, nothing more runs. ${paint.dim('Nothing waiting for your OK was applied.')}`,

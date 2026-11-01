@@ -29,6 +29,7 @@ import {
   useGameInsights,
   useMetricWindow,
 } from '../game-metrics';
+import { PriceSimulator } from '../price-simulator';
 import { SectionPage } from '../section';
 
 const TABS = [
@@ -107,6 +108,7 @@ function Monetization() {
             <PriceLadderCard />
             <MoneyIdeas />
           </div>
+          <PriceSimulator />
           <Revenue />
         </>
       )}
