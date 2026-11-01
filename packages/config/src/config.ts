@@ -252,6 +252,36 @@ const EnvSchema = z.object({
         return z.NEVER;
       }
     }),
+  // Count limits per plan on things that cost to run, e.g.
+  // {"FREE":{"funnels":{"max":1,"per":"studio"}},"CREATOR":{"experiments":{"max":5,"per":"game"}}}.
+  PLAN_FEATURE_LIMITS: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      const cap = z
+        .object({ max: z.number().int().min(0).max(10_000), per: z.enum(['studio', 'game']) })
+        .strict();
+      const entry = z.object({ funnels: cap.optional(), experiments: cap.optional() }).strict();
+      try {
+        return z
+          .object({
+            FREE: entry.optional(),
+            CREATOR: entry.optional(),
+            STUDIO: entry.optional(),
+            STUDIO_PRO: entry.optional(),
+          })
+          .strict()
+          .parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'PLAN_FEATURE_LIMITS must be JSON like {"FREE":{"funnels":{"max":1,"per":"studio"}}}',
+        });
+        return z.NEVER;
+      }
+    }),
   DEMO_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Emails studio owners about failed payments, trial endings and paused AI. Off until the
   // owner approves sending real customer email.
@@ -359,6 +389,13 @@ export interface AppConfig {
     >;
     /** Per-plan hosted-AI terms: allowance, CLI chat, setup credit, hard spend cap. */
     aiTerms: z.infer<typeof AiPlanTermsSchema>;
+    /** Per-plan count limits (PLAN_FEATURE_LIMITS); unset plans use the defaults in billing. */
+    featureLimits: Partial<
+      Record<
+        'FREE' | 'CREATOR' | 'STUDIO' | 'STUDIO_PRO',
+        Partial<Record<'funnels' | 'experiments', { max: number; per: 'studio' | 'game' }>>
+      >
+    >;
     metering: boolean;
     emails: boolean;
     creditMarkup: number;
@@ -625,6 +662,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     billing: {
       planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
       aiTerms: env.AI_PLAN_TERMS,
+      featureLimits: env.PLAN_FEATURE_LIMITS,
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,
