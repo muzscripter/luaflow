@@ -72,7 +72,7 @@ describe('game store API', () => {
     expect(store.isMock).toBe(true);
     expect(store.fetchedAt).not.toBeNull();
     expect(store.gamePasses.items.map((item) => item.id)).toContain('99887766');
-    expect(store.gamePasses.items[0]?.name).toMatch(/\(demo\)$/);
+    expect(store.gamePasses.items[0]?.name).toBe('VIP');
     expect(store.developerProducts.items[0]).toMatchObject({ id: '1180042', priceInRobux: 25 });
 
     const again = await call(
