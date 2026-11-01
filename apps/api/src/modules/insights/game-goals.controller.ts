@@ -15,7 +15,6 @@ import { GAME_GOALS, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const projectParams = new ZodValidationPipe(ProjectParamsSchema);
-const goalParams = new ZodValidationPipe(GameGoalParamsSchema);
 type GoalParams = { orgId: string; projectId: string; goalId: string };
 
 /** Goals a studio sets for one game; the page labels them from the game's own numbers. */
@@ -47,7 +46,10 @@ export class GameGoalsController {
 
   @Delete(':goalId')
   @HttpCode(204)
-  async remove(@Auth() auth: RequestAuth, @Param(goalParams) params: GoalParams): Promise<void> {
+  async remove(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(GameGoalParamsSchema)) params: GoalParams,
+  ): Promise<void> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     await this.goals.remove(ctx, params.projectId, params.goalId);
   }
