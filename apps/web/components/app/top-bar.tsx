@@ -120,7 +120,10 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             <span className="sr-only">Search and commands</span>
           </button>
         </Hint>
-        <CreditsMeter />
+        {/* On phones the label pushed the breadcrumb down to one letter; Plan and billing has it. */}
+        <div className="max-sm:hidden">
+          <CreditsMeter />
+        </div>
         <NotificationCenter className={barButton} />
         {can('agent.run.create') ? (
           <>

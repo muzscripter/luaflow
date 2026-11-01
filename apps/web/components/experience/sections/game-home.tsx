@@ -144,7 +144,7 @@ function GameHeader({ connected }: { connected: boolean }) {
                 </div>
               ) : null}
               <div className="flex items-center gap-1.5">
-                <dt className="text-fg-3">Universe</dt>
+                <dt className="text-fg-3">Game ID</dt>
                 <dd className="font-mono text-fg-2">{project.robloxUniverseId ?? 'Not linked'}</dd>
               </div>
               {project.status === 'ARCHIVED' ? (
@@ -283,8 +283,8 @@ function ConnectGame() {
   const { row } = status.analytics;
   const steps: Step[] = [
     {
-      title: 'Link the Roblox universe',
-      body: 'Tell shipLua which Roblox experience this is, so it knows whose numbers to read.',
+      title: 'Link the game on Roblox',
+      body: 'Tell shipLua which Roblox game this is, so it knows whose numbers to read.',
       done: status.universeLinked,
       action: { label: 'Open game settings', href: gameHref('settings') },
     },

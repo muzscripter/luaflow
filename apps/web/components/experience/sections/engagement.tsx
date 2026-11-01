@@ -44,6 +44,7 @@ function Engagement() {
   return (
     <SectionPage
       title="Engagement"
+      analyticsGated
       description="Daily and peak players, day 1, 7 and 30 retention, and time in game, as Roblox reports them."
       filters={<GameFilterBar right={<InsightsStatus data={data} />} />}
     >

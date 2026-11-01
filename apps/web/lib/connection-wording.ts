@@ -17,8 +17,8 @@ export const LINK_LABEL: Record<ConnectionDto['status'], string> = {
 export const DATA_ACCESS_LABEL: Record<AnalyticsAccessState, string> = {
   connected: 'Data access on',
   missing_permission: 'Linked, no analytics access',
-  not_connected: 'No Roblox link',
-  needs_universe: 'Needs universe ID',
+  not_connected: 'Roblox not connected',
+  needs_universe: 'Needs the game ID',
   not_checked: 'Data access not checked yet',
   error: 'Data access check failed',
 };
