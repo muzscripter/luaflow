@@ -5,22 +5,19 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { MonetizationTable } from '@/components/app/monetization-table';
 import { GameStoreList } from '../game-store-list';
 import {
+  MoneyAtAGlance,
+  MoneyIdeas,
+  PriceLadderCard,
+  PurchaseCodeRow,
+} from '../monetization-summary';
+import {
   ChartFrame,
   ComposedChart,
   formatShortDate,
-  Kpi,
-  KpiRow,
+  MoreFold,
   ToggleGroup,
 } from '@/components/dash';
-import {
-  joinByDate,
-  lastDays,
-  rangeDays,
-  revenuePerDailyUser,
-  summarize,
-  summarizes,
-} from '@/lib/game-metrics';
-import { MetricMeaningTip } from '@/components/learn/metric-meaning';
+import { joinByDate, lastDays, rangeDays } from '@/lib/game-metrics';
 import { chartValue, formatMetric } from '@/lib/insights';
 import { useExperience } from '../experience-context';
 import {
@@ -35,7 +32,7 @@ import {
 import { SectionPage } from '../section';
 
 const TABS = [
-  { value: 'revenue', label: 'Revenue' },
+  { value: 'revenue', label: 'Overview' },
   { value: 'products', label: 'Products' },
   { value: 'code', label: 'Purchase code' },
 ] as const;
@@ -68,7 +65,7 @@ function Monetization() {
       title="Monetization"
       description={
         tab === 'revenue'
-          ? 'Robux earned and the share of players who pay, as Roblox reports them.'
+          ? 'How this game earns Robux, what to fix first, and ideas worth testing.'
           : tab === 'products'
             ? 'This game’s game passes and developer products on Roblox, with their prices.'
             : 'How this game’s scripts handle purchases, from its latest code review.'
@@ -95,43 +92,31 @@ function Monetization() {
       ) : tab === 'products' ? (
         <GameStoreList />
       ) : (
-        <AnalyticsGate>
+        <>
+          <AnalyticsGate>
+            <MoneyAtAGlance />
+          </AnalyticsGate>
+          <PurchaseCodeRow />
+          <div className="grid gap-4 xl:grid-cols-2">
+            <PriceLadderCard />
+            <MoneyIdeas />
+          </div>
           <Revenue />
-        </AnalyticsGate>
+        </>
       )}
     </SectionPage>
   );
 }
 
+/** The daily chart and table, below the summary; nothing while analytics can't be read. */
 function Revenue() {
-  const { metric } = useGameInsights();
-  const { range, compare } = useMetricWindow();
+  const { metric, ready, hasData } = useGameInsights();
+  const { range } = useMetricWindow();
   const revenue = metric('DailyRevenue');
   const conversion = metric('PayingUsersCVR');
   const dau = metric('DailyActiveUsers');
-  if (!revenue || !conversion || !dau) return null;
+  if (!ready || !hasData || !revenue || !conversion || !dau) return null;
   const days = rangeDays(range);
-  const perPlayer = revenuePerDailyUser(revenue.points, dau.points);
-  const tile = (id: InsightMetricId, label?: string) => {
-    const m = metric(id)!;
-    const summary = summarize(m.points, range, summarizes(id));
-    const spark = lastDays(m.points, days);
-    return (
-      <Kpi
-        key={id}
-        label={<MetricMeaningTip metricId={id} label={label ?? m.label} />}
-        value={formatMetric(m.unit, summary.value)}
-        tentative={summary.tentative}
-        spark={spark.map((p) => chartValue(m.unit, p.value))}
-        {...(compare
-          ? { delta: { value: summary.change, better: m.better, period: `previous ${days} days` } }
-          : {})}
-        state={summary.value === null ? 'empty' : 'ready'}
-        stateText="No data"
-      />
-    );
-  };
-  const arpdau = summarize(perPlayer, range, 'average');
   const rows = joinByDate([
     { key: 'revenue', points: lastDays(revenue.points, days) },
     {
@@ -146,26 +131,9 @@ function Revenue() {
     .map((row) => ({ date: row.date, ...row.values }));
   return (
     <>
-      <KpiRow label="Revenue numbers">
-        {tile('DailyRevenue', 'Revenue, total')}
-        {tile('PayingUsersCVR')}
-        <Kpi
-          label="Revenue per daily player"
-          value={arpdau.value === null ? '—' : `R$${arpdau.value.toFixed(2)}`}
-          hint="Revenue ÷ daily active users, per day"
-          tentative={arpdau.tentative}
-          spark={lastDays(perPlayer, days).map((p) => p.value)}
-          {...(compare
-            ? { delta: { value: arpdau.change, better: 'higher', period: `previous ${days} days` } }
-            : {})}
-          state={arpdau.value === null ? 'empty' : 'ready'}
-          stateText="Needs revenue and daily players"
-        />
-        {tile('DailyActiveUsers')}
-      </KpiRow>
       <ChartFrame
         title="Revenue and payer conversion"
-        subtitle="Robux per day as bars, the share of players who paid as a line."
+        subtitle="Bars are Robux earned each day; the line is the share of players who bought something. Revenue up with a flat line means buyers spent more, not that more people bought."
         legend={[
           { label: 'Revenue' },
           { label: 'Payer conversion', color: 'var(--color-chart-3)' },
@@ -187,7 +155,13 @@ function Revenue() {
           label="Revenue and payer conversion by day"
         />
       </ChartFrame>
-      <DailyMetricsTable id="monetization-daily" metrics={TABLE} />
+      <MoreFold
+        foldKey="lf:monetization-daily"
+        label="Day by day"
+        hint="Revenue, payer conversion and players per day"
+      >
+        <DailyMetricsTable id="monetization-daily" metrics={TABLE} />
+      </MoreFold>
     </>
   );
 }
