@@ -47,7 +47,11 @@ export function OnboardingTour() {
   const createdAt = me.data?.user.createdAt;
 
   useEffect(() => {
-    if (createdAt && shouldAutoOpen(createdAt, readSeen())) setOpen(true);
+    if (createdAt && shouldAutoOpen(createdAt, readSeen())) {
+      // Opens by itself once. A reload or a new tab doesn't bring it back; Help → Take the tour does.
+      markSeen();
+      setOpen(true);
+    }
   }, [createdAt]);
 
   useEffect(() => {

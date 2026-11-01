@@ -19,18 +19,28 @@ export function CreditsMeter() {
     refetchInterval: 60_000,
   });
   const credits = summary.data?.credits;
-  const label = credits
-    ? `${credits.available.toLocaleString()} credits left`
-    : 'Credits unavailable';
-  const title = credits
-    ? `${summary.data?.plan.name}: ${credits.spentThisPeriod.toLocaleString()} credits spent. Resets ${new Date(credits.periodEnd).toLocaleDateString()}.`
-    : summary.isPending
-      ? 'Loading credits'
-      : 'Credit balance could not be loaded';
+  // Individual includes no shipLua AI: "0 credits left" would read as something used up.
+  const ownKey =
+    summary.data?.plan.id === 'FREE' &&
+    credits !== undefined &&
+    credits.available === 0 &&
+    credits.spentThisPeriod === 0;
+  const label = ownKey
+    ? 'AI with your own key'
+    : credits
+      ? `${credits.available.toLocaleString()} credits left`
+      : 'Credits unavailable';
+  const title = ownKey
+    ? `${summary.data?.plan.name} has no shipLua AI credits. Use your own AI key, or see plans for credits.`
+    : credits
+      ? `${summary.data?.plan.name}: ${credits.spentThisPeriod.toLocaleString()} credits spent. Resets ${new Date(credits.periodEnd).toLocaleDateString()}.`
+      : summary.isPending
+        ? 'Loading credits'
+        : 'Credit balance could not be loaded';
   const meter = (
     <span className="flex flex-col gap-0.5 text-xs" title={title}>
       <span>{summary.isPending ? 'Loading credits…' : label}</span>
-      {credits ? (
+      {credits && !ownKey ? (
         <meter
           aria-label="AI credits available"
           min={0}

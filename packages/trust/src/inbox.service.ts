@@ -291,7 +291,7 @@ export class InboxService {
       title: 'Welcome to shipLua',
       preview: 'Four steps to get your studio set up.',
       body: [
-        'shipLua keeps your Roblox studio’s work in one place: tasks and releases, game numbers from Roblox, Guardian code reviews, and an AI that can read all of it.',
+        'shipLua keeps your Roblox studio’s work in one place: tasks and releases, game numbers from Roblox, security checks from the Studio plugin, and an AI that can read all of it.',
         'These steps take a few minutes each. Replies, invitations and messages from the shipLua team land in this inbox. Product updates are under What’s new.',
       ],
       bullets: [],
@@ -303,7 +303,7 @@ export class InboxService {
         },
         {
           label: 'Install the Studio plugin',
-          description: 'Run Guardian on your place from inside Roblox Studio.',
+          description: 'Check your place for bugs and connect your game from inside Roblox Studio.',
           target: 'settings',
         },
         {

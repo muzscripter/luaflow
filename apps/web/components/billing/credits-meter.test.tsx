@@ -2,7 +2,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { CreditsMeter } from './credits-meter';
 
-const state = vi.hoisted(() => ({ canManage: true, available: 200, isError: false }));
+const state = vi.hoisted(() => ({
+  canManage: true,
+  available: 200,
+  isError: false,
+  planId: undefined as string | undefined,
+}));
 vi.mock('@/components/app/org-context', () => ({
   useOrg: () => ({
     org: { id: 'org' },
@@ -18,7 +23,7 @@ vi.mock('@tanstack/react-query', () => ({
     data: state.isError
       ? undefined
       : {
-          plan: { name: 'Individual' },
+          plan: { id: state.planId, name: 'Individual' },
           credits: {
             available: state.available,
             spentThisPeriod: 0,
@@ -45,6 +50,17 @@ describe('dashboard credit meter', () => {
     const html = renderToStaticMarkup(<CreditsMeter />);
     expect(html).toContain('0 credits left');
     expect(html).not.toContain('href=');
+  });
+  it('says "own key" instead of zero credits on Individual, which has no shipLua AI', () => {
+    state.canManage = true;
+    state.available = 0;
+    state.isError = false;
+    state.planId = 'FREE';
+    const html = renderToStaticMarkup(<CreditsMeter />);
+    expect(html).toContain('AI with your own key');
+    expect(html).not.toContain('0 credits left');
+    expect(html).not.toContain('<meter');
+    state.planId = undefined;
   });
   it('does not report a failed balance request as zero credits', () => {
     state.isError = true;
