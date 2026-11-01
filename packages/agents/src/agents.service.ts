@@ -939,6 +939,37 @@ export class AgentsService {
     });
   }
 
+  /**
+   * The latest lines of the member's own chat, oldest first, for small views such as the
+   * Studio plugin. Rewound lines are left out.
+   */
+  async recentChat(
+    ctx: MembershipContext,
+    conversationId: string,
+    limit: number,
+  ): Promise<
+    {
+      id: string;
+      role: 'USER' | 'ASSISTANT';
+      text: string;
+      senderName: string | null;
+      createdAt: Date;
+    }[]
+  > {
+    await this.authorizer.assertAllowed(ctx, 'agent.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      await this.ownConversation(tx, ctx, conversationId);
+      const rows = await tx.conversationMessage.findMany({
+        where: { orgId, conversationId, rewoundAt: null },
+        orderBy: { createdAt: 'desc' },
+        take: Math.min(Math.max(limit, 1), 100),
+        select: { id: true, role: true, text: true, senderName: true, createdAt: true },
+      });
+      return rows.reverse();
+    });
+  }
+
   async getConversation(
     ctx: MembershipContext,
     conversationId: string,

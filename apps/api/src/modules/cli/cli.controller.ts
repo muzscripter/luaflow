@@ -5,6 +5,7 @@ import {
   type CliAiStatusDto,
   type CliChatRequest,
   type CliChatResponseDto,
+  type CliFeaturesDto,
   type SetAiModeRequest,
 } from '@luaflow/contracts';
 import type { CliChatService } from '@luaflow/agents';
@@ -57,6 +58,14 @@ export class CliController {
     @Body(modeBody) body: SetAiModeRequest,
   ): Promise<CliAiStatusDto> {
     return this.cli.access.setMode(await this.principal(request), body.mode);
+  }
+
+  /** The dashboard's features for /features: what is open, locked (plan, two-step, role) or web-approved. */
+  @Public()
+  @Get('cli/features')
+  @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: perBearerKey } })
+  async features(@Req() request: FastifyRequest): Promise<CliFeaturesDto> {
+    return this.cli.access.features(await this.principal(request));
   }
 
   @Public()
