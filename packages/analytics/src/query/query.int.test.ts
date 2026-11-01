@@ -774,3 +774,64 @@ describe('anomaly detection', () => {
     expect(queued).not.toContain(other.projectId);
   });
 });
+
+describe('peak player decline', () => {
+  it('raises one decline when a week of peak players is 20% below the week before', async () => {
+    const { ctx, projectId } = other;
+    await withTenant(db, ctx.org.id, (tx) =>
+      tx.metricObservation.createMany({
+        data: Array.from({ length: 15 }, (_, i) => {
+          const d = addDays('2026-10-06', i);
+          return {
+            id: uuidv7(),
+            orgId: ctx.org.id,
+            projectId,
+            metric: 'PeakConcurrentPlayers',
+            granularity: 'OneDay',
+            breakdown: '',
+            bucketTime: new Date(`${d}T00:00:00Z`),
+            value: i < 7 ? 200 : 120,
+            // The newest day is Roblox's estimate: never part of the verdict.
+            status: d === '2026-10-20' ? 'Projected' : 'Valid',
+            isMock: true,
+            fetchedAt: NOW,
+          };
+        }),
+      }),
+    );
+    await anomalies.detect(ctx.org.id, projectId);
+    await anomalies.detect(ctx.org.id, projectId);
+    const declines = (await anomalies.list(ctx, projectId)).filter(
+      (a) => a.metric === 'PeakConcurrentPlayers',
+    );
+    expect(declines).toHaveLength(1);
+    expect(declines[0]).toMatchObject({
+      kind: 'decline',
+      day: '2026-10-19',
+      value: 120,
+      expected: 200,
+      direction: 'down',
+      impact: 'bad',
+    });
+
+    // The next morning the decline is still on, but it was already raised: no second alert.
+    await withTenant(db, ctx.org.id, (tx) =>
+      tx.metricObservation.updateMany({
+        where: {
+          orgId: ctx.org.id,
+          projectId,
+          metric: 'PeakConcurrentPlayers',
+          status: 'Projected',
+        },
+        data: { status: 'Valid' },
+      }),
+    );
+    const tomorrow = new AnomaliesService(db, orgs, {
+      clock: () => new Date(NOW.getTime() + 86_400_000),
+    });
+    await tomorrow.detect(ctx.org.id, projectId);
+    expect(
+      (await anomalies.list(ctx, projectId)).filter((a) => a.metric === 'PeakConcurrentPlayers'),
+    ).toHaveLength(1);
+  });
+});
