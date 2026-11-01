@@ -78,3 +78,16 @@ export {
   type KnowledgeSearch,
   type KnowledgeSource,
 } from './knowledge/index.js';
+export {
+  DIAGNOSE_KINDS,
+  DIAGNOSE_RULES_VERSION,
+  classifyQuestion,
+  diagnose,
+  readSignal,
+  type DiagnoseCause,
+  type DiagnoseCheck,
+  type DiagnoseInput,
+  type DiagnoseKind,
+  type DiagnoseReading,
+  type Diagnosis,
+} from './diagnose.js';

@@ -119,6 +119,7 @@ export const TOOL_STEP: Record<string, [string, string]> = {
   get_experiment_results: ['Reading A/B test results', 'Read A/B test results'],
   plan_experiment: ['Sizing an A/B test', 'Sized an A/B test'],
   get_experiment_ideas: ['Finding A/B tests that fit', 'Found A/B tests that fit'],
+  diagnose_game: ['Working out why, with the numbers', 'Worked out why, with the numbers'],
   get_update_timing: [
     'Checking player countries, platforms and hours to pick the best time to ship',
     'Picked the best time to ship from player countries, platforms and hours',

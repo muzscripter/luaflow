@@ -97,6 +97,7 @@ import {
 } from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
 import { docTools, type McpDocs } from './doc-tools.js';
+import { diagnoseTool } from './diagnose-tools.js';
 import { experimentPlanningTools } from './experiment-tools.js';
 import { assemblePeriodSummary, periodSummaryQueries } from './period-summary.js';
 import { setupHelpTool } from './setup-help.js';
@@ -630,6 +631,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     ...(deps.market ? [marketTool(deps.market, deps.projects)] : []),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
     ...(deps.analytics ? experimentPlanningTools(deps.analytics, deps.playbook) : []),
+    ...(deps.playbook ? [diagnoseTool({ ...deps, playbook: deps.playbook })] : []),
     ...updateTools(deps.analytics?.updateTiming?.bind(deps.analytics), deps.work, origin),
     ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
     ...(deps.docs ? docTools(deps.docs, appUrl) : []),
@@ -1033,12 +1035,20 @@ function analyticsTools(
           chart.projectId,
           chartQuery(chart, new Date()),
         );
+        // Points (rounded) for the first three series, so a terminal can draw the trend too.
         const summarize = (series: QueryResultDto['series']) =>
-          series.map((one) => ({
+          series.map((one, index) => ({
             label: one.label,
             total: one.total,
             days: one.points.length,
             latest: one.points.at(-1)?.value ?? null,
+            ...(index < 3
+              ? {
+                  points: one.points.map((p) =>
+                    p.value === null ? null : Math.round(p.value * 1000) / 1000,
+                  ),
+                }
+              : {}),
           }));
         return {
           shown: true,

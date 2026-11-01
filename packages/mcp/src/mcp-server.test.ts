@@ -258,6 +258,7 @@ describe('McpServer', () => {
       'set_up_funnels',
       'instrument_funnel',
       'plan_next_update',
+      'investigate',
       'improve_game',
       'fix_from_feedback',
     ]);

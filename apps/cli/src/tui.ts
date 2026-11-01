@@ -13,6 +13,8 @@ export interface Paint {
   danger(text: string): string;
   dim(text: string): string;
   strong(text: string): string;
+  /** The grey block a sent message sits in. */
+  user(text: string): string;
 }
 
 const rgb = (hex: string) => {
@@ -32,6 +34,7 @@ export function makePaint(enabled: boolean): Paint {
       danger: plain,
       dim: plain,
       strong: plain,
+      user: plain,
     };
   }
   return {
@@ -42,6 +45,7 @@ export function makePaint(enabled: boolean): Paint {
     danger: wrap(rgb('e5625e')),
     dim: wrap(rgb('71717a')),
     strong: wrap('\x1b[1m'),
+    user: wrap('\x1b[48;5;236m\x1b[38;5;252m'),
   };
 }
 
@@ -120,26 +124,32 @@ export function statusBar(
 
 export const rule = (width: number, paint: Paint) => paint.dim('─'.repeat(Math.max(10, width)));
 
+/** Lines of the agent's own words: a dot on the first, then indented like the rest. */
+export function answerLines(lines: string[], paint: Paint): string[] {
+  return lines.map((line, index) =>
+    index === 0 ? `${paint.strong('●')} ${line}` : line ? `  ${line}` : '',
+  );
+}
+
 /**
  * The prompt box: a rule, the input line, a rule, the status bar. `promptTop` draws the top rule
- * and keeps two free lines under the input line; once readline has written its prompt,
- * `promptBottom` draws the rule and status bar there and puts the cursor back. After Enter,
+ * and keeps free lines under the input line; `belowPrompt` draws the rule and status bar (or the
+ * "/" menu between them) there and puts the cursor back on the input line. Only relative cursor
+ * moves are used: saved positions go stale when a Windows console scrolls. After Enter,
  * `clearBelow` wipes them so they don't stay in the scrollback.
  */
-/** Free lines kept under the input line: the rule and status bar, or the "/" menu. */
-export const BELOW_ROWS = 8;
+/** Free lines kept under the input line: rule, up to MENU_ROWS menu rows, status bar. */
+export const BELOW_ROWS = 10;
 
 export function promptTop(width: number, paint: Paint): string {
-  return `${rule(width, paint)}\n${'\n'.repeat(BELOW_ROWS)}\x1b[${BELOW_ROWS}A\r`;
+  return `${rule(width, paint)}\r\n${'\r\n'.repeat(BELOW_ROWS)}\x1b[${BELOW_ROWS}A\r`;
 }
-export function promptBottom(width: number, status: string, paint: Paint): string {
-  return `\x1b7\n${rule(width, paint)}\n${status}\x1b8`;
-}
-export const clearBelow = '\x1b[J';
+export const clearBelow = '\r\x1b[J';
 
-/** Redraws what sits under the input line (status bar or "/" menu) and puts the cursor back. */
-export function belowPrompt(lines: string[]): string {
-  return `\x1b7\n\x1b[J${lines.slice(0, BELOW_ROWS).join('\n')}\x1b8`;
+/** Draws lines under the input line and puts the cursor back at `column` (0-based). */
+export function belowPrompt(lines: string[], column: number): string {
+  const shown = lines.slice(0, BELOW_ROWS);
+  return `\r\n\x1b[J${shown.join('\r\n')}\x1b[${shown.length}A\x1b[${column + 1}G`;
 }
 
 export interface CreditState {
@@ -189,24 +199,32 @@ export function toolDetail(args: Record<string, unknown>): string {
   return '';
 }
 
-/** "● Studio script_read  ServerScriptService.Coins" while it runs. */
+/** "● script_read(ServerScriptService.Coins) · Studio": the mark is painted by the caller. */
 export function toolStart(
   source: ToolSource,
   name: string,
   detail: string,
   paint: Paint,
-  mark = '●',
+  mark = paint.accent('●'),
 ): string {
   const shown = source === 'Studio' && name.startsWith('roblox_') ? name.slice(7) : name;
-  return `${paint.accent(mark)} ${paint.strong(source)} ${paint.dim(shown)}${detail ? ` ${paint.dim(detail)}` : ''}`;
+  return `${mark} ${paint.strong(shown)}${paint.dim(`(${detail})`)} ${paint.dim(`· ${source}`)}`;
 }
 
-/** "  ⎿ 120 lines" when it worked, the message in coral when it did not. */
+/** "  ⎿  120 lines" when it worked, the message in coral when it did not. */
 export function toolEnd(ok: boolean, text: string, paint: Paint): string | null {
   if (ok && !text) return null;
   return ok
-    ? `  ${paint.dim('⎿')} ${paint.dim(text)}`
-    : `  ${paint.dim('⎿')} ${paint.danger(text.slice(0, 200))}`;
+    ? `  ${paint.dim(`⎿  ${text}`)}`
+    : `  ${paint.dim('⎿')}  ${paint.danger(text.slice(0, 200))}`;
+}
+
+/** A sent message as it stays in the scrollback: a grey block, like other agent CLIs. */
+export function userLine(text: string, width: number, paint: Paint): string {
+  const body = `> ${text.replace(/\s+/g, ' ')}`;
+  const room = Math.max(10, width - 2);
+  const shown = body.length > room ? `${body.slice(0, room - 1)}…` : body;
+  return paint.user(` ${shown}${' '.repeat(Math.max(0, room - shown.length))} `);
 }
 
 export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
