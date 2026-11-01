@@ -17,28 +17,28 @@ enum UserStatus {
 }
 
 model User {
-  id                          String     @id @db.Uuid
-  email                       String     @db.VarChar(320) // normalized: trimmed + lowercased
-  displayName                 String     @map("display_name") @db.VarChar(100)
+  id               String     @id @db.Uuid
+  email            String     @db.VarChar(320) // normalized: trimmed + lowercased
+  displayName      String     @map("display_name") @db.VarChar(100)
   /// Optional handle shown to teammates, lowercase letters, digits, dots, dashes and underscores.
-  username                    String?    @db.VarChar(32)
-  status                      UserStatus @default(ACTIVE)
-  emailVerifiedAt             DateTime?  @map("email_verified_at") @db.Timestamptz(3)
-  failedLoginCount            Int        @default(0) @map("failed_login_count")
-  lockedUntil                 DateTime?  @map("locked_until") @db.Timestamptz(3)
-  createdAt                   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt                   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt                   DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  username         String?    @db.VarChar(32)
+  status           UserStatus @default(ACTIVE)
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  failedLoginCount Int        @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?  @map("locked_until") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
   /// First-run answers ("Let's get to know you"); they tailor suggestions, never permissions.
-  jobRole                     String?    @map("job_role") @db.VarChar(32)
-  startWith                   String?    @map("start_with") @db.VarChar(32)
-  productNews                 Boolean    @default(false) @map("product_news")
-  onboardedAt                 DateTime?  @map("onboarded_at") @db.Timestamptz(3)
+  jobRole          String?    @map("job_role") @db.VarChar(32)
+  startWith        String?    @map("start_with") @db.VarChar(32)
+  productNews      Boolean    @default(false) @map("product_news")
+  onboardedAt      DateTime?  @map("onboarded_at") @db.Timestamptz(3)
   /// Separate from ToS: opt-in to contribute Brain investigations to AI improvement. Default off.
-  aiImprovementOptIn          Boolean    @default(false) @map("ai_improvement_opt_in")
-  aiImprovementOptInAt        DateTime?  @map("ai_improvement_opt_in_at") @db.Timestamptz(3)
+  aiImprovementOptIn        Boolean   @default(false) @map("ai_improvement_opt_in")
+  aiImprovementOptInAt      DateTime? @map("ai_improvement_opt_in_at") @db.Timestamptz(3)
   /// Purpose/version of the AI-improvement consent text when last opted in.
-  aiImprovementConsentVersion String?    @map("ai_improvement_consent_version") @db.VarChar(32)
+  aiImprovementConsentVersion String? @map("ai_improvement_consent_version") @db.VarChar(32)
 
   password          PasswordCredential?
   sessions          Session[]
@@ -68,7 +68,7 @@ model User {
   marketAlerts      MarketAlert[]
   studioPreferences StudioPreference[]
   gameAccessLimits  GameAccessLimit[]
-  projectMembers    ProjectMember[]       @relation("ProjectMemberUser")
+  projectMembers    ProjectMember[]      @relation("ProjectMemberUser")
   inboxMessages     InboxMessage[]
   policyAcceptances PolicyAcceptance[]
 
@@ -405,7 +405,7 @@ model Organization {
   aiUsageEvents      AiUsageEvent[]
   betaRedemptions    BetaRedemption[]
 
-  fundingBudgets      FundingBudget[]
+  fundingBudgets     FundingBudget[]
   fundingSpendEntries FundingSpendEntry[]
 
   @@unique([slug])
@@ -534,26 +534,26 @@ enum ProjectStatus {
 // A Roblox experience managed in ShipLua ("Connected Experience" in the UI). The universe id is
 // optional so a project can start from an uploaded export before any Roblox connection exists.
 model Project {
-  id               String                  @id @db.Uuid
-  orgId            String                  @map("org_id") @db.Uuid
-  name             String                  @db.VarChar(100)
-  robloxUniverseId BigInt?                 @map("roblox_universe_id")
+  id               String        @id @db.Uuid
+  orgId            String        @map("org_id") @db.Uuid
+  name             String        @db.VarChar(100)
+  robloxUniverseId BigInt?       @map("roblox_universe_id")
   /// Who owns the experience on Roblox, as last read from the universe: "user" or "group".
-  robloxOwnerKind  String?                 @map("roblox_owner_kind") @db.VarChar(10)
-  robloxOwnerId    BigInt?                 @map("roblox_owner_id")
+  robloxOwnerKind  String?       @map("roblox_owner_kind") @db.VarChar(10)
+  robloxOwnerId    BigInt?       @map("roblox_owner_id")
   /// Studio notes for this experience: requirements, priorities, conventions. Read by AI tools.
-  notes            String?                 @db.VarChar(10000)
-  status           ProjectStatus           @default(ACTIVE)
+  notes            String?       @db.VarChar(10000)
+  status           ProjectStatus @default(ACTIVE)
   /// How shipLua first found the game: Studio plugin, an AI tool (MCP) or a Roblox connection.
   /// Null for games added by hand. Set by the server only.
   discoveredVia    ProjectDiscoverySource? @map("discovered_via")
   /// The Studio connection, AI tool token or Roblox account that found it, e.g. "Codex".
-  discoveredLabel  String?                 @map("discovered_label") @db.VarChar(100)
-  discoveredAt     DateTime?               @map("discovered_at") @db.Timestamptz(3)
-  createdById      String                  @map("created_by_id") @db.Uuid
-  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt        DateTime?               @map("deleted_at") @db.Timestamptz(3)
+  discoveredLabel  String?       @map("discovered_label") @db.VarChar(100)
+  discoveredAt     DateTime?     @map("discovered_at") @db.Timestamptz(3)
+  createdById      String        @map("created_by_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
   org             Organization         @relation(fields: [orgId], references: [id], onDelete: Restrict)
   sourceSnapshots SourceSnapshot[]
@@ -580,12 +580,12 @@ model Project {
   docs            Doc[]
   agentDefaults   MemberPreference[]
 
-  metricObservations  MetricObservation[]
-  metricFetches       MetricFetch[]
-  analyticsWebhook    AnalyticsWebhook?
-  analyticsEvents     AnalyticsWebhookEvent[]
-  campaignPlans       CampaignPlan[]
-  fundingBudgets      FundingBudget[]
+  metricObservations MetricObservation[]
+  metricFetches      MetricFetch[]
+  analyticsWebhook   AnalyticsWebhook?
+  analyticsEvents    AnalyticsWebhookEvent[]
+  campaignPlans      CampaignPlan[]
+  fundingBudgets     FundingBudget[]
   fundingSpendEntries FundingSpendEntry[]
 
   analyticsIngestKeys AnalyticsIngestKey[]
@@ -936,7 +936,7 @@ model EncryptedSecret {
 // Short-lived OAuth authorization request, bound to the user and session that started it.
 // Looked up by state before the workspace is known, so it sits outside row-level security.
 model OAuthFlow {
-  callbackUri   String?   @map("callback_uri") @db.VarChar(512)
+  callbackUri String? @map("callback_uri") @db.VarChar(512)
   id            String    @id @db.Uuid
   stateHash     Bytes     @map("state_hash")
   nonceHash     Bytes     @map("nonce_hash")
@@ -1174,19 +1174,19 @@ model CliPairing {
 }
 
 model StudioToken {
-  id            String    @id @db.Uuid
-  orgId         String    @map("org_id") @db.Uuid
-  projectId     String    @map("project_id") @db.Uuid
-  userId        String    @map("user_id") @db.Uuid
-  tokenHash     Bytes     @map("token_hash")
-  label         String    @db.VarChar(100)
-  placeId       BigInt?   @map("place_id")
+  id         String    @id @db.Uuid
+  orgId      String    @map("org_id") @db.Uuid
+  projectId  String    @map("project_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  Bytes     @map("token_hash")
+  label      String    @db.VarChar(100)
+  placeId    BigInt?   @map("place_id")
   /// Plugin version this Studio last reported in x-shiplua-plugin; null if it never did.
-  pluginVersion String?   @map("plugin_version") @db.VarChar(20)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastUsedAt    DateTime? @map("last_used_at") @db.Timestamptz(3)
-  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  pluginVersion String? @map("plugin_version") @db.VarChar(20)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
 
   org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
@@ -1349,12 +1349,12 @@ model Release {
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  org                 Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  project             Project?            @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
-  tasks               Task[]
-  liveOpsEvents       LiveOpsEvent[]
-  conversations       Conversation[]
-  docs                Doc[]
+  org           Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project       Project?       @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  tasks         Task[]
+  liveOpsEvents LiveOpsEvent[]
+  conversations Conversation[]
+  docs          Doc[]
   fundingSpendEntries FundingSpendEntry[]
 
   @@unique([orgId, id])
@@ -1409,16 +1409,16 @@ model Task {
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  org                 Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  project             Project?            @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
-  release             Release?            @relation(fields: [orgId, releaseId], references: [orgId, id], onDelete: Restrict)
-  event               LiveOpsEvent?       @relation(fields: [orgId, eventId], references: [orgId, id], onDelete: Restrict)
-  doc                 Doc?                @relation(fields: [orgId, docId], references: [orgId, id], onDelete: NoAction)
-  conversation        Conversation?       @relation(fields: [orgId, conversationId], references: [orgId, id], onDelete: NoAction)
-  comments            TaskComment[]
-  events              TaskEvent[]
-  blockedBy           TaskDependency[]    @relation("TaskBlocked")
-  blocking            TaskDependency[]    @relation("TaskBlocking")
+  org          Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project      Project?         @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  release      Release?         @relation(fields: [orgId, releaseId], references: [orgId, id], onDelete: Restrict)
+  event        LiveOpsEvent?    @relation(fields: [orgId, eventId], references: [orgId, id], onDelete: Restrict)
+  doc          Doc?             @relation(fields: [orgId, docId], references: [orgId, id], onDelete: NoAction)
+  conversation Conversation?    @relation(fields: [orgId, conversationId], references: [orgId, id], onDelete: NoAction)
+  comments     TaskComment[]
+  events       TaskEvent[]
+  blockedBy    TaskDependency[] @relation("TaskBlocked")
+  blocking     TaskDependency[] @relation("TaskBlocking")
   fundingSpendEntries FundingSpendEntry[]
 
   @@unique([orgId, id])
@@ -1708,7 +1708,7 @@ model Agent {
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  org           Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   project       Project?       @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
   runs          AgentRun[]
   conversations Conversation[]
@@ -1774,9 +1774,9 @@ model AgentRun {
   startedAt       DateTime?    @map("started_at") @db.Timestamptz(3)
   finishedAt      DateTime?    @map("finished_at") @db.Timestamptz(3)
 
-  org          Organization          @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  agent        Agent?                @relation(fields: [agentId], references: [id], onDelete: SetNull)
-  project      Project?              @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  org          Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  agent        Agent?         @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  project      Project?       @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
   steps        AgentRunStep[]
   drafts       TaskDraft[]
   docs         Doc[]
@@ -2234,32 +2234,32 @@ enum SubscriptionStatus {
 /// One per studio. Outside RLS: Stripe webhooks look it up by customer id before the studio is
 /// known. Every query filters by org_id in code.
 model BillingAccount {
-  orgId                     String             @id @map("org_id") @db.Uuid
-  plan                      BillingPlan        @default(FREE)
-  status                    SubscriptionStatus @default(NONE)
-  stripeCustomerId          String?            @map("stripe_customer_id") @db.VarChar(64)
-  stripeSubscriptionId      String?            @map("stripe_subscription_id") @db.VarChar(64)
+  orgId                String             @id @map("org_id") @db.Uuid
+  plan                 BillingPlan        @default(FREE)
+  status               SubscriptionStatus @default(NONE)
+  stripeCustomerId     String?            @map("stripe_customer_id") @db.VarChar(64)
+  stripeSubscriptionId String?            @map("stripe_subscription_id") @db.VarChar(64)
   /// The current monthly allowance window; resets on the billing anniversary.
-  periodStart               DateTime           @map("period_start") @db.Timestamptz(3)
-  periodEnd                 DateTime           @map("period_end") @db.Timestamptz(3)
-  cancelAtPeriodEnd         Boolean            @default(false) @map("cancel_at_period_end")
-  trialEndsAt               DateTime?          @map("trial_ends_at") @db.Timestamptz(3)
+  periodStart          DateTime           @map("period_start") @db.Timestamptz(3)
+  periodEnd            DateTime           @map("period_end") @db.Timestamptz(3)
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  trialEndsAt          DateTime?          @map("trial_ends_at") @db.Timestamptz(3)
   /// Set the first time the studio starts a trial; one trial per studio.
-  trialUsedAt               DateTime?          @map("trial_used_at") @db.Timestamptz(3)
-  pastDueSince              DateTime?          @map("past_due_since") @db.Timestamptz(3)
+  trialUsedAt          DateTime?          @map("trial_used_at") @db.Timestamptz(3)
+  pastDueSince         DateTime?          @map("past_due_since") @db.Timestamptz(3)
   /// Optional cap on credits spent per period, set by the owner.
-  monthlySpendLimit         Int?               @map("monthly_spend_limit")
+  monthlySpendLimit    Int?               @map("monthly_spend_limit")
   /// Set by a platform admin after a dispute or abuse; hosted AI stops until cleared.
-  frozenAt                  DateTime?          @map("frozen_at") @db.Timestamptz(3)
-  frozenReason              String?            @map("frozen_reason") @db.VarChar(200)
+  frozenAt             DateTime?          @map("frozen_at") @db.Timestamptz(3)
+  frozenReason         String?            @map("frozen_reason") @db.VarChar(200)
   /// Free AI-review runs left that skip the studio AI credit hold (acquisition allowance).
-  freeAuditCreditsRemaining Int                @default(2) @map("free_audit_credits_remaining")
+  freeAuditCreditsRemaining Int            @default(2) @map("free_audit_credits_remaining")
   /// How many free AI-review runs this studio was granted (for balance display).
-  freeAuditCreditsGranted   Int                @default(2) @map("free_audit_credits_granted")
+  freeAuditCreditsGranted   Int            @default(2) @map("free_audit_credits_granted")
   /// When set and in the future, the studio is on the limited demo overlay (not Early Access).
-  demoUntil                 DateTime?          @map("demo_until") @db.Timestamptz(3)
-  createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt                 DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  demoUntil            DateTime?          @map("demo_until") @db.Timestamptz(3)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
@@ -2447,9 +2447,9 @@ model FeatureFlag {
 /// An invite from the ShipLua team that lets someone create an account while sign-up is
 /// invite-only. Only a hash of the code is stored.
 model AccessInvite {
-  credits     Int       @default(0)
-  orgId       String?   @map("org_id") @db.Uuid
-  role        OrgRole   @default(DEVELOPER)
+  credits Int @default(0)
+  orgId String? @map("org_id") @db.Uuid
+  role OrgRole @default(DEVELOPER)
   id          String    @id @db.Uuid
   codeHash    String    @map("code_hash") @db.VarChar(64)
   prefix      String    @db.VarChar(8)
@@ -2470,13 +2470,13 @@ model AccessInvite {
 }
 
 model AccessInviteUse {
-  credits      Int      @default(0)
-  targetOrgId  String?  @map("target_org_id") @db.Uuid
-  creditsOrgId String?  @map("credits_org_id") @db.Uuid
-  id           String   @id @db.Uuid
-  inviteId     String   @map("invite_id") @db.Uuid
-  userId       String   @map("user_id") @db.Uuid
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  credits Int @default(0)
+  targetOrgId String? @map("target_org_id") @db.Uuid
+  creditsOrgId String? @map("credits_org_id") @db.Uuid
+  id        String   @id @db.Uuid
+  inviteId  String   @map("invite_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   invite AccessInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
 
@@ -3299,22 +3299,22 @@ enum SegmentStatus {
 
 /// A reusable audience over analytics_players, as a validated AND/OR condition tree.
 model Segment {
-  id                 String        @id @db.Uuid
-  orgId              String        @map("org_id") @db.Uuid
-  projectId          String        @map("project_id") @db.Uuid
-  name               String        @db.VarChar(100)
-  description        String?       @db.VarChar(500)
-  definition         Json
-  status             SegmentStatus @default(ACTIVE)
+  id              String        @id @db.Uuid
+  orgId           String        @map("org_id") @db.Uuid
+  projectId       String        @map("project_id") @db.Uuid
+  name            String        @db.VarChar(100)
+  description     String?       @db.VarChar(500)
+  definition      Json
+  status          SegmentStatus @default(ACTIVE)
   /// Cached member count (see SEGMENT_SIZE_TTL_MS); cleared when the definition changes.
-  lastSize           Int?          @map("last_size")
+  lastSize        Int?          @map("last_size")
   /// Of lastSize, members seen in the last 30 days, and all players seen then (for the share).
-  lastActiveMatching Int?          @map("last_active_matching")
-  lastActivePlayers  Int?          @map("last_active_players")
-  lastEstimatedAt    DateTime?     @map("last_estimated_at") @db.Timestamptz(3)
-  createdById        String        @map("created_by_id") @db.Uuid
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lastActiveMatching Int?       @map("last_active_matching")
+  lastActivePlayers  Int?       @map("last_active_players")
+  lastEstimatedAt DateTime?     @map("last_estimated_at") @db.Timestamptz(3)
+  createdById     String        @map("created_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   project     Project            @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
   snapshots   SegmentSnapshot[]
