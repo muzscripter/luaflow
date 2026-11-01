@@ -27,15 +27,10 @@ export interface AiPlanTerms {
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  // Individual (Free) gets no shipLua-hosted AI: no models, credits or setup credit, so extra
-  // free accounts cost nothing. Own keys work on every plan; staff and beta testers keep every model.
-  FREE: {
-    cliChat: true,
-    setupCredits: 0,
-    hardSpendCap: 500,
-    cliMessages: 30,
-    hostedTiers: [],
-  },
+  // Individual (Free) gets no shipLua-hosted AI: no models, credits, setup credit or hosted chat,
+  // so extra free accounts cost nothing. Own keys work on every plan; staff and beta testers keep
+  // every model.
+  FREE: { cliChat: false, setupCredits: 0, hardSpendCap: 500, cliMessages: 0, hostedTiers: [] },
   CREATOR: {
     cliChat: true,
     setupCredits: 0,
@@ -65,6 +60,19 @@ export function aiTermsFor(plan: BillingPlan, overrides: AiTermsOverrides = {}):
     ...DEFAULTS[plan],
     ...overrides[plan],
   };
+}
+
+/**
+ * Hosted chat messages a studio gets per period. Beta testers keep the CLI on any plan, so a beta
+ * studio gets at least the Pro allowance.
+ */
+export function cliMessageLimit(
+  plan: BillingPlan,
+  betaTester: boolean,
+  overrides: AiTermsOverrides = {},
+): number {
+  const own = aiTermsFor(plan, overrides).cliMessages;
+  return betaTester ? Math.max(own, aiTermsFor('CREATOR', overrides).cliMessages) : own;
 }
 
 export interface CliAccess {
@@ -128,7 +136,7 @@ const ROWS: {
     label: 'Hosted chat messages',
     detail: 'shiplua chat messages on shipLua credits each month. Your own key is not counted.',
     value: (t) =>
-      t.hostedTiers.length > 0
+      t.cliChat && t.cliMessages > 0 && t.hostedTiers.length > 0
         ? `${t.cliMessages.toLocaleString('en-US')} a month`
         : 'Own key only',
   },
