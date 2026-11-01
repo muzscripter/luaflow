@@ -6,6 +6,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigat
 import { Suspense } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { AfterRelease } from '@/components/insights/release-impact';
+import { UpdateAutopilot } from '@/components/insights/update-autopilot';
 import { LinkedDocs } from '@/components/library/linked-docs';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -285,6 +286,7 @@ function ReleaseView() {
                       ))}
                     </ul>
                   </section>
+                  <UpdateAutopilot release={release} />
                   <AfterRelease release={release} />
                   {release.tasks.length === 0 ? (
                     <EmptyState icon={ListChecks} title="No tasks in this update">
