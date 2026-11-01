@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline';
 import { lineDiff } from './edits.js';
 import { PROTOCOL_VERSIONS, ToolError, type LocalTool } from './mcp-stdio.js';
 import { CLI_VERSION } from './version.js';
-import type { Staged } from './staging.js';
+import type { PartChoice, Staged } from './staging.js';
 
 /**
  * A client for Roblox's own Studio MCP server (built into Studio, stdio only, one local
@@ -270,12 +270,46 @@ function stageEdit(client: StdioMcpClient, args: Record<string, unknown>): Stage
       diff: found ? diff : [],
       raw: found ? [] : diff,
       note: found ? null : 'shipLua could not read this edit as a diff; check the raw arguments.',
+      ...(found
+        ? {
+            parts: found.pairs.map((pair) => ({
+              diff: lineDiff(pair.old, pair.new).split('\n'),
+              text: pair.new,
+            })),
+          }
+        : {}),
     },
+    ...(found ? { restage: (choices: PartChoice[]) => restageEdit(client, args, choices) } : {}),
     apply: () => checkedEdit(client, args),
     undo: inverse
       ? { label: `Undo edit of ${target}`, run: () => checkedEdit(client, inverse) }
       : null,
   };
+}
+
+/** The edit with only the parts the person kept, their own new text in place; null if none. */
+export function chosenEdit(
+  args: Record<string, unknown>,
+  choices: PartChoice[],
+): Record<string, unknown> | null {
+  const found = editPairs(args);
+  if (!found) return null;
+  const items = args[found.key] as Record<string, unknown>[];
+  const kept = items.flatMap((item, index) => {
+    const choice = choices[index];
+    if (!choice?.keep) return [];
+    return [choice.text === undefined ? item : { ...item, [found.newKey]: choice.text }];
+  });
+  return kept.length === 0 ? null : { ...args, [found.key]: kept };
+}
+
+function restageEdit(
+  client: StdioMcpClient,
+  args: Record<string, unknown>,
+  choices: PartChoice[],
+): Staged | null {
+  const chosen = chosenEdit(args, choices);
+  return chosen ? stageEdit(client, chosen) : null;
 }
 
 /** Studio MCP's tools as local tools: reads pass through, two writes are reviewed, the rest hidden. */
