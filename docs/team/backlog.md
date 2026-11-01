@@ -34,6 +34,11 @@ Kept by the shipLua Backlog agent. Carried over from Grok Bot on 2026-10-31.
   Market ranking #200, Tasks clear/undo + LiveOps list #230, AI connect onboarding #143,
   invite-only beta + waitlist + admin ops #202, revoke exposed invites #139, route smoke CI #194,
   Agents/Brain planning docs #197.
+- 2026-11-01: free-plan rules (Free: no CLI, no hosted AI) #255 #257, Brain self-running #265,
+  2027 polish #268, plugin 0.17 line highlight #269, CLI 0.8-0.11 #270 #272 #274, monetization and
+  products #266 #267, health score/compare/markers #271, goals/pins/date range #273, First 10 minutes
+  #275, price simulator + A/B price test #276, QoL #277, reopen last tab #278, CSV download #279,
+  overnight QA fixes #281 #282 #283.
 - Closed as superseded: #195, #185, #104 (and #128 by #214).
 
 ## Waiting on Thierry
@@ -43,6 +48,9 @@ Kept by the shipLua Backlog agent. Carried over from Grok Bot on 2026-10-31.
 - #181 Home "six questions" layout vs D3.
 - Lawyer: COPPA for SDK player data, Stripe Managed Payments terms, DMCA agent, page review.
 - Start-now acknowledgement checkbox at checkout (EU/UK withdrawal).
+
+- #280 game menu: 7 links + More (waiting for Thierry's OK).
+- Site nav and Terms say "Experiences"; switch to "games"? (Terms change needs a re-accept.)
 
 ## Queued next
 
