@@ -7,6 +7,13 @@ import {
   CreateTeamAgentRequestSchema,
   ProjectParamsSchema,
   type AgentBoardDto,
+  type AgentActivityDto,
+  PauseGameAgentsRequestSchema,
+  PostBoardItemRequestSchema,
+  TickPlanStepRequestSchema,
+  type PauseGameAgentsRequest,
+  type PostBoardItemRequest,
+  type TickPlanStepRequest,
   type CreateStarterAgentRequest,
   OrgParamsSchema,
   UpdateTeamAgentRequestSchema,
@@ -81,6 +88,58 @@ export class AgentTeamController {
   ): Promise<AgentBoardDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.agents.gameBoard(ctx, params.projectId);
+  }
+
+  /** A member's post, ask or close on a game's board. */
+  @Post('orgs/:orgId/agent-team/board/:projectId/items')
+  async postBoard(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Body(new ZodValidationPipe(PostBoardItemRequestSchema)) body: PostBoardItemRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ id: string | null }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const result = await this.agents.postBoardItem(ctx, params.projectId, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+    return result;
+  }
+
+  /** Tick a step of the newest day summary done (or not). */
+  @Post('orgs/:orgId/agent-team/board/:projectId/plan/tick')
+  @HttpCode(204)
+  async tickStep(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Body(new ZodValidationPipe(TickPlanStepRequestSchema)) body: TickPlanStepRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.agents.tickPlanStep(ctx, params.projectId, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+  }
+
+  /** Pause or resume every starter Agent on one game. */
+  @Post('orgs/:orgId/agent-team/board/:projectId/pause')
+  async pauseGame(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Body(new ZodValidationPipe(PauseGameAgentsRequestSchema)) body: PauseGameAgentsRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ changed: number }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const result = await this.agents.pauseGameAgents(ctx, params.projectId, body.paused, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+    return result;
+  }
+
+  /** What one Agent has been doing: runs, tools, board posts and messages with other Agents. */
+  @Get('orgs/:orgId/agent-team/agents/:agentId/activity')
+  async activity(
+    @Auth() auth: RequestAuth,
+    @Param(agentParams) params: AgentParams,
+  ): Promise<AgentActivityDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.agents.agentActivity(ctx, params.agentId);
   }
 
   @Patch('orgs/:orgId/agent-team/agents/:agentId')

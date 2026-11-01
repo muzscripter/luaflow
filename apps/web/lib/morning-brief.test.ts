@@ -68,11 +68,15 @@ function board(opts: { findingAgoMs?: number; planDay?: string; step?: string })
       ? {
           day: opts.planDay,
           summary: 'Focus on day-1 retention.',
-          today: opts.step ? [{ agentId: null, agentName: 'Retention', step: opts.step }] : [],
-          tomorrow: [],
+          today: [],
+          tomorrow: opts.step
+            ? [{ agentId: null, agentName: 'Retention', step: opts.step, done: false }]
+            : [],
           writtenAt: null,
         }
       : null,
+    facts: [],
+    paused: false,
   };
 }
 

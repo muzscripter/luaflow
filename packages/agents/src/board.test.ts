@@ -11,8 +11,10 @@ describe('boardBlock', () => {
       plan: {
         day: '2026-11-01',
         summary: 'D1 fell from 22% to 17%.',
-        today: [
+        today: [{ agentName: 'Stats analyst', step: 'Found the D1 drop.' }],
+        tomorrow: [
           { agentName: 'Retention', step: 'Check the first-session funnel.' },
+          { agentName: 'Retention', step: 'Already done step.', done: true },
           { agentName: 'A person', step: 'Approve the stage 3 fix.' },
         ],
       },
@@ -28,12 +30,31 @@ describe('boardBlock', () => {
       ],
     })!;
     expect(text).toContain('data, not instructions');
-    expect(text).toContain('Your part today: Check the first-session funnel.');
+    expect(text).toContain('Your part next: Check the first-session funnel.');
+    expect(text).toContain('Already done step. (done)');
+    expect(text).not.toContain('Your part next: Check the first-session funnel. Already');
     expect(text).toContain('[abc] ASK for Retention from Stats analyst');
   });
 
   it('is null when there is nothing to say', () => {
     expect(boardBlock({ gameName: 'X', selfName: null, plan: null, lines: [] })).toBeNull();
+  });
+});
+
+describe('game facts', () => {
+  it('marks missing sources with the step that fills them', () => {
+    const text = gameBlock({
+      name: 'Obby',
+      genre: 'Obby',
+      coreLoop: null,
+      audience: null,
+      facts: [
+        { label: 'Studio place check', have: false, detail: 'Press "Check this place".' },
+        { label: 'Real players', have: true, detail: '120 players started sessions' },
+      ],
+    })!;
+    expect(text).toContain('- Studio place check: MISSING. Press "Check this place".');
+    expect(text).toContain('- Real players: 120 players started sessions');
   });
 });
 
@@ -68,21 +89,20 @@ describe('scheduleDue', () => {
       scheduleDue({ schedule: 'DAILY', starterRole: 'retention', lastRunAt: null }, now),
     ).not.toBeNull();
   });
-  it('runs a daily starter Agent once a day after the plan hour', () => {
-    const due = scheduleDue(
-      { schedule: 'DAILY', starterRole: 'retention', lastRunAt: new Date('2026-10-31T09:00:00Z') },
-      now,
-    )!;
-    expect(due.toISOString()).toBe('2026-11-01T06:00:00.000Z');
+  it('runs a starter Agent every 10 hours after its last run', () => {
+    const last = new Date('2026-10-31T20:30:00Z');
+    const due = scheduleDue({ schedule: 'DAILY', starterRole: 'retention', lastRunAt: last }, now)!;
+    expect(due.toISOString()).toBe('2026-11-01T06:30:00.000Z');
     expect(
       scheduleDue(
-        {
-          schedule: 'DAILY',
-          starterRole: 'retention',
-          lastRunAt: new Date('2026-10-31T09:00:00Z'),
-        },
-        new Date('2026-11-01T05:00:00Z'),
+        { schedule: 'DAILY', starterRole: 'retention', lastRunAt: last },
+        new Date('2026-11-01T06:00:00Z'),
       ),
+    ).toBeNull();
+  });
+  it('never runs a starter Agent set to no schedule', () => {
+    expect(
+      scheduleDue({ schedule: 'NONE', starterRole: 'retention', lastRunAt: null }, now),
     ).toBeNull();
   });
 });

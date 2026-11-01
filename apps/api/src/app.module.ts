@@ -1120,6 +1120,7 @@ class CoreModule {
               team: {
                 createStarter: (ctx, input, source) =>
                   agents.createStarterForTool(ctx, input, source),
+                reportPlaytest: (ctx, input, source) => agents.reportPlaytest(ctx, input, source),
               },
               setupGuide: async (ctx, input) => {
                 const guideDeps = {

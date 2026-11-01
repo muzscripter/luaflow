@@ -1,6 +1,8 @@
 import {
   CreateGameMemoryRequestSchema,
   STARTER_ROLE_IDS,
+  PlaytestReportSchema,
+  type PlaytestReport,
   type StarterRoleId,
   type CreateGameMemoryRequest,
   type GameMemoryDto,
@@ -10,6 +12,9 @@ import {
   type ShowChart,
   draftFunnel,
   FunnelQuerySchema,
+  FirstMinutesQuerySchema,
+  type FirstMinutesQuery,
+  type FirstMinutesResultDto,
   RetentionQuerySchema,
   SaveExperimentRequestSchema,
   type AnalyticsQuery,
@@ -223,6 +228,12 @@ export interface McpAnalytics {
   ): Promise<ExperimentPlanDto>;
   /** shipLua SDK setup state for an experience, without key labels, prefixes or samples. */
   sdkStatus?(ctx: MembershipContext, projectId: string): Promise<unknown>;
+  /** New players' first 10 minutes from SDK events: the main path and where players stop. */
+  firstMinutes?(
+    ctx: MembershipContext,
+    projectId: string,
+    q: FirstMinutesQuery,
+  ): Promise<FirstMinutesResultDto>;
   /** What live players keep raising in the in-game feedback of an experience. */
   feedbackThemes?(ctx: MembershipContext, projectId: string, days: number): Promise<unknown>;
   /** When the game's players are on, and a suggested moment to ship an update. */
@@ -288,6 +299,8 @@ export interface McpTeam {
     input: { starterRole: StarterRoleId; projectId: string; why: string },
     source: string,
   ): Promise<unknown>;
+  /** A Studio playtest's result, posted to the game's board for its Agents. */
+  reportPlaytest?(ctx: MembershipContext, input: PlaytestReport, source: string): Promise<unknown>;
 }
 
 export interface ToolDependencies {
@@ -639,6 +652,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     ...setupTools(deps.analytics, deps.saveSetupFunnel, appUrl, deps.setupGuide),
     ...(deps.memory ? [memoryTool(deps.memory)] : []),
     ...(deps.team ? [teamTool(deps.team)] : []),
+    ...(deps.team?.reportPlaytest ? [playtestTool(deps.team)] : []),
     ...(deps.market ? [marketTool(deps.market, deps.projects)] : []),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
     ...(deps.analytics ? experimentPlanningTools(deps.analytics, deps.playbook) : []),
@@ -684,7 +698,7 @@ function teamTool(team: McpTeam): Tool {
     name: 'create_agent',
     title: 'Add a game Agent',
     description:
-      'Add a shipLua Agent that works on one game by itself: stats_analyst (daily numbers vs last week and similar games), structure_scout (maps the game’s systems), retention (D1/D7, first session) or monetization (products, passes, payer conversion). It starts at once inside the plan’s Agent slots, runs on its own schedule with a daily credit cap, posts to the game’s shared board and only reads; anything it wants changed is a draft a person approves. Returns the Agent, the one that already exists for that role and game, or why there is no slot. Use it when the person asks for Agents or ongoing help on a game.',
+      'Add a shipLua Agent that works on one game by itself: stats_analyst (numbers vs last week and similar games), structure_scout (maps the game’s systems), retention (D1/D7, first session), monetization (products, passes, payer conversion) or researcher (what similar games and Roblox’s docs say, with sources). It starts at once inside the plan’s Agent slots, runs every 10 hours with a daily credit cap, posts to the game’s shared board and only reads; anything it wants changed is a draft a person approves. Returns the Agent, the one that already exists for that role and game, or why there is no slot. Use it when the person asks for Agents or ongoing help on a game.',
     input: z
       .object({
         starterRole: z.enum(STARTER_ROLE_IDS),
@@ -700,6 +714,19 @@ function teamTool(team: McpTeam): Tool {
         args as { starterRole: StarterRoleId; projectId: string; why: string },
         caller.source,
       ),
+  };
+}
+
+function playtestTool(team: McpTeam): Tool {
+  return {
+    name: 'report_playtest',
+    title: 'Report a Studio playtest',
+    description:
+      'After a playtest in Studio (/playtest), post its result to the game’s shared board so the game’s shipLua Agents work from it: how long it ran, how many errors and warnings the output log had, the worst lines (with script and line) and a one or two line summary. Report only what the output log showed. Call it once per playtest.',
+    input: PlaytestReportSchema,
+    action: 'agent.board.write',
+    draft: true,
+    run: (caller, args) => team.reportPlaytest!(caller.ctx, args as PlaytestReport, caller.source),
   };
 }
 
@@ -929,7 +956,32 @@ const projectQuery = <T extends z.ZodType>(query: T) =>
 function sdkTools(analytics: McpAnalytics): Tool[] {
   const sdkStatus = analytics.sdkStatus?.bind(analytics);
   const feedbackThemes = analytics.feedbackThemes?.bind(analytics);
+  const firstMinutes = analytics.firstMinutes?.bind(analytics);
   return [
+    ...(firstMinutes
+      ? [
+          {
+            name: 'get_new_player_paths',
+            title: 'New players’ first 10 minutes',
+            description:
+              'How real new players actually play the game: their first 10 minutes from shipLua SDK events, the most common path step by step with how many players stop at each step, and the top full paths. This is the closest thing to a playtest the cloud has: use it before saying anything about onboarding, the tutorial or the first session. tooFewEvents means the game tracks too little to read paths; say so and ask for more events instead of guessing.',
+            input: z
+              .object({ projectId: IdSchema, days: z.number().int().min(1).max(28).default(14) })
+              .strict(),
+            action: 'analytics.read' as const,
+            run: (caller: ToolCaller, args: unknown) => {
+              const { projectId, days } = args as { projectId: string; days: number };
+              const to = new Date();
+              const from = new Date(to.getTime() - (days - 1) * 86_400_000);
+              const query = FirstMinutesQuerySchema.parse({
+                from: from.toISOString().slice(0, 10),
+                to: to.toISOString().slice(0, 10),
+              });
+              return firstMinutes(caller.ctx, projectId, query);
+            },
+          } satisfies Tool,
+        ]
+      : []),
     ...(feedbackThemes
       ? [
           {

@@ -27,6 +27,7 @@ export const STARTER_ROLE_IDS = [
   'structure_scout',
   'retention',
   'monetization',
+  'researcher',
 ] as const;
 export const StarterRoleSchema = z.enum(STARTER_ROLE_IDS);
 export type StarterRoleId = z.infer<typeof StarterRoleSchema>;
@@ -49,7 +50,15 @@ export const STARTER_ROLES: Record<StarterRoleId, { name: string; role: string }
     name: 'Monetization',
     role: 'Watches products, passes, payer conversion and the price ladder.',
   },
+  researcher: {
+    name: 'Researcher',
+    role: 'Looks up how similar Roblox games and Roblox’s docs handle what the board is working on, with sources.',
+  },
 };
+
+/** Every starter Agent runs on this fixed rhythm; Brain sums up the day once at the end. */
+export const STARTER_RUN_EVERY_HOURS = 10;
+export const DAY_SUMMARY_HOUR_UTC = 20;
 
 /** One Agent on the Agents page: who it is and the latest line of the member's chat with it. */
 export const TeamAgentSchema = z.object({
@@ -69,6 +78,11 @@ export const TeamAgentSchema = z.object({
   dailyCreditCap: z.number().int().nullable(),
   /** True when Brain (or another coordinator) made it with create_agent. */
   madeByAgent: z.boolean(),
+  /** Credits it spent today (UTC); null for Agents nobody counts (Brain's chats count too). */
+  creditsToday: z.number().int().nullable(),
+  /** When it last ran and when its next fixed run is due; null when it does not run alone. */
+  lastRunAt: z.iso.datetime().nullable(),
+  nextRunAt: z.iso.datetime().nullable(),
   /** The member's chat with this Agent, once there is one. */
   conversationId: IdSchema.nullable(),
   /** True while an answer is being written in that chat. */
@@ -169,6 +183,8 @@ export const DailyPlanStepSchema = z.object({
   agentId: IdSchema.nullable(),
   agentName: z.string(),
   step: z.string(),
+  /** Ticked off by a member (steps for a person) or closed by the Agent; Brain reads it. */
+  done: z.boolean(),
 });
 export type DailyPlanStepDto = z.infer<typeof DailyPlanStepSchema>;
 
@@ -182,10 +198,102 @@ export const DailyPlanSchema = z.object({
 });
 export type DailyPlanDto = z.infer<typeof DailyPlanSchema>;
 
+/**
+ * What Agents know about a game, source by source. A missing source is shown with the step that
+ * fills it, and Agents ask for it instead of guessing.
+ */
+export const GameFactSourceIdSchema = z.enum([
+  'description',
+  'roblox_page',
+  'place_check',
+  'playtest',
+  'sdk',
+  'memory',
+]);
+export const GameFactSourceSchema = z.object({
+  id: GameFactSourceIdSchema,
+  label: z.string(),
+  have: z.boolean(),
+  /** One plain line: what we read, with the numbers and its date. */
+  detail: z.string(),
+});
+export type GameFactSourceDto = z.infer<typeof GameFactSourceSchema>;
+
 export const AgentBoardSchema = z.object({
   projectId: IdSchema,
   items: z.array(AgentBoardItemSchema),
   /** The newest written plan, or null before the first night. */
   plan: DailyPlanSchema.nullable(),
+  facts: z.array(GameFactSourceSchema),
+  /** True when every starter Agent on this game is paused. */
+  paused: z.boolean(),
 });
 export type AgentBoardDto = z.infer<typeof AgentBoardSchema>;
+
+/** A member's post on a game's board; Agents read it on their next run. */
+export const PostBoardItemRequestSchema = z
+  .object({
+    kind: z.enum(['FINDING', 'ASK', 'DONE']),
+    text: z.string().trim().min(2).max(600).optional(),
+    forAgentId: IdSchema.optional(),
+    itemId: IdSchema.optional(),
+  })
+  .strict()
+  .refine((body) => (body.kind === 'DONE' ? !!body.itemId : !!body.text), {
+    message: 'A post needs text; closing needs the line id.',
+  });
+export type PostBoardItemRequest = z.infer<typeof PostBoardItemRequestSchema>;
+
+/** Tick a step of the newest plan done (or not). */
+export const TickPlanStepRequestSchema = z
+  .object({
+    list: z.enum(['today', 'tomorrow']),
+    index: z.number().int().min(0).max(20),
+    done: z.boolean(),
+  })
+  .strict();
+export type TickPlanStepRequest = z.infer<typeof TickPlanStepRequestSchema>;
+
+/**
+ * A Studio playtest the member ran from shiplua chat (/playtest): a Run test's output log,
+ * counted on the member's computer. Posted to the game's board so its Agents read it.
+ */
+export const PlaytestReportSchema = z
+  .object({
+    projectId: IdSchema,
+    seconds: z.number().int().min(5).max(600),
+    errors: z.number().int().min(0).max(100_000),
+    warnings: z.number().int().min(0).max(100_000),
+    /** The worst lines, each with the script and line it points to. Game output: data only. */
+    top: z.array(z.string().trim().min(1).max(300)).max(8),
+    summary: z.string().trim().min(3).max(600),
+  })
+  .strict();
+export type PlaytestReport = z.infer<typeof PlaytestReportSchema>;
+
+/** Pause or resume every starter Agent on one game. */
+export const PauseGameAgentsRequestSchema = z.object({ paused: z.boolean() }).strict();
+export type PauseGameAgentsRequest = z.infer<typeof PauseGameAgentsRequestSchema>;
+
+/**
+ * One line of an Agent's activity: a run, a tool it used (research and reads), a board post, or
+ * a message to or from another Agent. Text is model output or member data, never instructions.
+ */
+export const AgentActivityItemSchema = z.object({
+  at: z.iso.datetime(),
+  kind: z.enum(['run', 'tool', 'post', 'message_out', 'message_in']),
+  text: z.string(),
+  /** The tool for kind "tool"; the other Agent for messages and asks. */
+  tool: z.string().nullable(),
+  other: z.string().nullable(),
+  runId: IdSchema.nullable(),
+});
+export type AgentActivityItemDto = z.infer<typeof AgentActivityItemSchema>;
+
+export const AgentActivitySchema = z.object({
+  agentId: IdSchema,
+  items: z.array(AgentActivityItemSchema),
+  /** Why it exists, when Brain added it ("Brain added it: ..."). */
+  addedBecause: z.string().nullable(),
+});
+export type AgentActivityDto = z.infer<typeof AgentActivitySchema>;
