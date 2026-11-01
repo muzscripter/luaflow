@@ -4,6 +4,7 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   CREDIT_PACKS,
+  hasHostedAi,
   START_NOW_CONSENT_VERSION,
   type BillingCatalogDto,
   type BillingOverviewDto,
@@ -141,17 +142,26 @@ export class BillingService {
 
   // ───────────────────────────── Reading ─────────────────────────────
 
+  /**
+   * Whether this studio's plan includes shipLua-hosted AI (or it is staff/beta). Purchased credit
+   * left from a downgrade doesn't count: it stays spendable but doesn't reopen sales.
+   */
+  private async runsHostedAi(tx: TransactionClient, orgId: string): Promise<boolean> {
+    return hasHostedAi(await this.credits.planModelAccess(tx, orgId));
+  }
+
   async overview(ctx: BillingMemberContext): Promise<BillingOverviewDto> {
     await this.authorizer.assertAllowed(ctx, 'billing.read');
     const orgId = ctx.org.id;
     const now = this.clock();
-    const { account, balances, held, spent, staff } = await withTenant(
+    const { account, balances, held, spent, staff, hostedAi } = await withTenant(
       this.db,
       orgId,
       async (tx) => {
         const locked = await this.credits.lock(tx, orgId);
         return {
           staff: await this.credits.isStaffStudio(tx, orgId),
+          hostedAi: await this.runsHostedAi(tx, orgId),
           account: locked,
           balances: await this.credits.balances(tx, orgId),
           held: await this.credits.heldCredits(tx, orgId),
@@ -214,7 +224,8 @@ export class BillingService {
         id: pack.id,
         credits: pack.credits,
         priceUsd: pack.priceUsd,
-        purchasable: stripe !== null && Boolean(prices[pack.id]),
+        // Credits only run shipLua-hosted AI, which Individual doesn't include.
+        purchasable: hostedAi && stripe !== null && Boolean(prices[pack.id]),
       })),
       holdEstimates: { ...HOLD_CREDITS },
       terms: {
@@ -550,7 +561,16 @@ export class BillingService {
     if (!price) {
       throw new AppError('conflict', 'That option is not on sale yet.');
     }
-    const account = await withTenant(this.db, orgId, (tx) => this.credits.lock(tx, orgId));
+    const { account, hostedAi } = await withTenant(this.db, orgId, async (tx) => ({
+      account: await this.credits.lock(tx, orgId),
+      hostedAi: await this.runsHostedAi(tx, orgId),
+    }));
+    if (input.kind === 'credits' && !hostedAi) {
+      throw new AppError(
+        'plan_limit_reached',
+        'Credit packs run shipLua AI, which this plan doesn’t include. Upgrade first, or use your own AI key.',
+      );
+    }
     if (input.kind === 'plan' && hasLiveSubscription(account)) {
       throw new AppError(
         'conflict',
@@ -734,6 +754,14 @@ export class BillingService {
         await this.credits.lock(tx, orgId);
         result = { kind: 'plan', plan: gift.plan, until: until.toISOString() };
       } else if (gift.kind === 'CREDITS' && gift.credits) {
+        // Credits only run shipLua AI. Refuse before claiming, so the code stays redeemable
+        // after an upgrade or in another studio.
+        if (!(await this.runsHostedAi(tx, orgId))) {
+          throw new AppError(
+            'plan_limit_reached',
+            'Gifted credits run shipLua AI, which this plan doesn’t include. Upgrade first, or redeem the code in a studio on Pro or up. The code stays unused.',
+          );
+        }
         await this.claimGift(tx, gift.id, ctx, now, invalid);
         const expiresAt = new Date(now.getTime() + PURCHASED_CREDIT_VALIDITY_DAYS * DAY_MS);
         await this.credits.grant(tx, orgId, {
