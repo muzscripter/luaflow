@@ -390,6 +390,7 @@ model Organization {
   workLogSettings      WorkLogSetting[]
   agents               Agent[]
   agentStop            AgentStop?
+  studioModules        StudioModule[]
   agentRuns            AgentRun[]
   answerFeedback       AgentAnswerFeedback[]
   insightFeedback      InsightFeedback[]
@@ -1728,6 +1729,20 @@ model AgentStop {
   org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
   @@map("agent_stops")
+}
+
+/// A module a studio turned on or off (contracts STUDIO_MODULES). No row means on.
+model StudioModule {
+  orgId       String   @map("org_id") @db.Uuid
+  moduleId    String   @map("module_id") @db.VarChar(48)
+  enabled     Boolean
+  updatedById String   @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, moduleId])
+  @@map("studio_modules")
 }
 
 model AgentRun {

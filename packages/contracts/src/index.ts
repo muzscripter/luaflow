@@ -51,3 +51,4 @@ export * from './market.js';
 export * from './market-discovery.js';
 export * from './approvals.js';
 export * from './legal-documents.js';
+export * from './modules.js';

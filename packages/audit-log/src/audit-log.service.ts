@@ -34,6 +34,8 @@ export const AUDIT_ACTIONS = [
   'auth.passkey.failed',
   'org.created',
   'org.updated',
+  'org.module_enabled',
+  'org.module_disabled',
   'org.member.role_changed',
   'org.member.games_changed',
   'org.member.removed',

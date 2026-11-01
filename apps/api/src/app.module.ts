@@ -82,7 +82,7 @@ import {
   RobloxMarketSource,
   type MarketSource,
 } from '@luaflow/market';
-import { GameTeamsService, OrgsService } from '@luaflow/orgs';
+import { GameTeamsService, OrgsService, StudioModulesService } from '@luaflow/orgs';
 import {
   ContactService,
   WaitlistService,
@@ -201,6 +201,7 @@ import {
   LOGGER,
   MFA,
   GAME_TEAMS,
+  STUDIO_MODULES_SERVICE,
   ORGS,
   PROJECTS,
   WORK,
@@ -650,6 +651,12 @@ class CoreModule {
           inject: [AUDIT_LOG, ORGS],
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
             new GameTeamsService(deps.db, audit, orgs),
+        },
+        {
+          provide: STUDIO_MODULES_SERVICE,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new StudioModulesService(deps.db, audit, orgs),
         },
         {
           provide: CONNECTIONS,
@@ -1410,6 +1417,7 @@ class CoreModule {
         ACCOUNT_CHANGE,
         ORGS,
         GAME_TEAMS,
+        STUDIO_MODULES_SERVICE,
         CONNECTIONS,
         ASSISTANT,
         STUDIO,
