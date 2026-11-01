@@ -17,7 +17,7 @@ const STORED: [string, string, string][] = [
   ],
   [
     'Code review runs',
-    'File name, SHA-256 hash, size, script and instance counts, duration',
+    'SHA-256 hash and size of the scripts sent, script and instance counts, duration',
     'With the experience',
   ],
   [
@@ -62,11 +62,13 @@ export default function DataHandlingPage() {
         </table>
       </div>
       <Prose className="mt-10">
-        <h2>Uploads</h2>
+        <h2>Scripts from Studio</h2>
         <p>
-          The file you upload is held in memory while the code review parses it and is not written
-          to disk or object storage. Only the facts listed above are saved. Uploading the same file
-          twice produces the same hash, which is how the report can tell you nothing changed.
+          Code reviews run from the shipLua plugin in Roblox Studio. When you press Check this
+          place, the plugin sends the place’s scripts and instance paths. They are held in memory
+          while the review runs and are not written to disk or object storage. Only the facts listed
+          above are saved. Checking unchanged scripts produces the same hash, which is how the
+          report can tell you nothing changed. shipLua does not accept uploaded place files.
         </p>
         <h2>Excerpts</h2>
         <p>
@@ -85,15 +87,17 @@ export default function DataHandlingPage() {
         </p>
         <h2>Deletion</h2>
         <p>
-          Self-service deletion of accounts and workspaces is in development. Until it ships, email
-          the address from your early-access invitation and we will delete your data, except
-          activity log entries we are required to keep for security.
+          You can delete your account yourself in Settings. Your personal data is erased, Roblox
+          connections you granted are revoked, and work you shared in a studio stays with your name
+          replaced. Closing a workspace or removing an experience hides it; to have it erased, email
+          support@shiplua.com and we will do it within 30 days. Activity log entries are kept for
+          security.
         </p>
         <h2>AI processing</h2>
         <p>
           Code reviews use deterministic rules and do not send your code to an AI model. AI review
-          is a separate, opt-in step: you tick it for an upload, or turn it on in the Studio plugin.
-          Owners, admins and developers can ask for it; analysts and viewers cannot.
+          is a separate, opt-in step you turn on in the Studio plugin. Owners, admins and developers
+          can ask for it; analysts and viewers cannot.
         </p>
         <p>
           When you ask for one, shipLua picks the server scripts most likely to matter (ones that

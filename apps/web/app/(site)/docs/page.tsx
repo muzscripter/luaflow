@@ -63,7 +63,7 @@ export default function DocsHome() {
 
         <h2>Already running code reviews?</h2>
         <p>
-          Code reviews work as before. Start with{' '}
+          Code reviews run from the shipLua plugin in Roblox Studio. Start with{' '}
           <Link href="/docs/first-audit">Your first code review</Link>.
         </p>
       </Prose>

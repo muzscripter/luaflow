@@ -194,3 +194,52 @@ export async function createOrg(t: TestApp, client: Client): Promise<string> {
 export async function markEmailVerified(t: TestApp, client: Client): Promise<void> {
   await t.db.user.update({ where: { email: client.email }, data: { emailVerifiedAt: new Date() } });
 }
+
+/** Pairs a Studio plugin for this member and game, as the device-code flow does; returns its token. */
+export async function pairStudio(
+  t: TestApp,
+  member: Client,
+  orgId: string,
+  projectId: string,
+): Promise<string> {
+  const started = await t.http.inject({
+    method: 'POST',
+    url: '/v1/studio/pairings',
+    headers: { 'content-type': 'application/json' },
+    payload: { placeName: 'E2E Place' },
+  });
+  const { deviceCode, userCode } = started.json<{ deviceCode: string; userCode: string }>();
+  const approved = await call(t, member, 'POST', `/v1/orgs/${orgId}/studio/pairings/approve`, {
+    userCode,
+    projectId,
+  });
+  if (approved.statusCode !== 204) {
+    throw new Error(`studio approve failed: ${approved.statusCode} ${approved.body}`);
+  }
+  const claim = await t.http.inject({
+    method: 'POST',
+    url: '/v1/studio/pairings/claim',
+    headers: { 'content-type': 'application/json' },
+    payload: { deviceCode },
+  });
+  return claim.json<{ token: string }>().token;
+}
+
+/** Runs a code check from the Studio plugin with the scripts of the open place. */
+export function studioCheck(
+  t: TestApp,
+  token: string,
+  scripts: { path: string; className: string; source: string }[],
+  query = '',
+) {
+  return t.http.inject({
+    method: 'POST',
+    url: `/v1/studio/audits${query ? `?${query}` : ''}`,
+    headers: {
+      'user-agent': 'RobloxStudio/WinInet',
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/octet-stream',
+    },
+    payload: Buffer.from(JSON.stringify({ placeName: 'E2E Place', scripts, instances: [] })),
+  });
+}

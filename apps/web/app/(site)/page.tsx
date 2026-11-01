@@ -107,12 +107,12 @@ const FAQ = [
     q: 'Can I delete my data?',
     a: (
       <>
-        Ask through the{' '}
+        Yes. Delete your account yourself in Settings. To have a whole studio erased, ask through
+        the{' '}
         <Link className="text-fg underline underline-offset-4" href="/contact">
           contact page
         </Link>{' '}
-        and we will delete your account or studio, except security log entries. Self-service
-        deletion is coming. See{' '}
+        and we will do it within 30 days, except security log entries. See{' '}
         <Link className="text-fg underline underline-offset-4" href="/docs/data-handling">
           data handling
         </Link>

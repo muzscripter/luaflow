@@ -1,17 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { brokenShop, healthyShop } from '@luaflow/guardian/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   call,
   createOrg,
+  pairStudio,
   signup,
   startTestApp,
+  studioCheck,
   WEB_ORIGIN,
   type Client,
   type TestApp,
 } from './helpers.js';
-
-const fixture = (name: string) =>
-  readFileSync(new URL(`../../../packages/guardian/fixtures/${name}`, import.meta.url));
 
 let t: TestApp;
 beforeAll(async () => {
@@ -21,39 +20,24 @@ afterAll(async () => {
   await t.close();
 });
 
-function upload(
-  client: Client | null,
-  orgId: string,
-  projectId: string,
-  body: Buffer,
-  query = 'format=rbxlx&fileName=shop.rbxlx',
-  headers: Record<string, string> = {},
-) {
-  return t.http.inject({
-    method: 'POST',
-    url: `/v1/orgs/${orgId}/projects/${projectId}/audit-runs/upload?${query}`,
-    headers: {
-      origin: WEB_ORIGIN,
-      'content-type': 'application/octet-stream',
-      ...(client ? { cookie: client.cookie, 'x-csrf-token': client.csrfToken } : {}),
-      ...headers,
-    },
-    payload: body,
-  });
-}
-
 async function project(client: Client, orgId: string, name = 'Shop') {
   const response = await call(t, client, 'POST', `/v1/orgs/${orgId}/projects`, { name });
   expect(response.statusCode).toBe(201);
   return response.json<{ project: { id: string } }>().project.id;
 }
 
+/** A workspace with one game and a Studio plugin paired to it. */
+async function studioGame(owner: Client, name = 'Shop') {
+  const orgId = await createOrg(t, owner);
+  const projectId = await project(owner, orgId, name);
+  return { orgId, projectId, token: await pairStudio(t, owner, orgId, projectId) };
+}
+
 describe('Guardian audit API', () => {
-  it('uploads a place file and returns a full report', async () => {
+  it('checks the open place from Studio and returns a full report', async () => {
     const owner = await signup(t);
-    const orgId = await createOrg(t, owner);
-    const projectId = await project(owner, orgId);
-    const response = await upload(owner, orgId, projectId, fixture('broken-shop.rbxlx'));
+    const { orgId, projectId, token } = await studioGame(owner);
+    const response = await studioCheck(t, token, brokenShop);
     expect(response.statusCode).toBe(201);
     const report = response.json<{
       run: { id: string; status: string; findingsTotal: number };
@@ -63,7 +47,7 @@ describe('Guardian audit API', () => {
     expect(report.run.status).toBe('SUCCEEDED');
     expect(report.findings.length).toBe(report.run.findingsTotal);
     expect(report.findings.map((f) => f.ruleId)).toContain('monetization.process-receipt.missing');
-    expect(report.inventory.scripts.total).toBe(6);
+    expect(report.inventory.scripts.total).toBe(brokenShop.length);
     expect(response.body).not.toContain('abcdefghijklmnopqrstuvwxyz');
 
     const again = await call(
@@ -91,34 +75,40 @@ describe('Guardian audit API', () => {
 
   it('reports a clean place as clean, and resolves earlier findings', async () => {
     const owner = await signup(t);
-    const orgId = await createOrg(t, owner);
-    const projectId = await project(owner, orgId);
-    await upload(owner, orgId, projectId, fixture('broken-shop.rbxlx'));
-    const clean = await upload(owner, orgId, projectId, fixture('healthy-shop.rbxlx'));
+    const { token } = await studioGame(owner);
+    await studioCheck(t, token, brokenShop);
+    const clean = await studioCheck(t, token, healthyShop);
     const body = clean.json<{ findings: unknown[]; run: { findingsResolved: number } }>();
     expect(body.findings).toEqual([]);
     expect(body.run.findingsResolved).toBeGreaterThan(0);
   });
 
-  it('explains how to export XML when given a binary place file', async () => {
+  it('no longer accepts uploaded place files from the web', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const projectId = await project(owner, orgId);
-    const response = await upload(owner, orgId, projectId, Buffer.from('<roblox!\u0089binary'));
-    expect(response.statusCode).toBe(422);
-    expect(response.json<{ error: { code: string; message: string } }>().error).toMatchObject({
-      code: 'unsupported_format',
-      message: expect.stringContaining('.rbxlx') as string,
+    const url = `/v1/orgs/${orgId}/projects/${projectId}/audit-runs/upload?format=rbxlx&fileName=shop.rbxlx`;
+    const raw = await t.http.inject({
+      method: 'POST',
+      url,
+      headers: {
+        origin: WEB_ORIGIN,
+        'content-type': 'application/octet-stream',
+        cookie: owner.cookie,
+        'x-csrf-token': owner.csrfToken,
+      },
+      payload: Buffer.from('<roblox></roblox>'),
     });
+    expect(raw.statusCode).toBe(415);
+    expect((await call(t, owner, 'POST', url, { files: [] })).statusCode).toBe(404);
   });
 
-  it('isolates tenants and enforces roles on every audit route', async () => {
+  it('isolates tenants on every audit route', async () => {
     const a = await signup(t);
     const b = await signup(t);
-    const orgA = await createOrg(t, a);
+    const { orgId: orgA, projectId: projectA, token } = await studioGame(a);
     const orgB = await createOrg(t, b);
-    const projectA = await project(a, orgA);
-    const run = (await upload(a, orgA, projectA, fixture('broken-shop.rbxlx'))).json<{
+    const run = (await studioCheck(t, token, brokenShop)).json<{
       run: { id: string };
       findings: { id: string }[];
     }>();
@@ -137,7 +127,6 @@ describe('Guardian audit API', () => {
       const response = await call(t, b, method, url, payload);
       expect(response.statusCode, `${method} ${url}`).toBe(404);
     }
-    expect((await upload(b, orgB, projectA, fixture('broken-shop.rbxlx'))).statusCode).toBe(404);
     expect((await call(t, b, 'GET', `/v1/orgs/${orgA}/audit-runs`)).statusCode).toBe(404);
     const own = await call(t, b, 'GET', `/v1/orgs/${orgB}/audit-runs`);
     expect(own.json<{ items: unknown[] }>().items).toEqual([]);
@@ -148,31 +137,18 @@ describe('Guardian audit API', () => {
     const orgId = await createOrg(t, owner);
     const first = await project(owner, orgId, 'First');
     const second = await project(owner, orgId, 'Second');
-    await upload(owner, orgId, first, fixture('broken-shop.rbxlx'));
-    await upload(owner, orgId, second, fixture('healthy-shop.rbxlx'));
+    await studioCheck(t, await pairStudio(t, owner, orgId, first), brokenShop);
+    await studioCheck(t, await pairStudio(t, owner, orgId, second), healthyShop);
     const response = await call(t, owner, 'GET', `/v1/orgs/${orgId}/audit-runs`);
     expect(response.statusCode).toBe(200);
     const items = response.json<{ items: { projectId: string }[] }>().items;
     expect(items.map((run) => run.projectId)).toEqual([second, first]);
   });
 
-  it('rejects uploads without CSRF protection, without a session or on other routes', async () => {
+  it('refuses a Studio check without a plugin token, and raw bodies on other routes', async () => {
     const owner = await signup(t);
-    const orgId = await createOrg(t, owner);
-    const projectId = await project(owner, orgId);
-    const body = fixture('healthy-shop.rbxlx');
-    expect((await upload(null, orgId, projectId, body)).statusCode).toBe(401);
-    expect(
-      (await upload(owner, orgId, projectId, body, undefined, { 'x-csrf-token': 'wrong' }))
-        .statusCode,
-    ).toBe(403);
-    expect(
-      (await upload(owner, orgId, projectId, body, undefined, { origin: 'https://evil.example' }))
-        .statusCode,
-    ).toBe(403);
-    expect((await upload(owner, orgId, projectId, body, 'format=exe&fileName=x')).statusCode).toBe(
-      400,
-    );
+    const { orgId } = await studioGame(owner);
+    expect((await studioCheck(t, 'lfs_wrong', healthyShop)).statusCode).toBe(401);
     const elsewhere = await t.http.inject({
       method: 'POST',
       url: `/v1/orgs/${orgId}/projects`,
@@ -182,31 +158,9 @@ describe('Guardian audit API', () => {
         cookie: owner.cookie,
         'x-csrf-token': owner.csrfToken,
       },
-      payload: body,
+      payload: Buffer.from('{}'),
     });
     expect(elsewhere.statusCode).toBe(415);
-  });
-
-  it('accepts a Luau folder upload', async () => {
-    const owner = await signup(t);
-    const orgId = await createOrg(t, owner);
-    const projectId = await project(owner, orgId);
-    const bundle = Buffer.from(
-      JSON.stringify({
-        files: [{ path: 'src/server/Main.server.luau', content: 'loadstring("x")()' }],
-      }),
-    );
-    const response = await upload(
-      owner,
-      orgId,
-      projectId,
-      bundle,
-      'format=luau-bundle&fileName=src',
-    );
-    expect(response.statusCode).toBe(201);
-    expect(
-      response.json<{ findings: { ruleId: string }[] }>().findings.map((f) => f.ruleId),
-    ).toEqual(['security.loadstring']);
   });
 });
 
@@ -247,18 +201,11 @@ describe('public script check', () => {
 
   it('queues an AI review with the check when asked, and only for roles allowed to', async () => {
     const owner = await signup(t);
-    const orgId = await createOrg(t, owner);
-    const projectId = await project(owner, orgId);
+    const { orgId, projectId, token } = await studioGame(owner);
     const usage = await call(t, owner, 'GET', `/v1/orgs/${orgId}/ai-review`);
     expect(usage.json()).toMatchObject({ available: true, used: 0 });
 
-    const response = await upload(
-      owner,
-      orgId,
-      projectId,
-      fixture('broken-shop.rbxlx'),
-      'format=rbxlx&fileName=shop.rbxlx&aiReview=1',
-    );
+    const response = await studioCheck(t, token, brokenShop, 'aiReview=1');
     expect(response.statusCode).toBe(201);
     const runId = response.json<{ run: { id: string } }>().run.id;
     const review = await call(
@@ -271,13 +218,7 @@ describe('public script check', () => {
     expect(t.jobs.sent.some((job) => job.type === 'review.run')).toBe(true);
     expect(JSON.stringify(review.json())).not.toContain('ProcessReceipt');
 
-    const bad = await upload(
-      owner,
-      orgId,
-      projectId,
-      fixture('broken-shop.rbxlx'),
-      'format=rbxlx&fileName=shop.rbxlx&aiReview=yes',
-    );
+    const bad = await studioCheck(t, token, brokenShop, 'aiReview=yes');
     expect(bad.statusCode).toBe(400);
   });
 });

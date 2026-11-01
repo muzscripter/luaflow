@@ -18,7 +18,7 @@ const COLUMNS = [
     title: 'Developers',
     links: [
       { href: '/docs', label: 'Documentation' },
-      { href: '/docs/exporting-your-place', label: 'Exporting a place' },
+      { href: '/docs/first-audit', label: 'Code reviews' },
       { href: '/docs/rules', label: 'Rule reference' },
     ],
   },

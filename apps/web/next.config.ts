@@ -18,6 +18,8 @@ const config: NextConfig = {
     return [
       // Short link people type: the dashboard. /market is the public Market page.
       { source: '/dashboard', destination: '/app', permanent: false },
+      // Code reviews run from the Studio plugin; the place-export guide was removed.
+      { source: '/docs/exporting-your-place', destination: '/docs/first-audit', permanent: true },
       { source: '/app/:org/releases', destination: '/app/:org/updates', permanent: true },
       // One name for the feature: Agents. Old Brain and Assistant links land on it.
       { source: '/brain', destination: '/app', permanent: false },

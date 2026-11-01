@@ -73,8 +73,8 @@ All base URLs `https://apis.roblox.com` unless noted.
 There is no documented API to download a place's scripts in bulk. MVP Guardian therefore works from three sources, in this order:
 
 1. **Configuration audits** (verified APIs): product and pass configuration, for-sale state, managed pricing flags, duplicate names, missing icons, products that exist but never appear in `ItemMonetizationRevenue`.
-2. **Uploaded source**: a Rojo project or `.rbxlx` file uploaded by the user, parsed server-side in a sandboxed worker. This works today and needs no Roblox scope.
-3. **Studio companion (post-MVP)**: Roblox Studio MCP on the user's machine, reached through the Tauri companion.
+2. **Studio plugin** (shipped): the shipLua plugin sends the open place's scripts from Studio (`POST /v1/studio/audits`). Rojo projects are checked after they sync into Studio.
+3. ~~Uploaded source (`.rbxlx` / Rojo folder upload)~~: shipped in Phase 4, **removed 2026-11-01**. Code reviews come only from the Studio plugin; the engine's XML parser stays for its own tests and fixtures.
 
 The Open Cloud instance API is a candidate fourth source after a spike confirms it returns script source.
 

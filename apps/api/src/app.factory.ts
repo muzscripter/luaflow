@@ -17,8 +17,6 @@ import {
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const BODY_LIMIT_BYTES = 1_048_576;
-// Raw uploads are accepted on exactly one route, checked before the body is read.
-const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:\?|$)/;
 /**
  * Studio plugin routes authenticate with a bearer token, never the session cookie, so a forged
  * cross-site request has nothing to ride on; Studio sends no Origin header.
@@ -32,6 +30,7 @@ const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
 const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 /** Game servers running the shipLua SDK: bearer ingest key only, and Roblox sends no Origin. */
 const INGEST_ROUTE = /^\/v1\/ingest\//;
+// Raw (octet-stream) bodies are accepted only on these Studio plugin routes, checked before the body is read.
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes|funnel-setup\/plan)(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
 /** Every dashboard page reads these two; they get their own, larger per-IP bucket. */
@@ -240,7 +239,7 @@ function isImage(contentType: string): boolean {
 }
 
 function isUploadRoute(url: string): boolean {
-  return UPLOAD_ROUTE.test(url) || STUDIO_UPLOAD_ROUTE.test(url);
+  return STUDIO_UPLOAD_ROUTE.test(url);
 }
 
 /** Unsafe requests must come from an allow-listed web origin (Origin, else Referer). */
