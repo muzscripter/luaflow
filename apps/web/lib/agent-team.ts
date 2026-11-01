@@ -47,7 +47,9 @@ export function useAgentBoards(orgId: string, projectIds: readonly string[], ena
   });
   return {
     byProject: new Map(
-      results.flatMap((r, i) => (r.data && projectIds[i] ? [[projectIds[i], r.data] as const] : [])),
+      results.flatMap((r, i) =>
+        r.data && projectIds[i] ? [[projectIds[i], r.data] as const] : [],
+      ),
     ),
     pending: enabled && results.some((r) => r.isPending),
   };

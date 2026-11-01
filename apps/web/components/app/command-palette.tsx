@@ -335,11 +335,7 @@ export function CommandPalette() {
                       keywords={[digest.title, 'chart', 'ask', 'explain', 'why']}
                       icon={icon(ChartLine)}
                       onSelect={() =>
-                        run(() =>
-                          chartAsk.ask(
-                            chartQuestion(digest, question ? { question } : {}),
-                          ),
-                        )
+                        run(() => chartAsk.ask(chartQuestion(digest, question ? { question } : {})))
                       }
                     >
                       {question ? (

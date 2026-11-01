@@ -67,7 +67,8 @@ function crashCheck(input: PreflightInput): PreflightCheck {
     return {
       ...base,
       state: 'unknown',
-      detail: 'Roblox has no crash numbers for this game yet, so the watch after release has nothing to compare.',
+      detail:
+        'Roblox has no crash numbers for this game yet, so the watch after release has nothing to compare.',
     };
   }
   if (metric.trend === 'worse') {
@@ -100,7 +101,8 @@ function abCheck(input: PreflightInput): PreflightCheck {
   return {
     ...base,
     state: 'good',
-    detail: 'Nothing running. If one change is risky, ship it to half the players first as an A/B test.',
+    detail:
+      'Nothing running. If one change is risky, ship it to half the players first as an A/B test.',
   };
 }
 
@@ -200,7 +202,11 @@ export function watchUpdate(input: WatchInput): Watch {
     };
   }
   if (change >= DROP) {
-    return { ...base, verdict: 'up', advice: 'Players are up on the same hours yesterday. Keep it.' };
+    return {
+      ...base,
+      verdict: 'up',
+      advice: 'Players are up on the same hours yesterday. Keep it.',
+    };
   }
   return {
     ...base,
@@ -211,5 +217,7 @@ export function watchUpdate(input: WatchInput): Watch {
 
 /** Whether the watch still applies: released within the last 3 days (24 h watch plus a summary). */
 export function isWatchable(releasedAt: string | null, now: number): releasedAt is string {
-  return releasedAt !== null && now - Date.parse(releasedAt) < 3 * DAY && Date.parse(releasedAt) <= now;
+  return (
+    releasedAt !== null && now - Date.parse(releasedAt) < 3 * DAY && Date.parse(releasedAt) <= now
+  );
 }

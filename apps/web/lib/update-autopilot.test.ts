@@ -38,7 +38,10 @@ describe('pre-flight', () => {
     const checks = preflight(
       input({ project: { lastAudit: audit(1), openFindings: { ...NONE, HIGH: 2 } } }),
     );
-    expect(checks[0]).toMatchObject({ state: 'fix', detail: expect.stringContaining('2 serious problems') });
+    expect(checks[0]).toMatchObject({
+      state: 'fix',
+      detail: expect.stringContaining('2 serious problems'),
+    });
     expect(preflightVerdict(checks)).toBe('fix');
   });
 
@@ -46,9 +49,9 @@ describe('pre-flight', () => {
     expect(preflight(input({ project: { lastAudit: null, openFindings: NONE } }))[0]?.state).toBe(
       'watch',
     );
-    expect(preflight(input({ project: { lastAudit: audit(10), openFindings: NONE } }))[0]?.detail).toContain(
-      '10 days old',
-    );
+    expect(
+      preflight(input({ project: { lastAudit: audit(10), openFindings: NONE } }))[0]?.detail,
+    ).toContain('10 days old');
   });
 
   it('warns about rising crashes and a running A/B test', () => {
@@ -73,14 +76,29 @@ describe('24-hour watch', () => {
     });
 
   it('is early in the first hours', () => {
-    const w = watchUpdate({ releasedAt: released, hourly: hourly(100, 100), impact: null, now: Date.parse('2026-11-01T07:30:00Z') });
+    const w = watchUpdate({
+      releasedAt: released,
+      hourly: hourly(100, 100),
+      impact: null,
+      now: Date.parse('2026-11-01T07:30:00Z'),
+    });
     expect(w).toMatchObject({ hours: 1, verdict: 'early' });
   });
 
   it('compares the same hours a day earlier', () => {
-    const steady = watchUpdate({ releasedAt: released, hourly: hourly(100, 104), impact: null, now: NOW });
+    const steady = watchUpdate({
+      releasedAt: released,
+      hourly: hourly(100, 104),
+      impact: null,
+      now: NOW,
+    });
     expect(steady).toMatchObject({ hours: 6, before: 100, after: 104, verdict: 'steady' });
-    const drop = watchUpdate({ releasedAt: released, hourly: hourly(100, 70), impact: null, now: NOW });
+    const drop = watchUpdate({
+      releasedAt: released,
+      hourly: hourly(100, 70),
+      impact: null,
+      now: NOW,
+    });
     expect(drop.verdict).toBe('drop');
     expect(drop.advice).toContain('down 30%');
     expect(drop.advice).toContain('consider rolling back');
@@ -102,7 +120,8 @@ describe('24-hour watch', () => {
 
   it('caps at 24 hours and stops after 3 days', () => {
     expect(
-      watchUpdate({ releasedAt: released, hourly: [], impact: null, now: NOW + 2 * 86_400_000 }).done,
+      watchUpdate({ releasedAt: released, hourly: [], impact: null, now: NOW + 2 * 86_400_000 })
+        .done,
     ).toBe(true);
     expect(isWatchable(released, NOW)).toBe(true);
     expect(isWatchable(released, NOW + 4 * 86_400_000)).toBe(false);

@@ -50,7 +50,11 @@ export function UpdateAutopilot({ release }: { release: ReleaseDetailDto }) {
   if (!release.projectId) return null;
   if (release.status === 'RELEASED') {
     return isWatchable(release.releasedAt, now) ? (
-      <AfterShipWatch release={release} releasedAt={release.releasedAt} projectId={release.projectId} />
+      <AfterShipWatch
+        release={release}
+        releasedAt={release.releasedAt}
+        projectId={release.projectId}
+      />
     ) : null;
   }
   if (release.status === 'CANCELED') return null;
@@ -171,7 +175,11 @@ function AfterShipWatch({
       actions={
         <VerdictChip
           verdict={
-            rollback ? 'fix' : watch.verdict === 'steady' || watch.verdict === 'up' ? 'good' : 'unknown'
+            rollback
+              ? 'fix'
+              : watch.verdict === 'steady' || watch.verdict === 'up'
+                ? 'good'
+                : 'unknown'
           }
           label={
             rollback
@@ -200,8 +208,8 @@ function AfterShipWatch({
       </div>
       {watch.after !== null && watch.before !== null ? (
         <p className="mt-3 text-[13px] text-fg-2 tabular-nums">
-          About {Math.round(watch.after).toLocaleString('en')} players an hour since release, against{' '}
-          {Math.round(watch.before).toLocaleString('en')} in the same hours yesterday.
+          About {Math.round(watch.after).toLocaleString('en')} players an hour since release,
+          against {Math.round(watch.before).toLocaleString('en')} in the same hours yesterday.
         </p>
       ) : null}
       <p className={cn('mt-2 text-[13px]', rollback ? 'font-medium text-danger' : 'text-fg')}>

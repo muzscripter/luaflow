@@ -11,6 +11,7 @@ import { pageWidth } from '@/components/app/page-header';
 import { useLiveStats } from '@/components/app/game-cards';
 import { AnomalyList } from '@/components/analytics/anomalies-page';
 import { AdReadiness } from '@/components/insights/ads';
+import { CompetitorRadar } from '@/components/insights/competitor-radar';
 import { AlertWebhook } from '@/components/insights/alerts';
 import { WorthAsking } from '@/components/insights/experience-insights';
 import { StatusDot } from '@/components/ui/misc';
@@ -250,6 +251,7 @@ function Numbers() {
             </div>
           ) : tab === 'reports' ? (
             <>
+              <CompetitorRadar />
               <WorthAsking project={project} />
               <AdReadiness project={project} />
             </>

@@ -16,7 +16,13 @@ export interface ChartAsk {
 
 const ChartAskContext = createContext<ChartAsk | null>(null);
 
-export function ChartAskProvider({ value, children }: { value: ChartAsk | null; children: ReactNode }) {
+export function ChartAskProvider({
+  value,
+  children,
+}: {
+  value: ChartAsk | null;
+  children: ReactNode;
+}) {
   return <ChartAskContext.Provider value={value}>{children}</ChartAskContext.Provider>;
 }
 
@@ -88,7 +94,9 @@ export function useRegisteredCharts(): readonly Entry[] {
 
 export function useRegisterChart(digest: ChartDigest | null) {
   const id = useId();
-  const key = digest ? `${digest.title}\u0000${digest.subtitle ?? ''}\u0000${digest.rows.join('|')}` : '';
+  const key = digest
+    ? `${digest.title}\u0000${digest.subtitle ?? ''}\u0000${digest.rows.join('|')}`
+    : '';
   useEffect(() => {
     if (!digest) return;
     entries = [...entries.filter((e) => e.id !== id), { id, digest }];
@@ -98,6 +106,5 @@ export function useRegisterChart(digest: ChartDigest | null) {
       emit();
     };
     // The key holds everything the digest says.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, key]);
 }

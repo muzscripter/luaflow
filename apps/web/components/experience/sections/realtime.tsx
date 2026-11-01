@@ -32,7 +32,6 @@ export function RealtimePage() {
   // shipLua's own request failed: say so, rather than blaming Roblox for a missing count.
   const failed = live.isError && !live.data;
 
-
   return (
     <SectionPage
       title="Realtime"

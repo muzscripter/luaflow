@@ -84,8 +84,22 @@ describe('since update', () => {
     expect(
       sinceUpdate(
         impact([
-          { metric: 'ForwardD1Retention', unit: 'share', before: null, after: 0.2, change: null, verdict: 'not_enough_data' },
-          { metric: 'DailyActiveUsers', unit: 'count', before: 1000, after: 900, change: -0.1, verdict: 'worse' },
+          {
+            metric: 'ForwardD1Retention',
+            unit: 'share',
+            before: null,
+            after: 0.2,
+            change: null,
+            verdict: 'not_enough_data',
+          },
+          {
+            metric: 'DailyActiveUsers',
+            unit: 'count',
+            before: 1000,
+            after: 900,
+            change: -0.1,
+            verdict: 'worse',
+          },
         ]),
       ),
     ).toEqual({ text: 'Since “Pets update”: Players a day −10%', tone: 'bad' });

@@ -42,6 +42,5 @@ export function useAskBrain(): ((question: string) => void) | null {
         },
       );
     // `start` and `toast` are stable enough; the rest decides which path is used.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, panel, wide, layout.askAgent, project?.id, href]);
 }

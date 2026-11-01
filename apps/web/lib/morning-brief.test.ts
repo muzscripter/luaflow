@@ -110,9 +110,7 @@ describe('morning brief', () => {
 
   it('ignores signals from other games', () => {
     const other = { ...signal('worse'), project: { id: 'x', name: 'Other' } };
-    expect(gameBrief({ ...base, overview: null, signals: [other], board: null }).lines).toEqual(
-      [],
-    );
+    expect(gameBrief({ ...base, overview: null, signals: [other], board: null }).lines).toEqual([]);
   });
 
   it('reports an overnight finding, else the plan summary', () => {
