@@ -37,6 +37,7 @@ import {
 } from '../game-metrics';
 import { Scorecard } from '../scorecard';
 import { PeriodCompare } from '../period-compare';
+import { GoalsCard } from '../goals-card';
 import { buildOverviewBriefing, isThumbnailExperiment } from '../overview-briefing';
 
 const robux = (n: number) =>
@@ -58,6 +59,7 @@ export function GameOverview({
   return (
     <div className="space-y-4">
       <Scorecard />
+      <GoalsCard />
 
       <section aria-labelledby="overview-how" className="space-y-2">
         <SectionLabel id="overview-how">How it’s doing</SectionLabel>

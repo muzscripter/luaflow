@@ -8,6 +8,7 @@ import { latestDay } from '@/lib/game-metrics';
 import { buildScorecard, scorecardHeadline, SCORE_DAYS } from '@/lib/scorecard';
 import { healthScore, type HealthScore } from '@/lib/health-score';
 import { useGameInsights } from './game-metrics';
+import { useFamiliarity } from '@/components/home/familiarity-card';
 
 /**
  * Insights as a scorecard: one plain line per metric that says where this game stands against
@@ -26,6 +27,7 @@ export function Scorecard() {
       ...(end ? { end } : {}),
     });
   }, [data]);
+  const familiarity = useFamiliarity();
   if (rows.length === 0) return null;
   const headline = scorecardHeadline(rows);
   const health = healthScore(rows);
@@ -46,11 +48,19 @@ export function Scorecard() {
           >
             <VerdictChip verdict={row.verdict} className="justify-self-start" />
             <span className="flex min-w-0 items-center gap-1 text-[13px] font-medium text-fg">
-              <span className="truncate">{row.metric.plain}</span>
-              <InfoTip title={row.metric.technical} side="bottom">
+              <span className="truncate">
+                {familiarity === 'pro' ? row.metric.technical : row.metric.plain}
+              </span>
+              <InfoTip
+                title={familiarity === 'pro' ? row.metric.plain : row.metric.technical}
+                side="bottom"
+              >
                 <span className="block text-tip-fg/90">{row.metric.why}</span>
               </InfoTip>
             </span>
+            {familiarity === 'new' ? (
+              <span className="col-span-2 text-2xs text-fg-3 sm:col-span-4">{row.metric.why}</span>
+            ) : null}
             <span className="col-span-2 text-xs text-fg-3 tabular-nums sm:col-span-1">
               {row.detail}
             </span>

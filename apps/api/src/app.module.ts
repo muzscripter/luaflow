@@ -102,7 +102,7 @@ import {
 } from '@luaflow/projects';
 import { AgentTokenService, CliLoginService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
-import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
+import { DocsService, LibraryService, MemberLayoutService, ProfileService } from '@luaflow/library';
 import { InboxService, TrustService, postInboxNotice } from '@luaflow/trust';
 import { WorkService, WorkSessionsService } from '@luaflow/work';
 import { FundingService } from '@luaflow/funding';
@@ -114,6 +114,7 @@ import {
   PlaybookService,
   StoreService,
   GameMemoryService,
+  GameGoalsService,
   type HealthScheduler,
   type InsightsScheduler,
 } from '@luaflow/health';
@@ -175,6 +176,7 @@ import {
   ACCESS,
   REFERRALS,
   LIBRARY,
+  MEMBER_LAYOUT,
   PROFILE,
   DOCS,
   MCP,
@@ -187,6 +189,7 @@ import {
   GAME_STORE,
   PLAYBOOK,
   GAME_MEMORY,
+  GAME_GOALS,
   CAMPAIGNS,
   FUNDING,
   ANALYTICS_WEBHOOKS,
@@ -883,6 +886,11 @@ class CoreModule {
           useFactory: (orgs: OrgsService) => new GameMemoryService(deps.db, orgs),
         },
         {
+          provide: GAME_GOALS,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new GameGoalsService(deps.db, orgs),
+        },
+        {
           provide: PLAYBOOK,
           inject: [ORGS, INSIGHTS],
           useFactory: (orgs: OrgsService, insights: InsightsService) =>
@@ -1418,6 +1426,11 @@ class CoreModule {
             new AnomaliesService(deps.db, orgs, deps.clock ? { clock: deps.clock } : {}),
         },
         {
+          provide: MEMBER_LAYOUT,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) => new MemberLayoutService(deps.db, orgs),
+        },
+        {
           provide: LIBRARY,
           inject: [ORGS, AGENTS],
           useFactory: (orgs: OrgsService, agents: AgentsService) =>
@@ -1456,6 +1469,7 @@ class CoreModule {
         GAME_STORE,
         PLAYBOOK,
         GAME_MEMORY,
+        GAME_GOALS,
         CAMPAIGNS,
         FUNDING,
         ANALYTICS_WEBHOOKS,
@@ -1488,6 +1502,7 @@ class CoreModule {
         ACCESS,
         REFERRALS,
         LIBRARY,
+        MEMBER_LAYOUT,
         PROFILE,
         DOCS,
         MCP,

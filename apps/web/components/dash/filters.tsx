@@ -30,10 +30,13 @@ export function DashboardFiltersProvider({
   children,
   ranges = RANGES,
   defaultRange = DEFAULT_RANGE,
+  onRangeChange,
 }: {
   children: ReactNode;
   ranges?: readonly Range[];
   defaultRange?: Range;
+  /** Told when the person picks a range, e.g. to remember it for them. */
+  onRangeChange?: (range: Range) => void;
 }) {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -62,10 +65,13 @@ export function DashboardFiltersProvider({
       range,
       compare,
       ranges,
-      setRange: (r) => update('range', r === defaultRange ? null : r),
+      setRange: (r) => {
+        onRangeChange?.(r);
+        update('range', r === defaultRange ? null : r);
+      },
       setCompare: (c) => update('compare', c ? '1' : null),
     }),
-    [range, compare, ranges, update, defaultRange],
+    [range, compare, ranges, update, defaultRange, onRangeChange],
   );
   return <FiltersContext.Provider value={value}>{children}</FiltersContext.Provider>;
 }

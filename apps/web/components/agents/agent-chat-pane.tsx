@@ -1,6 +1,7 @@
 'use client';
 
 import type { AgentTeamDto, ConversationMessageDto, TeamAgentDto } from '@luaflow/contracts';
+import { PinToHome } from '@/components/home/pin-toggle';
 import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { chartSlots, AnswerMarkdown } from '@/components/ai/answer-markdown';
@@ -82,6 +83,7 @@ export function AgentChatPane({
           {status.label}
         </span>
         <span className="flex-1" />
+        <PinToHome pin={{ kind: 'agent', agentId: agent.id }} label={agent.name} />
         {onClose ? (
           <Button size="icon" variant="ghost" aria-label={`Close ${agent.name}`} onClick={onClose}>
             <X aria-hidden />

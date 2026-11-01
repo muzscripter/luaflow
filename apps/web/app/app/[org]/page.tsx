@@ -32,6 +32,8 @@ import {
   useGameVitals,
 } from '@/components/home/game-numbers';
 import { MorningBrief } from '@/components/home/morning-brief';
+import { FamiliarityCard } from '@/components/home/familiarity-card';
+import { HomePins } from '@/components/home/home-pins';
 import { QuestionSection } from '@/components/home/question-section';
 import {
   ActivityFeed,
@@ -310,6 +312,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
         }
       />
       <PageBody width="wide" className="space-y-6">
+        <FamiliarityCard />
         {active.length > 0 ? (
           <MorningBrief
             projects={active}
@@ -318,6 +321,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
             loading={vitals.pending || (canAnalytics && signals.isPending)}
           />
         ) : null}
+        <HomePins projects={active} />
         <SetupChecklist
           hasReleases={data.releases.length > 0}
           whenHidden={active.length === 0 ? <GetStartedCard /> : null}

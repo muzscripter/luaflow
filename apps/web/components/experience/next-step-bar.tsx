@@ -14,6 +14,7 @@ import { pickNextStep, type NextStep } from '@/lib/next-step';
 import { buildScorecard, SCORE_DAYS } from '@/lib/scorecard';
 import { useSdkStatus } from '@/lib/sdk-setup';
 import { useExperience } from './experience-context';
+import { goalAtRiskText, useGoalReadings } from './goals-card';
 import { useGameInsights } from './game-metrics';
 import { useSetupStatus } from './setup-status';
 
@@ -45,6 +46,8 @@ export function useNextStep(): NextStep | null {
   const status = useSetupStatus();
   const { data, hasData, insights } = useGameInsights();
   const sdk = useSdkStatus(org.id, project.id);
+  const { readings } = useGoalReadings();
+  const goalAtRisk = goalAtRiskText(readings);
   return useMemo(() => {
     if (status.analytics.pending || (status.analytics.connected && insights.isPending)) return null;
     const metrics = data?.metrics ?? [];
@@ -74,8 +77,9 @@ export function useNextStep(): NextStep | null {
             : stage === 'receiving_test_events'
               ? null
               : false,
+      goalAtRisk,
     });
-  }, [status, data, hasData, insights.isPending, sdk.data?.stage]);
+  }, [status, data, hasData, insights.isPending, sdk.data?.stage, goalAtRisk]);
 }
 
 /**
