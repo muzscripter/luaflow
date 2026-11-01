@@ -105,7 +105,8 @@ function KpiBody(props: KpiProps) {
         </LoadingRegion>
       ) : state === 'ready' ? (
         <>
-          <span className="mt-0.5 flex min-w-0 items-baseline gap-2">
+          {/* Wraps the change chip under the value when the tile is narrow, never over the next tile. */}
+          <span className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <KpiValue value={value} tentative={tentative} />
             {delta ? <DeltaBadge {...delta} /> : null}
           </span>
@@ -214,12 +215,15 @@ export function Kpi(props: KpiProps) {
 export function KpiRow({
   children,
   minTileWidth = '10rem',
+  maxColumns,
   label,
   footer,
   className,
 }: {
   children: ReactNode;
   minTileWidth?: string;
+  /** At most this many tiles per line, so a long row splits into even lines instead of squeezing. */
+  maxColumns?: number;
   /** One line under the row, e.g. the source or "vs previous 28 days". */
   footer?: ReactNode;
   /** Accessible name for the group, e.g. "Key metrics". */
@@ -234,7 +238,13 @@ export function KpiRow({
     >
       <div
         className="-mr-px -mb-px grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--kpi-min)),1fr))] [&>*]:border-r [&>*]:border-b [&>*]:border-line"
-        style={{ '--kpi-min': minTileWidth } as CSSProperties}
+        style={
+          {
+            '--kpi-min': maxColumns
+              ? `max(${minTileWidth}, calc(100% / ${maxColumns} - 1px))`
+              : minTileWidth,
+          } as CSSProperties
+        }
       >
         {children}
       </div>

@@ -49,7 +49,12 @@ function Engagement() {
       filters={<GameFilterBar right={<InsightsStatus data={data} />} />}
     >
       <AnalyticsGate>
-        <MetricKpis metrics={METRICS} extra={<HoursPlayedKpi />} minTileWidth="8.5rem" />
+        <MetricKpis
+          metrics={METRICS}
+          extra={<HoursPlayedKpi />}
+          minTileWidth="10rem"
+          maxColumns={4}
+        />
         <div className="grid gap-6 xl:grid-cols-2">
           <MetricTrend metrics={['DailyActiveUsers']} kind="area" height={240} />
           <MetricTrend metrics={['PeakConcurrentPlayers']} kind="area" height={240} />

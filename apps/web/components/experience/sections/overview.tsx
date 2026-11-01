@@ -68,7 +68,8 @@ export function GameOverview({
           selected={selected}
           onSelect={onSelect}
           extra={<HoursPlayedKpi />}
-          minTileWidth="8.5rem"
+          minTileWidth="10rem"
+          maxColumns={4}
           withPercentiles
         />
       </section>

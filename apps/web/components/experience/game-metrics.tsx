@@ -237,6 +237,7 @@ export function MetricKpis({
   onSelect,
   extra,
   minTileWidth = '9.5rem',
+  maxColumns,
   /** When true, attach Creator Hub–style percentile bars only for metrics that have benchmarks. */
   withPercentiles = false,
 }: {
@@ -246,13 +247,14 @@ export function MetricKpis({
   /** Tiles that are not a stored metric, e.g. a derived number; drawn after the rest. */
   extra?: ReactNode;
   minTileWidth?: string;
+  maxColumns?: number;
   withPercentiles?: boolean;
 }) {
   const { metric, data } = useGameInsights();
   const { range, compare } = useMetricWindow();
   const benchmarks = data?.benchmarks ?? [];
   return (
-    <KpiRow label="Key numbers" minTileWidth={minTileWidth}>
+    <KpiRow label="Key numbers" minTileWidth={minTileWidth} maxColumns={maxColumns}>
       {inKpiOrder(metrics).map((id) => {
         const m = metric(id);
         if (!m) return null;
@@ -323,6 +325,7 @@ export function HoursPlayedKpi() {
   return (
     <Kpi
       label="Hours played, total"
+      family={metricFamily('AveragePlayTimeMinutesPerDAU')}
       value={formatMetric('count', summary.value === null ? null : Math.round(summary.value))}
       hint="Playtime × daily players"
       tentative={summary.tentative}
