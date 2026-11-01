@@ -60,6 +60,63 @@ export function colourWanted(
 // eslint-disable-next-line no-control-regex -- matching terminal colour codes is the point
 export const visible = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '').length;
 
+/**
+ * Cuts a line to `width` visible characters (with "…"), keeping colour codes, so it never wraps:
+ * a wrapped line throws off the relative cursor moves the prompt box and live area rely on.
+ */
+export function clip(text: string, width: number): string {
+  if (visible(text) <= width) return text;
+  let out = '';
+  let shown = 0;
+  // eslint-disable-next-line no-control-regex -- splitting on terminal colour codes
+  for (const part of text.split(/(\x1b\[[0-9;]*m)/)) {
+    if (part.startsWith('\x1b[')) {
+      out += part;
+      continue;
+    }
+    const room = Math.max(0, width - 1 - shown);
+    const piece = part.slice(0, room);
+    out += piece;
+    shown += piece.length;
+  }
+  return `${out}…${text.includes('\x1b[') ? '\x1b[0m' : ''}`;
+}
+
+/**
+ * Word-wraps each line to `width` visible columns. Wrapped lines keep the line's indent (and
+ * line up after a "● ", "• " or "✻ " mark), so a long answer never falls back to column 0 and
+ * loses the left margin. Colour codes take no room. A word longer than the line stays whole.
+ */
+export function wrapText(text: string, width: number): string {
+  if (width < 10) return text;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (visible(line) <= width) return line;
+      // eslint-disable-next-line no-control-regex -- leading colour codes take no room
+      const plainLine = line.replace(/\x1b\[[0-9;]*m/g, '');
+      const lead = /^(\s*)((?:[●•✻·⎿>]|\d+\.)\s+)?/.exec(plainLine);
+      const indent = ' '.repeat(
+        Math.min(width - 10, (lead?.[1]?.length ?? 0) + (lead?.[2]?.length ?? 0)),
+      );
+      const words = line.split(/(?<=\S)(?= )/);
+      const out: string[] = [];
+      let current = '';
+      for (const word of words) {
+        const next = current + word;
+        if (visible(next) <= width || visible(current.trim()) === 0) {
+          current = next;
+          continue;
+        }
+        out.push(current.trimEnd());
+        current = indent + word.replace(/^ +/, '');
+      }
+      out.push(current);
+      return out.join('\n');
+    })
+    .join('\n');
+}
+
 /** "claude-haiku-5-5" → "Haiku 5.5"; anything else is shown as it is. */
 export function modelName(id: string | null | undefined): string {
   if (!id) return '';
@@ -88,6 +145,54 @@ export function banner(input: BannerInput, paint: Paint): string[] {
     `     ${paint.dim(cwd)}`,
     '',
   ];
+}
+
+/**
+ * What a hosted reply cost, in words: "used 2 credits · 198 left · 28 messages left this month".
+ * Staff studios are not counted, so they read "not counted" and nothing else.
+ */
+export function usageParts(input: {
+  counted: boolean;
+  creditsUsed: number | null;
+  creditsLeft: number | null;
+  messagesLeft: number | null;
+}): string[] {
+  if (!input.counted) return ['not counted'];
+  const n = (value: number) => value.toLocaleString('en-US');
+  const parts: string[] = [];
+  if (input.creditsLeft !== null) {
+    const used = input.creditsUsed ?? 0;
+    parts.push(
+      `used ${n(used)} ${used === 1 ? 'credit' : 'credits'} · ${n(input.creditsLeft)} left`,
+    );
+  }
+  if (input.messagesLeft !== null) {
+    parts.push(
+      `${n(input.messagesLeft)} ${input.messagesLeft === 1 ? 'message' : 'messages'} left this month`,
+    );
+  }
+  return parts;
+}
+
+/** The banner's second line: model, plan and credits, or "Staff · not counted". */
+export function bannerDetail(input: {
+  mode: 'credits' | 'own';
+  model: string;
+  plan: string;
+  creditsLeft: number;
+  counted: boolean;
+}): string {
+  const parts =
+    input.mode === 'own'
+      ? [input.model || 'your own key', `${input.plan} plan`, 'your key, no credits']
+      : input.counted
+        ? [
+            input.model,
+            `${input.plan} plan`,
+            `${input.creditsLeft.toLocaleString('en-US')} credits left`,
+          ]
+        : [input.model, 'Staff · not counted'];
+  return parts.filter(Boolean).join(' · ');
 }
 
 export interface Watching {
@@ -147,8 +252,10 @@ export function promptTop(width: number, paint: Paint): string {
 export const clearBelow = '\r\x1b[J';
 
 /** Draws lines under the input line and puts the cursor back at `column` (0-based). */
-export function belowPrompt(lines: string[], column: number): string {
-  const shown = lines.slice(0, BELOW_ROWS);
+export function belowPrompt(lines: string[], column: number, width?: number): string {
+  const shown = lines
+    .slice(0, BELOW_ROWS)
+    .map((line) => (width === undefined ? line : clip(line, width)));
   return `\r\n\x1b[J${shown.join('\r\n')}\x1b[${shown.length}A\x1b[${column + 1}G`;
 }
 

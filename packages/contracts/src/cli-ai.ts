@@ -45,6 +45,8 @@ export const CliMessagesSchema = z.object({
   used: z.number().int(),
   limit: z.number().int(),
   resetsAt: z.iso.datetime(),
+  /** False for staff studios: neither messages nor credits are counted. Older servers omit it. */
+  counted: z.boolean().optional(),
 });
 export type CliMessagesDto = z.infer<typeof CliMessagesSchema>;
 

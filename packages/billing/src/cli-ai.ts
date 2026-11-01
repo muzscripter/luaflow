@@ -86,6 +86,7 @@ export class CliAiService {
           used: await messagesUsed(tx, orgId, 'cli', account.periodStart),
           limit: cliMessageLimit(plan, betaTester, this.options.aiTerms),
           resetsAt: account.periodEnd.toISOString(),
+          counted: !staff,
         },
       };
     });
@@ -134,7 +135,10 @@ export class CliAiService {
       const resetsAt = account.periodEnd.toISOString();
       if (await this.credits.isStaffStudio(tx, orgId)) {
         const used = await messagesUsed(tx, orgId, 'cli', account.periodStart);
-        return { periodStart: account.periodStart, messages: { used, limit, resetsAt } };
+        return {
+          periodStart: account.periodStart,
+          messages: { used, limit, resetsAt, counted: false },
+        };
       }
       const used = await claimMessage(tx, orgId, 'cli', account.periodStart, limit);
       if (used === null) {
@@ -144,7 +148,10 @@ export class CliAiService {
           `You've used all ${limit.toLocaleString('en-US')} hosted chat messages on ${planById(plan).name} this month. They reset on ${dayMonth(account.periodEnd)}. Upgrade for more${where}, or keep going with your own AI key: shiplua ai use own`,
         );
       }
-      return { periodStart: account.periodStart, messages: { used, limit, resetsAt } };
+      return {
+        periodStart: account.periodStart,
+        messages: { used, limit, resetsAt, counted: true },
+      };
     });
   }
 

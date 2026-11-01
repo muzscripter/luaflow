@@ -60,7 +60,12 @@ describe('shiplua chat message allowance', () => {
     const secret = await newToken(owner, orgId);
 
     const before = (await cli(secret, 'GET', 'ai')).json<{ messages: unknown }>();
-    expect(before.messages).toMatchObject({ used: 0, limit: 2, resetsAt: expect.any(String) });
+    expect(before.messages).toMatchObject({
+      used: 0,
+      limit: 2,
+      resetsAt: expect.any(String),
+      counted: true,
+    });
 
     const first = await cli(secret, 'POST', 'chat', typed('Hello'));
     expect(first.statusCode, first.body).toBe(200);

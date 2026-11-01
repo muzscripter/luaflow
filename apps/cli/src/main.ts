@@ -8,13 +8,14 @@ import { deviceLogin, logout, whoami } from './login.js';
 import { StdioMcpServer } from './mcp-stdio.js';
 import { latestCli, readState, rememberPluginVersion, updateNotice } from './notices.js';
 import { say, useStderrForPeople, warn } from './output.js';
-import { Remote, RemoteError } from './remote.js';
+import { stepPrinter } from './progress.js';
+import { Remote, RemoteError, type Versions } from './remote.js';
 import { setupFunnel } from './setup-funnel.js';
 import { setupTools } from './setup-tools.js';
 import { connectStudioMcp, type StdioMcpClient } from './studio-mcp.js';
 import { studioTools } from './studio-tools.js';
-import { colourWanted } from './tui.js';
-import { isNewer, pluginLine, updateCli, updateSdk } from './update.js';
+import { colourWanted, makePaint } from './tui.js';
+import { isNewer, manualInstall, pluginLine, updateCli, updateSdk } from './update.js';
 import { CLI_VERSION } from './version.js';
 
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
@@ -220,10 +221,13 @@ async function main(argv: string[]): Promise<number> {
                 say(
                   `Roblox Studio MCP connected: ${mcp.tools.length} Studio tools, edits show as diffs here.`,
                 );
+              const studioMcpTools = mcp?.tools.length ?? 0;
               return [
                 ...(mcp?.tools ?? []),
                 featuresTool(remote),
-                ...studioTools(bridge, cliUpdate),
+                ...studioTools(bridge, cliUpdate, () =>
+                  studioMcp?.running ? { tools: studioMcpTools } : null,
+                ),
                 ...setupTools(config, bridge, remote, process.cwd()),
               ];
             },
@@ -287,15 +291,8 @@ async function main(argv: string[]): Promise<number> {
     case 'setup':
       if (sub !== 'funnel' && sub !== 'funnels') break;
       return setupFunnel(config, remote, process.cwd());
-    case 'update': {
-      say('Checking for updates…');
-      const versions = await remote.versions();
-      for (const line of await updateSdk(process.cwd(), remote, versions)) say(line.message);
-      say((await updateCli(config, remote, versions, argv[1] ?? '', (step) => say(step))).message);
-      // The plugin version the bridge last saw; unknown until Studio has connected once.
-      say(pluginLine(versions, readState(config.home).pluginVersion ?? null).message);
-      return 0;
-    }
+    case 'update':
+      return updateCommand(config, remote, argv[1] ?? '');
     case '--version':
     case '-v':
     case 'version':
@@ -310,6 +307,58 @@ async function main(argv: string[]): Promise<number> {
   }
   warn(`Unknown command. ${HELP}`);
   return 1;
+}
+
+/**
+ * `shiplua update`: each step on its own line, a download bar that fills in place, and
+ * "Done: 0.6.2 → 0.6.3" at the end. On failure, the reason and the command to update by hand.
+ */
+async function updateCommand(config: CliConfig, remote: Remote, self: string): Promise<number> {
+  const tty = process.stdout.isTTY === true;
+  const paint = makePaint(colourWanted(process.stdout));
+  const fail = (reason: string) => {
+    warn(`${paint.danger('Update failed:')} ${reason}`);
+    warn('Nothing was changed. To update by hand:');
+    for (const line of manualInstall(config.site)) warn(`  ${line}`);
+    return 1;
+  };
+  say(paint.dim('Checking for updates…'));
+  let versions: Versions;
+  try {
+    versions = await remote.versions();
+  } catch (error) {
+    return fail(`${(error as Error).message} (is the internet on?)`);
+  }
+  say(`  CLI ${CLI_VERSION} → latest ${versions.cli.version} · SDK ${versions.sdk.version}`);
+  say(paint.dim('Checking the SDK in this folder…'));
+  try {
+    for (const line of await updateSdk(process.cwd(), remote, versions)) {
+      say(`  ${line.status === 'updated' ? paint.ok('✓') : '·'} ${line.message}`);
+    }
+  } catch (error) {
+    warn(`  The SDK could not be updated: ${(error as Error).message}`);
+  }
+  const steps = stepPrinter({
+    out: process.stdout,
+    tty,
+    paint,
+    version: versions.cli.version,
+    indent: '  ',
+  });
+  let exit = 0;
+  try {
+    const line = await updateCli(config, remote, versions, self, steps);
+    steps.finish();
+    if (line.status === 'updated') say(`${paint.ok('✓')} ${line.message}`);
+    else if (line.status === 'failed') exit = fail(line.message.split('\n')[0] ?? line.message);
+    else say(`${line.status === 'current' ? paint.ok('✓') : '·'} ${line.message}`);
+  } catch (error) {
+    steps.finish();
+    exit = fail((error as Error).message);
+  }
+  // The plugin version the bridge last saw; unknown until Studio has connected once.
+  say(`· ${pluginLine(versions, readState(config.home).pluginVersion ?? null).message}`);
+  return exit;
 }
 
 main(process.argv).then(

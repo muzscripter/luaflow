@@ -45,6 +45,8 @@ export interface Turn {
   messagesLeft?: number | null;
   /** Plan and shipLua tier of a hosted turn, e.g. "Individual · shipLua Lite". */
   tierLabel?: string | null;
+  /** False when nothing is counted for this studio (staff): no credits, no message limit. */
+  counted?: boolean;
 }
 
 export interface Backend {
@@ -68,6 +70,8 @@ export function creditsBackend(remote: Remote): Backend {
         last?.role === 'user' && last.content.every((block) => block.type === 'tool_result');
       const reply = await remote.chatTurn(messages, tools, signal, toolStep ? continuation : null);
       continuation = reply.continuation ?? null;
+      // Staff studios are not counted; older servers don't say, so they count.
+      const counted = reply.messages?.counted !== false;
       return {
         content: reply.content,
         model: reply.model,
@@ -75,10 +79,15 @@ export function creditsBackend(remote: Remote): Backend {
         outputTokens: reply.usage.outputTokens,
         creditsLeft: reply.credits.available,
         // Older servers send no message count.
-        messagesLeft: reply.messages
-          ? Math.max(0, reply.messages.limit - reply.messages.used)
-          : null,
-        tierLabel: reply.tier && reply.plan ? `${reply.plan} · ${reply.tier.name}` : null,
+        messagesLeft:
+          reply.messages && counted
+            ? Math.max(0, reply.messages.limit - reply.messages.used)
+            : null,
+        tierLabel:
+          reply.tier && reply.plan
+            ? `${counted ? reply.plan : 'Staff'} · ${reply.tier.name}`
+            : null,
+        counted,
       };
     },
   };
@@ -157,13 +166,17 @@ export function statusLine(input: {
   tokens: number;
   creditsLeft: number | null;
   messagesLeft?: number | null;
+  /** False for staff: nothing is counted, so no credits or messages are shown. */
+  counted?: boolean;
 }): string {
-  const credits =
-    input.creditsLeft === null
+  const counted = input.counted !== false;
+  const credits = !counted
+    ? 'not counted'
+    : input.creditsLeft === null
       ? 'no credits used'
       : `${input.creditsLeft.toLocaleString('en-US')} credits left`;
   const messages =
-    input.messagesLeft === undefined || input.messagesLeft === null
+    !counted || input.messagesLeft === undefined || input.messagesLeft === null
       ? ''
       : ` · ${messagesLeft(input.messagesLeft)}`;
   return `[${input.label} · ${input.model} · ${input.tokens.toLocaleString('en-US')} tokens${messages} · ${credits}]`;
@@ -203,6 +216,8 @@ export interface RunResult {
   creditsLeft: number | null;
   messagesLeft: number | null;
   tierLabel: string | null;
+  /** False when the server said this studio is not counted (staff). */
+  counted: boolean;
 }
 
 /**
@@ -279,6 +294,7 @@ export async function runAgent(
     creditsLeft: null,
     messagesLeft: null,
     tierLabel: null,
+    counted: true,
   };
   for (let step = 0; step < MAX_STEPS; step++) {
     stopIfCancelled(signal);
@@ -289,6 +305,7 @@ export async function runAgent(
     result.creditsLeft = turn.creditsLeft;
     result.messagesLeft = turn.messagesLeft ?? null;
     result.tierLabel = turn.tierLabel ?? null;
+    if (turn.counted === false) result.counted = false;
     messages.push({ role: 'assistant', content: turn.content });
     const calls = turn.content.filter((b) => b.type === 'tool_use');
     for (const block of turn.content) if (block.type === 'text' && block.text) onText(block.text);

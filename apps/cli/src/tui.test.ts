@@ -1,4 +1,5 @@
-import { mkdtempSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -153,7 +154,7 @@ describe('runAgent and Ctrl+C', () => {
 });
 
 describe('update prompt', () => {
-  const setup = (answer: string) => {
+  const setup = (answer: number | null) => {
     const home = mkdtempSync(join(tmpdir(), 'shiplua-update-'));
     const config = readConfig({ SHIPLUA_HOME: home });
     const said: string[] = [];
@@ -164,7 +165,7 @@ describe('update prompt', () => {
         remote,
         latest: '99.0.0',
         self: join(home, 'bin', 'shiplua.mjs'),
-        ask: () => Promise.resolve(answer),
+        choose: () => Promise.resolve(answer),
         say: (text) => said.push(text),
         paint: plain,
       });
@@ -172,7 +173,7 @@ describe('update prompt', () => {
   };
 
   it('says what it will run before asking', () => {
-    const { config, home } = setup('n');
+    const { config, home } = setup(1);
     const plan = updatePlan(config, join(home, 'bin', 'shiplua.mjs'), '99.0.0');
     expect(plan[0]).toBe('It runs: shiplua update');
     expect(plan.join('\n')).toContain('SHA-256');
@@ -181,19 +182,69 @@ describe('update prompt', () => {
   });
 
   it('downloads nothing on No and asks again next time', async () => {
-    const { home, said, remote, run } = setup('n');
+    const { home, said, remote, run } = setup(1);
     expect(await run()).toBe('declined');
     expect(remote.versions).not.toHaveBeenCalled();
-    expect(said.join('\n')).toContain('It runs: shiplua update');
+    expect(said.join('\n')).toContain('It will run: shiplua update');
     expect(wantsOffer(home, '99.0.0')).toBe(true);
   });
 
   it('stays quiet about a skipped version', async () => {
-    const { home, remote, run } = setup('s');
+    const { home, remote, run } = setup(2);
     expect(await run()).toBe('skipped');
     expect(remote.versions).not.toHaveBeenCalled();
     expect(readState(home).skippedCli).toBe('99.0.0');
     expect(wantsOffer(home, '99.0.0')).toBe(false);
     expect(wantsOffer(home, '99.0.1')).toBe(true);
+  });
+
+  it("never asks again after Don't ask again, but still mentions new versions", async () => {
+    const { home, said, run } = setup(3);
+    expect(await run()).toBe('never');
+    expect(readState(home).neverAskCli).toBe(true);
+    expect(wantsOffer(home, '99.0.1')).toBe(false);
+    said.length = 0;
+    expect(await run()).toBe('none');
+    expect(said.join('\n')).toContain('shiplua 99.0.0 is out · shiplua update installs it');
+  });
+
+  it('treats Esc as No', async () => {
+    const { home, run } = setup(null);
+    expect(await run()).toBe('declined');
+    expect(wantsOffer(home, '99.0.0')).toBe(true);
+  });
+
+  it('downloads with progress after Yes and says Done', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'shiplua-update-'));
+    const config = readConfig({ SHIPLUA_HOME: home });
+    const file = Buffer.from('new cli');
+    const sha256 = createHash('sha256').update(file).digest('hex');
+    const bin = join(home, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'shiplua.mjs'), 'old');
+    const remote = {
+      versions: () =>
+        Promise.resolve({ cli: { version: '99.0.0', url: `${config.site}/cli/x.mjs`, sha256 } }),
+      download: (_url: string, onProgress?: (r: number, t: number | null) => void) => {
+        onProgress?.(3, 7);
+        onProgress?.(7, 7);
+        return Promise.resolve(file);
+      },
+    } as unknown as Remote;
+    const said: string[] = [];
+    const result = await offerUpdate({
+      config,
+      remote,
+      latest: '99.0.0',
+      self: join(bin, 'shiplua.mjs'),
+      choose: () => Promise.resolve(0),
+      say: (text) => said.push(text),
+      paint: plain,
+    });
+    expect(result).toBe('updated');
+    const text = said.join('\n');
+    expect(text).toContain('Downloading 99.0.0 (7 B) ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ 100%');
+    expect(text).toContain('Installing');
+    expect(text).toMatch(/Done: [\d.]+ → 99\.0\.0/);
   });
 });

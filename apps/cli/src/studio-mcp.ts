@@ -89,6 +89,11 @@ export class StdioMcpClient {
     this.notify('notifications/initialized');
   }
 
+  /** Whether the Studio MCP process is still running. */
+  get running(): boolean {
+    return this.child !== null;
+  }
+
   private onLine(line: string): void {
     let message: { id?: unknown; result?: unknown; error?: { message?: string } };
     try {
