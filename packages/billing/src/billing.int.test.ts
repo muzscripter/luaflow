@@ -44,7 +44,11 @@ const prices = {
   credits_1000: 'price_c1000',
   credits_3000: 'price_c3000',
 };
-const credits = new CreditsService(db, { clock: () => now });
+// These suites test packs and Stripe on an Individual studio, so give Individual hosted AI here.
+const credits = new CreditsService(db, {
+  clock: () => now,
+  aiTerms: { FREE: { monthlyCredits: 200, setupCredits: 50, hostedTiers: ['lite'] } },
+});
 const allowAll = { assertAllowed: () => Promise.resolve() };
 const billing = new BillingService(db, new AuditLogService(db), allowAll, credits, {
   stripe: fakeStripe,
@@ -417,5 +421,54 @@ describe('BillingService', () => {
     await expect(
       off.checkout(ctx, { kind: 'credits', pack: 'credits_1000', startNow: true }, 'a@example.com'),
     ).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('sells no credit packs to a plan without shipLua AI, and does once it has it', async () => {
+    const real = new BillingService(
+      db,
+      new AuditLogService(db),
+      allowAll,
+      new CreditsService(db, { clock: () => now }),
+      {
+        stripe: fakeStripe,
+        webhookSecret: SECRET,
+        prices,
+        appUrl: 'http://localhost:3000',
+        metering: true,
+        clock: () => now,
+      },
+    );
+    const ctx = await studio();
+    const overview = await real.overview(ctx);
+    expect(overview.packs.length).toBeGreaterThan(0);
+    expect(overview.packs.every((pack) => !pack.purchasable)).toBe(true);
+    const before = calls.length;
+    await expect(
+      real.checkout(
+        ctx,
+        { kind: 'credits', pack: 'credits_1000', startNow: true },
+        'a@example.com',
+      ),
+    ).rejects.toMatchObject({
+      code: 'plan_limit_reached',
+      message: expect.stringContaining('use your own AI key'),
+    });
+    expect(calls.length).toBe(before);
+
+    // Beta testers keep shipLua AI on Individual, so packs are on sale again.
+    const code = `BETA-${uuidv7().slice(-8).toUpperCase()}`;
+    await db.betaCode.create({
+      data: {
+        id: uuidv7(),
+        codeHash: hashBetaCode(code),
+        prefix: code.slice(0, 6),
+        label: 'Test cohort',
+        credits: 500,
+        maxUses: 1,
+        createdById: ctx.membership.userId,
+      },
+    });
+    await real.redeemCode(ctx, code);
+    expect((await real.overview(ctx)).packs.every((pack) => pack.purchasable)).toBe(true);
   });
 });

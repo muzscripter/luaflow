@@ -141,17 +141,24 @@ export class BillingService {
 
   // ───────────────────────────── Reading ─────────────────────────────
 
+  /** Whether this studio runs any shipLua-hosted model: its plan's tiers, or staff/beta access. */
+  private async runsHostedAi(tx: TransactionClient, orgId: string): Promise<boolean> {
+    const access = await this.credits.hostedModelAccess(tx, orgId);
+    return access.unrestricted || access.tiers.length > 0;
+  }
+
   async overview(ctx: BillingMemberContext): Promise<BillingOverviewDto> {
     await this.authorizer.assertAllowed(ctx, 'billing.read');
     const orgId = ctx.org.id;
     const now = this.clock();
-    const { account, balances, held, spent, staff } = await withTenant(
+    const { account, balances, held, spent, staff, hostedAi } = await withTenant(
       this.db,
       orgId,
       async (tx) => {
         const locked = await this.credits.lock(tx, orgId);
         return {
           staff: await this.credits.isStaffStudio(tx, orgId),
+          hostedAi: await this.runsHostedAi(tx, orgId),
           account: locked,
           balances: await this.credits.balances(tx, orgId),
           held: await this.credits.heldCredits(tx, orgId),
@@ -214,7 +221,8 @@ export class BillingService {
         id: pack.id,
         credits: pack.credits,
         priceUsd: pack.priceUsd,
-        purchasable: stripe !== null && Boolean(prices[pack.id]),
+        // Credits only run shipLua-hosted AI, which Individual doesn't include.
+        purchasable: hostedAi && stripe !== null && Boolean(prices[pack.id]),
       })),
       holdEstimates: { ...HOLD_CREDITS },
       terms: {
@@ -550,7 +558,16 @@ export class BillingService {
     if (!price) {
       throw new AppError('conflict', 'That option is not on sale yet.');
     }
-    const account = await withTenant(this.db, orgId, (tx) => this.credits.lock(tx, orgId));
+    const { account, hostedAi } = await withTenant(this.db, orgId, async (tx) => ({
+      account: await this.credits.lock(tx, orgId),
+      hostedAi: await this.runsHostedAi(tx, orgId),
+    }));
+    if (input.kind === 'credits' && !hostedAi) {
+      throw new AppError(
+        'plan_limit_reached',
+        'Credit packs run shipLua AI, which this plan doesn’t include. Upgrade first, or use your own AI key.',
+      );
+    }
     if (input.kind === 'plan' && hasLiveSubscription(account)) {
       throw new AppError(
         'conflict',

@@ -353,6 +353,12 @@ function BuyCreditsPanel({ data }: { data: BillingOverviewDto }) {
           <StartNowConsent id="start-now-credits" checked={startNow} onChange={setStartNow} />
         </div>
       ) : null}
+      {data.effectivePlan === 'FREE' && data.packs.every((pack) => !pack.purchasable) ? (
+        <p className="mt-3 text-sm text-fg-2">
+          Credit packs run shipLua AI, which Individual doesn&rsquo;t include. Upgrade to buy
+          credits, or use your own AI key.
+        </p>
+      ) : null}
       <p className="mt-3 text-xs text-fg-3">
         There is no automatic top-up: credits are only bought when you choose to buy them.
       </p>

@@ -19,6 +19,7 @@ import { useToast } from '@/components/ui/toaster';
 import { parsePanes, useAgentTeam, useAgentTeamMutations, withPane } from '@/lib/agent-team';
 import { useAgents } from '@/lib/agents';
 import { cn } from '@/lib/cn';
+import { useAiModels } from '@/lib/conversations';
 
 /** The Agents page: the team, chats with up to four Agents side by side, and Stop all. */
 function AgentsPage() {
@@ -30,6 +31,9 @@ function AgentsPage() {
   const confirm = useConfirm();
   const team = useAgentTeam(org.id);
   const provider = useAgents(org.id).data?.provider;
+  const models = useAiModels(org.id).data;
+  // The server runs AI but this plan includes no hosted model (Individual without beta access).
+  const noHostedAi = !!models && models.provider !== 'off' && models.models.length === 0;
   const mutations = useAgentTeamMutations(org.id, csrfToken);
   const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState<Record<string, string>>({});
@@ -173,6 +177,20 @@ function AgentsPage() {
               Turn Agents back on
             </Button>
           ) : null}
+        </div>
+      ) : null}
+      {noHostedAi && !data.stopped ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 border-b border-line bg-bg-subtle px-4 py-2 sm:px-6"
+        >
+          <p className="flex-1 text-sm text-fg">
+            Your plan has no shipLua AI, so Agents don&rsquo;t run here and scheduled Agents are
+            paused. They pick up again on their next run after an upgrade.
+          </p>
+          <Button asChild size="sm" variant="secondary">
+            <Link href={href('/billing')}>See plans</Link>
+          </Button>
         </div>
       ) : null}
       {provider === 'mock' ? (
