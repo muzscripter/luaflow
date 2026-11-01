@@ -1,0 +1,45 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { call, createOrg, signup, startTestApp, type TestApp } from './helpers.js';
+
+// The real default: Individual (Free) gets no shipLua-hosted AI. Other suites give Free the old
+// allowance through AI_PLAN_TERMS; this one clears that override.
+let t: TestApp;
+beforeAll(async () => {
+  t = await startTestApp({ AI_PLAN_TERMS: '{}' });
+});
+afterAll(async () => {
+  await t.close();
+});
+
+describe('Individual (Free) has no shipLua AI', () => {
+  it('refuses the plan assistant and hides AI review, and the pricing table says own key only', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const created = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Obby' });
+    const projectId = created.json<{ project: { id: string } }>().project.id;
+
+    const run = await call(
+      t,
+      owner,
+      'POST',
+      `/v1/orgs/${orgId}/projects/${projectId}/assistant/runs`,
+      {
+        task: 'UPDATE_PLAN',
+      },
+    );
+    expect(run.statusCode, run.body).toBe(402);
+    expect(run.body).toContain('Your plan has no shipLua AI');
+    expect(t.jobs.sent.some((job) => job.type === 'assistant.run')).toBe(false);
+
+    const review = await call(t, owner, 'GET', `/v1/orgs/${orgId}/ai-review`);
+    expect(review.json()).toMatchObject({ available: false, freeAudit: { remaining: 0 } });
+
+    const catalog = await t.http.inject({ method: 'GET', url: '/v1/billing/catalog' });
+    const rows = catalog.json<{ aiBenefits: { key: string; values: Record<string, string> }[] }>()
+      .aiBenefits;
+    const free = (key: string) => rows.find((row) => row.key === key)?.values.FREE;
+    expect(free('hosted_models')).toBe('Your own key only');
+    expect(free('hosted_ai')).toBe('—');
+    expect(free('own_ai')).toBe('Included');
+  });
+});

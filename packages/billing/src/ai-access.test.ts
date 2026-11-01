@@ -4,15 +4,16 @@ import { planById } from './catalog.js';
 import { buildPublicCatalog } from './public-catalog.js';
 
 describe('aiTermsFor', () => {
-  it('keeps each plan’s monthly credits and gives Free a setup credit and CLI chat', () => {
+  it('gives Individual (Free) no shipLua-hosted AI: no tiers, monthly credits or setup credit', () => {
     expect(aiTermsFor('FREE')).toEqual({
-      monthlyCredits: planById('FREE').monthlyCredits,
+      monthlyCredits: 0,
       cliChat: true,
-      setupCredits: 50,
+      setupCredits: 0,
       hardSpendCap: 500,
       cliMessages: 30,
-      hostedTiers: ['lite'],
+      hostedTiers: [],
     });
+    expect(planById('FREE').monthlyCredits).toBe(0);
     expect(aiTermsFor('CREATOR')).toMatchObject({ cliChat: true, setupCredits: 0 });
   });
 
@@ -53,15 +54,17 @@ describe('aiBenefitRows', () => {
   it('builds the pricing rows from the plan terms', () => {
     const rows = aiBenefitRows({ CREATOR: { hardSpendCap: 1234 } });
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r.values]));
-    expect(byKey.cli_chat).toMatchObject({ FREE: 'Included', CREATOR: 'Included' });
+    expect(byKey.cli_chat).toMatchObject({ FREE: 'With your own key', CREATOR: 'Included' });
     expect(byKey.hosted_models).toEqual({
-      FREE: 'shipLua Lite',
+      FREE: 'Your own key only',
       CREATOR: 'shipLua Lite and Plus',
       STUDIO: 'shipLua Lite, Plus and Max',
       STUDIO_PRO: 'shipLua Lite, Plus and Max',
     });
-    expect(byKey.cli_messages).toMatchObject({ FREE: '30 a month', CREATOR: '300 a month' });
-    expect(byKey.setup_credit).toMatchObject({ FREE: '50 credits', CREATOR: '—' });
+    expect(byKey.cli_messages).toMatchObject({ FREE: 'Own key only', CREATOR: '300 a month' });
+    expect(byKey.setup_credit).toMatchObject({ FREE: '—', CREATOR: '—' });
+    expect(byKey.spend_cap?.FREE).toBe('—');
+    expect(byKey.hosted_ai?.FREE).toBe('—');
     expect(byKey.spend_cap?.CREATOR).toBe('1,234 credits');
     expect(byKey.hosted_ai?.STUDIO).toBe('3,000 credits a month');
   });

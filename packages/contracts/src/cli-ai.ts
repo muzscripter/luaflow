@@ -11,6 +11,20 @@ import { BILLING_PLANS } from './billing.js';
 export const HOSTED_TIERS = ['lite', 'plus', 'max'] as const;
 export const HostedTierSchema = z.enum(HOSTED_TIERS);
 export type HostedTier = z.infer<typeof HostedTierSchema>;
+/** Shown wherever hosted AI is refused because the plan has no shipLua tier (Individual today). */
+export const NO_HOSTED_AI_MESSAGE = 'Your plan has no shipLua AI. Use your own key or upgrade.';
+
+/** The access a studio has to shipLua-hosted AI: its plan's tiers, or every tier when exempt. */
+export interface HostedAiAccess {
+  tiers: readonly HostedTier[];
+  /** Staff studios and beta testers keep every model on any plan. */
+  unrestricted: boolean;
+}
+
+export function hasHostedAi(access: HostedAiAccess): boolean {
+  return access.unrestricted || access.tiers.length > 0;
+}
+
 export const HOSTED_TIER_NAMES: Record<HostedTier, string> = {
   lite: 'shipLua Lite',
   plus: 'shipLua Plus',

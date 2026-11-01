@@ -27,12 +27,14 @@ export interface AiPlanTerms {
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
+  // Individual (Free) gets no shipLua-hosted AI: no models, credits or setup credit, so extra
+  // free accounts cost nothing. Own keys work on every plan; staff and beta testers keep every model.
   FREE: {
     cliChat: true,
-    setupCredits: 50,
+    setupCredits: 0,
     hardSpendCap: 500,
     cliMessages: 30,
-    hostedTiers: ['lite'],
+    hostedTiers: [],
   },
   CREATOR: {
     cliChat: true,
@@ -119,13 +121,16 @@ const ROWS: {
     key: 'cli_chat',
     label: 'shiplua chat in your terminal',
     detail: 'An agent for your game: SDK, funnels and your data. Use your own key or credits.',
-    value: (t) => (t.cliChat ? 'Included' : 'With your own key'),
+    value: (t) => (t.cliChat && t.hostedTiers.length > 0 ? 'Included' : 'With your own key'),
   },
   {
     key: 'cli_messages',
     label: 'Hosted chat messages',
     detail: 'shiplua chat messages on shipLua credits each month. Your own key is not counted.',
-    value: (t) => `${t.cliMessages.toLocaleString('en-US')} a month`,
+    value: (t) =>
+      t.hostedTiers.length > 0
+        ? `${t.cliMessages.toLocaleString('en-US')} a month`
+        : 'Own key only',
   },
   {
     key: 'hosted_models',
@@ -144,7 +149,7 @@ const ROWS: {
     key: 'hosted_ai',
     label: 'shipLua credits through our server',
     detail: 'No key needed. Our server holds the AI keys; they are never sent to your computer.',
-    value: (t) => `${credits(t.monthlyCredits)} a month`,
+    value: (t) => (t.monthlyCredits > 0 ? `${credits(t.monthlyCredits)} a month` : '—'),
   },
   {
     key: 'setup_credit',
@@ -156,7 +161,8 @@ const ROWS: {
     key: 'spend_cap',
     label: 'Hard monthly spend cap',
     detail: 'AI stops at this many credits a month, whatever is left to spend.',
-    value: (t) => (t.hardSpendCap === null ? 'None' : credits(t.hardSpendCap)),
+    value: (t) =>
+      t.hostedTiers.length === 0 ? '—' : t.hardSpendCap === null ? 'None' : credits(t.hardSpendCap),
   },
 ];
 

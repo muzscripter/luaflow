@@ -36,6 +36,9 @@ export interface TestApp {
   close: () => Promise<void>;
 }
 
+export const FREE_WITH_AI_TERMS =
+  '{"FREE":{"monthlyCredits":200,"setupCredits":50,"hostedTiers":["lite"]}}';
+
 export async function startTestApp(
   env: Record<string, string> = {},
   deps: Partial<AppDependencies> = {},
@@ -56,6 +59,9 @@ export async function startTestApp(
     // Suites create many studios and games; plan-limits.e2e.test.ts turns the real limits on.
     PLAN_LIMITS_OVERRIDE:
       '{"FREE":{"games":null,"studios":null},"CREATOR":{"games":null,"studios":null}}',
+    // Suites run AI on new (Free) studios. Individual has no shipLua AI by default, so give Free
+    // the old allowance here; free-no-ai.e2e.test.ts checks the real default.
+    AI_PLAN_TERMS: FREE_WITH_AI_TERMS,
     ...env,
   });
   const logs: string[] = [];

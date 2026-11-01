@@ -5,7 +5,9 @@ import { call, createOrg, signup, startTestApp, type Client, type TestApp } from
 let t: TestApp;
 beforeAll(async () => {
   // A small allowance so the test reaches the limit quickly; production defaults are larger.
-  t = await startTestApp({ AI_PLAN_TERMS: '{"FREE":{"cliMessages":2}}' });
+  t = await startTestApp({
+    AI_PLAN_TERMS: '{"FREE":{"cliMessages":2,"monthlyCredits":200,"hostedTiers":["lite"]}}',
+  });
 });
 afterAll(async () => {
   await t.close();

@@ -709,6 +709,8 @@ class CoreModule {
               model,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
+              hostedAi: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -1127,6 +1129,8 @@ class CoreModule {
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
               meter: deps.config.billing.metering ? credits : null,
+              hostedAi: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               freeAudit: {
                 tryConsume: (tx, orgId) => freeAudit.tryConsume(tx, orgId),
                 refund: (tx, orgId) => freeAudit.refund(tx, orgId),

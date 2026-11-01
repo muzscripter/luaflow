@@ -7,6 +7,7 @@ import {
   type CliChatRequest,
   type CliChatResponseDto,
   type CliMessagesDto,
+  NO_HOSTED_AI_MESSAGE,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
@@ -128,13 +129,19 @@ export class CliChatService {
       const access = await this.deps.modelAccessForOrg(ctx.org.id);
       const allowed = this.deps.roster.options().filter((m) => planAllowsModel(access, m));
       const pick = allowed.find((m) => m.id === model?.model) ?? allowed[0];
-      model = pick ? this.deps.roster.modelFor(pick.id) : null;
-      if (pick) tier = pick.hostedTier;
+      if (!pick) {
+        throw new AppError(
+          'plan_limit_reached',
+          `${NO_HOSTED_AI_MESSAGE} Own key: shiplua ai use own`,
+        );
+      }
+      model = this.deps.roster.modelFor(pick.id);
+      tier = pick.hostedTier;
     }
     if (!model) {
       throw new AppError(
         'provider_unavailable',
-        'This server has no hosted AI. Switch to your own key: shiplua ai use own',
+        'shipLua AI is not set up on this server. Use your own key: shiplua ai use own',
       );
     }
     const orgId = ctx.org.id;
