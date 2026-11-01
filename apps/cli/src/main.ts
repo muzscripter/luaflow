@@ -396,8 +396,9 @@ async function doctorCommand(config: CliConfig, remote: Remote): Promise<number>
 }
 
 /**
- * `shiplua update`: each step on its own line, a download bar that fills in place, and
- * "Done: 0.6.2 → 0.6.3" at the end. On failure, the reason and the command to update by hand.
+ * `shiplua update`: one short line for the CLI, the SDK in this folder and the Studio plugin, with
+ * a download bar that fills in place while the CLI updates. On failure, the reason and the
+ * command to update by hand.
  */
 async function updateCommand(config: CliConfig, remote: Remote, self: string): Promise<number> {
   const tty = process.stdout.isTTY === true;
@@ -415,15 +416,7 @@ async function updateCommand(config: CliConfig, remote: Remote, self: string): P
   } catch (error) {
     return fail(`${(error as Error).message} (is the internet on?)`);
   }
-  say(`  CLI ${CLI_VERSION} → latest ${versions.cli.version} · SDK ${versions.sdk.version}`);
-  say(paint.dim('Checking the SDK in this folder…'));
-  try {
-    for (const line of await updateSdk(process.cwd(), remote, versions)) {
-      say(`  ${line.status === 'updated' ? paint.ok('✓') : '·'} ${line.message}`);
-    }
-  } catch (error) {
-    warn(`  The SDK could not be updated: ${(error as Error).message}`);
-  }
+  // One line each: this CLI, the SDK in this folder, the Studio plugin.
   const steps = stepPrinter({
     out: process.stdout,
     tty,
@@ -442,8 +435,18 @@ async function updateCommand(config: CliConfig, remote: Remote, self: string): P
     steps.finish();
     exit = fail((error as Error).message);
   }
+  try {
+    for (const line of await updateSdk(process.cwd(), remote, versions)) {
+      say(
+        `${line.status === 'updated' || line.status === 'current' ? paint.ok('✓') : '·'} ${line.message}`,
+      );
+    }
+  } catch (error) {
+    warn(`· SDK: could not be updated: ${(error as Error).message}`);
+  }
   // The plugin version the bridge last saw; unknown until Studio has connected once.
-  say(`· ${pluginLine(versions, readState(config.home).pluginVersion ?? null).message}`);
+  const plugin = pluginLine(versions, readState(config.home).pluginVersion ?? null);
+  say(`${plugin.status === 'current' ? paint.ok('✓') : '·'} ${plugin.message}`);
   return exit;
 }
 

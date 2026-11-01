@@ -18,12 +18,15 @@ export function cliMacInstaller(origin: string): string {
 # Installs the shipLua CLI (shiplua ${SHIPLUA_CLI_VERSION}) for macOS and Linux.
 set -eu
 if ! command -v node >/dev/null 2>&1; then
-  echo 'shipLua needs Node.js 20 or newer. Install it from https://nodejs.org, then run this again.' >&2
+  echo 'shipLua needs Node.js 20 or newer, and this computer has no Node.js yet.' >&2
+  echo 'Install the LTS version from https://nodejs.org (on a Mac with Homebrew: brew install node),' >&2
+  echo 'open a new terminal, check it with: node --version, then run this again.' >&2
   exit 1
 fi
 major=$(node -p 'process.versions.node.split(".")[0]')
 if [ "$major" -lt 20 ]; then
   echo "shipLua needs Node.js 20 or newer (you have $(node --version))." >&2
+  echo 'Install the LTS version from https://nodejs.org, open a new terminal, then run this again.' >&2
   exit 1
 fi
 dir="$HOME/.shiplua/bin"
@@ -64,9 +67,19 @@ esac
 export function cliWindowsInstaller(origin: string): string {
   return `# Installs the shipLua CLI (shiplua ${SHIPLUA_CLI_VERSION}) for Windows.
 $ErrorActionPreference = 'Stop'
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'shipLua needs Node.js 20 or newer. Install it from https://nodejs.org, then run this again.' }
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+  Write-Host 'shipLua needs Node.js 20 or newer, and this computer has no Node.js yet. Install it with:'
+  Write-Host '  winget install OpenJS.NodeJS.LTS'
+  Write-Host '(or the LTS installer from https://nodejs.org). Then open a new PowerShell window, check it with: node --version, and run this again.'
+  exit 1
+}
 $major = [int](node -p "process.versions.node.split('.')[0]")
-if ($major -lt 20) { throw 'shipLua needs Node.js 20 or newer.' }
+if ($major -lt 20) {
+  Write-Host "shipLua needs Node.js 20 or newer (you have $(node --version)). Update it with:"
+  Write-Host '  winget upgrade OpenJS.NodeJS.LTS'
+  Write-Host '(or the LTS installer from https://nodejs.org). Then open a new PowerShell window and run this again.'
+  exit 1
+}
 $dir = Join-Path $env:USERPROFILE '.shiplua\\bin'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $part = Join-Path $dir 'shiplua.mjs.download'

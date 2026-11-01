@@ -284,6 +284,7 @@ function Agent:render(body: Instance, siteBase: string)
 	local card = Ui.card(body, if state.connected then Ui.C.ok else nil)
 	if not state.running then
 		Ui.text(card, "1. Install the shipLua CLI, then run \"shiplua bridge\" (or add shiplua-mcp to your AI tool).", { size = 12, dim = true })
+		Ui.text(card, "The CLI needs Node.js 20 or newer. Check with: node --version. No Node yet? Windows: winget install OpenJS.NodeJS.LTS. Mac: brew install node, or nodejs.org. Then open a new terminal. Steps: " .. siteBase .. "/install", { size = 12, dim = true })
 		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
 		Ui.copyable(card, "irm " .. siteBase .. "/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1", true)
 		Ui.copyable(card, "powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1", true)

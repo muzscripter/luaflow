@@ -14,7 +14,14 @@ import {
 } from './project-files.js';
 import type { Remote } from './remote.js';
 import { propose, type Change } from './studio-tools.js';
-import { findSdkFolders, isNewer, pluginLine, updateCli, updateSdk } from './update.js';
+import {
+  findSdkFolders,
+  isNewer,
+  pluginLine,
+  sdkSearchSkipped,
+  updateCli,
+  updateSdk,
+} from './update.js';
 import { CLI_VERSION } from './version.js';
 
 const READ_TIMEOUT = 20_000;
@@ -423,7 +430,9 @@ export function setupTools(
       run: async () => {
         const versions = await remote.versions();
         const plugin = bridge.state().version;
-        let sdk: string | null = findSdkFolders(root)[0]?.version ?? null;
+        let sdk: string | null = sdkSearchSkipped(root)
+          ? null
+          : (findSdkFolders(root)[0]?.version ?? null);
         if (!sdk && bridge.connected) {
           sdk =
             ((await bridge.call('sdk_version', {}, READ_TIMEOUT)) as { version?: string | null })

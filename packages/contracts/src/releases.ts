@@ -3,9 +3,9 @@
  * these for check_update; a test in apps/cli keeps them equal to each app's package.json.
  */
 export const RELEASES = {
-  studioPlugin: '0.17.0',
+  studioPlugin: '0.17.1',
   sdk: '0.2.0',
-  cli: '0.11.1',
+  cli: '0.11.2',
 } as const;
 
 export type ReleaseComponent = keyof typeof RELEASES;

@@ -10,7 +10,7 @@ Help.REQUIREMENTS = {
 		title = "Node.js 20 or newer",
 		steps = {
 			"Check with `node -v` in a terminal; it should say v20 or higher.",
-			"Get the LTS version from https://nodejs.org, then open a new terminal.",
+			"Windows: run `winget install OpenJS.NodeJS.LTS` in PowerShell. Mac: `brew install node`, or the LTS installer from https://nodejs.org. Then open a new terminal.",
 		},
 	},
 	{
