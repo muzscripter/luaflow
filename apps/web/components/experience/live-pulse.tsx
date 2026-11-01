@@ -71,6 +71,7 @@ export function LivePulse({ height = 200 }: { height?: number }) {
 
   return (
     <ChartFrame
+      askTitle="Live pulse"
       title={
         <span className="flex items-center gap-2">
           <Activity aria-hidden className="size-3.5 text-brand" />

@@ -6,8 +6,10 @@ import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Dialog, Tooltip } from 'radix-ui';
 import { DialogOverlay } from '@/components/ui/dialog';
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AgentPanel, useAgentPanelAvailable } from '@/components/ai/agent-dock';
+import { useAskBrain } from '@/components/ai/use-ask-brain';
+import { ChartAskProvider } from '@/components/dash/chart-ask';
 import { SetupBanner } from '@/components/app/setup-banner';
 import { AnnouncementBanner } from '@/components/trust/announcement-banner';
 import { ReportProblemDialog } from '@/components/trust/report-problem';
@@ -79,6 +81,8 @@ function Frame({ children }: { children: ReactNode }) {
   const returnFocus = useReturnFocus(mobileOpen);
   const layout = useShellLayout();
   const agentAvailable = useAgentPanelAvailable();
+  const askBrain = useAskBrain();
+  const chartAsk = useMemo(() => (askBrain ? { ask: askBrain } : null), [askBrain]);
   // The AI workspace, Agents and inbox fill the panel exactly, so their composers stay in view.
   const fill = /^\/app\/[^/]+\/(ai|agents|inbox)$/.test(usePathname());
   const showAgent = agentAvailable && layout.aiOpen && !layout.focus;
@@ -91,6 +95,7 @@ function Frame({ children }: { children: ReactNode }) {
   const aiWidth = Math.min(layout.aiWidth, aiMax);
 
   return (
+    <ChartAskProvider value={chartAsk}>
     <div className="app-frame flex min-h-dvh bg-frame lg:h-dvh lg:overflow-hidden">
       <a
         href="#main"
@@ -193,5 +198,6 @@ function Frame({ children }: { children: ReactNode }) {
       <OnboardingTour />
       <StudioSignInPrompt />
     </div>
+    </ChartAskProvider>
   );
 }

@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { axisFormat, ChartContainer, svgId } from './container';
+import { useChartPick } from '../chart-ask';
 import { useChartAnimation } from './motion';
 import { type TrendMarker, trendColors, trendTooltip } from './trend-parts';
 import {
@@ -69,6 +70,7 @@ export function TrendChart({
   label,
 }: TrendChartProps) {
   const animate = useChartAnimation();
+  const pick = useChartPick();
   const gradientBase = svgId(useId());
   const rows = useMemo(() => buildTrendRows(series, compare), [series, compare]);
   const colors = useMemo(() => trendColors(series), [series]);
@@ -98,7 +100,25 @@ export function TrendChart({
 
   return (
     <ChartContainer height={height}>
-      <RComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} title={label}>
+      <RComposedChart
+        data={rows}
+        margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+        title={label}
+        style={pick ? { cursor: 'pointer' } : undefined}
+        onClick={
+          pick
+            ? (state) => {
+                const x = state?.activeLabel;
+                if (typeof x !== 'string') return;
+                const values = series.flatMap((s) => {
+                  const point = s.points.find((p) => p.date === x);
+                  return point && point.value !== null ? [`${s.label} ${format(point.value)}`] : [];
+                });
+                if (values.length) pick({ x, text: `${dateFormat(x)}: ${values.join(', ')}` });
+              }
+            : undefined
+        }
+      >
         <defs>
           {series.map((s, i) => (
             <linearGradient key={s.id} id={`${gradientBase}-${i}`} x1="0" y1="0" x2="0" y2="1">

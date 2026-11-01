@@ -5,7 +5,7 @@ import { Sparkles, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { useShellLayout } from '@/components/app/shell-layout';
+import { useAskBrain } from '@/components/ai/use-ask-brain';
 import { DashCard, Skeleton } from '@/components/dash';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -54,7 +54,7 @@ export function MorningBrief({
   loading: boolean;
 }) {
   const { org, href, can } = useOrg();
-  const shell = useShellLayout();
+  const ask = useAskBrain();
   const games = projects.slice(0, MAX_GAMES);
   const ids = useMemo(() => games.map((g) => g.id), [games]);
   const boards = useAgentBoards(org.id, ids, can('agent.read'));
@@ -71,7 +71,6 @@ export function MorningBrief({
     }),
   );
   const today = pickToday(briefs);
-  const canAsk = can('agent.run.create');
   const busy = (loading || boards.pending) && briefs.every((b) => b.lines.length === 0);
 
   return (
@@ -84,8 +83,8 @@ export function MorningBrief({
         </span>
       }
       actions={
-        today && canAsk ? (
-          <Button size="sm" variant="brand" onClick={() => shell.askAgent(todayPrompt(today))}>
+        today && ask ? (
+          <Button size="sm" variant="brand" onClick={() => ask(todayPrompt(today))}>
             <Sparkles aria-hidden className="size-3.5" />
             Do this today
           </Button>
