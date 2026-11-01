@@ -150,4 +150,19 @@ describe('Game Agents', () => {
     expect(plans).toHaveLength(1);
     expect(plans[0]!.runId).not.toBeNull();
   });
+
+  it('plans a game with no Agents yet while slots are free, so Brain can staff it', async () => {
+    const owner = await signup(t);
+    const { orgId, projectId } = await proStudio(owner);
+    await call(t, owner, 'GET', `/v1/orgs/${orgId}/agent-team`);
+    const agents = t.app.get<AgentsService>(AGENTS);
+    const night = new Date();
+    night.setUTCHours(23, 0, 0, 0);
+    await agents.runDueSchedules(night);
+    const plans = await withTenant(t.db, orgId, (tx) =>
+      tx.agentDailyPlan.findMany({ where: { orgId, projectId } }),
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0]!.runId).not.toBeNull();
+  });
 });

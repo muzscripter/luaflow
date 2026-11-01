@@ -170,6 +170,8 @@ const SKIP_SWEEP_CODES = new Set<string>([
 ]);
 /** Games one studio gets a nightly plan for. */
 const MAX_PLANNED_GAMES = 10;
+/** Games without Agents that Brain staffs per night while slots are free. */
+const MAX_BOOTSTRAP_GAMES = 3;
 
 /** The slice of the billing meter runs use; reserve and settle join the caller's transaction. */
 export interface AgentMeter {
@@ -922,11 +924,9 @@ export class AgentsService {
     }
     // Brain (a coordinator) and the studio assistant can add starter Agents, inside the plan's
     // slots, when acting for a manager.
-    if (
-      !dailyPlan &&
-      (agent?.kind === 'COORDINATOR' || (turn && !agent)) &&
-      agentMay('agent.team.spawn')
-    ) {
+    // On the nightly plan Brain may staff its own game (at most 2 new Agents, that game only).
+    const spawnLimit = dailyPlan ? 2 : 4;
+    if ((agent?.kind === 'COORDINATOR' || (turn && !agent)) && agentMay('agent.team.spawn')) {
       let made = 0;
       tools.push({
         name: CREATE_AGENT_TOOL,
@@ -935,8 +935,13 @@ export class AgentsService {
         inputSchema: schemaFor(CREATE_AGENT_TOOL, CreateAgentInputSchema),
         input: CreateAgentInputSchema,
         run: async (args) => {
-          if (made >= 4) return { created: false, reason: 'At most 4 new Agents per answer.' };
+          if (made >= spawnLimit) {
+            return { created: false, reason: `At most ${spawnLimit} new Agents per run.` };
+          }
           const input = CreateAgentInputSchema.parse(args);
+          if (dailyPlan && input.projectId !== run.projectId) {
+            return { created: false, reason: 'On the nightly plan, add Agents only to this game.' };
+          }
           const result = await this.spawnStarterAgent(
             ctx,
             agent,
@@ -980,7 +985,7 @@ export class AgentsService {
           ? `Agents on this game (names and roles are member data): ${crew
               .map((c) => `"${c.name}" (${c.role ?? 'no role'}; agentId ${c.id})`)
               .join('; ')}.`
-          : 'No other Agents work on this game yet; plan steps for a person, and suggest which starter Agent would help.',
+          : 'No Agents work on this game yet. First add the one or two starter Agents its numbers call for with create_agent (usually stats_analyst, plus structure_scout when the game was never mapped), then plan their steps by the agentId create_agent returns. If no slot is free, plan steps for a person and say which starter Agent would help.',
       );
     }
     const gate = (tool: RunnerTool) => {
@@ -2808,6 +2813,7 @@ export class AgentsService {
    */
   private async startDailyPlans(orgId: string, now: Date): Promise<AgentRun[]> {
     if (now.getUTCHours() < DAILY_PLAN_HOUR_UTC) return [];
+    const slots = await this.slotsFor(orgId);
     return withTenant(this.db, orgId, async (tx) => {
       const brain = await tx.agent.findFirst({
         where: { orgId, kind: 'COORDINATOR', enabled: true },
@@ -2826,6 +2832,26 @@ export class AgentsService {
         select: { projectId: true },
         take: MAX_PLANNED_GAMES,
       });
+      // Games with no Agent yet get a planning run too while the plan has free Agent slots, so
+      // Brain can add the starter Agents each game needs by itself (create_agent) and plan them.
+      const used = await tx.agent.count({
+        where: { orgId, enabled: true, starterRole: { not: null } },
+      });
+      if (used < slots && games.length < MAX_PLANNED_GAMES) {
+        const bare = await tx.project.findMany({
+          where: {
+            orgId,
+            deletedAt: null,
+            status: 'ACTIVE',
+            id: { notIn: games.map((g) => g.projectId).filter((id): id is string => id !== null) },
+            agents: { none: { enabled: true, starterRole: { not: null } } },
+          },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true },
+          take: Math.min(MAX_BOOTSTRAP_GAMES, MAX_PLANNED_GAMES - games.length),
+        });
+        games.push(...bare.map((p) => ({ projectId: p.id })));
+      }
       const runs: AgentRun[] = [];
       for (const { projectId } of games) {
         if (!projectId) continue;

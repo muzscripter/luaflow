@@ -135,7 +135,8 @@ function Board({ orgId, projectId, name }: { orgId: string; projectId: string; n
             </div>
           ) : (
             <p className="text-sm text-fg-2">
-              No plan yet. Brain writes Today / Tomorrow each night for games with Agents.
+              No plan yet. Each night Brain plans Today / Tomorrow for every game with Agents, and
+              while slots are free it adds the first Agents a game needs.
             </p>
           )}
           {data.items.length > 0 ? (
