@@ -26,9 +26,6 @@ export default function ResearchPage() {
         <a href="#benchmarks" className="hover:underline">
           Benchmarks
         </a>
-        <Link href="/research/robloxbench" className="hover:underline">
-          RobloxBench
-        </Link>
       </nav>
       <Prose>
         <h2 id="implemented">Implemented</h2>
@@ -48,11 +45,6 @@ export default function ResearchPage() {
           <li>
             Studio context: tasks, releases, LiveOps plans and manually entered ad and creator
             campaign plans.
-          </li>
-          <li>
-            <Link href="/research/robloxbench">RobloxBench</Link>: a public suite for comparing AI
-            models on Roblox development tasks (Luau, APIs, security, analytics). Scores appear only
-            when published runs exist; empty boards stay empty.
           </li>
         </ul>
         <p>
@@ -97,8 +89,7 @@ export default function ResearchPage() {
         <h2 id="benchmarks">Quarterly benchmark placeholders</h2>
         <p>
           No benchmark results are published here. Q1–Q4 are reporting slots without an assigned
-          year, committed delivery date or implied completed evaluation. For model task scores, see{' '}
-          <Link href="/research/robloxbench">RobloxBench</Link>.
+          year, committed delivery date or implied completed evaluation.
         </p>
       </Prose>
       <div className="mt-6 grid max-w-4xl gap-4 sm:grid-cols-2">
@@ -126,9 +117,6 @@ export default function ResearchPage() {
       <div className="mt-10 flex flex-wrap gap-6 text-sm text-fg-2">
         <Link href="/#cli" className="underline underline-offset-4">
           See the agent demo
-        </Link>
-        <Link href="/research/robloxbench" className="underline underline-offset-4">
-          Open RobloxBench
         </Link>
       </div>
     </div>
