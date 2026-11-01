@@ -36,6 +36,8 @@ export type Batch = {
 	activity: string,
 	status: string,
 	message: string?,
+	-- Why "Show line" could not open the script, shown on the waiting card.
+	showLineError: string?,
 }
 
 export type Context = {
@@ -249,10 +251,12 @@ local function renderBatch(self, parent: Instance, batch: Batch)
 	end
 	local edit = Highlight.firstEdit(batch.changes)
 	if edit then
+		if batch.showLineError then
+			Ui.notice(card, "warning", batch.showLineError)
+		end
 		Ui.button(card, "Show line", function()
-			local problem = Highlight.showChange(self.ctx.plugin, edit)
-			if problem then
-				batch.message = problem
+			batch.showLineError = Highlight.showChange(self.ctx.plugin, edit)
+			if batch.showLineError then
 				self.ctx.render()
 			end
 		end, { small = true })
