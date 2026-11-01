@@ -97,3 +97,39 @@ describe('shiplua chat and the AI mode', () => {
     expect(rows.map((r) => r.key)).toContain('cli_chat');
   });
 });
+
+describe('shiplua chat feature list', () => {
+  it("lists the token's own studio, with plan locks and web-only items, and needs a token", async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const secret = await newToken(owner, orgId);
+    // Someone else's studio and token: each sees only its own plan and role.
+    const other = await signup(t);
+    const otherOrg = await createOrg(t, other);
+    const otherSecret = await newToken(other, otherOrg);
+
+    expect((await cli(null, 'GET', 'features')).statusCode).toBe(401);
+    expect((await cli('shiplua_not-a-token', 'GET', 'features')).statusCode).toBe(401);
+    const response = await cli(secret, 'GET', 'features');
+    expect(response.statusCode, response.body).toBe(200);
+    const body = response.json<{
+      plan: { id: string };
+      role: string;
+      features: { key: string; status: string; ai: string; locks: { kind: string }[] }[];
+      warnings: string[];
+    }>();
+    expect(body.plan.id).toBe('FREE');
+    expect(body.role).toBe('OWNER');
+    const byKey = Object.fromEntries(body.features.map((f) => [f.key, f]));
+    expect(byKey.scheduled_agents).toMatchObject({ status: 'locked', ai: 'never' });
+    expect(byKey.scheduled_agents?.locks.map((l) => l.kind)).toContain('plan');
+    expect(byKey.experiments_launch).toMatchObject({ status: 'approval', ai: 'never' });
+    expect(byKey.billing).toMatchObject({ ai: 'never' });
+    expect(byKey.analytics).toMatchObject({ status: 'available', ai: 'does' });
+    expect(body.warnings.some((w) => w.includes('Market'))).toBe(true);
+
+    const theirs = await cli(otherSecret, 'GET', 'features');
+    expect(theirs.statusCode).toBe(200);
+    expect(theirs.json<{ role: string }>().role).toBe('OWNER');
+  });
+});

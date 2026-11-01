@@ -4,6 +4,7 @@ import type {
   CliChatBlock,
   CliChatRequest,
   CliChatResponseDto,
+  CliFeaturesDto,
 } from '@luaflow/contracts';
 import type { CliConfig } from './config.js';
 import { ToolError } from './mcp-stdio.js';
@@ -167,6 +168,11 @@ export class Remote {
 
   aiStatus(): Promise<CliAiStatusDto> {
     return this.cli('GET', 'ai');
+  }
+
+  /** Every dashboard feature: open, locked (plan, two-step, role) or approved on the web. */
+  features(): Promise<CliFeaturesDto> {
+    return this.cli('GET', 'features');
   }
 
   setAiMode(mode: AiModeDto): Promise<CliAiStatusDto> {

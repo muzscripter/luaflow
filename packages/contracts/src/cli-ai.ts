@@ -134,3 +134,31 @@ export interface CliChatResponseDto {
   /** Send back with the tool results so they continue this message instead of counting anew. */
   continuation: string | null;
 }
+
+/** Why a dashboard feature is not open to this member right now. */
+export const CLI_FEATURE_LOCKS = ['plan', 'two_step', 'role', 'approval'] as const;
+export type CliFeatureLockKind = (typeof CLI_FEATURE_LOCKS)[number];
+
+export interface CliFeatureDto {
+  key: string;
+  /** Dashboard area, e.g. "Analytics", "Experiments". */
+  area: string;
+  label: string;
+  /** available: the member can use it; approval: only after a person approves on the web; locked: not now. */
+  status: 'available' | 'approval' | 'locked';
+  /** What the CLI agent may do: do it, draft it for a person to approve, or never touch it. */
+  ai: 'does' | 'drafts' | 'never';
+  locks: { kind: CliFeatureLockKind; text: string }[];
+  /** Dashboard path under /app/<studio>/, e.g. "analytics". */
+  path: string;
+}
+
+/** `shiplua chat` /features and the shiplua_features tool: the whole dashboard, by area. */
+export interface CliFeaturesDto {
+  plan: { id: string; name: string };
+  role: string;
+  twoStep: { enabled: boolean; required: boolean };
+  features: CliFeatureDto[];
+  /** Plan limits that are close or reached, in words. */
+  warnings: string[];
+}

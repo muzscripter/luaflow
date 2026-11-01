@@ -2,12 +2,16 @@ import {
   AppError,
   type AiModeDto,
   type CliAiStatusDto,
+  type CliFeaturesDto,
   type CliMessagesDto,
 } from '@luaflow/contracts';
+import type { OrgRole } from '@luaflow/policy';
+import type { Allowance } from './account-limits.js';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
 import { aiTermsFor, cliAccess, type AiTermsOverrides } from './ai-access.js';
 import type { BillingAuthorizer, BillingMemberContext } from './billing.service.js';
 import { planById } from './catalog.js';
+import { buildCliFeatures } from './cli-features.js';
 import { effectivePlan, type CreditsService } from './credits.js';
 import { claimMessage, messagesUsed, refundMessage } from './message-allowance.js';
 
@@ -18,6 +22,13 @@ export interface CliAiOptions {
   /** Where "upgrade" points people, e.g. https://shiplua.com/pricing. */
   pricingUrl?: string;
   clock?: () => Date;
+  /** For the CLI feature list: two-step state and the game allowance. */
+  features?: {
+    twoStepEnabled: (userId: string) => Promise<boolean>;
+    /** MFA_REQUIRE_PRIVILEGED: owners and admins are refused until two-step is on. */
+    twoStepRequired: boolean;
+    games: (orgId: string) => Promise<Allowance>;
+  };
 }
 
 /** A counted message, kept so a failed turn can give it back. */
@@ -110,6 +121,47 @@ export class CliAiService {
     await withTenant(this.db, ctx.org.id, (tx) =>
       refundMessage(tx, ctx.org.id, 'cli', claim.periodStart),
     );
+  }
+
+  /**
+   * The dashboard's features for `shiplua chat` (/features and the shiplua_features tool). Read
+   * only. When the two-step gate refuses this member, the list still comes back (plan only, no
+   * credits) so the CLI can say why everything is locked.
+   */
+  async features(ctx: BillingMemberContext): Promise<CliFeaturesDto> {
+    const extra = this.options.features;
+    const userId = ctx.membership.userId;
+    const twoStep = {
+      enabled: extra ? await extra.twoStepEnabled(userId) : false,
+      required: extra?.twoStepRequired ?? false,
+    };
+    let status: CliAiStatusDto | null = null;
+    try {
+      status = await this.status(ctx);
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== 'mfa_required') throw error;
+    }
+    const now = (this.options.clock ?? (() => new Date()))();
+    const plan =
+      status?.plan.id ??
+      (await withTenant(this.db, ctx.org.id, async (tx) =>
+        effectivePlan(await this.credits.lock(tx, ctx.org.id), now),
+      ));
+    let games: Allowance | null = null;
+    if (status && extra) {
+      try {
+        games = await extra.games(ctx.org.id);
+      } catch {
+        games = null;
+      }
+    }
+    return buildCliFeatures({
+      plan,
+      role: ctx.membership.role as OrgRole,
+      twoStep,
+      credits: status?.credits ?? null,
+      games,
+    });
   }
 
   /** `shiplua ai use own|credits` and the dashboard toggle; one setting per member and studio. */
