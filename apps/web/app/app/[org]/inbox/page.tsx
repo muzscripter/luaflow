@@ -3,7 +3,7 @@
 import type { ApprovalItemDto, InboxItemDto } from '@luaflow/contracts';
 import { CheckCheck, Inbox as InboxIcon } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { FeatureHelp } from '@/components/app/feature-help';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
@@ -21,6 +21,7 @@ import { isActiveRun, useAgentRuns } from '@/lib/agents';
 import { useApprovals } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
 import { useInbox, useInboxMutations, useSdkUpdates } from '@/lib/inbox';
+import { groupMessages } from '@/lib/inbox-groups';
 import { inboxKeysBlocked } from '@/lib/inbox-keys';
 
 type View = 'needs' | 'running' | 'scheduled' | 'done';
@@ -31,7 +32,15 @@ const PROPOSAL = 'approval:';
 
 type Entry =
   | { type: 'proposal'; key: string; item: ApprovalItemDto }
-  | { type: 'message'; key: string; item: InboxItemDto };
+  | {
+      type: 'message';
+      key: string;
+      item: InboxItemDto;
+      /** On the newest alert of a game: older alerts for the same game, folded under it. */
+      grouped?: { count: number; unread: number; expanded: boolean; keys: string[] };
+      /** An older alert shown under its group's newest one. */
+      nested?: boolean;
+    };
 
 /**
  * One inbox for everything that needs a person: what agents propose (Awaiting approval) and
@@ -72,6 +81,14 @@ function InboxView() {
   };
 
   const messages = inbox.data?.items ?? [];
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggleGroup = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   const awaiting = approvals.data?.awaiting ?? [];
   const decided = approvals.data?.done ?? [];
   const outdated = updates.data?.items ?? [];
@@ -80,7 +97,26 @@ function InboxView() {
   const proposalEntries = (items: ApprovalItemDto[]): Entry[] =>
     items.map((item) => ({ type: 'proposal', key: PROPOSAL + item.draft.id, item }));
   const messageEntries = (items: InboxItemDto[]): Entry[] =>
-    items.map((item) => ({ type: 'message', key: item.key, item }));
+    groupMessages(items).flatMap(({ head, rest }): Entry[] => {
+      if (rest.length === 0) return [{ type: 'message', key: head.key, item: head }];
+      const open = expanded.has(head.key);
+      return [
+        {
+          type: 'message',
+          key: head.key,
+          item: head,
+          grouped: {
+            count: rest.length,
+            unread: rest.filter((r) => !r.read).length,
+            expanded: open,
+            keys: [head.key, ...rest.map((r) => r.key)],
+          },
+        },
+        ...(open
+          ? rest.map((item): Entry => ({ type: 'message', key: item.key, item, nested: true }))
+          : []),
+      ];
+    });
   const sections: { title: string; entries: Entry[]; empty: string }[] =
     view === 'done'
       ? [
@@ -260,11 +296,13 @@ function InboxView() {
                                 onOpen={() => open(entry.key)}
                               />
                             ) : (
-                              <MessageRow
+                              <MessageGroupRow
                                 key={entry.key}
-                                item={entry.item}
+                                entry={entry}
                                 active={entry.key === selected?.key}
                                 onOpen={() => open(entry.key)}
+                                onToggle={() => toggleGroup(entry.key)}
+                                onReadAll={(keys) => mark.mutate({ keys, read: true })}
                               />
                             ),
                           )}
@@ -316,6 +354,54 @@ function InboxView() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** A message row; the newest alert of a game also says how many older ones sit under it. */
+function MessageGroupRow({
+  entry,
+  active,
+  onOpen,
+  onToggle,
+  onReadAll,
+}: {
+  entry: Extract<Entry, { type: 'message' }>;
+  active: boolean;
+  onOpen: () => void;
+  onToggle: () => void;
+  onReadAll: (keys: string[]) => void;
+}) {
+  const row = <MessageRow item={entry.item} active={active} onOpen={onOpen} />;
+  if (entry.nested) {
+    return (
+      <li className="ml-5 border-l-2 border-line">
+        <ul>{row}</ul>
+      </li>
+    );
+  }
+  const group = entry.grouped;
+  if (!group) return row;
+  return (
+    <>
+      {row}
+      <li className="flex items-center gap-3 pr-3 pb-2 pl-[52px] text-2xs text-fg-3">
+        <button
+          type="button"
+          className="hover:text-fg"
+          aria-expanded={group.expanded}
+          onClick={onToggle}
+        >
+          {group.expanded ? 'Hide' : 'Show'} {group.count} earlier{' '}
+          {group.count === 1 ? 'alert' : 'alerts'} for this game
+          {group.unread > 0 ? ` (${group.unread} unread)` : ''}
+        </button>
+        {group.unread > 0 ? (
+          <button type="button" className="hover:text-fg" onClick={() => onReadAll(group.keys)}>
+            Mark these read
+          </button>
+        ) : null}
+      </li>
+    </>
   );
 }
 

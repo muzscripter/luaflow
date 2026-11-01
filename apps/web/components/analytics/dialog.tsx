@@ -8,7 +8,7 @@ import { useToast } from '@/components/ui/toaster';
 import { errorMessage, friendlyError } from '@/lib/api-errors';
 import { formText } from '@/lib/form';
 
-/** The app's dialog frame (as in New experience), for analytics forms. */
+/** The app's dialog frame (as in Add a game), for analytics forms. */
 export function AnalyticsDialog({
   open,
   onOpenChange,

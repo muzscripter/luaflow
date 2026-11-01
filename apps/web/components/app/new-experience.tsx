@@ -48,7 +48,7 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
       });
       await queryClient.invalidateQueries({ queryKey: keys.projects(org.id) });
       setOpen(false);
-      toast.success('Experience created', project.name);
+      toast.success('Game added', project.name);
       router.push(href(`/experiences/${project.id}`));
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -73,12 +73,12 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
         trigger ?? (
           <Button variant="primary">
             <Plus aria-hidden />
-            New experience
+            Add a game
           </Button>
         )
       }
-      title="New experience"
-      description="An experience holds the code reviews and findings for one Roblox game."
+      title="Add a game"
+      description="One Roblox game: its numbers, code reviews and findings live here."
     >
       <form onSubmit={(event) => void onSubmit(event)} className="mt-5 space-y-4">
         <FormError error={error} />
@@ -95,7 +95,7 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
         <Field
           label="Universe ID (optional)"
           htmlFor="exp-universe"
-          hint="Found in Creator Hub under the experience’s settings. Used later for Roblox connections."
+          hint="Found in Creator Hub under the game’s settings. Used later for Roblox connections."
           error={fieldErrors.robloxUniverseId}
         >
           <Input

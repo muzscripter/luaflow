@@ -290,7 +290,7 @@ function GameSwitcher({ projectId, section }: { projectId: string; section: stri
           ))}
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/experiences')}>All experiences</Link>
+            <Link href={href('/experiences')}>All games</Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

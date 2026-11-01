@@ -1,6 +1,7 @@
 'use client';
 
 import type { InsightMetricDto, InsightMetricId, InsightsOverviewDto } from '@luaflow/contracts';
+import { inKpiOrder } from '@/lib/kpi-order';
 import { RefreshCw } from 'lucide-react';
 import { Suspense, useMemo, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
@@ -252,7 +253,7 @@ export function MetricKpis({
   const benchmarks = data?.benchmarks ?? [];
   return (
     <KpiRow label="Key numbers" minTileWidth={minTileWidth}>
-      {metrics.map((id) => {
+      {inKpiOrder(metrics).map((id) => {
         const m = metric(id);
         if (!m) return null;
         const summary = summarize(m.points, range, summarizes(id));

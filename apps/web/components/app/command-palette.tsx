@@ -240,7 +240,7 @@ export function CommandPalette() {
                     icon={icon(Boxes)}
                     onSelect={() => go(href('/experiences'))}
                   >
-                    All experiences
+                    All games
                   </Item>
                 </Command.Group>
               ) : null}
