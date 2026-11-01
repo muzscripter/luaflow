@@ -36,6 +36,7 @@ import {
   useMetricWindow,
 } from '../game-metrics';
 import { Scorecard } from '../scorecard';
+import { PeriodCompare } from '../period-compare';
 import { buildOverviewBriefing, isThumbnailExperiment } from '../overview-briefing';
 
 const robux = (n: number) =>
@@ -73,6 +74,13 @@ export function GameOverview({
       <section aria-labelledby="overview-changed" className="space-y-2">
         <SectionLabel id="overview-changed">What changed</SectionLabel>
         <MetricTrend metrics={[selected]} kind="area" height={260} />
+        <MoreFold
+          foldKey="lf:game-overview-compare"
+          label="Compare"
+          hint="Two date ranges, or update vs update"
+        >
+          <PeriodCompare />
+        </MoreFold>
       </section>
 
       <section aria-labelledby="overview-focus" className="space-y-2">
