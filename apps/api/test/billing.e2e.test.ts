@@ -77,14 +77,27 @@ describe('billing API', () => {
     const unverified = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/checkout`, {
       kind: 'credits',
       pack: 'credits_1000',
+      startNow: true,
     });
     expect(unverified.statusCode).toBe(403);
     await t.db.user.update({ where: { id: owner.userId }, data: { emailVerifiedAt: new Date() } });
-    const checkout = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/checkout`, {
+    // Without the ticked "start now" box there is no checkout.
+    const noConsent = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/checkout`, {
       kind: 'credits',
       pack: 'credits_1000',
     });
+    expect(noConsent.statusCode).toBe(400);
+    const checkout = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/checkout`, {
+      kind: 'credits',
+      pack: 'credits_1000',
+      startNow: true,
+    });
     expect(checkout.statusCode, checkout.body).toBe(201);
+    const started = await t.db.auditLog.findFirstOrThrow({
+      where: { orgId, action: 'billing.checkout_started' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(started.metadata).toMatchObject({ startNowConsent: 'start-now-2026-11-01' });
     expect(checkout.json<{ url: string }>().url).toContain('checkout.stripe.com');
     const cards = await call(t, owner, 'GET', `/v1/orgs/${orgId}/billing/payment-methods`);
     expect(cards.json()).toEqual({
@@ -106,6 +119,7 @@ describe('billing API', () => {
     const notForSale = await call(t, owner, 'POST', `/v1/orgs/${orgId}/billing/checkout`, {
       kind: 'plan',
       plan: 'STUDIO',
+      startNow: true,
     });
     expect(notForSale.statusCode).toBe(409);
 

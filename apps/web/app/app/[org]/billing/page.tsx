@@ -16,6 +16,7 @@ import { CopyButton } from '@/components/ui/copy-field';
 import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Panel, Tag } from '@/components/ui/misc';
 import { PaymentMethodsList, PlanSummary, shortDate } from '@/components/billing/plan-summary';
+import { StartNowConsent } from '@/components/billing/start-now-consent';
 import { ApiError } from '@/lib/api';
 import {
   PLAN_NAMES,
@@ -225,6 +226,7 @@ function CreditsPanel({ data }: { data: BillingOverviewDto }) {
 function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
   const { org, csrfToken } = useOrg();
   const { checkout } = useBillingMutations(org.id, csrfToken);
+  const [startNow, setStartNow] = useState(false);
   const subscribed =
     data.status === 'TRIALING' || data.status === 'ACTIVE' || data.status === 'PAST_DUE';
   return (
@@ -277,8 +279,10 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
                   <Button
                     size="sm"
                     variant="primary"
-                    disabled={checkout.isPending}
-                    onClick={() => checkout.mutate({ kind: 'plan', plan: plan.id as 'CREATOR' })}
+                    disabled={checkout.isPending || !startNow}
+                    onClick={() =>
+                      checkout.mutate({ kind: 'plan', plan: plan.id as 'CREATOR', startNow: true })
+                    }
                   >
                     {data.trialAvailable ? 'Start free trial' : `Choose ${plan.name}`}
                   </Button>
@@ -294,6 +298,11 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
           );
         })}
       </ul>
+      {data.canManage && !subscribed && data.payments.enabled ? (
+        <div className="mt-4">
+          <StartNowConsent id="start-now-plan" checked={startNow} onChange={setStartNow} />
+        </div>
+      ) : null}
       {subscribed && data.canManage ? (
         <p className="mt-3 text-sm text-fg-3">Switch or cancel plans from Manage payment.</p>
       ) : (
@@ -320,6 +329,7 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
 function BuyCreditsPanel({ data }: { data: BillingOverviewDto }) {
   const { org, csrfToken } = useOrg();
   const { checkout } = useBillingMutations(org.id, csrfToken);
+  const [startNow, setStartNow] = useState(false);
   return (
     <Panel
       title="Buy credits"
@@ -330,14 +340,19 @@ function BuyCreditsPanel({ data }: { data: BillingOverviewDto }) {
           <li key={pack.id}>
             <Button
               size="sm"
-              disabled={!data.canManage || !pack.purchasable || checkout.isPending}
-              onClick={() => checkout.mutate({ kind: 'credits', pack: pack.id })}
+              disabled={!data.canManage || !pack.purchasable || checkout.isPending || !startNow}
+              onClick={() => checkout.mutate({ kind: 'credits', pack: pack.id, startNow: true })}
             >
               {formatNumber(pack.credits)} credits for ${pack.priceUsd}
             </Button>
           </li>
         ))}
       </ul>
+      {data.canManage ? (
+        <div className="mt-4">
+          <StartNowConsent id="start-now-credits" checked={startNow} onChange={setStartNow} />
+        </div>
+      ) : null}
       <p className="mt-3 text-xs text-fg-3">
         There is no automatic top-up: credits are only bought when you choose to buy them.
       </p>

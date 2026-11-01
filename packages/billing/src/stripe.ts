@@ -77,6 +77,8 @@ export interface CheckoutSessionInput {
   successUrl: string;
   cancelUrl: string;
   trialDays?: number;
+  /** Version of the "start now" wording the buyer accepted, kept on the Checkout Session. */
+  startNowConsent?: string;
   idempotencyKey: string;
 }
 
@@ -132,6 +134,7 @@ export class StripeHttp implements StripePort {
       'metadata[item]': input.item,
       allow_promotion_codes: 'false',
     };
+    if (input.startNowConsent) form['metadata[start_now_consent]'] = input.startNowConsent;
     if (typeof input.price === 'string') {
       form['line_items[0][price]'] = input.price;
     } else {

@@ -9,8 +9,8 @@ export type PolicyKind = z.infer<typeof PolicyKindSchema>;
  * at sign-up after reading GET /auth/policies/current.
  */
 export const SEEDED_POLICY_VERSIONS = {
-  TERMS: '2026-11-01.2',
-  DATA_USE: '2026-11-01.2',
+  TERMS: '2026-11-01.3',
+  DATA_USE: '2026-11-01.3',
 } as const;
 
 /** Purpose/version tag stored with AI-improvement opt-in. */
