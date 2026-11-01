@@ -11,12 +11,6 @@ import {
   PurchaseCodeRow,
 } from '../monetization-summary';
 import {
-  MoneyAtAGlance,
-  MoneyIdeas,
-  PriceLadderCard,
-  PurchaseCodeRow,
-} from '../monetization-summary';
-import {
   ChartFrame,
   ComposedChart,
   formatShortDate,
