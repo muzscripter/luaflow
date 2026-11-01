@@ -38,6 +38,7 @@ import {
   StripeHttp,
   planById,
   type BillingNotice,
+  type PurchaseConfirmation,
   type StripePort,
 } from '@luaflow/billing';
 import type { AppConfig } from '@luaflow/config';
@@ -68,6 +69,7 @@ import type { Logger } from '@luaflow/observability';
 import {
   aiPausedEmail,
   paymentFailedEmail,
+  purchaseConfirmationEmail,
   subscriptionEndedEmail,
   trialEndingEmail,
   type Mailer,
@@ -462,8 +464,40 @@ class CoreModule {
                   }
                 }
               : null;
+            // Always on (not behind BILLING_EMAILS): the buyer's record of the start-now request.
+            const confirmPurchase = async (confirmation: PurchaseConfirmation) => {
+              const org = await deps.db.organization.findUnique({
+                where: { id: confirmation.orgId },
+                include: {
+                  memberships: {
+                    where: confirmation.buyerUserId
+                      ? { userId: confirmation.buyerUserId }
+                      : { role: 'OWNER' },
+                    include: { user: true },
+                  },
+                },
+              });
+              if (!org) return;
+              for (const { user } of org.memberships) {
+                if (user.deletedAt) continue;
+                const mail = purchaseConfirmationEmail({
+                  to: user.email,
+                  orgName: org.name,
+                  what: confirmation.label,
+                  amountUsd: confirmation.amountUsd,
+                  trial: confirmation.trial,
+                  purchasedAt: confirmation.purchasedAt,
+                  consentVersion: confirmation.consentVersion,
+                  url: `${appUrl}/app/${org.slug}/billing`,
+                });
+                await deps.mailer.send(mail).catch((error: unknown) => {
+                  deps.logger.warn({ err: error }, 'purchase confirmation email failed');
+                });
+              }
+            };
             const billing = new BillingService(deps.db, audit, orgs, credits, {
               notify,
+              confirmPurchase,
               stripe,
               webhookSecret: stripeConfig?.webhookSecret ?? null,
               prices: stripeConfig?.prices ?? {},

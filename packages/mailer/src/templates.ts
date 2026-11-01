@@ -242,6 +242,39 @@ const day = (date: Date) =>
     timeZone: 'UTC',
   });
 
+/**
+ * The lasting copy of the "start now" request a buyer ticks at a plan or credits checkout
+ * (EU/UK consumer law asks for confirmation on a durable medium). Keep in step with the
+ * checkbox in apps/web/components/billing/start-now-consent.tsx and the refund policy.
+ */
+export function purchaseConfirmationEmail(input: {
+  to: string;
+  orgName: string;
+  /** "the Pro plan" or "1,000 credits". */
+  what: string;
+  amountUsd: number;
+  trial: boolean;
+  purchasedAt: Date;
+  consentVersion: string;
+  url: string;
+}) {
+  const charged = input.trial
+    ? 'Your free trial has started. Nothing was charged today; the plan price is charged when the trial ends unless you cancel first.'
+    : `You paid $${input.amountUsd.toFixed(2)} on ${day(input.purchasedAt)}.`;
+  return message(
+    'billing',
+    input.to,
+    `Your shipLua purchase: ${input.what}`,
+    `Thanks for buying ${input.what}`,
+    [
+      `${input.orgName} now has ${input.what}. ${charged}`,
+      'At checkout you asked us to start straight away. If you are a consumer in the EU or UK, you can still withdraw within 14 days of the purchase. Because it started straight away, a refund then covers only the part you have not used: credits left from the purchase, or the days left in the plan period.',
+      `To withdraw or ask about a refund, email billing@shiplua.com. Keep this email as your record of the request (reference ${input.consentVersion}).`,
+    ],
+    { label: 'Open billing', url: input.url },
+  );
+}
+
 export function paymentFailedEmail(input: {
   to: string;
   orgName: string;

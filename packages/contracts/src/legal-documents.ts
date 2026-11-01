@@ -291,7 +291,7 @@ export const REFUND_POLICY: LegalDocument = {
         ul(
           'Refunds are not automatic. Email [billing@shiplua.com](mailto:billing@shiplua.com) or [support@shiplua.com](mailto:support@shiplua.com) and we review each request, taking into account how much of the plan and its credits you have already used.',
           'A refund removes the credits left from that purchase.',
-          'Consumers in the EU and UK can withdraw from a purchase within 14 days. Every plan and credits checkout asks you to tick that your purchase starts straight away, so a refund in those 14 days covers the part you have not used: credits left from the purchase, or the days left in the plan period. A gift purchase keeps the full 14-day refund while the gift is unredeemed. Nothing in this policy limits other rights the law gives you.',
+          'Consumers in the EU and UK can withdraw from a purchase within 14 days. Every plan and credits checkout asks you to tick that your purchase starts straight away, so a refund in those 14 days covers the part you have not used: credits left from the purchase, or the days left in the plan period. After the purchase we email you a copy of that request. A gift purchase keeps the full 14-day refund while the gift is unredeemed. Nothing in this policy limits other rights the law gives you.',
           'Included credits reset each month and do not roll over. Purchased packs last 365 days, and promotional credits 90 days. Credits have no cash value.',
         ),
       ],
